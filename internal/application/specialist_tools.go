@@ -139,7 +139,7 @@ func (e *specialistWorkspaceExecutor) ExecuteSpecialistTool(ctx context.Context,
 		case toolgateway.WorkspaceGrepTool:
 			var p toolgateway.WorkspaceGrepPayload
 			_ = json.Unmarshal(input.Arguments, &p)
-			v, err := e.batch.BatchGrep(ctx, BatchDeliveryGrepRequest{Authority: authority, Query: p.Query, Pattern: p.Pattern, Cursor: p.Cursor, Limit: p.Limit, CaseSensitive: p.CaseSensitive})
+			v, err := e.batch.BatchGrep(ctx, BatchDeliveryGrepRequest{Authority: authority, Query: p.Query, Pattern: p.Pattern, Cursor: p.Cursor, Limit: p.Limit, CaseSensitive: p.CaseSensitive, Regex: p.Regex})
 			if err != nil {
 				return nil, err
 			}

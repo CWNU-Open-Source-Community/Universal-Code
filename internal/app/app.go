@@ -333,6 +333,8 @@ func (a *App) dispatch(ctx context.Context, args []string) error {
 		return a.modelCommand(ctx, args[1:])
 	case "skill":
 		return a.skillCommand(ctx, args[1:])
+	case "office":
+		return a.officeCommand(ctx, args[1:])
 	case "context":
 		return a.contextCommand(ctx, args[1:])
 	case "thread":
@@ -487,6 +489,7 @@ func (a *App) printHelp() {
 	fmt.Fprintln(a.out, "  cyberagent model list|set")
 	fmt.Fprintln(a.out, "  cyberagent skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog")
 	fmt.Fprintln(a.out, "  cyberagent skill catalog list|trust|revoke|pin|enable|disable|audit")
+	fmt.Fprintln(a.out, "  cyberagent office install")
 	fmt.Fprintln(a.out, "  cyberagent context compact|show|instructions|memory")
 	fmt.Fprintln(a.out, "  cyberagent context instructions scaffold --workspace <name> [--target <dir>] [--print]  (writes AGENTS.md only when absent; never overwrites / 仅在缺失时写入 AGENTS.md，绝不覆盖)")
 	fmt.Fprintln(a.out, "  cyberagent context memory create|list|show|edit|enable|disable|delete|export")

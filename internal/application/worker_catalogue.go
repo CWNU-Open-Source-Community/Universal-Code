@@ -114,12 +114,22 @@ func (s *AgentRunner) workerToolCatalogue(ctx context.Context, ref domain.AgentA
 		}
 	}
 	if w.Child.Worker.AllowsTool(string(toolgateway.HistorySearchTool)) || w.Child.Worker.AllowsTool(string(toolgateway.HistoryReadTool)) {
-		historyAuthority, err := s.workerHistoryToolAuthority(ctx, ref)
+		historyAuthority, err := s.workerMemoryToolAuthority(ctx, ref, toolgateway.HistorySearchTool)
 		if err != nil {
 			return c, err
 		}
 		for _, definition := range toolgateway.WorkerHistoryRecallToolDefinitions() {
 			add(definition, historyAuthority)
+		}
+	}
+	if w.Child.Worker.AllowsTool(string(toolgateway.WorkItemListTool)) || w.Child.Worker.AllowsTool(string(toolgateway.WorkItemTransitionTool)) {
+		boardAuthority, err := s.workerMemoryToolAuthority(ctx, ref, toolgateway.WorkItemListTool)
+		if err != nil {
+			return c, err
+		}
+		for _, name := range []toolgateway.ToolName{toolgateway.WorkItemListTool, toolgateway.WorkItemTransitionTool} {
+			definition, _ := toolgateway.SupervisorToolDefinition(name)
+			add(definition, boardAuthority)
 		}
 	}
 	command, err := s.supervisorCommandRuntimeTools(ctx, ref.RunID, permission.Mode)

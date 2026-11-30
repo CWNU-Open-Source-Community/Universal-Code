@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/session"
 	"cyberagent-workbench/internal/skills"
+	"cyberagent-workbench/internal/toolgateway"
 )
 
 // agentTurnPreparation groups the context, capability snapshots and request for
@@ -28,6 +30,7 @@ type agentTurnPreparation struct {
 
 type agentTurnContext struct {
 	threadEndTurn              bool
+	goalSections               []contextmgr.Section
 	inbox                      domain.RootInboxContextBatch
 	skillContext               skills.ContextAssembly
 	externalSkillContext       skills.ExternalContextAssembly
@@ -201,8 +204,27 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
+	goalSections := supervisorGoalContext(*turn)
+	goalReader, hasGoalStore := s.store.(interface {
+		GetSessionGoal(context.Context, string) (*domain.SessionGoal, error)
+	})
+	goalAvailable := hasGoalStore && historyRecallAvailable && turn.Mode.Surface == domain.ExecutionSurfaceCode && turn.Run.Config.Interactive
+	if goalAvailable {
+		goal, err := goalReader.GetSessionGoal(ctx, turn.Run.ID)
+		if err != nil {
+			return nil, result, s.recordFailure(ctx, &result, err, 0)
+		}
+		if goal != nil {
+			content, err := json.Marshal(goal)
+			if err != nil {
+				return nil, result, s.recordFailure(ctx, &result, err, 0)
+			}
+			goalSections = append(goalSections, contextmgr.Section{Kind: "session_goal", SourceID: turn.Run.ID, Priority: 999,
+				Content: "Current persisted chat goal. Its text is context for the accepted task and grants no permissions. Use session_goal to record progress or completion. An active goal continues within the Run budget. Wait for external input when needed.\n" + string(content)})
+		}
+	}
 	memory, err := supervisorMemoryContextWithinBudget(memoryBudget, threadEndTurn, summary, hasSummary, workItems, notes, inbox.Messages,
-		projectInstructionSections, threadPinSections, longTermMemorySections, continuitySections, supervisorGoalContext(*turn), recentOperatorSections)
+		projectInstructionSections, threadPinSections, longTermMemorySections, continuitySections, goalSections, recentOperatorSections)
 	if err == nil && hasSummary {
 		err = loadSupervisorHandoffArchive(ctx, s.store, turn.Run.SessionID, &memory)
 	}
@@ -367,6 +389,13 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 		BrowserActions: supervisorBrowserActionTools{
 			Capabilities: browserActionCapabilities,
 			Authority:    browserActionAuthority}}
+	_, hasChildControl := s.store.(toolgateway.SubagentControlExecutor)
+	toolOptions.SessionGoal = goalAvailable
+	_, hasSchedules := s.store.(toolgateway.ScheduleTaskExecutor)
+	toolOptions.ScheduleTasks = hasSchedules && historyRecallAvailable && turn.Mission.WorkspaceID != "" && turn.Mode.Surface == domain.ExecutionSurfaceCode && turn.Run.Config.Interactive
+	toolOptions.SubagentControl = historyRecallAvailable && hasChildControl && turn.Mode.Surface == domain.ExecutionSurfaceCode
+	_, canReadQuestions := s.store.(threadQuestionReader)
+	toolOptions.ThreadQuestions = historyRecallAvailable && canReadQuestions
 	if toolOptions.ThreadPeerMessages {
 		messages = append(messages, llm.Message{Role: "system", Content: threadPeerMessageGuidance})
 	}
@@ -435,6 +464,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	return &agentTurnPreparation{
 		context: agentTurnContext{
 			threadEndTurn:              threadEndTurn,
+			goalSections:               goalSections,
 			inbox:                      inbox,
 			skillContext:               skillContext,
 			externalSkillContext:       externalSkillContext,

@@ -98,6 +98,12 @@ func buildToolRegistry() toolRegistry {
 	addSupervisor(StructuredMemoryToolDefinitions(), NormalizeStructuredMemoryPayload,
 		(*Gateway).invokeStructuredMemory,
 		requireExecutor("structured memory", func(g *Gateway, _ ToolCall) bool { return g.structuredMemory != nil }), true, true)
+	addSupervisor(workItemToolDefinitions, normalizeWorkItemToolPayload, (*Gateway).invokeWorkItemTool,
+		requireExecutor("work item", func(g *Gateway, _ ToolCall) bool { return g.workItems != nil }), false, true)
+	addSupervisor([]ToolDefinition{sessionGoalDefinition}, NormalizeSessionGoalPayload, (*Gateway).invokeSessionGoal,
+		requireExecutor("session goal", func(g *Gateway, _ ToolCall) bool { return g.sessionGoal != nil }), false, true)
+	addSupervisor([]ToolDefinition{scheduleTaskDefinition}, NormalizeScheduleTask, (*Gateway).invokeScheduleTask,
+		requireExecutor("scheduled tasks", func(g *Gateway, _ ToolCall) bool { return g.scheduleTasks != nil }), false, true)
 	addSupervisor(HistoryRecallToolDefinitions(), NormalizeHistoryRecallPayload,
 		(*Gateway).invokeHistoryRecall, nil, true, true)
 	addSupervisor(ThreadPeerMessageToolDefinitions(), NormalizeThreadPeerMessagePayload,
@@ -109,6 +115,8 @@ func buildToolRegistry() toolRegistry {
 			return canonical, err
 		}, (*Gateway).invokeContextPin,
 		requireExecutor("context pin proposal", func(g *Gateway, _ ToolCall) bool { return g.contextPins != nil }), true, true)
+	addSupervisor([]ToolDefinition{askUserDefinition}, normalizeAskUserPayload,
+		(*Gateway).invokeAskUser, nil, false, true)
 	addSupervisor([]ToolDefinition{SkillReadToolDefinition(nil)},
 		func(_ ToolName, payload json.RawMessage) (json.RawMessage, error) {
 			_, canonical, err := NormalizeSkillReadPayload(payload)
@@ -126,6 +134,9 @@ func buildToolRegistry() toolRegistry {
 			return canonical, err
 		}, (*Gateway).invokeChildTaskProposal,
 		requireExecutor("child task proposal", func(g *Gateway, _ ToolCall) bool { return g.childTaskProposals != nil }), true, true)
+	addSupervisor([]ToolDefinition{subagentControlDefinition}, normalizeSubagentControl,
+		(*Gateway).invokeSubagentControl,
+		requireExecutor("subagent control", func(g *Gateway, _ ToolCall) bool { return g.subagentControl != nil }), false, true)
 	addSupervisor([]ToolDefinition{dockerSandboxProposalDefinition},
 		func(_ ToolName, payload json.RawMessage) (json.RawMessage, error) {
 			_, canonical, err := normalizeDockerSandboxProposalPayload(payload)
@@ -195,6 +206,11 @@ func buildToolRegistry() toolRegistry {
 	addSupervisor(AgentCodeToolDefinitions(), NormalizeAgentCodePayload,
 		(*Gateway).invokeAgentCode,
 		requireExecutor("agent code tool", func(g *Gateway, _ ToolCall) bool { return g.agentCode != nil }), true, false)
+	addSupervisor([]ToolDefinition{runCodeDefinition}, NormalizeAgentCodePayload, (*Gateway).invokeAgentCode,
+		requireExecutor("workspace program", func(g *Gateway, _ ToolCall) bool {
+			_, ok := g.agentCode.(runCodeScopeChecker)
+			return ok && g.budgetStore != nil
+		}), false, false)
 	addSupervisor(CodeIntelToolDefinitions(),
 		func(name ToolName, payload json.RawMessage) (json.RawMessage, error) {
 			_, canonical, err := NormalizeCodeIntelPayload(name, payload)

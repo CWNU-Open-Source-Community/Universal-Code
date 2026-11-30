@@ -1096,6 +1096,15 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			Description: "Returns the full redacted user or assistant message and a cursor opening its transcript window directly across Run boundaries. The message must belong to the exact non-deleted Thread and remain visible in its public transcript. Reading archived history performs no recovery or submission.",
 			DataType:    reflect.TypeOf(ThreadSavedMessageView{}), NotFound: true,
 			Parameters: []openAPIParameter{threadID, {Name: "message_id", In: "path", Required: true, Schema: map[string]any{"type": "string", "minLength": 1, "maxLength": 256}}}},
+		{Path: "/api/v1/threads/{thread_id}/questions", OperationID: "listPendingThreadQuestions",
+			Summary: "List unanswered questions in the chat", Tag: "Threads",
+			Description: "Returns the questions and suggested answers from each completed ask_user batch awaiting a reply.",
+			DataType:    reflect.TypeOf(domain.ThreadQuestionRequest{}), Collection: true, NotFound: true, Parameters: []openAPIParameter{threadID}},
+		{Path: "/api/v1/threads/{thread_id}/questions/{request_id}", OperationID: "getThreadQuestionRequest",
+			Summary: "Read the original questions and their answers", Tag: "Threads",
+			Description: "A reply is submitted through the Thread turn endpoint with question_reply and Idempotency-Key question-{request_id}.",
+			DataType:    reflect.TypeOf(domain.ThreadQuestionRequest{}), NotFound: true,
+			Parameters: []openAPIParameter{threadID, {Name: "request_id", In: "path", Required: true, Schema: map[string]any{"type": "string"}}}},
 		{Path: "/api/v1/threads/{thread_id}/messages", OperationID: "listThreadMessages",
 			Summary: "List Thread messages", Tag: "Threads",
 			Description: "Returns one ordered projection across every Run-local Session in the Thread without moving or duplicating messages.",
@@ -2808,7 +2817,7 @@ func (r *openAPISchemaRegistry) objectSchema(valueType reflect.Type) map[string]
 	if valueType == reflect.TypeOf(domain.WorkerProfile{}) {
 		return map[string]any{"type": "object", "properties": map[string]any{
 			"tools":         map[string]any{"anyOf": []any{map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, map[string]any{"type": "null"}}},
-			"history_scope": map[string]any{"type": "string", "enum": []string{"", domain.WorkerHistoryDelegated, domain.WorkerHistoryParentSnapshot}},
+			"history_scope": map[string]any{"type": "string", "enum": []string{"", domain.WorkerHistoryDelegated, domain.WorkerHistoryParentSnapshot, domain.WorkerHistoryForkCompleted}},
 		}, "additionalProperties": false}
 	}
 	// The HTTP-only sidecar is flattened beside the sealed Report. Keep the
@@ -3804,7 +3813,7 @@ var openAPIFieldEnums = map[string][]string{
 	"AgentCodeCapabilitiesView.role":                           {string(domain.AgentRoleRoot)},
 	"AgentCodeCapabilitiesView.profile":                        {string(domain.ProfileCode), string(domain.ProfileReview), string(domain.ProfileLearn), string(domain.ProfileScript)},
 	"AgentCodeCapabilitiesView.permission_mode":                {string(domain.RunExecutionPermissionAsk), string(domain.RunExecutionPermissionAuto), string(domain.RunExecutionPermissionFull), string(domain.RunExecutionPermissionConservative), string(domain.RunExecutionPermissionApproval), string(domain.RunExecutionPermissionFullAccess), string(domain.RunExecutionPermissionDebug)},
-	"AgentCodeToolCapabilityView.name":                         {string(toolgateway.WorkspaceListTool), string(toolgateway.WorkspaceReadTool), "workspace_view_image", string(toolgateway.WorkspaceGlobTool), string(toolgateway.WorkspaceGrepTool), string(toolgateway.WorkspaceChangeTool), string(toolgateway.WorkspaceApplyTool), string(toolgateway.WorkspaceDeleteTool)},
+	"AgentCodeToolCapabilityView.name":                         agentCodeCapabilityNames(),
 	"AgentCodeToolCapabilityView.class":                        {string(toolgateway.ClassWorkspaceRead), string(toolgateway.ClassWorkspaceWrite)},
 	"AgentCodeToolCapabilityView.source":                       {toolgateway.AgentCodeRegistryVersion},
 	"AgentCodeToolCapabilityView.approval":                     {"automatic", "proposal_then_operator_review", "approved_proposal_only", "operation_policy_then_existing_proposal", "authorized_proposal_only"},

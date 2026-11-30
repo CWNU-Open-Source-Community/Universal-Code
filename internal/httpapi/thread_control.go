@@ -67,6 +67,7 @@ type ThreadMessageControlRequestView struct {
 type ThreadTurnControlRequestView struct {
 	Version       string                           `json:"version"`
 	Content       string                           `json:"content"`
+	QuestionReply *domain.ThreadQuestionReply      `json:"question_reply,omitempty"`
 	Files         []domain.WorkspaceFileReference  `json:"files,omitempty"`
 	Images        []domain.ImageReference          `json:"images,omitempty"`
 	Attachments   []domain.FileAttachmentReference `json:"attachments,omitempty"`
@@ -130,6 +131,8 @@ func (a *API) routeThreads(request *http.Request, segments []string) (any, *Page
 		return a.thread(request, segments[1])
 	case 3:
 		switch segments[2] {
+		case "questions":
+			return a.threadQuestions(request, segments[1], "")
 		case "plan":
 			return a.threadPlanObservation(request, segments[1])
 		case "review":
@@ -157,6 +160,9 @@ func (a *API) routeThreads(request *http.Request, segments []string) (any, *Page
 			return state, nil, err
 		}
 	case 4:
+		if segments[2] == "questions" {
+			return a.threadQuestions(request, segments[1], segments[3])
+		}
 		if segments[2] == "messages" {
 			return a.savedThreadMessage(request, segments[1], segments[3])
 		}
@@ -909,7 +915,7 @@ func (a *API) serveThreadMutationControl(writer http.ResponseWriter, request *ht
 		}
 		result, err := a.threadTurnController.Execute(request.Context(),
 			application.ExecuteThreadTurnRequest{Version: view.Version, ThreadID: threadID,
-				Content: view.Content, OperationKey: operationKey,
+				Content: view.Content, OperationKey: operationKey, QuestionReply: view.QuestionReply,
 				Files: view.Files, Images: view.Images, Attachments: view.Attachments, MCPReferences: view.MCPReferences,
 				RequestedBy: "http_thread_operator"})
 		_ = responseControl.SetWriteDeadline(time.Now().Add(30 * time.Second))

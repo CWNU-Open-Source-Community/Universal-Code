@@ -18,11 +18,14 @@ func TestAgentCodeCapabilityMatrix(t *testing.T) {
 		ModeRevision: 1, PermissionRevision: 1}
 
 	plan := AgentCodeCapabilities(base)
-	if availableAgentCodeCount(plan) != 7 {
-		t.Fatalf("Code/Plan must expose exactly seven bounded read tools: %#v", plan)
+	readTools := map[ToolName]bool{WorkspaceListTool: true, WorkspaceReadTool: true, WorkspaceViewImageTool: true,
+		WorkspaceGlobTool: true, WorkspaceGrepTool: true, GitHubEvidenceListTool: true, GitHubEvidenceReadTool: true,
+		PresentTool: true, OfficeDocumentTool: true}
+	if availableAgentCodeCount(plan) != len(readTools) {
+		t.Fatalf("Code/Plan read capability count: %#v", plan)
 	}
 	for _, tool := range plan.Tools {
-		if tool.ReadOnly != tool.Available {
+		if tool.ReadOnly != tool.Available || tool.Available != readTools[tool.Name] {
 			t.Fatalf("Code/Plan availability mismatch: %#v", tool)
 		}
 	}
@@ -37,7 +40,7 @@ func TestAgentCodeCapabilityMatrix(t *testing.T) {
 
 	reviewScope := deliverScope
 	reviewScope.Profile = domain.ProfileReview
-	if availableAgentCodeCount(AgentCodeCapabilities(reviewScope)) != 7 {
+	if availableAgentCodeCount(AgentCodeCapabilities(reviewScope)) != len(readTools) {
 		t.Fatal("Review profile received workspace mutation tools")
 	}
 	cyberScope := deliverScope

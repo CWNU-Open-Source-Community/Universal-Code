@@ -45,6 +45,13 @@ func threadMessageIntentIdentity(request domain.ThreadMessageIntentRequest) (str
 	}
 	fingerprint := runmutation.Fingerprint("thread_message_intent_request.v1", request.ThreadID,
 		domain.OperatorSteeringContentSHA256(content), request.RequestedBy, string(raw))
+	if request.QuestionReply != nil {
+		replyJSON, err := json.Marshal(request.QuestionReply)
+		if err != nil {
+			return "", "", "", err
+		}
+		fingerprint = runmutation.Fingerprint("thread_question_reply.v1", fingerprint, string(replyJSON))
+	}
 	if len(request.Images) > 0 {
 		imagesJSON, err := json.Marshal(request.Images)
 		if err != nil {
@@ -310,6 +317,11 @@ func (s *SQLiteStore) commitThreadMessage(ctx context.Context, request domain.Th
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE thread_message_intents SET run_id = ?, message_id = ? WHERE operation_key_digest = ?`, run.ID, queued.Message.ID, key); err != nil {
 		return domain.OperatorSteeringEnqueueResult{}, err
+	}
+	if request.QuestionReply != nil {
+		if err := bindThreadQuestionReplyTx(ctx, tx, request, queued.Message.ID); err != nil {
+			return domain.OperatorSteeringEnqueueResult{}, err
+		}
 	}
 	return queued, tx.Commit()
 }

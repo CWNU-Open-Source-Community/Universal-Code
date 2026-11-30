@@ -62,9 +62,10 @@ func executeWorkspaceReadTool(root, workspaceID string, name toolgateway.ToolNam
 		if err := json.Unmarshal(payload, &input); err != nil {
 			return nil, nil, err
 		}
-		result, err := workspace.AgentCodeGrepFiles(root,
-			workspaceID, input.Query, input.Pattern, input.Cursor, input.Limit,
-			input.CaseSensitive, false, pathPolicy)
+		result, err := workspace.AgentCodeSearchLines(root, workspaceID, workspace.AgentCodeGrepOptions{
+			Query: input.Query, Pattern: input.Pattern, Cursor: input.Cursor, Limit: input.Limit,
+			CaseSensitive: input.CaseSensitive, Regex: input.Regex,
+		}, pathPolicy)
 		if err != nil {
 			return nil, nil, err
 		}

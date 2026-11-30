@@ -47,6 +47,7 @@ func ValidateThreadMessageFiles(files []WorkspaceFileReference) error {
 
 type ThreadMessageIntentRequest struct {
 	ThreadID      string
+	QuestionReply *ThreadQuestionReply
 	Content       string
 	OperationKey  string
 	RequestedBy   string

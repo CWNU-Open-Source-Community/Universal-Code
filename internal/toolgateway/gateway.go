@@ -48,6 +48,9 @@ type ScriptRunStore interface {
 }
 
 type Gateway struct {
+	scheduleTasks              ScheduleTaskExecutor
+	workItems                  WorkItemToolExecutor
+	sessionGoal                SessionGoalExecutor
 	store                      Store
 	grantStore                 approval.GrantStore
 	budgetStore                toolbudget.Store
@@ -65,6 +68,7 @@ type Gateway struct {
 	structuredMemory           StructuredMemoryExecutor
 	historyRecall              HistoryRecallExecutor
 	threadPeerMessages         ThreadPeerMessagesExecutor
+	subagentControl            SubagentControlExecutor
 	skillRead                  SkillReadExecutor
 	delegationProposals        SpecialistDelegationExecutor
 	childTaskProposals         ChildTaskProposalExecutor
@@ -111,6 +115,8 @@ func New(store Store, checker policy.Checker) *Gateway {
 		artifacts:       artifact.NewManager(store),
 		waitGraph:       waitgraph.Default(),
 	}
+	gateway.sessionGoal, _ = store.(SessionGoalExecutor)
+	gateway.scheduleTasks, _ = store.(ScheduleTaskExecutor)
 	return gateway
 }
 
@@ -981,6 +987,20 @@ func validateToolArguments(call ToolCall) error {
 			return fmt.Errorf("tool %s requires an operation key", call.Name)
 		}
 		switch call.Name {
+		case SessionGoalTool, ScheduleTaskTool:
+			if call.RequestedBy != "run_supervisor" || call.AgentID == "" || call.AgentAttemptID == "" ||
+				(call.Name == ScheduleTaskTool && call.WorkspaceID == "") ||
+				call.SpecialistToolCallID != "" || call.SupervisorTurn <= 0 || call.SupervisorToolCallID == "" || call.LeaseID == "" {
+				return fmt.Errorf("%s requires a recorded root model call", call.Name)
+			}
+		case WorkItemListTool, WorkItemTransitionTool:
+			if !recordedExecutionActor(call) || call.AgentID == "" || call.AgentAttemptID == "" ||
+				call.LeaseID == "" || (call.RequestedBy == "run_supervisor" &&
+				(call.SupervisorTurn <= 0 || call.SupervisorToolCallID == "")) {
+				return errors.New("work item tools require a recorded root or delegated worker call")
+			}
+			_, err := normalizeWorkItemToolPayload(call.Name, call.Payload)
+			return err
 		case WorkItemCreateTool:
 			// Memory admission validates the original fields; its catalog normalizer
 			// also redacts and revalidates them, which can expand bounded text.

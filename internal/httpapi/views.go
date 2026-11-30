@@ -1244,6 +1244,7 @@ type ThreadTranscriptItemView struct {
 	DetailAvailable       bool                             `json:"detail_available,omitempty"`
 	ActivitySummary       *ThreadActivitySummaryView       `json:"activity_summary,omitempty"`
 	WebEvidence           *ThreadWebEvidenceView           `json:"web_evidence,omitempty"`
+	PresentedFiles        []string                         `json:"presented_files,omitempty"`
 	Images                []domain.WorkspaceImage          `json:"images,omitempty"`
 	Attachments           []domain.WorkspaceFileAttachment `json:"attachments,omitempty"`
 	Provisional           bool                             `json:"provisional"`
@@ -2011,13 +2012,19 @@ func threadTranscriptItemView(value threadtranscript.Item) ThreadTranscriptItemV
 		Detail: value.Detail, Status: value.Status, Verifiable: value.Verifiable,
 		InstructionAuthorized: value.InstructionAuthorized, AgentID: value.AgentID, AttemptID: value.AttemptID,
 		ModelAttempt: value.ModelAttempt, Model: value.Model, ModelName: value.ModelName, ToolRound: value.ToolRound,
-		ToolName: value.ToolName, StreamResponseID: value.StreamResponseID,
+		ToolName: value.ToolName, PresentedFiles: value.PresentedFiles, StreamResponseID: value.StreamResponseID,
 		StreamItemID: value.StreamItemID, StreamCallID: value.StreamCallID,
 		DurableCallID: value.DurableCallID, SourceRef: value.SourceRef,
 		BoundaryReason: value.BoundaryReason, DeliveryMode: value.DeliveryMode,
 		PromotedToMessageID: value.PromotedToMessageID, PromotedFromMessageID: value.PromotedFromMessageID,
 		Provisional: value.Provisional,
 		Durable:     value.Durable, CreatedAt: value.CreatedAt,
+	}
+	if value.OfficeImage != nil {
+		view.Images = []domain.WorkspaceImage{*value.OfficeImage}
+	}
+	if value.OfficeFile != nil {
+		view.Attachments = []domain.WorkspaceFileAttachment{*value.OfficeFile}
 	}
 	if value.Task != nil {
 		view.Task = &ThreadTranscriptTaskView{ID: value.Task.ID, InputMessageID: value.Task.InputMessageID,

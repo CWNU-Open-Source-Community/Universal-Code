@@ -33904,6 +33904,186 @@
         "x-cyberagent-read-only": true
       }
     },
+    "/api/v1/threads/{thread_id}/questions": {
+      "get": {
+        "operationId": "listPendingThreadQuestions",
+        "summary": "List unanswered questions in the chat",
+        "description": "Returns the questions and suggested answers from each completed ask_user batch awaiting a reply.",
+        "tags": [
+          "Threads"
+        ],
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "description": "Thread identity",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[^/\\\\\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ThreadQuestionRequest"
+                      },
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "version": {
+                      "const": "api.v1",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "request_id",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "414": {
+            "$ref": "#/components/responses/RequestTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ResourceExhausted"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "504": {
+            "$ref": "#/components/responses/GatewayTimeout"
+          }
+        },
+        "x-cyberagent-read-only": true
+      }
+    },
+    "/api/v1/threads/{thread_id}/questions/{request_id}": {
+      "get": {
+        "operationId": "getThreadQuestionRequest",
+        "summary": "Read the original questions and their answers",
+        "description": "A reply is submitted through the Thread turn endpoint with question_reply and Idempotency-Key question-{request_id}.",
+        "tags": [
+          "Threads"
+        ],
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "description": "Thread identity",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[^/\\\\\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ThreadQuestionRequest"
+                    },
+                    "request_id": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "version": {
+                      "const": "api.v1",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "request_id",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "414": {
+            "$ref": "#/components/responses/RequestTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ResourceExhausted"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "504": {
+            "$ref": "#/components/responses/GatewayTimeout"
+          }
+        },
+        "x-cyberagent-read-only": true
+      }
+    },
     "/api/v1/threads/{thread_id}/queued-messages": {
       "get": {
         "operationId": "listThreadQueuedMessages",
@@ -38613,11 +38793,15 @@
           },
           "name": {
             "enum": [
+              "office_document",
+              "present",
+              "workspace_view_image",
               "workspace_list",
               "workspace_read",
-              "workspace_view_image",
               "workspace_glob",
               "workspace_grep",
+              "github_review_evidence_list",
+              "github_review_evidence_read",
               "workspace_change",
               "workspace_apply",
               "workspace_delete"
@@ -65144,6 +65328,10 @@
       "ScheduledJobTransitionRequestView": {
         "additionalProperties": false,
         "properties": {
+          "execution_consent_version": {
+            "format": "int32",
+            "type": "integer"
+          },
           "expected_revision": {
             "format": "int64",
             "minimum": 1,
@@ -73660,6 +73848,95 @@
         ],
         "type": "object"
       },
+      "ThreadQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question"
+        ],
+        "type": "object"
+      },
+      "ThreadQuestionReply": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "request_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "answers"
+        ],
+        "type": "object"
+      },
+      "ThreadQuestionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadQuestion"
+            },
+            "type": "array"
+          },
+          "request_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "run_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "thread_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "turn": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "thread_id",
+          "run_id",
+          "request_id",
+          "turn",
+          "questions"
+        ],
+        "type": "object"
+      },
       "ThreadQueuedMessageView": {
         "additionalProperties": false,
         "properties": {
@@ -74742,6 +75019,12 @@
             "format": "int32",
             "type": "integer"
           },
+          "presented_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "promoted_from_message_id": {
             "maxLength": 256,
             "minLength": 1,
@@ -74940,6 +75223,9 @@
                 },
                 "maxItems": 4,
                 "type": "array"
+              },
+              "question_reply": {
+                "$ref": "#/components/schemas/ThreadQuestionReply"
               },
               "version": {
                 "enum": [
@@ -79140,7 +79426,8 @@
             "enum": [
               "",
               "delegated",
-              "parent_snapshot"
+              "parent_snapshot",
+              "fork_completed_turns"
             ],
             "type": "string"
           },

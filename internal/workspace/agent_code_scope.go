@@ -79,6 +79,15 @@ func AgentCodeScopedGlobFiles(root, workspaceID, pattern, cursor string, limit i
 func AgentCodeScopedGrepFiles(root, workspaceID, query, pattern, cursor string,
 	limit int, caseSensitive bool, scopes []AgentCodeScopePath, policies ...AgentCodePathPolicy,
 ) (AgentCodeGrep, error) {
+	return AgentCodeScopedSearchLines(root, workspaceID, AgentCodeGrepOptions{
+		Query: query, Pattern: pattern, Cursor: cursor, Limit: limit, CaseSensitive: caseSensitive,
+	}, scopes, policies...)
+}
+
+func AgentCodeScopedSearchLines(root, workspaceID string, options AgentCodeGrepOptions,
+	scopes []AgentCodeScopePath, policies ...AgentCodePathPolicy,
+) (AgentCodeGrep, error) {
+	query, pattern, limit := options.Query, options.Pattern, options.Limit
 	if err := validateAgentWorkspaceID(workspaceID); err != nil {
 		return AgentCodeGrep{}, err
 	}
@@ -99,6 +108,10 @@ func AgentCodeScopedGrepFiles(root, workspaceID, query, pattern, cursor string,
 		return AgentCodeGrep{}, apperror.New(apperror.CodeInvalidArgument,
 			fmt.Sprintf("workspace grep limit must be between 1 and %d", MaxAgentCodeGrepMatches))
 	}
+	matchesLine, err := agentGrepMatcher(query, options.CaseSensitive, options.Regex)
+	if err != nil {
+		return AgentCodeGrep{}, err
+	}
 	workspace, err := openAgentWorkspace(root, policies...)
 	if err != nil {
 		return AgentCodeGrep{}, err
@@ -107,20 +120,16 @@ func AgentCodeScopedGrepFiles(root, workspaceID, query, pattern, cursor string,
 	if err != nil {
 		return AgentCodeGrep{}, err
 	}
-	fingerprint := workspace.cursorFingerprint("scoped-grep", workspaceID,
-		workspace.fingerprint, query, pattern, fmt.Sprintf("case=%t", caseSensitive),
+	fingerprint := workspace.cursorFingerprint(options.operation("scoped-grep"), workspaceID,
+		workspace.fingerprint, query, pattern, fmt.Sprintf("case=%t", options.CaseSensitive),
 		agentCodeScopeFingerprint(normalized))
-	after, err := decodeAgentCursor(cursor, fingerprint)
+	after, err := decodeAgentCursor(options.Cursor, fingerprint)
 	if err != nil {
 		return AgentCodeGrep{}, err
 	}
 	files, scanTruncated, err := workspace.scanScopedFiles(normalized)
 	if err != nil {
 		return AgentCodeGrep{}, err
-	}
-	needle := query
-	if !caseSensitive {
-		needle = strings.ToLower(needle)
 	}
 	result := AgentCodeGrep{ProtocolVersion: AgentCodeToolsProtocolVersion,
 		WorkspaceID: workspaceID, RootFingerprint: workspace.fingerprint,
@@ -163,11 +172,7 @@ func AgentCodeScopedGrepFiles(root, workspaceID, query, pattern, cursor string,
 				unsafe = true
 				break
 			}
-			haystack := raw
-			if !caseSensitive {
-				haystack = strings.ToLower(haystack)
-			}
-			if !strings.Contains(haystack, needle) {
+			if !matchesLine(raw) {
 				continue
 			}
 			key := fmt.Sprintf("%s\x1f%010d", candidate, line)

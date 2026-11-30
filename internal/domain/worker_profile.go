@@ -14,6 +14,7 @@ const MaxWorkerTools = 128
 const (
 	WorkerHistoryDelegated      = "delegated"
 	WorkerHistoryParentSnapshot = "parent_snapshot"
+	WorkerHistoryForkCompleted  = "fork_completed_turns"
 )
 
 // WorkerProfile opts an admitted child into execution tools. A nil profile keeps
@@ -28,8 +29,8 @@ func NormalizeWorkerProfile(profile *WorkerProfile) (*WorkerProfile, error) {
 	if profile == nil {
 		return nil, nil
 	}
-	if profile.HistoryScope != "" && profile.HistoryScope != WorkerHistoryDelegated && profile.HistoryScope != WorkerHistoryParentSnapshot {
-		return nil, errors.New("worker history_scope must be delegated or parent_snapshot")
+	if profile.HistoryScope != "" && profile.HistoryScope != WorkerHistoryDelegated && profile.HistoryScope != WorkerHistoryParentSnapshot && profile.HistoryScope != WorkerHistoryForkCompleted {
+		return nil, errors.New("worker history_scope must be delegated, parent_snapshot or fork_completed_turns")
 	}
 	if profile.Tools == nil {
 		return &WorkerProfile{HistoryScope: profile.HistoryScope}, nil
@@ -81,6 +82,18 @@ func (p *WorkerProfile) EffectiveHistoryScope() string {
 		return WorkerHistoryDelegated
 	}
 	return p.HistoryScope
+}
+
+func (p *WorkerProfile) HasParentHistory() bool {
+	return p.EffectiveHistoryScope() == WorkerHistoryParentSnapshot || p.EffectiveHistoryScope() == WorkerHistoryForkCompleted
+}
+
+// Forked turns are historical conversation data. The current task brief is
+// the child's source of instructions and tool authority.
+type WorkerForkTurn struct {
+	User      string `json:"parent_input"`
+	Assistant string `json:"parent_reply"`
+	Excerpt   bool   `json:"excerpt,omitempty"`
 }
 
 // AllowsTool applies delegated narrowing; the host separately intersects the

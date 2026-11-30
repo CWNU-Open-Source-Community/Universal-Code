@@ -300,6 +300,22 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 	action domain.ScheduledJobAction, expectedRevision int64, at time.Time,
 	operation domain.ScheduledJobOperation,
 ) (domain.ScheduledJob, bool, error) {
+	return s.transitionScheduledJob(ctx, jobID, action, expectedRevision, at, operation, nil)
+}
+
+func (s *SQLiteStore) ConfirmScheduledJobExecution(ctx context.Context, operation domain.ScheduledJobOperation,
+	consent domain.ScheduledJobExecutionConsent,
+) (domain.ScheduledJob, bool, error) {
+	if err := consent.Validate(); err != nil || operation.Action != domain.ScheduledJobResume || consent.JobID != operation.JobID ||
+		consent.RunID != operation.RunID || consent.ConfirmedBy != operation.RequestedBy || !consent.ConfirmedAt.Equal(operation.CreatedAt) {
+		return domain.ScheduledJob{}, false, apperror.New(apperror.CodeInvalidArgument, "schedule confirmation differs from its operator request")
+	}
+	return s.transitionScheduledJob(ctx, operation.JobID, operation.Action, operation.ExpectedRevision, operation.CreatedAt, operation, &consent)
+}
+
+func (s *SQLiteStore) transitionScheduledJob(ctx context.Context, jobID string, action domain.ScheduledJobAction,
+	expectedRevision int64, at time.Time, operation domain.ScheduledJobOperation, consent *domain.ScheduledJobExecutionConsent,
+) (domain.ScheduledJob, bool, error) {
 	jobID = strings.TrimSpace(jobID)
 	at = at.UTC()
 	if !domain.ValidAgentID(jobID) || !action.Valid() || action == domain.ScheduledJobCreate ||
@@ -345,6 +361,28 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 	if err != nil {
 		return domain.ScheduledJob{}, false, err
 	}
+	if consent != nil {
+		if record.Job.Spec.ExecutionMode != domain.ScheduledJobAutomatic || record.Job.ExecutionConsentVersion != 0 || record.Job.CreatedBy != modelScheduleCreator {
+			return domain.ScheduledJob{}, false, apperror.New(apperror.CodeConflict, "only a pending chat schedule accepts execution confirmation")
+		}
+		raw, err := json.Marshal(consent)
+		if err != nil {
+			return domain.ScheduledJob{}, false, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO scheduled_job_execution_consents(job_id,version,consent_json) VALUES(?,?,?)`, jobID, consent.Version, string(raw)); err != nil {
+			return domain.ScheduledJob{}, false, err
+		}
+		record.Job.ExecutionConsentVersion = consent.Version
+	}
+	job, _, err := transitionScheduledJobTx(ctx, tx, record, operation)
+	if err != nil {
+		return domain.ScheduledJob{}, false, err
+	}
+	return job, false, tx.Commit()
+}
+
+func transitionScheduledJobTx(ctx context.Context, tx *sql.Tx, record scheduledJobRecord, operation domain.ScheduledJobOperation) (domain.ScheduledJob, bool, error) {
+	expectedRevision, at, action := operation.ExpectedRevision, operation.CreatedAt, operation.Action
 	job := record.Job
 	if job.OwnerRunID != operation.RunID || job.Revision != expectedRevision ||
 		at.Before(job.UpdatedAt) {
@@ -367,12 +405,18 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 		job.ActiveLeaseExpiresAt = nil
 		eventType = events.ScheduledJobPausedEvent
 	case domain.ScheduledJobResume:
+		if job.Spec.ExecutionMode == domain.ScheduledJobAutomatic && job.ExecutionConsentVersion == 0 {
+			return domain.ScheduledJob{}, false, apperror.New(apperror.CodeFailedPrecondition, "confirm this schedule in Automations before it can run")
+		}
 		if job.Status != domain.ScheduledJobPaused {
 			return domain.ScheduledJob{}, false, apperror.New(
 				apperror.CodeFailedPrecondition, "only paused scheduled jobs can be resumed")
 		}
 		job.Status = domain.ScheduledJobActive
 		next := at
+		if job.Spec.Schedule.AnchorAt.After(next) {
+			next = job.Spec.Schedule.AnchorAt
+		}
 		job.NextWakeAt = &next
 		eventType = events.ScheduledJobResumedEvent
 	case domain.ScheduledJobCancel:
@@ -418,9 +462,6 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 			false, false, false, at); err != nil {
 			return domain.ScheduledJob{}, false, err
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return domain.ScheduledJob{}, false, err
 	}
 	return job, false, nil
 }

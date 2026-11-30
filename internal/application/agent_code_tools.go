@@ -126,6 +126,20 @@ func (e *AgentCodeToolExecutor) ExecuteAgentCode(ctx context.Context,
 	var value any
 	var metadata = map[string]string{"workspace_id": scope.WorkspaceID}
 	switch name {
+	case toolgateway.OfficeDocumentTool:
+		value, err = e.officeDocument(ctx, scope, payload, pathPolicy)
+		if err != nil {
+			return toolgateway.AgentCodeExecutionResult{}, err
+		}
+	case toolgateway.PresentTool:
+		var files toolgateway.PresentPayload
+		if err := json.Unmarshal(payload, &files); err != nil {
+			return toolgateway.AgentCodeExecutionResult{}, err
+		}
+		if err := workspace.ValidateDeliverables(scope.WorkspaceRoot, files.Paths, pathPolicy); err != nil {
+			return toolgateway.AgentCodeExecutionResult{}, err
+		}
+		value = files
 	case toolgateway.WorkspaceViewImageTool:
 		value, err = e.viewWorkspaceImage(ctx, scope, payload, pathPolicy)
 		if err != nil {
@@ -382,6 +396,9 @@ func (e *AgentCodeToolExecutor) validateScope(ctx context.Context,
 				ModeRevision: mode.Revision, PermissionRevision: permission.Revision}); !available {
 			return apperror.New(apperror.CodePolicyDenied, reason)
 		}
+		return nil
+	}
+	if name == toolgateway.RunCodeTool && capabilities.AllowsWorkspaceTool(name) {
 		return nil
 	}
 	for _, item := range capabilities.Tools {

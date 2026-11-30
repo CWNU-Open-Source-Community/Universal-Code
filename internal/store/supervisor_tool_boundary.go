@@ -16,7 +16,7 @@ import (
 // original delivery stays in the journal; the next segment prepares that same
 // message atomically, so cancellation/restart always has an exact owner.
 func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain.Run,
-	checkpoint domain.SupervisorCheckpoint,
+	checkpoint domain.SupervisorCheckpoint, goalContinuation bool,
 ) (domain.OperatorSteeringMessage, string, error) {
 	var messageID, handoffID string
 	// Ask can complete the original handoff with root_wait while its input is
@@ -50,9 +50,9 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 	if err != nil {
 		return domain.OperatorSteeringMessage{}, "", err
 	}
-	// Early segment boundaries (e.g. context pressure) can roll over once at
-	// least one native tool round has completed; zero-round turns cannot.
-	if rounds <= 0 {
+	// A tool boundary needs a completed native round. An active chat goal can
+	// also continue a text-only turn using the same prepared operator message.
+	if rounds <= 0 && !goalContinuation {
 		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeFailedPrecondition,
 			"Internal tool continuation requires a completed tool-round boundary")
 	}
@@ -65,10 +65,16 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 		return domain.OperatorSteeringMessage{}, "", err
 	}
 	if checkpoint.NextTurn >= budget.MaxTurns || (budget.MaxTokens > 0 && checkpoint.TotalTokens >= budget.MaxTokens) {
+		if goalContinuation {
+			return domain.OperatorSteeringMessage{}, "", nil
+		}
 		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeResourceExhausted,
 			"Run budget is exhausted before the next tool segment")
 	}
 	if budget.TimeoutSeconds > 0 && checkpoint.ExecutionMillis >= budget.TimeoutSeconds*1000 {
+		if goalContinuation {
+			return domain.OperatorSteeringMessage{}, "", nil
+		}
 		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeDeadlineExceeded,
 			"Run execution timeout is exhausted before the next tool segment")
 	}
@@ -78,6 +84,9 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 			return domain.OperatorSteeringMessage{}, "", err
 		}
 		if consumed >= budget.MaxToolCalls {
+			if goalContinuation {
+				return domain.OperatorSteeringMessage{}, "", nil
+			}
 			return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeResourceExhausted,
 				"Run tool-call budget is exhausted before the next tool segment")
 		}

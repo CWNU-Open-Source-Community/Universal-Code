@@ -31,6 +31,15 @@ export type ThreadTranscriptActivityItem = ThreadTranscriptItemView & {
 export type NarrativeEntry = (
   | {
       id: string;
+      kind: "files";
+      files: string[];
+      images?: WorkspaceImageAttachment[];
+      attachments?: WorkspaceFileAttachment[];
+      runId: string;
+      createdAt: string;
+    }
+  | {
+      id: string;
       kind: "peer";
       message: ThreadPeerMessage;
       text: string;
@@ -271,6 +280,29 @@ export function projectThreadNarrative(
 
   for (const item of ordered) {
     const taskFields = narrativeTaskFields(item, tasks);
+    if (item.tool_name === "office_document" && item.kind === "tool_call" && item.source === "harness" &&
+      item.stage === "result" && item.status === "completed" && item.durable_call_id) {
+      const images = validImageAttachments(item.images) ? item.images : undefined;
+      const attachments = validFileAttachments(item.attachments) ? item.attachments : undefined;
+      if (images?.length || attachments?.length) {
+        result.push({ id: item.id, kind: "files", files: [], images, attachments, runId: item.run_id, createdAt: item.created_at, ...taskFields });
+        continue;
+      }
+    }
+    if (item.tool_name === "present" && item.kind === "tool_call") {
+      if (item.presented_files?.length) {
+        result.push({ id: item.id, kind: "files", files: item.presented_files, runId: item.run_id,
+          createdAt: item.created_at, ...taskFields });
+      } else if (item.status === "failed" || item.status === "denied") {
+        const key = `present:${item.run_id}:${item.durable_call_id || item.canonical_id}`;
+        if (!noticeEvents.has(key)) {
+          noticeEvents.add(key);
+          result.push({ id: item.id, kind: "notice", tone: "warning", text: t("文件交付失败", "File delivery failed"),
+            createdAt: item.created_at, ...taskFields });
+        }
+      }
+      continue;
+    }
     if (item.sequence === 0 || isArtifactStoragePlaceholder(item)) continue;
     if (item.source === "harness" && item.kind === "tool_call" && !item.tool_name &&
       item.title.trim() === "工具批次完成") continue;

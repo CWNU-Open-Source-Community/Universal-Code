@@ -5710,6 +5710,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/threads/{thread_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List unanswered questions in the chat
+         * @description Returns the questions and suggested answers from each completed ask_user batch awaiting a reply.
+         */
+        get: operations["listPendingThreadQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/threads/{thread_id}/questions/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the original questions and their answers
+         * @description A reply is submitted through the Thread turn endpoint with question_reply and Idempotency-Key question-{request_id}.
+         */
+        get: operations["getThreadQuestionRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/threads/{thread_id}/queued-messages": {
         parameters: {
             query?: never;
@@ -13378,6 +13418,8 @@ export interface components {
             version: "scheduled-job.v1";
         };
         ScheduledJobTransitionRequestView: {
+            /** Format: int32 */
+            execution_consent_version?: number;
             /** Format: int64 */
             expected_revision: number;
             /** @enum {string} */
@@ -15432,6 +15474,28 @@ export interface components {
             thread_id: string;
             version: string;
         };
+        ThreadQuestion: {
+            id: string;
+            options?: string[];
+            question: string;
+        };
+        ThreadQuestionReply: {
+            answers: {
+                [key: string]: string;
+            };
+            request_id: string;
+        };
+        ThreadQuestionRequest: {
+            answers?: {
+                [key: string]: string;
+            };
+            questions: components["schemas"]["ThreadQuestion"][];
+            request_id: string;
+            run_id: string;
+            thread_id: string;
+            /** Format: int32 */
+            turn: number;
+        };
         ThreadQueuedMessageView: {
             attachments: components["schemas"]["WorkspaceFileAttachment"][];
             can_cancel: boolean;
@@ -15706,6 +15770,7 @@ export interface components {
             peer_message?: components["schemas"]["ThreadPeerMessage"];
             /** Format: int32 */
             position?: number;
+            presented_files?: string[];
             promoted_from_message_id?: string;
             promoted_to_message_id?: string;
             provisional: boolean;
@@ -15752,6 +15817,7 @@ export interface components {
             files?: components["schemas"]["WorkspaceFileReference"][];
             images?: components["schemas"]["ImageReference"][];
             mcp_references?: components["schemas"]["MCPReference"][];
+            question_reply?: components["schemas"]["ThreadQuestionReply"];
             /** @enum {string} */
             version: "thread_message_submission.v1";
         } & ({
@@ -16791,7 +16857,7 @@ export interface components {
         };
         WorkerProfile: {
             /** @enum {string} */
-            history_scope?: "" | "delegated" | "parent_snapshot";
+            history_scope?: "" | "delegated" | "parent_snapshot" | "fork_completed_turns";
             tools?: string[] | null;
         };
         WorkflowBlocked: {
@@ -31058,6 +31124,81 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["ThreadPullRequestResult"];
+                        request_id: string;
+                        /** @constant */
+                        version: "api.v1";
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            414: components["responses"]["RequestTooLarge"];
+            429: components["responses"]["ResourceExhausted"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+            504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    listPendingThreadQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Thread identity */
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ThreadQuestionRequest"][];
+                        request_id: string;
+                        /** @constant */
+                        version: "api.v1";
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            414: components["responses"]["RequestTooLarge"];
+            429: components["responses"]["ResourceExhausted"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+            504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    getThreadQuestionRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Thread identity */
+                thread_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ThreadQuestionRequest"];
                         request_id: string;
                         /** @constant */
                         version: "api.v1";

@@ -58,6 +58,7 @@ type BatchDeliveryGrepRequest struct {
 	Cursor        string
 	Limit         int
 	CaseSensitive bool
+	Regex         bool
 }
 
 type BatchDeliveryChangeRequest struct {
@@ -260,9 +261,9 @@ func (s *BatchDeliveryService) BatchGrep(ctx context.Context,
 		return result, apperror.New(apperror.CodePolicyDenied,
 			"batch child search capability is unavailable")
 	}
-	value, err := workspace.AgentCodeScopedGrepFiles(binding.workspace.WorktreeRoot,
-		batchChildWorkspaceID(binding), request.Query, request.Pattern, request.Cursor,
-		request.Limit, request.CaseSensitive,
+	value, err := workspace.AgentCodeScopedSearchLines(binding.workspace.WorktreeRoot, batchChildWorkspaceID(binding),
+		workspace.AgentCodeGrepOptions{Query: request.Query, Pattern: request.Pattern, Cursor: request.Cursor,
+			Limit: request.Limit, CaseSensitive: request.CaseSensitive, Regex: request.Regex},
 		batchDeliverySearchScopes(binding.task.OwnershipHints), binding.pathPolicy)
 	if err != nil {
 		return result, apperror.Normalize(err)

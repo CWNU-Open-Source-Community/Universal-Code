@@ -252,6 +252,12 @@ function MessageMarkdown({ entry, onOpenFile }: {
 
 const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpenFile, onBranch, onOpenThread, onCompose, presentation, hidden }: NarrativeRowProps) {
   const { t } = useLocale();
+  if (entry.kind === "files") return <li className="v2-presented-files" data-conv-entry-key={entry.id} tabIndex={-1}>
+    <span>{t("交付文件", "Deliverables")}</span>
+    {entry.files.length > 0 && <ul>{entry.files.map((path) => <li key={path}><ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile}>{path}</ResourceLink></li>)}</ul>}
+    <V2ImagePreview client={client} images={entry.images ?? []} />
+    <V2FileAttachments client={client} attachments={entry.attachments ?? []} />
+  </li>;
   if (entry.kind === "peer") return <li className="v2-peer-turn" data-conv-entry-key={entry.id} tabIndex={-1}><V2PeerMessageCard message={entry.message}
     threadID={threadID} onOpenThread={onOpenThread} /></li>;
   if (entry.kind === "user" && entry.status === "cancelled" && entry.promotedToMessageID) return <li className="v2-user-turn" data-conv-entry-key={entry.id} data-message-ids={entry.id} tabIndex={-1}>

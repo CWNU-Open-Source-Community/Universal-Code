@@ -123,11 +123,11 @@ func (c SupervisorToolCall) Validate() error {
 		c.Position <= 0 || c.Position > MaxSupervisorToolCallsPerRound || c.ModelAttempt <= 0 {
 		return errors.New("supervisor tool turn, round, position, and model attempt are invalid")
 	}
-	if c.ToolName != "work_item_create" && c.ToolName != "note_create" &&
-		c.ToolName != "history_search" && c.ToolName != "history_read" && c.ToolName != "skill_read" &&
+	if c.ToolName != "work_item_create" && c.ToolName != "work_item_list" && c.ToolName != "work_item_transition" && c.ToolName != "note_create" &&
+		c.ToolName != "schedule_task" && c.ToolName != "session_goal" && c.ToolName != "history_search" && c.ToolName != "history_read" && c.ToolName != "skill_read" &&
 		c.ToolName != "specialist_delegation_propose" &&
-		c.ToolName != "child_task_propose" &&
-		c.ToolName != "context_pin_propose" &&
+		c.ToolName != "child_task_propose" && c.ToolName != "subagent_control" &&
+		c.ToolName != "context_pin_propose" && c.ToolName != "ask_user" &&
 		c.ToolName != "thread_list" && c.ToolName != "thread_send_message" &&
 		c.ToolName != "plan_delivery_propose" &&
 		c.ToolName != "controlled_command_propose" &&
@@ -140,8 +140,8 @@ func (c SupervisorToolCall) Validate() error {
 		c.ToolName != "mcp_tool_call" &&
 		c.ToolName != "mcp_tool_search" &&
 		!isWebEvidenceSupervisorTool(c.ToolName) &&
-		c.ToolName != "workspace_list" && c.ToolName != "workspace_read" &&
-		c.ToolName != "workspace_view_image" &&
+		c.ToolName != "workspace_list" && c.ToolName != "workspace_read" && c.ToolName != "run_code" &&
+		c.ToolName != "workspace_view_image" && c.ToolName != "present" && c.ToolName != "office_document" &&
 		c.ToolName != "workspace_glob" && c.ToolName != "workspace_grep" &&
 		c.ToolName != "workspace_change" && c.ToolName != "workspace_apply" &&
 		c.ToolName != "workspace_delete" &&
@@ -206,8 +206,8 @@ func isRiskEscalationSupervisorTool(name string, payload string) bool {
 
 func isAgentCodeSupervisorTool(name string) bool {
 	switch name {
-	case "workspace_list", "workspace_read", "workspace_view_image", "workspace_glob", "workspace_grep",
-		"workspace_change", "workspace_apply", "workspace_delete",
+	case "workspace_list", "workspace_read", "workspace_view_image", "present", "office_document", "workspace_glob", "workspace_grep",
+		"workspace_change", "workspace_apply", "workspace_delete", "run_code",
 		"github_review_evidence_list", "github_review_evidence_read":
 		return true
 	default:

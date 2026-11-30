@@ -49,6 +49,7 @@ type threadEpochTransitionStore interface {
 }
 
 type ExecuteThreadTurnRequest struct {
+	QuestionReply *domain.ThreadQuestionReply
 	onSubmitted   func(SubmitThreadMessageResult)
 	queued        *SubmitThreadMessageResult
 	automatic     bool
@@ -160,7 +161,7 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 	normalized, err := normalizeSubmitThreadMessageRequest(SubmitThreadMessageRequest{
 		Version: request.Version, ThreadID: request.ThreadID, Content: request.Content,
 		OperationKey: request.OperationKey, RequestedBy: request.RequestedBy,
-		Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences, plan: request.plan,
+		Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences, plan: request.plan, questionReply: request.QuestionReply,
 	})
 	if err != nil {
 		return ExecuteThreadTurnResult{}, err

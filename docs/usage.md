@@ -593,6 +593,18 @@ available in `GET /api/v1/runs/{run_id}` and the Desktop Run overview. Runs crea
 without a registered Workspace retain compatibility, but their snapshot marks all
 seven tools unavailable and the Supervisor does not advertise them.
 
+`workspace_grep` searches each UTF-8 line for the literal `query` by default.
+Set `"regex": true` to use Go regular expressions such as `^func Load[0-9]+$`.
+The separate `pattern` field filters file paths using glob syntax. Keep the query,
+path pattern, case sensitivity and regex setting when requesting another page.
+
+In a Code chat, the root model can list its assigned work with `work_item_list`.
+The response includes the ID and version needed by `work_item_transition`.
+An active chat goal can also be tracked with `session_goal`. On Deliver, an
+active goal continues the accepted input across turns within the Run budget.
+The model can record progress, pause, block, cancel or complete the goal.
+A request for user input or approval suspends continuation.
+
 ### Shell completion / Shell 补全
 
 Install Bash completion in `~/.bashrc`.

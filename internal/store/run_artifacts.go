@@ -263,9 +263,9 @@ func validateArtifactSourceTx(ctx context.Context, tx *sql.Tx, request artifact.
 			return errors.New("artifact source scope does not match the stored MCP selection")
 		}
 		return nil
-	case "read_file", "list_workspace",
+	case "read_file", "list_workspace", "run_code",
 		"mcp_tool_call",
-		"workspace_list", "workspace_read", "workspace_view_image", "workspace_glob", "workspace_grep",
+		"workspace_list", "workspace_read", "workspace_view_image", "office_document", "present", "workspace_glob", "workspace_grep",
 		"workspace_change", "workspace_apply", "workspace_delete",
 		"code_workspace_symbols", "code_document_symbols", "code_definition",
 		"code_references", "code_implementation", "code_hover",

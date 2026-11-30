@@ -244,11 +244,17 @@ func NewAgentRunner(store AgentRunnerStore, router *llm.Router, checker policy.C
 		WithStructuredMemoryExecutor(NewStructuredMemoryToolExecutor(store)).
 		WithSpecialistDelegationExecutor(NewSpecialistDelegationToolExecutor(store)).
 		WithSkillCandidateExecutor(NewSkillCandidateToolExecutor(store))
+	if st, ok := store.(workItemToolStore); ok {
+		gateway.WithWorkItemExecutor(workItemTools{store: st})
+	}
 	if reader, ok := store.(builtinSkillReadStore); ok && skillRegistryErr == nil {
 		gateway.WithSkillReadExecutor(&builtinSkillReader{reader, skillRegistry})
 	}
 	if childTaskStore, ok := store.(ChildTaskMutationStore); ok {
 		gateway.WithChildTaskProposalExecutor(NewChildTaskToolExecutor(childTaskStore))
+	}
+	if control, ok := store.(toolgateway.SubagentControlExecutor); ok {
+		gateway.WithSubagentControl(control)
 	}
 	if pinStore, ok := store.(ThreadContextPinProposalStore); ok {
 		gateway.WithContextPinExecutor(contextPinToolExecutor{store: pinStore})
@@ -465,6 +471,9 @@ func (s *AgentRunner) WithExecutionPermissionCapabilities(
 		s.executionCapabilities = capabilities
 	}
 	s.installMCPExecutor()
+	if st, ok := s.store.(workItemToolStore); ok && s.tools != nil {
+		s.tools.WithWorkItemExecutor(workItemTools{store: st, caps: s.executionCapabilities})
+	}
 	if store, ok := s.store.(HistoryRecallToolStore); ok && s.tools != nil {
 		s.tools.WithHistoryRecallExecutor(NewHistoryRecallToolExecutor(store).
 			WithExecutionPermissionCapabilities(s.executionCapabilities))
@@ -837,7 +846,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		}
 		if err == nil {
 			prepared.context.memory, err = supervisorMemoryContextWithinBudget(prepared.context.memoryBudget, prepared.context.threadEndTurn, prepared.context.summary, prepared.context.hasSummary, prepared.context.workItems, prepared.context.notes, prepared.context.inbox.Messages,
-				prepared.context.projectInstructionSections, prepared.context.threadPinSections, prepared.context.longTermMemorySections, prepared.context.continuitySections, supervisorGoalContext(turn), prepared.context.recentOperatorSections)
+				prepared.context.projectInstructionSections, prepared.context.threadPinSections, prepared.context.longTermMemorySections, prepared.context.continuitySections, prepared.context.goalSections, prepared.context.recentOperatorSections)
 		}
 		if err == nil && prepared.context.hasSummary {
 			err = loadSupervisorHandoffArchive(ctx, s.store, turn.Run.SessionID, &prepared.context.memory)
@@ -977,7 +986,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if exposureErr != nil {
 			return result, s.recordFailure(ctx, &result, exposureErr, 0)
 		}
-		pinConfirmationWaiting := contextPinConfirmationBoundary(prepared.toolRounds)
+		awaitingInput := supervisorUserInputBoundary(prepared.toolRounds)
+		awaitingChild := subagentWaitTarget(prepared.toolRounds)
 		modelContextLayout := prepared.layout
 		privateHistory := s.router.RequiresPrivateAssistantHistory(prepared.ref)
 		boundary, boundaryErr := s.evaluateTurnSegmentBoundary(ctx, turn, prepared.toolRounds, privateHistory, forceContextPressure)
@@ -1000,12 +1010,16 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			})
 			modelContextLayout = modelContextLayout.shifted(1)
 		}
-		modelRequest, skillReadGuidance, err := s.requestWithBuiltinSkillReads(ctx, turn, modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount)
+		modelRequest, skillReadGuidance, err := s.requestWithBuiltinSkillReads(ctx, turn, modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount, officeSkillInContext(prepared.context.skillContext.Items))
 		if err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
-		if pinConfirmationWaiting {
-			modelRequest = contextPinConfirmationRequest(modelRequest)
+		if awaitingInput != "" {
+			modelRequest = supervisorUserInputRequest(modelRequest, awaitingInput)
+		}
+		if awaitingChild != "" {
+			modelRequest.Tools = nil
+			modelRequest.Messages = append(append([]llm.Message(nil), modelRequest.Messages...), llm.Message{Role: "user", Content: "The requested child wait is pending for " + awaitingChild + ". Return root_lifecycle.v1 action=wait with a short progress message so the child's authorized execution can acquire the Run lease. Its report returns through the parent inbox."})
 		}
 		exposurePrefixEnd := modelContextLayout.HistoryStart
 		if modelContextLayout.recentOperatorCount > 0 {
@@ -1264,8 +1278,10 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			_, continuationRepair := domain.SupervisorThreadContinueRepairRound(repairReason)
 			_, textToolRepair := domain.SupervisorTextToolRepairRound(repairReason)
 			switch {
-			case pinConfirmationWaiting:
-				parseErr = errors.New("context pin proposal requires user input; no further tools may run before the user replies")
+			case awaitingInput != "":
+				parseErr = fmt.Errorf("%s requires user input; return root_lifecycle action=wait", awaitingInput)
+			case awaitingChild != "":
+				parseErr = errors.New("pending child wait must release the Run lease before further tool calls")
 			case protocolRepair != 0 && !domain.IsSupervisorToolRequestRepair(repairReason) && !continuationRepair && !textToolRepair:
 				parseErr = errors.New("protocol repair response cannot request tools")
 			case boundary.MaxRoundsReached:
@@ -1277,11 +1293,13 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				parseErr = errors.New("private-history context window pressure prevents further tool calls in this segment")
 			default:
 				var preparedCalls []llm.ToolCall
+				offeredOptions := prepared.tools.options
+				offeredOptions.OfficeDocument = supervisorOffersTool(modelRequest.Tools, string(toolgateway.OfficeDocumentTool))
 				preparedCalls, parseErr = prepareSupervisorToolCalls(response.ToolCalls,
 					turn.Run.ID, turn.Checkpoint.NextTurn, len(prepared.toolRounds)+1,
 					turn.Mode.Surface, turn.Mode.Phase, prepared.tools.permission.Mode,
 					prepared.tools.skillCandidateEnabled, s.debugTerminalEnabled,
-					prepared.tools.options)
+					offeredOptions)
 				if parseErr == nil {
 					preparedCalls, parseErr = s.bindCommandRuntimeCalls(ctx, preparedCalls)
 				}
@@ -1385,8 +1403,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			evaluated := s.evaluateAgentRootAction(ctx, turn, response, prepared, protocolRepair, repairReason, boundary)
 			action, parseErr = evaluated.action, evaluated.err
 			rootActionRecovery, repairableRootResponse = evaluated.recovery, evaluated.repairable
-			if parseErr == nil && pinConfirmationWaiting && action.Kind != domain.RootActionWait {
-				parseErr = errors.New("context pin confirmation is pending: return root_lifecycle action=wait and wait for the user's selection")
+			if parseErr == nil && awaitingInput != "" && action.Kind != domain.RootActionWait {
+				parseErr = fmt.Errorf("%s requires user input; return root_lifecycle action=wait for the user's reply", awaitingInput)
+			}
+			if parseErr == nil && awaitingChild != "" && action.Kind != domain.RootActionWait {
+				parseErr = errors.New("return root_lifecycle action=wait for the requested child")
 			}
 		}
 		if parseErr != nil {

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { components } from "../src/api/schema.js";
 
 type Metadata = { workspace: string; read_token: string; control_token: string };
 const metadata = () => JSON.parse(process.env.WORKBENCH_JOURNEY_METADATA!) as Metadata;
@@ -74,6 +75,48 @@ async function submitRead(page: Page) {
   await expect(page.getByText("Read README.md: JOURNEY_FILE_PROOF_2026", { exact: true })).toBeVisible();
 }
 
+test("structured questions and Office deliveries persist in the original conversation", async ({ page }, info) => {
+  test.skip(process.env.CYBERAGENT_TEST_OFFICE !== "1", "Requires the optional Office engine.");
+  test.setTimeout(120_000);
+  await connect(page);
+  await importProject(page);
+  const workbook = await readFile(new URL("../../internal/application/testdata/office-budget.xlsx", import.meta.url));
+  await page.getByLabel("选择图片或文件", { exact: true }).setInputFiles({
+    name: "部门预算.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: workbook,
+  });
+  await expect(page.getByRole("button", { name: "下载文件 部门预算.xlsx" })).toBeEnabled();
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("请先确认交付格式，再转换部门预算并展示首页。");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  const select = page.getByRole("combobox", { name: "交付格式？", exact: true });
+  await expect(select).toBeVisible();
+  await page.reload();
+  await reconnect(page);
+  await select.selectOption({ label: "PDF" });
+  await select.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("ask-user.png") });
+  await page.getByRole("button", { name: "提交答复", exact: true }).click();
+  const pdf = page.getByRole("button", { name: "下载文件 部门预算.pdf", exact: true });
+  const preview = page.getByRole("button", { name: "预览图片 部门预算-p1.png", exact: true });
+  await expect(pdf).toBeEnabled({timeout: 60_000});
+  await expect(preview).toBeEnabled({timeout: 60_000});
+  await page.reload();
+  await reconnect(page);
+  await expect(select).toHaveCount(0);
+  await preview.scrollIntoViewIfNeeded();
+  await expect(pdf).toBeVisible();
+  await expect(preview.locator("img")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("office-delivery.png") });
+  const [download] = await Promise.all([page.waitForEvent("download"), pdf.click()]);
+  expect(download.suggestedFilename()).toBe("部门预算.pdf");
+  const downloaded = await download.path();
+  expect((await readFile(downloaded!)).subarray(0, 5).toString()).toBe("%PDF-");
+  await preview.click();
+  const viewer = page.getByRole("dialog", { name: "图片预览 部门预算-p1.png" });
+  await expect(viewer).toBeVisible();
+  expect(await viewer.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1);
+  await page.screenshot({ path: info.outputPath("office-page.png") });
+});
+
 async function withinViewport(locator: Locator, page: Page) {
   const bounds = await locator.boundingBox();
   expect(bounds).not.toBeNull();
@@ -81,6 +124,69 @@ async function withinViewport(locator: Locator, page: Page) {
   expect(bounds!.x).toBeGreaterThanOrEqual(-1);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
 }
+
+test("present opens the delivered file from its recorded Run", async ({ page }, info) => {
+  await connect(page);
+  await importProject(page);
+  const title = "发布核对清单.md";
+  const changes = "变更记录.csv";
+  const line = "发布前请复核默认权限和迁移结果。";
+  await writeFile(join(metadata().workspace, title), `# 发布核对清单\n\n${line}\n`);
+  await writeFile(join(metadata().workspace, changes), "模块,变更\n工作台,支持交付已有文件\n");
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("请交付发布核对清单和变更记录，供发布评审使用。");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  const files = page.locator(".v2-presented-files");
+  const link = files.getByRole("link", { name: title, exact: true });
+  await expect(link).toBeVisible();
+  await expect(files.getByRole("link", { name: changes, exact: true })).toBeVisible();
+  await expect(page.getByText("发布核对清单和变更记录已交付。", { exact: true })).toBeVisible();
+  const threadID = decodeURIComponent(new URL(page.url()).hash.split("/")[2]);
+  const journal = await page.request.get(`${origin()}/api/v1/threads/${encodeURIComponent(threadID)}/transcript?limit=100`, {
+    headers: { Authorization: `Bearer ${metadata().read_token}` },
+  });
+  expect(journal.ok()).toBe(true);
+  const { data } = await journal.json() as { data: components["schemas"]["ThreadTranscriptItemView"][] };
+  const receipt = data.find((item) => item.tool_name === "present" && item.presented_files?.includes(title));
+  expect(receipt?.presented_files).toEqual([title, changes]);
+  await files.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("present-files.png") });
+  await link.click();
+  await expect(page.locator(".workspace-explorer .explorer-file")).toContainText(line);
+  const identity = page.locator(".v2-file-drawer-context:visible details");
+  await identity.locator("summary").click();
+  await expect(identity.locator("code")).toHaveText(receipt!.run_id);
+  await page.screenshot({ path: info.outputPath("present-source-run.png") });
+});
+
+test("chat schedule is visible in Automations pending confirmation", async ({ page }, info) => {
+  await connect(page);
+  await importProject(page);
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("请从明天上午九点起，每天汇总未完成的发布待办，连续三天。");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.getByText("已准备连续三天的发布待办汇总。请在自动化中确认首次执行时间。", { exact: true })).toBeVisible();
+  const href = new URL(page.url()).hash;
+  const threadID = decodeURIComponent(href.split("/")[2]);
+  const response = await page.request.get(`${origin()}/api/v1/scheduled-jobs?limit=100`, {
+    headers: { Authorization: `Bearer ${metadata().read_token}` },
+  });
+  expect(response.ok()).toBe(true);
+  const { data } = await response.json() as { data: components["schemas"]["ScheduledJobListView"] };
+  const schedule = data.items.find((job) => job.spec.execution_target?.thread_id === threadID);
+  expect(schedule?.status).toBe("paused");
+  expect(schedule?.execution_consent_version ?? 0).toBe(0);
+  expect(schedule?.rounds_completed).toBe(0);
+  expect(schedule?.spec.max_rounds).toBe(3);
+  await page.getByRole("button", { name: "自动化", exact: true }).click();
+  await page.locator(".scheduled-task-list button").filter({ hasText: schedule!.id }).click();
+  const detail = page.locator(".scheduled-task-detail");
+  await expect(detail).toContainText(schedule!.spec.execution_target!.prompt);
+  const confirm = detail.getByRole("button", { name: "确认定时执行", exact: true });
+  await expect(confirm).toBeEnabled();
+  await confirm.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("schedule-pending-confirmation.png") });
+  await detail.getByRole("link", { name: "打开执行任务", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`, "u"));
+});
 
 async function narrowConversation(page: Page) {
   // Wait for the reconnected workbench to mount before changing its viewport.

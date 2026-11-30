@@ -120,6 +120,12 @@ func (s *SQLiteStore) ListAgentNodes(ctx context.Context, runID string) ([]domai
 func (s *SQLiteStore) SendAgentMessage(ctx context.Context, message domain.AgentMessage,
 	operationKey string,
 ) (domain.AgentMessage, bool, error) {
+	return s.sendAgentMessage(ctx, message, operationKey, nil)
+}
+
+func (s *SQLiteStore) sendAgentMessage(ctx context.Context, message domain.AgentMessage,
+	operationKey string, authorize func(*sql.Tx) error,
+) (domain.AgentMessage, bool, error) {
 	message.ID = strings.TrimSpace(message.ID)
 	message.RunID = strings.TrimSpace(message.RunID)
 	message.SenderAgentID = strings.TrimSpace(message.SenderAgentID)
@@ -191,6 +197,11 @@ func (s *SQLiteStore) SendAgentMessage(ctx context.Context, message domain.Agent
 	if _, err := tx.ExecContext(ctx, `UPDATE agent_nodes SET updated_at = updated_at WHERE id = ?`,
 		message.RecipientAgentID); err != nil {
 		return domain.AgentMessage{}, false, err
+	}
+	if authorize != nil {
+		if err := authorize(tx); err != nil {
+			return domain.AgentMessage{}, false, err
+		}
 	}
 	storedFingerprint, storedMessageID, found, err := getAgentMessageOperationTx(ctx, tx, keyDigest)
 	if err != nil {

@@ -71,8 +71,9 @@ type ScheduledJobObservationRequestView struct {
 }
 
 type ScheduledJobTransitionRequestView struct {
-	Version          string `json:"version"`
-	ExpectedRevision int64  `json:"expected_revision"`
+	ExecutionConsentVersion int    `json:"execution_consent_version,omitempty"`
+	Version                 string `json:"version"`
+	ExpectedRevision        int64  `json:"expected_revision"`
 }
 
 type ScheduledJobControlView struct {
@@ -207,7 +208,8 @@ func (a *API) serveScheduledJobControl(writer http.ResponseWriter,
 		result, err = a.scheduledJobController.Transition(request.Context(),
 			application.TransitionScheduledJobRequest{
 				Version: view.Version, RunID: runID, JobID: jobID, Action: action,
-				ExpectedRevision: view.ExpectedRevision, OperationKey: operationKey,
+				ExecutionConsentVersion: view.ExecutionConsentVersion,
+				ExpectedRevision:        view.ExpectedRevision, OperationKey: operationKey,
 				RequestedBy: "http_control",
 			})
 	}

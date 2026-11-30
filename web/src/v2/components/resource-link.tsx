@@ -55,10 +55,11 @@ function FloatingPreview({ trigger, filePath, fileRef, url, onEnter, onLeave, on
   </div>, trigger.closest(".v2-shell") ?? document.body);
 }
 
-export function ResourceLink({ href = "", children, runID, onOpenFile }: { href?: string; children: ReactNode; runID?: string; onOpenFile?: OpenFile }) {
+export function ResourceLink({ href = "", filePath, children, runID, onOpenFile }: { href?: string; filePath?: string; children: ReactNode; runID?: string; onOpenFile?: OpenFile }) {
   const { t } = useLocale();
   const { workspaceID } = useContext(ChatResourceContext);
-  const file = parseProjectFileLink(href), url = webURL(href);
+  const file = filePath === undefined ? parseProjectFileLink(href) : { path: filePath, line: undefined };
+  const url = file ? null : webURL(href);
   const trigger = useRef<HTMLAnchorElement>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const [hover, setHover] = useState(false);

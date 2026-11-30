@@ -74,8 +74,13 @@ type supervisorBrowserActionTools struct {
 }
 
 type supervisorToolOptions struct {
+	ScheduleTasks      bool
+	SessionGoal        bool
 	HistoryRecall      bool
+	ThreadQuestions    bool
+	OfficeDocument     bool
 	ThreadPeerMessages bool
+	SubagentControl    bool
 	BuiltinSkills      []toolgateway.BuiltinSkillDescriptor
 	OwnedFileWorkspace bool
 	CommandRuntime     supervisorCommandRuntimeTools
@@ -173,6 +178,18 @@ func supervisorStructuredToolSpecs(surface domain.ExecutionSurface,
 	}
 	out := make([]llm.ToolSpec, 0, len(definitions))
 	for _, definition := range definitions {
+		if definition.Name == toolgateway.ScheduleTaskTool && !configured.ScheduleTasks {
+			continue
+		}
+		if definition.Name == toolgateway.SessionGoalTool && !configured.SessionGoal {
+			continue
+		}
+		if definition.Name == toolgateway.AskUserTool && !configured.ThreadQuestions {
+			continue
+		}
+		if definition.Name == toolgateway.SubagentControlTool && !configured.SubagentControl {
+			continue
+		}
 		if toolgateway.IsThreadPeerMessageTool(definition.Name) && !configured.ThreadPeerMessages {
 			continue
 		}
@@ -230,9 +247,16 @@ func supervisorStructuredToolSpecs(surface domain.ExecutionSurface,
 		})
 	}
 	for _, definition := range agentCode.VisibleDefinitions() {
+		if definition.Name == toolgateway.OfficeDocumentTool && !configured.OfficeDocument {
+			continue
+		}
 		out = append(out, llm.ToolSpec{Name: string(definition.Name),
 			Description: definition.Description,
 			Parameters:  append(json.RawMessage(nil), definition.InputSchema...)})
+	}
+	if len(configured.AgentCode.Authority) > 0 && agentCode.AllowsWorkspaceTool(toolgateway.RunCodeTool) {
+		definition, _ := toolgateway.SupervisorToolDefinition(toolgateway.RunCodeTool)
+		out = append(out, llm.ToolSpec{Name: string(definition.Name), Description: definition.Description, Parameters: definition.InputSchema})
 	}
 	if surface == domain.ExecutionSurfaceCode &&
 		(phase == domain.ExecutionPhasePlan || phase == domain.ExecutionPhaseDeliver) {
@@ -285,6 +309,15 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 	}
 	if len(normalized) > 1 {
 		for _, call := range normalized {
+			if call.Name == string(toolgateway.SubagentControlTool) {
+				input, err := toolgateway.DecodeSubagentControl(call.Arguments)
+				if err != nil {
+					return nil, err
+				}
+				if input.Action == "wait" {
+					return nil, errors.New("wait must be the only call in its batch so this turn parks for exactly one child")
+				}
+			}
 			if call.Name == string(toolgateway.ContextPinProposeTool) {
 				return nil, errors.New("context pin proposal must be the only call in its batch so the user can answer before further work")
 			}
@@ -292,20 +325,26 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 	}
 	out := make([]llm.ToolCall, len(normalized))
 	seen := make(map[string]struct{}, len(normalized))
+	questionIDs := make(map[string]bool)
 	for index, call := range normalized {
 		name := toolgateway.ToolName(call.Name)
+		if name == toolgateway.OfficeDocumentTool && !configured.OfficeDocument {
+			return nil, errors.New("office_document requires the office skill and the installed Office engine")
+		}
 		if !toolgateway.IsSupervisorTool(name) {
 			return nil, fmt.Errorf("provider requested unsupported supervisor tool %q", call.Name)
 		}
+		if name == toolgateway.SessionGoalTool && !configured.SessionGoal {
+			return nil, errors.New("session goal requires an active Code chat")
+		}
+		if name == toolgateway.ScheduleTaskTool && !configured.ScheduleTasks {
+			return nil, errors.New("scheduling requires an active Code chat")
+		}
+		if name == toolgateway.AskUserTool && !configured.ThreadQuestions {
+			return nil, errors.New("ask_user requires an active interactive Thread")
+		}
 		if toolgateway.IsAgentCodeTool(name) {
-			available := false
-			for _, capability := range agentCode.Tools {
-				if capability.Name == name && capability.Available {
-					available = true
-					break
-				}
-			}
-			if !available || len(agentCodeAuthority) == 0 {
+			if !agentCode.AllowsWorkspaceTool(name) || len(agentCodeAuthority) == 0 {
 				return nil, fmt.Errorf("provider requested unavailable agent code tool %q", call.Name)
 			}
 		}
@@ -330,6 +369,9 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 		}
 		if toolgateway.IsThreadPeerMessageTool(name) && !configured.ThreadPeerMessages {
 			return nil, fmt.Errorf("provider requested unavailable thread messaging tool %q", call.Name)
+		}
+		if name == toolgateway.SubagentControlTool && !configured.SubagentControl {
+			return nil, errors.New("subagent control requires the current Code Thread")
 		}
 		if name == toolgateway.ContextPinProposeTool && !configured.HistoryRecall {
 			return nil, errors.New("context pin proposals require an interactive Thread")
@@ -380,6 +422,16 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 		}
 		if err != nil {
 			return nil, err
+		}
+		if name == toolgateway.AskUserTool {
+			var question domain.ThreadQuestion
+			if err := json.Unmarshal(payload, &question); err != nil {
+				return nil, err
+			}
+			if questionIDs[question.ID] {
+				return nil, errors.New("each ask_user question in a batch needs a distinct id")
+			}
+			questionIDs[question.ID] = true
 		}
 		if toolgateway.IsCodeIntelTool(name) {
 			input, _, _ := toolgateway.NormalizeCodeIntelPayload(name, payload)
@@ -475,6 +527,9 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 			}
 			out[index].Authority = append(json.RawMessage(nil), browserActionAuthority...)
 		}
+	}
+	if len(questionIDs) > 0 && len(questionIDs) != len(out) {
+		return nil, errors.New("group ask_user questions in their own batch so the user can answer before further work")
 	}
 	if err := validateSupervisorBrowserBatch(out); err != nil {
 		return nil, err
@@ -996,7 +1051,16 @@ func (s *AgentRunner) prepareSupervisorSubBatch(ctx context.Context, turn domain
 				return nil, false, apperror.Normalize(startedErr)
 			}
 		}
-		if agentBrowserCall && !fresh {
+		if toolgateway.ToolName(call.ToolName) == toolgateway.RunCodeTool && !fresh {
+			raw, err := marshalSupervisorToolResultEnvelope(supervisorToolResultEnvelope{
+				Version: supervisorToolResultVersion, Tool: call.ToolName, Status: string(domain.SupervisorToolFailed), Code: "outcome_unknown",
+				Message: "The earlier program started without a final receipt. Its workspace reads may already be charged. Inspect this Run's tool history."})
+			if err != nil {
+				return nil, false, err
+			}
+			res := domain.SupervisorToolResult{CallID: call.CallID, Status: domain.SupervisorToolFailed, ErrorCode: "outcome_unknown", ResultJSON: string(raw), CompletedAt: time.Now().UTC()}
+			items[i].immediateResult = &res
+		} else if agentBrowserCall && !fresh {
 			res := agentBrowserStoppedResult(call, "outcome_unknown", "A prior browser dispatch started without a completed receipt. Do not automatically repeat the action.", domain.SupervisorToolFailed)
 			items[i].immediateResult = &res
 		} else if toolgateway.ToolName(call.ToolName) == toolgateway.MCPToolCallTool && !fresh {
@@ -1178,7 +1242,7 @@ func (s *AgentRunner) invokeSupervisorToolWithTimeout(ctx context.Context, turn 
 	if name == toolgateway.BrowserScreenshotTool {
 		operationKey = supervisorBrowserScreenshotOperationKey(call)
 	}
-	if name == toolgateway.WorkspaceViewImageTool {
+	if name == toolgateway.WorkspaceViewImageTool || name == toolgateway.OfficeDocumentTool {
 		operationKey = supervisorWorkspaceImageOperationKey(call)
 	}
 	toolCall := toolgateway.ToolCall{
@@ -1477,15 +1541,15 @@ func (s *AgentRunner) invokeSupervisorToolWithTimeout(ctx context.Context, turn 
 		Metadata: metadata, Code: code, Message: message,
 	}
 	if name == toolgateway.DebugTerminalTool || toolgateway.IsCommandExecutionTool(name) ||
+		toolgateway.IsWorkItemTool(name) || name == toolgateway.SessionGoalTool || name == toolgateway.ScheduleTaskTool ||
 		toolgateway.IsHistoryRecallTool(name) || name == toolgateway.SkillReadTool ||
-		toolgateway.IsThreadPeerMessageTool(name) ||
+		toolgateway.IsThreadPeerMessageTool(name) || name == toolgateway.SubagentControlTool ||
 		name == toolgateway.MCPToolCallTool || name == toolgateway.MCPToolSearchTool ||
 		toolgateway.IsAgentCodeTool(name) || toolgateway.IsCodeIntelTool(name) ||
 		toolgateway.IsWebEvidenceTool(name) || toolgateway.IsBrowserActionTool(name) {
-		if toolgateway.IsHistoryRecallTool(name) {
-			// The store has already redacted and hashed the original source.
-			// Redacting serialized JSON or a partial byte page changes its text.
-			// Persistence rechecks the page against that source before publication.
+		if toolgateway.IsHistoryRecallTool(name) || toolgateway.IsWorkItemTool(name) || name == toolgateway.SessionGoalTool {
+			// These executors redact source fields before encoding. Preserve the
+			// original JSON and the exact content of any partial history page.
 			envelope.Stdout = outcome.Result.Stdout
 		} else {
 			envelope.Stdout = redact.String(outcome.Result.Stdout)
@@ -1508,6 +1572,9 @@ func supervisorToolExecutionTimeout(name toolgateway.ToolName) time.Duration {
 }
 
 func supervisorToolExecutionTimeoutForPlatform(name toolgateway.ToolName, goos string) time.Duration {
+	if name == toolgateway.OfficeDocumentTool {
+		return 2 * time.Minute
+	}
 	if name == "mcp_tool_call" {
 		return mcp.InvocationTimeout + time.Minute
 	}
@@ -1533,8 +1600,9 @@ func recoverableSupervisorToolError(name toolgateway.ToolName,
 		return true
 	case apperror.CodeFailedPrecondition, apperror.CodeNotFound, apperror.CodePolicyDenied:
 		return name == toolgateway.DebugTerminalTool || toolgateway.IsCommandExecutionTool(name) ||
+			toolgateway.IsWorkItemTool(name) || name == toolgateway.SessionGoalTool || name == toolgateway.ScheduleTaskTool ||
 			toolgateway.IsHistoryRecallTool(name) || name == toolgateway.SkillReadTool ||
-			toolgateway.IsThreadPeerMessageTool(name) ||
+			toolgateway.IsThreadPeerMessageTool(name) || name == toolgateway.SubagentControlTool ||
 			name == toolgateway.MCPToolCallTool || name == toolgateway.MCPToolSearchTool || toolgateway.IsAgentCodeTool(name) ||
 			toolgateway.IsWebEvidenceTool(name) || toolgateway.IsBrowserActionTool(name) ||
 			toolgateway.IsCodeIntelTool(name)

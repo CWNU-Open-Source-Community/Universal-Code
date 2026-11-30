@@ -177,15 +177,27 @@ func (s *SpecialistExecutionService) ContinueSpecialist(ctx context.Context, req
 		result.SummaryStatus = "cancelled"
 		return result, nil
 	}
-	// A turn/token limit or a waiting child has no completion report to summarize.
+	var awaited string
+	if waits, ok := st.(interface {
+		AwaitedSubagent(context.Context, string) (string, error)
+	}); ok {
+		awaited, err = waits.AwaitedSubagent(ctx, result.RunID)
+		if err != nil {
+			return result, apperror.Normalize(err)
+		}
+	}
 	if !completed || result.Schedule.Status != domain.SpecialistScheduleCompleted {
+		if awaited == child.ID && !result.WaitingApproval && result.Schedule.Status.Terminal() {
+			notice := fmt.Sprintf("[Awaited child status]\nThe authorized execution of child %s stopped with %s. Current child state: %s. Report this status and any remaining work to the user.", child.ID, result.Schedule.StopReason, child.Status)
+			s.completeSpecialistSummary(ctx, st, digest, completion, &result, false, notice)
+		}
 		return result, nil
 	}
-	s.completeSpecialistSummary(ctx, st, digest, completion, &result)
+	s.completeSpecialistSummary(ctx, st, digest, completion, &result, awaited != "" && awaited != child.ID)
 	return result, nil
 }
 
-func (s *SpecialistExecutionService) completeSpecialistSummary(ctx context.Context, st SpecialistContinuationStore, digest string, completion domain.AgentCompletion, result *SpecialistContinuationResult, workflowNotification ...string) {
+func (s *SpecialistExecutionService) completeSpecialistSummary(ctx context.Context, st SpecialistContinuationStore, digest string, completion domain.AgentCompletion, result *SpecialistContinuationResult, deferWake bool, workflowNotification ...string) {
 	result.SummaryStatus = "queued"
 	setError := func(err error) {
 		result.SummaryStatus = "failed"
@@ -222,6 +234,9 @@ func (s *SpecialistExecutionService) completeSpecialistSummary(ctx context.Conte
 	}
 	if queued.Message.Status == domain.OperatorSteeringCancelled {
 		result.SummaryStatus = "cancelled"
+		return
+	}
+	if deferWake && queued.Message.Status != domain.OperatorSteeringCommitted {
 		return
 	}
 	// Workflow retries can replace an exhausted, never-executed wake while

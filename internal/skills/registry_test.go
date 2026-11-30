@@ -32,14 +32,14 @@ func TestBuiltinRegistryIsDeterministicBoundedAndReadOnly(t *testing.T) {
 		}
 	}
 	if want := []string{
-		"code", "debug", "doctor", "focused-checks", "frontend-design", "init", "learn", "loop-monitor", "plan-delivery",
+		"code", "debug", "doctor", "focused-checks", "frontend-design", "init", "learn", "loop-monitor", "office", "plan-delivery",
 		"review", "run-skill-generator", "run-verify", "script", "security-review", "simplify",
 	}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("built-in order = %v, want %v", names, want)
 	}
 	review := registry.List(domain.ProfileReview)
 	if want := []string{
-		"debug", "doctor", "focused-checks", "loop-monitor", "plan-delivery", "review", "security-review",
+		"debug", "doctor", "focused-checks", "loop-monitor", "office", "plan-delivery", "review", "security-review",
 	}; !reflect.DeepEqual(manifestNames(review), want) {
 		t.Fatalf("review profile projection = %#v", review)
 	}

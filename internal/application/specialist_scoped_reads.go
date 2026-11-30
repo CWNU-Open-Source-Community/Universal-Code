@@ -27,7 +27,9 @@ func executeSpecialistScopedRead(root, workspaceID string, input toolgateway.Spe
 		if err := json.Unmarshal(input.Arguments, &p); err != nil {
 			return nil, err
 		}
-		return workspace.AgentCodeScopedGrepFiles(root, workspaceID, p.Query, p.Pattern, p.Cursor, p.Limit, p.CaseSensitive, scopes, policy)
+		return workspace.AgentCodeScopedSearchLines(root, workspaceID, workspace.AgentCodeGrepOptions{
+			Query: p.Query, Pattern: p.Pattern, Cursor: p.Cursor, Limit: p.Limit, CaseSensitive: p.CaseSensitive, Regex: p.Regex,
+		}, scopes, policy)
 	default:
 		var p struct {
 			Path string `json:"path"`

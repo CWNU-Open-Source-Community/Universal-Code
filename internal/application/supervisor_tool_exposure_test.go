@@ -135,7 +135,7 @@ func TestSupervisorToolExposureMatchesActualOpenAIChatStreamSchema(t *testing.T)
 					continue
 				}
 				t.Logf("phase=%s actual streamed request tools=%v", phase, names)
-				for _, name := range []string{"workspace_list", "workspace_read", "browser_navigate", "browser_snapshot", "browser_move"} {
+				for _, name := range []string{"workspace_list", "workspace_read", "workspace_grep", "work_item_list", "work_item_transition", "browser_navigate", "browser_snapshot", "browser_move"} {
 					if !supervisorOffersTool(request.Tools, name) {
 						t.Fatalf("actual request missing %s", name)
 					}

@@ -14,8 +14,9 @@ import (
 
 func TestToolRegistryKeepsModelCatalogOrderAndPhaseSets(t *testing.T) {
 	wantDefault := []ToolName{
-		WorkItemCreateTool, NoteCreateTool, HistorySearchTool, HistoryReadTool, ThreadListTool, ThreadSendMessageTool, ContextPinProposeTool,
-		SkillReadTool, SpecialistDelegationProposeTool, ChildTaskProposeTool,
+		WorkItemCreateTool, NoteCreateTool, WorkItemListTool, WorkItemTransitionTool, SessionGoalTool, ScheduleTaskTool,
+		HistorySearchTool, HistoryReadTool, ThreadListTool, ThreadSendMessageTool, ContextPinProposeTool, AskUserTool,
+		SkillReadTool, SpecialistDelegationProposeTool, ChildTaskProposeTool, SubagentControlTool,
 		DockerSandboxRunProposeTool, SkillCandidateProposeTool, DebugTerminalTool,
 		CommandRuntimeTool, RunTestsTool, MCPToolSearchTool, MCPToolCallTool, WebSearchTool, SourceSearchTool,
 		WebFetchTool, WebCitationTool, BrowserStatusTool, BrowserNavigateTool,
