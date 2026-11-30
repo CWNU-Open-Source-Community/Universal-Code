@@ -13,24 +13,40 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"cyberagent-workbench/internal/application"
 	"cyberagent-workbench/internal/domain"
+	"cyberagent-workbench/internal/events"
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/modelregistry"
+	"cyberagent-workbench/internal/policy"
+	"cyberagent-workbench/internal/store"
 )
 
-const packagingTask = "Audit the built-in skill packages in internal/skills/builtins. Find every manifest whose explicit_only is true. For each, read its referenced content_path and compare the actual file's total_bytes and content_sha256 with the manifest. Report the package name, its actual first Markdown heading, byte length, first 12 hex characters of its actual SHA-256, and whether both checks match. Use file evidence. Batch independent reads where possible. Finish the turn when the audit is complete."
+const packagingSourceCommit = "b32826ddee106a6538e03b7cb0718b91e84bc2b6"
+const packagingTask = "Audit the built-in skill packages in internal/skills/builtins. Find every manifest whose explicit_only is true. For each, read its referenced content_path and compare the actual file's total_bytes and content_sha256 with the manifest. In your final reply, report a JSON array with one object per package: name, heading (actual first Markdown heading without its # prefix), bytes (number), sha256_prefix (first 12 hex characters of its actual SHA-256), and match (boolean, true only when both checks match). Use file evidence. Batch independent reads where possible. Finish the turn when the audit is complete."
 
 // The suite is opt-in and counts actual HTTP requests, including transport
 // retries, across both arms and any test-process restarts using the same dir.
 type packagingTransport struct {
 	base     http.RoundTripper
 	dir, arm string
+}
+
+// The comparison intercepts the provider request to select the arm's schemas.
+// Its registered route must match the provider and model on real response chunks.
+type packagingProvider struct {
+	*scriptedToolProvider
+	ref llm.ModelRef
+}
+
+func (p *packagingProvider) Name() string { return p.ref.Provider }
+
+func (p *packagingProvider) ListModels(context.Context) ([]llm.ModelInfo, error) {
+	return []llm.ModelInfo{{ID: p.ref.Model, Provider: p.ref.Provider, Capabilities: []string{"chat", "tools"}}}, nil
 }
 
 func (p *packagingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -66,26 +82,23 @@ func (p *packagingTransport) RoundTrip(req *http.Request) (*http.Response, error
 }
 
 type packagedSkill struct {
-	Name, Heading, Digest string
-	Bytes                 int
-	Match                 bool
+	Name    string `json:"name"`
+	Heading string `json:"heading"`
+	Digest  string `json:"sha256_prefix"`
+	Bytes   int    `json:"bytes"`
+	Match   *bool  `json:"match"`
 }
 
 // Check committed Git blobs to avoid checkout newline conversions, generated
 // files, editor state, and any material outside the public skill packages.
-func copyPackagingSources(t *testing.T, dir string) (string, []packagedSkill) {
+func copyPackagingSources(t *testing.T, dir string) []packagedSkill {
 	t.Helper()
-	git := func(args ...string) []byte {
-		cmd := exec.Command("git", args...)
-		cmd.Dir = filepath.Join("..", "..")
-		data, err := cmd.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return data
+	cmd := exec.Command("git", "archive", "--format=zip", packagingSourceCommit, "internal/skills/builtins")
+	cmd.Dir = filepath.Join("..", "..")
+	data, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
 	}
-	rev := strings.TrimSpace(string(git("rev-parse", "HEAD")))
-	data := git("archive", "--format=zip", rev, "internal/skills/builtins")
 	source, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		t.Fatal(err)
@@ -122,12 +135,36 @@ func copyPackagingSources(t *testing.T, dir string) (string, []packagedSkill) {
 		}
 		first, _, _ := strings.Cut(string(body), "\n")
 		hash := fmt.Sprintf("%x", sha256.Sum256(body))
-		expected = append(expected, packagedSkill{Name: m.Name, Heading: strings.TrimSpace(strings.TrimPrefix(first, "# ")), Digest: hash[:12], Bytes: len(body), Match: m.SHA == hash && m.Bytes == len(body)})
+		match := m.SHA == hash && m.Bytes == len(body)
+		expected = append(expected, packagedSkill{Name: m.Name, Heading: strings.TrimSpace(strings.TrimPrefix(first, "# ")), Digest: hash[:12], Bytes: len(body), Match: &match})
 	}
 	if len(expected) == 0 {
 		t.Fatal("no explicit-only packages in the checked source")
 	}
-	return rev, expected
+	return expected
+}
+
+func checkPackagingAnswer(answer string, expected []packagedSkill) error {
+	start := strings.IndexByte(answer, '[')
+	if start < 0 {
+		return errors.New("missing package array")
+	}
+	var got []packagedSkill
+	if err := json.NewDecoder(strings.NewReader(answer[start:])).Decode(&got); err != nil {
+		return err
+	}
+	if len(got) != len(expected) {
+		return fmt.Errorf("reported %d packages, expected %d", len(got), len(expected))
+	}
+	for _, want := range expected {
+		if !slices.ContainsFunc(got, func(p packagedSkill) bool {
+			return p.Name == want.Name && p.Heading == want.Heading && p.Digest == want.Digest &&
+				p.Bytes == want.Bytes && p.Match != nil && *p.Match == *want.Match
+		}) {
+			return fmt.Errorf("incorrect or missing audit row for %s", want.Name)
+		}
+	}
+	return nil
 }
 
 func TestLiveProgrammaticWorkspaceComparison(t *testing.T) {
@@ -151,16 +188,26 @@ func TestLiveProgrammaticWorkspaceComparison(t *testing.T) {
 	for _, arm := range []string{"native", "programmatic"} {
 		t.Run(arm, func(t *testing.T) {
 			transport.arm = arm
-			st, run, provider, turns := newThreadPlanFixture(t)
-			ws, err := st.GetWorkspaceByID(ctx, "workspace-thread-plan")
+			st := openHistoryRecallStore(t, filepath.Join(t.TempDir(), "comparison.db"))
+			t.Cleanup(func() { _ = st.Close() })
+			workspace := t.TempDir()
+			expected := copyPackagingSources(t, workspace)
+			const workspaceID = "workspace-package-audit"
+			if err := st.SaveWorkspace(ctx, store.WorkspaceRecord{ID: workspaceID, Name: "Package audit", RootPath: workspace, CreatedAt: time.Now().UTC()}); err != nil {
+				t.Fatal(err)
+			}
+			_, run, err := application.NewRunService(st).Create(ctx, application.CreateRunRequest{
+				Goal: "Review the built-in skill packages using read-only tools.", WorkspaceID: workspaceID,
+				Profile: "review", Surface: "code", Phase: "deliver", Interactive: true, ModelRoute: ref.Provider + "/" + ref.Model,
+				Budget: domain.Budget{MaxTurns: 16, MaxToolCalls: int64(domain.MaxSupervisorToolRounds + 16)},
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			revision, expected := copyPackagingSources(t, ws.RootPath)
-			_, err = turns.ControlPlan(ctx, application.ThreadPlanControlRequest{Version: application.PlanDeliveryControlProtocolVersion, ThreadID: domain.InitialThreadID(run.ID), RunID: run.ID, Action: "enter_deliver", OperationKey: "audit-in-deliver", RequestedBy: "operator"})
-			if err != nil {
-				t.Fatal(err)
-			}
+			provider := &packagingProvider{scriptedToolProvider: &scriptedToolProvider{}, ref: ref}
+			router := llm.NewRouter(ref)
+			router.RegisterProvider(provider)
+			turns := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st), application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()))
 			var toolsUsed []string
 			var input, output, cached, requests int
 			var final string
@@ -189,6 +236,9 @@ func TestLiveProgrammaticWorkspaceComparison(t *testing.T) {
 				cached += reply.Usage.CacheReadTokens
 				for _, call := range reply.ToolCalls {
 					toolsUsed = append(toolsUsed, call.Name)
+					if !slices.Contains(names, call.Name) {
+						return nil, fmt.Errorf("model requested a tool outside the %s comparison: %s", arm, call.Name)
+					}
 				}
 				if len(reply.ToolCalls) == 0 {
 					final = reply.Text
@@ -205,22 +255,42 @@ func TestLiveProgrammaticWorkspaceComparison(t *testing.T) {
 					}
 				}
 			}
-			var missing []string
-			lower := strings.ToLower(final)
-			for _, pkg := range expected {
-				for _, part := range []string{pkg.Name, pkg.Heading, pkg.Digest, strconv.Itoa(pkg.Bytes)} {
-					if !strings.Contains(lower, strings.ToLower(part)) {
-						missing = append(missing, part)
+			requestedTool := "workspace_read"
+			if arm == "programmatic" {
+				requestedTool = "run_code"
+			}
+			used := false
+			var receipts []map[string]any
+			rounds, err := st.ListRunSupervisorToolRoundsPage(ctx, run.ID, 0, domain.MaxSupervisorToolRounds)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, round := range rounds {
+				for _, call := range round.Calls {
+					receipts = append(receipts, map[string]any{"tool": call.ToolName, "status": call.Status, "arguments": json.RawMessage(call.PayloadJSON), "result": json.RawMessage(call.ResultJSON)})
+					if call.ToolName == requestedTool && call.Status == domain.SupervisorToolCompleted {
+						used = true
 					}
 				}
 			}
-			used := slices.Contains(toolsUsed, "workspace_read")
-			if arm == "programmatic" {
-				used = slices.Contains(toolsUsed, "run_code")
+			answerErr := checkPackagingAnswer(final, expected)
+			result := map[string]any{"arm": arm, "model": ref.Model, "source_commit": packagingSourceCommit, "prompt": packagingTask, "expected_from_git": expected, "provider_calls": requests, "tools": toolsUsed, "receipts": receipts, "input_tokens": input, "cache_read_tokens": cached, "output_tokens": output, "wall_milliseconds": elapsed.Milliseconds(), "answer": final, "answer_correct": answerErr == nil, "requested_tool_executed": used}
+			if answerErr != nil {
+				result["answer_error"] = answerErr.Error()
 			}
-			result := map[string]any{"arm": arm, "model": ref.Model, "source_commit": revision, "prompt": packagingTask, "expected_from_git": expected, "provider_calls": requests, "tools": toolsUsed, "input_tokens": input, "cache_read_tokens": cached, "output_tokens": output, "wall_milliseconds": elapsed.Milliseconds(), "answer": final, "missing_fields": missing, "requested_tool_executed": used}
 			if turnErr != nil {
 				result["turn_error"] = turnErr.Error()
+				recorded, err := st.ListRunEvents(ctx, run.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var failures []json.RawMessage
+				for _, event := range recorded {
+					if event.Type == events.ModelFailedEvent || event.Type == events.SupervisorRunFailedEvent {
+						failures = append(failures, json.RawMessage(event.PayloadJSON))
+					}
+				}
+				result["recorded_failures"] = failures
 			}
 			path := filepath.Join(dir, fmt.Sprintf("%s-%d.json", arm, start.UnixMilli()))
 			raw, err := json.MarshalIndent(result, "", "  ")
@@ -231,8 +301,8 @@ func TestLiveProgrammaticWorkspaceComparison(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Logf("%s: model calls=%d input=%d cached=%d output=%d elapsed=%v tools=%v; %s", arm, requests, input, cached, output, elapsed, toolsUsed, path)
-			if turnErr != nil || len(missing) > 0 || !used {
-				t.Fatalf("comparison incomplete: missing=%v turn=%v", missing, turnErr)
+			if turnErr != nil || answerErr != nil || !used {
+				t.Fatalf("comparison incomplete: requested tool executed=%v answer=%v turn=%v", used, answerErr, turnErr)
 			}
 		})
 	}

@@ -46,7 +46,7 @@ var outputMIME = map[string]string{
 }
 
 func OpenDefault() (*Runtime, error) {
-	dir, err := runtimeDirectory()
+	dir, err := DefaultDirectory()
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,8 @@ func OpenDefault() (*Runtime, error) {
 	return &Runtime{directory: dir, node: node}, nil
 }
 
-func runtimeDirectory() (string, error) {
+// DefaultDirectory resolves the configured installation against the current application home.
+func DefaultDirectory() (string, error) {
 	if dir := os.Getenv("CYBERAGENT_OFFICE_RUNTIME"); dir != "" {
 		if !filepath.IsAbs(dir) {
 			return "", errors.New("CYBERAGENT_OFFICE_RUNTIME must be absolute")

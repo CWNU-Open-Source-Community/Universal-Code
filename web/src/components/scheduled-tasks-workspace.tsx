@@ -25,6 +25,12 @@ function operationKey(action: string): string {
 function formatTime(value: string | undefined, locale: string): string {
   return value ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
 }
+function formatInterval(seconds: number | undefined, locale: string): string {
+  if (!seconds) return "—";
+  const units = [[86400, "day"], [3600, "hour"], [60, "minute"]] as const;
+  const [divisor, unit] = units.find(([size]) => seconds % size === 0) ?? [1, "second"];
+  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / divisor);
+}
 function downloadBundle(runID: string, value: unknown): void {
   downloadTextFile("cyberagent-diagnostics-" + runID + ".json", "application/json",
     JSON.stringify(value, null, 2));
@@ -256,7 +262,7 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
         <header><div><strong>{jobTitle(selected)}</strong><small>{selected.id}</small></div><span className="status-badge">{statusLabel(selected.status)}</span></header>
         <dl><div><dt>{t("下次运行", "Next run")}</dt><dd>{formatTime(selected.next_wake_at, locale)}</dd></div><div><dt>{t("截止时间", "Deadline")}</dt><dd>{formatTime(selected.spec.deadline_at, locale)}</dd></div><div><dt>{t("已执行次数", "Executions")}</dt><dd>{selected.rounds_completed} / {selected.spec.max_rounds}</dd></div><div><dt>{t("最近结果", "Latest result")}</dt><dd>{selected.last_result || selected.last_error_code || "—"}</dd></div></dl>
         {awaitingConfirmation && <dl><div><dt>{t("任务内容", "Task prompt")}</dt><dd>{selected.spec.execution_target?.prompt}</dd></div><div><dt>{t("首次执行", "First run")}</dt><dd>{formatTime(selected.spec.schedule.anchor_at, locale)}</dd></div>
-          {selected.spec.schedule.kind === "periodic" && <div><dt>{t("间隔", "Interval")}</dt><dd>{selected.spec.schedule.interval_seconds} {t("秒", "seconds")}</dd></div>}</dl>}
+          {selected.spec.schedule.kind === "periodic" && <div><dt>{t("间隔", "Interval")}</dt><dd>{formatInterval(selected.spec.schedule.interval_seconds, locale)}</dd></div>}</dl>}
         <div className="scheduled-task-actions">
           {selected.observation_consent_version !== 1 && selected.spec.execution_mode === "read_only" && selected.spec.max_model_calls === 0 && ["active", "paused"].includes(selected.status) && <button className="compact-command" disabled={!client.hasScheduledJobControl || enableObservation.isPending || transition.isPending} onClick={() => enableObservation.mutate(selected)} type="button"><Play aria-hidden="true" size={13} />{t("确认普通桌面的自动观察", "Confirm automatic desktop observation")}</button>}
           {selected.status === "active" && <button className="compact-command" disabled={!client.hasScheduledJobControl || transition.isPending || enableObservation.isPending} onClick={() => transition.mutate({ job: selected, action: "pause" })} type="button"><Pause aria-hidden="true" size={13} />{t("暂停", "Pause")}</button>}

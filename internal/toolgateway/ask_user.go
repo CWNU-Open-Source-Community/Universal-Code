@@ -15,7 +15,7 @@ const AskUserTool ToolName = "ask_user"
 
 var askUserDefinition = ToolDefinition{
 	Name: AskUserTool, Class: ClassRunMemory, Approval: ApprovalAutomatic,
-	Description: "Ask the user a question in this chat and wait for their answer. Give each question a short distinct id. Options are suggestions; the user can always write another answer. Send independent questions as ask_user calls in the same batch. The user's next reply identifies each answer by its question id.",
+	Description: "Ask the user a question in this chat and wait for their answer. Give each question a short distinct id. Options are suggestions; the user can always write another answer. Send independent questions as ask_user calls in the same batch. The reply lists the questions and answers in their original order.",
 	InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["id","question"],"properties":{"id":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,64}$"},"question":{"type":"string","minLength":1,"maxLength":512},"options":{"type":"array","maxItems":8,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":128}}}}`),
 }
 

@@ -5941,7 +5941,7 @@ export interface paths {
         put?: never;
         /**
          * Execute a Thread turn
-         * @description Submits operator text and/or up to four immutable workspace image references, plus up to four optional workspace_file references. Text may be empty when images or uploaded file attachments are present. Up to four immutable uploaded file references are accepted; binary attachments are stored_only, bounded text remains nonauthorizing evidence. The Thread idempotency key permanently binds content and ordered file/image/attachment identities. Image bytes are validated within the Thread workspace and sent natively only to a declared vision-capable route; images confer no authority. File snapshots require an idle task without queued messages or approval. Existing lifecycle, execution-permission, approval, lease, and idempotency boundaries remain authoritative.
+         * @description Submits operator text and/or up to four immutable workspace image references, plus up to four optional workspace_file references. A question_reply uses empty text, one answer per original question ID, and Idempotency-Key question-{request_id}. Text may also be empty with images, uploaded file attachments or MCP selections. Up to four immutable uploaded file references are accepted; binary attachments are stored_only, bounded text remains nonauthorizing evidence. The Thread idempotency key permanently binds content and ordered file/image/attachment identities. Image bytes are validated within the Thread workspace and sent natively only to a declared vision-capable route; images confer no authority. File snapshots require an idle task without queued messages or approval. Existing lifecycle, execution-permission, approval, lease, and idempotency boundaries remain authoritative.
          */
         post: operations["executeThreadTurn"];
         delete?: never;
@@ -6715,7 +6715,7 @@ export interface components {
             /** @enum {string} */
             class: "workspace_read" | "workspace_write";
             /** @enum {string} */
-            name: "workspace_list" | "workspace_read" | "workspace_view_image" | "workspace_glob" | "workspace_grep" | "workspace_change" | "workspace_apply" | "workspace_delete";
+            name: "office_document" | "present" | "workspace_view_image" | "workspace_list" | "workspace_read" | "workspace_glob" | "workspace_grep" | "github_review_evidence_list" | "github_review_evidence_read" | "workspace_change" | "workspace_apply" | "workspace_delete";
             read_only: boolean;
             refusal_reason?: string;
             /** @enum {string} */
@@ -13418,7 +13418,10 @@ export interface components {
             version: "scheduled-job.v1";
         };
         ScheduledJobTransitionRequestView: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description On resume, set to 1 to confirm execution for a paused automatic task at the expected revision.
+             */
             execution_consent_version?: number;
             /** Format: int64 */
             expected_revision: number;
@@ -15812,7 +15815,7 @@ export interface components {
         };
         ThreadTurnControlRequestView: {
             attachments?: components["schemas"]["FileAttachmentReference"][];
-            /** @description Trimmed UTF-8 operator text, at most 16 KiB. Empty only with images, uploaded attachments or MCP selections. Reference-only messages use the display label MCP 内容. */
+            /** @description Trimmed UTF-8 operator text, at most 16 KiB. Images, uploaded attachments and MCP selections can accompany empty text. A structured question reply uses empty text, supplies one answer per original question ID and has no attachments or references. */
             content: string;
             files?: components["schemas"]["WorkspaceFileReference"][];
             images?: components["schemas"]["ImageReference"][];
@@ -15820,7 +15823,7 @@ export interface components {
             question_reply?: components["schemas"]["ThreadQuestionReply"];
             /** @enum {string} */
             version: "thread_message_submission.v1";
-        } & ({
+        } & (({
             content: string;
         } | {
             images: unknown[];
@@ -15828,6 +15831,14 @@ export interface components {
             attachments: unknown[];
         } | {
             mcp_references: unknown[];
+        }) | {
+            attachments?: unknown[];
+            /** @constant */
+            content?: "";
+            files?: unknown[];
+            images?: unknown[];
+            mcp_references?: unknown[];
+            question_reply: components["schemas"]["ThreadQuestionReply"];
         });
         ThreadTurnFailureReferenceView: {
             /** Format: int64 */

@@ -5,18 +5,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"image/png"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"cyberagent-workbench/internal/domain"
+	"cyberagent-workbench/internal/events"
 	"cyberagent-workbench/internal/httpapi"
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/threadtranscript"
@@ -117,16 +119,31 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	outputs := make(map[string]bool)
+	resultEvents := make(map[string]bool)
+	for _, source := range sources {
+		if source.Event != nil && source.Event.Type == events.SupervisorToolResultEvent && source.Event.Source == "run_supervisor" {
+			resultEvents[source.Event.EventID] = true
+		}
+	}
 	var failed int
 	for _, item := range items {
-		if item.ToolName != "office_document" || item.Stage != threadtranscript.StageResult || item.DurableCallID == "" {
+		if item.ToolName != "office_document" || item.DurableCallID == "" {
+			continue
+		}
+		if !resultEvents[item.ID] {
+			if item.OfficeFile != nil || item.OfficeImage != nil {
+				t.Fatal("Office attachment repeated on an execution lifecycle event")
+			}
 			continue
 		}
 		if item.Status != "completed" {
+			if item.Stage != threadtranscript.StageBlocked || (item.Status != "failed" && item.Status != "denied") || item.OfficeImage != nil || item.OfficeFile != nil {
+				t.Fatalf("unexpected rejected attachment result: %+v", item)
+			}
 			failed++
 			continue
 		}
-		if item.RunID != run.ID || item.Type != threadtranscript.TypeDelivery {
+		if item.Stage != threadtranscript.StageResult || item.RunID != run.ID || item.Type != threadtranscript.TypeDelivery {
 			t.Fatalf("wrong delivery turn: %+v", item)
 		}
 		if item.OfficeImage != nil {
@@ -142,7 +159,8 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 		if f == nil {
 			t.Fatalf("Office result is missing from transcript: %+v", item)
 		}
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces/"+workspaceID+"/file-attachments/"+f.ID+"/content", nil)
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8765/api/v1/workspaces/"+workspaceID+"/file-attachments/"+f.ID+"/content", nil)
+		req.RemoteAddr = "127.0.0.1:45000"
 		req.Header.Set("Authorization", "Bearer "+readToken)
 		resp := httptest.NewRecorder()
 		api.ServeHTTP(resp, req)
@@ -164,10 +182,26 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			body, err := io.ReadAll(sheet)
+			var worksheet struct {
+				Cells []struct {
+					Address string `xml:"r,attr"`
+					Value   string `xml:"v"`
+				} `xml:"sheetData>row>c"`
+			}
+			err = xml.NewDecoder(sheet).Decode(&worksheet)
 			sheet.Close()
-			if err != nil || !bytes.Contains(body, []byte("<v>42</v>")) {
-				t.Fatalf("recalculated workbook lacks the new cached value: %v", err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			values := make(map[string]string)
+			for _, cell := range worksheet.Cells {
+				values[cell.Address] = cell.Value
+			}
+			for address, expected := range map[string]float64{"D5": 42, "D11": 1110} {
+				value, err := strconv.ParseFloat(values[address], 64)
+				if err != nil || value != expected {
+					t.Fatalf("recalculated %s = %q, want %g", address, values[address], expected)
+				}
 			}
 		default:
 			t.Fatalf("unexpected delivery %q", f.Name)

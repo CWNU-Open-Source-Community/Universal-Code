@@ -90,6 +90,7 @@ func TestRunCodeDerivesRootCapabilityFromReads(t *testing.T) {
 	}
 	definition, ok := SupervisorToolDefinition(RunCodeTool)
 	if !ok || !strings.Contains(definition.Description, "workspace_read({version, path, start_line, end_line})") ||
+		!strings.Contains(definition.Description, "total_bytes,content_sha256") ||
 		!strings.Contains(definition.Description, "workspace_grep({version, query, pattern, limit, case_sensitive, cursor?, regex?})") {
 		t.Fatalf("standalone program schema does not describe its SDK: %s", definition.Description)
 	}

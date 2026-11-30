@@ -75,9 +75,7 @@ async function submitRead(page: Page) {
   await expect(page.getByText("Read README.md: JOURNEY_FILE_PROOF_2026", { exact: true })).toBeVisible();
 }
 
-test("structured questions and Office deliveries persist in the original conversation", async ({ page }, info) => {
-  test.skip(process.env.CYBERAGENT_TEST_OFFICE !== "1", "Requires the optional Office engine.");
-  test.setTimeout(120_000);
+async function askOfficeFormat(page: Page) {
   await connect(page);
   await importProject(page);
   const workbook = await readFile(new URL("../../internal/application/testdata/office-budget.xlsx", import.meta.url));
@@ -91,29 +89,57 @@ test("structured questions and Office deliveries persist in the original convers
   await expect(select).toBeVisible();
   await page.reload();
   await reconnect(page);
+  await expect(select).toBeVisible();
+  return select;
+}
+
+test("structured questions accept a custom answer after reload in the original conversation", async ({ page }) => {
+  const select = await askOfficeFormat(page);
+  const conversation = page.url();
+  await select.selectOption({ label: "自行填写" });
+  await page.getByRole("textbox", { name: "你的回答", exact: true }).fill("保留原文件，无需转换或预览。");
+  await page.getByRole("button", { name: "提交答复", exact: true }).click();
+  const reply = page.getByText("已保留原工作簿。", { exact: true });
+  await expect(reply).toBeVisible();
+  await page.reload();
+  await reconnect(page);
+  await expect(page).toHaveURL(conversation);
+  await expect(reply).toBeVisible();
+  await expect(page.getByText("交付格式？ 保留原文件，无需转换或预览。", { exact: true })).toBeVisible();
+  await expect(select).toHaveCount(0);
+});
+
+test("Office deliveries persist in the original conversation", async ({ page }, info) => {
+  test.skip(process.env.CYBERAGENT_TEST_OFFICE !== "1", "Requires the optional Office engine.");
+  test.setTimeout(120_000);
+  const select = await askOfficeFormat(page);
+  const conversation = page.url();
   await select.selectOption({ label: "PDF" });
   await select.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("ask-user.png") });
   await page.getByRole("button", { name: "提交答复", exact: true }).click();
   const pdf = page.getByRole("button", { name: "下载文件 部门预算.pdf", exact: true });
   const preview = page.getByRole("button", { name: "预览图片 部门预算-p1.png", exact: true });
-  await expect(pdf).toBeEnabled({timeout: 60_000});
-  await expect(preview).toBeEnabled({timeout: 60_000});
+  await expect(pdf).toBeEnabled({ timeout: 60_000 });
+  await expect(preview).toBeEnabled({ timeout: 60_000 });
   await page.reload();
   await reconnect(page);
+  await expect(page).toHaveURL(conversation);
+  await expect(page.getByText("交付格式？ PDF", { exact: true })).toBeVisible();
   await expect(select).toHaveCount(0);
   await preview.scrollIntoViewIfNeeded();
   await expect(pdf).toBeVisible();
-  await expect(preview.locator("img")).toBeVisible();
+  await preview.locator("img").evaluate((image: HTMLImageElement) => image.decode());
   await page.screenshot({ path: info.outputPath("office-delivery.png") });
   const [download] = await Promise.all([page.waitForEvent("download"), pdf.click()]);
   expect(download.suggestedFilename()).toBe("部门预算.pdf");
-  const downloaded = await download.path();
-  expect((await readFile(downloaded!)).subarray(0, 5).toString()).toBe("%PDF-");
+  const downloaded = info.outputPath(download.suggestedFilename());
+  await download.saveAs(downloaded);
+  expect((await readFile(downloaded)).subarray(0, 5).toString()).toBe("%PDF-");
   await preview.click();
   const viewer = page.getByRole("dialog", { name: "图片预览 部门预算-p1.png" });
   await expect(viewer).toBeVisible();
-  expect(await viewer.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1);
+  await expect.poll(() => viewer.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1);
   await page.screenshot({ path: info.outputPath("office-page.png") });
 });
 
@@ -155,7 +181,8 @@ test("present opens the delivered file from its recorded Run", async ({ page }, 
   const identity = page.locator(".v2-file-drawer-context:visible details");
   await identity.locator("summary").click();
   await expect(identity.locator("code")).toHaveText(receipt!.run_id);
-  await page.screenshot({ path: info.outputPath("present-source-run.png") });
+  await expect(identity.locator("code")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("present-source-run.png"), animations: "disabled" });
 });
 
 test("chat schedule is visible in Automations pending confirmation", async ({ page }, info) => {
@@ -172,6 +199,8 @@ test("chat schedule is visible in Automations pending confirmation", async ({ pa
   expect(response.ok()).toBe(true);
   const { data } = await response.json() as { data: components["schemas"]["ScheduledJobListView"] };
   const schedule = data.items.find((job) => job.spec.execution_target?.thread_id === threadID);
+  const prompt = "汇总尚未完成的发布待办，列出负责人和当前阻塞。";
+  expect(schedule?.spec.execution_target?.prompt).toBe(prompt);
   expect(schedule?.status).toBe("paused");
   expect(schedule?.execution_consent_version ?? 0).toBe(0);
   expect(schedule?.rounds_completed).toBe(0);
@@ -179,12 +208,14 @@ test("chat schedule is visible in Automations pending confirmation", async ({ pa
   await page.getByRole("button", { name: "自动化", exact: true }).click();
   await page.locator(".scheduled-task-list button").filter({ hasText: schedule!.id }).click();
   const detail = page.locator(".scheduled-task-detail");
-  await expect(detail).toContainText(schedule!.spec.execution_target!.prompt);
+  await expect(detail).toContainText(prompt);
   const confirm = detail.getByRole("button", { name: "确认定时执行", exact: true });
   await expect(confirm).toBeEnabled();
-  await confirm.scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 1280, height: 620 });
+  const source = detail.getByRole("link", { name: "打开执行任务", exact: true });
+  await source.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("schedule-pending-confirmation.png") });
-  await detail.getByRole("link", { name: "打开执行任务", exact: true }).click();
+  await source.click();
   await expect(page).toHaveURL(new RegExp(`${href}$`, "u"));
 });
 

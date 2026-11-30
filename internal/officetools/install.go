@@ -20,7 +20,7 @@ var packageLock []byte
 // Install fetches the pinned optional engine only on explicit request. A failed
 // or interrupted install never replaces an existing installation.
 func Install(ctx context.Context, log io.Writer) (string, error) {
-	dir, err := runtimeDirectory()
+	dir, err := DefaultDirectory()
 	if err != nil {
 		return "", err
 	}

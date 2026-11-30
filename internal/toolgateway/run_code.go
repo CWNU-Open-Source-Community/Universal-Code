@@ -27,7 +27,7 @@ const (
 var programReadTools = [...]ToolName{WorkspaceListTool, WorkspaceGlobTool, WorkspaceGrepTool, WorkspaceReadTool}
 
 var runCodeDefinition = func() ToolDefinition {
-	outputs := [...]string{"{items:[{path,kind}],next_cursor?}", "{paths:[string],next_cursor?}", "{matches:[{path,line,snippet}],next_cursor?}", "{path,content,start_line,end_line,total_lines}"}
+	outputs := [...]string{"{items:[{path,kind,size_bytes}],next_cursor?}", "{paths:[string],next_cursor?}", "{matches:[{path,line,snippet}],next_cursor?}", "{path,content,start_line,end_line,total_lines,total_bytes,content_sha256}"}
 	var sdk strings.Builder
 	for i, name := range programReadTools {
 		definition, ok := AgentCodeToolDefinition(name)

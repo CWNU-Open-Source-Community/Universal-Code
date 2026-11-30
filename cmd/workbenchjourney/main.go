@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"cyberagent-workbench/internal/app"
+	"cyberagent-workbench/internal/officetools"
 )
 
 const (
@@ -100,6 +101,16 @@ func run() error {
 	providerTimeout := "10"
 	if browserJourney {
 		providerTimeout = "90"
+	}
+	if os.Getenv("CYBERAGENT_TEST_OFFICE") == "1" {
+		// Keep the operator's installed engine when the journey switches to its disposable home.
+		dir, err := officetools.DefaultDirectory()
+		if err != nil {
+			return err
+		}
+		if err := os.Setenv("CYBERAGENT_OFFICE_RUNTIME", dir); err != nil {
+			return err
+		}
 	}
 	// Explicit empty credentials prevent inheriting a developer's paid providers.
 	for name, value := range map[string]string{

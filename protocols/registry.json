@@ -281,6 +281,7 @@
         "specialist_tool_approval.v1",
         "worker-batch-authority.v1",
         "worker-history.v1",
+        "worker-work-items.v1",
         "worker_resource.v1",
         "worker_skill_read.v1",
         "workflow-summary-wake-retry.v1",
@@ -532,6 +533,7 @@
         "thread_model_route_request.v1",
         "thread_peer_operation.v1",
         "thread_peer_request.v1",
+        "thread_question_reply.v1",
         "toolcontract.discovery.v1",
         "toolcontract.launch.v1",
         "toolcontract.operation.v1"
@@ -1005,6 +1007,7 @@
       },
       "active_identifiers": [
         "byte_identical.v1",
+        "chat_schedule.v1",
         "data_store_scope.v1",
         "direct_exe_signing.v1",
         "direct_exe_signing_handoff.v1",
@@ -1042,6 +1045,7 @@
         "scheduled-job-worker.v1",
         "scheduled_execution_result.v1",
         "scheduled_execution_workspace.v1",
+        "scheduled_job_confirm_execution.v1",
         "scheduled_job_create_observation_consent.v1",
         "scheduled_job_create_request.v1",
         "scheduled_job_observation.v1",
@@ -1116,6 +1120,7 @@
         "windows_store_readback.v1",
         "work_board.v1",
         "work_item_create.v1",
+        "work_item_transition.v1",
         "workbench.prayu.desktop.credentials.v1",
         "workspace-checkpoint-api.v1",
         "workspace-checkpoint-transaction.v1",
@@ -3241,6 +3246,7 @@
         "session_continuity_node.v1",
         "session_evidence_attachment_operation.v1",
         "session_evidence_attachment_request.v1",
+        "session_goal.v1",
         "session_grant.v1",
         "session_grant_revoke.v1",
         "session_tree.v1",
@@ -3435,6 +3441,7 @@
         "repository_remote.v1",
         "repository_remote_binding.v1",
         "run-tests.v1",
+        "run_code.read.v1",
         "thread_git.v1",
         "thread_git_operation.v1",
         "thread_git_request.v1",
@@ -3496,12 +3503,22 @@
       "owner": "Workspace and repository maintainers",
       "source_of_truth": [
         "internal/application/agent_code_image.go",
+        "internal/application/office_document.go",
         "internal/application/supervisor_workspace_images.go",
         "internal/repository",
         "internal/store",
+        "internal/toolgateway/office_document.go",
         "internal/workspace"
       ],
       "writers": [
+        {
+          "id": "office-document-output-writer",
+          "source": "internal/application/office_document.go",
+          "versions": [
+            1
+          ],
+          "mode": "write-current"
+        },
         {
           "id": "workspace-image-tool-evidence-writer",
           "source": "internal/application/agent_code_image.go",
@@ -3521,6 +3538,14 @@
       ],
       "readers": [
         {
+          "id": "office-document-receipt-reader",
+          "source": "internal/toolgateway/office_document.go",
+          "versions": [
+            1
+          ],
+          "status": "active"
+        },
+        {
           "id": "workspace-image-tool-evidence-reader",
           "source": "internal/application/supervisor_workspace_images.go",
           "versions": [
@@ -3538,7 +3563,7 @@
         }
       ],
       "persisted_or_exported": true,
-      "persistence_boundary": "Workspace identity, repository bindings, checkpoints, remotes, worktrees, and ownership survive where declared. Workspace image pixels, metadata and operation digests persist in SQLite; workspace_image_result.v1 persists inside the completed Supervisor tool result. workspace_view_image.v1 is the fingerprint domain used to derive the saved image's Run/call/operation/payload key, not a tool request envelope.",
+      "persistence_boundary": "Workspace identity, repository bindings, checkpoints, remotes, worktrees, and ownership survive where declared. Workspace image pixels, metadata and operation digests persist in SQLite; workspace_image_result.v1 persists inside the completed Supervisor tool result. workspace_view_image.v1 is the fingerprint domain used to derive the saved image's Run/call/operation/payload key, not a tool request envelope. office_document.v1 keys a saved file attachment or image by Run and tool call. The completed office_document_result.v1 receipt identifies its source and the saved output.",
       "compatibility_rule": "Preserve root/commit identity, source binding, generation, and conflict refusal; retain durable readers. Preserve workspace_view_image.v1 key inputs so replay retrieves the original immutable image. Read workspace_image_result.v1 only with its exact completed call, effective file workspace/root binding and saved image metadata; validate pixel hash, size and dimensions before supplying model images. Historical receipts grant no new file access or vision capability.",
       "retirement_gate": {
         "mode": "migration-or-retention",
@@ -3549,6 +3574,8 @@
         ]
       },
       "active_identifiers": [
+        "office_document.v1",
+        "office_document_result.v1",
         "repository_commit_detail.v1",
         "repository_history.v1",
         "workspace.projectless_directory.v1",

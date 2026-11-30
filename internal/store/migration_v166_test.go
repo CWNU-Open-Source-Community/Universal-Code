@@ -22,6 +22,11 @@ import (
 
 type v166HistoricalStore struct{ *SQLiteStore }
 
+// Thread goals were first stored in v240. This historical database has none.
+func (*v166HistoricalStore) GetSessionGoal(context.Context, string) (*domain.SessionGoal, error) {
+	return nil, nil
+}
+
 // Message-selected MCP content was introduced in v195. This historical adapter
 // has no selections while the current runner exercises the exact v165/v166 schema.
 func (*v166HistoricalStore) ListSupervisorMCPReferences(context.Context, domain.SupervisorCheckpoint) ([]domain.ThreadMCPReference, error) {

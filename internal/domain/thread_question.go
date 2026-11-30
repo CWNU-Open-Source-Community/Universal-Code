@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -65,7 +64,9 @@ func (q ThreadQuestionRequest) ReplyContent(reply ThreadQuestionReply) (string, 
 		if i > 0 {
 			text.WriteString("\n\n")
 		}
-		fmt.Fprintf(&text, "[%s] %s\n%s", question.ID, question.Question, answer)
+		text.WriteString(question.Question)
+		text.WriteByte('\n')
+		text.WriteString(answer)
 	}
 	return NormalizeOperatorSteeringContent(text.String())
 }

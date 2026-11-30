@@ -16,6 +16,7 @@ describe("ScheduledTasksWorkspace", () => {
     draft.status = "paused";
     draft.execution_consent_version = 0;
     draft.spec = { ...draft.spec, execution_mode: "automatic", stop_on_target_terminal: false,
+      schedule: { ...draft.spec.schedule, kind: "periodic", interval_seconds: 86400 },
       execution_target: { kind: "thread", thread_id: "thread-1", prompt: "Count documentation changes" } };
     const transitionScheduledJob = vi.fn().mockRejectedValueOnce(new Error("Lost confirmation response"))
       .mockResolvedValue({ job: { ...draft, status: "active", execution_consent_version: 1 } });
@@ -23,6 +24,7 @@ describe("ScheduledTasksWorkspace", () => {
       getScheduledJob: vi.fn().mockResolvedValue({ snapshot: { job: draft, rounds: [], notifications: [] } }) });
     await user.click(await screen.findByRole("button", { name: /scheduled-job-1/i }));
     expect(await screen.findByText("Count documentation changes")).toBeVisible();
+    expect(screen.getByText("1 day")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Confirm scheduled execution" }));
     await screen.findByText("Lost confirmation response");
     await user.click(screen.getByRole("button", { name: "Confirm scheduled execution" }));

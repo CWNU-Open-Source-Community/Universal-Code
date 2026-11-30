@@ -89,7 +89,7 @@ counted as another product Surface.
 
 - **Owner:** `runtime-supervisor`
 - **Supported platforms:** `windows`, `macos`, `linux`
-- **Shared Go Application contract:** cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores.
+- **Shared Go Application contract:** cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores. The operator can run cyberagent office install to install the optional document engine from its embedded npm lockfile.
 - **Authority impact:** CLI flags select requests only; Go-owned validation retains Scope, policy, approval, credential, process, persistence, and recovery authority.
 - **Release-blocking checks:** `CI / Go control plane`
 - **Contract/test checks:** `go test ./internal/app`, `go test ./internal/app -run CLI`

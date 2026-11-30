@@ -253,8 +253,10 @@ function MessageMarkdown({ entry, onOpenFile }: {
 const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpenFile, onBranch, onOpenThread, onCompose, presentation, hidden }: NarrativeRowProps) {
   const { t } = useLocale();
   if (entry.kind === "files") return <li className="v2-presented-files" data-conv-entry-key={entry.id} tabIndex={-1}>
-    <span>{t("交付文件", "Deliverables")}</span>
-    {entry.files.length > 0 && <ul>{entry.files.map((path) => <li key={path}><ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile}>{path}</ResourceLink></li>)}</ul>}
+    {entry.files.length > 0 && <>
+      <span>{t("交付文件", "Deliverables")}</span>
+      <ul>{entry.files.map((path) => <li key={path}><ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile}>{path}</ResourceLink></li>)}</ul>
+    </>}
     <V2ImagePreview client={client} images={entry.images ?? []} />
     <V2FileAttachments client={client} attachments={entry.attachments ?? []} />
   </li>;

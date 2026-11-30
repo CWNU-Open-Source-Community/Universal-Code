@@ -243,7 +243,7 @@
         "macos",
         "linux"
       ],
-      "application_contract": "cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores.",
+      "application_contract": "cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores. The operator can run cyberagent office install to install the optional document engine from its embedded npm lockfile.",
       "authority_impact": "CLI flags select requests only; Go-owned validation retains Scope, policy, approval, credential, process, persistence, and recovery authority.",
       "release_blocking_checks": [
         "CI / Go control plane"

@@ -121,8 +121,7 @@ func (s *SQLiteStore) ExecuteScheduleTask(ctx context.Context, call toolgateway.
 		operation := domain.ScheduledJobOperation{ProtocolVersion: domain.ScheduledJobControlProtocolVersion,
 			KeyDigest: key, RequestFingerprint: fp, JobID: record.Job.ID, RunID: record.Job.OwnerRunID, Action: action,
 			ExpectedRevision: p.Revision, RequestedBy: modelScheduleCreator, CreatedAt: now}
-		job, _, err := transitionScheduledJobTx(ctx, tx, record, operation)
-		return job, err
+		return transitionScheduledJobTx(ctx, tx, record, operation)
 	}
 	var job domain.ScheduledJob
 	if p.Action == "create" || p.Action == "update" {

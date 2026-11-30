@@ -427,6 +427,8 @@ func TestReadAPIExposesDurableStateWithoutArtifactContentOrCheckpointInput(t *te
 		}
 	}
 	wantAgentCodeAvailability := map[string]bool{
+		string(toolgateway.OfficeDocumentTool):     true,
+		string(toolgateway.PresentTool):            true,
 		string(toolgateway.WorkspaceViewImageTool): true,
 		string(toolgateway.WorkspaceListTool):      true,
 		string(toolgateway.WorkspaceReadTool):      true,
