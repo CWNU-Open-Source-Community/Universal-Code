@@ -26,13 +26,22 @@ import (
 	"time"
 
 	"cyberagent-workbench/internal/app"
-	"cyberagent-workbench/internal/officetools"
 )
 
 const (
 	model     = "journey-model"
 	childGoal = "Read notes.txt and report its exact proof after a second review turn."
 )
+
+// The native browser comparison overlays only main.go and browser.go on its
+// historical checkout. Current-only scenarios register from their own files.
+type journeyScenario struct {
+	prompt   string
+	prepare  func() error
+	response func(string, []contentBlock, func(string, any) (contentBlock, error), func(any) (contentBlock, error)) (contentBlock, error)
+}
+
+var officeJourney *journeyScenario
 
 func main() {
 	if err := run(); err != nil {
@@ -102,13 +111,8 @@ func run() error {
 	if browserJourney {
 		providerTimeout = "90"
 	}
-	if os.Getenv("CYBERAGENT_TEST_OFFICE") == "1" {
-		// Keep the operator's installed engine when the journey switches to its disposable home.
-		dir, err := officetools.DefaultDirectory()
-		if err != nil {
-			return err
-		}
-		if err := os.Setenv("CYBERAGENT_OFFICE_RUNTIME", dir); err != nil {
+	if officeJourney != nil {
+		if err := officeJourney.prepare(); err != nil {
 			return err
 		}
 	}
@@ -290,8 +294,8 @@ func nextResponse(request modelRequest) (contentBlock, error) {
 	if strings.Contains(history, "JOURNEY_BROWSER:") {
 		return nextBrowserJourneyResponse(request, results, tool, text)
 	}
-	if strings.Contains(history, "请先确认交付格式，再转换部门预算并展示首页") {
-		return officeJourneyResponse(history, results, tool, text)
+	if officeJourney != nil && strings.Contains(history, officeJourney.prompt) {
+		return officeJourney.response(history, results, tool, text)
 	}
 	if strings.Contains(history, "JOURNEY_STOP:") {
 		return contentBlock{Type: "journey_stop_hold"}, nil

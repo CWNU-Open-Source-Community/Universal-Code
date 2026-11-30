@@ -6,15 +6,37 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 
 	"cyberagent-workbench/internal/domain"
+	"cyberagent-workbench/internal/officetools"
 	"cyberagent-workbench/internal/skills"
 	"cyberagent-workbench/internal/toolgateway"
 )
 
 var officeJourneyInput = regexp.MustCompile(`attachment-[a-f0-9]{64}`)
+
+func init() {
+	officeJourney = &journeyScenario{
+		prompt:   "请先确认交付格式，再转换部门预算并展示首页",
+		prepare:  prepareOfficeJourney,
+		response: officeJourneyResponse,
+	}
+}
+
+func prepareOfficeJourney() error {
+	if os.Getenv("CYBERAGENT_TEST_OFFICE") != "1" {
+		return nil
+	}
+	// Resolve the installed engine before the journey switches to its disposable home.
+	dir, err := officetools.DefaultDirectory()
+	if err != nil {
+		return err
+	}
+	return os.Setenv("CYBERAGENT_OFFICE_RUNTIME", dir)
+}
 
 func officeJourneyResponse(history string, results []contentBlock,
 	tool func(string, any) (contentBlock, error), text func(any) (contentBlock, error)) (contentBlock, error) {
