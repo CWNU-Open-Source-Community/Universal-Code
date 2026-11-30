@@ -37,6 +37,7 @@ func TestSkillCLIListsShowsAndValidatesBuiltinsWithoutRuntimeState(t *testing.T)
 		!strings.Contains(listed, "loop-monitor@1.0.0") ||
 		!strings.Contains(listed, "run-verify@1.2.0") ||
 		!strings.Contains(listed, "frontend-design@1.0.0") ||
+		!strings.Contains(listed, "office@1.0.0") ||
 		!strings.Contains(listed, "run-skill-generator@1.0.0") ||
 		!strings.Contains(listed, "focused-checks@1.2.0") ||
 		!strings.Contains(listed, "simplify@1.0.0") ||
@@ -76,7 +77,7 @@ func TestSkillCLIListsShowsAndValidatesBuiltinsWithoutRuntimeState(t *testing.T)
 	}
 
 	validated, stderr, code := executeTestCommand(t, "skill", "validate")
-	if code != 0 || stderr != "" || !strings.Contains(validated, "validated 15 built-in skill.v1 manifests") {
+	if code != 0 || stderr != "" || !strings.Contains(validated, "validated 16 built-in skill.v1 manifests") {
 		t.Fatalf("unexpected skill validation: code=%d stderr=%q output=%q", code, stderr, validated)
 	}
 	if _, err := os.Stat(filepath.Join(home, "cyberagent.db")); !os.IsNotExist(err) {
