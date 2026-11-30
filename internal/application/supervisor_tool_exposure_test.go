@@ -18,6 +18,37 @@ import (
 
 type exposureBrowserTestStore struct{ *agentBrowserTestStore }
 
+func TestSupervisorGuidanceFollowsOfferedTools(t *testing.T) {
+	cases := []struct {
+		tool     toolgateway.ToolName
+		guidance string
+	}{
+		{toolgateway.SourceSearchTool, "public platform connectors"},
+		{toolgateway.WebSearchTool, "provider_grounded_citation.v1"},
+		{toolgateway.WebFetchTool, "sanitized Run-local snapshot"},
+		{toolgateway.WebCitationTool, "actual source_id, snapshot_id"},
+		{toolgateway.WorkspaceReadTool, "bounded read-only tools"},
+		{toolgateway.WorkspaceChangeTool, "file_written=true"},
+		{toolgateway.BrowserNavigateTool, "Each snapshot and each input replaces"},
+		{toolgateway.CommandRuntimeTool, "A host adapter may offer network=host"},
+	}
+	for _, offered := range cases {
+		t.Run(string(offered.tool), func(t *testing.T) {
+			request := llm.ChatRequest{Tools: []llm.ToolSpec{{Name: string(offered.tool)}}}
+			request = supervisorToolExposureRequest(request, supervisorToolExposureContext{agentBrowserDelivery: true}, 0)
+			for _, tc := range cases {
+				if strings.Contains(request.Messages[0].Content, tc.guidance) != (offered.tool == tc.tool) {
+					t.Errorf("guidance for %s with only %s offered", tc.tool, offered.tool)
+				}
+			}
+		})
+	}
+	legacyBrowser := llm.ChatRequest{Tools: []llm.ToolSpec{{Name: string(toolgateway.BrowserNavigateTool)}}}
+	if msg := supervisorToolExposureRequest(legacyBrowser, supervisorToolExposureContext{}, 0).Messages[0].Content; strings.Contains(msg, "browser_navigate.viewport") {
+		t.Fatal("legacy browser received Agent Browser viewport arguments")
+	}
+}
+
 func (s *exposureBrowserTestStore) GetRunExecutionProfile(_ context.Context, runID string) (domain.RunExecutionProfileSnapshot, error) {
 	return domain.RunExecutionProfileSnapshot{RunID: runID, Profile: domain.RunExecutionProfilePreview}, nil
 }

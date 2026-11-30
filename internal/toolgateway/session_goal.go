@@ -26,7 +26,7 @@ type SessionGoalExecutor interface {
 }
 
 var sessionGoalDefinition = ToolDefinition{Name: SessionGoalTool, Class: ClassRunMemory, Approval: ApprovalAutomatic,
-	Description: "Track a user-requested persistent goal in this chat. get reads the latest objective, progress, status and version. create starts a goal when the user asks (expected_version=0 for the first goal, or the last completed/cancelled version for a new one). update requires the current version and a revised objective, status or progress note. Mark verified work completed, or set blocked/paused/cancelled when appropriate. An active goal can continue the same input within this Run's existing budget and permissions. Waiting for the user or approval takes precedence.",
+	Description: "Track a user-requested chat goal. Get its objective, progress, status and version. Create with expected_version=0 or the last completed/cancelled version. Update with the current version. An active goal continues within the Run budget and permissions. Wait for required input or approval. Mark completion after verification.",
 	InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"enum":["get","create","update"]},"objective":{"type":"string","minLength":1,"maxLength":2048},"status":{"enum":["active","paused","blocked","completed","cancelled"]},"progress":{"type":"string","maxLength":2048},"expected_version":{"type":"integer","minimum":0}}}`)}
 
 func NormalizeSessionGoalPayload(_ ToolName, raw json.RawMessage) (json.RawMessage, error) {
