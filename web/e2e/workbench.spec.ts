@@ -181,7 +181,7 @@ test("present opens the delivered file from its recorded Run", async ({ page }, 
   const identity = page.locator(".v2-file-drawer-context:visible details");
   await identity.locator("summary").click();
   await expect(identity.locator("code")).toHaveText(receipt!.run_id);
-  await expect(identity.locator("code")).toBeInViewport({ ratio: 1 });
+  await expect(identity.getByRole("button", { name: "复制完整 ID" })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("present-source-run.png"), animations: "disabled" });
 });
 
@@ -209,6 +209,7 @@ test("chat schedule is visible in Automations pending confirmation", async ({ pa
   await page.locator(".scheduled-task-list button").filter({ hasText: schedule!.id }).click();
   const detail = page.locator(".scheduled-task-detail");
   await expect(detail).toContainText(prompt);
+  await expect(detail.getByText(/^1\s*天$/u)).toBeVisible();
   const confirm = detail.getByRole("button", { name: "确认定时执行", exact: true });
   await expect(confirm).toBeEnabled();
   await page.setViewportSize({ width: 1280, height: 620 });
