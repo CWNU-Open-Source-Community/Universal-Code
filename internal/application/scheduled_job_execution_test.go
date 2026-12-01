@@ -586,38 +586,58 @@ func TestScheduledAutomaticPauseCancelAndWorkspaceDrift(t *testing.T) {
 	}
 }
 
-func TestScheduledAutomaticPauseBeforeDispatchKeepsOriginalAttempt(t *testing.T) {
-	st, run, _ := scheduledAutomationFixture(t)
-	now := time.Now().UTC().Add(time.Second)
-	turns := &scheduledAutomationTurns{runID: run.ID, observed: "completed"}
-	svc := application.NewScheduledJobService(st).WithClock(&scheduledStaticClock{now: now}).WithExecution(turns, nil)
-	request := scheduledAutomationRequest(run, now)
-	request.Schedule.Kind = domain.ScheduledJobOnce
-	request.Schedule.IntervalSeconds = 0
-	created, err := svc.Create(t.Context(), request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	job, lease, found, err := st.ClaimDueConfirmedScheduledJob(t.Context(), "before-pause", now)
-	if err != nil || !found {
-		t.Fatalf("claim found=%v err=%v", found, err)
-	}
-	if _, err := st.SaveScheduledJobExecution(t.Context(), lease, domain.ScheduledJobExecution{JobID: job.ID, OccurrenceAt: lease.OccurrenceAt, OperationKey: lease.OperationKey, State: "queued", CreatedAt: now, UpdatedAt: now}, now); err != nil {
-		t.Fatal(err)
-	}
-	paused, err := svc.Transition(t.Context(), application.TransitionScheduledJobRequest{Version: domain.ScheduledJobControlProtocolVersion, RunID: run.ID, JobID: job.ID, Action: domain.ScheduledJobPause, ExpectedRevision: job.Revision, OperationKey: "automatic-pause-before-dispatch", RequestedBy: "operator"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.Transition(t.Context(), application.TransitionScheduledJobRequest{Version: domain.ScheduledJobControlProtocolVersion, RunID: run.ID, JobID: job.ID, Action: domain.ScheduledJobResume, ExpectedRevision: paused.Job.Revision, OperationKey: "automatic-resume-before-dispatch", RequestedBy: "operator"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.RunDueConfirmed(t.Context(), "after-resume", now); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := svc.Get(t.Context(), created.Job.ID, 10, 10)
-	if err != nil || snapshot.Job.Status != domain.ScheduledJobCompleted || snapshot.Rounds[0].Attempt != 1 || turns.calls != 1 {
-		t.Fatalf("resumed=%+v calls=%d err=%v", snapshot, turns.calls, err)
+func TestScheduledAutomaticRecoveryBeforeDispatchKeepsOriginalAttempt(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		saveIntent bool
+		pause      bool
+	}{
+		{name: "pause before queuing", pause: true},
+		{name: "pause after queuing", saveIntent: true, pause: true},
+		{name: "lease expires before queuing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, run, _ := scheduledAutomationFixture(t)
+			now := time.Now().UTC().Add(time.Second)
+			clock := &scheduledStaticClock{now: now}
+			turns := &scheduledAutomationTurns{runID: run.ID, observed: "completed"}
+			svc := application.NewScheduledJobService(st).WithClock(clock).WithExecution(turns, nil)
+			request := scheduledAutomationRequest(run, now)
+			request.Schedule.Kind = domain.ScheduledJobOnce
+			request.Schedule.IntervalSeconds = 0
+			created, err := svc.Create(t.Context(), request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			job, lease, found, err := st.ClaimDueConfirmedScheduledJob(t.Context(), "before-pause", now)
+			if err != nil || !found {
+				t.Fatalf("claim found=%v err=%v", found, err)
+			}
+			if tc.saveIntent {
+				if _, err := st.SaveScheduledJobExecution(t.Context(), lease, domain.ScheduledJobExecution{JobID: job.ID, OccurrenceAt: lease.OccurrenceAt, OperationKey: lease.OperationKey, State: "queued", CreatedAt: now, UpdatedAt: now}, now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.pause {
+				paused, err := svc.Transition(t.Context(), application.TransitionScheduledJobRequest{Version: domain.ScheduledJobControlProtocolVersion, RunID: run.ID, JobID: job.ID, Action: domain.ScheduledJobPause, ExpectedRevision: job.Revision, OperationKey: "automatic-pause-before-dispatch", RequestedBy: "operator"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := svc.Transition(t.Context(), application.TransitionScheduledJobRequest{Version: domain.ScheduledJobControlProtocolVersion, RunID: run.ID, JobID: job.ID, Action: domain.ScheduledJobResume, ExpectedRevision: paused.Job.Revision, OperationKey: "automatic-resume-before-dispatch", RequestedBy: "operator"}); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				clock.Set(lease.ExpiresAt.Add(time.Second))
+			}
+			if _, err := svc.RunDueConfirmed(t.Context(), "recovery-worker", clock.Now()); err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := svc.Get(t.Context(), created.Job.ID, 10, 10)
+			if err != nil || snapshot.Job.Status != domain.ScheduledJobCompleted || len(snapshot.Rounds) != 1 || snapshot.Rounds[0].Attempt != 1 ||
+				len(snapshot.Executions) != 1 || snapshot.Executions[0].OperationKey != lease.OperationKey || turns.calls != 1 {
+				t.Fatalf("status=%s stop=%s rounds=%d receipts=%d calls=%d err=%v", snapshot.Job.Status, snapshot.Job.StopReason, len(snapshot.Rounds), len(snapshot.Executions), turns.calls, err)
+			}
+		})
 	}
 }
 

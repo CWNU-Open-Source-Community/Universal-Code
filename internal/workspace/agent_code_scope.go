@@ -48,7 +48,7 @@ func AgentCodeScopedGlobFiles(root, workspaceID, pattern, cursor string, limit i
 	if err != nil {
 		return AgentCodeGlob{}, err
 	}
-	files, scanTruncated, err := workspace.scanScopedFiles(normalized)
+	files, scanTruncated, err := workspace.scanScopedFiles(normalized, pattern)
 	if err != nil {
 		return AgentCodeGlob{}, err
 	}
@@ -127,7 +127,7 @@ func AgentCodeScopedSearchLines(root, workspaceID string, options AgentCodeGrepO
 	if err != nil {
 		return AgentCodeGrep{}, err
 	}
-	files, scanTruncated, err := workspace.scanScopedFiles(normalized)
+	files, scanTruncated, err := workspace.scanScopedFiles(normalized, pattern)
 	if err != nil {
 		return AgentCodeGrep{}, err
 	}
@@ -246,7 +246,7 @@ func agentCodeScopeFingerprint(scopes []AgentCodeScopePath) string {
 	return strings.Join(parts, "\x1e")
 }
 
-func (w agentWorkspace) scanScopedFiles(scopes []AgentCodeScopePath) ([]string, bool, error) {
+func (w agentWorkspace) scanScopedFiles(scopes []AgentCodeScopePath, pattern string) ([]string, bool, error) {
 	files := make([]string, 0, 256)
 	seen := make(map[string]struct{})
 	entriesSeen, directories := 0, 0
@@ -287,14 +287,11 @@ func (w agentWorkspace) scanScopedFiles(scopes []AgentCodeScopePath) ([]string, 
 				truncated = true
 				continue
 			}
-			entries, readErr := os.ReadDir(target)
+			entries, readErr := readAgentScanDirectory(target, relative, pattern)
 			if readErr != nil {
 				truncated = true
 				continue
 			}
-			sort.Slice(entries, func(left, right int) bool {
-				return entries[left].Name() < entries[right].Name()
-			})
 			for _, entry := range entries {
 				if entriesSeen >= MaxAgentCodeScanEntries {
 					truncated = true

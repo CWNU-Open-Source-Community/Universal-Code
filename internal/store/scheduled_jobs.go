@@ -1070,16 +1070,15 @@ func claimScheduledJobTx(ctx context.Context, tx *sql.Tx,
 				apperror.CodeConflict, "scheduled job pending occurrence is already terminal")
 		}
 		attempt = existingAttempt + 1
-		// Once an execution intent exists, recovery observes or replays that
-		// exact input. Approval polling must not consume retry attempts.
-		// Lease reconciliation leaves the error code empty even when a crash
-		// prevented the original submission IDs from reaching the receipt.
+		// Losing a lease before dispatch leaves the original attempt unused.
+		// After dispatch, a saved submission ID lets recovery observe the same input.
 		if job.Spec.ExecutionMode == domain.ScheduledJobAutomatic {
 			receipt, found, err := getScheduledExecution(ctx, tx, job.ID, occurrence)
 			if err != nil {
 				return domain.ScheduledJobLease{}, domain.ScheduledJob{}, err
 			}
-			if found && (status == string(domain.ScheduledJobRoundClaimed) || errorCode == "" || errorCode == "lease_revoked" || receipt.MessageID != "" || receipt.WorkflowExecutionID != "") {
+			if status == string(domain.ScheduledJobRoundClaimed) || errorCode == "" || errorCode == "lease_revoked" ||
+				(found && (receipt.MessageID != "" || receipt.WorkflowExecutionID != "")) {
 				attempt = existingAttempt
 			}
 		}

@@ -321,7 +321,7 @@ func AgentCodeGlobFiles(root, workspaceID, pattern, cursor string, limit int,
 	if err != nil {
 		return AgentCodeGlob{}, err
 	}
-	files, scanTruncated, err := workspace.scanFiles(includeHidden)
+	files, scanTruncated, err := workspace.scanFiles(pattern, includeHidden)
 	if err != nil {
 		return AgentCodeGlob{}, err
 	}
@@ -401,7 +401,7 @@ func AgentCodeSearchLines(root, workspaceID string, options AgentCodeGrepOptions
 	if err != nil {
 		return AgentCodeGrep{}, err
 	}
-	files, scanTruncated, err := workspace.scanFiles(options.IncludeHidden)
+	files, scanTruncated, err := workspace.scanFiles(pattern, options.IncludeHidden)
 	if err != nil {
 		return AgentCodeGrep{}, err
 	}
@@ -740,7 +740,46 @@ func (w agentWorkspace) resolvePath(relative string, allowMissingFinal, allowMis
 	return current, info, nil
 }
 
-func (w agentWorkspace) scanFiles(includeHidden bool) ([]string, bool, error) {
+// Follow the literal part of a glob before charging the scan budget for
+// directory entries. Match against names in the directory so ignored paths,
+// case aliases and links still go through the ordinary traversal checks.
+func readAgentScanDirectory(target, relative, pattern string) ([]os.DirEntry, error) {
+	literal := pattern
+	wildcard := strings.IndexAny(pattern, "*?[")
+	if wildcard >= 0 {
+		literal = pattern[:wildcard]
+	}
+	parent := ""
+	if relative != "." {
+		parent = relative + "/"
+	}
+	if wildcard >= 0 && strings.HasPrefix(parent, literal) {
+		return os.ReadDir(target)
+	}
+	tail, onPath := strings.CutPrefix(literal, parent)
+	if !onPath {
+		return nil, nil
+	}
+	name, _, hasChild := strings.Cut(tail, "/")
+	entries, err := os.ReadDir(target)
+	if err != nil {
+		return nil, err
+	}
+	// os.ReadDir returns names in lexical order. An unfinished segment such
+	// as "work" in "src/work*.ts" selects a contiguous range of names.
+	start := sort.Search(len(entries), func(i int) bool { return entries[i].Name() >= name })
+	entries = entries[start:]
+	if hasChild || wildcard < 0 {
+		if len(entries) > 0 && entries[0].Name() == name {
+			return entries[:1], nil
+		}
+		return nil, nil
+	}
+	end := sort.Search(len(entries), func(i int) bool { return !strings.HasPrefix(entries[i].Name(), name) })
+	return entries[:end], nil
+}
+
+func (w agentWorkspace) scanFiles(pattern string, includeHidden bool) ([]string, bool, error) {
 	queue := []string{"."}
 	files := make([]string, 0, 256)
 	entriesSeen := 0
@@ -763,7 +802,7 @@ func (w agentWorkspace) scanFiles(includeHidden bool) ([]string, bool, error) {
 			}
 			target = resolved
 		}
-		entries, err := os.ReadDir(target)
+		entries, err := readAgentScanDirectory(target, relative, pattern)
 		if err != nil {
 			if relative == "." {
 				return nil, false, apperror.New(apperror.CodeFailedPrecondition,
@@ -772,7 +811,6 @@ func (w agentWorkspace) scanFiles(includeHidden bool) ([]string, bool, error) {
 			truncated = true
 			continue
 		}
-		sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 		for _, entry := range entries {
 			if entriesSeen >= MaxAgentCodeScanEntries {
 				truncated = true
