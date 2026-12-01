@@ -23,6 +23,8 @@ export interface V2RecoveryStore {
   write<T>(key: string, value: T): void;
   remove(key: string): void;
   entries<T>(prefix: string): Array<[string, T]>;
+  draftKeys(prefix: string): string[];
+  discardDraft(key: string): void;
   invalidKeys(prefix: string): string[];
   getWarning(excludedInvalidPrefix?: string): string | null;
   assertReadable(prefix?: string): void;
@@ -34,6 +36,10 @@ export interface V2RecoveryStore {
 
 type PersistentConflict = { id: number; key: string; changedAgain: boolean; unsavedOnly: boolean; keepLocal: () => void; useRemote: () => void };
 let nextPersistentBindingID = 0;
+
+function persistentUnsavedKey(binding: { id: number; key: string }) {
+  return `persistent:${binding.id}:${binding.key}`;
+}
 
 export function decodeRecoveryRecord(raw: string): unknown {
   const record: unknown = JSON.parse(raw);
@@ -134,6 +140,25 @@ class RecoveryStorage implements V2RecoveryStore {
     this.unsaved.delete(key);
     this.clearFailure(`read:${key}`, `write:${key}`, `remove:${key}`, `invalid:${key}`);
     this.notify(key);
+  }
+
+  draftKeys(prefix: string): string[] {
+    const keys = new Set(this.entries(prefix).map(([key]) => key));
+    for (const { key } of this.conflicts) if (key.startsWith(prefix)) keys.add(key);
+    return [...keys];
+  }
+
+  discardDraft(key: string): void {
+    try { this.remove(key); }
+    finally {
+      // Removing a record notifies open editors. Retire any resulting conflict
+      // after that notification so an answered request cannot restore old input.
+      for (const conflict of this.conflicts) {
+        if (conflict.key !== key) continue;
+        this.discardUnsaved(persistentUnsavedKey(conflict), key);
+        this.clearConflict(conflict.id);
+      }
+    }
   }
 
   entries<T>(prefix: string): Array<[string, T]> {
@@ -389,7 +414,7 @@ export function useV2PersistentState<T>(key: string, initial: T | (() => T)): [T
   const registerConflict = (observedRemote: T, changedAgain = false, unsavedOnly = false) => {
     const target = binding.store;
     if (!target) return;
-    const unsavedKey = `persistent:${binding.id}:${binding.key}`;
+    const unsavedKey = persistentUnsavedKey(binding);
     target.markUnsaved(unsavedKey, WRITE_FAILED);
     target.setConflict({ id: binding.id, key: binding.key, changedAgain, unsavedOnly,
       keepLocal: () => {
@@ -430,7 +455,7 @@ export function useV2PersistentState<T>(key: string, initial: T | (() => T)): [T
         binding.writing = true;
         binding.store.write(binding.key, value);
         binding.base = value; binding.dirty = false;
-        binding.store.discardUnsaved(`persistent:${binding.id}:${binding.key}`, binding.key);
+        binding.store.discardUnsaved(persistentUnsavedKey(binding), binding.key);
         binding.store.clearConflict(binding.id);
       } catch { binding.dirty = true; registerConflict(binding.base, false, true); }
       finally { binding.writing = false; }

@@ -3,6 +3,7 @@ package workspace
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -183,6 +184,44 @@ func TestAgentCodeGrepPaginatesAfterExactLimitAndSkipsBinary(t *testing.T) {
 		if match.Path == "binary.txt" {
 			t.Fatalf("binary grep match leaked: %#v", match)
 		}
+	}
+}
+
+func TestAgentCodeTargetedSearchKeepsItsDirectoryBudget(t *testing.T) {
+	root := t.TempDir()
+	// A scan from the repository root runs out of directories before web/src.
+	for i := 0; i < MaxAgentCodeScanDirectories; i++ {
+		mustAgentCodeMkdir(t, filepath.Join(root, "unrelated", fmt.Sprint(i)))
+	}
+	const target = "web/src/workspace-tabs.ts"
+	mustAgentCodeMkdir(t, filepath.Join(root, "web", "src"))
+	mustAgentCodeWrite(t, filepath.Join(root, filepath.FromSlash(target)), "export const tabWidth = 440;\n")
+	const pattern = "web/src/workspace-tabs*.ts"
+	options := AgentCodeGrepOptions{Query: "^export const tabWidth", Pattern: pattern, Limit: 10, Regex: true}
+	scope := []AgentCodeScopePath{{Path: ".", Directory: true}}
+
+	checkGlob := func(page AgentCodeGlob, err error) {
+		t.Helper()
+		if err != nil || page.Truncated || len(page.Paths) != 1 || page.Paths[0] != target {
+			t.Errorf("targeted glob = %+v, %v", page, err)
+		}
+	}
+	checkGrep := func(page AgentCodeGrep, err error) {
+		t.Helper()
+		if err != nil || page.Truncated || len(page.Matches) != 1 ||
+			page.Matches[0].Path != target || page.Matches[0].Line != 1 {
+			t.Errorf("targeted grep = %+v, %v", page, err)
+		}
+	}
+	checkGlob(AgentCodeGlobFiles(root, "ws", pattern, "", 10, false))
+	checkGlob(AgentCodeScopedGlobFiles(root, "ws", pattern, "", 10, scope))
+	checkGrep(AgentCodeSearchLines(root, "ws", options))
+	checkGrep(AgentCodeScopedSearchLines(root, "ws", options, scope))
+
+	otherScope := []AgentCodeScopePath{{Path: "unrelated", Directory: true}}
+	outside, err := AgentCodeScopedSearchLines(root, "ws", options, otherScope)
+	if err != nil || outside.Truncated || outside.ScannedFiles != 0 || len(outside.Matches) != 0 {
+		t.Fatalf("out-of-scope prefix = %+v, %v", outside, err)
 	}
 }
 

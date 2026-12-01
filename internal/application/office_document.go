@@ -25,7 +25,7 @@ type officeDocumentStore interface {
 	builtinSkillReadStore
 	ListSupervisorFileAttachmentInputs(context.Context, domain.SupervisorCheckpoint) (domain.FileAttachmentInputSet, error)
 	GetWorkspaceFileAttachment(context.Context, string, string) (domain.WorkspaceFileAttachment, []byte, error)
-	OfficeFileProducedByRun(context.Context, string, string) (bool, error)
+	GetThreadDeliveredOfficeFile(context.Context, string, string) (domain.FileAttachmentInput, error)
 	SaveWorkspaceFileAttachment(context.Context, string, string, string, string, []byte) (domain.WorkspaceFileAttachment, error)
 	InspectWorkspaceFileAttachmentRequest(context.Context, string, string) (domain.FileAttachmentObservation, error)
 	SaveWorkspaceImage(context.Context, string, string, string, string, []byte) (domain.WorkspaceImage, error)
@@ -143,18 +143,21 @@ func officeAttachmentInput(ctx context.Context, st officeDocumentStore, scope to
 	if err != nil {
 		return "", nil, err
 	}
-	allowed := slices.ContainsFunc(set.Files, func(f domain.FileAttachmentInput) bool {
-		return f.ID == id && f.WorkspaceID == scope.ControlWorkspaceID()
-	})
-	if !allowed {
-		allowed, err = st.OfficeFileProducedByRun(ctx, scope.RunID, id)
+	var source domain.FileAttachmentInput
+	if i := slices.IndexFunc(set.Files, func(f domain.FileAttachmentInput) bool { return f.ID == id }); i >= 0 {
+		source = set.Files[i]
+	} else {
+		source, err = st.GetThreadDeliveredOfficeFile(ctx, scope.RunID, id)
 		if err != nil {
 			return "", nil, err
 		}
 	}
-	if !allowed {
-		return "", nil, apperror.New(apperror.CodeNotFound, "the document is not an input or Office output of this chat")
+	file, data, err := st.GetWorkspaceFileAttachment(ctx, source.WorkspaceID, id)
+	if err != nil {
+		return "", nil, err
 	}
-	file, data, err := st.GetWorkspaceFileAttachment(ctx, scope.ControlWorkspaceID(), id)
-	return file.Name, data, err
+	if domain.NewFileAttachmentInput(file) != source {
+		return "", nil, apperror.New(apperror.CodeConflict, "Office attachment no longer matches its chat receipt")
+	}
+	return file.Name, data, nil
 }

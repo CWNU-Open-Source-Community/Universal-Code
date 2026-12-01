@@ -17,11 +17,15 @@ import (
 	"strings"
 	"testing"
 
+	"cyberagent-workbench/internal/apperror"
+	"cyberagent-workbench/internal/application"
 	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/events"
 	"cyberagent-workbench/internal/httpapi"
 	"cyberagent-workbench/internal/llm"
+	"cyberagent-workbench/internal/store"
 	"cyberagent-workbench/internal/threadtranscript"
+	"cyberagent-workbench/internal/toolgateway"
 )
 
 func TestOfficeDocumentChatDelivery(t *testing.T) {
@@ -126,6 +130,7 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 		}
 	}
 	var failed int
+	var pdf domain.WorkspaceFileAttachment
 	for _, item := range items {
 		if item.ToolName != "office_document" || item.DurableCallID == "" {
 			continue
@@ -170,6 +175,7 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 		data := resp.Body.Bytes()
 		switch f.Name {
 		case "budget.pdf":
+			pdf = *f
 			if !bytes.HasPrefix(data, []byte("%PDF-")) {
 				t.Fatal("downloaded file is not a PDF")
 			}
@@ -211,4 +217,82 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 	if len(outputs) != 3 || !outputs["budget.pdf"] || !outputs["uploaded.xlsx"] || !outputs["uploaded-p1.png"] || failed != 1 {
 		t.Fatalf("saved outputs=%v, unsent attachment rejections=%d", outputs, failed)
 	}
+	testOfficeDocumentReopen(t, st, run, pdf, uploaded)
+}
+
+func testOfficeDocumentReopen(t *testing.T, st *store.SQLiteStore, run domain.Run, pdf, uploaded domain.WorkspaceFileAttachment) {
+	t.Helper()
+	ctx := t.Context()
+	threadID := domain.InitialThreadID(run.ID)
+	reopen := func(t *testing.T, threadID, key string, file domain.WorkspaceFileAttachment) (application.SubmitThreadMessageResult, domain.SupervisorToolCall) {
+		t.Helper()
+		p := &scriptedToolProvider{responses: []*llm.ChatResponse{
+			toolBatchResponse(builtinReadCall(t, "office", "read-office")),
+			toolResponse("render-page", "office_document", fmt.Sprintf(`{"action":"render","attachment_id":%q,"page":1}`, file.ID)),
+			textResponse(rootActionResponse(domain.RootActionFinish, "Preview request processed.", "done", "")),
+		}}
+		result, err := toolBoundaryService(st, st, p).Execute(ctx, application.ExecuteThreadTurnRequest{
+			Version: domain.ThreadMessageProtocolVersion, ThreadID: threadID, Content: "Preview the first page of " + file.Name,
+			OperationKey: key, RequestedBy: "test_operator",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, call := range historyRecallCalls(t, st, result.Submission.Run.ID) {
+			var input toolgateway.OfficeDocumentPayload
+			if call.ToolName == "office_document" && json.Unmarshal([]byte(call.PayloadJSON), &input) == nil && input.AttachmentID == file.ID {
+				return result.Submission, call
+			}
+		}
+		t.Fatal("missing Office preview call")
+		return application.SubmitThreadMessageResult{}, domain.SupervisorToolCall{}
+	}
+	checkPage := func(t *testing.T, call domain.SupervisorToolCall, sourceID, workspaceID string) {
+		t.Helper()
+		doc, ok := toolgateway.OfficeDocumentReceipt(call)
+		if !ok || doc.Source != sourceID || doc.Image == nil || doc.Image.WorkspaceID != workspaceID {
+			t.Fatalf("preview=%s error=%s", call.Status, call.ErrorCode)
+		}
+		_, page, err := st.GetWorkspaceImage(ctx, workspaceID, doc.Image.ID)
+		cfg, decodeErr := png.DecodeConfig(bytes.NewReader(page))
+		if err != nil || decodeErr != nil || cfg.Width != doc.Image.Width || cfg.Height != doc.Image.Height {
+			t.Fatalf("reopened page: %v %v", err, decodeErr)
+		}
+	}
+	runs := application.NewRunService(st)
+	t.Run("reopen PDF in successor and after moving the chat", func(t *testing.T) {
+		if _, err := runs.Cancel(ctx, run.ID); err != nil {
+			t.Fatal(err)
+		}
+		submission, call := reopen(t, threadID, "preview-delivered-pdf", pdf)
+		if !submission.SuccessorCreated || submission.PredecessorRunID != run.ID {
+			t.Fatal("preview did not create a successor")
+		}
+		checkPage(t, call, pdf.ID, pdf.WorkspaceID)
+		projectMoveTarget(t, st)
+		moved, err := moveProject(t, st, submission.Run, "move-chat-with-office-files")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range []domain.WorkspaceFileAttachment{pdf, uploaded} {
+			submission, call := reopen(t, threadID, "moved-preview-"+file.ID, file)
+			if submission.Run.ID != moved.Thread.LastRunID {
+				t.Fatal("preview did not use the project move's successor")
+			}
+			checkPage(t, call, file.ID, moved.Thread.WorkspaceID)
+		}
+	})
+	t.Run("reject PDF in another chat in the same workspace", func(t *testing.T) {
+		_, other, err := runs.Create(ctx, application.CreateRunRequest{
+			Goal: "Inspect a document", Profile: "code", Surface: "code", Phase: "deliver",
+			WorkspaceID: pdf.WorkspaceID, ModelRoute: run.Config.ModelRoute, Interactive: true, Budget: run.Budget,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, call := reopen(t, domain.InitialThreadID(other.ID), "preview-unrelated-pdf", pdf)
+		if call.Status != domain.SupervisorToolFailed || call.ErrorCode != string(apperror.CodeNotFound) {
+			t.Fatalf("foreign file preview=%s error=%s", call.Status, call.ErrorCode)
+		}
+	})
 }

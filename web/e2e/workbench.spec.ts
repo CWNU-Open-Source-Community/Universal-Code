@@ -93,12 +93,21 @@ async function askOfficeFormat(page: Page) {
   return select;
 }
 
-test("structured questions accept a custom answer after reload in the original conversation", async ({ page }) => {
+test("structured questions keep an unfinished custom answer across reload in the original conversation", async ({ page }, info) => {
   const select = await askOfficeFormat(page);
   const conversation = page.url();
   await select.selectOption({ label: "自行填写" });
-  await page.getByRole("textbox", { name: "你的回答", exact: true }).fill("保留原文件，无需转换或预览。");
-  await page.getByRole("button", { name: "提交答复", exact: true }).click();
+  const answer = page.getByRole("textbox", { name: "你的回答", exact: true });
+  await answer.fill("保留原文件，");
+  await page.reload();
+  await reconnect(page);
+  await expect(page).toHaveURL(conversation);
+  await expect(answer).toHaveValue("保留原文件，");
+  await answer.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("ask-user-resumed-draft.png"), animations: "disabled" });
+  await answer.press("End");
+  await page.keyboard.insertText("无需转换或预览。");
+  await answer.press("Enter");
   const reply = page.getByText("已保留原工作簿。", { exact: true });
   await expect(reply).toBeVisible();
   await page.reload();
