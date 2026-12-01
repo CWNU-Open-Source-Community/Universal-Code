@@ -99,6 +99,7 @@ type threadRunExecutionPermissionReader interface {
 
 type SubmitThreadMessageRequest struct {
 	peer           bool
+	questionReply  *domain.ThreadQuestionReply
 	plan           *threadPlanCommitBinding
 	skipPromptHook bool
 	Version        string
@@ -125,7 +126,7 @@ type threadMessageSuccessorStore interface {
 }
 
 func threadMessageIntentRequest(request SubmitThreadMessageRequest) domain.ThreadMessageIntentRequest {
-	return domain.ThreadMessageIntentRequest{ThreadID: request.ThreadID, Content: request.Content,
+	return domain.ThreadMessageIntentRequest{ThreadID: request.ThreadID, Content: request.Content, QuestionReply: request.questionReply,
 		OperationKey: request.OperationKey, RequestedBy: request.RequestedBy, Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences}
 }
 

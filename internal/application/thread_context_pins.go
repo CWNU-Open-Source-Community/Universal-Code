@@ -156,19 +156,24 @@ func requiredThreadContextDeliveryFailure(sections []contextmgr.Section, budget 
 	return projectInstructionDeliveryFailure()
 }
 
-func contextPinConfirmationBoundary(rounds []domain.SupervisorToolRound) bool {
+func supervisorUserInputBoundary(rounds []domain.SupervisorToolRound) toolgateway.ToolName {
 	for _, round := range rounds {
 		for _, call := range round.Calls {
-			if call.ToolName == string(toolgateway.ContextPinProposeTool) && call.Status == "completed" {
-				return true
+			name := toolgateway.ToolName(call.ToolName)
+			if call.Status == domain.SupervisorToolCompleted && (name == toolgateway.ContextPinProposeTool || name == toolgateway.AskUserTool) {
+				return name
 			}
 		}
 	}
-	return false
+	return ""
 }
 
-func contextPinConfirmationRequest(request llm.ChatRequest) llm.ChatRequest {
+func supervisorUserInputRequest(request llm.ChatRequest, tool toolgateway.ToolName) llm.ChatRequest {
 	request.Tools = nil
-	request.Messages = append(append([]llm.Message(nil), request.Messages...), llm.Message{Role: "user", Content: "The Harness recorded a context pin proposal and now requires the user's explicit choice. No pin is active from that proposal yet. No tools are offered. Return root_lifecycle.v1 action=wait with the proposed question and reason=user context pin confirmation required. Do not repeat earlier tools or claim user approval. The user will answer through the existing Thread message flow."})
+	instruction := "The Harness recorded a context pin proposal and now requires the user's explicit choice. No pin is active from that proposal yet. No tools are offered. Return root_lifecycle.v1 action=wait with the proposed question and reason=user context pin confirmation required. Do not repeat earlier tools or claim user approval. The user will answer through the existing Thread message flow."
+	if tool == toolgateway.AskUserTool {
+		instruction = "The questions from ask_user are displayed with their suggested answers in this chat. Return root_lifecycle.v1 action=wait with a short message and reason=user answer required. The user will answer the identified questions in the next turn."
+	}
+	request.Messages = append(append([]llm.Message(nil), request.Messages...), llm.Message{Role: "user", Content: instruction})
 	return request
 }

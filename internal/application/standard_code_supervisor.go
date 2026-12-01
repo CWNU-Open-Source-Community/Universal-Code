@@ -1546,7 +1546,7 @@ func describeStandardCodeCall(call domain.SupervisorToolCall,
 	d := standardCodeCallDescriptor{Kind: domain.StandardCodeToolOther,
 		ProjectFormat: call.ProjectHook != nil && call.ProjectHook.Slot == "format"}
 	switch {
-	case name == toolgateway.WorkspaceListTool || name == toolgateway.WorkspaceReadTool ||
+	case name == toolgateway.RunCodeTool || name == toolgateway.WorkspaceListTool || name == toolgateway.WorkspaceReadTool ||
 		name == toolgateway.WorkspaceGlobTool || name == toolgateway.WorkspaceGrepTool ||
 		name == toolgateway.GitHubEvidenceListTool || name == toolgateway.GitHubEvidenceReadTool:
 		d.Kind = domain.StandardCodeToolWorkspaceRead

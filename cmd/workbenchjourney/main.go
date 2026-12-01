@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
 	"cyberagent-workbench/internal/app"
 )
@@ -31,6 +32,16 @@ const (
 	model     = "journey-model"
 	childGoal = "Read notes.txt and report its exact proof after a second review turn."
 )
+
+// The native browser comparison overlays only main.go and browser.go on its
+// historical checkout. Current-only scenarios register from their own files.
+type journeyScenario struct {
+	prompt   string
+	prepare  func() error
+	response func(string, []contentBlock, func(string, any) (contentBlock, error), func(any) (contentBlock, error)) (contentBlock, error)
+}
+
+var officeJourney *journeyScenario
 
 func main() {
 	if err := run(); err != nil {
@@ -99,6 +110,11 @@ func run() error {
 	providerTimeout := "10"
 	if browserJourney {
 		providerTimeout = "90"
+	}
+	if officeJourney != nil {
+		if err := officeJourney.prepare(); err != nil {
+			return err
+		}
 	}
 	// Explicit empty credentials prevent inheriting a developer's paid providers.
 	for name, value := range map[string]string{
@@ -278,6 +294,9 @@ func nextResponse(request modelRequest) (contentBlock, error) {
 	if strings.Contains(history, "JOURNEY_BROWSER:") {
 		return nextBrowserJourneyResponse(request, results, tool, text)
 	}
+	if officeJourney != nil && strings.Contains(history, officeJourney.prompt) {
+		return officeJourney.response(history, results, tool, text)
+	}
 	if strings.Contains(history, "JOURNEY_STOP:") {
 		return contentBlock{Type: "journey_stop_hold"}, nil
 	}
@@ -306,6 +325,31 @@ func nextResponse(request modelRequest) (contentBlock, error) {
 			return text(map[string]string{"version": "root_lifecycle.v1", "action": "wait", "message": "JOURNEY_BROWSER_SETUP_READY: 已读取项目文件，等待操作员确认浏览器访问。", "reason": "Operator will confirm browser access"})
 		}
 		return read("README.md")
+	}
+	if strings.Contains(history, "请交付发布核对清单和变更记录") {
+		if len(results) > 0 {
+			if !observed("发布核对清单.md") || !observed("变更记录.csv") {
+				return contentBlock{}, errors.New("present did not return the two requested files")
+			}
+			return rootReply("发布核对清单和变更记录已交付。")
+		}
+		return tool("present", map[string]any{"paths": []string{"发布核对清单.md", "变更记录.csv"}})
+	}
+	if strings.Contains(history, "请从明天上午九点起，每天汇总未完成的发布待办") {
+		if len(results) > 0 {
+			if !observed("paused") {
+				return contentBlock{}, errors.New("schedule_task did not return a paused schedule")
+			}
+			return rootReply("已准备连续三天的发布待办汇总。请在自动化中确认首次执行时间。")
+		}
+		zone, err := time.LoadLocation("Asia/Hong_Kong")
+		if err != nil {
+			return contentBlock{}, err
+		}
+		tomorrow := time.Now().In(zone).AddDate(0, 0, 1)
+		first := time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 9, 0, 0, 0, zone)
+		return tool("schedule_task", map[string]any{"action": "create", "at": first.Format(time.RFC3339), "timezone": zone.String(),
+			"interval_seconds": 86400, "max_runs": 3, "prompt": "汇总尚未完成的发布待办，列出负责人和当前阻塞。"})
 	}
 	if strings.Contains(string(request.System), "specialist_lifecycle.v1") {
 		if !strings.Contains(history, childGoal) {

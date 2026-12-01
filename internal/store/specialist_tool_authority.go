@@ -86,6 +86,14 @@ func (s *SQLiteStore) ValidateSpecialistToolSource(ctx context.Context, source d
 		return domain.SpecialistToolCall{}, err
 	}
 	defer tx.Rollback()
+	c, err := validateSpecialistToolSourceTx(ctx, tx, source)
+	if err != nil {
+		return c, err
+	}
+	return c, tx.Commit()
+}
+
+func validateSpecialistToolSourceTx(ctx context.Context, tx *sql.Tx, source domain.SpecialistToolSource) (domain.SpecialistToolCall, error) {
 	attempt, child, run, err := loadActiveAgentAttemptTx(ctx, tx, source.Ref)
 	if err != nil {
 		return domain.SpecialistToolCall{}, err
@@ -101,7 +109,7 @@ func (s *SQLiteStore) ValidateSpecialistToolSource(ctx context.Context, source d
 	if run.Status != domain.RunRunning || child.SessionID != source.SessionID || b.SessionID != source.SessionID || b.WorkspaceID != source.WorkspaceID || attempt.LeaseID != source.LeaseID || attempt.LeaseGeneration != source.LeaseGeneration || c.Status != domain.SupervisorToolPending || c.Name != source.Name || c.PayloadJSON != source.PayloadJSON || c.AuthorityJSON != source.AuthorityJSON || (source.ChargeID != "" && c.ChargeID != source.ChargeID) || (source.RequireStarted && (source.ChargeID == "" || c.StartedAt == nil)) {
 		return c, apperror.New(apperror.CodeConflict, "child runtime source differs from its exact durable call")
 	}
-	return c, tx.Commit()
+	return c, nil
 }
 
 func (s *SQLiteStore) BindSpecialistToolAuthority(ctx context.Context, ref domain.AgentAttemptRef, callID, authorityJSON string) (domain.SpecialistToolCall, error) {

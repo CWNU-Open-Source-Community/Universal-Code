@@ -159,8 +159,10 @@ export function parseScheduledJob(value: unknown): ScheduledJobView {
     (spec.execution_mode !== "read_only" || spec.max_model_calls !== 0)) {
     throw new APIRequestError("Scheduled observation widened authority", "INVALID_RESPONSE", 502);
   }
+  const pendingChatSchedule = value.created_by === "chat_schedule" && (value.status === "paused" || value.status === "cancelled") &&
+    value.execution_consent_version !== 1 && isRecord(spec.execution_target) && spec.execution_target.kind === "thread";
   if ((spec.execution_mode === "automatic" &&
-      (!validScheduledExecutionTarget(spec.execution_target) || value.execution_consent_version !== 1 ||
+      (!validScheduledExecutionTarget(spec.execution_target) || (value.execution_consent_version !== 1 && !pendingChatSchedule) ||
         spec.max_model_calls !== 0 || spec.stop_on_target_terminal !== false)) ||
     (spec.execution_mode !== "automatic" && (spec.execution_target !== undefined || value.execution_consent_version === 1))) {
     throw new APIRequestError("Scheduled execution target or consent is invalid", "INVALID_RESPONSE", 502);

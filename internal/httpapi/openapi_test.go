@@ -46,6 +46,8 @@ import (
 	"cyberagent-workbench/internal/uievidence"
 	"cyberagent-workbench/internal/verification"
 	"cyberagent-workbench/internal/workspace"
+
+	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
 func TestOpenAPIDocumentIsDeterministicCapabilitySeparatedAndSecretFree(t *testing.T) {
@@ -328,6 +330,44 @@ func TestOpenAPIGoldenDocumentMatchesGoDTOs(t *testing.T) {
 	}
 }
 
+func TestOpenAPIThreadQuestionReply(t *testing.T) {
+	raw, err := GenerateOpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.Draft = jsonschema.Draft2020
+	if err := compiler.AddResource("thread-turn.json", bytes.NewReader(raw)); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := compiler.Compile("thread-turn.json#/components/schemas/ThreadTurnControlRequestView")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := map[string]any{"request_id": "call-one", "answers": map[string]any{"format": "PDF"}}
+	for _, tc := range []struct {
+		name, content string
+		reply         map[string]any
+		valid         bool
+	}{
+		{"text", "Make a PDF", nil, true},
+		{"empty turn", "", nil, false},
+		{"structured reply", "", reply, true},
+		{"reply with extra text", "Make a PDF", reply, false},
+		{"missing answers", "", map[string]any{"request_id": "call-one", "answers": map[string]any{}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := map[string]any{"version": domain.ThreadMessageProtocolVersion, "content": tc.content}
+			if tc.reply != nil {
+				body["question_reply"] = tc.reply
+			}
+			if err := schema.Validate(body); (err == nil) != tc.valid {
+				t.Fatalf("valid=%t, validation error=%v", tc.valid, err)
+			}
+		})
+	}
+}
+
 type openAPILiveThreadModelRouteController struct {
 	delegate *application.ThreadModelRouteService
 }
@@ -496,6 +536,7 @@ func (c openAPIThreadPullRequestController) ImportCredential(ctx context.Context
 
 func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 	fixture := newAPIFixture(t)
+	question := prepareOpenAPIThreadQuestion(t, fixture)
 	workflowController, workflowRun, workflowDefinition, workflowExecution := prepareOpenAPIWorkflowTarget(t, fixture)
 	fixture.api.skillCatalogController = application.NewSkillCatalogService(fixture.store, nil)
 	fixture.api.skillCatalogControlEnabled = true
@@ -1189,6 +1230,7 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 	}
 	replacements := map[string]string{
 		"{thread_id}":         openAPIThread.ID,
+		"{request_id}":        question.RequestID,
 		"{operation_key}":     "openapi-thread-git-operation-0001",
 		"{operation_id}":      "prep-saved",
 		"{activity_ref}":      "activity-openapi-missing-0001",
@@ -1254,6 +1296,9 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 		requestPath := spec.Path
 		for placeholder, value := range replacements {
 			requestPath = strings.ReplaceAll(requestPath, placeholder, value)
+		}
+		if spec.OperationID == "listPendingThreadQuestions" || spec.OperationID == "getThreadQuestionRequest" {
+			requestPath = strings.ReplaceAll(requestPath, openAPIThread.ID, question.ThreadID)
 		}
 		if strings.HasPrefix(spec.Path, "/api/v1/runs/{run_id}/workflows") {
 			requestPath = strings.ReplaceAll(requestPath, fixture.run.ID, workflowRun.ID)
@@ -2139,7 +2184,19 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 					requestPath, response.Code, response.Body.String())
 			}
 			assertSecurityHeaders(t, response)
-			if spec.OperationID == "searchSavedThreadMessages" {
+			if spec.OperationID == "listPendingThreadQuestions" {
+				var pending []domain.ThreadQuestionRequest
+				decodeDataStatus(t, response, http.StatusOK, &pending)
+				if len(pending) != 1 || !reflect.DeepEqual(pending[0], question) {
+					t.Fatalf("pending questions differ from the stored batch: %+v", pending)
+				}
+			} else if spec.OperationID == "getThreadQuestionRequest" {
+				var group domain.ThreadQuestionRequest
+				decodeDataStatus(t, response, http.StatusOK, &group)
+				if !reflect.DeepEqual(group, question) {
+					t.Fatalf("question response differs from the stored batch: %+v", group)
+				}
+			} else if spec.OperationID == "searchSavedThreadMessages" {
 				var matches []ThreadSearchResultView
 				decodeDataStatus(t, response, http.StatusOK, &matches)
 				found := false
@@ -2274,6 +2331,38 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 		"127.0.0.1:8765", "127.0.0.1:45000", nil)
 	assertAPIError(t, unauthorized, http.StatusUnauthorized, "POLICY_DENIED")
 	assertAPIError(t, fixture.get(t, OpenAPIPath+"?format=yaml"), http.StatusBadRequest, "INVALID_ARGUMENT")
+}
+
+func prepareOpenAPIThreadQuestion(t *testing.T, fixture *apiFixture) domain.ThreadQuestionRequest {
+	t.Helper()
+	ctx := t.Context()
+	_, run, err := application.NewRunService(fixture.store).Create(ctx, application.CreateRunRequest{
+		Goal: "Choose an export format", Profile: "review", Surface: "code", Phase: "plan",
+		ModelRoute: "http-plan/model", Interactive: true, WorkspaceID: fixture.workspace.ID,
+		Budget: domain.Budget{MaxTurns: 4, MaxToolCalls: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &httpPlanProvider{responses: []*llm.ChatResponse{
+		{Provider: "http-plan", Model: "model", ToolCalls: []llm.ToolCall{{ID: "export-format",
+			Name: string(toolgateway.AskUserTool), Arguments: json.RawMessage(`{"id":"format","question":"Export format?","options":["PDF","PNG"]}`)}}},
+		{Provider: "http-plan", Model: "model", Text: httpRootWaitResponse(t)},
+	}}
+	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
+	router.RegisterProvider(provider)
+	turns := application.NewThreadTurnService(fixture.store, application.NewRunLifecycleControlService(fixture.store),
+		application.NewRunExecutionHandoffService(fixture.store, router, policy.NewDefaultChecker()))
+	threadID := domain.InitialThreadID(run.ID)
+	if _, err := turns.Execute(ctx, application.ExecuteThreadTurnRequest{Version: domain.ThreadMessageProtocolVersion,
+		ThreadID: threadID, Content: "Ask me which format to export", OperationKey: "openapi-export-format", RequestedBy: "operator"}); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := fixture.store.ListPendingThreadQuestions(ctx, threadID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("prepare pending question: %+v, error=%v", pending, err)
+	}
+	return pending[0]
 }
 
 // seedOpenAPILegacySkillForRemoval writes one legacy Registry installation that

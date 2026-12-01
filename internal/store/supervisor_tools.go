@@ -509,6 +509,21 @@ func supervisorToolStreamEventPayload(call domain.SupervisorToolCall,
 			payload["web_evidence"] = presentation
 		}
 	}
+	if eventType == "" && call.ToolName == string(toolgateway.PresentTool) && status == domain.SupervisorToolCompleted {
+		var files toolgateway.PresentPayload
+		if json.Unmarshal([]byte(call.PayloadJSON), &files) == nil && domain.ValidatePresentedFiles(files.Paths) == nil {
+			payload["presented_files"] = files.Paths
+		}
+	}
+	if eventType == "" && call.ToolName == string(toolgateway.OfficeDocumentTool) && status == domain.SupervisorToolCompleted {
+		if doc, ok := toolgateway.OfficeDocumentReceipt(call); ok {
+			if doc.Image != nil {
+				payload["office_image"] = doc.Image
+			} else {
+				payload["office_file"] = doc.File
+			}
+		}
+	}
 	return payload
 }
 

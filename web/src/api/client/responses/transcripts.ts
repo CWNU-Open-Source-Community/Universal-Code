@@ -89,7 +89,7 @@ export function parseThreadTranscriptItem(value: unknown): ThreadTranscriptItemV
   const optional = ["activity_detail_ref", "activity_summary", "agent_id", "attempt_id", "boundary_reason", "detail",
     "detail_available", "delivery_mode", "durable_call_id", "promoted_to_message_id", "promoted_from_message_id",
     "model", "model_attempt", "model_name", "position", "source_ref", "status", "stream_call_id", "stream_item_id",
-    "stream_response_id", "tool_name", "tool_round", "web_evidence", "images", "attachments", "peer_message", "task"];
+    "stream_response_id", "tool_name", "tool_round", "web_evidence", "presented_files", "images", "attachments", "peer_message", "task"];
   if (!isRecord(value) || !hasOnlyKeys(value, [...required, ...optional]) ||
     required.some((key) => !Object.prototype.hasOwnProperty.call(value, key)) ||
     value.version !== "thread_transcript.v1" || !boundedIdentity(value.id) ||
@@ -135,10 +135,24 @@ export function parseThreadTranscriptItem(value: unknown): ThreadTranscriptItemV
     (value.source === "model" && value.verifiable !== false)) {
     throw new APIRequestError("Thread transcript provenance is invalid", "INVALID_RESPONSE", 502);
   }
-  if (value.images !== undefined && (!validImageAttachments(value.images) || value.source !== "operator")) {
+  const officeOutput = value.tool_name === "office_document" && value.kind === "tool_call" && value.source === "harness" &&
+    value.activity_type === "delivery" && value.stage === "result" && value.status === "completed" && Boolean(value.durable_call_id);
+  if (value.images !== undefined && (!validImageAttachments(value.images) ||
+    (value.source !== "operator" && !(officeOutput && value.images.length === 1 && value.attachments === undefined)))) {
     throw new APIRequestError("消息图片引用无效。", "INVALID_RESPONSE", 502);
   }
-  if (value.attachments !== undefined && (!validFileAttachments(value.attachments) || value.source !== "operator")) {
+  if (value.presented_files !== undefined) {
+    const files = value.presented_files;
+    if (value.tool_name !== "present" || value.kind !== "tool_call" || value.source !== "harness" ||
+      value.activity_type !== "delivery" || value.stage !== "result" || value.status !== "completed" || !value.durable_call_id ||
+      !Array.isArray(files) || !files.length || files.length > 16 || new Set(files).size !== files.length ||
+      !files.every((path: unknown) => typeof path === "string" && [...path].length <= 512 &&
+        !/[\\:\p{Cc}]/u.test(path) && path.split("/").every((part) => part && part !== "." && part !== ".."))) {
+      throw new APIRequestError("Presented workspace files are invalid", "INVALID_RESPONSE", 502);
+    }
+  }
+  if (value.attachments !== undefined && (!validFileAttachments(value.attachments) ||
+    (value.source !== "operator" && !(officeOutput && value.attachments.length === 1 && value.images === undefined)))) {
     throw new APIRequestError("消息附件引用无效。", "INVALID_RESPONSE", 502);
   }
   if (value.task !== undefined && !validThreadTranscriptTask(value.task)) {

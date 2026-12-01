@@ -152,6 +152,85 @@ func TestThreadHandoffCanExplicitlyCreateAWorkItem(t *testing.T) {
 	}
 }
 
+func TestRootModelListsAndTransitionsOwnedWorkItems(t *testing.T) {
+	st := openHistoryRecallStore(t, filepath.Join(t.TempDir(), "owned-work.sqlite"))
+	defer st.Close()
+	_, run := createHistoryRecallRun(t, st, "owned-board", "")
+	root, found, err := st.GetRootAgent(t.Context(), run.ID)
+	if err != nil || !found {
+		t.Fatalf("root missing: %v", err)
+	}
+	board := application.NewWorkItemService(st)
+	create := func(title, ownerID string) domain.WorkItem {
+		item, err := board.Create(t.Context(), application.CreateWorkItemRequest{RunID: run.ID, Title: title, OwnerAgentID: ownerID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item
+	}
+	own, unassigned := create("Owned item", root.ID), create("Unassigned board entry", "")
+	transition := func(id string, version int, target string) string {
+		return fmt.Sprintf(`{"work_item_id":%q,"expected_version":%d,"status":%q}`, id, version, target)
+	}
+	p := newGeneratedProtocolProvider()
+	var n int
+	p.normal = func(_ context.Context, req llm.ChatRequest) (*llm.ChatResponse, error) {
+		n++
+		switch n {
+		case 1:
+			return toolResponse("list-own", "work_item_list", "{}"), nil
+		case 2:
+			receipt := lastBoardReceipt(t, req)
+			if !strings.Contains(receipt.Stdout, own.ID) || strings.Contains(receipt.Stdout, unassigned.ID) {
+				t.Fatalf("own list = %+v", receipt)
+			}
+			return toolResponse("start-own", "work_item_transition", transition(own.ID, 1, "in_progress")), nil
+		case 3:
+			if receipt := lastBoardReceipt(t, req); !strings.Contains(receipt.Stdout, `"version":2`) {
+				t.Fatalf("start = %+v", receipt)
+			}
+			return toolResponse("stale", "work_item_transition", transition(own.ID, 1, "completed")), nil
+		case 4:
+			if receipt := lastBoardReceipt(t, req); receipt.Code != string(apperror.CodeConflict) {
+				t.Fatalf("stale = %+v", receipt)
+			}
+			return toolResponse("foreign", "work_item_transition", transition(unassigned.ID, 1, "completed")), nil
+		case 5:
+			if receipt := lastBoardReceipt(t, req); receipt.Code != string(apperror.CodeNotFound) {
+				t.Fatalf("unassigned = %+v", receipt)
+			}
+			return toolResponse("finish-own", "work_item_transition", transition(own.ID, 2, "completed")), nil
+		default:
+			if receipt := lastBoardReceipt(t, req); !strings.Contains(receipt.Stdout, `"status":"completed"`) {
+				t.Fatalf("completion = %+v", receipt)
+			}
+			return historyRecallFinish(), nil
+		}
+	}
+	turns, _ := generatedThreadServices(st, p, nil)
+	submitHistoryRecall(t, turns, run.ID, "board-test-request", "Update the status of my assigned work.")
+	if got, err := board.Get(t.Context(), own.ID); err != nil || got.Status != domain.WorkItemCompleted || got.Version != 3 {
+		t.Fatalf("stored work = %+v, %v", got, err)
+	}
+}
+
+func lastBoardReceipt(t *testing.T, req llm.ChatRequest) (receipt struct {
+	Stdout string `json:"stdout"`
+	Code   string `json:"code"`
+}) {
+	t.Helper()
+	for i := len(req.Messages) - 1; i >= 0; i-- {
+		if results := req.Messages[i].ToolResults; len(results) > 0 {
+			if err := json.Unmarshal([]byte(results[len(results)-1].Content), &receipt); err != nil {
+				t.Fatal(err)
+			}
+			return receipt
+		}
+	}
+	t.Fatal("missing tool receipt")
+	return receipt
+}
+
 func TestAgentRunnerExecutesDurableRunScopedWebFetch(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "supervisor-web-fetch.db"))
 	if err != nil {

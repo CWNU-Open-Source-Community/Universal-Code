@@ -300,6 +300,22 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 	action domain.ScheduledJobAction, expectedRevision int64, at time.Time,
 	operation domain.ScheduledJobOperation,
 ) (domain.ScheduledJob, bool, error) {
+	return s.transitionScheduledJob(ctx, jobID, action, expectedRevision, at, operation, nil)
+}
+
+func (s *SQLiteStore) ConfirmScheduledJobExecution(ctx context.Context, operation domain.ScheduledJobOperation,
+	consent domain.ScheduledJobExecutionConsent,
+) (domain.ScheduledJob, bool, error) {
+	if err := consent.Validate(); err != nil || operation.Action != domain.ScheduledJobResume || consent.JobID != operation.JobID ||
+		consent.RunID != operation.RunID || consent.ConfirmedBy != operation.RequestedBy || !consent.ConfirmedAt.Equal(operation.CreatedAt) {
+		return domain.ScheduledJob{}, false, apperror.New(apperror.CodeInvalidArgument, "schedule confirmation differs from its operator request")
+	}
+	return s.transitionScheduledJob(ctx, operation.JobID, operation.Action, operation.ExpectedRevision, operation.CreatedAt, operation, &consent)
+}
+
+func (s *SQLiteStore) transitionScheduledJob(ctx context.Context, jobID string, action domain.ScheduledJobAction,
+	expectedRevision int64, at time.Time, operation domain.ScheduledJobOperation, consent *domain.ScheduledJobExecutionConsent,
+) (domain.ScheduledJob, bool, error) {
 	jobID = strings.TrimSpace(jobID)
 	at = at.UTC()
 	if !domain.ValidAgentID(jobID) || !action.Valid() || action == domain.ScheduledJobCreate ||
@@ -345,21 +361,43 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 	if err != nil {
 		return domain.ScheduledJob{}, false, err
 	}
+	if consent != nil {
+		if record.Job.Spec.ExecutionMode != domain.ScheduledJobAutomatic || record.Job.ExecutionConsentVersion != 0 || record.Job.CreatedBy != modelScheduleCreator {
+			return domain.ScheduledJob{}, false, apperror.New(apperror.CodeConflict, "only a pending chat schedule accepts execution confirmation")
+		}
+		raw, err := json.Marshal(consent)
+		if err != nil {
+			return domain.ScheduledJob{}, false, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO scheduled_job_execution_consents(job_id,version,consent_json) VALUES(?,?,?)`, jobID, consent.Version, string(raw)); err != nil {
+			return domain.ScheduledJob{}, false, err
+		}
+		record.Job.ExecutionConsentVersion = consent.Version
+	}
+	job, err := transitionScheduledJobTx(ctx, tx, record, operation)
+	if err != nil {
+		return domain.ScheduledJob{}, false, err
+	}
+	return job, false, tx.Commit()
+}
+
+func transitionScheduledJobTx(ctx context.Context, tx *sql.Tx, record scheduledJobRecord, operation domain.ScheduledJobOperation) (domain.ScheduledJob, error) {
+	expectedRevision, at, action := operation.ExpectedRevision, operation.CreatedAt, operation.Action
 	job := record.Job
 	if job.OwnerRunID != operation.RunID || job.Revision != expectedRevision ||
 		at.Before(job.UpdatedAt) {
-		return domain.ScheduledJob{}, false, apperror.New(apperror.CodeConflict,
+		return domain.ScheduledJob{}, apperror.New(apperror.CodeConflict,
 			"scheduled job changed before the requested transition")
 	}
 	eventType := ""
 	switch action {
 	case domain.ScheduledJobPause:
 		if job.Status != domain.ScheduledJobActive {
-			return domain.ScheduledJob{}, false, apperror.New(
+			return domain.ScheduledJob{}, apperror.New(
 				apperror.CodeFailedPrecondition, "only active scheduled jobs can be paused")
 		}
 		if err := revokeScheduledJobLeaseTx(ctx, tx, record, at, "paused"); err != nil {
-			return domain.ScheduledJob{}, false, err
+			return domain.ScheduledJob{}, err
 		}
 		job.Status = domain.ScheduledJobPaused
 		job.NextWakeAt = nil
@@ -367,21 +405,27 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 		job.ActiveLeaseExpiresAt = nil
 		eventType = events.ScheduledJobPausedEvent
 	case domain.ScheduledJobResume:
+		if job.Spec.ExecutionMode == domain.ScheduledJobAutomatic && job.ExecutionConsentVersion == 0 {
+			return domain.ScheduledJob{}, apperror.New(apperror.CodeFailedPrecondition, "confirm this schedule in Automations before it can run")
+		}
 		if job.Status != domain.ScheduledJobPaused {
-			return domain.ScheduledJob{}, false, apperror.New(
+			return domain.ScheduledJob{}, apperror.New(
 				apperror.CodeFailedPrecondition, "only paused scheduled jobs can be resumed")
 		}
 		job.Status = domain.ScheduledJobActive
 		next := at
+		if job.Spec.Schedule.AnchorAt.After(next) {
+			next = job.Spec.Schedule.AnchorAt
+		}
 		job.NextWakeAt = &next
 		eventType = events.ScheduledJobResumedEvent
 	case domain.ScheduledJobCancel:
 		if job.Status.Terminal() {
-			return domain.ScheduledJob{}, false, apperror.New(
+			return domain.ScheduledJob{}, apperror.New(
 				apperror.CodeFailedPrecondition, "terminal scheduled jobs cannot be cancelled")
 		}
 		if err := revokeScheduledJobLeaseTx(ctx, tx, record, at, "cancelled"); err != nil {
-			return domain.ScheduledJob{}, false, err
+			return domain.ScheduledJob{}, err
 		}
 		job.Status = domain.ScheduledJobCancelled
 		job.StopReason = domain.ScheduledJobStopCancelled
@@ -395,34 +439,31 @@ func (s *SQLiteStore) TransitionScheduledJob(ctx context.Context, jobID string,
 	job.Revision++
 	job.UpdatedAt = at
 	if err := updateScheduledJobTx(ctx, tx, job, expectedRevision, record, true); err != nil {
-		return domain.ScheduledJob{}, false, err
+		return domain.ScheduledJob{}, err
 	}
 	if err := insertScheduledJobOperationTx(ctx, tx, operation); err != nil {
-		return domain.ScheduledJob{}, false, normalizeScheduledJobWriteError(err)
+		return domain.ScheduledJob{}, normalizeScheduledJobWriteError(err)
 	}
 	run, err := scanRun(tx.QueryRowContext(ctx, `SELECT id, mission_id, session_id, status,
 		config_json, budget_json, started_at, finished_at, created_at, updated_at
 		FROM runs WHERE id = ?`, job.OwnerRunID))
 	if err != nil {
-		return domain.ScheduledJob{}, false, err
+		return domain.ScheduledJob{}, err
 	}
 	if err := appendScheduledJobEventTx(ctx, tx, run, eventType,
 		"scheduled_job_control", job.ID, map[string]any{
 			"action": action, "revision": job.Revision, "requested_by": operation.RequestedBy,
 			"execution_granted": false, "network_granted": false,
 		}, at); err != nil {
-		return domain.ScheduledJob{}, false, err
+		return domain.ScheduledJob{}, err
 	}
 	if action == domain.ScheduledJobCancel {
 		if _, err := maybeRecordScheduledJobNotificationTx(ctx, tx, run, job,
 			false, false, false, at); err != nil {
-			return domain.ScheduledJob{}, false, err
+			return domain.ScheduledJob{}, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return domain.ScheduledJob{}, false, err
-	}
-	return job, false, nil
+	return job, nil
 }
 
 func (s *SQLiteStore) ListScheduledJobRounds(ctx context.Context, jobID string,

@@ -222,28 +222,35 @@ func (s *WorkItemService) Transition(ctx context.Context, id string, expectedVer
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
-	expectedVersion, err = resolveExpectedWorkItemVersion(current, expectedVersion)
-	if err != nil {
-		return domain.WorkItem{}, err
+	updated, event, err := prepareWorkItemTransition(current, run.MissionID, expectedVersion, target, reason)
+	if err != nil || updated.Version == current.Version {
+		return updated, err
 	}
-	if current.Status == target {
-		return current, nil
-	}
-	updated := current
-	if err := updated.Transition(target, redact.String(strings.TrimSpace(reason)), time.Now().UTC()); err != nil {
-		return domain.WorkItem{}, apperror.Wrap(apperror.CodeFailedPrecondition, err.Error(), err)
-	}
-	updated.Version = expectedVersion + 1
-	event, err := events.New(updated.RunID, run.MissionID, events.WorkItemChangedEvent, "work_item_service", updated.ID, map[string]any{
-		"from": current.Status, "to": updated.Status, "reason": updated.BlockedReason, "version": updated.Version,
-	})
-	if err != nil {
-		return domain.WorkItem{}, err
-	}
-	if err := s.store.UpdateWorkItem(ctx, updated, expectedVersion, event); err != nil {
+	if err := s.store.UpdateWorkItem(ctx, updated, current.Version, event); err != nil {
 		return domain.WorkItem{}, apperror.Normalize(err)
 	}
 	return s.store.GetWorkItem(ctx, updated.ID)
+}
+
+func prepareWorkItemTransition(current domain.WorkItem, missionID string, expectedVersion int64,
+	target domain.WorkItemStatus, reason string,
+) (domain.WorkItem, events.Event, error) {
+	version, err := resolveExpectedWorkItemVersion(current, expectedVersion)
+	if err != nil {
+		return domain.WorkItem{}, events.Event{}, err
+	}
+	if current.Status == target {
+		return current, events.Event{}, nil
+	}
+	updated := current
+	if err := updated.Transition(target, redact.String(strings.TrimSpace(reason)), time.Now().UTC()); err != nil {
+		return domain.WorkItem{}, events.Event{}, apperror.Wrap(apperror.CodeFailedPrecondition, err.Error(), err)
+	}
+	updated.Version = version + 1
+	event, err := events.New(updated.RunID, missionID, events.WorkItemChangedEvent, "work_item_service", updated.ID, map[string]any{
+		"from": current.Status, "to": updated.Status, "reason": updated.BlockedReason, "version": updated.Version,
+	})
+	return updated, event, err
 }
 
 func (s *WorkItemService) mutableRun(ctx context.Context, runID string) (domain.Run, error) {

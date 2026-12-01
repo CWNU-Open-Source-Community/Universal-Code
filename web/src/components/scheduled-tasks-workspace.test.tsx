@@ -9,6 +9,30 @@ import { ScheduledTasksWorkspace } from "./scheduled-tasks-workspace";
 vi.mock("../lib/download", () => ({ downloadTextFile: vi.fn() }));
 
 describe("ScheduledTasksWorkspace", () => {
+  it("shows the chat-authored instructions and explicitly confirms the same revision on retry", async () => {
+    const user = userEvent.setup();
+    const draft = scheduledJob();
+    draft.created_by = "chat_schedule";
+    draft.status = "paused";
+    draft.execution_consent_version = 0;
+    draft.spec = { ...draft.spec, execution_mode: "automatic", stop_on_target_terminal: false,
+      schedule: { ...draft.spec.schedule, kind: "periodic", interval_seconds: 86400 },
+      execution_target: { kind: "thread", thread_id: "thread-1", prompt: "Count documentation changes" } };
+    const transitionScheduledJob = vi.fn().mockRejectedValueOnce(new Error("Lost confirmation response"))
+      .mockResolvedValue({ job: { ...draft, status: "active", execution_consent_version: 1 } });
+    renderWorkspace({ listScheduledJobs: vi.fn().mockResolvedValue({ items: [draft] }), transitionScheduledJob,
+      getScheduledJob: vi.fn().mockResolvedValue({ snapshot: { job: draft, rounds: [], notifications: [] } }) });
+    await user.click(await screen.findByRole("button", { name: /scheduled-job-1/i }));
+    expect(await screen.findByText("Count documentation changes")).toBeVisible();
+    expect(screen.getByText("1 day")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Confirm scheduled execution" }));
+    await screen.findByText("Lost confirmation response");
+    await user.click(screen.getByRole("button", { name: "Confirm scheduled execution" }));
+    await waitFor(() => expect(transitionScheduledJob).toHaveBeenCalledTimes(2));
+    expect(transitionScheduledJob.mock.calls[0]).toEqual(transitionScheduledJob.mock.calls[1]);
+    expect(transitionScheduledJob).toHaveBeenCalledWith(draft.owner_run_id, draft.id, "resume",
+      { version: "scheduled-job-control.v1", expected_revision: draft.revision, execution_consent_version: 1 }, expect.any(String));
+  });
   it("creates only a bounded read-only schedule and uses a memory-only operation key", async () => {
     const user = userEvent.setup();
     const createScheduledJob = vi.fn().mockResolvedValue({

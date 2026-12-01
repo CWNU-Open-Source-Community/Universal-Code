@@ -1767,7 +1767,7 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 		progressGuard.LastTurn == checkpoint.NextTurn
 	completionReplay := livelockReplay || current.Phase == supervisorPhaseForAction(action.Kind) &&
 		current.NextTurn == checkpoint.NextTurn+1
-	if allowToolBoundary && !completionReplay && current.Phase == domain.SupervisorTurnStarted && current.NextTurn == checkpoint.NextTurn+1 {
+	if !completionReplay && current.Phase == domain.SupervisorTurnStarted && current.NextTurn == checkpoint.NextTurn+1 {
 		completionReplay, err = supervisorToolBoundaryReplayTx(ctx, tx, checkpoint, current)
 		if err != nil {
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
@@ -1859,7 +1859,15 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 	if err != nil {
 		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 	}
-	if run.Config.Interactive && (interactiveSteering == 1 || approvalContinuation) && action.Kind == domain.RootActionFinish {
+	interactiveReply := run.Config.Interactive && (interactiveSteering == 1 || approvalContinuation)
+	goalContinuation := false
+	if interactiveReply && (action.Kind == domain.RootActionFinish || action.Kind == domain.RootActionContinue) {
+		goalContinuation, err = sessionGoalCanContinueTx(ctx, tx, current)
+		if err != nil {
+			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
+		}
+	}
+	if interactiveReply && action.Kind == domain.RootActionFinish {
 		action.Kind = domain.RootActionContinue
 		action.Summary = ""
 		action.Reason = ""
@@ -1893,9 +1901,10 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 	}
 	retainBackgroundJobs := false
+	var awaitingChild string
 	if run.Config.Interactive && (interactiveSteering == 1 || approvalContinuation) &&
 		requestedAction == domain.RootActionWait && action.Kind == domain.RootActionWait {
-		retainBackgroundJobs, err = supervisorBackgroundJobWaitTx(ctx, tx, run, agentNode.ID, completedAt)
+		retainBackgroundJobs, awaitingChild, err = supervisorRetainedWorkTx(ctx, tx, run, agentNode.ID, checkpoint.AttemptID, completedAt)
 		if err != nil {
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 		}
@@ -1904,8 +1913,8 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 	repairCompleted := current.RepairPhase == domain.ProtocolRepairPending
 	var boundaryMessage domain.OperatorSteeringMessage
 	var boundaryHandoff string
-	if allowToolBoundary && action.Kind == domain.RootActionContinue {
-		boundaryMessage, boundaryHandoff, err = prepareSupervisorToolBoundaryTx(ctx, tx, run, current)
+	if (allowToolBoundary || goalContinuation) && action.Kind == domain.RootActionContinue {
+		boundaryMessage, boundaryHandoff, err = prepareSupervisorToolBoundaryTx(ctx, tx, run, current, goalContinuation && !allowToolBoundary)
 		if err != nil {
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 		}
@@ -1962,6 +1971,9 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 	if retainBackgroundJobs {
 		completionPayload["background_jobs_retained"] = true
 	}
+	if awaitingChild != "" {
+		completionPayload["awaiting_agent_id"] = awaitingChild
+	}
 	if toolBoundary {
 		completionPayload["tool_round_boundary"] = true
 		completionPayload["operator_message_id"] = boundaryMessage.ID
@@ -2014,7 +2026,7 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 		}
 	case domain.RootActionWait:
-		if !retainBackgroundJobs {
+		if !retainBackgroundJobs && awaitingChild == "" {
 			if err := transitionSupervisorRunTx(ctx, tx, &run, domain.RunPaused, action.Reason, current.UpdatedAt); err != nil {
 				return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 			}

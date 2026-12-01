@@ -30,3 +30,18 @@
 @keyframes v2-resource-enter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .v2-resource-menu, .v2-link-preview { animation: none; } }
 @media (forced-colors: active) { .v2-shell .v2-narrative a.v2-resource-link { color: LinkText; } }
+.v2-presented-files {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.v2-presented-files > span { font-weight: 600; }
+.v2-presented-files > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v2-presented-files > ul > li { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

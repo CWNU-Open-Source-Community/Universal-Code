@@ -1,6 +1,6 @@
 # 内置技能 / Built-in skills
 
-本页对应内置 Registry 的十五项当前版本。历史 `archives/` 为恢复精确版本保留，不重复计数。安装的外部技能、工具、MCP、全局提示词和任务完成状态也不属于这个数量。
+内置 Registry 收录十六项技能。历史版本保存在 `archives/`，用于按原版本恢复对话。
 
 ## 按任务选择
 
@@ -15,9 +15,10 @@
 | 审查 | `review`、`security-review` | 代码、生命周期与测试证据审查；信任边界和安全问题审查 |
 | 简化 | `simplify` | 验证之后清理冗余、重复和不必要的抽象 |
 | 学习和脚本 | `learn`、`script` | 分步解释与核实；有界脚本任务 |
+| 办公文档 | `office` | 将文档页、幻灯片或表格区域渲染为图片，转换格式、重算工作簿公式，并在对话中交付文件 |
 | 显式工作流 | `plan-delivery`、`loop-monitor`、`run-skill-generator` | 操作者明确选择的交付、监测或候选技能生成流程 |
 
-三项显式工作流不会出现在模型的自主读取目录中。其余十二项仍按当前 Profile、Surface、Phase 和接收角色过滤，不会全部发送。例如 Code/Deliver/root 当前有九项可发现，Plan-only 的 `doctor` 和其他 Profile 的 `learn`、`script` 不在其中。
+三项显式工作流由操作者选择。模型可自主读取的十三项按当前 Profile、Surface、Phase 和接收角色过滤。例如，Code/Deliver/root 可发现十项。读取 `office` 后，已安装可选引擎且具备工作区读取权限的主对话可调用 `office_document`。使用 `cyberagent office install` 安装引擎。
 
 `plan-delivery@1.3.0` 按任务提出一至三个方向，清楚且有界的小任务优先一个，只有实质取舍才增加备选；等待操作者确认实际提出的方向及其人工验收模式。已有 Run 固定的 `1.2.0` 仍从归档按原始版本、哈希和字节恢复。
 

@@ -22,11 +22,11 @@ func workerHistoryExecutionFixture(t *testing.T) (*workerCommandTestActor, *Hist
 	st, run, root, lease, caps := newCommandRuntimeTestRuntime(t, t.Context())
 	actor := newWorkerCommandTestActor(t, st, &CommandRuntimeService{}, run, root, lease, &domain.WorkerProfile{})
 	runtime := NewAgentRunner(st, nil, policy.NewDefaultChecker()).WithExecutionPermissionCapabilities(caps)
-	authority, err := runtime.workerHistoryToolAuthority(t.Context(), actor.ref)
+	authority, err := runtime.workerMemoryToolAuthority(t.Context(), actor.ref, toolgateway.HistorySearchTool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, err := toolgateway.DecodeWorkerHistoryAuthority(authority)
+	bound, err := toolgateway.DecodeWorkerMemoryAuthority(authority, toolgateway.HistorySearchTool)
 	if err != nil {
 		t.Fatal(err)
 	}

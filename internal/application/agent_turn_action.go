@@ -82,6 +82,17 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 	if parseErr == nil && prepared.context.threadEndTurn && action.Kind == domain.RootActionContinue &&
 		((structuredReply && len(prepared.toolRounds) > 0 && !boundary.AllowsContinue()) ||
 			(protocolRepair == 1 && textToolRepair && !boundary.AllowsContinue())) {
+		if source, ok := s.store.(interface {
+			GetSessionGoal(context.Context, string) (*domain.SessionGoal, error)
+		}); ok && turn.Mode.Surface == domain.ExecutionSurfaceCode {
+			goal, err := source.GetSessionGoal(ctx, turn.Run.ID)
+			if err != nil {
+				return agentRootActionEvaluation{err: err}
+			}
+			if goal != nil && goal.Status == "active" && !textToolRepair {
+				return agentRootActionEvaluation{action: action, recovery: rootActionRecovery, repairable: repairableRootResponse}
+			}
+		}
 		// The model explicitly selected continue after actual tool work.
 		// Do not consume the input as if it had selected an end-of-reply.
 		// Reuse the one durable repair; finish/wait remain valid exits.
@@ -188,7 +199,8 @@ func (s *AgentRunner) commitAgentRootActionAtBoundary(ctx context.Context, turn 
 		return result, false, failure
 	}
 	if (safeAction.Kind == domain.RootActionFinish || safeAction.Kind == domain.RootActionWait) &&
-		updatedRun.Status == domain.RunRunning && checkpoint.Phase == domain.SupervisorIdle {
+		updatedRun.Status == domain.RunRunning && (checkpoint.Phase == domain.SupervisorIdle ||
+		(checkpoint.Phase == domain.SupervisorTurnStarted && checkpoint.NextTurn == turn.Checkpoint.NextTurn+1 && checkpoint.AttemptID != turn.Checkpoint.AttemptID)) {
 		safeAction.Kind = domain.RootActionContinue
 		safeAction.Summary = ""
 		safeAction.Reason = ""

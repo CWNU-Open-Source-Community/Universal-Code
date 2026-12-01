@@ -23,12 +23,30 @@ Workers receive the configured language server's supported read tools, including
 definitions, references, symbols, diagnostics and call hierarchy. Queries use the
 worker's physical workspace and retain the current permission and path checks.
 
+An execution worker can use `work_item_list` and `work_item_transition` when
+its delegated tools include them. The list contains items assigned to that
+worker in the current Run. Status changes use the returned item ID and version.
+A blocked item needs a reason, and a stale version requires a fresh list.
+
 `history_search` and `history_read` default to the child's own records and task
 material explicitly delivered by its parent. Set `worker.history_scope` to
 `parent_snapshot` to additionally capture the parent's visible history during
 admission. This choice is immutable for that child. Later parent messages and
 other children’s private records are excluded. Each source and page is rechecked;
 a changed or no-longer-visible source cannot be read using an old result.
+
+Choose `fork_completed_turns` in the worker proposal to include the parent's
+completed user messages and assistant replies in the child's initial context.
+Admission freezes the source pairs. The child receives the newest turns that
+fit its history budget and can use delegated recall tools for older pairs.
+The review shows which history scope the parent requested.
+
+In a Code chat the main Agent can use `subagent_control` to list its admitted
+children, read a child's status and report, or send an instruction to its exact
+Agent ID. The child receives the instruction in its next turn. Waiting for a
+child parks the main conversation and releases the Run lease. The operator's
+existing child execution and approval controls govern when the worker runs.
+When the selected execution reports, the conversation receives the result.
 
 Every native call records its real child Agent, attempt and Session. A required
 approval suspends the attempt and releases the foreground Run lease. Repeating

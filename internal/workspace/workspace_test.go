@@ -299,17 +299,22 @@ func createWorkspaceHomeAlias(t *testing.T, home string) (string, string) {
 		t.Fatal(err)
 	}
 	aliasHome := filepath.Join(home, "alias")
+	createWorkspaceDirectoryAlias(t, aliasHome, realHome)
+	return realHome, aliasHome
+}
+
+func createWorkspaceDirectoryAlias(t *testing.T, alias, target string) {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		// Junctions require no symbolic-link privilege on Windows runners.
 		command := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe"),
-			"/d", "/c", "mklink", "/J", aliasHome, realHome)
+			"/d", "/c", "mklink", "/J", alias, target)
 		if output, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("create directory junction: %v output=%s", err, output)
 		}
-	} else if err := os.Symlink(realHome, aliasHome); err != nil {
+	} else if err := os.Symlink(target, alias); err != nil {
 		t.Fatalf("create directory alias: %v", err)
 	}
-	return realHome, aliasHome
 }
 
 func TestWorkspaceImportKeepsSameBasenameDirectoriesDistinct(t *testing.T) {

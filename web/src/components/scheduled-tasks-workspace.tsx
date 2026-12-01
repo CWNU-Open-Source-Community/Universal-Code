@@ -25,6 +25,12 @@ function operationKey(action: string): string {
 function formatTime(value: string | undefined, locale: string): string {
   return value ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
 }
+function formatInterval(seconds: number | undefined, locale: string): string {
+  if (!seconds) return "—";
+  const units = [[86400, "day"], [3600, "hour"], [60, "minute"]] as const;
+  const [divisor, unit] = units.find(([size]) => seconds % size === 0) ?? [1, "second"];
+  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / divisor);
+}
 function downloadBundle(runID: string, value: unknown): void {
   downloadTextFile("cyberagent-diagnostics-" + runID + ".json", "application/json",
     JSON.stringify(value, null, 2));
@@ -51,6 +57,7 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
   const [notification, setNotification] = useState<ScheduledJobCreateRequestView["notification"]>("on_change");
   const pendingCreate = useRef<{ client: APIClient; intent: string; runID: string; body: ScheduledJobCreateRequestView; key: string } | null>(null);
   const pendingObservation = useRef<{ client: APIClient; runID: string; jobID: string; body: ScheduledJobObservationRequestView; key: string } | null>(null);
+  const pendingTransition = useRef<{ client: APIClient; intent: string; key: string } | null>(null);
 
   useEffect(() => {
     initialTargetResolved.current = Boolean(initialThreadID);
@@ -94,6 +101,7 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
     refetchInterval: client.hasScheduledJobWorker ? 5_000 : false });
   const health = useQuery({ queryKey: ["scheduled-jobs-worker-health"], queryFn: ({ signal }) => client.runtimeCapabilities(signal), refetchInterval: 5_000 });
   const selected = detail.data?.snapshot.job ?? jobs.find((job) => job.id === selectedJobID);
+  const awaitingConfirmation = selected?.spec.execution_mode === "automatic" && selected.execution_consent_version !== 1 && selected.status === "paused";
   const refresh = async (job?: ScheduledJobView) => {
     if (job) {
       queryClient.setQueryData(scheduleListKey, (previous: typeof list.data) => previous ? { ...previous,
@@ -145,8 +153,16 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
     if (pendingCreate.current === attempt) pendingCreate.current = null;
     return result;
   }, onSuccess: (result) => refresh(result.job) });
-  const transition = useMutation({ mutationFn: ({ job, action }: { job: ScheduledJobView; action: "pause" | "resume" | "cancel" }) => client.transitionScheduledJob(job.owner_run_id, job.id, action,
-    { version: "scheduled-job-control.v1", expected_revision: job.revision }, operationKey(action)), onSuccess: (result) => refresh(result.job) });
+  const transition = useMutation({ mutationFn: async ({ job, action, confirm }: { job: ScheduledJobView; action: "pause" | "resume" | "cancel"; confirm?: boolean }) => {
+    const intent = JSON.stringify([job.owner_run_id, job.id, job.revision, action, Boolean(confirm)]);
+    const pending = pendingTransition.current;
+    const attempt = pending?.client === client && pending.intent === intent ? pending : { client, intent, key: operationKey(action) };
+    pendingTransition.current = attempt;
+    const result = await client.transitionScheduledJob(job.owner_run_id, job.id, action,
+      { version: "scheduled-job-control.v1", expected_revision: job.revision, ...(confirm ? { execution_consent_version: 1 } : {}) }, attempt.key);
+    if (pendingTransition.current === attempt) pendingTransition.current = null;
+    return result;
+  }, onSuccess: (result) => refresh(result.job) });
   const bundle = useMutation({ mutationFn: (job: ScheduledJobView) => client.diagnosticBundle(job.owner_run_id), onSuccess: (value, job) => downloadBundle(job.owner_run_id, value) });
   const enableObservation = useMutation({ mutationFn: async (job: ScheduledJobView) => {
     const previous = pendingObservation.current;
@@ -245,10 +261,12 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
       {selected && <section className="scheduled-task-detail">
         <header><div><strong>{jobTitle(selected)}</strong><small>{selected.id}</small></div><span className="status-badge">{statusLabel(selected.status)}</span></header>
         <dl><div><dt>{t("下次运行", "Next run")}</dt><dd>{formatTime(selected.next_wake_at, locale)}</dd></div><div><dt>{t("截止时间", "Deadline")}</dt><dd>{formatTime(selected.spec.deadline_at, locale)}</dd></div><div><dt>{t("已执行次数", "Executions")}</dt><dd>{selected.rounds_completed} / {selected.spec.max_rounds}</dd></div><div><dt>{t("最近结果", "Latest result")}</dt><dd>{selected.last_result || selected.last_error_code || "—"}</dd></div></dl>
+        {awaitingConfirmation && <dl><div><dt>{t("任务内容", "Task prompt")}</dt><dd>{selected.spec.execution_target?.prompt}</dd></div><div><dt>{t("首次执行", "First run")}</dt><dd>{formatTime(selected.spec.schedule.anchor_at, locale)}</dd></div>
+          {selected.spec.schedule.kind === "periodic" && <div><dt>{t("间隔", "Interval")}</dt><dd>{formatInterval(selected.spec.schedule.interval_seconds, locale)}</dd></div>}</dl>}
         <div className="scheduled-task-actions">
           {selected.observation_consent_version !== 1 && selected.spec.execution_mode === "read_only" && selected.spec.max_model_calls === 0 && ["active", "paused"].includes(selected.status) && <button className="compact-command" disabled={!client.hasScheduledJobControl || enableObservation.isPending || transition.isPending} onClick={() => enableObservation.mutate(selected)} type="button"><Play aria-hidden="true" size={13} />{t("确认普通桌面的自动观察", "Confirm automatic desktop observation")}</button>}
           {selected.status === "active" && <button className="compact-command" disabled={!client.hasScheduledJobControl || transition.isPending || enableObservation.isPending} onClick={() => transition.mutate({ job: selected, action: "pause" })} type="button"><Pause aria-hidden="true" size={13} />{t("暂停", "Pause")}</button>}
-          {selected.status === "paused" && <button className="compact-command" disabled={!client.hasScheduledJobControl || transition.isPending || enableObservation.isPending} onClick={() => transition.mutate({ job: selected, action: "resume" })} type="button"><Play aria-hidden="true" size={13} />{t("恢复", "Resume")}</button>}
+          {selected.status === "paused" && <button className="compact-command" disabled={!client.hasScheduledJobControl || transition.isPending || enableObservation.isPending} onClick={() => transition.mutate({ job: selected, action: "resume", confirm: awaitingConfirmation })} type="button"><Play aria-hidden="true" size={13} />{awaitingConfirmation ? t("确认定时执行", "Confirm scheduled execution") : t("恢复", "Resume")}</button>}
           {!terminal(selected.status) && <button className="compact-command danger" disabled={!client.hasScheduledJobControl || transition.isPending || enableObservation.isPending} onClick={() => transition.mutate({ job: selected, action: "cancel" })} type="button"><Square aria-hidden="true" size={12} />{t("取消", "Cancel")}</button>}
           <button className="compact-command" disabled={bundle.isPending} onClick={() => bundle.mutate(selected)} type="button"><Download aria-hidden="true" size={13} />{t("导出诊断包", "Export diagnostics")}</button>
         </div>

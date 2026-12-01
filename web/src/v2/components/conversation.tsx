@@ -47,6 +47,7 @@ import { assertV2DraftVersion, useV2DraftDocument } from "../draft-context";
 import type { V2DraftVersion } from "../draft-version";
 import { V2DraftConflict } from "./draft-conflict";
 import { MCPInputCards } from "./mcp-input-cards";
+import { ThreadQuestionCards } from "./thread-questions";
 import { V2ApprovalCards } from "./approval-cards";
 import { V2Composer } from "./composer";
 import { V2ThreadRunRecovery } from "./thread-run-recovery";
@@ -1239,6 +1240,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
           </div>)}
         {(eventStream.error || publicStream.error) && working && <div className="v2-notice tone-warning"
           role="status">{t("实时进度暂不可用；持久工作记录仍会继续同步。", "Live progress is temporarily unavailable. Saved work history will continue to sync.")}</div>}
+        {!messageID && detail.thread.status === "active" &&
+          <ThreadQuestionCards client={client} threadID={threadID} working={working} runStatus={currentRun.status} />}
         {detail.active_run && <MCPInputCards client={client} runID={currentRun.id} />}
         {detail.active_run && <div className="v2-command-approvals">
           <ControlledCommandProposalPanel client={client} runID={currentRun.id} threadID={threadID} />

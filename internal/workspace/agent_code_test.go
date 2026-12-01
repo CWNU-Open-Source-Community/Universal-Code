@@ -186,6 +186,40 @@ func TestAgentCodeGrepPaginatesAfterExactLimitAndSkipsBinary(t *testing.T) {
 	}
 }
 
+func TestAgentCodeGrepRegexpAndLiteralCursors(t *testing.T) {
+	root := t.TempDir()
+	mustAgentCodeWrite(t, filepath.Join(root, "main.go"), "Foo12\nfoo42\nfoo[0-9]+\n")
+	mustAgentCodeWrite(t, filepath.Join(root, "notes.txt"), "foo33\n")
+	options := AgentCodeGrepOptions{Query: `foo[0-9]+`, Pattern: "**/*.go", Limit: 1, Regex: true}
+	first, err := AgentCodeSearchLines(root, "ws", options)
+	if err != nil || len(first.Matches) != 1 || first.Matches[0].Line != 1 || first.NextCursor == "" {
+		t.Fatalf("first regexp page = %+v, %v", first, err)
+	}
+	options.Cursor = first.NextCursor
+	second, err := AgentCodeSearchLines(root, "ws", options)
+	if err != nil || len(second.Matches) != 1 || second.Matches[0].Line != 2 || second.NextCursor != "" {
+		t.Fatalf("second regexp page = %+v, %v", second, err)
+	}
+	options.Regex = false
+	if _, err := AgentCodeSearchLines(root, "ws", options); apperror.CodeOf(err) != apperror.CodeConflict {
+		t.Fatalf("regexp cursor accepted by literal search: %v", err)
+	}
+	options.Cursor = ""
+	literal, err := AgentCodeSearchLines(root, "ws", options)
+	if err != nil || len(literal.Matches) != 1 || literal.Matches[0].Line != 3 {
+		t.Fatalf("literal search = %+v, %v", literal, err)
+	}
+	options.Regex, options.CaseSensitive = true, true
+	scoped, err := AgentCodeScopedSearchLines(root, "ws", options, []AgentCodeScopePath{{Path: "main.go"}})
+	if err != nil || len(scoped.Matches) != 1 || scoped.Matches[0].Line != 2 {
+		t.Fatalf("case-sensitive scoped regexp = %+v, %v", scoped, err)
+	}
+	options.Query = "["
+	if _, err := AgentCodeSearchLines(root, "ws", options); apperror.CodeOf(err) != apperror.CodeInvalidArgument {
+		t.Fatalf("invalid regexp = %v", err)
+	}
+}
+
 func TestAgentCodeRootFingerprintChangesWhenDirectoryIsReplaced(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "workspace")
@@ -231,6 +265,16 @@ func TestAgentCodeToolsRejectLinkedWorkspacePaths(t *testing.T) {
 		if candidate == "linked/secret.txt" {
 			t.Fatalf("linked workspace file leaked through glob: %#v", glob)
 		}
+	}
+}
+
+func TestAgentCodeGrepRegexpStaysWithinWorkspace(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	mustAgentCodeWrite(t, filepath.Join(outside, "secret.txt"), "outside\n")
+	createWorkspaceDirectoryAlias(t, filepath.Join(root, "linked"), outside)
+	grep, err := AgentCodeSearchLines(root, "workspace-1", AgentCodeGrepOptions{Query: "^outside$", Regex: true, Pattern: "**", Limit: 20})
+	if err != nil || len(grep.Matches) != 0 {
+		t.Fatalf("linked workspace file leaked through regex: %+v, %v", grep, err)
 	}
 }
 

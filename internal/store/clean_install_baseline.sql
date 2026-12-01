@@ -1241,6 +1241,11 @@ CREATE TABLE browser_runtime_receipts (
 		CHECK(json_extract(payload_json, '$.full_cdp_used') = 0)
 	);
 -- traverse-board-clean-install-object-boundary --
+CREATE TABLE chat_schedule_operations (
+	operation_key_digest TEXT PRIMARY KEY, invocation_id TEXT NOT NULL UNIQUE REFERENCES run_tool_calls(id) ON DELETE CASCADE,
+	request_fingerprint TEXT NOT NULL, result_json TEXT NOT NULL CHECK(json_valid(result_json))
+);
+-- traverse-board-clean-install-object-boundary --
 CREATE TABLE child_task_assignments (
 		proposal_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -6221,12 +6226,12 @@ CREATE TABLE "run_supervisor_tool_calls" (
 			REFERENCES run_supervisor_tool_rounds(run_id, turn, attempt_id, round) ON DELETE CASCADE,
 		CHECK(position BETWEEN 1 AND 16),
 		CHECK(model_attempt > 0),
-		CHECK(tool_name IN ('skill_read', 'history_search', 'history_read', 'work_item_create', 'note_create',
+		CHECK(tool_name IN ('skill_read', 'history_search', 'history_read', 'work_item_create', 'work_item_list', 'work_item_transition', 'subagent_control', 'ask_user', 'session_goal', 'schedule_task', 'note_create',
 			'specialist_delegation_propose', 'child_task_propose', 'context_pin_propose', 'thread_list', 'thread_send_message',
 			'plan_delivery_propose', 'controlled_command_propose',
 			'one_shot_command_propose', 'host_command_propose',
 			'sandbox_docker_run_propose', 'skill_candidate_propose', 'debug_terminal',
-			'workspace_list', 'workspace_read', 'workspace_view_image', 'workspace_glob', 'workspace_grep',
+			'workspace_list', 'workspace_read', 'workspace_view_image', 'present', 'office_document', 'run_code', 'workspace_glob', 'workspace_grep',
 			'workspace_change', 'workspace_apply', 'workspace_delete', 'command_runtime', 'run_tests',
 			'mcp_tool_call', 'mcp_tool_search', 'github_review_evidence_list', 'github_review_evidence_read', 'command_runtime', 'run_tests', 'web_search', 'source_search', 'web_fetch', 'web_citation',
 			'code_workspace_symbols', 'code_document_symbols', 'code_definition',
@@ -6235,7 +6240,7 @@ CREATE TABLE "run_supervisor_tool_calls" (
 			'code_type_hierarchy',
 			'browser_status', 'browser_navigate', 'browser_snapshot',
 			'browser_click', 'browser_type', 'browser_screenshot', 'browser_scroll', 'browser_key', 'browser_upload', 'browser_move')),
-		CHECK((tool_name IN ('host_command_propose', 'mcp_tool_call', 'mcp_tool_search', 'workspace_list', 'workspace_read', 'workspace_view_image', 'workspace_glob',
+		CHECK((tool_name IN ('host_command_propose', 'mcp_tool_call', 'mcp_tool_search', 'workspace_list', 'workspace_read', 'workspace_view_image', 'present', 'office_document', 'run_code', 'workspace_glob',
 			'workspace_grep', 'workspace_change', 'workspace_apply', 'workspace_delete',
 			'github_review_evidence_list', 'github_review_evidence_read', 'command_runtime', 'run_tests', 'web_search', 'source_search', 'web_fetch', 'web_citation',
 			'code_workspace_symbols', 'code_document_symbols', 'code_definition',
@@ -6245,7 +6250,7 @@ CREATE TABLE "run_supervisor_tool_calls" (
 			'browser_status', 'browser_navigate', 'browser_snapshot',
 			'browser_click', 'browser_type', 'browser_screenshot', 'browser_scroll', 'browser_key', 'browser_upload', 'browser_move')
 			AND length(authority_json) BETWEEN 2 AND 4096 AND json_valid(authority_json) = 1)
-			OR (tool_name NOT IN ('mcp_tool_call', 'mcp_tool_search', 'workspace_list', 'workspace_read', 'workspace_view_image', 'workspace_glob',
+			OR (tool_name NOT IN ('mcp_tool_call', 'mcp_tool_search', 'workspace_list', 'workspace_read', 'workspace_view_image', 'present', 'office_document', 'run_code', 'workspace_glob',
 				'workspace_grep', 'workspace_change', 'workspace_apply', 'workspace_delete',
 				'github_review_evidence_list', 'github_review_evidence_read', 'command_runtime', 'run_tests', 'web_search', 'source_search', 'web_fetch', 'web_citation',
 			'code_workspace_symbols', 'code_document_symbols', 'code_definition',
@@ -11143,6 +11148,23 @@ CREATE TABLE "session_evidence_attachments" (
 		CHECK(event_sequence > 0)
 	) WITHOUT ROWID;
 -- traverse-board-clean-install-object-boundary --
+CREATE TABLE session_goal_operations (
+		operation_key_digest TEXT PRIMARY KEY,
+		invocation_id TEXT NOT NULL UNIQUE REFERENCES run_tool_calls(id) ON DELETE CASCADE,
+		request_fingerprint TEXT NOT NULL,
+		result_json TEXT NOT NULL CHECK(json_valid(result_json))
+	);
+-- traverse-board-clean-install-object-boundary --
+CREATE TABLE session_goals (
+		thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+		workspace_id TEXT NOT NULL,
+		objective TEXT NOT NULL CHECK(length(objective)>0),
+		status TEXT NOT NULL CHECK(status IN ('active','paused','blocked','completed','cancelled')),
+		progress TEXT NOT NULL DEFAULT '',
+		version INTEGER NOT NULL CHECK(version>0),
+		PRIMARY KEY(thread_id,workspace_id)
+	);
+-- traverse-board-clean-install-object-boundary --
 CREATE TABLE session_messages (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			session_id TEXT NOT NULL,
@@ -12778,6 +12800,14 @@ CREATE TABLE thread_project_assignments (thread_id TEXT PRIMARY KEY REFERENCES t
 -- traverse-board-clean-install-object-boundary --
 CREATE TABLE thread_project_moves (operation_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, thread_id TEXT NOT NULL REFERENCES threads(id), predecessor_run_id TEXT NOT NULL REFERENCES runs(id), successor_run_id TEXT REFERENCES runs(id), project_workspace_id TEXT NOT NULL, assignment_version INTEGER NOT NULL, created_at TEXT NOT NULL);
 -- traverse-board-clean-install-object-boundary --
+CREATE TABLE thread_question_replies (
+		run_id TEXT NOT NULL, turn INTEGER NOT NULL, attempt_id TEXT NOT NULL, round INTEGER NOT NULL,
+		message_id TEXT NOT NULL UNIQUE REFERENCES operator_steering_messages(id),
+		answers_json TEXT NOT NULL CHECK(json_valid(answers_json) AND json_type(answers_json)='object'),
+		PRIMARY KEY(run_id, turn, attempt_id, round),
+		FOREIGN KEY(run_id,turn,attempt_id,round) REFERENCES run_supervisor_tool_rounds(run_id,turn,attempt_id,round)
+	);
+-- traverse-board-clean-install-object-boundary --
 CREATE TABLE thread_runs (
 		thread_id TEXT NOT NULL,
 		run_id TEXT NOT NULL UNIQUE,
@@ -13195,6 +13225,15 @@ CREATE TABLE work_item_dependencies (
 		FOREIGN KEY(run_id, depends_on_id) REFERENCES work_items(run_id, id) ON DELETE RESTRICT,
 		CHECK(work_item_id <> depends_on_id)
 	) WITHOUT ROWID;
+-- traverse-board-clean-install-object-boundary --
+CREATE TABLE work_item_transition_operations (
+	operation_key_digest TEXT PRIMARY KEY,
+	request_fingerprint TEXT NOT NULL,
+	invocation_id TEXT NOT NULL UNIQUE REFERENCES run_tool_calls(id) ON DELETE CASCADE,
+	work_item_id TEXT NOT NULL REFERENCES work_items(id) ON DELETE CASCADE,
+	status TEXT NOT NULL CHECK(status IN ('pending','in_progress','blocked','completed','cancelled')),
+	version INTEGER NOT NULL CHECK(version > 0)
+);
 -- traverse-board-clean-install-object-boundary --
 CREATE TABLE work_items (
 		id TEXT PRIMARY KEY,

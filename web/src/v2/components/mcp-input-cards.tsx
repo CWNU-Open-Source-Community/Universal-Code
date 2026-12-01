@@ -6,7 +6,7 @@ import { listMCPInputs, respondMCPInput, type MCPInput, type MCPInputField } fro
 
 const inputClientIDs = new WeakMap<APIClient, number>();
 let nextInputClientID = 0;
-function inputClientID(client: APIClient): number {
+export function inputClientID(client: APIClient): number {
   let id = inputClientIDs.get(client);
   if (id === undefined) { id = ++nextInputClientID; inputClientIDs.set(client, id); }
   return id;

@@ -1096,6 +1096,15 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			Description: "Returns the full redacted user or assistant message and a cursor opening its transcript window directly across Run boundaries. The message must belong to the exact non-deleted Thread and remain visible in its public transcript. Reading archived history performs no recovery or submission.",
 			DataType:    reflect.TypeOf(ThreadSavedMessageView{}), NotFound: true,
 			Parameters: []openAPIParameter{threadID, {Name: "message_id", In: "path", Required: true, Schema: map[string]any{"type": "string", "minLength": 1, "maxLength": 256}}}},
+		{Path: "/api/v1/threads/{thread_id}/questions", OperationID: "listPendingThreadQuestions",
+			Summary: "List unanswered questions in the chat", Tag: "Threads",
+			Description: "Returns the questions and suggested answers from each completed ask_user batch awaiting a reply.",
+			DataType:    reflect.TypeOf(domain.ThreadQuestionRequest{}), Collection: true, NotFound: true, Parameters: []openAPIParameter{threadID}},
+		{Path: "/api/v1/threads/{thread_id}/questions/{request_id}", OperationID: "getThreadQuestionRequest",
+			Summary: "Read the original questions and their answers", Tag: "Threads",
+			Description: "A reply is submitted through the Thread turn endpoint with question_reply and Idempotency-Key question-{request_id}.",
+			DataType:    reflect.TypeOf(domain.ThreadQuestionRequest{}), NotFound: true,
+			Parameters: []openAPIParameter{threadID, {Name: "request_id", In: "path", Required: true, Schema: map[string]any{"type": "string", "minLength": 1, "maxLength": domain.MaxAgentIdentityRunes}}}},
 		{Path: "/api/v1/threads/{thread_id}/messages", OperationID: "listThreadMessages",
 			Summary: "List Thread messages", Tag: "Threads",
 			Description: "Returns one ordered projection across every Run-local Session in the Thread without moving or duplicating messages.",
@@ -1169,7 +1178,7 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			NotFound: true, Parameters: []openAPIParameter{threadID, dockerSandboxIdempotencyKey}},
 		{Path: ThreadTurnControlPathTemplate, Method: http.MethodPost,
 			OperationID: "executeThreadTurn", Summary: "Execute a Thread turn", Tag: "Control",
-			Description: "Submits operator text and/or up to four immutable workspace image references, plus up to four optional workspace_file references. Text may be empty when images or uploaded file attachments are present. Up to four immutable uploaded file references are accepted; binary attachments are stored_only, bounded text remains nonauthorizing evidence. The Thread idempotency key permanently binds content and ordered file/image/attachment identities. Image bytes are validated within the Thread workspace and sent natively only to a declared vision-capable route; images confer no authority. File snapshots require an idle task without queued messages or approval. Existing lifecycle, execution-permission, approval, lease, and idempotency boundaries remain authoritative.",
+			Description: "Submits operator text and/or up to four immutable workspace image references, plus up to four optional workspace_file references. A question_reply uses empty text, one answer per original question ID, and Idempotency-Key question-{request_id}. Text may also be empty with images, uploaded file attachments or MCP selections. Up to four immutable uploaded file references are accepted; binary attachments are stored_only, bounded text remains nonauthorizing evidence. The Thread idempotency key permanently binds content and ordered file/image/attachment identities. Image bytes are validated within the Thread workspace and sent natively only to a declared vision-capable route; images confer no authority. File snapshots require an idle task without queued messages or approval. Existing lifecycle, execution-permission, approval, lease, and idempotency boundaries remain authoritative.",
 			DataType:    reflect.TypeOf(ThreadMessageControlView{}),
 			RequestType: reflect.TypeOf(ThreadTurnControlRequestView{}), Control: true,
 			NotFound: true, Parameters: []openAPIParameter{threadID, dockerSandboxIdempotencyKey}},
@@ -2808,7 +2817,7 @@ func (r *openAPISchemaRegistry) objectSchema(valueType reflect.Type) map[string]
 	if valueType == reflect.TypeOf(domain.WorkerProfile{}) {
 		return map[string]any{"type": "object", "properties": map[string]any{
 			"tools":         map[string]any{"anyOf": []any{map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, map[string]any{"type": "null"}}},
-			"history_scope": map[string]any{"type": "string", "enum": []string{"", domain.WorkerHistoryDelegated, domain.WorkerHistoryParentSnapshot}},
+			"history_scope": map[string]any{"type": "string", "enum": []string{"", domain.WorkerHistoryDelegated, domain.WorkerHistoryParentSnapshot, domain.WorkerHistoryForkCompleted}},
 		}, "additionalProperties": false}
 	}
 	// The HTTP-only sidecar is flattened beside the sealed Report. Keep the
@@ -2878,7 +2887,13 @@ func (r *openAPISchemaRegistry) objectSchema(valueType reflect.Type) map[string]
 			map[string]any{"required": []string{"attachments"}, "properties": map[string]any{"attachments": map[string]any{"type": "array", "minItems": 1}}},
 			map[string]any{"required": []string{"mcp_references"}, "properties": map[string]any{"mcp_references": map[string]any{"type": "array", "minItems": 1}}},
 		}
-		return map[string]any{"allOf": []any{schema, map[string]any{"anyOf": alternatives}}}
+		ordinaryTurn := map[string]any{"anyOf": alternatives, "not": map[string]any{"required": []string{"question_reply"}}}
+		replyFields := map[string]any{"question_reply": properties["question_reply"], "content": map[string]any{"const": ""}}
+		for _, field := range []string{"files", "images", "attachments", "mcp_references"} {
+			replyFields[field] = map[string]any{"type": "array", "maxItems": 0}
+		}
+		questionTurn := map[string]any{"required": []string{"question_reply"}, "properties": replyFields}
+		return map[string]any{"allOf": []any{schema, map[string]any{"oneOf": []any{ordinaryTurn, questionTurn}}}}
 	}
 	return schema
 }
@@ -3384,6 +3399,9 @@ func applyOpenAPIFieldMetadata(typeName string, fieldName string, schema map[str
 	if typeName == "ScheduledJobListView" && fieldName == "items" {
 		schema["maxItems"] = 100
 	}
+	if typeName == "ScheduledJobTransitionRequestView" && fieldName == "execution_consent_version" {
+		schema["description"] = "On resume, set to 1 to confirm execution for a paused automatic task at the expected revision."
+	}
 	if typeName == "ThreadTurnControlRequestView" && fieldName == "files" {
 		schema["maxItems"] = domain.MaxThreadMessageFiles
 	}
@@ -3392,7 +3410,10 @@ func applyOpenAPIFieldMetadata(typeName string, fieldName string, schema map[str
 	}
 	if typeName == "ThreadTurnControlRequestView" && fieldName == "content" {
 		schema["minLength"], schema["maxLength"] = 0, 16384
-		schema["description"] = "Trimmed UTF-8 operator text, at most 16 KiB. Empty only with images, uploaded attachments or MCP selections. Reference-only messages use the display label MCP 内容."
+		schema["description"] = "Trimmed UTF-8 operator text, at most 16 KiB. Images, uploaded attachments and MCP selections can accompany empty text. A structured question reply uses empty text, supplies one answer per original question ID and has no attachments or references."
+	}
+	if typeName == "ThreadQuestionReply" && fieldName == "answers" {
+		schema["minProperties"] = 1
 	}
 	if (typeName == "ThreadTurnControlRequestView" || typeName == "ThreadTranscriptItemView") && fieldName == "attachments" {
 		schema["maxItems"] = domain.MaxThreadMessageAttachments
@@ -3804,7 +3825,7 @@ var openAPIFieldEnums = map[string][]string{
 	"AgentCodeCapabilitiesView.role":                           {string(domain.AgentRoleRoot)},
 	"AgentCodeCapabilitiesView.profile":                        {string(domain.ProfileCode), string(domain.ProfileReview), string(domain.ProfileLearn), string(domain.ProfileScript)},
 	"AgentCodeCapabilitiesView.permission_mode":                {string(domain.RunExecutionPermissionAsk), string(domain.RunExecutionPermissionAuto), string(domain.RunExecutionPermissionFull), string(domain.RunExecutionPermissionConservative), string(domain.RunExecutionPermissionApproval), string(domain.RunExecutionPermissionFullAccess), string(domain.RunExecutionPermissionDebug)},
-	"AgentCodeToolCapabilityView.name":                         {string(toolgateway.WorkspaceListTool), string(toolgateway.WorkspaceReadTool), "workspace_view_image", string(toolgateway.WorkspaceGlobTool), string(toolgateway.WorkspaceGrepTool), string(toolgateway.WorkspaceChangeTool), string(toolgateway.WorkspaceApplyTool), string(toolgateway.WorkspaceDeleteTool)},
+	"AgentCodeToolCapabilityView.name":                         agentCodeCapabilityNames(),
 	"AgentCodeToolCapabilityView.class":                        {string(toolgateway.ClassWorkspaceRead), string(toolgateway.ClassWorkspaceWrite)},
 	"AgentCodeToolCapabilityView.source":                       {toolgateway.AgentCodeRegistryVersion},
 	"AgentCodeToolCapabilityView.approval":                     {"automatic", "proposal_then_operator_review", "approved_proposal_only", "operation_policy_then_existing_proposal", "authorized_proposal_only"},
@@ -4223,6 +4244,7 @@ var openAPIFieldMinimums = map[string]float64{
 	"ScheduledJobObservationRequestView.observation_consent_version":         1,
 	"ScheduledJobCreateRequestView.observation_consent_version":              0,
 	"ScheduledJobCreateRequestView.execution_consent_version":                0,
+	"ScheduledJobTransitionRequestView.execution_consent_version":            0,
 	"ScheduledJob.execution_consent_version":                                 0,
 	"ScheduledJob.observation_consent_version":                               0,
 	"ScheduledJob.revision":                                                  1,
@@ -4449,6 +4471,7 @@ var openAPIFieldMaximums = map[string]float64{
 	"ScheduledJobCreateRequestView.max_rounds":                          domain.MaxScheduledJobRounds,
 	"ScheduledJobCreateRequestView.observation_consent_version":         1,
 	"ScheduledJobCreateRequestView.execution_consent_version":           1,
+	"ScheduledJobTransitionRequestView.execution_consent_version":       domain.ScheduledJobExecutionConsentVersion,
 	"ScheduledJob.execution_consent_version":                            1,
 	"ScheduledJobObservationRequestView.observation_consent_version":    1,
 	"ScheduledJob.observation_consent_version":                          1,

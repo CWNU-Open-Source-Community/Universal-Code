@@ -9,15 +9,15 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | --- | --- | --- | ---: | --- |
 | [activity-event-projection](#activity-event-projection) | `projection` | Run activity and HTTP maintainers | 6 | true |
 | [agent-browser-supervisor-ledger](#agent-browser-supervisor-ledger) | `internal-durable` | Agent browser, Supervisor tool, and persistence maintainers | 13 | true |
-| [agent-scheduling-delivery-ledgers](#agent-scheduling-delivery-ledgers) | `internal-durable` | Agent graph, scheduler, and batch-delivery maintainers | 93 | true |
+| [agent-scheduling-delivery-ledgers](#agent-scheduling-delivery-ledgers) | `internal-durable` | Agent graph, scheduler, and batch-delivery maintainers | 94 | true |
 | [analyzer-interchange](#analyzer-interchange) | `external-durable` | Analyzer contract maintainers | 40 | true |
-| [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 58 | true |
+| [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 59 | true |
 | [browser-cdp-process-session](#browser-cdp-process-session) | `ephemeral` | Browser runtime maintainers | 26 | false |
 | [browser-ui-evidence-ledgers](#browser-ui-evidence-ledgers) | `internal-durable` | Browser and UI evidence maintainers | 44 | true |
 | [capability-readiness-projection](#capability-readiness-projection) | `projection` | Application readiness maintainers | 6 | true |
 | [chatgpt-account-sessions](#chatgpt-account-sessions) | `internal-durable` | ChatGPT authentication and credential maintainers | 1 | true |
 | [cli-headless-contract](#cli-headless-contract) | `external-durable` | CLI and headless surface maintainers | 2 | true |
-| [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 117 | true |
+| [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 120 | true |
 | [credential-provider-ledgers](#credential-provider-ledgers) | `internal-durable` | Credential, provider, model-route, and pricing maintainers | 24 | true |
 | [desktop-risk-restart-session](#desktop-risk-restart-session) | `ephemeral` | Desktop shell lifecycle maintainers | 2 | false |
 | [desktop-terminal-settings](#desktop-terminal-settings) | `internal-durable` | Desktop terminal maintainers | 1 | true |
@@ -45,11 +45,11 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [standard-code-delivery-ledger](#standard-code-delivery-ledger) | `external-durable` | Standard Code delivery and public projection maintainers | 8 | true |
 | [supervisor-input-delivery-projection](#supervisor-input-delivery-projection) | `projection` | Supervisor input and context maintainers | 1 | true |
 | [supervisor-tool-rejection-diagnostics](#supervisor-tool-rejection-diagnostics) | `internal-durable` | Supervisor terminal accounting and private diagnostic maintainers | 1 | true |
-| [thread-run-session-ledgers](#thread-run-session-ledgers) | `internal-durable` | Thread, Run, Session, context, and message maintainers | 64 | true |
+| [thread-run-session-ledgers](#thread-run-session-ledgers) | `internal-durable` | Thread, Run, Session, context, and message maintainers | 65 | true |
 | [thread-transcript-projection](#thread-transcript-projection) | `projection` | Thread transcript maintainers | 1 | true |
-| [tool-mutation-ledgers](#tool-mutation-ledgers) | `internal-durable` | Tool gateway, file edit, Git, and mutation maintainers | 44 | true |
+| [tool-mutation-ledgers](#tool-mutation-ledgers) | `internal-durable` | Tool gateway, file edit, Git, and mutation maintainers | 45 | true |
 | [ui-reference-testing-contracts](#ui-reference-testing-contracts) | `projection` | React workbench and visual-regression maintainers | 4 | true |
-| [workspace-repository-ledgers](#workspace-repository-ledgers) | `internal-durable` | Workspace and repository maintainers | 14 | true |
+| [workspace-repository-ledgers](#workspace-repository-ledgers) | `internal-durable` | Workspace and repository maintainers | 16 | true |
 
 ## Families
 
@@ -123,7 +123,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - Readers:
   - `agent-scheduling-delivery-ledgers-reader` (`v1, v2`, active) at `internal/store`
 
-<details><summary>93 active identifiers</summary>
+<details><summary>94 active identifiers</summary>
 
 - `agent-code-edit.v1`
 - `agent_admission_operation.v1`
@@ -208,6 +208,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `specialist_tool_approval.v1`
 - `worker-batch-authority.v1`
 - `worker-history.v1`
+- `worker-work-items.v1`
 - `worker_resource.v1`
 - `worker_skill_read.v1`
 - `workflow-summary-wake-retry.v1`
@@ -299,7 +300,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `approval-preference-reader` (`v1, v2`, active) at `internal/domain`
   - `computer-use-app-grant-fingerprint-reader` (`v1`, active) at `internal/store/computer_use_app_approval.go`
 
-<details><summary>58 active identifiers</summary>
+<details><summary>59 active identifiers</summary>
 
 - `approval_grant_consumption.v1`
 - `approval_grant_operation_key.v1`
@@ -356,6 +357,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `thread_model_route_request.v1`
 - `thread_peer_operation.v1`
 - `thread_peer_request.v1`
+- `thread_question_reply.v1`
 - `toolcontract.discovery.v1`
 - `toolcontract.launch.v1`
 - `toolcontract.operation.v1`
@@ -571,9 +573,10 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `provider-private-replay-envelope-reader` (`v1, v2, v3, v4`, active) at `internal/llm/provider_replay.go`
   - `provider-private-replay-kimi-v4-history-reader` (`v4`, active) at `internal/store/supervisor_assistant_replay.go`
 
-<details><summary>117 active identifiers</summary>
+<details><summary>120 active identifiers</summary>
 
 - `byte_identical.v1`
+- `chat_schedule.v1`
 - `data_store_scope.v1`
 - `direct_exe_signing.v1`
 - `direct_exe_signing_handoff.v1`
@@ -611,6 +614,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `scheduled-job-worker.v1`
 - `scheduled_execution_result.v1`
 - `scheduled_execution_workspace.v1`
+- `scheduled_job_confirm_execution.v1`
 - `scheduled_job_create_observation_consent.v1`
 - `scheduled_job_create_request.v1`
 - `scheduled_job_observation.v1`
@@ -685,6 +689,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `windows_store_readback.v1`
 - `work_board.v1`
 - `work_item_create.v1`
+- `work_item_transition.v1`
 - `workbench.prayu.desktop.credentials.v1`
 - `workspace-checkpoint-api.v1`
 - `workspace-checkpoint-transaction.v1`
@@ -1875,7 +1880,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `thread-image-upload-recovery-reader` (`v1`, active) at `web/src/v2/components/image-input.tsx`
   - `pr-followup-local-intent-reader` (`v1`, active) at `web/src/v2/components/task-pr-followup.tsx`
 
-<details><summary>64 active identifiers</summary>
+<details><summary>65 active identifiers</summary>
 
 - `context_memory.v1`
 - `context_memory_candidate.v1`
@@ -1916,6 +1921,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `session_continuity_node.v1`
 - `session_evidence_attachment_operation.v1`
 - `session_evidence_attachment_request.v1`
+- `session_goal.v1`
 - `session_grant.v1`
 - `session_grant_revoke.v1`
 - `session_tree.v1`
@@ -1987,7 +1993,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `native-github-review-authority-reader` (`v2`, active) at `internal/application/github_review_operation_authority.go`
   - `tool-mutation-ledgers-reader` (`v1`, active) at `internal/store`
 
-<details><summary>44 active identifiers</summary>
+<details><summary>45 active identifiers</summary>
 
 - `agent_code_file_edit_proposal.v1`
 - `agent_code_file_edit_source.v1`
@@ -2029,6 +2035,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `repository_remote.v1`
 - `repository_remote_binding.v1`
 - `run-tests.v1`
+- `run_code.read.v1`
 - `thread_git.v1`
 - `thread_git_operation.v1`
 - `thread_git_request.v1`
@@ -2063,19 +2070,23 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 - Class: `internal-durable`
 - Owner: Workspace and repository maintainers
-- Source of truth: `internal/application/agent_code_image.go`, `internal/application/supervisor_workspace_images.go`, `internal/repository`, `internal/store`, `internal/workspace`
-- Persistence/export boundary: Workspace identity, repository bindings, checkpoints, remotes, worktrees, and ownership survive where declared. Workspace image pixels, metadata and operation digests persist in SQLite; workspace_image_result.v1 persists inside the completed Supervisor tool result. workspace_view_image.v1 is the fingerprint domain used to derive the saved image's Run/call/operation/payload key, not a tool request envelope.
+- Source of truth: `internal/application/agent_code_image.go`, `internal/application/office_document.go`, `internal/application/supervisor_workspace_images.go`, `internal/repository`, `internal/store`, `internal/toolgateway/office_document.go`, `internal/workspace`
+- Persistence/export boundary: Workspace identity, repository bindings, checkpoints, remotes, worktrees, and ownership survive where declared. Workspace image pixels, metadata and operation digests persist in SQLite; workspace_image_result.v1 persists inside the completed Supervisor tool result. workspace_view_image.v1 is the fingerprint domain used to derive the saved image's Run/call/operation/payload key, not a tool request envelope. office_document.v1 keys a saved file attachment or image by Run and tool call. The completed office_document_result.v1 receipt identifies its source and the saved output.
 - Compatibility rule: Preserve root/commit identity, source binding, generation, and conflict refusal; retain durable readers. Preserve workspace_view_image.v1 key inputs so replay retrieves the original immutable image. Read workspace_image_result.v1 only with its exact completed call, effective file workspace/root binding and saved image metadata; validate pixel hash, size and dimensions before supplying model images. Historical receipts grant no new file access or vision capability.
 - Retirement gate (`migration-or-retention`): ADR-backed retirement decision and rollback path; Old-version fixtures remain until every supported source is migrated or retained; Reader history is append-only; retirement requires migration or retention evidence
 - Writers:
+  - `office-document-output-writer` (`v1`, write-current) at `internal/application/office_document.go`
   - `workspace-image-tool-evidence-writer` (`v1`, write-current) at `internal/application/agent_code_image.go`
   - `workspace-repository-ledgers-writer` (`v1`, write-current) at `internal/application`
 - Readers:
+  - `office-document-receipt-reader` (`v1`, active) at `internal/toolgateway/office_document.go`
   - `workspace-image-tool-evidence-reader` (`v1`, active) at `internal/application/supervisor_workspace_images.go`
   - `workspace-repository-ledgers-reader` (`v1`, active) at `internal/store`
 
-<details><summary>14 active identifiers</summary>
+<details><summary>16 active identifiers</summary>
 
+- `office_document.v1`
+- `office_document_result.v1`
 - `repository_commit_detail.v1`
 - `repository_history.v1`
 - `workspace.projectless_directory.v1`

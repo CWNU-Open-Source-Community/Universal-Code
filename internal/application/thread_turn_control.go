@@ -49,6 +49,11 @@ type activeThreadTurn struct {
 func (s *ThreadTurnService) Execute(ctx context.Context,
 	request ExecuteThreadTurnRequest,
 ) (result ExecuteThreadTurnResult, resultErr error) {
+	if request.QuestionReply != nil {
+		if err := s.prepareQuestionReply(ctx, &request); err != nil {
+			return result, err
+		}
+	}
 	return s.executeWithPreparation(ctx, request, nil)
 }
 
@@ -112,7 +117,7 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 	normalized, err := normalizeSubmitThreadMessageRequest(SubmitThreadMessageRequest{
 		Version: request.Version, ThreadID: request.ThreadID, Content: request.Content,
 		OperationKey: request.OperationKey, RequestedBy: request.RequestedBy,
-		Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences, plan: request.plan,
+		Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences, plan: request.plan, questionReply: request.QuestionReply,
 	})
 	if err != nil {
 		return ExecuteThreadTurnResult{}, err

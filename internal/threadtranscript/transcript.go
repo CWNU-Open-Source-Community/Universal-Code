@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/events"
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/redact"
@@ -108,6 +109,9 @@ type Item struct {
 	PromotedToMessageID   string
 	PromotedFromMessageID string
 	WebEvidence           *WebEvidencePresentation
+	PresentedFiles        []string
+	OfficeImage           *domain.WorkspaceImage
+	OfficeFile            *domain.WorkspaceFileAttachment
 	Provisional           bool
 	Durable               bool
 	CreatedAt             time.Time
@@ -516,12 +520,15 @@ func projectActivity(source Source, projected runactivity.Item) Item {
 	}
 	if projected.Kind == runactivity.KindToolCall {
 		var payload struct {
-			Tool             string `json:"tool"`
-			ToolName         string `json:"tool_name"`
-			StreamResponseID string `json:"stream_response_id"`
-			StreamItemID     string `json:"stream_item_id"`
-			StreamCallID     string `json:"stream_call_id"`
-			DurableCallID    string `json:"durable_call_id"`
+			Tool             string                          `json:"tool"`
+			ToolName         string                          `json:"tool_name"`
+			StreamResponseID string                          `json:"stream_response_id"`
+			StreamItemID     string                          `json:"stream_item_id"`
+			StreamCallID     string                          `json:"stream_call_id"`
+			DurableCallID    string                          `json:"durable_call_id"`
+			PresentedFiles   []string                        `json:"presented_files"`
+			OfficeImage      *domain.WorkspaceImage          `json:"office_image"`
+			OfficeFile       *domain.WorkspaceFileAttachment `json:"office_file"`
 			WebEvidence      *struct {
 				Version               string    `json:"version"`
 				SourceID              string    `json:"source_id"`
@@ -550,6 +557,15 @@ func projectActivity(source Source, projected runactivity.Item) Item {
 		item.StreamItemID = safeIdentity(payload.StreamItemID)
 		item.StreamCallID = safeIdentity(payload.StreamCallID)
 		item.DurableCallID = safeIdentity(payload.DurableCallID)
+		if source.Event.Type == events.SupervisorToolResultEvent && source.Event.Source == "run_supervisor" &&
+			item.ToolName == "present" && item.Status == "completed" && item.DurableCallID != "" &&
+			domain.ValidatePresentedFiles(payload.PresentedFiles) == nil {
+			item.PresentedFiles = payload.PresentedFiles
+		}
+		if source.Event.Type == events.SupervisorToolResultEvent && source.Event.Source == "run_supervisor" &&
+			item.ToolName == "office_document" && item.Status == "completed" && item.DurableCallID != "" && (payload.OfficeImage == nil) != (payload.OfficeFile == nil) {
+			item.OfficeImage, item.OfficeFile = payload.OfficeImage, payload.OfficeFile
+		}
 		if payload.WebEvidence != nil {
 			presentation := WebEvidencePresentation{
 				Version: payload.WebEvidence.Version, SourceID: safeIdentity(payload.WebEvidence.SourceID),
@@ -678,7 +694,7 @@ func classifyTool(name string) ActivityType {
 		return TypeEdit
 	case "verification_record", "verification_plan", "ui_evidence", "run_tests", "code_diagnostics":
 		return TypeVerify
-	case "delivery_checkpoint", "artifact_create", "code_handoff", "plan_delivery_propose":
+	case "delivery_checkpoint", "artifact_create", "code_handoff", "plan_delivery_propose", "present", "office_document":
 		return TypeDelivery
 	case "work_item_create", "note_create", "specialist_delegation_propose",
 		"child_task_propose", "controlled_command_propose", "host_command_propose",

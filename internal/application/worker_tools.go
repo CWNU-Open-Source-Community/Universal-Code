@@ -227,8 +227,8 @@ func workerGatewayCall(c domain.SpecialistToolCall, run domain.Run, mission doma
 		if err := validateWorkerSkillAuthority(call, raw); err != nil {
 			return call, err
 		}
-	case toolgateway.IsHistoryRecallTool(call.Name):
-		a, err := toolgateway.DecodeWorkerHistoryAuthority(raw)
+	case toolgateway.IsHistoryRecallTool(call.Name) || toolgateway.IsWorkItemTool(call.Name):
+		a, err := toolgateway.DecodeWorkerMemoryAuthority(raw, call.Name)
 		if err != nil {
 			return call, err
 		}

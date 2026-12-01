@@ -17,7 +17,17 @@ func (s *AgentRunner) supervisorWorkspaceImages(ctx context.Context, turn domain
 	calls := map[string]domain.SupervisorToolCall{}
 	for _, round := range rounds {
 		for _, call := range round.Calls {
-			if call.ToolName == string(toolgateway.WorkspaceViewImageTool) && call.Status == domain.SupervisorToolCompleted {
+			if call.Status != domain.SupervisorToolCompleted {
+				continue
+			}
+			switch toolgateway.ToolName(call.ToolName) {
+			case toolgateway.WorkspaceViewImageTool:
+				calls[call.CallID] = call
+			case toolgateway.OfficeDocumentTool:
+				var input toolgateway.OfficeDocumentPayload
+				if json.Unmarshal([]byte(call.PayloadJSON), &input) != nil || input.Action != "render" {
+					continue
+				}
 				calls[call.CallID] = call
 			}
 		}
@@ -47,9 +57,7 @@ func (s *AgentRunner) supervisorWorkspaceImages(ctx context.Context, turn domain
 			}
 			authority, err := toolgateway.DecodeAgentCodeCallAuthority(json.RawMessage(call.AuthorityJSON))
 			var envelope supervisorToolResultEnvelope
-			var output workspaceImageResult
-			var input toolgateway.WorkspaceViewImagePayload
-			canonical, payloadErr := toolgateway.NormalizeAgentCodePayload(toolgateway.WorkspaceViewImageTool, json.RawMessage(call.PayloadJSON))
+			canonical, payloadErr := toolgateway.NormalizeAgentCodePayload(toolgateway.ToolName(call.ToolName), json.RawMessage(call.PayloadJSON))
 			if err != nil || payloadErr != nil || call.Validate() != nil || result.IsError || result.Content != call.ResultJSON ||
 				call.RunID != turn.Run.ID || call.AttemptID != turn.Checkpoint.AttemptID || call.Turn != turn.Checkpoint.NextTurn ||
 				(call.AgentAttribution != domain.AgentAttributionRecorded && call.AgentAttribution != domain.AgentAttributionSupervisorRoot) ||
@@ -57,10 +65,30 @@ func (s *AgentRunner) supervisorWorkspaceImages(ctx context.Context, turn domain
 				authority.RootAgentID != turn.Agent.ID || call.AgentAttemptID != call.AttemptID || authority.Worker != nil ||
 				authority.RunID != turn.Run.ID || authority.MissionID != turn.Mission.ID || authority.SessionID != turn.Run.SessionID ||
 				authority.WorkspaceID != turn.Mission.WorkspaceID || string(canonical) != call.PayloadJSON ||
-				json.Unmarshal(canonical, &input) != nil || json.Unmarshal([]byte(call.ResultJSON), &envelope) != nil ||
+				json.Unmarshal([]byte(call.ResultJSON), &envelope) != nil ||
 				envelope.Version != supervisorToolResultVersion || envelope.Tool != call.ToolName || envelope.Status != "completed" ||
-				envelope.Code != "" || envelope.Truncated || json.Unmarshal([]byte(envelope.Stdout), &output) != nil ||
-				output.Version != "workspace_image_result.v1" || output.Path != input.Path || output.Image.WorkspaceID != authority.WorkspaceID ||
+				envelope.Code != "" || envelope.Truncated {
+				return fail()
+			}
+			var output workspaceImageResult
+			key := workspaceImageSaveKey(call.RunID, call.CallID, supervisorWorkspaceImageOperationKey(call), canonical)
+			sourceKind := "workspace_image"
+			if call.ToolName == string(toolgateway.OfficeDocumentTool) {
+				doc, ok := toolgateway.OfficeDocumentReceipt(call)
+				if !ok || doc.Image == nil {
+					return fail()
+				}
+				output = workspaceImageResult{Path: doc.Source, FileWorkspaceID: doc.FileWorkspaceID, RootFingerprint: doc.RootFingerprint, Image: *doc.Image}
+				key = officeSaveKey(call.RunID, call.CallID)
+				sourceKind = "office_page"
+			} else {
+				var input toolgateway.WorkspaceViewImagePayload
+				if json.Unmarshal(canonical, &input) != nil || json.Unmarshal([]byte(envelope.Stdout), &output) != nil ||
+					output.Version != "workspace_image_result.v1" || output.Path != input.Path {
+					return fail()
+				}
+			}
+			if output.Image.WorkspaceID != authority.WorkspaceID ||
 				output.FileWorkspaceID != envelope.Metadata["workspace_id"] || output.RootFingerprint != authority.RootFingerprint ||
 				envelope.Metadata["root_fingerprint"] != output.RootFingerprint {
 				return fail()
@@ -72,7 +100,6 @@ func (s *AgentRunner) supervisorWorkspaceImages(ctx context.Context, turn domain
 			if !ok {
 				return fail()
 			}
-			key := workspaceImageSaveKey(call.RunID, call.CallID, supervisorWorkspaceImageOperationKey(call), canonical)
 			saved, found, err := reader.GetWorkspaceImageByOperationKey(ctx, authority.WorkspaceID, key)
 			if err != nil {
 				return llm.ChatRequest{}, err
@@ -80,7 +107,7 @@ func (s *AgentRunner) supervisorWorkspaceImages(ctx context.Context, turn domain
 			if !found || saved != output.Image {
 				return fail()
 			}
-			note := map[string]any{"source_kind": "workspace_image", "source_ref": call.CallID, "path": output.Path, "sha256": output.Image.SHA256, "pixels_supplied": false, "instruction_authorized": false}
+			note := map[string]any{"source_kind": sourceKind, "source_ref": call.CallID, "path": output.Path, "sha256": output.Image.SHA256, "pixels_supplied": false, "instruction_authorized": false}
 			if vision {
 				metadata, data, err := reader.GetWorkspaceImage(ctx, output.Image.WorkspaceID, output.Image.ID)
 				if err != nil {

@@ -81,8 +81,8 @@ func TestSchemaV239UpgradePreservesRowsAndWidensBatchAndRoundLimits(t *testing.T
 	defer upgraded.Close()
 
 	version, err := upgraded.SchemaVersion(ctx)
-	if err != nil || version != 239 {
-		t.Fatalf("schema version=%d err=%v, want 239", version, err)
+	if err != nil || version != LatestSchemaVersion {
+		t.Fatalf("schema version=%d err=%v, want %d after reopening", version, err, LatestSchemaVersion)
 	}
 	assertLatestMigrationLedger(t, upgraded, migrationPlan())
 	assertNoForeignKeyViolations(t, upgraded.db)
@@ -112,8 +112,8 @@ func TestSchemaV239CleanInstallEnforcesWidenedBatchAndRoundLimits(t *testing.T) 
 	defer st.Close()
 
 	version, err := st.SchemaVersion(ctx)
-	if err != nil || version != 239 {
-		t.Fatalf("schema version=%d err=%v, want 239", version, err)
+	if err != nil || version != LatestSchemaVersion {
+		t.Fatalf("clean schema version=%d err=%v, want %d", version, err, LatestSchemaVersion)
 	}
 	assertLatestMigrationLedger(t, st, migrationPlan())
 	assertNoForeignKeyViolations(t, st.db)

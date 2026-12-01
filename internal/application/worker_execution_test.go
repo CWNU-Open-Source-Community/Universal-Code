@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -251,6 +252,73 @@ func TestExecutionWorkerNarrowedToolsRejectUnadvertisedWrite(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(root, "forbidden.txt")); !os.IsNotExist(err) {
 		t.Fatalf("write happened: %v", err)
+	}
+}
+
+func TestExecutionWorkerUpdatesOnlyItsAssignedItem(t *testing.T) {
+	provider := &specialistTestProvider{}
+	st, run, child, runner := newScopedSubagentFixture(t, provider, domain.Budget{MaxTurns: 8, MaxToolCalls: 7},
+		3, 1000, false, domain.SpecialistAdmission{Worker: &domain.WorkerProfile{
+			Tools: []string{"work_item_list", "work_item_transition"}}, ToolCallLimit: 7}, "", t.TempDir())
+	board := application.NewWorkItemService(st)
+	create := func(owner, title string) domain.WorkItem {
+		item, err := board.Create(t.Context(), application.CreateWorkItemRequest{RunID: run.ID, OwnerAgentID: owner, Title: title})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item
+	}
+	own, parent := create(child.ID, "Worker assignment"), create(child.ParentID, "Parent task")
+	call := func(name, id, payload string) llm.ChatResponse {
+		return llm.ChatResponse{ToolCalls: []llm.ToolCall{{Name: name, ID: id, Arguments: json.RawMessage(payload)}},
+			Usage: llm.Usage{InputTokens: 2, OutputTokens: 2, TotalTokens: 4}}
+	}
+	block := func(id string) string {
+		return fmt.Sprintf(`{"work_item_id":%q,"expected_version":1,"status":"blocked","reason":"The reviewed input is missing"}`, id)
+	}
+	provider.respond = func(index int, req llm.ChatRequest) (llm.ChatResponse, error) {
+		switch index {
+		case 0:
+			if !hasToolSpec(req, "work_item_list") || !hasToolSpec(req, "work_item_transition") || hasToolSpec(req, "session_goal") {
+				t.Fatal("worker catalogue differs from its admitted tools")
+			}
+			return call("work_item_list", "list-assigned", "{}"), nil
+		case 1:
+			page := scopedLatestResult(t, req)
+			if !strings.Contains(page, own.ID) || strings.Contains(page, parent.ID) {
+				t.Fatalf("assigned list = %s", page)
+			}
+			return call("work_item_transition", "block-assignment", block(own.ID)), nil
+		case 2:
+			if receipt := scopedLatestResult(t, req); !strings.Contains(receipt, `"version":2`) {
+				t.Fatalf("worker status receipt = %s", receipt)
+			}
+			return call("work_item_transition", "try-parent", block(parent.ID)), nil
+		case 3:
+			if receipt := scopedLatestResult(t, req); !strings.Contains(receipt, "NOT_FOUND") {
+				t.Fatalf("parent update = %s", receipt)
+			}
+			return llm.ChatResponse{Text: specialistResponse(t, domain.SpecialistAction{
+				Version: domain.SpecialistLifecycleVersion, Kind: domain.SpecialistActionContinue, Message: "Waiting for the reviewed input."}),
+				Usage: llm.Usage{InputTokens: 2, OutputTokens: 2, TotalTokens: 4}}, nil
+		default:
+			t.Fatalf("unexpected worker request %d", index)
+			return llm.ChatResponse{}, nil
+		}
+	}
+	runtime := workerSkillRuntime(st, provider).WithExecutionPermissionCapabilities(domain.ExecutionPermissionRuntimeCapabilities{
+		OperatorApprovalEnabled: true, RuntimeAuthority: domain.NewExecutionPermissionRuntimeAuthority()})
+	result, err := runner.WithWorkspaceTools().WithWorkerRuntime(runtime).Step(t.Context(), run.ID, child.ID)
+	if err != nil || result.ToolCalls != 3 || provider.calls != 4 {
+		t.Fatalf("worker run = %+v %v", result, err)
+	}
+	actual, err := board.Get(t.Context(), own.ID)
+	if err != nil || actual.Status != domain.WorkItemBlocked || actual.Version != 2 || actual.BlockedReason != "The reviewed input is missing" {
+		t.Fatalf("worker item = %+v %v", actual, err)
+	}
+	actual, err = board.Get(t.Context(), parent.ID)
+	if err != nil || actual.Status != domain.WorkItemPending || actual.Version != 1 {
+		t.Fatalf("parent item = %+v %v", actual, err)
 	}
 }
 

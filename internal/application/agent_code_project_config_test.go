@@ -1,6 +1,8 @@
 package application_test
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,10 +12,61 @@ import (
 	"cyberagent-workbench/internal/application"
 	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/fileedit"
+	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/policy"
 	"cyberagent-workbench/internal/projectconfig"
 	"cyberagent-workbench/internal/toolgateway"
 )
+
+func TestRootPlanCallsWorkspaceGrepWithBodyRegex(t *testing.T) {
+	st := openHistoryRecallStore(t, filepath.Join(t.TempDir(), "plan-regex.db"))
+	defer st.Close()
+	root, seed := createHistoryRecallRun(t, st, "plan-regex", "")
+	if err := os.WriteFile(filepath.Join(root, "sample.go"), []byte("func Load7\nfunc load9\nfunc Match\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "outside.txt"), []byte("func load1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	mission, err := st.GetMission(t.Context(), seed.MissionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, run, err := application.NewRunService(st).Create(t.Context(), application.CreateRunRequest{
+		Goal: "Locate matching declarations before planning", Profile: "code", Surface: "code", Phase: "plan", WorkspaceID: mission.WorkspaceID,
+		ModelRoute: "tool-loop/model", Interactive: true, Budget: domain.Budget{MaxTurns: 4, MaxToolCalls: 8},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := newGeneratedProtocolProvider()
+	observed := false
+	p.normal = func(_ context.Context, req llm.ChatRequest) (*llm.ChatResponse, error) {
+		if !hasToolResults(req) {
+			if !hasToolSpec(req, "workspace_grep") || hasToolSpec(req, "workspace_change") {
+				t.Fatal("Plan did not expose the read-only search surface")
+			}
+			return toolResponse("decls", "workspace_grep", `{"version":"agent-code-tools.v1","query":"^func load[0-9]+$","regex":true,"pattern":"**/*.go","limit":20,"case_sensitive":false}`), nil
+		}
+		var result struct {
+			Matches []struct {
+				Path string `json:"path"`
+				Line int    `json:"line"`
+			} `json:"matches"`
+		}
+		receipt := lastBoardReceipt(t, req)
+		if err := json.Unmarshal([]byte(receipt.Stdout), &result); err != nil || len(result.Matches) != 2 || result.Matches[0].Path != "sample.go" || result.Matches[1].Line != 2 {
+			t.Fatalf("model grep receipt = %+v, %v", receipt, err)
+		}
+		observed = true
+		return textResponse(rootActionResponse(domain.RootActionWait, "I found two declarations.", "", "Awaiting plan confirmation")), nil
+	}
+	turns, _ := generatedThreadServices(st, p, nil)
+	submitHistoryRecall(t, turns, run.ID, "regex-model-plan", "Find all matching declarations, then wait for confirmation.")
+	if !observed {
+		t.Fatal("root model did not receive grep matches")
+	}
+}
 
 func TestAgentCodeUsesPinnedProjectExclusions(t *testing.T) {
 	f := newAgentCodeReplaceFixtureForPermission(t, domain.RunExecutionPermissionFull,

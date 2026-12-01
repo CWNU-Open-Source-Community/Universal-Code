@@ -35,12 +35,19 @@ type workerHistoryParentSource struct {
 // Capture inside admission, after creating the child and before committing it.
 // Replaying an admission does not invoke this function or add later sources.
 func (s *SQLiteStore) captureWorkerParentHistoryTx(ctx context.Context, tx *sql.Tx, child domain.AgentNode) error {
-	if child.Worker == nil || child.Worker.EffectiveHistoryScope() != domain.WorkerHistoryParentSnapshot {
+	if !child.Worker.HasParentHistory() {
 		return nil
 	}
 	scope, err := s.historyScope(ctx, tx, child.RunID)
 	if err != nil {
 		return apperror.Wrap(apperror.CodeFailedPrecondition, "parent_snapshot requires the parent's current open Thread history", err)
+	}
+	if child.Worker.HistoryScope == domain.WorkerHistoryForkCompleted {
+		sources, err := completedParentTurnSources(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		return saveWorkerParentHistoryTx(ctx, tx, child, sources)
 	}
 	sources := []workerHistoryParentSource{}
 	seen := map[string]bool{}
@@ -82,6 +89,10 @@ func (s *SQLiteStore) captureWorkerParentHistoryTx(ctx context.Context, tx *sql.
 		}
 		request.Cursor = page.NextCursor
 	}
+	return saveWorkerParentHistoryTx(ctx, tx, child, sources)
+}
+
+func saveWorkerParentHistoryTx(ctx context.Context, tx *sql.Tx, child domain.AgentNode, sources []workerHistoryParentSource) error {
 	raw, err := json.Marshal(sources)
 	if err != nil {
 		return err
@@ -96,7 +107,7 @@ func (s *SQLiteStore) captureWorkerParentHistoryTx(ctx context.Context, tx *sql.
 }
 
 func loadWorkerParentHistoryTx(ctx context.Context, tx *sql.Tx, child domain.AgentNode) ([]workerHistoryParentSource, error) {
-	if child.Worker == nil || child.Worker.EffectiveHistoryScope() != domain.WorkerHistoryParentSnapshot {
+	if !child.Worker.HasParentHistory() {
 		return nil, nil
 	}
 	var raw, digest string
@@ -119,6 +130,10 @@ func (s *SQLiteStore) readWorkerParentHistorySource(ctx context.Context, tx *sql
 	if err != nil {
 		return domain.HistoryRecord{}, nil, err
 	}
+	return readWorkerParentHistoryInScope(ctx, tx, scope, source)
+}
+
+func readWorkerParentHistoryInScope(ctx context.Context, tx *sql.Tx, scope historyScope, source workerHistoryParentSource) (domain.HistoryRecord, map[string]string, error) {
 	record, parts, err := readHistorySource(ctx, tx, scope, source.Record.SourceID)
 	if err != nil {
 		return record, nil, err

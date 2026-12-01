@@ -589,9 +589,36 @@ closed. Calls, refusals, bounded results, and read Artifacts survive Run recover
 
 `cyberagent run show <run-id>` prints `agent_code_tools_protocol`, the capability
 generation, and one availability/refusal line per tool. The same snapshot is
-available in `GET /api/v1/runs/{run_id}` and the Desktop Run overview. Runs created
-without a registered Workspace retain compatibility, but their snapshot marks all
-seven tools unavailable and the Supervisor does not advertise them.
+available in `GET /api/v1/runs/{run_id}` and the Desktop Run overview. For Runs
+without a registered Workspace, the snapshot marks every workspace tool unavailable.
+The `office_document` entry reports the Run's workspace read permission. The
+Supervisor offers this tool when the `office` skill is in context and the
+optional document engine is installed.
+
+`workspace_grep` searches each UTF-8 line for the literal `query` by default.
+Set `"regex": true` to use Go regular expressions such as `^func Load[0-9]+$`.
+The separate `pattern` field filters file paths using glob syntax. Keep the query,
+path pattern, case sensitivity and regex setting when requesting another page.
+
+In a Code chat, the root model can list its assigned work with `work_item_list`.
+The response includes the ID and version needed by `work_item_transition`.
+An active chat goal can also be tracked with `session_goal`. On Deliver, an
+active goal continues the accepted input across turns within the Run budget.
+The model can record progress, pause, block, cancel or complete the goal.
+A request for user input or approval suspends continuation.
+
+In chat, `ask_user` groups questions and stores each answer with its question.
+`present` links selected workspace files to the turn that delivered them. Office
+exports appear as downloadable attachments, and rendered pages open as images.
+
+`schedule_task` saves a prompt and its schedule in the current chat. Open
+**Automations** to confirm the first run or a change to the prompt or timing.
+Scheduled runs deliver their results to that same chat.
+
+For a search that depends on earlier results, `run_code` can combine
+`workspace_list`, `workspace_glob`, `workspace_grep` and `workspace_read` in one
+JavaScript function. Each nested read uses the current Run's permissions and
+tool-call budget. The returned value goes back to the model.
 
 ### Shell completion / Shell 补全
 
@@ -897,7 +924,9 @@ cyberagent skill candidate reject <candidate-id> --candidate-fingerprint <sha256
 cyberagent skill candidate import <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --confirm-untrusted-skill
 ```
 
-The embedded read-only `skill.v1` Registry currently exposes fifteen workflows.
+The embedded read-only `skill.v1` Registry currently exposes sixteen workflows.
+For the `office` skill, install the optional document engine with `cyberagent office install`
+using Node.js 22.19 or newer and npm.
 The maintained catalog and invocation rules are in [Built-in skills](builtin-skills.md);
 exact current versions are defined by the [embedded manifests](../internal/skills/builtins/).
 Each manifest declares compatible `profiles`, `surfaces`, `phases`, and receiving

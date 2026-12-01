@@ -135,13 +135,14 @@ type EnableScheduledJobObservationRequest struct {
 }
 
 type TransitionScheduledJobRequest struct {
-	Version          string
-	RunID            string
-	JobID            string
-	Action           domain.ScheduledJobAction
-	ExpectedRevision int64
-	OperationKey     string
-	RequestedBy      string
+	ExecutionConsentVersion int
+	Version                 string
+	RunID                   string
+	JobID                   string
+	Action                  domain.ScheduledJobAction
+	ExpectedRevision        int64
+	OperationKey            string
+	RequestedBy             string
 }
 
 type ScheduledJobControlResult struct {
@@ -362,6 +363,12 @@ func (s *ScheduledJobService) Transition(ctx context.Context,
 	fingerprint := runmutation.ScheduledJobTransitionRequestFingerprint(
 		normalized.RunID, normalized.JobID, string(normalized.Action),
 		normalized.ExpectedRevision, normalized.RequestedBy)
+	if normalized.ExecutionConsentVersion != 0 {
+		if normalized.Action != domain.ScheduledJobResume || normalized.ExecutionConsentVersion != domain.ScheduledJobExecutionConsentVersion {
+			return ScheduledJobControlResult{}, apperror.New(apperror.CodeInvalidArgument, "only an explicit resume can confirm scheduled execution")
+		}
+		fingerprint = runmutation.Fingerprint("scheduled_job_confirm_execution.v1", fingerprint)
+	}
 	if replay, found, err := s.loadReplay(ctx, keyDigest, fingerprint,
 		normalized.Action, normalized.RunID, normalized.JobID,
 		normalized.ExpectedRevision, normalized.RequestedBy); err != nil || found {
@@ -385,6 +392,25 @@ func (s *ScheduledJobService) Transition(ctx context.Context,
 		Action: normalized.Action, JobID: job.ID, RunID: job.OwnerRunID,
 		ExpectedRevision: normalized.ExpectedRevision,
 		RequestedBy:      normalized.RequestedBy, CreatedAt: now,
+	}
+	if normalized.ExecutionConsentVersion != 0 {
+		if job.Spec.ExecutionMode != domain.ScheduledJobAutomatic || job.Status != domain.ScheduledJobPaused || job.Revision != normalized.ExpectedRevision || !now.Before(job.Spec.DeadlineAt) {
+			return ScheduledJobControlResult{}, apperror.New(apperror.CodeConflict, "the schedule changed or expired before confirmation")
+		}
+		binding, err := s.validateExecutionTarget(ctx, job.Spec)
+		if err != nil {
+			return ScheduledJobControlResult{}, err
+		}
+		writer, ok := s.store.(interface {
+			ConfirmScheduledJobExecution(context.Context, domain.ScheduledJobOperation, domain.ScheduledJobExecutionConsent) (domain.ScheduledJob, bool, error)
+		})
+		if !ok {
+			return ScheduledJobControlResult{}, apperror.New(apperror.CodeUnavailable, "scheduled execution confirmation unavailable")
+		}
+		stored, replayed, err := writer.ConfirmScheduledJobExecution(ctx, operation, domain.ScheduledJobExecutionConsent{
+			JobID: job.ID, RunID: job.OwnerRunID, Version: normalized.ExecutionConsentVersion, ConfirmedBy: normalized.RequestedBy, ConfirmedAt: now,
+			WorkspaceID: binding.WorkspaceID, RootPathSHA256: binding.RootPathSHA256, Branch: binding.Branch})
+		return ScheduledJobControlResult{Job: stored, Replayed: replayed}, apperror.Normalize(err)
 	}
 	stored, replayed, err := s.store.TransitionScheduledJob(ctx, job.ID,
 		normalized.Action, normalized.ExpectedRevision, now, operation)

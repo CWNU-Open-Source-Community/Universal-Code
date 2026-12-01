@@ -9,7 +9,7 @@ import (
 
 // This authority is host-issued and stored with one exact child call. The
 // history source IDs and model arguments never grant a wider visibility scope.
-type WorkerHistoryAuthority struct {
+type WorkerMemoryAuthority struct {
 	Version                string                            `json:"version"`
 	RunID                  string                            `json:"run_id"`
 	AgentID                string                            `json:"agent_id"`
@@ -27,13 +27,24 @@ type WorkerHistoryAuthority struct {
 	RunAuthorizationFence  uint64                            `json:"run_authorization_fence"`
 }
 
-func DecodeWorkerHistoryAuthority(raw json.RawMessage) (WorkerHistoryAuthority, error) {
-	var a WorkerHistoryAuthority
-	if json.Unmarshal(raw, &a) != nil || a.Version != "worker-history.v1" ||
+func WorkerMemoryAuthorityVersion(name ToolName) string {
+	if IsWorkItemTool(name) {
+		return "worker-work-items.v1"
+	}
+	if IsHistoryRecallTool(name) {
+		return "worker-history.v1"
+	}
+	return ""
+}
+
+func DecodeWorkerMemoryAuthority(raw json.RawMessage, name ToolName) (WorkerMemoryAuthority, error) {
+	var a WorkerMemoryAuthority
+	version := WorkerMemoryAuthorityVersion(name)
+	if version == "" || json.Unmarshal(raw, &a) != nil || a.Version != version ||
 		a.RunID == "" || a.AgentID == "" || a.AttemptID == "" || a.ParentAgentID == "" ||
 		a.AgentID == a.ParentAgentID || a.SessionID == "" || a.WorkerProfileJSON == "" ||
 		!validAgentCodeDigest(a.BriefFingerprint, false) || a.PermissionRevision < 1 || a.PermissionSnapshotID == "" {
-		return a, errors.New("worker history authority is invalid")
+		return a, errors.New("worker memory tool authority is invalid")
 	}
 	return a, nil
 }

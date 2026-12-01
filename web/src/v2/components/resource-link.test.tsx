@@ -32,6 +32,16 @@ function messages(content: string, openFile = vi.fn()) {
 }
 afterEach(() => { cleanup(); delete window.go; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it("opens a delivered file in its recorded run with literal percent and hash characters", async () => {
+  const openFile = vi.fn();
+  const path = "reports/预算 50% #1.md";
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={query}><V2Narrative client={{} as APIClient} threadID="thread" workspaceID="workspace" onOpenFile={openFile}
+    entries={[{ kind: "files", id: "delivered", runId: "historical-run", createdAt: "", files: [path] }]} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("link", { name: /预算 50% #1/ }));
+  await waitFor(() => expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path, runID: "historical-run" })));
+});
+
 it("opens both user and Agent web links through the desktop browser while retaining navigation protection", async () => {
   const bridge = native(), remove = installDesktopNavigationGuard();
   try {

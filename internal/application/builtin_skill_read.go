@@ -10,6 +10,7 @@ import (
 	"cyberagent-workbench/internal/apperror"
 	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/llm"
+	"cyberagent-workbench/internal/officetools"
 	"cyberagent-workbench/internal/skills"
 	"cyberagent-workbench/internal/toolgateway"
 )
@@ -231,7 +232,7 @@ func (e *builtinSkillReader) readBuiltinSkill(ctx context.Context, call toolgate
 	}{read.Name, read.Version, read.SourceSHA256, read.DeliveredSHA256, read.Content, "model", false})
 }
 
-func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn domain.SupervisorTurn, request llm.ChatRequest, historyEnd int) (llm.ChatRequest, portableSkillReadGuidance, error) {
+func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn domain.SupervisorTurn, request llm.ChatRequest, historyEnd int, operatorOffice bool) (llm.ChatRequest, portableSkillReadGuidance, error) {
 	var guidance portableSkillReadGuidance
 	reader, ok := s.store.(builtinSkillReadStore)
 	if !ok {
@@ -258,6 +259,14 @@ func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn dom
 	restored, guidance, err := portableSkillReferencesForCalls(ctx, reader, turn.Run.ID, turn.Mode, request.Messages, calls)
 	if err != nil {
 		return request, guidance, err
+	}
+	if supervisorOffersTool(request.Tools, string(toolgateway.WorkspaceReadTool)) && (operatorOffice || officeSkillInContext(items)) {
+		if _, err := officetools.OpenDefault(); err == nil {
+			d, _ := toolgateway.AgentCodeToolDefinition(toolgateway.OfficeDocumentTool)
+			request.Tools = append(slices.Clone(request.Tools), llm.ToolSpec{Name: string(d.Name), Description: d.Description, Parameters: d.InputSchema})
+		} else {
+			restored = append(restored, llm.Message{Role: "system", Content: "The Office runtime is unavailable. The host operator can install it with cyberagent office install."})
+		}
 	}
 	for _, item := range items {
 		restored = append(restored, llm.Message{Role: "system", Content: fmt.Sprintf(

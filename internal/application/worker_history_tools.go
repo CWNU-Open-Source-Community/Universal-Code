@@ -26,10 +26,14 @@ func (e *HistoryRecallToolExecutor) WithExecutionPermissionCapabilities(caps dom
 	return e
 }
 
-func (s *AgentRunner) workerHistoryToolAuthority(ctx context.Context, ref domain.AgentAttemptRef) (json.RawMessage, error) {
-	st, ok := s.store.(workerHistoryToolStore)
+func (s *AgentRunner) workerMemoryToolAuthority(ctx context.Context, ref domain.AgentAttemptRef, name toolgateway.ToolName) (json.RawMessage, error) {
+	st, ok := s.store.(interface {
+		GetAgentNode(context.Context, string) (domain.AgentNode, error)
+		GetSpecialistToolBinding(context.Context, domain.AgentAttemptRef) (domain.SpecialistToolBinding, error)
+		GetRunExecutionPermission(context.Context, string) (domain.RunExecutionPermissionSnapshot, error)
+	})
 	if !ok {
-		return nil, errors.New("worker history storage is unavailable")
+		return nil, errors.New("worker memory tool binding is unavailable")
 	}
 	child, err := st.GetAgentNode(ctx, ref.AgentID)
 	if err != nil {
@@ -43,7 +47,7 @@ func (s *AgentRunner) workerHistoryToolAuthority(ctx context.Context, ref domain
 	if err != nil || child.Worker == nil || child.RunID != ref.RunID || child.ActiveAttemptID != ref.AttemptID ||
 		child.Role != domain.AgentRoleSpecialist || child.Status != domain.AgentRunning || binding.Mode != "worker" ||
 		binding.SessionID != child.SessionID || binding.WorkerProfileJSON != profile {
-		return nil, apperror.New(apperror.CodePolicyDenied, "worker history actor or delegation changed")
+		return nil, apperror.New(apperror.CodePolicyDenied, "worker memory tool actor or delegation changed")
 	}
 	permission, err := st.GetRunExecutionPermission(ctx, ref.RunID)
 	if err != nil {
@@ -51,9 +55,9 @@ func (s *AgentRunner) workerHistoryToolAuthority(ctx context.Context, ref domain
 	}
 	id, generation, epoch, fence, live := bindAgentCodeRuntime(s.executionCapabilities, permission)
 	if !live {
-		return nil, apperror.New(apperror.CodePolicyDenied, "worker history permission is no longer current")
+		return nil, apperror.New(apperror.CodePolicyDenied, "worker memory tool permission is no longer current")
 	}
-	return json.Marshal(toolgateway.WorkerHistoryAuthority{Version: "worker-history.v1", RunID: ref.RunID,
+	return json.Marshal(toolgateway.WorkerMemoryAuthority{Version: toolgateway.WorkerMemoryAuthorityVersion(name), RunID: ref.RunID,
 		AgentID: ref.AgentID, AttemptID: ref.AttemptID, ParentAgentID: child.ParentID,
 		SessionID: child.SessionID, WorkspaceID: binding.WorkspaceID, WorkerProfileJSON: profile,
 		BriefFingerprint: binding.BriefFingerprint, PermissionMode: permission.Mode,
@@ -72,7 +76,7 @@ func (e *HistoryRecallToolExecutor) validateWorkerHistoryScope(ctx context.Conte
 	if err != nil {
 		return nil, ref, err
 	}
-	a, err := toolgateway.DecodeWorkerHistoryAuthority(json.RawMessage(c.AuthorityJSON))
+	a, err := toolgateway.DecodeWorkerMemoryAuthority(json.RawMessage(c.AuthorityJSON), call.Name)
 	if err != nil {
 		return nil, ref, err
 	}

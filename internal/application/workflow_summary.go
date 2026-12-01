@@ -89,7 +89,7 @@ func (s *WorkflowService) completeWorkflowSummary(ctx context.Context, execution
 	if generation > 0 {
 		wakeDigest = runmutation.Fingerprint("workflow-summary-wake-retry.v1", execution.ID, strconv.FormatInt(generation, 10))
 	}
-	s.workers.completeSpecialistSummary(ctx, st, digest, domain.AgentCompletion{}, &result, content, wakeDigest)
+	s.workers.completeSpecialistSummary(ctx, st, digest, domain.AgentCompletion{}, &result, false, content, wakeDigest)
 	// A committed inbox row is only accepted input. Prove that a completed
 	// model turn saved its response to this exact notification before settling.
 	delivered, receiptErr := s.store.WorkflowSummaryDelivered(ctx, execution.ID)

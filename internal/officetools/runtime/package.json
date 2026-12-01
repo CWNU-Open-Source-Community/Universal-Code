@@ -1,0 +1,11 @@
+{
+  "name": "universal-code-office-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "@deepseek-ai/libreoffice-kit": "0.2.4",
+    "@deepseek-ai/libreoffice-kit-wasm": "0.2.4"
+  }
+}
