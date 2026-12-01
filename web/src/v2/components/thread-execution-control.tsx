@@ -89,7 +89,7 @@ export function V2PausedThreadControl({ client, threadID, runID }: {
     resume.mutate({ threadID, runID, operationKey: current?.state.status === "error" && original
       ? original.operationKey : `v2-resume-${globalThis.crypto.randomUUID()}` });
   };
-  return <div className="v2-paused-thread" role="status"><span>{t("发送消息即可继续，也可以仅解除暂停。", "Send a message to continue, or simply unpause the run.")}</span>
+  return <div className="v2-paused-thread" role="status"><span className="v2-paused-send-hint">{t("发送消息即可继续，也可以仅解除暂停。", "Send a message to continue, or simply unpause the run.")}</span>
     {client.hasRunLifecycle && <button disabled={pending} onClick={submit}
       title={t("恢复运行状态；发送新消息后继续处理要求，失败的操作需另行发起", "Unpause the run; send a message to continue. Failed actions must be requested again")} type="button">
       {pending ? t("正在解除…", "Unpausing…") : t("解除暂停", "Unpause")}</button>}

@@ -93,9 +93,65 @@ async function askOfficeFormat(page: Page) {
   return select;
 }
 
+async function checkQuestionLayout(page: Page, select: Locator, info: TestInfo) {
+  const dock = page.locator(".v2-composer-dock");
+  const card = dock.locator("form").filter({ has: select });
+  const composer = dock.locator(".v2-shared-composer .v2-composer-surface");
+  const textElements = {
+    message: page.locator(".v2-user-markdown").getByText("请先确认交付格式，再转换部门预算并展示首页。", { exact: true }),
+    question: card.locator("label").first(), choice: select, answer: card.getByRole("textbox", { name: "你的回答" }),
+    submit: card.getByRole("button", { name: "提交答复" }),
+  };
+  const samples = [];
+  for (const size of ["desktop", "mobile"] as const) {
+    if (size === "mobile") {
+      await narrowConversation(page);
+      await expect.poll(() => dock.evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(390);
+    }
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", theme);
+      await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(composer).toBeInViewport({ ratio: 1 });
+      const questionBox = (await card.boundingBox())!, composerBox = (await composer.boundingBox())!;
+      expect(questionBox.x).toBeCloseTo(composerBox.x, 0);
+      expect(questionBox.width).toBeCloseTo(composerBox.width, 0);
+      const gap = composerBox.y - (questionBox.y + questionBox.height);
+      expect(gap).toBeGreaterThanOrEqual(-1);
+      expect(gap).toBeLessThanOrEqual(16);
+      const typography = Object.fromEntries(await Promise.all(Object.entries(textElements).map(async ([name, field]) =>
+        [name, await field.evaluate((el) => {
+          const { fontSize, lineHeight } = getComputedStyle(el);
+          return { fontSize, lineHeight };
+        })] as const)));
+      for (const [name, style] of Object.entries(typography)) {
+        expect.soft(style, `${name} typography at ${size}/${theme}`).toEqual(typography.message);
+      }
+      samples.push({ size, theme, viewport: page.viewportSize(), card: questionBox, composer: composerBox, gap, typography });
+      await page.screenshot({ path: info.outputPath(`inquiry-${size}-${theme}.png`), animations: "disabled" });
+    }
+  }
+  await writeFile(info.outputPath("inquiry-layout.json"), JSON.stringify(samples, null, 2));
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  const history = page.locator(".v2-conversation-scroll");
+  await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(32);
+  await history.evaluate((el) => { el.scrollTop = 0; });
+  const before = (await card.boundingBox())!;
+  await history.hover({ position: { x: 24, y: 20 } });
+  await page.mouse.wheel(0, 240);
+  await expect.poll(() => history.evaluate((el) => el.scrollTop)).toBeGreaterThan(16);
+  expect((await card.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
 test("structured questions keep an unfinished custom answer across reload in the original conversation", async ({ page }, info) => {
   const select = await askOfficeFormat(page);
   const conversation = page.url();
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "light");
+  await select.selectOption({ label: "PDF" });
+  await page.screenshot({ path: info.outputPath("inquiry-options.png"), animations: "disabled" });
   await select.selectOption({ label: "自行填写" });
   const answer = page.getByRole("textbox", { name: "你的回答", exact: true });
   await answer.fill("保留原文件，");
@@ -103,6 +159,12 @@ test("structured questions keep an unfinished custom answer across reload in the
   await reconnect(page);
   await expect(page).toHaveURL(conversation);
   await expect(answer).toHaveValue("保留原文件，");
+  const narrative = page.locator(".v2-narrative");
+  await expect(narrative.getByText("请选择交付格式。", { exact: true })).toBeVisible();
+  await expect(narrative).not.toContainText("ask_user");
+  await expect(page.getByText("发送消息即可继续，也可以仅解除暂停。", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "解除暂停", exact: true }).click({ trial: true });
+  await checkQuestionLayout(page, select, info);
   await answer.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("ask-user-resumed-draft.png"), animations: "disabled" });
   await answer.press("End");
@@ -110,6 +172,7 @@ test("structured questions keep an unfinished custom answer across reload in the
   await answer.press("Enter");
   const reply = page.getByText("已保留原工作簿。", { exact: true });
   await expect(reply).toBeVisible();
+  await expect(select).toHaveCount(0);
   await page.reload();
   await reconnect(page);
   await expect(page).toHaveURL(conversation);

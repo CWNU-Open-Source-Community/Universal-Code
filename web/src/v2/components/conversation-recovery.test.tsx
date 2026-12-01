@@ -223,7 +223,7 @@ it("accepts a prepared input awaiting tool approval without duplicating its draf
   expect(screen.queryByRole("button", { name: "重试核对" })).not.toBeInTheDocument();
 });
 
-it("docks a pending request in the editor's place and keeps the same unsent draft", async () => {
+it("keeps approvals and questions above the focused editor without interrupting its draft", async () => {
   const runID = "run-thread-a";
   const queueKey = v2QueryKeys.approvals(runID);
   const empty = { run_id: runID, items: [], truncated: false };
@@ -234,11 +234,16 @@ it("docks a pending request in the editor's place and keeps the same unsent draf
   const decideApproval = vi.fn();
   const interruptThread = vi.fn();
   const { queryClient } = renderRecovery(submit, {
-    hasApprovalControl: true, decideApproval,
+    hasApprovalControl: true, decideApproval, hasSessionMessages: true,
     hasThreadExecutionRead: true, hasRunExecution: true, interruptThread,
     threadExecution: vi.fn().mockResolvedValue({ version: "thread_execution.v1", thread_id: "thread-a",
       execution_id: "execution-a", state: "running", queued_messages: 0, capability_grant: false }),
-    get: vi.fn().mockResolvedValue({ ...recoveredThread("thread-a"), active_run: { id: runID, status: "waiting_approval" } }),
+    get: vi.fn(async (path: string) => {
+      if (path.endsWith("/questions")) return [{ request_id: "ask-area", thread_id: "thread-a", run_id: runID, turn: 1,
+        questions: [{ id: "area", question: "Which area?" }] }];
+      if (path.endsWith("/mcp-inputs")) return { version: "mcp-input.v1", items: [] };
+      return { ...recoveredThread("thread-a"), active_run: { id: runID, status: "waiting_approval" } };
+    }) as APIClient["get"],
     approvalQueue: vi.fn().mockResolvedValue(empty),
     approvalPreview: vi.fn().mockImplementation(async (_run: string, approvalID: string) => ({ run_id: runID, approval_id: approvalID, proposal_id: item.proposal_id,
       tool_name: item.tool_name, workspace_id: "", effect: "fetch_public_https", source_current: true,
@@ -250,28 +255,32 @@ it("docks a pending request in the editor's place and keeps the same unsent draf
   await user.type(input, "A draft in progress");
   await act(async () => { queryClient.setQueryData(queueKey, { ...empty, items: [item] }); });
   const approvals = await screen.findByRole("region", { name: "待处理审批" });
-  expect(approvals.closest(".v2-composer-dock")).toBe(input.closest(".v2-composer-dock"));
+  const dock = approvals.closest(".v2-approval-dock");
+  const question = await screen.findByRole("textbox", { name: "Which area?" });
+  expect(dock).toContainElement(question);
+  expect(dock?.nextElementSibling).toBe(input.closest(".v2-shared-composer"));
   expect(approvals.closest(".v2-conversation-scroll")).toBeNull();
-  expect(input).not.toBeVisible();
-  await act(async () => { fireEvent.keyDown(input, { key: "Escape" }); });
-  expect(interruptThread).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "对话操作" }));
-  await user.click(screen.getByRole("menuitem", { name: "编辑聊天草稿" }));
-  await waitFor(() => expect(input).toHaveFocus());
+  expect(input).toBeVisible();
+  expect(input).toHaveFocus();
   expect(input).toHaveValue("A draft in progress");
-  expect(approvals).toBeVisible();
+  await user.click(question);
+  await user.keyboard("{Escape}");
+  expect(interruptThread).not.toHaveBeenCalled();
   await user.type(input, " with edits");
+  const first = within(approvals).getByRole("article");
   await act(async () => { queryClient.setQueryData(queueKey, { ...empty, items: [{ ...item, id: "next-request" }] }); });
-  await waitFor(() => expect(input).not.toBeVisible());
+  await waitFor(() => expect(first).not.toBeInTheDocument());
+  expect(within(approvals).getByRole("article")).toBeVisible();
+  expect(input).toHaveFocus();
   await act(async () => { queryClient.setQueryData(queueKey, empty); });
-  await waitFor(() => expect(input).toBeVisible());
+  await waitFor(() => expect(approvals).not.toBeInTheDocument());
   expect(screen.getByRole("textbox", { name: "继续对话" })).toBe(input);
   expect(input).toHaveValue("A draft in progress with edits");
   expect(decideApproval).not.toHaveBeenCalled();
   expect(submit).not.toHaveBeenCalled();
 });
 
-it("reveals the editor when a failed message is added back to a covered draft", async () => {
+it("focuses the editor when a failed message is added back to a draft during approval", async () => {
   const user = userEvent.setup();
   const runID = "run-thread-a";
   const approval = { id: "approval-during-recovery", run_id: runID, tool_name: "web_fetch", status: "pending",
@@ -286,14 +295,15 @@ it("reveals the editor when a failed message is added back to a covered draft", 
   await act(async () => { queryClient.setQueryData(v2QueryKeys.thread("thread-a"), {
     ...recoveredThread("thread-a"), active_run: { id: runID, status: "waiting_approval" },
   }); });
-  await waitFor(() => expect(input).not.toBeVisible());
+  await screen.findByRole("region", { name: "待处理审批" });
+  expect(input).toBeVisible();
   await user.click(screen.getByRole("button", { name: "添加到草稿" }));
   await waitFor(() => expect(input).toHaveFocus());
   expect(input).toHaveValue("Unsent opening\n\nOriginal request");
   expect(screen.getByRole("region", { name: "待处理审批" })).toBeVisible();
 });
 
-it("restores the same draft after the last confirmed decision even if refreshing the queue fails", async () => {
+it("refocuses the same draft after the last confirmed decision even if refreshing the queue fails", async () => {
   const runID = "run-thread-a";
   const empty = { run_id: runID, items: [], truncated: false };
   const approvalQueue = vi.fn().mockResolvedValue(empty);
@@ -322,9 +332,9 @@ it("restores the same draft after the last confirmed decision even if refreshing
   expect(await screen.findByText(/Queue offline/)).toBeVisible();
   expect(first).not.toBeInTheDocument();
   expect(second).toBeVisible();
-  expect(input).not.toBeVisible();
+  expect(input).toBeVisible();
   await user.click(within(second).getByRole("button", { name: "拒绝" }));
-  await waitFor(() => expect(input).toBeVisible());
+  await waitFor(() => expect(input).toHaveFocus());
   expect(second).not.toBeInTheDocument();
   expect(input).toHaveValue("Kept offline");
   expect(decideApproval.mock.calls.map((call) => call[1])).toEqual(["one", "two"]);

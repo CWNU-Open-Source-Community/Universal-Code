@@ -105,6 +105,27 @@ it("keeps imported replies branchable without requesting edits from their new ru
 });
 
 describe("projectThreadNarrative", () => {
+  it("shows the assistant's question and failed requests without repeating a successful ask_user receipt", () => {
+    const call = { kind: "tool_call", source: "harness", activity_type: "execute", tool_name: "ask_user" } as const;
+    const transcript = [
+      item({ ...call, id: "pending", stage: "arguments_ready", status: "pending" }),
+      item({ ...call, id: "running", sequence: 2, stage: "running", status: "running" }),
+      item({ ...call, sequence: 3, status: "completed" }),
+      item({ id: "question", canonical_id: "question", sequence: 4, detail: "请选择交付格式。" }),
+      item({ ...call, id: "failed", canonical_id: "failed", sequence: 5, stage: "blocked", status: "failed" }),
+    ];
+    const live = { runId: "run-1", status: "live" as const, snapshot: snapshot({ text: "", items: [{
+      id: "next-question", response_id: "resp", type: "tool_call", status: "in_progress", tool_name: "ask_user",
+      provisional: true, durable: false,
+    }] }) };
+    const expected = [
+      expect.objectContaining({ kind: "assistant", text: "请选择交付格式。" }),
+      expect.objectContaining({ kind: "activity", title: "发起提问", status: "failed" }),
+    ];
+    expect(projectThreadNarrative(transcript, live)).toEqual(expected);
+    expect(projectLiveThreadNarrative(prepareThreadNarrative(transcript), live)).toEqual(expected);
+  });
+
   it("preserves distinct tool names when no specialized title or command summary exists", () => {
     const projected = projectThreadNarrative(["thread_list", "thread_send_message"].map((name, index) => item({
       id: name, canonical_id: name, sequence: index + 1, tool_name: name,

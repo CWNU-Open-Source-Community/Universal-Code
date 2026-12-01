@@ -10,6 +10,8 @@ import type { ThreadPeerMessage } from "../../api/thread-peer-messages";
 export type NarrativeToolKind = "search" | "read" | "edit" | "execute" | "verify" | "plan";
 export type NarrativeFileChange = "proposed" | "approved" | "applied" | "denied" | "failed" | "unknown";
 
+const questionProgressStatuses = new Set(["pending", "in_progress", "ready_for_validation", "running", "completed"]);
+
 function localizedFileChangeLabels(t: LocaleText): Record<NarrativeFileChange, string> { return {
   proposed: t("已提出修改，等待审阅", "Changes proposed; awaiting review"),
   approved: t("修改已批准，尚未应用", "Changes approved; not yet applied"),
@@ -289,6 +291,9 @@ export function projectThreadNarrative(
         continue;
       }
     }
+    // The pending question has its own controls above the composer.
+    if (item.kind === "tool_call" && item.tool_name === "ask_user" && item.stage !== "blocked" &&
+      questionProgressStatuses.has(item.status ?? "")) continue;
     if (item.tool_name === "present" && item.kind === "tool_call") {
       if (item.presented_files?.length) {
         result.push({ id: item.id, kind: "files", files: item.presented_files, runId: item.run_id,
@@ -666,6 +671,7 @@ function classifyLiveTool(name: string): Exclude<NarrativeToolKind, "plan"> {
 
 function safeToolActivityTitle(toolName: string, fallback: string, t: LocaleText): string {
   switch (toolName.toLowerCase()) {
+  case "ask_user": return t("发起提问", "Ask a question");
   case "history_search": return t("搜索对话历史", "Search conversation history");
   case "history_read": return t("读取历史原文", "Read original history");
   case "plan_delivery_propose": return t("生成交付计划", "Generate delivery plan");
