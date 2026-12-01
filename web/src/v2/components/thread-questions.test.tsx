@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
 import { LocaleProvider } from "../../lib/locale";
-import { V2RecoveryProvider } from "../recovery-storage";
+import { V2PersistenceConflicts, V2RecoveryProvider, useV2PersistenceWarning } from "../recovery-storage";
 import { ThreadQuestionCards } from "./thread-questions";
 
 it("submits selected and free answers together under the original chat and request", async () => {
@@ -80,4 +80,43 @@ it("restores unsubmitted answers for each pending request after reconnecting to 
   expect(Object.values(localStorage).join("")).toContain("packages/web");
   open();
   await waitFor(() => expect(Object.values(localStorage).join("")).not.toContain("packages/web"));
+});
+
+it.each(["here", "another window"])("clears an unsaved conflict after the request is answered in %s", async (where) => {
+  const group = { thread_id: "thread-conflict", run_id: "run-1", request_id: "question-1", turn: 1,
+    questions: [{ id: "name", question: "文件名？", options: [] }] };
+  let pending = [group];
+  const client = { baseURL: "/api/v1", get: async () => pending,
+    submitThreadTurn: vi.fn(async () => { pending = []; }).mockRejectedValueOnce(new Error("连接中断")),
+    hasThreadControl: true, hasSessionMessages: true, hasRunExecution: true } as unknown as APIClient;
+  function RecoveryMessages() {
+    return <><span>{useV2PersistenceWarning()}</span><V2PersistenceConflicts /></>;
+  }
+  const open = () => render(<LocaleProvider><QueryClientProvider client={new QueryClient()}>
+    <V2RecoveryProvider client={client} scopeID={`answer-conflict-${where}`}>
+      <ThreadQuestionCards client={client} threadID={group.thread_id} /><RecoveryMessages />
+    </V2RecoveryProvider>
+  </QueryClientProvider></LocaleProvider>);
+  const view = open();
+  const field = await screen.findByLabelText("文件名？");
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  try { fireEvent.change(field, { target: { value: "年度报告" } }); } finally { write.mockRestore(); }
+  const keep = () => screen.queryByRole("button", { name: "保留本窗口版本" });
+  expect(keep()).toBeVisible();
+  expect(await screen.findByText(/无法保存本机恢复数据/)).toBeVisible();
+
+  if (where === "here") {
+    const submit = screen.getByRole("button", { name: "提交答复" });
+    await userEvent.click(submit);
+    expect(await screen.findByText("连接中断")).toBeVisible();
+    expect(keep()).toBeVisible();
+    await userEvent.click(submit);
+  } else {
+    view.unmount();
+    pending = [];
+    open();
+  }
+  await waitFor(() => expect(keep()).not.toBeInTheDocument());
+  expect(screen.queryByLabelText("文件名？")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText(/无法保存本机恢复数据/)).not.toBeInTheDocument());
 });

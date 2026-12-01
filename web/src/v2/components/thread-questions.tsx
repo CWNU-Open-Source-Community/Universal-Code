@@ -20,7 +20,7 @@ function answerInput(draft: unknown, id: string): AnswerInput {
 }
 
 function clearQuestionDraft(store: V2RecoveryStore | null, key: string) {
-  try { store?.remove(key); } catch { /* The workbench reports local storage failures. */ }
+  try { store?.discardDraft(key); } catch { /* The workbench reports local storage failures. */ }
 }
 
 export function ThreadQuestionCards({ client, threadID, working = false, runStatus = "" }: { client: APIClient; threadID: string; working?: boolean; runStatus?: string }) {
@@ -37,7 +37,7 @@ export function ThreadQuestionCards({ client, threadID, working = false, runStat
     const previous = queries.getQueryData<QuestionRequest[]>(key);
     const known = !store || !canAnswer ? [] : previous
       ? previous.map((group) => draftPrefix + group.request_id)
-      : store.entries(draftPrefix).map(([recordKey]) => recordKey);
+      : store.draftKeys(draftPrefix);
     const groups = await client.get<QuestionRequest[]>(`/threads/${encodeURIComponent(threadID)}/questions`, {}, signal);
     if (!Array.isArray(groups) || groups.some((group) => group.thread_id !== threadID || !group.request_id ||
       !Array.isArray(group.questions) || !group.questions.length || group.questions.length > 8 ||
