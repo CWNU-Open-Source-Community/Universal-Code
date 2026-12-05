@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
@@ -17,10 +17,15 @@ it("submits selected and free answers together under the original chat and reque
   const client = { get: vi.fn(async () => pending ? [group] : []), submitThreadTurn,
     hasThreadControl: true, hasSessionMessages: true, hasRunExecution: true } as unknown as APIClient;
   render(<LocaleProvider><QueryClientProvider client={new QueryClient()}><ThreadQuestionCards threadID="thread-a" client={client} /></QueryClientProvider></LocaleProvider>);
-  await userEvent.selectOptions(await screen.findByLabelText("导出格式？"), "PNG");
-  await userEvent.selectOptions(screen.getByLabelText("文件名？"), "自行填写");
-  await userEvent.type(screen.getByLabelText("你的回答"), "年度报告");
-  await userEvent.click(screen.getByRole("button", { name: "提交答复" }));
+  const user = userEvent.setup();
+  const form = within(await screen.findByRole("form", { name: "导出格式？" }));
+  await user.selectOptions(form.getByRole("combobox", { name: "导出格式？" }), "PNG");
+  await user.selectOptions(form.getByRole("combobox", { name: "文件名？" }), "自行填写");
+  const answer = form.getByRole("textbox", { name: "你的回答", description: "文件名？" });
+  await user.tab();
+  expect(answer).toHaveFocus();
+  await user.keyboard("年度报告");
+  await user.click(form.getByRole("button", { name: "提交答复" }));
   expect(submitThreadTurn).toHaveBeenCalledWith("thread-a", { version: "thread_message_submission.v1", content: "",
     question_reply: { request_id: "call-a", answers: { format: "PNG", title: "年度报告" } } }, "question-call-a");
   await waitFor(() => expect(screen.queryByText("导出格式？")).not.toBeInTheDocument());
@@ -34,9 +39,9 @@ it("restores unsubmitted answers for each pending request after reconnecting to 
   const later = { ...group, request_id: "call-tests", turn: 3, questions: [{ id: "scope", question: "测试哪个包？", options: [] }] };
   let pending = [group];
   const submitThreadTurn = vi.fn(async () => { pending = [later]; }).mockRejectedValueOnce(new Error("连接中断"));
-  const open = () => {
+  const open = (canAnswer = true) => {
     const client = { baseURL: "/api/v1", get: async () => pending, submitThreadTurn,
-      hasThreadControl: true, hasSessionMessages: true, hasRunExecution: true } as unknown as APIClient;
+      hasThreadControl: canAnswer, hasSessionMessages: true, hasRunExecution: true } as unknown as APIClient;
     const queries = new QueryClient();
     const view = render(<LocaleProvider><QueryClientProvider client={queries}>
       <V2RecoveryProvider client={client} scopeID="question-recovery">
@@ -47,18 +52,28 @@ it("restores unsubmitted answers for each pending request after reconnecting to 
   };
   const user = userEvent.setup();
   const first = open();
-  await user.selectOptions(await screen.findByLabelText("要构建哪个包？"), "cli");
-  await user.selectOptions(screen.getByLabelText("用什么命令验证？"), "自行填写");
+  await user.selectOptions(await screen.findByRole("combobox", { name: "要构建哪个包？" }), "cli");
+  await user.selectOptions(screen.getByRole("combobox", { name: "用什么命令验证？" }), "自行填写");
   await user.type(screen.getByLabelText("你的回答"), "pnpm test");
   pending = [group, later];
   await act(() => first.queries.invalidateQueries());
-  await user.type(await screen.findByLabelText("测试哪个包？"), "packages/web");
+  await user.type(await screen.findByRole("textbox", { name: "测试哪个包？" }), "packages/web");
   first.unmount();
 
+  const readOnly = open(false);
+  const readOnlyScope = await screen.findByRole("combobox", { name: "要构建哪个包？" });
+  expect(readOnlyScope).toBeDisabled();
+  expect(readOnlyScope).toHaveValue("");
+  const readOnlyTarget = screen.getByRole("textbox", { name: "测试哪个包？" });
+  expect(readOnlyTarget).toBeDisabled();
+  expect(readOnlyTarget).toHaveValue("");
+  expect(screen.queryByRole("button", { name: "提交答复" })).not.toBeInTheDocument();
+  readOnly.unmount();
+
   const reopened = open();
-  expect(await screen.findByLabelText("要构建哪个包？")).toHaveDisplayValue("cli");
-  expect(screen.getByLabelText("用什么命令验证？")).toHaveDisplayValue("自行填写");
-  expect(screen.getByLabelText("测试哪个包？")).toHaveValue("packages/web");
+  expect(await screen.findByRole("combobox", { name: "要构建哪个包？" })).toHaveDisplayValue("cli");
+  expect(screen.getByRole("combobox", { name: "用什么命令验证？" })).toHaveDisplayValue("自行填写");
+  expect(screen.getByRole("textbox", { name: "测试哪个包？" })).toHaveValue("packages/web");
   const command = screen.getByLabelText("你的回答");
   expect(command).toHaveValue("pnpm test");
   expect(submitThreadTurn).not.toHaveBeenCalled();
@@ -71,8 +86,8 @@ it("restores unsubmitted answers for each pending request after reconnecting to 
     version: "thread_message_submission.v1", content: "",
     question_reply: { request_id: group.request_id, answers: { scope: "cli", command: "pnpm test cli" } },
   }, "question-call-build");
-  await waitFor(() => expect(screen.queryByLabelText("要构建哪个包？")).not.toBeInTheDocument());
-  expect(screen.getByLabelText("测试哪个包？")).toHaveValue("packages/web");
+  await waitFor(() => expect(screen.queryByRole("combobox", { name: "要构建哪个包？" })).not.toBeInTheDocument());
+  expect(screen.getByRole("textbox", { name: "测试哪个包？" })).toHaveValue("packages/web");
   expect(Object.values(localStorage).join("")).not.toContain("pnpm test");
   reopened.unmount();
 
@@ -98,7 +113,7 @@ it.each(["here", "another window"])("clears an unsaved conflict after the reques
     </V2RecoveryProvider>
   </QueryClientProvider></LocaleProvider>);
   const view = open();
-  const field = await screen.findByLabelText("文件名？");
+  const field = await screen.findByRole("textbox", { name: "文件名？" });
   const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
   try { fireEvent.change(field, { target: { value: "年度报告" } }); } finally { write.mockRestore(); }
   const keep = () => screen.queryByRole("button", { name: "保留本窗口版本" });
@@ -117,6 +132,6 @@ it.each(["here", "another window"])("clears an unsaved conflict after the reques
     open();
   }
   await waitFor(() => expect(keep()).not.toBeInTheDocument());
-  expect(screen.queryByLabelText("文件名？")).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "文件名？" })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.queryByText(/无法保存本机恢复数据/)).not.toBeInTheDocument());
 });

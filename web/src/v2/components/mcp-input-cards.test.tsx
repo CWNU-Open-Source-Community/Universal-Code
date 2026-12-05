@@ -7,28 +7,34 @@ import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
 import type { MCPInput } from "../../api/mcp-inputs";
 import { MCPInputCards } from "./mcp-input-cards";
-function renderInputs(overrides: Partial<MCPInput> = {}) {
- const input: MCPInput = { id:"input-1",run_id:"run-1",server_id:"server-1",server_name:"Reviewed server",method:"tools/call",message:"Choose a project",mode:"form",expires_at:new Date(Date.now()+60000).toISOString(),fields:[{name:"project",title:"Project",type:"string",required:true,enum:["blue","green"],enum_titles:["Blue","Green"],default:"blue"}],...overrides };
+function renderInputs(overrides: Partial<MCPInput> = {}, hasExtensionControl = true) {
+ const input: MCPInput = { id:"input-1",run_id:"run-1",server_id:"server-1",server_name:"Reviewed server",method:"tools/call",message:"Choose a project",mode:"form",expires_at:new Date(Date.now()+60000).toISOString(),
+   fields:[{name:"project",title:"Project",description:"Project that will own the report",type:"string",required:true,enum:["blue","green"],enum_titles:["Blue","Green"],default:"blue"}],...overrides };
  const get=vi.fn().mockResolvedValue({version:"mcp-input.v1",items:[input]});
  const respondMCPInput=vi.fn().mockImplementation(async()=>{get.mockResolvedValue({version:"mcp-input.v1",items:[]});return {accepted:true}});
- const client={get,respondMCPInput,hasControl:true,hasExtensionControl:true} as unknown as APIClient;
+ const client={get,respondMCPInput,hasControl:true,hasExtensionControl} as unknown as APIClient;
  const queryClient=new QueryClient({defaultOptions:{queries:{retry:false}}});
- render(<QueryClientProvider client={queryClient}><MCPInputCards client={client} runID="run-1" /></QueryClientProvider>);
- return {get,respondMCPInput,queryClient};
+ const {container}=render(<QueryClientProvider client={queryClient}><MCPInputCards client={client} runID="run-1" /></QueryClientProvider>);
+ return {container,get,respondMCPInput,queryClient};
 }
 it("shows default selection and sends a single explicit answer",async()=>{
- const {respondMCPInput,queryClient}=renderInputs();
- const select=await screen.findByRole("combobox");expect(select).toHaveValue("blue");
+ const {container,get,respondMCPInput,queryClient}=renderInputs();
+ const form = await screen.findByRole("form", { name: "Choose a project" });
+ expect(form).toHaveTextContent("Reviewed server · server-1 · tools/call");
+ const select = screen.getByRole("combobox", { name: "Project（必填）", description: "Project that will own the report" });
+ expect(select).toBeRequired();
+ expect(select).toHaveValue("blue");
+ get.mockReturnValueOnce(new Promise(() => {})); // The follow-up read can still be in flight after accepting.
  await userEvent.selectOptions(select,"green");await userEvent.click(screen.getByRole("button",{name:"提交答复"}));
  await waitFor(()=>expect(respondMCPInput).toHaveBeenCalledOnce());
  expect(respondMCPInput).toHaveBeenCalledWith("run-1","input-1",{version:"mcp-input.v1",action:"accept",content:{project:"green"}});
  expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
- await waitFor(()=>expect(screen.queryByRole("combobox")).not.toBeInTheDocument());
+ await waitFor(()=>expect(container).toBeEmptyDOMElement());
 });
 it("shows external host and manual link without visiting or answering automatically",async()=>{
  const {respondMCPInput,get}=renderInputs({mode:"url",fields:null,url:"https://auth.example/authorize?state=private",host:"auth.example"});
- const link=await screen.findByRole("link",{name:"打开外部授权页面"});
- expect(link).toHaveAttribute("href","https://auth.example/authorize?state=private");expect(link).toHaveAttribute("rel","noopener noreferrer");expect(screen.getByText("auth.example")).toBeInTheDocument();
+ const link=await screen.findByRole("link",{name:"前往 auth.example 授权"});
+ expect(link).toHaveAttribute("href","https://auth.example/authorize?state=private");expect(link).toHaveAttribute("rel","noopener noreferrer");expect(link).toHaveTextContent("auth.example");
  expect(respondMCPInput).not.toHaveBeenCalled();expect(get).toHaveBeenCalledWith("/runs/run-1/mcp-inputs",{},expect.any(AbortSignal));
  await userEvent.click(screen.getByRole("button",{name:"已完成"}));
  expect(respondMCPInput).toHaveBeenCalledWith("run-1","input-1",{version:"mcp-input.v1",action:"accept"});
@@ -58,11 +64,10 @@ it("does not reuse another API client request or answer", async () => {
  expect(screen.queryByRole("button",{name:"提交答复"})).not.toBeInTheDocument();
  expect(newClient.respondMCPInput).not.toHaveBeenCalled();
 });
-it("requires extension control even when run control is available", async () => {
- const input={id:"input",run_id:"run-1",server_id:"server-1",server_name:"Server",method:"tools/call",message:"Question",mode:"url",url:"https://auth.example/",host:"auth.example",expires_at:new Date(Date.now()+60000).toISOString(),fields:null} satisfies MCPInput;
- const client={get:vi.fn().mockResolvedValue({version:"mcp-input.v1",items:[input]}),respondMCPInput:vi.fn(),hasControl:true,hasExtensionControl:false} as unknown as APIClient;
- render(<QueryClientProvider client={new QueryClient()}><MCPInputCards client={client} runID="run-1" /></QueryClientProvider>);
- expect(await screen.findByRole("button",{name:"已完成"})).toBeDisabled();
+it.each(["form", "url"] as const)("requires extension control for %s requests even when run control is available", async (mode) => {
+ renderInputs(mode === "url" ? { mode, url: "https://auth.example/", host: "auth.example", fields: null } : {}, false);
+ expect(await screen.findByRole("button", { name: mode === "url" ? "已完成" : "提交答复" })).toBeDisabled();
+ if (mode === "form") expect(screen.getByRole("combobox")).toBeDisabled();
  expect(screen.getByRole("button",{name:"拒绝提供"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"取消交互"})).toBeDisabled();
 });

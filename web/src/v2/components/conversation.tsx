@@ -1,5 +1,5 @@
 import { fullPermissionNotReadyMessage, localUIMessage } from "../../lib/local-ui-message";
-import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Fragment, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, BookOpen, ChevronDown, Ellipsis, Download, FileDiff, FolderTree, LoaderCircle, MessageSquare, MessagesSquare, Microscope, RefreshCw, Globe, PanelTop, SquareTerminal, X } from "lucide-react";
@@ -324,7 +324,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const composerContainerRef = useRef<HTMLDivElement>(null);
   const mainColumnRef = useRef<HTMLDivElement>(null);
   const [composerFocusRequest, setComposerFocusRequest] = useState<{ threadID: string } | null>(null);
-  const [editingDuringApproval, setEditingDuringApproval] = useState<string>();
   const [confirmedSubmission, setConfirmedSubmission] = useState<V2TurnInput | null>(null);
   const reviewTrigger = useRef<HTMLButtonElement>(null);
   const fileTrigger = useRef<HTMLButtonElement>(null);
@@ -548,33 +547,27 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   composeTarget.current = { draft, onDraftChange };
   const activeRun = detailQuery.data?.active_run;
   const streamRunID = activeRun?.id ?? "";
-  // The approval cards own polling. Follow the same queue so a stale run status
-  // or a failed queue lookup never displaces the editor by itself.
+  // The approval cards own polling. Queue and activity indicators share their snapshot.
   const { data: pendingApproval } = useQuery({
     queryKey: v2QueryKeys.approvals(streamRunID),
     queryFn: ({ signal }) => client.approvalQueue(streamRunID, signal),
     enabled: false,
-    select: (queue) => queue.items.find((item) => item.status === "pending")?.id,
+    select: (queue) => queue.items.some((item) => item.status === "pending"),
   });
-  const approvalReplacesComposer = Boolean(activeRun && pendingApproval && pendingApproval !== editingDuringApproval &&
-    (client.hasApprovalControl || !client.hasThreadControl));
-  const coveredComposerThread = useRef<string | null>(null);
+  const previousApprovalThread = useRef<string | null>(null);
   useEffect(() => {
-    const wasCovered = coveredComposerThread.current === threadID;
-    coveredComposerThread.current = approvalReplacesComposer ? threadID : null;
-    if (wasCovered && !approvalReplacesComposer && document.activeElement === document.body) {
+    const settledHere = previousApprovalThread.current === threadID && !pendingApproval;
+    previousApprovalThread.current = pendingApproval ? threadID : null;
+    if (settledHere && client.hasThreadControl && document.activeElement === document.body) {
       setComposerFocusRequest({ threadID });
     }
-  }, [approvalReplacesComposer, threadID]);
-  const revealComposer = useCallback(() => {
-    setEditingDuringApproval(pendingApproval);
-    setComposerFocusRequest({ threadID });
-  }, [pendingApproval, threadID]);
+  }, [pendingApproval, threadID, client.hasThreadControl]);
+  const focusComposer = useCallback(() => setComposerFocusRequest({ threadID }), [threadID]);
   const composeMessage = useCallback((text: string) => {
     const current = composeTarget.current;
     current.onDraftChange?.(current.draft ? `${current.draft}\n\n${text}` : text, current.draft);
-    revealComposer();
-  }, [revealComposer]);
+    focusComposer();
+  }, [focusComposer]);
   const streamEnabled = Boolean(activeRun && ["preparing", "running", "waiting_approval"]
     .includes(activeRun.status));
   const queuedRun = activeRun;
@@ -748,7 +741,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     setReviewFileTarget(undefined);
     setReviewToolTarget(undefined);
     setComposerFocusRequest(null);
-    setEditingDuringApproval(undefined);
     olderScrollAnchorRef.current = null;
   }, [threadID]);
   const reportReplyReading = useV2ReplyReading({ threadID, request: readRequest, reading: replyReading,
@@ -973,7 +965,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     } else if (workspaceState.fullView) {
       setWorkspaceFullView(threadID, false);
     }
-    revealComposer();
+    focusComposer();
   };
   const addReviewComment = (content: string): ReviewCommentResult => {
     if (managedDraft) return appendReviewComment(managedDraft, content);
@@ -1151,9 +1143,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
               : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
             items[next]?.focus();
           }}>
-          {approvalReplacesComposer && client.hasThreadControl && detail.thread.status === "active" &&
-            <button onClick={() => { setMenuOpen(false); revealComposer(); }} role="menuitem" tabIndex={-1} type="button">
-              <MessageSquare aria-hidden="true" size={15} />{t("编辑聊天草稿", "Edit chat draft")}</button>}
           <button disabled={detail.thread.status !== "active" || !client.hasThreadControl} onClick={() => {
             setMenuOpen(false);
             menuTriggerRef.current?.focus();
@@ -1240,9 +1229,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
           </div>)}
         {(eventStream.error || publicStream.error) && working && <div className="v2-notice tone-warning"
           role="status">{t("实时进度暂不可用；持久工作记录仍会继续同步。", "Live progress is temporarily unavailable. Saved work history will continue to sync.")}</div>}
-        {!messageID && detail.thread.status === "active" &&
-          <ThreadQuestionCards client={client} threadID={threadID} working={working} runStatus={currentRun.status} />}
-        {detail.active_run && <MCPInputCards client={client} runID={currentRun.id} />}
         {detail.active_run && <div className="v2-command-approvals">
           <ControlledCommandProposalPanel client={client} runID={currentRun.id} threadID={threadID} />
           <HostCommandProposalPanel client={client} runID={currentRun.id} threadID={threadID} />
@@ -1272,7 +1258,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       {scrollMemory.unreadCount > 0 && <span className="v2-jump-latest-badge" data-testid="scroll-unread-badge">{scrollMemory.unreadCount}</span>}
     </button>}
     </div>
-    <div className={`v2-composer-dock${pendingApproval ? " has-pending-approval" : ""}`}>
+    <div className="v2-composer-dock">
       {(agentActivity || currentRun.status === "paused") && <div className="v2-composer-status">
       <V2AgentActivity activity={agentActivity} />
       {currentRun.status === "paused" && <V2PausedThreadControl client={client} threadID={threadID} runID={currentRun.id} />}
@@ -1299,9 +1285,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         role="status" aria-live="polite" aria-atomic="true">
         {stoppedInExecution || stoppedInTranscript ? t("已停止", "Stopped") : null}
       </p>
-      {client.hasControl && <V2ThreadPinPrompt key={threadID} client={client} threadID={threadID}
-        paused={working || approvalReplacesComposer || contextOpen || modalVisible || stageFullView || menuOpen} onReply={replyToPinProposal}
-        onClose={() => setComposerFocusRequest({ threadID })} />}
       <div className="v2-queue-composer-stack">
       {queueBinding && <V2QueuedMessages client={client} {...queueBinding} running={working || runActive}
         preparedInTranscript={pendingApproval ? preparedInTranscript : undefined}
@@ -1309,13 +1292,20 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
           ? executionQuery.isSuccess && executionQuery.data.state === "running" &&
             executionQuery.data.execution_id === queueQuery.data?.execution_id
           : !executionQuery.isError && canSteer} />}
-      {activeRun && <div className="v2-approval-dock">
-        <V2ApprovalCards client={client} key={activeRun.id} runID={activeRun.id} threadID={threadID}
-          onReviewFile={(target, trigger) => {
-            reviewReturnFocus.current = trigger; setReviewToolTarget(undefined); setReviewFileTarget(target); openSingletonSurface("review");
-          }} />
+      {detail.thread.status === "active" && <div className="v2-approval-dock" key={threadID}>
+        {client.hasControl && <V2ThreadPinPrompt client={client} threadID={threadID}
+          paused={working || Boolean(pendingApproval) || contextOpen || modalVisible || stageFullView || menuOpen}
+          onReply={replyToPinProposal} onClose={focusComposer} />}
+        <ThreadQuestionCards client={client} threadID={threadID} working={working} runStatus={currentRun.status} />
+        {activeRun && <Fragment key={activeRun.id}>
+          <MCPInputCards client={client} runID={activeRun.id} />
+          <V2ApprovalCards client={client} runID={activeRun.id} threadID={threadID}
+            onReviewFile={(target, trigger) => {
+              reviewReturnFocus.current = trigger; setReviewToolTarget(undefined); setReviewFileTarget(target); openSingletonSurface("review");
+            }} />
+        </Fragment>}
       </div>}
-      <div className="v2-shared-composer" ref={composerContainerRef} data-thread-id={threadID} hidden={approvalReplacesComposer}>
+      <div className="v2-shared-composer" ref={composerContainerRef} data-thread-id={threadID}>
       <V2Composer client={client} disabled={!client.hasThreadControl ||
         detail.thread.status !== "active"}
         submitDisabled={reconciling || executionQuery.data?.state === "stopping" ||

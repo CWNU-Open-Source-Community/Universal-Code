@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { InquirySelect } from "./inquiry-select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { APIClient } from "../../api/client";
 import { isRecord } from "../../api/client/validation";
@@ -79,13 +80,14 @@ export function ThreadQuestionCards({ client, threadID, working = false, runStat
 
 function QuestionForm({ group, canAnswer, draftKey, submit }: { group: QuestionRequest; canAnswer: boolean; draftKey: string; submit: (answers: Record<string, string>) => Promise<void> }) {
   const { t } = useLocale();
+  const formID = useId();
   const [draft, setDraft] = useV2PersistentState<unknown>(draftKey, null);
   const edit = (id: string, change: Partial<AnswerInput>) => setDraft((current: unknown) => ({
     ...(isRecord(current) ? current : {}), [id]: { ...answerInput(current, id), ...change },
   }));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  return <form className="v2-approval-card v2-mcp-input" onSubmit={async (event) => {
+  return <form aria-labelledby={`${formID}-question-0`} className="v2-approval-card v2-mcp-input v2-thread-inquiry" onSubmit={async (event) => {
     event.preventDefault();
     if (!canAnswer || sending) return;
     const answers = Object.fromEntries(group.questions.map((q) => {
@@ -97,25 +99,32 @@ function QuestionForm({ group, canAnswer, draftKey, submit }: { group: QuestionR
     catch (cause) { setError(cause instanceof Error ? cause.message : t("未能提交答复。", "Could not submit this reply.")); }
     finally { setSending(false); }
   }}>
-    {group.questions.map((q) => {
-      const { choice, text } = answerInput(canAnswer ? draft : null, q.id);
-      const free = !q.options?.length || choice === "custom";
-      return <div key={q.id}>
-        {Boolean(q.options?.length) && <label>{q.question}
-          <select required disabled={!canAnswer || sending} value={choice}
-            onChange={(e) => edit(q.id, { choice: e.currentTarget.value })}>
-            <option value="">{t("请选择", "Choose an option")}</option>
-            {q.options?.map((option, index) => <option value={index} key={option}>{option}</option>)}
-            <option value="custom">{t("自行填写", "Write an answer")}</option>
-          </select>
-        </label>}
-        {free && <label>{q.options?.length ? t("你的回答", "Your answer") : q.question}
-          <input required type="text" disabled={!canAnswer || sending} value={text} maxLength={16384}
-            onChange={(e) => edit(q.id, { text: e.currentTarget.value })} />
-        </label>}
-      </div>;
-    })}
+    <div className="v2-inquiry-fields">
+      {group.questions.map((q, index) => {
+        const { choice, text } = answerInput(canAnswer ? draft : null, q.id);
+        const options = q.options ?? [];
+        const questionID = `${formID}-question-${index}`;
+        const answerID = `${formID}-answer-${index}`;
+        const custom = options.length > 0 && choice === "custom";
+        const customLabel = custom ? t("你的回答", "Your answer") : undefined;
+        return <div className="v2-inquiry-field" key={q.id}>
+          <label className="v2-approval-question" htmlFor={answerID} id={questionID}>{q.question}</label>
+          <div className="v2-inquiry-controls">
+            {options.length > 0 && <InquirySelect id={answerID} required disabled={!canAnswer || sending} value={choice}
+              onChange={(e) => edit(q.id, { choice: e.currentTarget.value })}>
+              <option value="">{t("请选择", "Choose an option")}</option>
+              {options.map((option, optionIndex) => <option value={optionIndex} key={option}>{option}</option>)}
+              <option value="custom">{t("自行填写", "Write an answer")}</option>
+            </InquirySelect>}
+            {(!options.length || custom) && <input aria-describedby={custom ? questionID : undefined} aria-label={customLabel}
+              id={custom ? undefined : answerID} placeholder={customLabel} required type="text"
+              disabled={!canAnswer || sending} value={text} maxLength={16384}
+              onChange={(e) => edit(q.id, { text: e.currentTarget.value })} />}
+          </div>
+        </div>;
+      })}
+    </div>
     {error && <p role="alert">{error}</p>}
-    {canAnswer && <footer><button type="submit" className="primary" disabled={sending}>{t("提交答复", "Submit reply")}</button></footer>}
+    {canAnswer && <footer className="v2-approval-actions"><button type="submit" className="primary" disabled={sending}>{t("提交答复", "Submit reply")}</button></footer>}
   </form>;
 }

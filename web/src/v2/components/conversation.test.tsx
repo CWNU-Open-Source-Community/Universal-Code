@@ -331,6 +331,40 @@ describe("V2Conversation", () => {
     expect(screen.getByRole("button", { name: "发送 thread-a" })).toBeInTheDocument();
   });
 
+  it("shows unanswered thread questions and pin proposals after a run ends, scoped to the open chat", async () => {
+    const group = { thread_id: "thread-a", run_id: "run-thread-a", request_id: "ask-package", turn: 1,
+      questions: [{ id: "package", question: "Which package?" }] };
+    const proposal = { id: "pin-package", run_id: group.run_id, version: 1, status: "pending",
+      question: "Keep the package name?", text: "Use the web package.", created_at: "2026-11-29T00:00:00Z" };
+    const get = vi.fn(async (path: string) => {
+      const threadID = path.split("/")[2];
+      if (path.endsWith("/questions")) return threadID === group.thread_id ? [group] : [];
+      if (path.endsWith("/context/pins")) return { version: "thread_context_pins.v1", thread_id: threadID,
+        revision: 1, busy: false, effective_from: "next_request", pins: [], proposals: threadID === group.thread_id ? [proposal] : [] };
+      return detail(threadID);
+    });
+    const ui = renderConversation(baseClient({ hasControl: true, get: get as APIClient["get"] }));
+    const question = await screen.findByRole("textbox", { name: "Which package?" });
+    const pin = await screen.findByRole("region", { name: proposal.question });
+    const dock = question.closest(".v2-approval-dock");
+    expect(dock).toContainElement(pin);
+    expect(dock?.nextElementSibling).toContainElement(screen.getByTestId("composer"));
+    expect(get.mock.calls.some(([path]) => path.endsWith("/mcp-inputs"))).toBe(false);
+
+    ui.rerenderThread("thread-b");
+    await screen.findByRole("button", { name: "发送 thread-b" });
+    expect(ui.container.querySelector(".v2-approval-dock")).toBeEmptyDOMElement();
+    expect(question).not.toBeInTheDocument();
+    expect(pin).not.toBeInTheDocument();
+    ui.rerenderThread("thread-a");
+    expect(await screen.findByRole("textbox", { name: "Which package?" })).toBeVisible();
+    const archived = detail("thread-a");
+    act(() => ui.queryClient.setQueryData(v2QueryKeys.thread("thread-a"), { ...archived,
+      thread: { ...archived.thread, status: "archived" }, active_run: { id: group.run_id, status: "waiting_approval" } }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "发送 thread-a" })).toBeDisabled());
+    expect(ui.container.querySelector(".v2-approval-dock")).not.toBeInTheDocument();
+  });
+
   it("synchronizes durable records after reconnect, model finalization and the Run becoming terminal", async () => {
     const active = { ...detail("thread-a"), active_run: { id: "run-thread-a", status: "running" } };
     let items = [transcriptItem("first", "First", 1)];
@@ -468,7 +502,7 @@ describe("V2Conversation", () => {
       ?.pages[0].items).toEqual(items);
   });
 
-  it("keeps queued follow-ups available during approval without repeating the current input", async () => {
+  it("keeps queued follow-ups above MCP inputs and approvals without repeating the current input", async () => {
     const queue = queueSnapshot();
     const original = { ...queue.items[0], prepared: true };
     const followUp = { ...queue.items[0], id: "next-input", sequence: 2 };
@@ -476,17 +510,24 @@ describe("V2Conversation", () => {
     const transcript = { ...input, task: { id: "task-current", input_message_id: original.id, state: "running" as const } };
     const approval = { id: "approval-one", run_id: queue.run_id, tool_name: "web_fetch", proposal_id: "web-fetch-authorization-1",
       status: "pending", version: 1, allowed_actions: ["approve_once", "deny"], workspace_id: "", exact_target: "example.org" };
+    const mcpInput = { id: "mcp-project", run_id: queue.run_id, server_id: "files", server_name: "Files", method: "tools/call",
+      mode: "form", message: "Select a project", fields: [], expires_at: new Date(Date.now() + 60_000).toISOString() };
     const client = baseClient({
-      get: vi.fn(async (path: string) => path.endsWith("/queued-messages")
-        ? { ...queue, prepared: 1, items: [original, followUp] }
-        : { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "waiting_approval" } }),
+      get: vi.fn(async (path: string) => {
+        if (path.endsWith("/queued-messages")) return { ...queue, prepared: 1, items: [original, followUp] };
+        if (path.endsWith("/mcp-inputs")) return { version: "mcp-input.v1", items: [mcpInput] };
+        if (path.endsWith("/questions")) return [];
+        return { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "waiting_approval" } };
+      }),
       getPage: vi.fn(async () => page([transcript])),
       approvalQueue: vi.fn().mockResolvedValue({ items: [approval], truncated: false }),
       approvalPreview: vi.fn().mockResolvedValue({ fields: [], source_current: true }),
     } as unknown as Partial<APIClient>);
     const ui = renderConversation(client);
-    await screen.findByRole("region", { name: "待处理审批" });
-    await screen.findByRole("button", { name: "查看消息 2 全文" });
+    const dock = (await screen.findByRole("region", { name: "待处理审批" })).closest(".v2-approval-dock");
+    expect(dock).toContainElement(await screen.findByText(mcpInput.message));
+    expect(dock?.previousElementSibling).toContainElement(await screen.findByRole("button", { name: "查看消息 2 全文" }));
+    expect(dock?.nextElementSibling).toContainElement(screen.getByTestId("composer"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "查看消息 1 全文" })).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "待处理 1 条" })).toBeVisible();
     expect(within(ui.container.querySelector(".v2-narrative")!).getByText(original.content)).toBeVisible();
@@ -759,6 +800,7 @@ describe("V2Conversation", () => {
     }));
     expect(await screen.findByText(item.canonical_url)).toBeVisible();
     expect(screen.getByText(/当前连接可以查看审批/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "发送 thread-a" })).toBeDisabled();
     expect(approvalQueue).toHaveBeenCalledWith(item.run_id, expect.any(AbortSignal));
     expect(approvalPreview).toHaveBeenCalledWith(item.run_id, item.id, expect.any(AbortSignal));
     expect(screen.queryByRole("button", { name: /允许一次|本对话允许|拒绝/ })).not.toBeInTheDocument();
