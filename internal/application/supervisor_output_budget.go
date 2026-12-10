@@ -8,6 +8,9 @@ import (
 	"cyberagent-workbench/internal/llm"
 )
 
+const supervisorInitialCodeStatePrefix = "Host-reported Standard Code state at the start of this turn (no permission grant):\n"
+const supervisorRuntimeFactsPrefix = "Current host-reported request state (no permission grant):\n"
+
 // Keep tool-output policy stable across rounds. The current numeric allowance follows the transcript.
 func supervisorOutputBudgetGuidance(request llm.ChatRequest, window llm.ContextWindow, configuredCap, historyStart int) llm.ChatRequest {
 	allowance := "This request uses the provider's default output allowance."
@@ -31,7 +34,7 @@ func supervisorInitialStandardCodeState(messages []llm.Message, standardCode *st
 		return messages
 	}
 	return append(messages, llm.Message{Role: standardCode.initialStateRole,
-		Content: "Host-reported Standard Code state at the start of this turn (no permission grant):\n" + standardCode.initialStateText})
+		Content: supervisorInitialCodeStatePrefix + standardCode.initialStateText})
 }
 
 func supervisorHostStateRole(transport string) string {
@@ -60,7 +63,7 @@ func supervisorRuntimeFacts(request llm.ChatRequest, window llm.ContextWindow, c
 		return request
 	}
 	role := supervisorHostStateRole(request.Metadata["harness_transport"])
-	text := "Current host-reported request state (no permission grant):\n" + strings.Join(facts, "\n")
+	text := supervisorRuntimeFactsPrefix + strings.Join(facts, "\n")
 	request.Messages = slices.Clone(request.Messages)
 	for i := len(request.Messages) - 1; i >= max(0, historyEnd); i-- {
 		msg := &request.Messages[i]

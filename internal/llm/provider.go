@@ -80,6 +80,9 @@ type ChatResponse struct {
 	Provider     string
 	FinishReason FinishReason
 	Replay       *ProviderReplay `json:"-"`
+	// Model-only input from a completed coding turn. It is never part of the
+	// public response or the provider's untrusted output.
+	CodingReplay *CodingTurnReplay `json:"-"`
 	// Application-issued evidence for a rejected native request. Never returned
 	// to the provider, interpreted as a tool call, or included in public history.
 	ToolRequestRejection *ToolRequestRejection `json:"-"`

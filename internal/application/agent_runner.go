@@ -877,11 +877,21 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if err != nil {
 			return err
 		}
+		baseRequest.Messages, prepared.layout, err = s.supervisorMessagesWithCodingReplay(ctx, turn, prepared.codingReplayBinding,
+			prepared.context.history, baseRequest.Messages, prepared.layout)
+		if err != nil {
+			return err
+		}
 		baseRequest.Messages = supervisorInitialStandardCodeState(baseRequest.Messages, prepared.tools.standardCode)
 		baseRequest.Messages = append(baseRequest.Messages, prepared.input.mcpMessages...)
 		if prepared.input.boundaryContext != "" {
 			baseRequest.Messages = append(baseRequest.Messages,
 				toolBoundaryEvidenceMessage(turn.Run.SessionID, turn.Checkpoint.AttemptID, prepared.input.boundaryContext))
+		}
+		prepared.input.fileEffects, err = supervisorFileEffectContextForRequest(turn.Checkpoint, prepared.input.fileEffectCalls,
+			prepared.input.boundaryContext, baseRequest.Messages, prepared.layout)
+		if err != nil {
+			return err
 		}
 		if prepared.input.fileEffects != "" {
 			baseRequest.Messages = append(baseRequest.Messages,
@@ -1064,7 +1074,12 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
-		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount, prepared.tools.standardCode, readFeedback)
+		historyEnd := modelContextLayout.HistoryStart + modelContextLayout.HistoryCount
+		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
+		if prepared.codingReplay != nil && receiptedRounds == 0 {
+			modelRequest.Messages = slices.Clone(modelRequest.Messages)
+			retainCodingRuntimeFacts(modelRequest.Messages[historyEnd:], prepared.codingReplay, prepared.input.modelInput)
+		}
 		var recoveryLimit *int
 		if reader, ok := s.store.(supervisorContextRecoveryLimitStore); ok {
 			limit, found, readErr := reader.SupervisorContextRecoveryInputLimit(ctx, turn.Checkpoint, protocolRepair, len(prepared.toolRounds))
@@ -1152,6 +1167,13 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		modelRequest, skillReadGuidance = skillReadGuidance.retainPresent(modelRequest)
 		if err := requirePinnedProjectInstructionRequest(turn.Run.Config, modelRequest); err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
+		}
+		prepared.codingReplay = nil
+		if prepared.codingReplayBinding != "" && prepared.input.pendingInstructions == 0 &&
+			protocolRepair == 0 && receiptedRounds == 0 && len(modelRequest.Tools) > 0 {
+			historyEnd := modelContextLayout.HistoryStart + modelContextLayout.HistoryCount
+			prepared.codingReplay = captureSupervisorCodingReplay(prepared.codingReplayBinding, prepared.input.modelInput,
+				modelRequest.Messages[historyEnd:], len(prepared.toolRounds))
 		}
 		modelCall, err := s.callModelWithRetry(ctx, turn, prepared.ref, modelRequest, protocolRepair,
 			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance)

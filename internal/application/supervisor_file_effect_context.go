@@ -2,11 +2,12 @@ package application
 
 import (
 	"context"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"cyberagent-workbench/internal/domain"
+	"cyberagent-workbench/internal/llm"
 )
 
 // Independent small effect ledger: no file bodies or apply contracts.
@@ -37,6 +38,40 @@ func (s *AgentRunner) fileEffectCalls(ctx context.Context, checkpoint domain.Sup
 		return nil, err
 	}
 	return calls, nil
+}
+
+func supervisorFileEffectContextForRequest(checkpoint domain.SupervisorCheckpoint, calls []domain.SupervisorToolCall,
+	boundary string, messages []llm.Message, layout modelContextLayout,
+) (string, error) {
+	if len(calls) == 0 {
+		return "", nil
+	}
+	// A sealed write receipt already in the native history carries the full
+	// observation. If compaction removes the pair, rebuild the short effect
+	// record from the durable ledger on the next request.
+	native := make(map[string]string)
+	for _, message := range messages[layout.HistoryStart : layout.HistoryStart+layout.HistoryCount] {
+		for _, result := range message.ToolResults {
+			if !result.IsError {
+				native[result.ToolCallID] = result.Content
+			}
+		}
+	}
+	if len(native) > 0 {
+		unseen := make([]domain.SupervisorToolCall, 0, len(calls))
+		for _, call := range calls {
+			content, present := native[call.CallID]
+			effect := domain.ObservedSupervisorToolEffect(call)
+			if !present || content != call.ResultJSON || effect == nil || effect.Effect != "recorded_applied" {
+				unseen = append(unseen, call)
+			}
+		}
+		if len(unseen) == 0 {
+			return "", nil
+		}
+		calls = unseen
+	}
+	return boundedSupervisorFileEffectContext(checkpoint, calls, boundary)
 }
 
 func boundedSupervisorFileEffectContext(checkpoint domain.SupervisorCheckpoint, calls []domain.SupervisorToolCall, boundaryContexts ...string) (string, error) {
