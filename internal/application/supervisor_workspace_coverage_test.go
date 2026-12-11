@@ -342,9 +342,14 @@ func TestWorkspaceCoveragePhase3Request013To014(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(request.Messages[1].ToolCalls[0].Arguments, json.RawMessage(rounds[2].Calls[0].PayloadJSON)) ||
-		request.Messages[2].ToolResults[0].Content != rounds[2].Calls[0].ResultJSON {
-		t.Fatal("original native call/result pairing or bytes changed")
+	native, err := supervisorRequestWithToolRounds(llm.ChatRequest{}, rounds[2:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(request.Messages) != len(native.Messages)+1 ||
+		!reflect.DeepEqual(request.Messages[1:], native.Messages) ||
+		!reflect.DeepEqual(request.Messages[1].ToolCalls[0].Arguments, json.RawMessage(rounds[2].Calls[0].PayloadJSON)) {
+		t.Fatal("the receipt changed the original native call or its model-facing result")
 	}
 	entries, err := supervisorSegmentReceiptEntries(rounds[:2])
 	if err != nil {

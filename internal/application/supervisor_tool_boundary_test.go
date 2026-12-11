@@ -19,6 +19,7 @@ import (
 	"cyberagent-workbench/internal/fileedit"
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/policy"
+	"cyberagent-workbench/internal/projectconfig"
 	"cyberagent-workbench/internal/runactivity"
 	"cyberagent-workbench/internal/session"
 	"cyberagent-workbench/internal/store"
@@ -54,10 +55,10 @@ func (p *boundaryJourneyProvider) StreamChat(ctx context.Context, request llm.Ch
 
 func toolBoundaryFixture(t *testing.T, budget domain.Budget) (*store.SQLiteStore, domain.Run, string, application.ExecuteThreadTurnRequest) {
 	t.Helper()
-	return toolBoundaryFixtureForRoute(t, budget, "tool-loop/model")
+	return toolBoundaryFixtureForRoute(t, budget, "tool-loop/model", nil)
 }
 
-func toolBoundaryFixtureForRoute(t *testing.T, budget domain.Budget, modelRoute string) (*store.SQLiteStore, domain.Run, string, application.ExecuteThreadTurnRequest) {
+func toolBoundaryFixtureForRoute(t *testing.T, budget domain.Budget, modelRoute string, project *projectconfig.Effective) (*store.SQLiteStore, domain.Run, string, application.ExecuteThreadTurnRequest) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "tool-boundary.db"))
 	if err != nil {
@@ -76,7 +77,7 @@ func toolBoundaryFixtureForRoute(t *testing.T, budget domain.Budget, modelRoute 
 	}
 	_, run, err := application.NewRunService(st).Create(t.Context(), application.CreateRunRequest{
 		Goal: "Inspect and edit a file through a tool boundary", Profile: "code", Surface: "code", Phase: "deliver",
-		WorkspaceID: "ws-tool-boundary", ModelRoute: modelRoute, Interactive: true, Budget: budget,
+		WorkspaceID: "ws-tool-boundary", ModelRoute: modelRoute, Interactive: true, Budget: budget, ProjectConfig: project,
 	})
 	if err != nil {
 		t.Fatal(err)

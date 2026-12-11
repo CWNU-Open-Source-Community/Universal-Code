@@ -150,6 +150,26 @@ func TestSupervisorContextCompactionUnderToolPressurePreservesNativePair(t *test
 		!strings.Contains(call.ResultJSON, strings.TrimSpace(observation)) {
 		t.Fatalf("the real read result was not recorded: status=%s tool=%s", call.Status, call.ToolName)
 	}
+	// The saved result has the complete metadata. On the wire only the
+	// duplicate page fields may be omitted, and stdout must match exactly.
+	var expected map[string]json.RawMessage
+	var metadata map[string]string
+	if err := json.Unmarshal([]byte(call.ResultJSON), &expected); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(expected["metadata"], &metadata); err != nil {
+		t.Fatal(err)
+	}
+	if metadata["root_fingerprint"] == "" || metadata["path"] != "README.md" {
+		t.Fatal("the saved read receipt lost its original identity")
+	}
+	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "encoding", "newline", "truncated"} {
+		delete(metadata, key)
+	}
+	expected["metadata"], err = json.Marshal(metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
 	callCount, resultCount, callIndex, resultIndex := 0, 0, -1, -1
 	for index, message := range requests[3].Messages {
 		for _, nativeCall := range message.ToolCalls {
@@ -165,7 +185,9 @@ func TestSupervisorContextCompactionUnderToolPressurePreservesNativePair(t *test
 		for _, nativeResult := range message.ToolResults {
 			resultCount++
 			resultIndex = index
-			if nativeResult.ToolCallID != call.CallID || nativeResult.IsError || nativeResult.Content != call.ResultJSON {
+			var sent map[string]json.RawMessage
+			if nativeResult.ToolCallID != call.CallID || nativeResult.IsError ||
+				json.Unmarshal([]byte(nativeResult.Content), &sent) != nil || !reflect.DeepEqual(sent, expected) {
 				t.Fatal("compaction replaced or summarized the still-current native tool result")
 			}
 		}

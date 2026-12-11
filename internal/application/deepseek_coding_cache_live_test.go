@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -232,10 +233,27 @@ func TestLiveDeepSeekCodingCache(t *testing.T) {
 	if err != nil || len(history) == 0 {
 		t.Fatal("the original chat has no saved follow-up")
 	}
-	last := strings.ToLower(history[len(history)-1].Content)
-	if !strings.Contains(last, "writer.go") || !strings.Contains(last, "lf") ||
-		!strings.Contains(last, "crlf") || !strings.Contains(last, "pass") {
+	last := history[len(history)-1].Content
+	if !csvCacheFollowupReportsResult(last) {
 		t.Fatalf("follow-up did not report the actual change and passing test: %q", last)
+	}
+}
+
+var csvCacheRecordTerminators = regexp.MustCompile("\\b(?:lf|crlf)\\b")
+
+func csvCacheFollowupReportsResult(reply string) bool {
+	reply = strings.ToLower(reply)
+	terminators := csvCacheRecordTerminators.FindAllString(reply, -1)
+	return strings.Contains(reply, "writer.go") && strings.Contains(reply, "pass") &&
+		slices.Contains(terminators, "lf") && slices.Contains(terminators, "crlf")
+}
+
+func TestCSVCacheFollowupRequiresBothRecordTerminators(t *testing.T) {
+	if csvCacheFollowupReportsResult("writer.go now uses CRLF; tests passed.") {
+		t.Fatal("CRLF also satisfied the LF requirement")
+	}
+	if !csvCacheFollowupReportsResult("writer.go uses LF by default or CRLF with UseCRLF. Tests passed.") {
+		t.Fatal("the reply named both record terminators and the result")
 	}
 }
 

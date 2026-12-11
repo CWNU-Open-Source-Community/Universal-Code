@@ -19,6 +19,7 @@ import (
 	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/policy"
+	"cyberagent-workbench/internal/projectconfig"
 )
 
 func TestSupervisorRequestKeepsPrefixAcrossMeteredToolRounds(t *testing.T) {
@@ -72,7 +73,8 @@ func TestSupervisorRequestKeepsPrefixAcrossMeteredToolRounds(t *testing.T) {
 }
 
 func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
-	st, run, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 4, MaxToolCalls: 4}, "deepseek/model")
+	project := &projectconfig.Effective{Protocol: projectconfig.ProtocolVersion, TestCommandID: "test.go"}
+	st, run, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 4, MaxToolCalls: 4}, "deepseek/model", project)
 	input.Content = "Read the first two lines of the example."
 	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("first line\nsecond line\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -155,6 +157,9 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 		t.Fatalf("got %d Messages requests, want 3", got)
 	}
 	previous := <-recorded
+	if !bytes.Contains(previous.System, []byte("Pinned project action preferences")) {
+		t.Fatal("the request did not include the pinned project test guidance")
+	}
 	for round := 2; round <= 3; round++ {
 		current := <-recorded
 		if previous.MaxTokens != current.MaxTokens || !bytes.Equal(previous.System, current.System) || !bytes.Equal(previous.Tools, current.Tools) {

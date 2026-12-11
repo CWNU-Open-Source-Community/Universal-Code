@@ -133,8 +133,9 @@ func captureSupervisorCodingReplay(binding, input string, tail []llm.Message, ro
 			return nil
 		}
 		switch {
-		case message.Role == "system" && message.Content == threadPeerMessageGuidance && len(calls) == 0:
-			// Messages puts this instruction in the current top-level system prompt.
+		case message.Role == "system" && len(calls)+len(message.ToolCalls)+len(message.ToolResults) == 0 &&
+			(message.Content == threadPeerMessageGuidance || strings.HasPrefix(message.Content, supervisorProjectCommandsPrefix)):
+			// Messages puts these Go-owned instructions in the current top-level system prompt.
 			continue
 		case message.Role == "user" && len(calls) == 0 && len(message.ToolResults) == 0 &&
 			(strings.HasPrefix(message.Content, supervisorInitialCodeStatePrefix) || strings.HasPrefix(message.Content, supervisorRuntimeFactsPrefix)):
