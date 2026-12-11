@@ -1631,6 +1631,10 @@ func boundedSupervisorToolMessage(value string) string {
 // cursor past text the model never received.
 func supervisorToolContextResult(call domain.SupervisorToolCall) (string, error) {
 	switch toolgateway.ToolName(call.ToolName) {
+	case toolgateway.WorkspaceReadTool:
+		return supervisorWorkspaceReadContextResult(call)
+	case toolgateway.RunTestsTool:
+		return supervisorRunTestsContextResult(call)
 	case toolgateway.WebFetchTool:
 		return supervisorWebFetchContextResult(call)
 	case toolgateway.WebSearchTool:

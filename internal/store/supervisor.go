@@ -1988,6 +1988,9 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 	if err := insertSupervisorAssistantBindingTx(ctx, tx, checkpoint, assistantMessage, privateModelAttempt, privateReplayDigest); err != nil {
 		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 	}
+	if err := insertSupervisorCodingReplayTx(ctx, tx, checkpoint, userMessage, assistantMessage, nativeResponse.CodingReplay); err != nil {
+		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
+	}
 	if repairCompleted {
 		if err := appendSupervisorEventTx(ctx, tx, run, events.ProtocolRepairCompletedEvent, "run_supervisor", checkpoint.AttemptID, map[string]any{
 			"turn": checkpoint.NextTurn, "attempt_id": checkpoint.AttemptID, "protocol_repair": 1,

@@ -183,6 +183,7 @@ func (s *AgentRunner) commitAgentRootActionAtBoundary(ctx context.Context, turn 
 	var updatedRun domain.Run
 	var checkpoint domain.SupervisorCheckpoint
 	var messages session.TurnMessages
+	safeResponse.CodingReplay = acceptSupervisorCodingReplay(prepared.codingReplay, response.Text, safeAction)
 	if boundaryStore, ok := s.store.(supervisorToolBoundaryStore); ok && (turn.OperatorSteering || turn.ApprovalContinuation) &&
 		boundary.AllowsContinue() && safeAction.Kind == domain.RootActionContinue {
 		updatedRun, checkpoint, messages, err = boundaryStore.CompleteSupervisorToolBoundary(ctx, turn.Checkpoint, safeResponse, safeAction, decision, 0)

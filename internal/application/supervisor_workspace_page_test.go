@@ -31,6 +31,36 @@ func recordedWorkspacePages(t *testing.T) []domain.SupervisorToolCall {
 	return calls
 }
 
+func TestWorkspaceReadModelProjectionKeepsFileContentAndAuditReference(t *testing.T) {
+	call := recordedWorkspacePages(t)[0]
+	var source, projected supervisorToolResultEnvelope
+	if err := json.Unmarshal([]byte(call.ResultJSON), &source); err != nil {
+		t.Fatal(err)
+	}
+	wire, err := supervisorToolContextResult(call)
+	if err != nil || json.Unmarshal([]byte(wire), &projected) != nil {
+		t.Fatalf("read projection: %v", err)
+	}
+	if projected.Stdout != source.Stdout || projected.Metadata["artifact_stdout_id"] != source.Metadata["artifact_stdout_id"] ||
+		len(wire) >= len(call.ResultJSON) {
+		t.Fatal("read projection did not remove duplicates while retaining the original page and artifact reference")
+	}
+	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256"} {
+		if _, present := projected.Metadata[key]; present {
+			t.Fatalf("model got a second copy of %s", key)
+		}
+	}
+	source.Metadata["content_sha256"] = strings.Repeat("0", 64)
+	conflicting, err := marshalSupervisorToolResultEnvelope(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.ResultJSON = string(conflicting)
+	if wire, err := supervisorToolContextResult(call); err != nil || wire != call.ResultJSON {
+		t.Fatal("conflicting identity should retain the full recorded result")
+	}
+}
+
 func TestWorkspacePageIdentityIncludesScopeVersionRangeAndRedaction(t *testing.T) {
 	original := recordedWorkspacePages(t)[1]
 	_, key, ok := supervisorWorkspaceReadPage(original)

@@ -6151,6 +6151,16 @@ CREATE TABLE run_supervisor_checkpoints (
 		CHECK(next_turn > 0)
 	);
 -- traverse-board-clean-install-object-boundary --
+CREATE TABLE run_supervisor_coding_replay (
+		assistant_message_id INTEGER PRIMARY KEY REFERENCES session_messages(id) ON DELETE CASCADE,
+		user_message_id INTEGER NOT NULL REFERENCES session_messages(id) ON DELETE CASCADE,
+		run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+		attempt_id TEXT NOT NULL,
+		binding_digest TEXT NOT NULL,
+		replay_json TEXT NOT NULL,
+		replay_sha256 TEXT NOT NULL
+	);
+-- traverse-board-clean-install-object-boundary --
 CREATE TABLE run_supervisor_context_recoveries (
 		run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
 		turn INTEGER NOT NULL CHECK(turn > 0), attempt_id TEXT NOT NULL,

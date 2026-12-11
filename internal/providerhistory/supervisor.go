@@ -19,3 +19,12 @@ type Assistant struct {
 
 func (Assistant) String() string   { return "<private assistant history>" }
 func (Assistant) GoString() string { return "<private assistant history>" }
+
+type CodingTurn struct {
+	UserMessageID int64                `json:"-"`
+	AttemptID     string               `json:"-"`
+	Replay        llm.CodingTurnReplay `json:"-"`
+}
+
+func (CodingTurn) String() string   { return "<historical coding turn>" }
+func (CodingTurn) GoString() string { return "<historical coding turn>" }

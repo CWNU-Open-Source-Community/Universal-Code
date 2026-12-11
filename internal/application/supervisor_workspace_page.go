@@ -3,11 +3,33 @@ package application
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/session"
 )
+
+func supervisorWorkspaceReadContextResult(call domain.SupervisorToolCall) (string, error) {
+	page, _, ok := supervisorWorkspaceReadPage(call)
+	if !ok {
+		return call.ResultJSON, nil
+	}
+	var envelope supervisorToolResultEnvelope
+	if err := json.Unmarshal([]byte(call.ResultJSON), &envelope); err != nil {
+		return "", err
+	}
+	// Provenance, file hash and pagination remain in stdout. Keep unique audit
+	// fields in metadata and leave the stored result and its digest untouched.
+	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "encoding", "newline"} {
+		delete(envelope.Metadata, key)
+	}
+	if envelope.Metadata["truncated"] == strconv.FormatBool(page["truncated"].(bool)) {
+		delete(envelope.Metadata, "truncated")
+	}
+	raw, err := marshalSupervisorToolResultEnvelope(envelope)
+	return string(raw), err
+}
 
 // A page is a prior, untrusted observation. Keeping it does not validate the
 // current file or authorize an edit. The ordinary exact-hash write gate still

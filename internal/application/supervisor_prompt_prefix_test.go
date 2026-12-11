@@ -19,6 +19,7 @@ import (
 	"cyberagent-workbench/internal/domain"
 	"cyberagent-workbench/internal/llm"
 	"cyberagent-workbench/internal/policy"
+	"cyberagent-workbench/internal/projectconfig"
 )
 
 func TestSupervisorRequestKeepsPrefixAcrossMeteredToolRounds(t *testing.T) {
@@ -71,8 +72,9 @@ func TestSupervisorRequestKeepsPrefixAcrossMeteredToolRounds(t *testing.T) {
 	}
 }
 
-func TestSupervisorAnthropicMessagesKeepsPreviousRequestAcrossUnmeteredReads(t *testing.T) {
-	st, _, root, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 3, MaxToolCalls: 4})
+func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
+	project := &projectconfig.Effective{Protocol: projectconfig.ProtocolVersion, TestCommandID: "test.go"}
+	st, run, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 4, MaxToolCalls: 4}, "deepseek/model", project)
 	input.Content = "Read the first two lines of the example."
 	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("first line\nsecond line\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -94,14 +96,14 @@ func TestSupervisorAnthropicMessagesKeepsPreviousRequestAcrossUnmeteredReads(t *
 			return
 		}
 		n := calls.Add(1)
-		if n > 3 {
+		if n > 4 {
 			t.Error("unexpected extra model request")
 			http.Error(w, "unexpected request", http.StatusBadRequest)
 			return
 		}
 		recorded <- wire
 		w.Header().Set("Content-Type", "text/event-stream")
-		if n == 3 {
+		if n >= 3 {
 			boundaryAnthropicText(w, rootActionResponse(domain.RootActionFinish, "Read both lines.", "", ""))
 			boundaryAnthropicEvent(w, map[string]any{"type": "message_delta",
 				"delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": 2}})
@@ -123,7 +125,7 @@ func TestSupervisorAnthropicMessagesKeepsPreviousRequestAcrossUnmeteredReads(t *
 	defer server.Close()
 
 	provider, err := llm.NewAnthropicCompatibleProvider(llm.AnthropicCompatibleConfig{
-		Name: "tool-loop", BaseURL: server.URL, APIKey: "fixture-only", DefaultModel: "model",
+		Name: "deepseek", BaseURL: server.URL, APIKey: "fixture-only", DefaultModel: "model",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -143,8 +145,11 @@ func TestSupervisorAnthropicMessagesKeepsPreviousRequestAcrossUnmeteredReads(t *
 	}); err != nil {
 		t.Fatal(err)
 	}
-	service := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st),
-		application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()).WithGeneratedContextCompaction(false))
+	newService := func() *application.ThreadTurnService {
+		return application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st),
+			application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()).WithGeneratedContextCompaction(false))
+	}
+	service := newService()
 	if _, err := service.Execute(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
@@ -152,6 +157,9 @@ func TestSupervisorAnthropicMessagesKeepsPreviousRequestAcrossUnmeteredReads(t *
 		t.Fatalf("got %d Messages requests, want 3", got)
 	}
 	previous := <-recorded
+	if !bytes.Contains(previous.System, []byte("Pinned project action preferences")) {
+		t.Fatal("the request did not include the pinned project test guidance")
+	}
 	for round := 2; round <= 3; round++ {
 		current := <-recorded
 		if previous.MaxTokens != current.MaxTokens || !bytes.Equal(previous.System, current.System) || !bytes.Equal(previous.Tools, current.Tools) {
@@ -167,5 +175,29 @@ func TestSupervisorAnthropicMessagesKeepsPreviousRequestAcrossUnmeteredReads(t *
 			t.Fatalf("round %d did not append the native tool call and result", round)
 		}
 		previous = current
+	}
+	followup := input
+	followup.OperationKey = "native-prefix-followup-0001"
+	followup.Content = "What did the first line say?"
+	if _, err := newService().Execute(t.Context(), followup); err != nil {
+		t.Fatal(err)
+	}
+	if len(recorded) != 1 {
+		t.Fatalf("expected one follow-up request, got %d", len(recorded))
+	}
+	current := <-recorded
+	if !bytes.Equal(previous.System, current.System) || !bytes.Equal(previous.Tools, current.Tools) ||
+		len(current.Messages) != len(previous.Messages)+2 || !reflect.DeepEqual(previous.Messages, current.Messages[:len(previous.Messages)]) {
+		t.Fatalf("follow-up rewrote the native prefix (%d then %d messages)", len(previous.Messages), len(current.Messages))
+	}
+	if !bytes.Contains(current.Messages[len(current.Messages)-1], []byte(followup.Content)) {
+		t.Fatal("the new user instruction must follow the historical tool pairs")
+	}
+	rounds, err := st.ListRunSupervisorToolRoundsPage(t.Context(), run.ID, 0, 8)
+	if err != nil || len(rounds) != 2 {
+		t.Fatalf("historical calls must not re-execute: rounds=%d err=%v", len(rounds), err)
+	}
+	if !strings.Contains(rounds[0].Calls[0].ResultJSON, `"root_fingerprint"`) {
+		t.Fatal("historical workspace receipt was changed")
 	}
 }

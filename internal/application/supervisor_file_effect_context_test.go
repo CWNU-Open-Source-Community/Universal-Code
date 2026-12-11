@@ -52,6 +52,29 @@ func TestFileEffectReceiptSurvivesBoundaryAndSegmentBudget(t *testing.T) {
 	}
 }
 
+func TestReplayedWriteReceiptDoesNotDuplicateHistoricalFileEffects(t *testing.T) {
+	call := boundaryBudgetCall(t, "applied-edit", "workspace_change", map[string]any{
+		"version": "agent-code-tools.v1", "edit_id": "edit-1", "path": "main.go", "operation": "replace",
+		"status": "applied", "file_written": true, "replayed": false, "proposed_sha256": strings.Repeat("a", 64),
+	})
+	checkpoint := domain.SupervisorCheckpoint{RunID: call.RunID, NextTurn: 2, AttemptID: "follow-up"}
+	calls := []domain.SupervisorToolCall{call}
+	messages := []llm.Message{{Role: "user", ToolResults: []llm.ToolResult{{ToolCallID: call.CallID, Content: call.ResultJSON}}}}
+	view, err := supervisorFileEffectContextForRequest(checkpoint, calls, "", messages, modelContextLayout{HistoryCount: 1})
+	if err != nil || view != "" {
+		t.Fatalf("visible exact receipt was duplicated: %s %v", view, err)
+	}
+	view, err = supervisorFileEffectContextForRequest(checkpoint, calls, "", messages, modelContextLayout{})
+	if err != nil || !strings.Contains(view, "recorded_applied") || !strings.Contains(view, "original_result") {
+		t.Fatalf("history removal must restore the file effect: %s %v", view, err)
+	}
+	messages[0].ToolResults[0].Content = "different result for the same call ID"
+	view, err = supervisorFileEffectContextForRequest(checkpoint, calls, "", messages, modelContextLayout{HistoryCount: 1})
+	if err != nil || !strings.Contains(view, "recorded_applied") {
+		t.Fatalf("different result must not suppress the original receipt: %s %v", view, err)
+	}
+}
+
 func TestProtocolRepairMatchesInteractiveToolBoundary(t *testing.T) {
 	for _, rounds := range []int{0, 2, domain.MaxSupervisorToolRounds} {
 		request := llm.ChatRequest{Tools: []llm.ToolSpec{{Name: "workspace_change"}}, Messages: []llm.Message{{Role: "system", Content: "policy"}}}

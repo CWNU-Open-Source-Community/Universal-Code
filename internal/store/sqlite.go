@@ -539,7 +539,8 @@ func migrationPlan() []migration {
 		migration{Version: 237, Name: "Preserve exact file edit apply paths", Statements: exactFileEditApplyPathStatements(), DisableForeignKeys: true},
 		migration{Version: 238, Name: "Preserve exact command working directories", Statements: exactCommandWorkingDirectoryStatements(), DisableForeignKeys: true},
 		migration{Version: 239, Name: "Widen supervisor tool batch position and round limits", Statements: supervisorToolThroughputMigrationStatements(), DisableForeignKeys: true},
-		migration{Version: 240, Name: "Conversation tools and turn deliverables", Statements: conversationToolMigrationStatements(), DisableForeignKeys: true})
+		migration{Version: 240, Name: "Conversation tools and turn deliverables", Statements: conversationToolMigrationStatements(), DisableForeignKeys: true},
+		migration{Version: 241, Name: "Native coding turn replay", Statements: supervisorCodingReplayStatements})
 }
 
 func (s *SQLiteStore) SaveWorkspace(ctx context.Context, rec WorkspaceRecord) error {

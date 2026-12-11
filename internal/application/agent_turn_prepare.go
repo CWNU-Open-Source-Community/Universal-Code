@@ -24,6 +24,8 @@ type agentTurnPreparation struct {
 	request                   llm.ChatRequest
 	layout                    modelContextLayout
 	ref                       llm.ModelRef
+	codingReplayBinding       string
+	codingReplay              *llm.CodingTurnReplay
 	toolRounds                []domain.SupervisorToolRound
 	deferCompletionValidation bool
 }
@@ -350,6 +352,11 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
+	codingReplayBinding := s.supervisorCodingReplayBinding(ref, *turn)
+	messages, contextLayout, err = s.supervisorMessagesWithCodingReplay(ctx, *turn, codingReplayBinding, history, messages, contextLayout)
+	if err != nil {
+		return nil, result, s.recordFailure(ctx, &result, err, 0)
+	}
 	messages = supervisorInitialStandardCodeState(messages, standardCode)
 	messages = append(messages, mcpMessages...)
 	boundaryContext := boundaryReceipt.Content
@@ -360,12 +367,9 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
-	fileEffects := ""
-	if len(fileEffectCalls) > 0 {
-		fileEffects, err = boundedSupervisorFileEffectContext(turn.Checkpoint, fileEffectCalls, boundaryContext)
-		if err != nil {
-			return nil, result, s.recordFailure(ctx, &result, err, 0)
-		}
+	fileEffects, err := supervisorFileEffectContextForRequest(turn.Checkpoint, fileEffectCalls, boundaryContext, messages, contextLayout)
+	if err != nil {
+		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
 	if fileEffects != "" {
 		messages = append(messages, toolBoundaryEvidenceMessage(turn.Run.SessionID, turn.Checkpoint.AttemptID, fileEffects))
@@ -497,5 +501,6 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 			standardCode: standardCode, guidance: standardCodeGuidance,
 			skillCandidateEnabled: skillCandidateEnabled},
 		request: request, layout: contextLayout, ref: ref, toolRounds: toolRounds,
+		codingReplayBinding: codingReplayBinding,
 	}, result, nil
 }
