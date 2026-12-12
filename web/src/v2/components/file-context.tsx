@@ -62,6 +62,17 @@ export function V2FileContext({ client, workspaceID, files, onChange, disabled, 
   const onClose = () => onOpenChange(false);
   const dialog = useModalFocusTrap<HTMLElement>(open, onClose, false, close,
     { isolateBackground: true, returnFocusRef });
+  const restoreNavigationFocus = () => {
+    const picker = dialog.current;
+    // A directory entry may disappear on navigation. A search hit can stay
+    // mounted, so wait for the update and only recover lost focus.
+    requestAnimationFrame(() => {
+      if (!picker?.isConnected) return;
+      const active = document.activeElement;
+      // At the root the parent button may be disabled before the browser blurs it.
+      if (active === document.body || (picker.contains(active) && active?.matches(":disabled"))) close.current?.focus();
+    });
+  };
   useEffect(() => { if (disabled || unavailableReason) onOpenChange(false); }, [disabled, unavailableReason, onOpenChange]);
   useEffect(() => { onOpenChange(false); setError(""); }, [workspaceID, onOpenChange]);
   useEffect(() => { if (open) setError(""); }, [open]);
@@ -82,8 +93,7 @@ export function V2FileContext({ client, workspaceID, files, onChange, disabled, 
           ref={close} type="button"><X aria-hidden="true" size={17} /></button></header>
         <p>{t("最多引用 4 个文件，发送时附加。", "Attach up to 4 file references when you send.")}</p>
         {error && <p role="alert">{error}</p>}
-        {/* Navigation replaces the focused row. Keep keyboard events inside the picker while the next path loads. */}
-        <WorkspaceExplorer client={client} workspaceID={workspaceID} onPathChange={() => close.current?.focus()} onSelectReference={(file) => {
+        <WorkspaceExplorer client={client} workspaceID={workspaceID} onPathChange={restoreNavigationFocus} onSelectReference={(file) => {
           if (disabled || unavailableReason) return;
           try {
             onChange((current) => withV2FileReference(current, file,

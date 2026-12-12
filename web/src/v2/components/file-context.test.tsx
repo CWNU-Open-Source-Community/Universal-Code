@@ -62,8 +62,9 @@ it("selects files before a Thread exists and keeps each project's references sep
   expect(client.submitThreadTurn).not.toHaveBeenCalled();
 });
 
-it("keeps Escape available when opening a file removes the focused directory entry", async () => {
+it("restores focus for a removed entry but preserves an open file's search result until Escape", async () => {
   const { client, wrapper } = setup();
+  client.workspaceSearch = vi.fn().mockResolvedValue({ results: [{ path: "README.md", line: 1 }], truncated: false });
   const user = userEvent.setup();
   render(<V2Composer client={client} threadID="" workspaceID="workspace-1" workspaces={[]}
     onSubmit={async () => undefined} onWorkspaceChange={() => undefined} />, { wrapper });
@@ -73,7 +74,16 @@ it("keeps Escape available when opening a file removes the focused directory ent
   (await screen.findByRole("button", { name: /README.md/ })).focus();
   await user.keyboard("{Enter}");
   await screen.findByRole("button", { name: "引用此文件" });
-  expect(screen.getByRole("button", { name: "关闭文件选择" })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("button", { name: "关闭文件选择" })).toHaveFocus());
+  await user.type(screen.getByRole("searchbox", { name: "搜索工作区证据" }), "context{Enter}");
+  const result = await screen.findByRole("button", { name: /README.md.*第 1 行/ });
+  result.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText("已定位到第 1 行");
+  await new Promise(requestAnimationFrame);
+  expect(result).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "打开上级目录" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "关闭文件选择" })).toHaveFocus());
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog", { name: "选择项目文件" })).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
