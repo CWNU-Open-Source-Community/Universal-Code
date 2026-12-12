@@ -1,9 +1,35 @@
 # CI checks and execution time
 
-PRs and main pushes select checks from their changed inputs. **Go control
-plane** aggregates the selected Go checks, Store shards, and authority race
-checks. **Full CI verification** is a separate result produced only by a complete
-run; releases require that result for their exact source commit.
+PRs and main pushes select checks from their changed inputs. **PR Gate** reports
+one result for central CI. **Go control plane** aggregates the baseline Go
+checks, Store shards, authority race tests and Go dependency audit. **Full CI
+verification** remains a separate result for releases at the exact source commit.
+
+## Merge check
+
+The main branch requires a pull request and **PR Gate** from GitHub Actions.
+For a PR opened before this workflow was introduced, sync the branch with
+main to run the new check. Retrying an old workflow uses its old definition.
+
+The gate runs after the selected jobs finish, even when a prerequisite failed.
+It reads the classifier's selection and each direct dependency's result.
+Every selected job must succeed. A skipped job is accepted only when the
+classifier did not select it. Missing, inconsistent or malformed selections,
+missing results, failures and cancellations fail the gate. See the
+[rollout and acceptance criteria](ci-gate-spec.md).
+
+For frontend changes, three jobs start independently after classification.
+
+| Job | Work |
+| --- | --- |
+| TypeScript console | API drift check and Vitest |
+| Web build and journeys | Production build, Go bundle checks and Playwright against the same build |
+| Web dependency audit | Audit the committed npm lockfile at the high threshold, independent of test failures |
+
+Backend changes that only select journeys run the build and browser tests
+without the frontend-only checks. To check the gate logic and its wiring
+locally, run `python -B -m unittest discover -s scripts/ci -p 'test_*.py'`
+from the repository root with the Go toolchain installed.
 
 ## What runs
 
@@ -37,13 +63,19 @@ successful aggregate result. Unclassified build inputs select full checks.
 
 ## Go security baseline
 
-The supported build toolchain is Go **1.26.11**, pinned by `go.mod`. Both central
-CI and release builders read that exact version with `go-version-file`.
-This avoids selecting an older patch while the setup-go version catalog lags
-behind a new Go security release. Local desktop builders require the same
-version; set `GOTOOLCHAIN=go1.26.11` when another Go toolchain is installed.
-The module's minimum version alone cannot exclude vulnerable newer release
-branches, such as Go 1.27.0 and 1.27.1; a larger version is not security evidence.
+The supported build toolchain is [Go 1.26.12](https://go.dev/doc/devel/release#go1.26.12).
+CI and release builders read the exact version from `go.mod` via `go-version-file`.
+Local desktop builds require the same version. Set `GOTOOLCHAIN=go1.26.12`
+when another Go toolchain is installed.
+
+Go 1.26.12 and `golang.org/x/net` v0.64.0 address the three advisories reported
+by the [nightly audit](https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/runs/48757209580/job/149887823873)
+on the previous pins. They cover HTTPS proxy handling
+([GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049)), hostname conversion
+([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051)) and HTTP trailers
+([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)).
+Go 1.27.0 through 1.27.4 also satisfy the module minimum but are affected.
+
 The Windows fixed-toolchain fixture must match the exact version selected by
 `setup-go` and retains its official archive and executable hash checks.
 Update the module pin and fixture guard together when moving to another
@@ -140,7 +172,7 @@ A successful partial run, a PR run, or a skipped full gate is not release eviden
 
 ## Workbench browser journeys
 
-The TypeScript console job exercises the production renderer against a real
+The Web build and journeys job exercises the production renderer against a real
 loopback Go API, SQLite database and disposable Git workspace. A deterministic
 local model endpoint provides repeatable responses without external credentials.
 Browser requests use the production API; the tests do not replace those routes.
