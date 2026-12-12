@@ -39,6 +39,8 @@ it("shows cross-Run applied history separately and keeps unbound checks from pro
   await userEvent.setup().click(screen.getByText("目录与版本详情"));
   expect(screen.getByText("D:/fixture/owned")).toBeVisible();
   expect(get).toHaveBeenCalledWith("/threads/task/review", {}, expect.any(AbortSignal));
+  const edits = screen.getByRole("region", { name: "任务编辑" });
+  expect(edits.nextElementSibling).toBe(screen.getByRole("region", { name: "任务检查" }));
   expect(screen.getByText(/覆盖 2 \/ 2 次执行/)).toBeInTheDocument();
   expect(screen.getByText("未绑定代码版本")).toHaveClass("unbound");
   expect(screen.queryByText("适用于当前版本")).not.toBeInTheDocument();
@@ -52,12 +54,37 @@ it("shows cross-Run applied history separately and keeps unbound checks from pro
   expect(feedback).not.toHaveBeenCalledWith(expect.stringContaining("来源执行：new-run"));
 });
 
+it("shows checks as the only review group when there are no edits", async () => {
+  const { feedback } = setup(review({ applied_changes: [], unapplied_changes: [], partial: true }));
+  const checks = await screen.findByRole("region", { name: "任务检查" });
+  expect(checks.matches(":only-child")).toBe(true);
+  expect(screen.queryByRole("region", { name: "任务编辑" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/暂无文件编辑/)).not.toBeInTheDocument();
+  expect(screen.getByText(/此审阅覆盖部分记录/)).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(within(checks).getByText("来源与时间"));
+  expect(within(checks).getByText(/old-run · receipt/)).toBeVisible();
+  await user.click(within(checks).getByRole("button", { name: "引用检查并继续修复" }));
+  expect(feedback).toHaveBeenCalledWith(expect.stringContaining("检查：npm test"));
+});
+
+it.each(["applied_changes", "unapplied_changes"] as const)("lets %s fill the review without checks", async (group) => {
+  const value = review();
+  setup(review({ applied_changes: [], unapplied_changes: [], checks: [], [group]: value[group] }));
+  const edits = await screen.findByRole("region", { name: "任务编辑" });
+  expect(edits.matches(":only-child")).toBe(true);
+  expect(within(edits).getByText(value[group][0].path)).toBeVisible();
+  expect(screen.queryByRole("region", { name: "任务检查" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/暂无文件编辑/)).not.toBeInTheDocument();
+});
+
 it("explains incomplete attribution and a non-Git directory without claiming no changes", async () => {
   setup(review({ partial: true, reasons: ["older_runs_omitted"], total_runs: 53, applied_changes: [], unapplied_changes: [], checks: [],
     revision: { state: "available", repository_kind: "none", reasons: [] } }));
   await screen.findByText("尚未使用 Git");
   expect(screen.getByText(/请在执行记录和提交页面核对其余改动与检查/)).toBeInTheDocument();
   expect(screen.getByText("当前记录中暂无文件编辑或提案。")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "任务编辑" })).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "任务检查" })).not.toBeInTheDocument();
   expect(screen.getByText(/覆盖 2 \/ 53 次执行/)).toBeInTheDocument();
 });
@@ -134,6 +161,7 @@ it("distinguishes current run checks from historical checks without repeating th
   expect(await screen.findByText("Unit Tests")).toBeInTheDocument();
   expect(screen.getByText("当前执行")).toBeInTheDocument();
   expect(screen.getByText("历史执行")).toBeInTheDocument();
+  expect(screen.getByText("2 项检查记录（1 项未通过）")).toBeVisible();
 
   expect(screen.queryByRole("button", { name: /选择文件并提交|PR 状态与交付|完整检查与环境/ })).not.toBeInTheDocument();
 });

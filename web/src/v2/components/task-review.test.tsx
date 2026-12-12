@@ -43,11 +43,17 @@ it("reviews each task execution and carries exact edit context into a correction
     <V2TaskReview client={client} detail={detail} working={false} onClose={onClose}
       onRequestChange={onRequestChange} returnFocusRef={createRef()} />
   </QueryClientProvider>);
-  expect(within(screen.getByRole("group", { name: "交付流程" })).getAllByRole("button")).toHaveLength(5);
-  expect(screen.getByRole("button", { name: "检查与交付" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "编辑明细" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "查看改动" })).toHaveAttribute("aria-pressed", "true");
-  await openHistory(user, "编辑明细");
+  const workflow = within(screen.getByRole("group", { name: "交付流程" }));
+  for (const name of ["查看改动", "提交与推送", "PR 状态", "检查与交付", "更多交付工具", "记录与恢复"]) {
+    await user.tab();
+    expect(workflow.getByRole("button", { name })).toHaveFocus();
+  }
+  await user.keyboard("{Enter}");
+  await user.tab();
+  expect(screen.getByRole("button", { name: "编辑明细" })).toHaveFocus();
+  await user.keyboard("{Enter}");
   await waitFor(() => expect(fileEditQueue).toHaveBeenCalledWith("run-2", expect.any(AbortSignal)));
   await user.selectOptions(screen.getByRole("combobox", { name: "选择审阅的执行记录" }), "run-1");
   await waitFor(() => expect(fileEditQueue).toHaveBeenCalledWith("run-1", expect.any(AbortSignal)));
