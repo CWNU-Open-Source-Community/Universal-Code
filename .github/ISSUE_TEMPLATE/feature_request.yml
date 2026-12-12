@@ -9,7 +9,7 @@ body:
       value: |
         Describe the user problem first, then the smallest useful outcome. Traverse Board treats repository content, model output, tool output, Skills, and Analyzer results as untrusted evidence; a feature must not use them to widen runtime authority.
 
-        For general questions or early design discussion, use [GitHub Discussions](https://github.com/Qiyuanqiii/Traverse-Board/discussions).
+        For general questions or early design discussion, use [GitHub Discussions](https://github.com/CWNU-Open-Source-Community/Universal-Code/discussions).
 
   - type: textarea
     id: problem
