@@ -280,7 +280,7 @@ class GitDiffTests(unittest.TestCase):
 
 class WorkflowGateTests(unittest.TestCase):
     FULL_JOBS = {"classify", "go", "code-intel-lsp", "web", "web-build", "web-audit",
-                 "rust", "desktop-macos", "desktop", "ui-evidence-windows"}
+                 "rust", "desktop", "ui-evidence-windows"}
 
     @classmethod
     def setUpClass(cls):
@@ -329,9 +329,9 @@ class WorkflowGateTests(unittest.TestCase):
             (b"web/src/App.tsx", {"web", "web-build", "web-audit"}),
             (b"cmd/workbenchjourney/main.go", {"web-build"}),
             (b"internal/codeintel/runtime.go", {"code-intel-lsp"}),
-            (b"scripts/build-desktop.ps1", {"desktop", "desktop-macos"}),
-            (b"cmd/cyberagent-desktop/traverse_board_windows_arm64.syso", {"desktop", "desktop-macos"}),
-            (b"analyzers/src/lib.rs", {"rust", "desktop", "desktop-macos"}),
+            (b"scripts/build-desktop.ps1", {"desktop"}),
+            (b"cmd/cyberagent-desktop/traverse_board_windows_arm64.syso", {"desktop"}),
+            (b"analyzers/src/lib.rs", {"rust", "desktop"}),
             (b".github/workflows/ci.yml", optional),
         )
         for path, expected in cases:

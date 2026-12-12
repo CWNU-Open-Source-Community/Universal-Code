@@ -258,11 +258,7 @@ func TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 	}
 	var closed httpapi.AgentBrowserStatusView
 	decodeDesktopControlData(t, closedResponse, &closed)
-	processesStopped := closed.TreeReaped
-	if runtime.GOOS == "darwin" {
-		processesStopped = !closed.TreeReaped && closed.ProcessScope == "no_owned_process_resources" && closed.ProcessScopeVerified
-	}
-	if closed.State != "closed" || !processesStopped || !closed.ProfileRemoved || closed.CleanupPending {
+	if closed.State != "closed" || !closed.TreeReaped || !closed.ProfileRemoved || closed.CleanupPending {
 		t.Fatalf("idle Agent browser session did not close cleanly: %#v", closed)
 	}
 	if err := plane.Close(); err != nil {

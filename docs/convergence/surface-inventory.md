@@ -35,7 +35,7 @@ counted as another product Surface.
 
 | Item | Kind | Product Surface | Tier | Owner | Current boundary |
 | --- | --- | --- | --- | --- | --- |
-| Windows and macOS Wails Desktop | User surface | Yes | `active` | `desktop-product` | Primary packaged product; build, startup, renderer-integrity, and recovery checks are release-blocking. |
+| Windows Wails Desktop | User surface | Yes | `active` | `desktop-product` | Primary packaged product; build, startup, renderer-integrity, and recovery checks are release-blocking. |
 | React/Vite Thread workbench | User surface | Yes | `active` | `desktop-product` | Shared renderer for Desktop and authenticated loopback Web; Thread is primary and TypeScript remains presentation-only. |
 | cyberagent CLI | User/control surface | Yes | `active` | `runtime-supervisor` | Stable operator and automation entry; the executable name is a compatibility ID, not a second control plane. |
 | Loopback HTTP and OpenAPI /api/v1 | Control surface and external contract | Yes | `active` | `runtime-supervisor` | Authenticated literal-loopback API used by first-party clients and integrations; never a multi-tenant remote control plane. Conversation web access follows the shared Go Run snapshot contract (ADR 0175), independently of command and sandbox scope. Project preparation (ADR 0176) binds package downloads to the inspected lockfile and exact operator-selected HTTPS origins, then installs offline in the selected sandbox through the existing Command Runtime. |
@@ -57,16 +57,16 @@ counted as another product Surface.
 
 ## `active` review records
 
-### Windows and macOS Wails Desktop
+### Windows Wails Desktop
 
 - **Owner:** `desktop-product`
-- **Supported platforms:** `windows`, `macos`
+- **Supported platforms:** `windows`
 - **Shared Go Application contract:** The Wails shell uses the in-process authenticated Go HTTP handler and the same internal/application services as CLI and loopback Web.
 - **Authority impact:** The renderer is presentation-only; Go retains Scope, policy, approval, credential, process, persistence, and recovery authority.
-- **Release-blocking checks:** `CI / Windows Desktop shell`, `CI / macOS Desktop shell`, `CI / Real Edge UI evidence`
-- **Contract/test checks:** `go test -tags desktop ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui`, `scripts/build-desktop.ps1 -SkipFrontend -VerifyReproducible`, `scripts/build-desktop-darwin.sh -SkipFrontend -VerifyReproducible`
-- **Failure/recovery evidence:** `internal/desktop/lifecycle_test.go`, `cmd/cyberagent-desktop/main_windows_test.go`, `cmd/cyberagent-desktop/main_darwin_test.go`
-- **Compatibility strategy:** Keep Windows/macOS packaged startup, shared store access, and historical executable/data identities compatible; do not create a Desktop-only authority path.
+- **Release-blocking checks:** `CI / Windows Desktop shell`, `CI / Real Edge UI evidence`
+- **Contract/test checks:** `go test -tags desktop,wv2runtime.error ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui`, `scripts/build-desktop.ps1 -SkipFrontend -VerifyReproducible`
+- **Failure/recovery evidence:** `internal/desktop/lifecycle_test.go`, `cmd/cyberagent-desktop/main_windows_test.go`
+- **Compatibility strategy:** Keep Windows packaged startup, shared store access, and historical executable/data identities compatible; do not create a Desktop-only authority path.
 - **Deprecation window:** Downgrade requires a separate decision and supported replacement; removal follows at least 90 days and two tagged prereleases at maintenance-only.
 - **Removal/rollback plan:** Restore the packaged shell against the same Go handler and retained identities; never roll back by deleting user data or published protocol readers.
 - **Registered by:** docs/adr/0135-pre-1-0-product-convergence.md (initial tier `active`)
@@ -74,10 +74,10 @@ counted as another product Surface.
 ### React/Vite Thread workbench
 
 - **Owner:** `desktop-product`
-- **Supported platforms:** `windows-desktop`, `macos-desktop`, `authenticated-loopback-web`
+- **Supported platforms:** `windows-desktop`, `authenticated-loopback-web`
 - **Shared Go Application contract:** One renderer consumes authenticated Go HTTP/bridge projections backed by internal/application; TypeScript cannot mint durable identity or authority.
 - **Authority impact:** UI state is non-authorizing presentation; all mutations, permissions, approvals, and recovery decisions are validated in Go. Project preparation submits explicit lock-bound package source and install-script selections to Go; web search retains its independent setting.
-- **Release-blocking checks:** `CI / TypeScript console`, `CI / Windows Desktop shell`, `CI / macOS Desktop shell`, `CI / Real Edge UI evidence`
+- **Release-blocking checks:** `CI / TypeScript console`, `CI / Windows Desktop shell`, `CI / Real Edge UI evidence`
 - **Contract/test checks:** `npm --prefix web run check:api`, `npm --prefix web test`, `npm --prefix web run build`
 - **Failure/recovery evidence:** `internal/httpapi/ui_test.go`, `internal/desktop/control_plane_test.go`, `internal/browserruntime/ui_evidence_runtime_windows_test.go`, `web/src/v2/components/project-preparation.test.tsx`
 - **Compatibility strategy:** Keep the React renderer shared by Desktop and authenticated loopback Web, preserve API v1 projections, and converge primary navigation on Thread without renaming durable IDs.
@@ -88,7 +88,7 @@ counted as another product Surface.
 ### cyberagent CLI
 
 - **Owner:** `runtime-supervisor`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores. The operator can run cyberagent office install to install the optional document engine from its embedded npm lockfile.
 - **Authority impact:** CLI flags select requests only; Go-owned validation retains Scope, policy, approval, credential, process, persistence, and recovery authority.
 - **Release-blocking checks:** `CI / Go control plane`
@@ -102,7 +102,7 @@ counted as another product Surface.
 ### Loopback HTTP and OpenAPI /api/v1
 
 - **Owner:** `runtime-supervisor`
-- **Supported platforms:** `windows`, `macos`, `linux-loopback`
+- **Supported platforms:** `windows`, `linux-loopback`
 - **Shared Go Application contract:** internal/httpapi is an authenticated adapter over the shared internal/application contract used by Web and Desktop clients.
 - **Authority impact:** Literal loopback binding and bearer separation gate access; handlers cannot widen Go-owned Scope, policy, approval, credential, or persistence decisions.
 - **Release-blocking checks:** `CI / Go control plane`, `CI / TypeScript console API drift check`
@@ -116,7 +116,7 @@ counted as another product Surface.
 ### Windows AppContainer and fixed Docker Standard Code
 
 - **Owner:** `runtime-supervisor`
-- **Supported platforms:** `windows-appcontainer`, `windows-docker`, `linux-docker`, `macos-docker`
+- **Supported platforms:** `windows-appcontainer`, `windows-docker`, `linux-docker`
 - **Shared Go Application contract:** Backends are selected and driven only by Go-owned Application readiness, permission, Drydock, command-runtime, and supervisor contracts.
 - **Authority impact:** Backend availability never grants execution; Scope, permission, approval, ownership, network containment, cleanup, and recovery remain Go-owned.
 - **Release-blocking checks:** `CI / Go control plane`, `CI / Windows Desktop shell local-sandbox gate`
@@ -144,7 +144,7 @@ counted as another product Surface.
 ### Workspace/Git/GitHub Review
 
 - **Owner:** `runtime-supervisor`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** Workspace, Git mutation, advanced Git, and GitHub Review flows are Go Application capabilities reached through existing CLI/HTTP/Desktop Surfaces.
 - **Authority impact:** Workspace Scope, CAS/lease, credential, approval, network-write, and recovery checks remain Go-owned; GitHub availability is optional.
 - **Release-blocking checks:** `CI / Go control plane`
@@ -158,7 +158,7 @@ counted as another product Surface.
 ### Checkpoints, batch delivery, and multi-agent coordination
 
 - **Owner:** `runtime-supervisor`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** Run/Workspace Application services own checkpoints, child-agent scheduling, Drydock/worktree identity, mailbox delivery, merge review, and recovery.
 - **Authority impact:** Child agents and worktrees inherit bounded Go-owned Scope, policy, approval, lease, and recovery; coordination cannot create a parallel control plane.
 - **Release-blocking checks:** `CI / Go control plane`
@@ -175,7 +175,7 @@ counted as another product Surface.
 ### Bubble Tea TUI
 
 - **Owner:** `desktop-product`
-- **Supported platforms:** `windows-terminal`, `macos-terminal`, `linux-terminal`
+- **Supported platforms:** `windows-terminal`, `linux-terminal`
 - **Shared Go Application contract:** internal/tui consumes bounded projections and internal/app controls over the same Go stores and Application services.
 - **Authority impact:** TUI selections do not mint identity or bypass Go policy, approval, Scope, credential, or persistence validation.
 - **Core release blocker:** No
@@ -189,7 +189,7 @@ counted as another product Surface.
 ### headless event/CI commands
 
 - **Owner:** `runtime-supervisor`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** internal/app headless commands use the same Go Application lifecycle and event projections as interactive entry points.
 - **Authority impact:** Automation input remains subject to Go-owned Scope, policy, approval, execution, and persistence checks.
 - **Core release blocker:** No
@@ -220,7 +220,7 @@ counted as another product Surface.
 ### MCP client and Go-controlled MCP server
 
 - **Owner:** `security-qa`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** internal/mcp negotiation and invocation enter through reviewed Go tool/application adapters. Model mcp_tool_search pages the complete current authorized local catalog and returns exact schemas/identities for mcp_tool_call; discovery grants no execution authority. GET /api/v1/runs/{run_id}/mcp-inputs and POST /api/v1/runs/{run_id}/mcp-inputs/{input_id} expose the same live Go InputBroker to UI and CLI.
 - **Authority impact:** Discovery and remote input requests are non-authorizing; Go retains policy, independent approval, Scope, timeout, audit, and credential boundaries. Operator answers require extension control and current invocation authority, are consumed once, and are not persisted.
 - **Core release blocker:** No
@@ -235,7 +235,7 @@ counted as another product Surface.
 ### Signed Plugin and restricted Hook runtime
 
 - **Owner:** `security-qa`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** internal/plugins produces inert reviewed content for Go-owned application and tool adapters; hooks remain explicitly restricted.
 - **Authority impact:** Plugin/Hook bytes grant no process, network, credential, file, approval, or Scope authority; Go validates every later use.
 - **Core release blocker:** No
@@ -250,7 +250,7 @@ counted as another product Surface.
 ### Skill packages and registries
 
 - **Owner:** `security-qa`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** internal/skills contributes bounded manifests and content to Go-owned selection, policy, and application flows.
 - **Authority impact:** Third-party packages are untrusted and optional; provenance and manifest fields cannot grant tool, process, network, credential, approval, or Scope authority.
 - **Core release blocker:** No
@@ -280,7 +280,7 @@ counted as another product Surface.
 ### ctf command, cyber labels, and offensive workflow skeletons
 
 - **Owner:** `security-qa`
-- **Supported platforms:** `windows`, `macos`, `linux`
+- **Supported platforms:** `windows`, `linux`
 - **Shared Go Application contract:** Existing identifiers route only to bounded Go-owned application controls; any real offensive pack requires separate extension admission.
 - **Authority impact:** Names grant no target, network, credential, process, approval, or Scope authority.
 - **Core release blocker:** No

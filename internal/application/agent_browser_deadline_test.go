@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"runtime"
 	"testing"
 	"time"
 
@@ -12,25 +11,20 @@ import (
 	"cyberagent-workbench/internal/toolgateway"
 )
 
-func TestSupervisorBrowserTimeoutIncludesDarwinLaunch(t *testing.T) {
-	for _, goos := range []string{"darwin", "windows", "linux"} {
-		for _, name := range []toolgateway.ToolName{
-			toolgateway.BrowserNavigateTool, toolgateway.BrowserSnapshotTool,
-			toolgateway.BrowserScreenshotTool, toolgateway.BrowserClickTool,
-			toolgateway.BrowserTypeTool, toolgateway.BrowserKeyTool,
-			toolgateway.BrowserScrollTool, toolgateway.BrowserStatusTool, toolgateway.BrowserMoveTool,
-			toolgateway.WebFetchTool,
-		} {
-			t.Run(goos+"/"+string(name), func(t *testing.T) {
-				want := 30 * time.Second
-				if goos == "darwin" && name == toolgateway.BrowserNavigateTool {
-					want = 3 * time.Minute
-				}
-				if got := supervisorToolExecutionTimeoutForPlatform(name, goos); got != want {
-					t.Fatalf("execution timeout = %s, want %s", got, want)
-				}
-			})
-		}
+func TestSupervisorBrowserToolTimeout(t *testing.T) {
+	for _, name := range []toolgateway.ToolName{
+		toolgateway.BrowserNavigateTool, toolgateway.BrowserSnapshotTool,
+		toolgateway.BrowserScreenshotTool, toolgateway.BrowserClickTool,
+		toolgateway.BrowserTypeTool, toolgateway.BrowserKeyTool,
+		toolgateway.BrowserScrollTool, toolgateway.BrowserStatusTool, toolgateway.BrowserMoveTool,
+		toolgateway.WebFetchTool,
+	} {
+		t.Run(string(name), func(t *testing.T) {
+			const want = 30 * time.Second
+			if got := supervisorToolExecutionTimeout(name); got != want {
+				t.Fatalf("execution timeout = %s, want %s", got, want)
+			}
+		})
 	}
 }
 
@@ -65,10 +59,7 @@ func TestAgentBrowserLaunchReceivesBoundedSupervisorDeadline(t *testing.T) {
 						t.Fatalf("startup deadline = %s, want parent deadline %s", deadline, parentDeadline)
 					}
 				} else {
-					want := 30 * time.Second
-					if runtime.GOOS == "darwin" {
-						want = 3 * time.Minute
-					}
+					const want = 30 * time.Second
 					if remaining := time.Until(deadline); remaining > want || remaining < want-5*time.Second {
 						t.Fatalf("startup has %s remaining, want bounded %s budget", remaining, want)
 					}

@@ -38602,8 +38602,7 @@
           },
           "process_scope": {
             "enum": [
-              "no_owned_process_resources",
-              "darwin_group_and_scoped_children.v1"
+              "no_owned_process_resources"
             ],
             "type": "string"
           },

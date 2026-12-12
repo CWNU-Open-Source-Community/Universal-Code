@@ -90,7 +90,6 @@ vi.mock("../lib/desktop-bridge", () => ({
   closeDesktopUserTerminal: terminalMocks.close,
   desktopDebugTerminalAgentInputEnabled: () => terminalMocks.agentEnabled,
   desktopErrorMessage: (value: unknown) => String(value),
-  desktopIsMacPlatform: () => false,
   desktopUserTerminalEnabled: () => true,
   getDesktopUserTerminal: terminalMocks.get,
   getDesktopDebugTerminalAgentInput: terminalMocks.getAgent,

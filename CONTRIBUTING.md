@@ -44,7 +44,7 @@ go mod verify
 
 以下命令均从仓库根目录执行。两个 Token 必须不同，且各为 **32–512 字节**、不含空白。使用已安装的 Node.js 分别生成 32 个随机字节，编码后各为 64 字节的十六进制文本。每次执行都会生成新值。
 
-Linux / macOS（Bash）：
+Linux（Bash）：
 
 <!-- dev-backend:bash -->
 ```bash
@@ -101,26 +101,21 @@ CI 会直接提取上述代码块，在 Linux/Bash 与 Windows/PowerShell 上启
   # 运行可复现验证构建
   ./scripts/build-desktop.ps1 -VerifyReproducible
   ```
-- **macOS 桌面端**：
-  ```bash
-  # 本地构建测试包
-  ./scripts/build-desktop-darwin.sh
-  ```
 
 ---
 
 ## 发行下载入口维护
 
-准备发布时，同步 `README.md`、`README.en.md`、`docs/windows-release.md`、`docs/macos-release.md` 中 `public-downloads` 标记内的版本、日期、下载与启动说明，再运行：
+准备发布时，同步 `README.md`、`README.en.md`、`docs/windows-release.md` 中 `public-downloads` 标记内的版本、日期、下载与启动说明，再运行：
 
 ```sh
 python -B scripts/check-download-docs.py
 python -B -m unittest discover -s scripts -p test_download_docs.py -v
 ```
 
-每个入口必须使用同一个明确的 Release tag；`/releases/latest` 不包含预发布，不能作为预览版入口。Windows 链接指向 `TraverseBoard.exe`，Mac 按 `macos-arm64` / `macos-amd64` 选择 DMG。Release 页负责展示包含源码 revision 的完整文件名，避免在源码文档中预先引用该提交自身的 hash。
+每个入口必须使用同一个明确的 Release tag；`/releases/latest` 不包含预发布，不能作为预览版入口。Windows 链接指向 `TraverseBoard.exe`。
 
-发布 tag 时，Desktop release 工作流会要求四份文档的版本等于待发布版本；上传 Draft 资产后，还会确认 EXE、校验和及两个架构的 DMG 均已上传、非空，且 DMG 文件名绑定本次版本与源码 revision。任何入口或资产不一致都会阻止公开发布。Actions 测试候选另列，保留其登录与过期说明。
+发布 tag 时，Desktop release 工作流要求三份文档的版本与待发布版本一致。上传 Draft 资产后，工作流还会核对 EXE 和校验和文件的名称与大小。
 
 ## OpenAPI 契约与 DTO 代码生成
 
@@ -175,8 +170,8 @@ go vet ./...
 # 运行全量单元测试
 go test -count=1 ./...
 
-# 运行桌面端专属集成测试 (Windows / macOS)
-go test -tags "desktop" -count=1 ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui
+# 运行桌面端专属集成测试 (Windows)
+go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui
 ```
 
 ### Rust 分析器测试 (仅涉及 analyzers/ 时)

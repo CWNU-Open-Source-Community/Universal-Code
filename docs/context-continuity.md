@@ -92,7 +92,7 @@ path、content SHA-256、scope、depth、precedence、加载时间、trust、适
 16 KiB/128 条。空白 `AGENTS.override.md` 记录跳过原因后回退；其他空文件仍被拒绝。
 绝对路径、`..` 逃逸、NUL、无效 UTF-8、特殊文件、symlink、
 junction/reparse、并发修改、超限和非法 ignore 均 fail closed。Windows 使用大小写不敏感
-的规范路径比较；Linux/macOS 保留大小写语义。内容在 hash 和交付前经过 Secret 脱敏。
+的规范路径比较；Linux 保留大小写语义。内容在 hash 和交付前经过 Secret 脱敏。
 
 Run 创建时把完整快照和 fingerprint 固定在 `RunConfig`，并在 schema v114 的不可变
 revision ledger 中保存。磁盘变化只会让检查视图显示 `stale` 和 added/changed/removed/

@@ -12,7 +12,7 @@ from pr_gate import main, verify
 
 
 JOBS = ("web", "web-build", "web-audit", "code-intel-lsp", "rust",
-        "desktop-macos", "desktop", "ui-evidence-windows", "full-ci")
+        "desktop", "ui-evidence-windows", "full-ci")
 
 
 def needs_for(checks, selected=()):
@@ -31,8 +31,8 @@ class PRGateTests(unittest.TestCase):
                 (b"web/src/App.tsx", (), ("web", "web-build", "web-audit")),
                 (b"cmd/workbenchjourney/main.go", (), ("web-build",)),
                 (b"internal/codeintel/runtime.go", (), ("code-intel-lsp",)),
-                (b"analyzers/src/lib.rs", (), ("rust", "desktop-macos", "desktop")),
-                (b"cmd/cyberagent/main.go", (), ("desktop-macos", "desktop")),
+                (b"analyzers/src/lib.rs", (), ("rust", "desktop")),
+                (b"cmd/cyberagent/main.go", (), ("desktop",)),
                 (b"internal/uievidence/run.go", ("project/internal/uievidence",), ("ui-evidence-windows",))):
             with self.subTest(path=path):
                 needs = needs_for(classify_paths([path], affected), selected)

@@ -13,7 +13,7 @@
     <a href="https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/CWNU-Open-Source-Community/Universal-Code/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white"></a>
     <a href="https://github.com/CWNU-Open-Source-Community/Universal-Code/releases"><img alt="最新版本（含预览版）" src="https://img.shields.io/github/v/release/CWNU-Open-Source-Community/Universal-Code?include_prereleases&sort=date&label=version&style=flat-square&color=blue&logo=github"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/CWNU-Open-Source-Community/Universal-Code?style=flat-square&color=green"></a>
-    <a href="#方式一下载预编译客户端"><img alt="支持 Windows 和 macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-64748b?style=flat-square"></a>
+    <a href="#方式一下载预编译客户端"><img alt="支持 Windows" src="https://img.shields.io/badge/platform-Windows-64748b?style=flat-square"></a>
   </p>
 </div>
 
@@ -39,9 +39,8 @@
 | 平台 | 下载与运行说明 |
 | :--- | :--- |
 | **Windows x64** | 下载 [TraverseBoard.exe](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe)，双击运行；需要 Edge WebView2 Runtime。详见 [Windows 下载说明](docs/windows-release.md)。 |
-| **macOS Apple Silicon / Intel** | 在 [Release Assets](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/tag/v1.0.0-preview.20261020) 中选择名称含 `macos-arm64`（M 系列）或 `macos-amd64`（Intel）的 `.dmg`，将 `TraverseBoard.app` 拖入 Applications。详见 [macOS 下载说明](docs/macos-release.md)。 |
 
-公开 Release 下载无需登录 GitHub，不受 Actions artifact 保留期限限制；可用同页的 [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) 核对文件。Windows EXE 未签名，Mac 包仅 ad-hoc 签名、未经 Apple 公证，首次启动可能被系统阻止。这是预览版，验证范围与已知问题以 Release 说明为准。
+公开 Release 下载无需登录 GitHub，不受 Actions artifact 保留期限限制；可用同页的 [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) 核对文件。Windows EXE 未签名，首次启动可能被系统阻止。这是预览版，验证范围与已知问题以 Release 说明为准。
 <!-- public-downloads:end -->
 
 需要比公开预览更新的测试候选时，查看 [Desktop release 打包记录](https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/workflows/release-desktop.yml)，核对版本与源码提交。Actions 下载需要登录 GitHub，且会过期。
@@ -63,15 +62,8 @@ Windows 在仓库根目录的 PowerShell 中运行：
 .\build\desktop\TraverseBoard.exe
 ```
 
-macOS 需要 Xcode Command Line Tools。在仓库根目录运行：
-
-```sh
-CGO_ENABLED=1 bash scripts/build-desktop-darwin.sh -Version v1.0.0-dev
-open build/desktop/TraverseBoard.app
-```
-
-脚本会安装前端锁定依赖、检查并构建内嵌界面，再使用各平台需要的 Go 标签和链接参数生成桌面应用。
-应用包含后端服务，无需另外启动后端。完整要求见 [Windows](docs/windows-release.md) / [macOS](docs/macos-release.md) 说明。
+脚本会安装前端锁定依赖、检查并构建内嵌界面，再使用 Windows 所需的 Go 标签和链接参数生成桌面应用。
+应用包含后端服务，无需另外启动后端。完整要求见 [Windows](docs/windows-release.md) 说明。
 
 ---
 

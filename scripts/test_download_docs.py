@@ -21,16 +21,11 @@ class DownloadDocsTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text((docs.ROOT / name).read_text(encoding="utf-8"), encoding="utf-8")
         self.version = docs.check(self.root)
-        self.revision = "1234567890ab" + "c" * 28
         self.release = {"tag_name": self.version, "draft": False, "assets": [
-            {"name": name, "state": "uploaded", "size": 1} for name in (
-                "TraverseBoard.exe", "SHA256SUMS",
-                *(f"TraverseBoard-{self.version}-macos-{arch}-{self.revision[:12]}-preview.dmg"
-                  for arch in ("arm64", "amd64")),
-            )]}
+            {"name": name, "state": "uploaded", "size": 1} for name in ("TraverseBoard.exe", "SHA256SUMS")]}
 
     def test_published_release_and_assets_match(self):
-        self.assertEqual(docs.check(self.root, release=self.release, revision=self.revision), self.version)
+        self.assertEqual(docs.check(self.root, release=self.release), self.version)
 
     def test_each_stale_translation_or_platform_guide_is_rejected(self):
         for name in docs.DOCUMENTS:
@@ -61,9 +56,16 @@ class DownloadDocsTest(unittest.TestCase):
             docs.check(self.root, release=self.release)
         docs.check(self.root, release=self.release, allow_draft=True)
 
-    def test_wrong_release_revision_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "exact arm64 DMG"):
-            docs.check(self.root, release=self.release, revision="d" * 40)
+    def test_each_entry_requires_exe_and_checksum_links(self):
+        for name in docs.DOCUMENTS:
+            path = self.root / name
+            original = path.read_text(encoding="utf-8")
+            for asset in ("TraverseBoard.exe", "SHA256SUMS"):
+                with self.subTest(name=name, asset=asset):
+                    path.write_text(original.replace("/" + asset + ")", "/missing)"), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "download link is missing"):
+                        docs.check(self.root)
+            path.write_text(original, encoding="utf-8")
 
     def test_old_link_outside_download_block_is_rejected(self):
         path = self.root / "README.en.md"

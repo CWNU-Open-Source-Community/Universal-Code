@@ -27,7 +27,7 @@ func (p *retryableAgentBrowserTestProcess) Stop(context.Context) error {
 		close(p.done)
 		return errors.New("process observation unavailable")
 	}
-	p.exit.ProcessScopeVerified = true
+	p.exit.TreeReaped = true
 	return nil
 }
 
@@ -38,9 +38,7 @@ func TestAgentBrowserDoneAllowsExplicitCleanupRetry(t *testing.T) {
 	}
 	life, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	process := &retryableAgentBrowserTestProcess{
-		done: make(chan struct{}), exit: BrowserProcessExit{ProcessScope: DarwinAgentBrowserProcessScope},
-	}
+	process := &retryableAgentBrowserTestProcess{done: make(chan struct{})}
 	r := &AgentBrowserRuntime{
 		request: AgentBrowserStartRequest{Authority: AgentBrowserAuthority{SessionID: "retry"}},
 		profile: profile, process: process, life: life, cancel: cancel,
@@ -82,9 +80,10 @@ func TestAgentBrowserCleanupRequiresItsActualProcessScope(t *testing.T) {
 	}{
 		{"windows job", AgentBrowserCleanup{TreeReaped: true}, true},
 		{"unproven windows job", AgentBrowserCleanup{}, false},
-		{"observed Darwin", AgentBrowserCleanup{ProcessScope: DarwinAgentBrowserProcessScope, ProcessScopeVerified: true}, true},
-		{"unproven Darwin", AgentBrowserCleanup{ProcessScope: DarwinAgentBrowserProcessScope}, false},
-		{"Darwin cannot claim job tree", AgentBrowserCleanup{ProcessScope: DarwinAgentBrowserProcessScope, ProcessScopeVerified: true, TreeReaped: true}, false},
+		{"verified empty scope", AgentBrowserCleanup{ProcessScope: agentBrowserNoProcessScope, ProcessScopeVerified: true}, true},
+		{"unverified empty scope", AgentBrowserCleanup{ProcessScope: agentBrowserNoProcessScope}, false},
+		{"empty scope cannot claim job tree", AgentBrowserCleanup{ProcessScope: agentBrowserNoProcessScope, ProcessScopeVerified: true, TreeReaped: true}, false},
+		{"unknown scope without job tree", AgentBrowserCleanup{ProcessScope: "unknown", ProcessScopeVerified: true}, false},
 		{"unknown scope", AgentBrowserCleanup{ProcessScope: "unknown", ProcessScopeVerified: true, TreeReaped: true}, false},
 		{"unscoped verification", AgentBrowserCleanup{ProcessScopeVerified: true, TreeReaped: true}, false},
 	}

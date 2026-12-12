@@ -11,7 +11,7 @@ This directory separates user-facing documentation, current engineering state, a
 | 文档 | 用途 |
 |---|---|
 | [README 中文](../README.md) / [README English](../README.en.md) | 产品用途、核心价值和首次对话 |
-| [Windows 下载](windows-release.md) / [Mac 下载](macos-release.md) | 获取应用、平台要求、预览与正式发行状态 |
+| [Windows 下载](windows-release.md) | 获取应用、平台要求、预览与正式发行状态 |
 | [v1.0.0「启航」发布说明](releases/v1.0.0.md) | 首版范围、已验证结果与仍待完成的验收 |
 | [产品范围 / Product Scope](PRODUCT_SCOPE.md) | 当前核心范围、可选附加能力和扩展接口 |
 | [Pre-1.0 产品收敛](convergence/README.md) | Surface tier、协议冻结等级、Durable Operation 边界、规范词汇与有界后续 Issue |

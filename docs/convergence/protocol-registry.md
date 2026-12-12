@@ -12,12 +12,12 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [agent-scheduling-delivery-ledgers](#agent-scheduling-delivery-ledgers) | `internal-durable` | Agent graph, scheduler, and batch-delivery maintainers | 94 | true |
 | [analyzer-interchange](#analyzer-interchange) | `external-durable` | Analyzer contract maintainers | 40 | true |
 | [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 59 | true |
-| [browser-cdp-process-session](#browser-cdp-process-session) | `ephemeral` | Browser runtime maintainers | 26 | false |
+| [browser-cdp-process-session](#browser-cdp-process-session) | `ephemeral` | Browser runtime maintainers | 24 | false |
 | [browser-ui-evidence-ledgers](#browser-ui-evidence-ledgers) | `internal-durable` | Browser and UI evidence maintainers | 44 | true |
 | [capability-readiness-projection](#capability-readiness-projection) | `projection` | Application readiness maintainers | 6 | true |
 | [chatgpt-account-sessions](#chatgpt-account-sessions) | `internal-durable` | ChatGPT authentication and credential maintainers | 1 | true |
 | [cli-headless-contract](#cli-headless-contract) | `external-durable` | CLI and headless surface maintainers | 2 | true |
-| [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 120 | true |
+| [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 118 | true |
 | [credential-provider-ledgers](#credential-provider-ledgers) | `internal-durable` | Credential, provider, model-route, and pricing maintainers | 24 | true |
 | [desktop-risk-restart-session](#desktop-risk-restart-session) | `ephemeral` | Desktop shell lifecycle maintainers | 2 | false |
 | [desktop-terminal-settings](#desktop-terminal-settings) | `internal-durable` | Desktop terminal maintainers | 1 | true |
@@ -27,7 +27,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [exported-evidence-and-handoff](#exported-evidence-and-handoff) | `external-durable` | Evidence, verification, report, and handoff maintainers | 35 | true |
 | [extension-package-contracts](#extension-package-contracts) | `external-durable` | Skill, Plugin, Hook, and extension maintainers | 49 | true |
 | [github-pr-followup-observation](#github-pr-followup-observation) | `projection` | GitHub review and task follow-up maintainers | 1 | false |
-| [http-openapi-contract](#http-openapi-contract) | `external-durable` | HTTP/OpenAPI and generated-client maintainers | 148 | true |
+| [http-openapi-contract](#http-openapi-contract) | `external-durable` | HTTP/OpenAPI and generated-client maintainers | 147 | true |
 | [in-memory-token-session](#in-memory-token-session) | `ephemeral` | Credential and bootstrap maintainers | 1 | false |
 | [lsp-process-session](#lsp-process-session) | `ephemeral` | Code intelligence maintainers | 1 | false |
 | [mcp-interchange](#mcp-interchange) | `external-durable` | MCP client/server maintainers | 9 | true |
@@ -38,7 +38,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [project-configuration-contract](#project-configuration-contract) | `external-durable` | Project configuration and instruction maintainers | 11 | true |
 | [provider-stream-presentation](#provider-stream-presentation) | `ephemeral` | Model streaming and renderer maintainers | 4 | false |
 | [registry-governance-contract](#registry-governance-contract) | `external-durable` | Protocol and Surface governance maintainers | 2 | true |
-| [release-and-packaging-contracts](#release-and-packaging-contracts) | `external-durable` | Desktop release and packaging maintainers | 4 | true |
+| [release-and-packaging-contracts](#release-and-packaging-contracts) | `external-durable` | Desktop release and packaging maintainers | 3 | true |
 | [report-summary-projections](#report-summary-projections) | `projection` | Finding, repository, and summary maintainers | 5 | true |
 | [sandbox-docker-lifecycle](#sandbox-docker-lifecycle) | `internal-durable` | Sandbox and Docker lifecycle maintainers | 203 | true |
 | [sandbox-environment-settings](#sandbox-environment-settings) | `internal-durable` | Desktop sandbox environment maintainers | 1 | true |
@@ -386,7 +386,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - Readers:
   - `browser-cdp-process-session-reader` (`v1`, active) at `internal/browserruntime`
 
-<details><summary>26 active identifiers</summary>
+<details><summary>24 active identifiers</summary>
 
 - `agent_browser_origin_scope.v1`
 - `browser-action-tools.v1`
@@ -402,8 +402,6 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `browser_status_result.v1`
 - `browser_target_scope.v1`
 - `browser_type.v1`
-- `darwin_agent_browser_exit.v1`
-- `darwin_chrome_supervision.v1`
 - `full_cdp_cookie_access.v1`
 - `full_cdp_interaction.v1`
 - `full_cdp_page_snapshot.v1`
@@ -414,6 +412,13 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `restricted_browser_navigation.v1`
 - `restricted_browser_screenshot.v1`
 - `restricted_cdp_authorization.v1`
+
+</details>
+
+<details><summary>2 retained retirement records</summary>
+
+- `darwin_agent_browser_exit.v1`: ADR 0213 retires the macOS preview and its platform-specific contracts.
+- `darwin_chrome_supervision.v1`: ADR 0213 retires the macOS preview and its platform-specific contracts.
 
 </details>
 
@@ -573,7 +578,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `provider-private-replay-envelope-reader` (`v1, v2, v3, v4`, active) at `internal/llm/provider_replay.go`
   - `provider-private-replay-kimi-v4-history-reader` (`v4`, active) at `internal/store/supervisor_assistant_replay.go`
 
-<details><summary>120 active identifiers</summary>
+<details><summary>118 active identifiers</summary>
 
 - `byte_identical.v1`
 - `chat_schedule.v1`
@@ -603,7 +608,6 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `github-public.v1`
 - `hacker-news-public.v1`
 - `lexical_window.v1`
-- `macos_portable_compatibility.v1`
 - `msix_manifest.v1`
 - `msix_manifest.v2`
 - `pe_authenticode_normalized.v1`
@@ -690,11 +694,17 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `work_board.v1`
 - `work_item_create.v1`
 - `work_item_transition.v1`
-- `workbench.prayu.desktop.credentials.v1`
 - `workspace-checkpoint-api.v1`
 - `workspace-checkpoint-transaction.v1`
 - `workspace-checkpoint.v1`
 - `yaml.v3`
+
+</details>
+
+<details><summary>2 retained retirement records</summary>
+
+- `macos_portable_compatibility.v1`: ADR 0213 retires the macOS preview and its platform-specific contracts.
+- `workbench.prayu.desktop.credentials.v1`: ADR 0213 removes the preview Keychain adapter with the macOS desktop.
 
 </details>
 
@@ -1036,7 +1046,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `pr-followup-http-request-reader` (`v1`, active) at `internal/application/pr_followup.go`
   - `pr-followup-http-response-reader` (`v1`, active) at `web/src/api/pr-followup.ts`
 
-<details><summary>148 active identifiers</summary>
+<details><summary>147 active identifiers</summary>
 
 - `agent-code-tools.v1`
 - `agent_browser_close.v1`
@@ -1062,7 +1072,6 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `context_pin_proposal.v1`
 - `context_provenance.v0`
 - `context_provenance.v1`
-- `darwin_group_and_scoped_children.v1`
 - `debug-query.v1`
 - `diagnostic-bundle.v1`
 - `docker_environment.v1`
@@ -1189,8 +1198,9 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 </details>
 
-<details><summary>2 retained retirement records</summary>
+<details><summary>3 retained retirement records</summary>
 
+- `darwin_group_and_scoped_children.v1`: ADR 0213 retires the macOS preview and its platform-specific contracts.
 - `thread_activity_detail.v1`: The unreleased generic facts prototype was replaced by thread_activity_detail.v2 before merge so every public activity detail is a strict Go-owned discriminated union.
 - `thread_activity_tool_facts.v1`: The generic name/value facts projection was removed from every public Thread and Legacy Inspector HTTP response in favor of the closed thread_activity_detail.v2 discriminated union.
 
@@ -1520,12 +1530,17 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - Readers:
   - `release-and-packaging-contracts-reader` (`v1`, active) at `internal/buildinfo`
 
-<details><summary>4 active identifiers</summary>
+<details><summary>3 active identifiers</summary>
 
-- `macos_release_archive.v1`
 - `portable_build_diagnostic.v1`
 - `portable_release_metadata.v1`
 - `portable_zip_manifest.v1`
+
+</details>
+
+<details><summary>1 retained retirement records</summary>
+
+- `macos_release_archive.v1`: ADR 0213 retires the macOS preview and its platform-specific contracts.
 
 </details>
 

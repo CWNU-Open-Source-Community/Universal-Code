@@ -3,7 +3,7 @@
 package runner
 
 import (
-	"encoding/binary"
+	"debug/elf"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,9 +16,9 @@ func resolveCommandRuntimeShell(profile CommandRuntimeProfile) (string, error) {
 	var candidates []string
 	switch profile {
 	case CommandRuntimeBash:
-		candidates = []string{"/bin/bash", "/usr/bin/bash", "/opt/homebrew/bin/bash"}
+		candidates = []string{"/bin/bash", "/usr/bin/bash"}
 	case CommandRuntimePowerShell:
-		candidates = []string{"/usr/bin/pwsh", "/usr/local/bin/pwsh", "/opt/homebrew/bin/pwsh"}
+		candidates = []string{"/usr/bin/pwsh", "/usr/local/bin/pwsh"}
 	default:
 		return "", ErrCommandRuntimeBoundary
 	}
@@ -108,19 +108,11 @@ func commandRuntimeExecutableAttributes(path string) error {
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
 		return ErrCommandRuntimeBoundary
 	}
-	var header [4]byte
-	if _, err := io.ReadFull(file, header[:]); err != nil {
+	var header [len(elf.ELFMAG)]byte
+	if _, err := io.ReadFull(file, header[:]); err != nil || string(header[:]) != elf.ELFMAG {
 		return ErrCommandRuntimeBoundary
 	}
-	magic := binary.BigEndian.Uint32(header[:])
-	switch magic {
-	case 0x7f454c46, // ELF
-		0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, // Mach-O
-		0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca: // universal Mach-O
-		return nil
-	default:
-		return ErrCommandRuntimeBoundary
-	}
+	return nil
 }
 
 func commandRuntimePathEqual(left, right string) bool {

@@ -301,23 +301,12 @@ func TestPackagedHarnessRequiresBothReportsForAggregate(t *testing.T) {
 	}
 }
 
-func TestMacArchivesShareIdentityAndHaveOneReleaseWriter(t *testing.T) {
+func TestWindowsReleaseJobsShareIdentityAndHaveOneWriter(t *testing.T) {
 	content := readTestFile(t, filepath.Join("..", "..", ".github", "workflows", "release-desktop.yml"))
-	type step struct {
-		Name string `yaml:"name"`
-		If   string `yaml:"if"`
-		Run  string `yaml:"run"`
-	}
 	type job struct {
 		Needs       interface{}       `yaml:"needs"`
 		Outputs     map[string]string `yaml:"outputs"`
 		Permissions map[string]string `yaml:"permissions"`
-		Steps       []step            `yaml:"steps"`
-		Strategy    struct {
-			Matrix struct {
-				Include []map[string]string `yaml:"include"`
-			} `yaml:"matrix"`
-		} `yaml:"strategy"`
 	}
 	var workflow struct {
 		Jobs map[string]job `yaml:"jobs"`
@@ -331,26 +320,9 @@ func TestMacArchivesShareIdentityAndHaveOneReleaseWriter(t *testing.T) {
 			t.Fatalf("release identity %s is not shared with the Windows compatibility outputs", field)
 		}
 	}
-	mac := workflow.Jobs["macos-archive"]
-	if mac.Needs != "dependency-boundaries" || mac.Permissions["contents"] != "read" {
-		t.Fatal("Mac builds must depend on shared identity with read-only repository authority")
-	}
-	runners := map[string]string{}
-	for _, row := range mac.Strategy.Matrix.Include {
-		runners[row["arch"]] = row["runner"]
-	}
-	if len(mac.Strategy.Matrix.Include) != 2 || runners["arm64"] != "macos-15" || runners["amd64"] != "macos-15-intel" {
-		t.Fatal("Mac archive matrix must use distinct native Apple Silicon and Intel runners")
-	}
-	blocked := false
-	for _, current := range mac.Steps {
-		if current.Name == "Require Mac distribution evidence for stable finalize" {
-			blocked = strings.Contains(current.If, "outputs.prerelease == 'false'") &&
-				strings.Contains(current.If, "outputs.phase == 'finalize'") && strings.Contains(current.Run, "exit 1")
-		}
-	}
-	if !blocked {
-		t.Fatal("preview-only Mac packaging must reject stable finalize")
+	if workflow.Jobs["portable-zip"].Needs != "dependency-boundaries" ||
+		workflow.Jobs["attest-windows-artifacts"].Needs != "portable-zip" {
+		t.Fatal("Windows candidate and attestation jobs must follow the shared release identity")
 	}
 	writers := 0
 	for name, current := range workflow.Jobs {
@@ -365,10 +337,10 @@ func TestMacArchivesShareIdentityAndHaveOneReleaseWriter(t *testing.T) {
 		t.Fatal("release must have exactly one repository writer")
 	}
 	needs, ok := workflow.Jobs["publish"].Needs.([]interface{})
-	if !ok {
-		t.Fatal("publish requires every platform and the Windows attestation job")
+	if !ok || len(needs) != 2 {
+		t.Fatal("publish requires exactly the Windows candidate and attestation jobs")
 	}
-	for _, required := range []string{"portable-zip", "attest-windows-artifacts", "macos-archive"} {
+	for _, required := range []string{"portable-zip", "attest-windows-artifacts"} {
 		found := false
 		for _, name := range needs {
 			found = found || name == required

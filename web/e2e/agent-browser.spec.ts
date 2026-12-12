@@ -4,8 +4,7 @@ import { resolve } from "node:path";
 
 test("native Agent Browser uses the production API and visible workbench", async ({ page }) => {
   test.skip(process.env.WORKBENCH_JOURNEY_BROWSER !== "1", "explicit native browser acceptance");
-  const nativeMac = process.platform === "darwin";
-  test.setTimeout(nativeMac ? 300_000 : 120_000);
+  test.setTimeout(120_000);
   const metadata = JSON.parse(process.env.WORKBENCH_JOURNEY_METADATA!) as {
     workspace: string; read_token: string; control_token: string;
   };
@@ -39,7 +38,7 @@ test("native Agent Browser uses the production API and visible workbench", async
   await expect(dialog).toBeHidden();
   await page.getByRole("textbox", { name: "开始新对话" }).fill("JOURNEY_BROWSER_SETUP: Read README.md and wait for the operator to confirm browser access.");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  await expect(page.getByText(/JOURNEY_BROWSER_SETUP_READY/u)).toBeVisible({ timeout: nativeMac ? 60_000 : 30_000 });
+  await expect(page.getByText(/JOURNEY_BROWSER_SETUP_READY/u)).toBeVisible({ timeout: 30_000 });
   const card = page.getByRole("region", { name: before ? "Agent 浏览器" : "浏览器画面", exact: true });
   if (before) {
     await page.getByRole("button", { name: "请求批准", exact: true }).click();
@@ -92,7 +91,7 @@ test("native Agent Browser uses the production API and visible workbench", async
       const status = await readStatus();
       return status.state === "failed" || status.unavailable_code === "run_unavailable"
         || status.last_action === "browser_screenshot";
-    }, { timeout: nativeMac ? 240_000 : 60_000 }).toBe(true);
+    }, { timeout: 60_000 }).toBe(true);
     expect(await readStatus(), "browser journey must reach screenshot capture")
       .toMatchObject({ last_action: "browser_screenshot" });
     await card.getByRole("button", { name: "查看浏览器截图原图", exact: true }).click();
@@ -110,10 +109,7 @@ test("native Agent Browser uses the production API and visible workbench", async
     await card.getByRole("button", { name: "停止浏览器", exact: true }).click();
     await expect.poll(async () => (await readStatus()).state).toBe("closed");
     closed = await readStatus();
-    expect(closed).toMatchObject(process.platform === "darwin"
-      ? { tree_reaped: false, process_scope: "darwin_group_and_scoped_children.v1",
-        process_scope_verified: true, profile_removed: true, cleanup_pending: false }
-      : { tree_reaped: true, profile_removed: true, cleanup_pending: false });
+    expect(closed).toMatchObject({ tree_reaped: true, profile_removed: true, cleanup_pending: false });
   }
   await writeFile(resolve(evidence!, `uc-agent-browser-${phase}.json`), JSON.stringify({
     phase, platform: process.platform, product_revision: process.env.WORKBENCH_JOURNEY_PRODUCT_REVISION,

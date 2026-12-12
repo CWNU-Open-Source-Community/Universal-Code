@@ -91,9 +91,7 @@ green PR as current full security evidence.
 The 2026-10-08 database update exposed the retired Go 1.25 baseline in the
 2026-10-09 nightly run ([#289](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/289)).
 The repair upgrades Go and `golang.org/x/net` without suppressing advisories or
-changing the schedule. Go 1.26 requires macOS 12+, so native build flags, bundle
-metadata and package verification use that same minimum; the earlier macOS 11
-declaration was already inconsistent with Go 1.25's supported platforms.
+changing the schedule.
 
 ## October 2026 runtime security updates
 
@@ -116,8 +114,7 @@ as base installations and rebuild container images with updated CA certificates.
 UC's project-preparation pip path uses local wheel URLs, `--no-index`,
 `--no-deps`, `--require-hashes`, and `--disable-pip-version-check`; downloads go
 through the Go dependency broker. Its pip >=25.3 requirement describes offline
-lockfile compatibility, not a safe version for general network use. The Python
-3.9 CI job remains an offline macOS archive compatibility test.
+lockfile compatibility, not a safe version for general network use.
 
 Updating build configuration does not replace installed application binaries,
 user-managed interpreters, or existing sandbox images. Go-built releases must

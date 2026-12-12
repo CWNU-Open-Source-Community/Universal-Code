@@ -26,7 +26,7 @@
 
 丢失响应时保存原请求与操作键，重新打开面板后可「核对原请求」，只恢复同一次验证。成功后需要重新准备并审阅下一次请求。历史验证显示步骤收据、失败阶段、清理与产物；截图预览调用原有 MIME、长度和内容哈希校验下载接口，并清理对象 URL。
 
-启动与取消仍限支持该能力的 Windows Desktop。连接缺少能力时，界面给出所需启动选项和当前可进行的历史读取操作；macOS 不会获得未实现的 UI Evidence 执行能力。
+启动与取消仍限支持该能力的 Windows Desktop。连接缺少能力时，界面给出所需启动选项和当前可进行的历史读取操作。
 
 ## 验收入口与范围
 
@@ -35,6 +35,4 @@
 - 桌面装配：`TestDesktopDockerAssemblyWorksIndependentlyOfLocalBackend`、`TestDesktopWorkspaceSandboxAvailabilityKeepsDockerProofAndLocalIndependent`。
 - 非 Windows：`TestDesktopUnsupportedLocalBackendDoesNotPreventDockerComposition`、`TestAPIServeDockerRuntimeAssemblesWithUnsupportedLocalBackend`；真实平台 Local 不可用与受控 Docker 探测的组合测试。
 
-以上装配测试使用受控 Docker 只读传输，证明平台组装行为；不等于实际 macOS daemon、Docker 工具链执行或 Windows Edge 浏览器验收。实际平台证据由最终集成验收记录，未执行的场景不得标记为成功。
-
-2026-10-10 Windows 定向验收：39 项前端测试、TypeScript 检查和生产构建通过；Desktop、HTTP、App、Application 的相关 Go 回归、桌面启动参数测试、协议与界面治理检查通过。`internal/desktop` 与 `internal/app` 的 Darwin/arm64 测试可执行文件以 `CGO_ENABLED=0` 交叉编译通过，仅记录编译结果，未在 macOS 执行。日志保存在忽略目录 `build/frontend-completion/environment/`。
+以上装配测试使用受控 Docker 只读传输，证明平台组装行为；不等于实际 Docker 工具链执行或 Windows Edge 浏览器验收。实际平台证据由最终集成验收记录，未执行的场景不得标记为成功。

@@ -97,7 +97,11 @@ func validateAgentBrowserProcessSpec(spec BrowserStartSpec) error {
 	return nil
 }
 
-func launchPEAgentBrowser(ctx context.Context, request AgentBrowserStartRequest) (_ *AgentBrowserRuntime, launchErr error) {
+func AgentBrowserPlatformAvailable() bool {
+	return newPlatformBrowserProcessStarter().Available()
+}
+
+func LaunchAgentBrowser(ctx context.Context, request AgentBrowserStartRequest) (_ *AgentBrowserRuntime, launchErr error) {
 	cleanupReceipt := AgentBrowserNoProcessCleanup(request.Authority.SessionID)
 	defer func() {
 		if launchErr != nil {
@@ -186,14 +190,14 @@ func launchPEAgentBrowser(ctx context.Context, request AgentBrowserStartRequest)
 		return nil, err
 	}
 	r.process = &BrowserProcess{spec: spec, platform: platform}
-	if err := r.connect(ctx, profile.path, 30*time.Second); err != nil {
+	if err := r.connect(ctx, profile.path); err != nil {
 		return nil, err
 	}
 	return r, nil
 }
 
-func (r *AgentBrowserRuntime) connect(ctx context.Context, profilePath string, startupTimeout time.Duration) error {
-	startCtx, startCancel := context.WithTimeout(ctx, startupTimeout)
+func (r *AgentBrowserRuntime) connect(ctx context.Context, profilePath string) error {
+	startCtx, startCancel := context.WithTimeout(ctx, 30*time.Second)
 	defer startCancel()
 	stopLife := context.AfterFunc(r.life, startCancel)
 	defer stopLife()

@@ -42,7 +42,6 @@ Square icons center the scaled artwork with transparent padding above and below 
 |---|---|
 | React/Web | 512px `web/src/assets/traverse-board-mark.png`, 32px favicon, 180px touch icon |
 | Windows | MSIX Store/44/150px PNGs, 300px Partner Center listing icon, multi-resolution ICO, amd64/arm64 executable resources |
-| macOS | Complete 16px–1024px `TraverseBoard.icns` copied into the signed app bundle |
 
 ## 历史迁移结论 / Historical Migration Decision
 

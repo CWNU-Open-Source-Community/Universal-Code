@@ -57,7 +57,7 @@ Chrome `155.0.0.0`，Playwright CLI `0.1.22`，视口 1440×1200。
 本机未运行 Mac 应用。Mac 原生构建及隔离 Keychain 持久化结果引用
 [main `2bbdab93` 的成功 CI](https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/runs/39298548550/job/118217578657)。
 双架构候选的精确版本、源码 revision、下载和到期时间记录于
-[Mac 说明](../macos-release.md)，Windows 候选见 [Windows 说明](../windows-release.md)。
+[Mac 说明](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/074dfc18ff66dbeed27e85057353ac4ba70b1d1e/docs/macos-release.md)，Windows 候选见 [Windows 说明](../windows-release.md)。
 工作流列表作为持续更新入口；仓库没有当前版本的 `latest-preview` 标签，主干 CI 仅上传
 Mac arm64 应用包。
 

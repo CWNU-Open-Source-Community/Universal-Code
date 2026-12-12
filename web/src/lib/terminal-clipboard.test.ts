@@ -1,6 +1,6 @@
 import { createTerminalClipboardKeyHandler } from "./terminal-clipboard";
 
-function fixture(platform: "windows" | "macos" | "other" = "windows", selection = "中文\n  output ") {
+function fixture(platform: "windows" | "other" = "windows", selection = "中文\n  output ") {
   const readText = vi.fn().mockResolvedValue("  中文\r\nnext ");
   const writeText = vi.fn().mockResolvedValue(undefined);
   const paste = vi.fn();
@@ -72,16 +72,6 @@ it("keeps Linux Ctrl+V as terminal input while supporting explicit clipboard sho
   await Promise.resolve();
   expect(f.writeText).toHaveBeenCalledTimes(2);
   expect(f.paste).toHaveBeenCalledOnce();
-});
-
-it.each([
-  ["c", { metaKey: true, ctrlKey: false }], ["v", { metaKey: true, ctrlKey: false }],
-  ["c", {}], ["C", { shiftKey: true }], ["V", { shiftKey: true }],
-] as const)("leaves macOS %s %j to native editing and xterm", (name, modifiers) => {
-  const f = fixture("macos");
-  expect(f.handle(key(name, modifiers))).toBe(true);
-  expect(f.writeText).not.toHaveBeenCalled();
-  expect(f.readText).not.toHaveBeenCalled();
 });
 
 it.each([

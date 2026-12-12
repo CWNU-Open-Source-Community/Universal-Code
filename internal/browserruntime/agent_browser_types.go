@@ -3,7 +3,6 @@ package browserruntime
 import (
 	"context"
 	"errors"
-	"runtime"
 	"time"
 )
 
@@ -154,25 +153,20 @@ type AgentBrowserCleanup struct {
 	ProcessScopeVerified bool   `json:"process_scope_verified,omitempty"`
 }
 
-const DarwinAgentBrowserProcessScope = "darwin_group_and_scoped_children.v1"
 const agentBrowserNoProcessScope = "no_owned_process_resources"
 
 // AgentBrowserNoProcessCleanup requires no live or unreaped process resources.
 // It must never substitute for missing evidence after a failed termination.
 func AgentBrowserNoProcessCleanup(sessionID string) AgentBrowserCleanup {
-	if runtime.GOOS == "darwin" {
-		return AgentBrowserCleanup{SessionID: sessionID, ProfileRemoved: true, ProcessScope: agentBrowserNoProcessScope, ProcessScopeVerified: true}
-	}
 	return AgentBrowserCleanup{SessionID: sessionID, TreeReaped: true, ProfileRemoved: true}
 }
 
-// ProcessesStopped checks the actual adapter's scope. Darwin never supplies a
-// Windows Job/tree claim; its receipt covers the group and attributed children.
+// ProcessesStopped rejects conflicting or unknown process cleanup evidence.
 func (c AgentBrowserCleanup) ProcessesStopped() bool {
 	switch c.ProcessScope {
 	case "":
 		return c.TreeReaped && !c.ProcessScopeVerified
-	case DarwinAgentBrowserProcessScope, agentBrowserNoProcessScope:
+	case agentBrowserNoProcessScope:
 		return !c.TreeReaped && c.ProcessScopeVerified
 	default:
 		return false

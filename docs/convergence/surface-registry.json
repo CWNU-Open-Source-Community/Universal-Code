@@ -133,34 +133,30 @@
   "entries": [
     {
       "id": "desktop",
-      "name": "Windows and macOS Wails Desktop",
+      "name": "Windows Wails Desktop",
       "kind": "User surface",
       "category": "user-surface",
       "counts_as_product_surface": true,
       "tier": "active",
       "owner": "desktop-product",
       "supported_platforms": [
-        "windows",
-        "macos"
+        "windows"
       ],
       "application_contract": "The Wails shell uses the in-process authenticated Go HTTP handler and the same internal/application services as CLI and loopback Web.",
       "authority_impact": "The renderer is presentation-only; Go retains Scope, policy, approval, credential, process, persistence, and recovery authority.",
       "release_blocking_checks": [
         "CI / Windows Desktop shell",
-        "CI / macOS Desktop shell",
         "CI / Real Edge UI evidence"
       ],
       "contract_checks": [
-        "go test -tags desktop ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui",
-        "scripts/build-desktop.ps1 -SkipFrontend -VerifyReproducible",
-        "scripts/build-desktop-darwin.sh -SkipFrontend -VerifyReproducible"
+        "go test -tags desktop,wv2runtime.error ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui",
+        "scripts/build-desktop.ps1 -SkipFrontend -VerifyReproducible"
       ],
       "recovery_evidence": [
         "internal/desktop/lifecycle_test.go",
-        "cmd/cyberagent-desktop/main_windows_test.go",
-        "cmd/cyberagent-desktop/main_darwin_test.go"
+        "cmd/cyberagent-desktop/main_windows_test.go"
       ],
-      "compatibility_strategy": "Keep Windows/macOS packaged startup, shared store access, and historical executable/data identities compatible; do not create a Desktop-only authority path.",
+      "compatibility_strategy": "Keep Windows packaged startup, shared store access, and historical executable/data identities compatible; do not create a Desktop-only authority path.",
       "deprecation_window": "Downgrade requires a separate decision and supported replacement; removal follows at least 90 days and two tagged prereleases at maintenance-only.",
       "removal_rollback_plan": "Restore the packaged shell against the same Go handler and retained identities; never roll back by deleting user data or published protocol readers.",
       "core_release_blocker": true,
@@ -189,7 +185,6 @@
       "owner": "desktop-product",
       "supported_platforms": [
         "windows-desktop",
-        "macos-desktop",
         "authenticated-loopback-web"
       ],
       "application_contract": "One renderer consumes authenticated Go HTTP/bridge projections backed by internal/application; TypeScript cannot mint durable identity or authority.",
@@ -197,7 +192,6 @@
       "release_blocking_checks": [
         "CI / TypeScript console",
         "CI / Windows Desktop shell",
-        "CI / macOS Desktop shell",
         "CI / Real Edge UI evidence"
       ],
       "contract_checks": [
@@ -240,7 +234,6 @@
       "owner": "runtime-supervisor",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores. The operator can run cyberagent office install to install the optional document engine from its embedded npm lockfile.",
@@ -286,7 +279,6 @@
       "owner": "runtime-supervisor",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux-loopback"
       ],
       "application_contract": "internal/httpapi is an authenticated adapter over the shared internal/application contract used by Web and Desktop clients.",
@@ -336,7 +328,6 @@
       "owner": "desktop-product",
       "supported_platforms": [
         "windows-terminal",
-        "macos-terminal",
         "linux-terminal"
       ],
       "application_contract": "internal/tui consumes bounded projections and internal/app controls over the same Go stores and Application services.",
@@ -378,7 +369,6 @@
       "owner": "runtime-supervisor",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "internal/app headless commands use the same Go Application lifecycle and event projections as interactive entry points.",
@@ -459,7 +449,6 @@
       "owner": "security-qa",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "internal/mcp negotiation and invocation enter through reviewed Go tool/application adapters. Model mcp_tool_search pages the complete current authorized local catalog and returns exact schemas/identities for mcp_tool_call; discovery grants no execution authority. GET /api/v1/runs/{run_id}/mcp-inputs and POST /api/v1/runs/{run_id}/mcp-inputs/{input_id} expose the same live Go InputBroker to UI and CLI.",
@@ -507,7 +496,6 @@
       "owner": "security-qa",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "internal/plugins produces inert reviewed content for Go-owned application and tool adapters; hooks remain explicitly restricted.",
@@ -550,7 +538,6 @@
       "owner": "security-qa",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "internal/skills contributes bounded manifests and content to Go-owned selection, policy, and application flows.",
@@ -637,8 +624,7 @@
       "supported_platforms": [
         "windows-appcontainer",
         "windows-docker",
-        "linux-docker",
-        "macos-docker"
+        "linux-docker"
       ],
       "application_contract": "Backends are selected and driven only by Go-owned Application readiness, permission, Drydock, command-runtime, and supervisor contracts.",
       "authority_impact": "Backend availability never grants execution; Scope, permission, approval, ownership, network containment, cleanup, and recovery remain Go-owned.",
@@ -729,7 +715,6 @@
       "owner": "runtime-supervisor",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "Workspace, Git mutation, advanced Git, and GitHub Review flows are Go Application capabilities reached through existing CLI/HTTP/Desktop Surfaces.",
@@ -775,7 +760,6 @@
       "owner": "runtime-supervisor",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "Run/Workspace Application services own checkpoints, child-agent scheduling, Drydock/worktree identity, mailbox delivery, merge review, and recovery.",
@@ -821,7 +805,6 @@
       "owner": "security-qa",
       "supported_platforms": [
         "windows",
-        "macos",
         "linux"
       ],
       "application_contract": "Existing identifiers route only to bounded Go-owned application controls; any real offensive pack requires separate extension admission.",

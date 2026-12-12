@@ -340,10 +340,6 @@ func normalizeCommandRuntimeSpec(spec CommandRuntimeSpec,
 			root, environment, spec.Network, spec.Environment)
 	}
 	spec.Environment = environmentSpec
-	environment, err = commandRuntimePythonEnvironment(&spec, executablePath, environment)
-	if err != nil {
-		return CommandRuntimeResolvedSpec{}, err
-	}
 	sort.Slice(environment, func(left int, right int) bool {
 		leftKey, _, _ := strings.Cut(environment[left], "=")
 		rightKey, _, _ := strings.Cut(environment[right], "=")

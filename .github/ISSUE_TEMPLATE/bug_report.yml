@@ -42,7 +42,7 @@ body:
     attributes:
       label: Operating system
       description: Include the OS version and architecture when relevant.
-      placeholder: "Windows 11 24H2 (x86-64), Ubuntu 24.04 (x86-64), or macOS 15 (arm64)"
+      placeholder: "Windows 11 24H2 (x86-64) or Ubuntu 24.04 (x86-64)"
     validations:
       required: true
 

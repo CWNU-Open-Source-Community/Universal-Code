@@ -65,8 +65,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	// macOS /var is an alias. Exercise the production profile's canonical-path
-	// requirement with the actual temporary directory, without weakening it.
+	// The production browser profile requires a canonical temporary directory.
 	temp, err = filepath.EvalSymlinks(temp)
 	if err != nil {
 		return err
