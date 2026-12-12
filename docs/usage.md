@@ -34,7 +34,7 @@ Open **Settings → Appearance** to choose a theme. Your choice is saved on the 
 | 浅色 / Light | 明亮的中性白色界面。A bright, neutral white interface. |
 | 深色 / Dark | 深灰界面与玻璃材质。Dark gray surfaces with glass materials. |
 | 雾透 / Mist | 灰蓝透色与轻盈磨砂，可调模糊度、磨砂度、背景亮度和光斑。Muted blue-gray frosted surfaces with adjustable blur, opacity, brightness, and ambient glow. |
-| 速写本 / Sketchbook | 暖白纸面与金色笔触。新对话显示手绘插画，进入会话后收起。Warm paper tones and golden accents. A hand-drawn scene appears on the new chat screen and clears when a conversation starts. |
+| 速写本 / Sketchbook | 白底、手绘墨线和黑底白字的主按钮。代码差异和警告保留颜色。Black ink on white, with hand-drawn outlines and dark primary buttons. Diffs and warnings keep their colors. |
 
 ![外观设置中的五个主题选项](images/appearance/theme-options.png)
 

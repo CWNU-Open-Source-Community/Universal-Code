@@ -25,7 +25,7 @@
 - **Transparent Permission Control**: Ask / Auto / Full authorization allows, requests approval for, or denies operations according to current permissions, verified effects, and safety policy. Full requires explicit activation in the current process.
 - **Ready for Any Model**: Native support for OpenAI, Anthropic Claude, DeepSeek, Kimi, local Ollama models, and custom OpenAI-compatible endpoints with on-the-fly model switching. Also supports quick browser-based ChatGPT account sign-in.
 - **Traceable Web Research**: Prioritizes provider-hosted native search, fetches GitHub Issues/PRs, Hacker News, and RSS/Atom feeds, and keeps source snapshots and citations.
-- **Interface themes** include Dark, Light, Mist, and [Sketchbook](docs/usage.md#外观--appearance), which pairs warm paper tones with a hand-drawn illustration and golden accents.
+- **Interface themes** include Dark, Light, Mist, and [Sketchbook](docs/usage.md#外观--appearance). Sketchbook uses black ink, hand-drawn borders, and pencil hatching to highlight the composer, selections, and primary actions.
 
 ---
 
