@@ -25,7 +25,7 @@
 - **透明可控的安全策略**：采用 Ask / Auto / Full 分级授权；操作按当前权限、实际影响和安全策略自动执行、请求审批或拒绝，Full 须在当前进程显式激活。
 - **主流模型即开即用**：原生接入 OpenAI、Anthropic Claude、DeepSeek、Kimi、Ollama 本地模型与任何兼容 OpenAI 的第三方 API，支持单会话内即时热切，并支持通过系统浏览器快速完成 ChatGPT 账户授权登录。
 - **真实来源的网络检索**：优先调用供应商原生搜索，支持直接抓取 GitHub PR/Issue、Hacker News 与 RSS/Atom 资讯，自动附带快照存证与引用出处。
-- **可切换的界面主题**：提供深色、浅色与雾透主题，使用 CSS 模糊、半透明背景、渐变和边缘阴影呈现玻璃质感。
+- **界面主题**支持浅色、深色、雾透和[速写本](docs/usage.md#外观--appearance)。速写本以暖白纸面、手绘插画和金色笔触点缀新对话。
 
 ---
 
@@ -97,7 +97,7 @@ open build/desktop/TraverseBoard.app
 | :---: | :---: |
 | ![浅色与深色界面对比](docs/images/appearance/light-dark.png) | ![雾透外观](docs/images/appearance/conversation-mist.png) |
 
-可在客户端 **设置 → 外观** 中自由切换 **系统跟随、浅色、深色、雾透玻璃**。
+在客户端 **设置 → 外观** 中选择 **系统、浅色、深色、雾透、[速写本](docs/images/appearance/sketchbook.png)**。默认跟随系统。
 
 打开对话里的 **执行记录** 即可查看模型办公室。图中两位代理都使用 Claude，子代理在工位处理任务，主代理在沙发旁待命。下方保留每次运行的工具调用、审批和异常记录。
 

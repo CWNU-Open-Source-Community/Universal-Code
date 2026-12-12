@@ -34,12 +34,13 @@ Open **Settings → Appearance** to choose a theme. Your choice is saved on the 
 | 浅色 / Light | 明亮的中性白色界面。A bright, neutral white interface. |
 | 深色 / Dark | 深灰界面与玻璃材质。Dark gray surfaces with glass materials. |
 | 雾透 / Mist | 灰蓝透色与轻盈磨砂，可调模糊度、磨砂度、背景亮度和光斑。Muted blue-gray frosted surfaces with adjustable blur, opacity, brightness, and ambient glow. |
+| 速写本 / Sketchbook | 暖白纸面与金色笔触。新对话显示手绘插画，进入会话后收起。Warm paper tones and golden accents. A hand-drawn scene appears on the new chat screen and clears when a conversation starts. |
 
-![外观设置中的四个主题选项](images/appearance/theme-options.png)
+![外观设置中的五个主题选项](images/appearance/theme-options.png)
 
-系统选项的预览左右分色；其他预览展示对应主题的侧栏、对话与输入框。手动选择浅色、
-深色或雾透后，设备设置的变化不会覆盖该选择。雾透的「还原默认值」恢复标准云母参数。
-System uses a split preview; the other previews show their sidebar, conversation, and composer.
+系统选项的预览左右分色，其他预览展示对应主题的侧栏、对话与输入框。手动指定主题后，
+设备设置的变化不会覆盖该选择。雾透的「还原默认值」恢复标准云母参数。
+System uses a split preview. The other previews show their sidebar, conversation, and composer.
 An explicit theme stays selected when the device appearance changes. Mist’s **Reset to defaults**
 restores the standard Mica settings.
 
@@ -50,6 +51,11 @@ README 的分割图由同一对话的浅色与深色原图组合。
 Screenshots were captured from a production build in Edge on Windows at 1440 × 900 on
 2026-10-19. Project content, replies, and usage are offline demonstration data. The README
 combines the Light and Dark captures of the same conversation.
+
+![速写本的新对话界面 / New chat in Sketchbook](images/appearance/sketchbook.png)
+
+速写本与主题选项截图来自 2026-12-13 的 Windows / Chrome 生产构建，使用离线示例项目。
+The Sketchbook and theme picker screenshots use a local demo project in a production build on Windows and Chrome, captured on 2026-12-13.
 
 ### 窄窗口 / Narrow windows
 
