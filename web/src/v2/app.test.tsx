@@ -302,6 +302,36 @@ describe("V2Workbench resource navigation", () => {
     expectNoNavigationWrites(client);
   });
 
+  it.each([["run", "运行记录"], ["session", "会话记录"]])("restores a %s search, scroll and row only on return to its history entry", async (kind, label) => {
+    window.history.replaceState({}, "", "#/history");
+    const user = userEvent.setup();
+    const client = navigationClient();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: label }));
+    const input = screen.getByRole("searchbox", { name: `搜索${label}` });
+    const search = " FIRST turn ";
+    await user.type(input, search);
+    const record = { name: `打开${label} ${createdThread.id}` };
+    const row = await screen.findByRole("button", record);
+    row.closest("main")!.scrollTop = 172;
+    row.focus();
+    await user.keyboard("{Enter}");
+    expect(window.location.hash).toBe(`#/${kind}s/${createdThread.id}`);
+    expect(window.history.state).toEqual({ v2NavigationIndex: 1, v2PreviousHash: "#/history" });
+    await user.click(await screen.findByRole("button", { name: "返回历史记录" }, { timeout: 5_000 }));
+    const restored = await screen.findByRole("button", record);
+    expect(window.location.hash).toBe("#/history");
+    expect(restored).toHaveFocus();
+    expect(restored.closest("main")!.scrollTop).toBe(172);
+    expect(screen.getByRole("searchbox", { name: `搜索${label}` })).toHaveValue(search);
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "历史记录" }));
+    await screen.findByRole("heading", { name: "历史记录" });
+    expect(screen.queryByRole("searchbox", { name: `搜索${label}` })).not.toBeInTheDocument();
+    expectNoNavigationWrites(client);
+  });
+
   it("keeps a restored manual unread marker until an explicit sidebar click, including the current chat", async () => {
     const scope = `ds1_${"9".repeat(64)}`;
     useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1", app_version: "fixture", schema_version: 216, data_store_id: scope });

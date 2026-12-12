@@ -1,5 +1,5 @@
 import { useLocale, type LocaleText } from "../../lib/locale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, ArrowLeft, Check, ChevronRight, CircleAlert, KeyRound, LoaderCircle,
@@ -525,6 +525,18 @@ function timestampLabel(t: LocaleText, value: string): string {
   if (!value) return t("未记录", "Not recorded");
   const parsed = new Date(value);
   return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString(t("zh-CN", "en-US"));
+}
+
+// Native focus scrolling can leave a partially visible textarea behind the sticky actions.
+function revealProviderControl({ currentTarget, target }: FocusEvent<HTMLFormElement>) {
+  const actions = currentTarget.querySelector(".v2-provider-actions");
+  const scroll = currentTarget.closest(".v2-settings-scroll");
+  if (!scroll || !actions || actions.contains(target) || !target.matches(":focus-visible")) return;
+  const control = (target.closest(".v2-provider-enabled") ?? target).getBoundingClientRect();
+  const top = scroll.getBoundingClientRect().top + 8;
+  const bottom = actions.getBoundingClientRect().top - 8;
+  if (control.top < top) scroll.scrollTop += control.top - top;
+  else if (control.bottom > bottom) scroll.scrollTop += Math.min(control.bottom - bottom, control.top - top);
 }
 
 export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
@@ -1135,7 +1147,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
 	  disabled={busy || harnessBusy} onClick={closeEditor} type="button">
       <ArrowLeft aria-hidden="true" size={17} /></button>
     <h1>{draft.existing ? t("编辑供应商", "Edit provider") : t("添加供应商", "Add provider")}</h1></div>
-    <form className="v2-provider-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
+    <form className="v2-provider-form" onFocus={revealProviderControl} onSubmit={(event) => { event.preventDefault(); save(); }}>
       <fieldset className="v2-provider-operation-lock" disabled={busy || harnessBusy}>
       {quickSetup && <section className="v2-settings-card v2-provider-fields v2-provider-quick" aria-labelledby="provider-quick-title">
         <header><h2 id="provider-quick-title">{draft.displayName}</h2>

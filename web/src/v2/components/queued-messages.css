@@ -33,7 +33,10 @@
 .v2-queued-messages .v2-queue-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: 0 0 28px; padding: 0; color: var(--v2-muted); }
 .v2-queued-messages .v2-queue-promote { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 28px; flex: 0 0 auto; padding: 0 5px; color: var(--v2-muted); font-size: 11px; white-space: nowrap; }
 .v2-queue-content { max-height: min(120px, 24dvh); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--v2-border-strong) transparent; }
-.v2-queue-content:has(.v2-queue-editor, .v2-queued-message-pending) { max-height: min(220px, 26dvh); }
+.v2-queue-content:has(.v2-queue-editor, .v2-queued-message-pending) {
+  --queue-edit-height: min(220px, 26dvh);
+  max-height: var(--queue-edit-height);
+}
 .v2-queue-content > ol { list-style: none; padding: 0; margin: 0; }
 .v2-queue-content > ol[hidden] { display: none; }
 .v2-queue-content > ol > li { min-width: 0; padding: 0; }
@@ -70,7 +73,22 @@
 .v2-queue-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 6px 9px; text-align: left; }
 .v2-queue-menu svg { flex-shrink: 0; }
 .v2-queue-editor, .v2-queued-message-pending { margin-top: 6px; padding: 10px 6px 6px; border-top: 1px solid var(--v2-border); overflow-wrap: anywhere; }
-.v2-queue-editor textarea { display: block; box-sizing: border-box; width: 100%; min-height: 88px; padding: 9px; margin: 6px 0; resize: vertical; font: var(--prayu-message-size, 16px)/calc(1em + 8px) var(--prayu-font-ui); color: var(--v2-ink); background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: 9px; }
+.v2-queue-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  /* Leave the label and action row visible even when the queue is short. */
+  min-height: 46px;
+  height: clamp(46px, calc(var(--queue-edit-height) - 84px), 116px);
+  padding: 9px;
+  margin: 6px 0;
+  resize: vertical;
+  font: var(--prayu-message-size, 16px)/calc(1em + 8px) var(--prayu-font-ui);
+  color: var(--v2-ink);
+  background: var(--v2-control);
+  border: 1px solid var(--v2-border);
+  border-radius: 9px;
+}
 .v2-queued-message-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .v2-queued-message-actions button, .v2-queued-message-pending button { min-height: 30px; padding: 4px 9px; background: var(--v2-control); }
 .v2-queued-messages p { margin: 6px; overflow-wrap: anywhere; }

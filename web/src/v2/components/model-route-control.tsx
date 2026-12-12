@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
   LoaderCircle, RotateCcw, Settings } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import { useLocale } from "../../lib/locale";
 import { useChatShortcuts } from "../chat-preferences";
+import { moveMenuFocus } from "../menu-focus";
 import type { AvailableModelRouteCollectionView, AvailableModelRouteView,
   ThreadModelRouteView } from "../../api/types";
 
@@ -85,28 +86,6 @@ function unavailableReason(route: V2AvailableModelRoute, t: ReturnType<typeof us
   return t("当前路由不可用", "Current route unavailable");
 }
 
-function focusMenuItem(root: HTMLElement | null, position: "first" | "last") {
-  const items = [...(root?.querySelectorAll<HTMLButtonElement>(
-    '[role^="menuitem"]:not(:disabled)',
-  ) ?? [])];
-  const target = position === "first" ? items[0] : items.at(-1);
-  target?.focus();
-}
-
-function moveMenuFocus(event: ReactKeyboardEvent<HTMLElement>) {
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-  const menu = event.currentTarget;
-  const items = [...menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')];
-  if (!items.length) return;
-  event.preventDefault();
-  if (event.key === "Home") return items[0]?.focus();
-  if (event.key === "End") return items.at(-1)?.focus();
-  const current = items.indexOf(document.activeElement as HTMLButtonElement);
-  const delta = event.key === "ArrowDown" ? 1 : -1;
-  const next = current < 0 ? 0 : (current + delta + items.length) % items.length;
-  items[next]?.focus();
-}
-
 export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive = false,
   onManageModels, onPendingRouteChange }: {
   client: APIClient;
@@ -126,8 +105,8 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
   const [nextRunNotice, setNextRunNotice] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const settingsMenuRef = useRef<HTMLDivElement>(null);
-  const modelsMenuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const open = level !== "closed";
   const pendingFocusOriginRef = useRef<HTMLElement | null>(null);
   const routeKey = ["v2", "thread", threadID, "model-route"] as const;
   const catalogKey = ["v2", "models", "available-routes"] as const;
@@ -212,10 +191,41 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
   }, [level]);
 
   useLayoutEffect(() => {
-    // Focus while the newly opened menu is committed, before the operator can
-    // move elsewhere. A delayed frame could override newer keyboard/input focus.
-    if (level === "settings") focusMenuItem(settingsMenuRef.current, "first");
-    if (level === "models") focusMenuItem(modelsMenuRef.current, "first");
+    const menu = menuRef.current;
+    if (!open || !menu) return;
+    // The composer is centered on a new thread and bottom-aligned in a conversation.
+    // Its footer becomes the positioning parent at compact widths.
+    const surface = menu.closest(".v2-product-surface");
+    const composer = menu.closest(".v2-composer-dock");
+    const position = () => {
+      const anchor = menu.offsetParent?.getBoundingClientRect();
+      if (!anchor) return;
+      const bounds = surface?.getBoundingClientRect();
+      const above = anchor.top - Math.max(0, bounds?.top ?? 0);
+      const below = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight) - anchor.bottom;
+      const flip = above < 190 && below > above;
+      menu.toggleAttribute("data-below", flip);
+      // Allow for the trigger gap, edge inset and the popover's own border.
+      const border = menu.offsetHeight - menu.clientHeight;
+      const room = (flip ? below : above) - 16 - border;
+      menu.style.setProperty("--v2-route-room", `${Math.max(0, room)}px`);
+    };
+    position();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(position) : null;
+    if (composer) observer?.observe(composer);
+    if (surface) observer?.observe(surface);
+    const scroller = menu.closest(".v2-new-conversation");
+    scroller?.addEventListener("scroll", position);
+    window.addEventListener("resize", position);
+    return () => {
+      observer?.disconnect();
+      scroller?.removeEventListener("scroll", position);
+      window.removeEventListener("resize", position);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    menuRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')?.focus();
   }, [level]);
 
   const groups = useMemo(() => {
@@ -281,75 +291,74 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
       <ChevronDown aria-hidden="true" size={14} />
     </button>
 
-    {level === "settings" && <div aria-label={t("模型与响应设置", "Model and response settings")}
-      className="v2-model-route-popover v2-model-route-settings" onKeyDown={moveMenuFocus}
-      ref={settingsMenuRef} role="menu">
-      {current && <dl className="v2-model-route-current" aria-label={t("当前模型完整路由", "Full current model route")}>
-        <div><dt>{t("供应商", "Provider")}</dt><dd>{providerLabel}{providerLabel !== current.provider ? `（${current.provider}）` : ""}</dd></div>
-        <div><dt>{t("模型 ID", "Model ID")}</dt><dd><code>{current.model}</code></dd></div>
-      </dl>}
-      <button onClick={() => setLevel("models")} onKeyDown={(event) => {
-        if (event.key === "ArrowRight") { event.preventDefault(); setLevel("models"); }
-      }} role="menuitem" type="button">
-        <span>{t("模型", "Model")}</span><strong title={routeDescription}>{triggerLabel}</strong><ChevronRight aria-hidden="true" size={15} />
-      </button>
-      <button disabled role="menuitem" title={t("当前供应商尚未声明 reasoning_effort", "The current provider has not declared reasoning_effort")} type="button">
-        <span>{t("推理强度", "Reasoning effort")}</span><strong>{t("随模型", "Model default")}</strong><ChevronRight aria-hidden="true" size={15} />
-      </button>
-      <button disabled role="menuitem" title={t("速度由当前模型路由决定", "Speed is determined by the current model route")} type="button">
-        <span>{t("速度", "Speed")}</span><strong>{t("自动", "Automatic")}</strong><ChevronRight aria-hidden="true" size={15} />
-      </button>
-      <i aria-hidden="true" />
-      <button disabled={mutation.isPending || !current || current.source === "default"}
-        onClick={resetRoute} role="menuitem" type="button">
-        <RotateCcw aria-hidden="true" size={15} /><span>{t("重置为默认设置", "Reset to defaults")}</span>
-      </button>
-      {nextRunNotice && <p className="v2-model-route-notice">{t("当前执行继续使用原模型，下一轮使用所选模型。", "The current execution keeps its model. The selected model will be used in the next turn.")}</p>}
-      {mutation.isError && <p className="v2-model-route-error" role="alert">
-        <CircleAlert aria-hidden="true" size={14} />{mutation.error instanceof Error
-          ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</p>}
-    </div>}
-
-    {level === "models" && <div aria-label={t("选择模型路由", "Select model route")}
-      className="v2-model-route-popover v2-model-route-list" onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") {
+    {open && <div ref={menuRef} className="v2-model-route-popover" role="menu"
+      aria-label={level === "settings" ? t("模型与响应设置", "Model and response settings") : t("选择模型路由", "Select model route")}
+      onKeyDown={(event) => {
+        if (level === "models" && event.key === "ArrowLeft") {
           event.preventDefault();
           setLevel("settings");
           return;
         }
         moveMenuFocus(event);
-      }} ref={modelsMenuRef} role="menu">
-      <header><button aria-label={t("返回模型设置", "Back to model settings")} onClick={() => setLevel("settings")}
-        role="menuitem" type="button"><ChevronLeft aria-hidden="true" size={16} /></button>
-        <strong>{t("模型", "Model")}</strong></header>
-      <div className="v2-model-route-scroll">
-        {catalogQuery.isLoading && <p className="v2-model-route-empty">
-          <LoaderCircle aria-hidden="true" className="spin" size={15} />{t("正在读取可用模型…", "Loading available models…")}</p>}
-        {catalogQuery.isError && <p className="v2-model-route-error" role="alert">
-          <CircleAlert aria-hidden="true" size={14} />{t("模型列表暂时不可用", "Model list temporarily unavailable")}</p>}
-        {!catalogQuery.isLoading && !catalogQuery.isError && groups.length === 0 &&
-          <p className="v2-model-route-empty">{t("还没有可用模型。请先配置供应商和 API Key。", "No models available yet. Configure a provider and API key first.")}</p>}
-        {groups.map((group) => <section aria-label={group.name} key={group.id}>
-          <h3>{group.name}</h3>
-          {group.routes.map((route) => {
-            const selected = current?.provider === route.provider_id && current.model === route.model;
-            const reason = route.selectable ? "" : unavailableReason(route, t);
-            return <button aria-checked={selected} disabled={!route.selectable || mutation.isPending}
-              key={`${route.provider_id}\u0000${route.model}`}
-              onClick={() => selectRoute(route)}
-              role="menuitemradio" title={reason || `${group.name} · ${route.model}`} type="button">
-              <span><strong>{route.model}</strong>{reason && <small>{reason}</small>}</span>
-              {selected && <Check aria-hidden="true" size={16} />}
-            </button>;
-          })}
-        </section>)}
-      </div>
-      <footer>{mutation.isError && <span className="v2-model-route-error" role="alert">
+      }}>
+      {level === "settings" ? <div key="settings" className="v2-model-route-settings">
+        {current && <dl className="v2-model-route-current" aria-label={t("当前模型完整路由", "Full current model route")}>
+          <div><dt>{t("供应商", "Provider")}</dt><dd>{providerLabel}{providerLabel !== current.provider ? `（${current.provider}）` : ""}</dd></div>
+          <div><dt>{t("模型 ID", "Model ID")}</dt><dd><code>{current.model}</code></dd></div>
+        </dl>}
+        <button onClick={() => setLevel("models")} onKeyDown={(event) => {
+          if (event.key === "ArrowRight") { event.preventDefault(); setLevel("models"); }
+        }} role="menuitem" type="button">
+          <span>{t("模型", "Model")}</span><strong title={routeDescription}>{triggerLabel}</strong><ChevronRight aria-hidden="true" size={15} />
+        </button>
+        <button disabled role="menuitem" title={t("当前供应商尚未声明 reasoning_effort", "The current provider has not declared reasoning_effort")} type="button">
+          <span>{t("推理强度", "Reasoning effort")}</span><strong>{t("随模型", "Model default")}</strong><ChevronRight aria-hidden="true" size={15} />
+        </button>
+        <button disabled role="menuitem" title={t("速度由当前模型路由决定", "Speed is determined by the current model route")} type="button">
+          <span>{t("速度", "Speed")}</span><strong>{t("自动", "Automatic")}</strong><ChevronRight aria-hidden="true" size={15} />
+        </button>
+        <i aria-hidden="true" />
+        <button disabled={mutation.isPending || !current || current.source === "default"}
+          onClick={resetRoute} role="menuitem" type="button">
+          <RotateCcw aria-hidden="true" size={15} /><span>{t("重置为默认设置", "Reset to defaults")}</span>
+        </button>
+        {nextRunNotice && <p className="v2-model-route-notice">{t("当前执行继续使用原模型，下一轮使用所选模型。", "The current execution keeps its model. The selected model will be used in the next turn.")}</p>}
+        {mutation.isError && <p className="v2-model-route-error" role="alert">
           <CircleAlert aria-hidden="true" size={14} />{mutation.error instanceof Error
-            ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</span>}
-        <button onClick={closeForNavigation} role="menuitem" type="button">
-        <Settings aria-hidden="true" size={15} /><span>{hasSelectableRoutes ? t("管理模型供应商…", "Manage model providers…") : t("添加模型供应商", "Add model provider")}</span>
-      </button></footer>
+            ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</p>}
+      </div> : <div key="models" className="v2-model-route-list">
+        <header><button aria-label={t("返回模型设置", "Back to model settings")} onClick={() => setLevel("settings")}
+          role="menuitem" type="button"><ChevronLeft aria-hidden="true" size={16} /></button>
+          <strong>{t("模型", "Model")}</strong></header>
+        <div className="v2-model-route-scroll">
+          {catalogQuery.isLoading && <p className="v2-model-route-empty">
+            <LoaderCircle aria-hidden="true" className="spin" size={15} />{t("正在读取可用模型…", "Loading available models…")}</p>}
+          {catalogQuery.isError && <p className="v2-model-route-error" role="alert">
+            <CircleAlert aria-hidden="true" size={14} />{t("模型列表暂时不可用", "Model list temporarily unavailable")}</p>}
+          {!catalogQuery.isLoading && !catalogQuery.isError && groups.length === 0 &&
+            <p className="v2-model-route-empty">{t("还没有可用模型。请先配置供应商和 API Key。", "No models available yet. Configure a provider and API key first.")}</p>}
+          {groups.map((group) => <section aria-label={group.name} key={group.id}>
+            <h3>{group.name}</h3>
+            {group.routes.map((route) => {
+              const selected = current?.provider === route.provider_id && current.model === route.model;
+              const reason = route.selectable ? "" : unavailableReason(route, t);
+              return <button aria-checked={selected} disabled={!route.selectable || mutation.isPending}
+                key={`${route.provider_id}\u0000${route.model}`}
+                onClick={() => selectRoute(route)}
+                role="menuitemradio" title={reason || `${group.name} · ${route.model}`} type="button">
+                <span><strong>{route.model}</strong>{reason && <small>{reason}</small>}</span>
+                {selected && <Check aria-hidden="true" size={16} />}
+              </button>;
+            })}
+          </section>)}
+        </div>
+        <footer>{mutation.isError && <span className="v2-model-route-error" role="alert">
+            <CircleAlert aria-hidden="true" size={14} />{mutation.error instanceof Error
+              ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</span>}
+          <button onClick={closeForNavigation} role="menuitem" type="button">
+          <Settings aria-hidden="true" size={15} /><span>{hasSelectableRoutes ? t("管理模型供应商…", "Manage model providers…") : t("添加模型供应商", "Add model provider")}</span>
+        </button></footer>
+      </div>}
     </div>}
   </div>;
 }

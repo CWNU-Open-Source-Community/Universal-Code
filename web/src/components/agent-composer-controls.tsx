@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties,
-  type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BrainCircuit,
@@ -64,16 +63,15 @@ function ComposerAddMenu({ planMode, targetMode, onPlanModeChange, onTargetModeC
   onOpenPlugins?: () => void;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useDismissiblePopover(root, open, setOpen);
+  const { open, root, trigger, toggle, dismiss } = useDismissiblePopover();
   const select = (action?: () => void) => {
+    // A dialog opened by a menu item needs a persistent return target.
+    dismiss();
     action?.();
-    setOpen(false);
   };
   return <div className="composer-popover-root" ref={root}>
     <button aria-expanded={open} aria-haspopup="menu" aria-label={t("添加", "Add")}
-      className="composer-icon-button" onClick={() => setOpen((current) => !current)}
+      className="composer-icon-button" onClick={toggle} ref={trigger}
       title={t("添加", "Add")} type="button"><Plus aria-hidden="true" size={19} /></button>
     {open && <div aria-label={t("添加到任务", "Add to task")} className="composer-popover composer-add-popover" role="menu">
       <span className="composer-popover-heading">{t("添加", "Add")}</span>
@@ -120,10 +118,8 @@ function ContextMeter({ used, capacity, partial }: {
 
 function ModelQuickPicker({ client, route }: { client: APIClient; route: string }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const { open, root, trigger, toggle, dismiss } = useDismissiblePopover();
   const queryClient = useQueryClient();
-  useDismissiblePopover(root, open, setOpen);
   const query = useQuery({
     queryKey: ["models", "availability"],
     queryFn: ({ signal }) => client.modelAvailability(signal),
@@ -136,13 +132,14 @@ function ModelQuickPicker({ client, route }: { client: APIClient; route: string 
         version: "model_route_control.v1", provider, model,
       }),
     onSuccess: () => {
-      setOpen(false);
+      dismiss();
       void queryClient.invalidateQueries({ queryKey: ["models", "availability"] });
     },
   });
   const selected = query.data?.routes.find((candidate) => candidate.name === route);
   const refresh = async () => {
     if (mutation.isPending || query.isFetching) return;
+    trigger.current?.focus({ preventScroll: true });
     const result = await query.refetch();
     if (!result.isError) mutation.reset();
   };
@@ -154,7 +151,7 @@ function ModelQuickPicker({ client, route }: { client: APIClient; route: string 
   return <div className="composer-popover-root" ref={root}>
     <button aria-expanded={open} aria-haspopup="menu"
       aria-label={t(`选择模型，当前 ${label}`, `Select model, current ${label}`)} className="composer-model-button"
-      onClick={() => setOpen((current) => !current)} title={t(`模型路由：${route}`, `Model route: ${route}`)} type="button">
+      onClick={toggle} ref={trigger} title={t(`模型路由：${route}`, `Model route: ${route}`)} type="button">
       {query.isFetching || mutation.isPending
         ? <LoaderCircle aria-hidden="true" className="spin" size={14} /> : null}
       <span>{label}</span><ChevronDown aria-hidden="true" size={14} />
@@ -167,7 +164,7 @@ function ModelQuickPicker({ client, route }: { client: APIClient; route: string 
         const active = selected?.provider === option.provider && selected.model === option.model;
         return <button disabled={!client.hasModelControl || mutation.isPending || query.isFetching}
           key={`${option.provider}/${option.model}`}
-          onClick={() => mutation.mutate(option)} role="menuitemradio"
+          onClick={() => { trigger.current?.focus({ preventScroll: true }); mutation.mutate(option); }} role="menuitemradio"
           aria-checked={active} type="button">
           <span><strong>{option.model}</strong><small>{option.provider}</small></span>
           {active && <Check aria-hidden="true" size={15} />}
@@ -185,18 +182,16 @@ function ModelQuickPicker({ client, route }: { client: APIClient; route: string 
 
 function ReasoningPicker() {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useDismissiblePopover(root, open, setOpen);
+  const { open, root, trigger, toggle, dismiss } = useDismissiblePopover();
   return <div className="composer-popover-root reasoning-picker" ref={root}>
     <button aria-expanded={open} aria-haspopup="menu" aria-label={t("推理强度，当前标准", "Reasoning effort, standard")}
       className="composer-reasoning-button"
-      onClick={() => setOpen((current) => !current)} title={t("推理强度", "Reasoning effort")} type="button">
+      onClick={toggle} ref={trigger} title={t("推理强度", "Reasoning effort")} type="button">
       <BrainCircuit aria-hidden="true" size={14} /><span>{t("标准", "Standard")}</span><ChevronDown aria-hidden="true" size={14} />
     </button>
     {open && <div aria-label={t("推理强度", "Reasoning effort")} className="composer-popover composer-reasoning-popover" role="menu">
       <span className="composer-popover-heading">{t("推理强度", "Reasoning effort")}</span>
-      <button aria-checked="true" role="menuitemradio" type="button"><span><strong>{t("标准", "Standard")}</strong>
+      <button aria-checked="true" onClick={dismiss} role="menuitemradio" type="button"><span><strong>{t("标准", "Standard")}</strong>
         <small>{t("沿用当前连接的推理配置", "Use the reasoning configuration of this connection")}</small></span><Check aria-hidden="true" size={15} /></button>
       <button disabled role="menuitemradio" title={t("推理强度沿用当前连接配置", "Reasoning effort follows this connection's configuration")} type="button">
         <span><strong>{t("高", "High")}</strong><small>{t("待 Provider 适配", "Provider support pending")}</small></span></button>
@@ -206,23 +201,34 @@ function ReasoningPicker() {
   </div>;
 }
 
-function useDismissiblePopover(root: RefObject<HTMLDivElement | null>, open: boolean,
-  setOpen: Dispatch<SetStateAction<boolean>>) {
+function useDismissiblePopover() {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dismiss = useCallback(() => {
+    if (root.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }, []);
   useEffect(() => {
     if (!open) return;
-    const pointer = (event: MouseEvent) => {
+    const outside = (event: Event) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      dismiss();
     };
-    document.addEventListener("mousedown", pointer);
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("focusin", outside);
     window.addEventListener("keydown", keyboard);
     return () => {
-      document.removeEventListener("mousedown", pointer);
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("focusin", outside);
       window.removeEventListener("keydown", keyboard);
     };
-  }, [open, root, setOpen]);
+  }, [open, dismiss]);
+  return { open, root, trigger, toggle: () => setOpen((current) => !current), dismiss };
 }
 
 function formatTokens(value: number, locale: "zh-CN" | "en-US"): string {

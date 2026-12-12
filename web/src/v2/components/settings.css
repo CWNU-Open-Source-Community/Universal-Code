@@ -7,6 +7,10 @@
 .v2-execution-help { padding: 18px; overflow-wrap: anywhere; }
 .v2-execution-help p { color: var(--prayu-muted); line-height: 1.6; margin: 10px 0 0; }
 .v2-execution-settings .permission-option-grid > button > span { min-width: 0; overflow-wrap: anywhere; }
+.v2-execution-settings .permission-option-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr)); }
+.v2-execution-settings .permission-option-grid-three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr)); }
+.v2-execution-settings .permission-option-grid strong { white-space: normal; font-size: 12px; }
+.v2-execution-settings .permission-option-grid small { font-size: 11px; }
 .v2-settings-card {
   background: color-mix(in srgb, var(--prayu-surface-solid) 60%, transparent);
   border: 1px solid var(--v2-border);
@@ -180,7 +184,8 @@
 .v2-provider-fields > header p { color: var(--v2-muted); font-size: 12px; line-height: 1.4; margin: 0; }
 .v2-provider-grid { display: grid; gap: 14px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; }
 .v2-provider-grid > label,
-.v2-provider-credential-row > label { color: var(--v2-ink); display: grid; font-size: 12px; font-weight: 600; gap: 7px; min-width: 0; }
+.v2-provider-credential-row > label { color: var(--v2-ink); display: grid; font-size: 12px; font-weight: 600; gap: 7px; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; }
+.v2-provider-grid > label:has(select) { align-content: end; }
 .v2-provider-grid > .is-wide { grid-column: 1 / -1; }
 .v2-provider-field-help { color: var(--v2-muted); font-size: 12px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
 .v2-provider-model-add { align-items: end; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) auto; }
@@ -441,7 +446,7 @@
   .v2-theme-options { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v2-provider-heading { align-items: stretch; flex-direction: column; }
   .v2-provider-heading > button { align-self: flex-start; }
-  .v2-provider-grid { grid-template-columns: 1fr; }
+  .v2-provider-grid { grid-template-columns: minmax(0, 1fr); }
   .v2-provider-grid > .is-wide { grid-column: auto; }
   .v2-provider-model-add,
 .v2-provider-policy-fields { grid-template-columns: 1fr; }

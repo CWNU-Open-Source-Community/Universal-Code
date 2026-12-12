@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { Command as CommandIcon, Search, X } from "lucide-react";
 import { useLocale } from "../lib/locale";
 import { useModalFocusTrap } from "../hooks/use-modal-focus-trap";
@@ -17,7 +18,8 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useModalFocusTrap<HTMLElement>(open, () => setOpen(false), false, inputRef);
+  const activeOption = useRef<HTMLButtonElement>(null);
+  const dialogRef = useModalFocusTrap<HTMLElement>(open, () => setOpen(false), false, inputRef, { isolateBackground: true });
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     if (!needle) return commands;
@@ -29,6 +31,7 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
     const shortcut = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLocaleLowerCase() === "k") {
+        if (!dialogRef.current && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
         event.preventDefault();
         setOpen((current) => !current);
       }
@@ -47,6 +50,10 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
   useEffect(() => {
     setSelected((current) => Math.min(current, Math.max(0, filtered.length - 1)));
   }, [filtered.length]);
+
+  useLayoutEffect(() => {
+    activeOption.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+  }, [open, selected, query]);
 
   const execute = (command: CommandPaletteCommand | undefined) => {
     if (!command) return;
@@ -74,8 +81,10 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
       onClick={() => setOpen(true)} title={t("命令面板", "Command palette")} type="button">
       <CommandIcon aria-hidden="true" size={16} />
     </button>
-    {open && <div className="command-palette-backdrop" onMouseDown={(event) => {
-      if (event.currentTarget === event.target) setOpen(false);
+    {open && createPortal(<div className="command-palette-backdrop" onMouseDown={(event) => {
+      if (event.currentTarget !== event.target || event.button !== 0) return;
+      event.preventDefault();
+      setOpen(false);
     }}>
       <section aria-label={t("命令面板", "Command palette")} aria-modal="true" className="command-palette"
         ref={dialogRef} role="dialog" tabIndex={-1}>
@@ -83,7 +92,7 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
           <Search aria-hidden="true" size={17} />
           <input aria-activedescendant={filtered[selected] ? `command-${filtered[selected].id}` : undefined}
             aria-controls="command-palette-results" aria-label={t("查找命令", "Find a command")}
-            onChange={(event) => setQuery(event.target.value)} onKeyDown={navigate}
+            onChange={(event) => { setQuery(event.target.value); setSelected(0); }} onKeyDown={navigate}
             placeholder={t("查找命令", "Find a command")} ref={inputRef} type="search" value={query} />
           <button aria-label={t("关闭命令面板", "Close command palette")} className="icon-button"
             onClick={() => setOpen(false)} title={t("关闭", "Close")} type="button">
@@ -93,13 +102,14 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
         <div className="command-palette-results" id="command-palette-results" role="listbox">
           {filtered.map((command, index) => <button aria-selected={selected === index}
             className={selected === index ? "selected" : ""} id={`command-${command.id}`}
-            key={command.id} onClick={() => execute(command)} onMouseEnter={() => setSelected(index)}
+            key={command.id} onClick={() => execute(command)} onMouseMove={() => setSelected(index)}
+            ref={selected === index ? activeOption : undefined}
             role="option" type="button">
             <span>{command.label}</span><small>{command.group}</small>
           </button>)}
           {filtered.length === 0 && <div className="command-palette-empty">{t("没有匹配的命令", "No matching command")}</div>}
         </div>
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }

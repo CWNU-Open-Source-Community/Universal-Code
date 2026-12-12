@@ -276,7 +276,16 @@ function QueueEditor({ edit, current, client, document, store, locked, queueKnow
         oldSHA256: edit.message.content_sha256, content: latest.snapshot.text.trim(), draftRef: latest.ref, operationKey: crypto.randomUUID() });
     } catch (failure) { setError(explanation(failure, t)); }
   };
-  return <div className="v2-queue-editor">
+  return <div className="v2-queue-editor" onFocus={(event) => {
+    // Browser autofocus only reveals the textarea. Keep its actions in the same scrollport.
+    const editor = event.currentTarget;
+    const queue = editor.parentElement;
+    if (!queue || editor.offsetHeight > queue.clientHeight) return;
+    const { top, bottom } = editor.getBoundingClientRect();
+    const bounds = queue.getBoundingClientRect();
+    if (top < bounds.top) queue.scrollTop += top - bounds.top;
+    else if (bottom > bounds.bottom) queue.scrollTop += bottom - bounds.bottom;
+  }}>
     {previousRun && <p>{t("上轮编辑稿 · 原执行", "Previous edit · Original run ")}{edit.runID}</p>}
     <label>{t(`编辑消息 ${edit.message.sequence}`, `Edit message ${edit.message.sequence}`)}<textarea aria-label={t(`编辑消息 ${edit.message.sequence}`, `Edit message ${edit.message.sequence}`)} value={state.snapshot.text} rows={4} autoFocus={focus}
       onChange={(event) => { document.update(scope, { text: event.target.value }, state.ref); refresh(); }} /></label>

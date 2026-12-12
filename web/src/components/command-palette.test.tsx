@@ -3,6 +3,34 @@ import userEvent from "@testing-library/user-event";
 import { CommandPalette } from "./command-palette";
 
 describe("CommandPalette", () => {
+  it("keeps the active command in view on wraparound without taking focus from search", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CommandPalette commands={[
+      { id: "files", label: "Open Files", group: "Navigate", run: vi.fn() },
+      { id: "refresh", label: "Refresh Run data", group: "Data", run: vi.fn() },
+    ]} />);
+    const opener = screen.getByRole("button", { name: "Open command palette" });
+    await user.click(opener);
+    expect(container).toHaveAttribute("inert");
+    const input = screen.getByRole("searchbox");
+    const [first, last] = screen.getAllByRole("option");
+    first.scrollIntoView = vi.fn();
+    last.scrollIntoView = vi.fn();
+    await user.keyboard("{ArrowUp}");
+    expect(last.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "instant" });
+    expect(input).toHaveAttribute("aria-activedescendant", last.id);
+    expect(input).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(first.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "instant" });
+    expect(input).toHaveAttribute("aria-activedescendant", first.id);
+    await user.keyboard("{Escape}");
+    expect(container).not.toHaveAttribute("inert");
+    expect(opener).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("dialog").parentElement!);
+    expect(opener).toHaveFocus();
+  });
+
   it("opens from the keyboard, filters, and invokes only supplied commands", async () => {
     const openFiles = vi.fn();
     const refresh = vi.fn();

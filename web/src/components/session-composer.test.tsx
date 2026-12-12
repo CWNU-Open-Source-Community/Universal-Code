@@ -47,6 +47,27 @@ beforeEach(() => {
 });
 
 describe("SessionComposer", () => {
+  it("isolates the file browser and restores Add after the menu item has unmounted", async () => {
+    const client = { hasSessionMessages: true, hasEvidenceAttachment: true,
+      workspaceExplore: vi.fn(() => new Promise(() => undefined)) } as unknown as APIClient;
+    const user = userEvent.setup();
+    const { container } = render(withProvider(<SessionComposer client={client} sessionID="sess-1"
+      run={runningRun} workspaceID="project-1" />));
+    const add = screen.getByRole("button", { name: "Add" });
+    add.focus();
+    await user.keyboard("{Enter}{Tab}{Enter}");
+    const dialog = screen.getByRole("dialog", { name: "Files and folders" });
+    expect(container).not.toContainElement(dialog);
+    expect(container).toHaveAttribute("inert");
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(container).not.toHaveAttribute("inert");
+    expect(add).toHaveFocus();
+    await user.keyboard("{Enter}{Tab}{Enter}");
+    await user.click(screen.getByRole("dialog").parentElement!);
+    expect(add).toHaveFocus();
+  });
+
   it("reuses an in-memory operation key after uncertain failure and clears on success", async () => {
     const submitSessionMessage = vi.fn()
       .mockRejectedValueOnce(new Error("response unavailable"))

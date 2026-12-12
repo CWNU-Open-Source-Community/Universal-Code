@@ -443,8 +443,9 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         onOpenChange={setReferencePickerOpen} returnFocusRef={addTriggerRef}
         onChange={references.update} workspaceID={workspaceID} />}
       {slash !== null && !disabled && <V2PromptCommandMenu storage={slashStorage.current} slash={slash}
+        focusEditor={() => inputRef.current?.focus()}
         onSelect={(expanded) => {
-            setContent(expanded);
+          setContent(expanded);
           setError(null);
           requestAnimationFrame(() => inputRef.current?.focus());
         }} />}

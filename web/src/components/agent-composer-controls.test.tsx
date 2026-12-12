@@ -54,6 +54,29 @@ function deferred<T>() {
 }
 
 describe("AgentComposerControls", () => {
+  it("returns Escape to the active menu trigger and lets Tab move outside", async () => {
+    const user = userEvent.setup();
+    renderControls(modelClient(), { onOpenFiles: vi.fn() });
+    for (const [name, role, item] of [
+      [/选择模型，当前/, "menuitemradio", /mock-code/],
+      [/推理强度，当前/, "menuitemradio", /标准/],
+      [/^添加$/, "menuitem", /文件和文件夹/],
+    ] as const) {
+      const trigger = screen.getByRole("button", { name });
+      trigger.focus();
+      await user.keyboard("{Enter}");
+      const option = await screen.findByRole(role, { name: item });
+      await user.tab();
+      expect(option).toHaveFocus();
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    }
+    await user.keyboard("{Enter}{Tab}{Tab}");
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("keeps model discovery lazy and exposes task modes, files, plugins, and context", async () => {
     const user = userEvent.setup();
     const client = modelClient();

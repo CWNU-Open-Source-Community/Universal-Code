@@ -5,12 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderComponent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
-import { HistoryRecordBrowser } from "./history-record-browser";
+import { HistoryRecordBrowser, type HistoryRecordPosition } from "./history-record-browser";
 
-function mount(getPage: ReturnType<typeof vi.fn>) {
+function mount(getPage: ReturnType<typeof vi.fn>, initialPosition?: HistoryRecordPosition) {
   const onOpen = vi.fn();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <HistoryRecordBrowser client={{ getPage } as unknown as APIClient} onOpen={onOpen} />
+    <HistoryRecordBrowser client={{ getPage } as unknown as APIClient} initialPosition={initialPosition} onOpen={onOpen} />
   </QueryClientProvider>);
   return onOpen;
 }
@@ -18,6 +18,25 @@ const record = (id: string) => ({ id, status: "completed", updated_at: "2026-09-
 const page = (items: unknown[], next_cursor = "") => ({ items, page: { limit: 50, next_cursor } });
 
 describe("History record browser", () => {
+  it("falls back to the restored search when the original record is no longer present", async () => {
+    mount(vi.fn().mockResolvedValue(page([])), { kind: "run", id: "run-old", search: "old", scrollTop: 200 });
+    await screen.findByText("已加载记录中没有匹配项");
+    const search = screen.getByRole("searchbox", { name: "搜索运行记录" });
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("old");
+  });
+
+  it("keeps user focus when a slow return query finishes", async () => {
+    let resolve!: (value: ReturnType<typeof page>) => void;
+    const getPage = vi.fn(() => new Promise<ReturnType<typeof page>>((done) => { resolve = done; }));
+    mount(getPage, { kind: "session", id: "session-b", search: "session", scrollTop: 200 });
+    const search = screen.getByRole("searchbox", { name: "搜索会话记录" });
+    search.focus();
+    resolve(page([record("session-b")]));
+    await screen.findByRole("button", { name: "打开会话记录 session-b" });
+    expect(search).toHaveFocus();
+  });
+
   it("presents a running Run as an unfinished execution record without guessing live activity or fetching each Run", async () => {
     const getPage = vi.fn().mockResolvedValue(page([{ ...record("run-open"), status: "running" }]));
     mount(getPage);
@@ -41,7 +60,7 @@ describe("History record browser", () => {
     expect(screen.getByText("已加载记录中没有匹配项")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "加载更早运行记录" }));
     await user.click(await screen.findByRole("button", { name: "打开运行记录 run-old" }));
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-old");
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-old", { search: "run-old", scrollTop: 0 });
     expect(getPage).toHaveBeenLastCalledWith("/runs", { limit: 50 }, "older", expect.any(AbortSignal));
     expect(getPage).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "搜索已加载的运行 ID");
@@ -58,7 +77,7 @@ describe("History record browser", () => {
     await user.click(screen.getByRole("button", { name: "会话记录" }));
     await user.click(await screen.findByRole("button", { name: "打开会话记录 session-b" }));
     expect(screen.getByRole("button", { name: "打开会话记录 session-a" })).toHaveTextContent("未关闭");
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("session", "session-b");
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("session", "session-b", { search: "", scrollTop: 0 });
     expect(getPage).toHaveBeenCalledExactlyOnceWith("/sessions", { limit: 50 }, "", expect.any(AbortSignal));
     expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "搜索已加载的会话标题或 ID");
   });
@@ -97,7 +116,7 @@ describe("History record browser", () => {
     expect(failed.querySelector(".v2-record-status")).toHaveClass("is-failed");
     expect(pending.querySelector(".v2-record-status")).toHaveClass("is-pending");
     await user.click(pending);
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-approval");
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-approval", { search: "", scrollTop: 0 });
     expect(getPage).toHaveBeenCalledOnce();
   });
 

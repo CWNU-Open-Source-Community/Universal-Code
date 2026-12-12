@@ -7,5 +7,7 @@
 .github-review-thread summary { cursor: pointer; }
 .github-review-thread article { margin: 10px 0 10px 12px; }
 .github-review-thread p { white-space: pre-wrap; }
-.github-review-form label { display: flex; flex-direction: column; gap: 4px; }
+.github-review-form label { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
+.github-review-form label:has(> input[type="checkbox"]) { flex-direction: row; align-items: flex-start; }
+.github-review-form input[type="checkbox"] { flex: none; margin: 0.25em 0 0; }
 .github-review-preview-summary { flex-basis: 100%; overflow-wrap: anywhere; }

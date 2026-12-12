@@ -37,6 +37,11 @@ describe("WorkbenchDock", () => {
   it("groups ready tools and keeps the reserved browser unavailable", () => {
     renderDock();
 
+    const modal = render(<div aria-modal="true" role="dialog" />);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "j", ctrlKey: true });
+    expect(screen.queryByRole("region", { name: "底部面板" })).not.toBeInTheDocument();
+    modal.unmount();
+
     fireEvent.keyDown(window, { key: "g", ctrlKey: true, shiftKey: true });
     expect(screen.getByText("审阅")).toBeInTheDocument();
     expect(screen.getByText("未绑定项目。")).toBeInTheDocument();

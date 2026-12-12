@@ -304,6 +304,70 @@ async function narrowConversation(page: Page) {
   await expect(page.getByRole("navigation", { name: "对话导航", exact: true })).toBeHidden();
 }
 
+test("a new chat keeps both model menu levels clear of the title bar as the window shrinks", async ({ page }) => {
+  await connect(page);
+  const trigger = page.getByRole("button", { name: /^模型路由/ });
+  await trigger.click();
+  const models = page.getByRole("menuitem", { name: /^模型 / });
+  await models.press("ArrowRight");
+  const back = page.getByRole("menuitem", { name: "返回模型设置" });
+  await expect(back).toBeFocused();
+  for (const [width, height] of [[1366, 768], [1280, 720], [390, 684], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    // In-viewport alone misses the desktop drag region intercepting the button.
+    await expect.poll(() => back.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      const bar = document.querySelector(".v2-titlebar")!.getBoundingClientRect();
+      return rect.top >= bar.bottom && button.contains(document.elementFromPoint(
+        rect.left + rect.width / 2, rect.top + rect.height / 2));
+    })).toBe(true);
+    await expect(page.getByRole("menuitem", { name: /模型供应商/ })).toBeInViewport({ ratio: 1 });
+  }
+  await back.click();
+  await expect(models).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("long model IDs wrap inside their columns and keyboard focus clears the sticky provider actions", async ({ page }) => {
+  await connect(page);
+  await page.getByRole("button", { name: "接入模型", exact: true }).click();
+  await page.getByRole("button", { name: "打开自定义模型配置" }).click();
+  await page.getByRole("button", { name: "添加供应商", exact: true }).click();
+  const models = page.getByRole("textbox", { name: "模型列表" });
+  await models.fill("team/DeepCoderAutocompletionProductionReviewEngineReleaseCandidate\nacme-pro");
+  const images = page.getByRole("region", { name: "图片输入" });
+  await expect(images.getByRole("combobox")).toHaveCount(2);
+  for (const [width, height] of [[1280, 720], [390, 844], [840, 550]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => images.evaluate((section) => {
+      const [first, second] = Array.from(section.querySelectorAll("select"), el => el.getBoundingClientRect());
+      return (first.right <= second.left || first.bottom <= second.top)
+        && Array.from(section.querySelectorAll("label")).every(label => label.scrollWidth <= label.clientWidth + 1);
+    })).toBe(true);
+  }
+
+  await models.fill("acme-pro\nacme-extra");
+  const firstField = page.getByPlaceholder("例如 acme-ai");
+  const save = page.locator(".v2-provider-actions button[type=submit]");
+  await firstField.focus();
+  for (const [key, destination] of [["Tab", save], ["Shift+Tab", firstField]] as const) {
+    for (let i = 0; i < 45; i++) {
+      await page.keyboard.press(key);
+      const visible = await page.locator(":focus").evaluate(el => {
+        const actions = document.querySelector(".v2-provider-actions")!;
+        const scroll = actions.closest(".v2-settings-scroll")!;
+        const rect = (el.closest(".v2-provider-enabled") ?? el).getBoundingClientRect();
+        return actions.contains(el) || (rect.top >= scroll.getBoundingClientRect().top - 1
+          && rect.bottom <= actions.getBoundingClientRect().top + 1);
+      });
+      expect(visible, `${key} stop ${i + 1} must clear the save bar`).toBe(true);
+      if (await destination.evaluate(el => el === document.activeElement)) break;
+    }
+    await expect(destination).toBeFocused();
+  }
+});
+
 test("normal entry reads a real project file and retains the task after reload", async ({ page }, info) => {
   const timings: Timing[] = [];
   try {
@@ -391,7 +455,10 @@ test("queued message edits retain the composer and conversation after reload", a
   for (let sequence = 2; sequence <= 4; sequence++) {
     await page.getByRole("button", { name: `消息 ${sequence} 的更多操作`, exact: true }).click();
     await page.getByRole("menuitem", { name: "编辑消息", exact: true }).click();
-    await expect(page.getByRole("textbox", { name: `编辑消息 ${sequence}`, exact: true })).toBeFocused();
+    const edit = page.getByRole("textbox", { name: `编辑消息 ${sequence}`, exact: true });
+    await expect(edit).toBeFocused();
+    const editor = page.locator(".v2-queue-editor").filter({ has: edit });
+    await expect(editor.getByRole("button", { name: "取消编辑" })).toBeInViewport({ ratio: 1 });
     await page.getByRole("textbox", { name: `编辑消息 ${sequence}`, exact: true }).fill(`Unsent edit ${sequence}`);
   }
   await composer.fill("Keep this ordinary draft too");
@@ -417,6 +484,8 @@ test("queued message edits retain the composer and conversation after reload", a
       await expect(edit).toHaveValue(`Unsent edit ${sequence}`);
       await edit.focus();
       await expect(edit).toBeInViewport();
+      const editor = page.locator(".v2-queue-editor").filter({ has: edit });
+      await expect(editor.getByRole("button", { name: "保存修改" })).toBeInViewport({ ratio: 1 });
     }
     await info.attach(`queued-edits-${width}x${height}`, { body: await page.screenshot(), contentType: "image/png" });
   }
@@ -462,6 +531,59 @@ async function addFileTab(page: Page) {
   await page.getByRole("button", { name: "新建或切换工作区标签" }).click();
   await page.getByRole("menuitem", { name: "新建文件标签" }).click();
 }
+
+test("workspace tabs reveal the selection and review controls fit the narrowed dock", async ({ page }) => {
+  const filename = "workspace-tab-with-a-long-descriptive-filename.ts";
+  await writeFile(join(metadata().workspace, filename), "export const example = true;\n");
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^README\.md/u }).click();
+  const list = page.getByRole("tablist", { name: "右侧工作区标签" });
+  const selected = async (name: string) => {
+    await expect(list.getByRole("tab", { name, selected: true, exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(list.getByRole("button", { name: `关闭标签 ${name}`, exact: true })).toBeInViewport({ ratio: 1 });
+  };
+  for (const name of ["终端", "应用预览", "改动与交付", "执行记录"]) {
+    await page.getByRole("button", { name: "新建或切换工作区标签" }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    await selected(name);
+  }
+
+  const search = page.getByRole("textbox", { name: "在已加载记录中查找" });
+  await search.fill("README");
+  await list.evaluate((el) => { el.scrollLeft = 0; });
+  await search.fill("README.md");
+  expect(await list.evaluate((el) => el.scrollLeft)).toBe(0);
+
+  const width = () => list.evaluate((el) => el.clientWidth);
+  const initial = await width();
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect.poll(width).toBeLessThan(initial);
+  await selected("执行记录");
+  await expect(search).toBeFocused();
+
+  await addFileTab(page);
+  await selected("文件");
+  await page.getByRole("button", { name: filename }).click();
+  await selected(filename);
+  await list.getByRole("tab", { selected: true }).press("ArrowLeft");
+  await selected("执行记录");
+
+  await list.getByRole("tab", { selected: true }).press("ArrowLeft");
+  await selected("改动与交付");
+  const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
+  await resize.press("Home");
+  await expect(resize).toHaveAttribute("aria-valuenow", "340");
+  await page.getByRole("button", { name: "检查与交付", exact: true }).click();
+  const review = page.locator(".v2-review-body");
+  await expect(review.locator(".handoff-grid")).toBeVisible();
+  const titles = review.locator(".standard-code-readiness-section .permission-option-grid strong");
+  await expect(titles).toHaveCount(4);
+  expect(await titles.evaluateAll((labels) => labels.every((el) => el.scrollWidth <= el.clientWidth))).toBe(true);
+  expect(await review.evaluate((el) => el.scrollWidth)).toBe(await review.evaluate((el) => el.clientWidth));
+});
 
 test("two windows keep both tab additions when writes overlap", async ({ page, context }) => {
   await connect(page);

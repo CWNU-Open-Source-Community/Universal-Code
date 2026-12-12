@@ -148,17 +148,19 @@ export function ModelAvailabilitySettings({ client }: { client: APIClient }) {
                         <span>{harness
                           ? `${harness.transport_protocol} · JSON ${harness.json_strategy}`
                           : provider.credential_source === "chatgpt_oauth" ? t("ChatGPT 账户", "ChatGPT account") : provider.credential_source}</span>
-                        <StatusBadge status={provider.status} />
-                        {harness && <StatusBadge status={harness.qualification_status} />}
-                        {harness?.latest_qualification_status &&
-                          <span title={t("最近一次诊断状态", "Latest diagnostic qualification")}>
-                            {qualificationStatusLabel(harness.latest_qualification_status)}
-                          </span>}
+                        <div className="model-provider-status">
+                          <StatusBadge status={provider.status} />
+                          {harness && <StatusBadge status={harness.qualification_status} />}
+                          {harness?.latest_qualification_status &&
+                            <span title={t("最近一次诊断状态", "Latest diagnostic qualification")}>
+                              {qualificationStatusLabel(harness.latest_qualification_status)}
+                            </span>}
+                        </div>
                         {client.hasModelControl &&
                           (provider.status === "available" ||
                             provider.status === "not_configured") &&
                           model && (
-                            <>
+                            <div className="model-provider-actions">
                               <button aria-label={t(`诊断 ${modelReference}`, `Diagnose ${modelReference}`)} className="icon-button"
                                 disabled={diagnosticMutation.isPending ||
                                   qualificationMutation.isPending}
@@ -185,7 +187,7 @@ export function ModelAvailabilitySettings({ client }: { client: APIClient }) {
                                   ? <LoaderCircle aria-hidden="true" className="spin" size={15} />
                                   : <ShieldCheck aria-hidden="true" size={15} />}
                               </button>
-                            </>
+                            </div>
                           )}
                       </div>;
                     }))}

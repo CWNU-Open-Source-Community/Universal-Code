@@ -1,7 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { SquareSlash, Settings2, Trash2 } from "lucide-react";
+import { SquareSlash, Settings2, Trash2, X } from "lucide-react";
+import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { useLocale } from "../../lib/locale";
+import { moveMenuFocus } from "../menu-focus";
 import { createPromptCommand, deletePromptCommand, expandPromptCommand,
   maximumPromptCommandBodyBytes, PromptCommandError, promptCommandIssueText,
   readPromptCommands, sortedPromptCommands, updatePromptCommand,
@@ -11,10 +13,11 @@ import { createPromptCommand, deletePromptCommand, expandPromptCommand,
 // operator's own stored commands. Selection only ever inserts text into the
 // composer draft: the operator reviews and sends it themselves, so the menu
 // cannot bypass any policy, tool, or permission surface.
-export function V2PromptCommandMenu({ storage, slash, onSelect }: {
+export function V2PromptCommandMenu({ storage, slash, onSelect, focusEditor }: {
   storage: Storage | undefined;
   slash: { name: string; args: string };
   onSelect: (expanded: string) => void;
+  focusEditor?: () => void;
 }) {
   const { t } = useLocale();
   const [managing, setManaging] = useState(false);
@@ -22,16 +25,21 @@ export function V2PromptCommandMenu({ storage, slash, onSelect }: {
   const id = useId();
   const commands = useMemo(() => sortedPromptCommands(readPromptCommands(storage)), [storage, revision]);
   const matches = useMemo(() => commands.filter((command) => command.name.startsWith(slash.name)), [commands, slash.name]);
-  // Type-ahead surface: focus stays in the composer textarea while the menu is
-  // open (selection is pointer-driven), so keystrokes are never stolen. Outside
-  // dismissal is owned by the composer form, not this menu.
+  // Keep typing in the editor until the user explicitly enters the menu with Shift+Tab.
   if (managing) {
     return <V2PromptCommandManager storage={storage} onClose={() => {
       setManaging(false);
       setRevision((value) => value + 1);
     }} />;
   }
-  return <div aria-label={t("自定义指令", "Custom commands")} className="v2-prompt-command-menu" id={id} role="menu">
+  return <div aria-label={t("自定义指令", "Custom commands")} className="v2-prompt-command-menu" id={id} role="menu"
+    onKeyDown={(event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        focusEditor?.();
+      } else moveMenuFocus(event);
+    }}>
     {matches.length === 0 && <p className="v2-prompt-command-empty" role="status">
       {slash.name ? t("没有匹配的指令。", "No matching commands.") : t("指令库还是空的。", "The command library is empty.")}
     </p>}
@@ -42,9 +50,13 @@ export function V2PromptCommandMenu({ storage, slash, onSelect }: {
       <span><strong>/{command.name}</strong>{command.title && <small>{command.title}</small>}</span>
     </button>)}
     <div className="v2-prompt-command-menu-footer">
-      <button className="v2-prompt-command-manage" role="menuitem" tabIndex={-1} type="button"
+      <button className="v2-prompt-command-manage" role="menuitem" type="button"
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => setManaging(true)}>
+        onClick={() => {
+          // The menu unmounts. Let the dialog capture the persistent editor as its return target.
+          focusEditor?.();
+          setManaging(true);
+        }}>
         <Settings2 aria-hidden="true" size={14} />
         <span>{t("管理指令库…", "Manage commands…")}</span>
       </button>
@@ -68,6 +80,9 @@ function V2PromptCommandManager({ storage, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useLocale();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const dialogRef = useModalFocusTrap<HTMLDivElement>(true, onClose, false, nameRef, { isolateBackground: true });
   const [revision, setRevision] = useState(0);
   const [form, setForm] = useState<ManagerFormState>({ id: null, name: "", title: "", body: "" });
   const [error, setError] = useState<string>("");
@@ -89,24 +104,24 @@ function V2PromptCommandManager({ storage, onClose }: {
     try {
       deletePromptCommand(storage, command.id);
       if (form.id === command.id) setForm({ id: null, name: "", title: "", body: "" });
+      nameRef.current?.focus();
       setError("");
       refresh();
     } catch (failure) {
       setError(failure instanceof PromptCommandError ? failure.message : promptCommandIssueText("storage_unavailable"));
     }
   };
-  const overlay = <div className="v2-prompt-command-overlay" role="presentation"
-    onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } }}
+  const overlay = <div className="v2-overlay" role="presentation"
     onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div aria-label={t("管理自定义指令", "Manage custom commands")} className="v2-prompt-command-manager" role="dialog" aria-modal="true">
-      <header><strong>{t("管理自定义指令", "Manage custom commands")}</strong>
-        <button aria-label={t("关闭", "Close")} type="button" onClick={onClose}>✕</button></header>
-      <p className="v2-prompt-command-hint">
-        {t("正文中的 $ARGUMENTS 会替换为指令名后输入的文字。", "$ARGUMENTS in the template expands to the text after the command name.")}
-      </p>
+    <div aria-labelledby={id} className="v2-dialog v2-prompt-command-manager" role="dialog" aria-modal="true" ref={dialogRef} tabIndex={-1}>
+      <header>
+        <span><SquareSlash aria-hidden="true" size={17} /></span>
+        <h2 id={id}>{t("管理自定义指令", "Manage custom commands")}</h2>
+        <button aria-label={t("关闭", "Close")} type="button" onClick={onClose}><X aria-hidden="true" size={16} /></button>
+      </header>
       <form className="v2-prompt-command-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <div className="v2-prompt-command-row">
-          <label>/ <input aria-label={t("指令名", "Command name")} autoFocus maxLength={32} onChange={(event) =>
+          <label>/ <input aria-label={t("指令名", "Command name")} ref={nameRef} maxLength={32} onChange={(event) =>
             setForm((current) => ({ ...current, name: event.target.value }))} placeholder="release-check"
             value={form.name} /></label>
           <label><span className="sr-only">{t("标题", "Title")}</span>
@@ -114,14 +129,20 @@ function V2PromptCommandManager({ storage, onClose }: {
               setForm((current) => ({ ...current, title: event.target.value }))} placeholder={t("标题（可选）", "Title (optional)")}
               value={form.title} /></label>
         </div>
-        <textarea aria-label={t("指令内容", "Command body")} maxLength={maximumPromptCommandBodyBytes}
+        <textarea aria-label={t("指令内容", "Command body")} aria-describedby={`${id}-hint`} maxLength={maximumPromptCommandBodyBytes}
           onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))}
-          placeholder={t("要填入草稿的提示词正文…（可包含 $ARGUMENTS）", "Prompt body to insert into the draft… ($ARGUMENTS supported)")}
+          placeholder={t("要插入草稿的指令内容", "Prompt to insert into the draft")}
           rows={6} value={form.body} />
+        <p className="v2-prompt-command-hint" id={`${id}-hint`}>
+          {t("$ARGUMENTS 会替换为指令名后的文字。", "$ARGUMENTS expands to the text after the command name.")}
+        </p>
         {error && <p role="alert">{error}</p>}
         <div className="v2-prompt-command-row">
           <button type="submit">{form.id === null ? t("新建指令", "Create command") : t("保存修改", "Save changes")}</button>
-          {form.id !== null && <button type="button" onClick={() => setForm({ id: null, name: "", title: "", body: "" })}>
+          {form.id !== null && <button type="button" onClick={() => {
+            setForm({ id: null, name: "", title: "", body: "" });
+            nameRef.current?.focus();
+          }}>
             {t("改为新建", "Switch to creating")}</button>}
         </div>
       </form>
@@ -129,8 +150,10 @@ function V2PromptCommandManager({ storage, onClose }: {
         {commands.map((command) => <li key={command.id}>
           <div><strong>/{command.name}</strong>{command.title && <small>{command.title}</small>}</div>
           <div className="v2-prompt-command-actions">
-            <button type="button" onClick={() => setForm({ id: command.id, name: command.name,
-              title: command.title, body: command.body })}>{t("编辑", "Edit")}</button>
+            <button type="button" onClick={() => {
+              setForm({ id: command.id, name: command.name, title: command.title, body: command.body });
+              nameRef.current?.focus();
+            }}>{t("编辑", "Edit")}</button>
             <button aria-label={t(`删除 /${command.name}`, `Delete /${command.name}`)} type="button"
               onClick={() => remove(command)}><Trash2 aria-hidden="true" size={14} /></button>
           </div>

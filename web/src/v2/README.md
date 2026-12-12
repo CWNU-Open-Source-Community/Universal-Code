@@ -140,6 +140,7 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 
 - 指针按下必须立即有反馈；发送按钮使用短促 scale，开关、菜单和列表行即时变色。
 - 浮层从触发源出现，支持 Escape、外部点击、焦点圈与焦点回收；动画必须可打断。
+- 菜单展开 120ms，普通弹窗和抽屉进入 180ms，左右分栏开合 300ms。拖动和键盘调宽即时响应。窄窗、焦点与减少动态效果的验收见[工作台界面开发规格](../../../docs/workbench-ui-spec.md#第三轮开发规格)。
 - 材质层级要有物理含义：titlebar、sidebar、main、composer、popover/dialog 的透明度和 blur 逐级增强。
 - 支持 `prefers-reduced-motion`、`prefers-reduced-transparency`、forced colors 和键盘导航。
 - 不把玻璃当作装饰噪声；透明度降低时必须回退为可读的不透明 surface。

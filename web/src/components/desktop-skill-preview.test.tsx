@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { vi } from "vitest";
 import { DesktopSkillPreviewDialog } from "./desktop-skill-preview";
 
@@ -23,6 +24,31 @@ describe("DesktopSkillPreviewDialog", () => {
   beforeEach(() => {
     bridgeMocks.install.mockReset();
     bridgeMocks.select.mockReset();
+  });
+
+  it("returns focus to the opener on Escape both before and after selecting a package", async () => {
+    function Preview() {
+      const [open, setOpen] = useState(false);
+      return <>
+        <button onClick={() => setOpen(true)} type="button">Preview</button>
+        <DesktopSkillPreviewDialog open={open} onClose={() => setOpen(false)} />
+      </>;
+    }
+    bridgeMocks.select.mockResolvedValue(skillPreview());
+    const user = userEvent.setup();
+    render(<Preview />);
+    const opener = screen.getByRole("button", { name: "Preview" });
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "关闭" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "选择 SKILL.md、plugin.json 或 .zip" }));
+    await screen.findByText("review-helper");
+    await user.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
   });
 
   it("renders bounded metadata with no path or install command", async () => {

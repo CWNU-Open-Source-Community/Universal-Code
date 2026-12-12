@@ -35,6 +35,8 @@
 .v2-review-body p { font-size: 12px; line-height: 1.65; }
 .v2-review-body details > summary { padding: 10px 0; cursor: pointer; font-size: 13px; }
 .v2-review-body h3 { font-size: 13px; }
+.v2-review-body .standard-code-readiness-section .permission-option-grid strong { white-space: normal; overflow-wrap: anywhere; }
+.v2-review-body .standard-code-readiness-section .permission-option-grid-two { grid-template-columns: minmax(0, 1fr); margin-top: 7px; }
 .v2-review-body .file-review-drawer { min-width: 0; }
 .v2-review-body .file-review-drawer footer { flex-wrap: wrap; }
 .v2-review-body .file-review-drawer footer > div { flex-wrap: wrap; min-width: 0; max-width: 100%; }
@@ -60,6 +62,10 @@
   .v2-review-drawer.is-embedded .v2-review-body .file-review-workspace.is-reviewing,
   .v2-review-drawer.is-embedded .v2-review-body .checkpoint-layout,
   .v2-review-drawer.is-embedded .v2-review-body .delivery-truth-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container task-review (max-width: 760px) {
+  .standard-code-readiness-section .sandbox-backend-selector { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
