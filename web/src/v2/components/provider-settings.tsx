@@ -27,6 +27,28 @@ const reservedProviderIDs = new Set([
   "anthropic", "deepseek", "mimo", "mock", "ollama", "openai",
 ]);
 
+export function useProviderCredentials(client: APIClient) {
+  const { t } = useLocale();
+  const enabled = Boolean(client.hasProviderCredentials);
+  const query = useQuery({
+    queryKey: credentialQueryKey,
+    queryFn: ({ signal }) => client.providerCredentialStatuses(signal),
+    enabled,
+  });
+  const items = enabled && query.isSuccess ? query.data.items : undefined;
+  // An unavailable OS store reports configured=false without checking the key.
+  const configured = useMemo(() => new Map(items?.filter((item) => item.store_available)
+    .map((item) => [item.provider, item.configured])), [items]);
+  const error = enabled && query.isError ? t("无法读取 API Key 状态", "Could not read API key status")
+    : items?.some((item) => !item.store_available) ? t("凭据库不可用", "Credential store unavailable") : "";
+  // After a failed refresh, only discovery may use the last confirmed status.
+  // Go checks the saved definition before and after reading the actual key.
+  const canRequestStoredKey = (provider: string) => configured.get(provider) ??
+    (enabled && query.isRefetchError && query.data.items.some((item) =>
+      item.provider === provider && item.store_available && item.configured));
+  return { configured, error, loading: enabled && query.isPending, canRequestStoredKey };
+}
+
 type ProviderDraft = {
   existing: ProviderDefinitionView | null;
   id: string;
@@ -558,15 +580,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     queryFn: ({ signal }) => client.providerDefinitions(signal),
     enabled: Boolean(client.hasProviderDefinitions),
   });
-  const credentials = useQuery({
-    queryKey: credentialQueryKey,
-    queryFn: ({ signal }) => client.providerCredentialStatuses(signal),
-    enabled: Boolean(client.hasProviderCredentials),
-  });
-
-  const credentialByProvider = useMemo(() => new Map(
-    (credentials.data?.items ?? []).map((status) => [status.provider, status]),
-  ), [credentials.data?.items]);
+  const credentials = useProviderCredentials(client);
 
   const invalidateDiscovery = () => {
     discoveryAbortRef.current?.abort();
@@ -662,8 +676,9 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       return;
     }
     const existing = draft.existing;
-    const useStoredKey = !draft.apiKey && credentialByProvider.get(draft.id)?.configured;
-    if (useStoredKey && (!existing || draft.endpointURL.trim() !== existing.endpoint_url || draft.transport !== existing.transport)) {
+    const useStoredKey = !draft.apiKey && credentials.canRequestStoredKey(draft.id);
+    if (useStoredKey && (!existing || draft.id !== existing.id ||
+      draft.endpointURL.trim() !== existing.endpoint_url || draft.transport !== existing.transport)) {
       setDiscoveryError(t("请求地址或协议已变更。请填写此地址的 API Key 后获取模型，或先保存新的连接配置。", "The endpoint or protocol changed. Enter this endpoint's API key to fetch models, or save the new connection first."));
       return;
     }
@@ -1041,11 +1056,14 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
         <CircleAlert aria-hidden="true" size={22} /><strong>{t("无法读取供应商", "Could not load providers")}</strong>
         <p>{definitions.error instanceof Error ? definitions.error.message : t("请求失败", "Request failed")}</p>
         <button onClick={() => void definitions.refetch()} type="button">{t("重试", "Retry")}</button></div>}
-      {!definitions.isLoading && !definitions.isError && <section aria-label={t("自定义供应商", "Custom providers")} className="v2-provider-list">
+      {credentials.error && <p role="status">{credentials.error}</p>}
+      {!definitions.isLoading && !definitions.isError && <section aria-label={t("自定义供应商", "Custom providers")} aria-busy={credentials.loading} className="v2-provider-list">
         {providers.length === 0 && <div className="v2-settings-card v2-provider-empty"><Server aria-hidden="true" size={24} />
           <strong>{t("还没有自定义供应商", "No custom providers yet")}</strong></div>}
         {providers.map((provider) => {
-          const credential = credentialByProvider.get(provider.id);
+          const configured = credentials.configured.get(provider.id);
+          const keyStatus = configured ? t("密钥已存储", "Key stored") : permitsKeylessLocalProvider(provider)
+            ? t("本机 · 可不填密钥", "Local · Key optional") : configured === false ? t("无系统密钥", "No system key") : "";
           return <button className="v2-provider-row" key={provider.id}
             onClick={(event) => openEditor(draftFromDefinition(provider), event.currentTarget)} type="button">
             <span className="v2-provider-mark"><Server aria-hidden="true" size={18} /></span>
@@ -1053,8 +1071,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
               <small>{provider.id} · {provider.default_model}</small></span>
             <span className="v2-provider-tags"><i className={provider.enabled ? "is-ready" : ""}>
               {provider.enabled ? t("已启用", "Enabled") : t("已停用", "Disabled")}</i>
-              <i>{credential?.configured ? t("密钥已存储", "Key stored") : permitsKeylessLocalProvider(provider)
-                ? t("本机 · 可不填密钥", "Local · Key optional") : t("无系统密钥", "No system key")}</i>
+              {keyStatus && <i>{keyStatus}</i>}
               <i>{searchModeLabel(t, provider.search_mode)}</i></span>
             <ChevronRight aria-hidden="true" size={16} /></button>;
         })}
@@ -1062,16 +1079,21 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     </>;
   }
 
-  const configuredCredential = credentialByProvider.get(draft.id)?.configured ?? false;
+  const configuredCredential = credentials.configured.get(draft.id);
   const modelOptions = normalizeModels(draft.models);
   const quickSetup = Boolean(initialPreset);
+  const keyStatus = configuredCredential === undefined ? credentials.error
+    : configuredCredential ? (quickSetup ? t("密钥已存储", "Key stored") : t("已存储", "Stored"))
+      : quickSetup ? t("等待配置密钥", "Waiting for an API key") : t("未存储", "Not stored");
+  const credentialStatus = keyStatus && <span className={configuredCredential ? "v2-provider-status is-ready" : "v2-provider-status"}>
+    {keyStatus}</span>;
   const showAdvanced = !quickSetup || advancedOpen;
   const modelField = <label>{t("默认模型", "Default model")}<select disabled={modelOptions.length === 0}
     onChange={(event) => update("defaultModel", event.target.value)}
     value={modelOptions.includes(draft.defaultModel) ? draft.defaultModel : ""}>
     <option value="">{modelOptions.length ? t("选择默认模型", "Choose default model") : t("先填写模型列表", "Enter models first")}</option>
     {modelOptions.map((model) => <option key={model} value={model}>{model}</option>)}</select></label>;
-  const credentialField = <div className="v2-provider-credential-row"><label>API Key
+  const credentialField = <div className="v2-provider-credential-row" aria-busy={credentials.loading}><label>API Key
     <input aria-describedby="provider-key-help" autoComplete="new-password"
       disabled={!client.hasProviderCredentials} onChange={(event) => update("apiKey", event.target.value)}
       placeholder={configuredCredential ? t("留空以保留现有密钥", "Leave blank to keep the existing key") : t("粘贴提供商的 API Key", "Paste the provider's API key")}
@@ -1097,13 +1119,15 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     update("advancedJSON", JSON.stringify(withProviderModelPolicy(parsedCapabilities, wireModel, policy), null, 2), true);
   };
   const keylessLocal = permitsKeylessLocalProvider(parsedDraftDefinition);
+  const needsCredential = !configuredCredential && !keylessLocal;
   const savedConfiguration = Boolean(draft.existing && parsedDraftDefinition && !draft.apiKey &&
     definitionFingerprint(parsedDraftDefinition) === definitionFingerprint(draft.existing));
   const harnessControlAvailable = client.hasModelControl &&
     typeof client.diagnoseProvider === "function" && typeof client.qualifyModelHarness === "function";
   const harnessBlocker = !draft.existing ? t("先保存供应商配置后才能验证。", "Save provider configuration before verification.")
     : !savedConfiguration ? t("当前更改尚未保存；请先保存，再验证已持久化的精确配置。", "Changes are unsaved. Save first to verify the exact saved configuration.")
-      : !configuredCredential && !keylessLocal ? t("请先把 API Key 保存到系统凭据管理器；只有未引用凭据的本机模型可不填密钥。", "Save the API key to system credentials first. Only local models without credential references can omit a key.")
+      : needsCredential && client.hasProviderCredentials && !credentials.loading && !credentials.error
+        ? t("请先把 API Key 保存到系统凭据管理器；只有未引用凭据的本机模型可不填密钥。", "Save the API key to system credentials first. Only local models without credential references can omit a key.")
         : !harnessControlAvailable ? t("当前连接不支持模型诊断。", "Model diagnostics are unavailable on this connection.")
           : !draft.enabled ? t("供应商已停用；启用并保存后才能验证。", "Provider disabled. Enable and save it before verification.") : "";
   return <><div className="v2-provider-editor-heading">
@@ -1115,8 +1139,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       <fieldset className="v2-provider-operation-lock" disabled={busy || harnessBusy}>
       {quickSetup && <section className="v2-settings-card v2-provider-fields v2-provider-quick" aria-labelledby="provider-quick-title">
         <header><h2 id="provider-quick-title">{draft.displayName}</h2>
-          <span className={configuredCredential ? "v2-provider-status is-ready" : "v2-provider-status"}>
-            {configuredCredential ? t("密钥已存储", "Key stored") : t("等待配置密钥", "Waiting for an API key")}</span></header>
+          {credentialStatus}</header>
         {credentialField}
         <p className="v2-provider-help" id="provider-key-help">{client.hasProviderCredentials
           ? t("密钥保存在系统凭据管理器中，保存后输入框会清空。", "The key is stored in your system credential manager. The field clears after saving.")
@@ -1334,8 +1357,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
 
       {!quickSetup && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-credential-title">
         <header><h2 id="provider-credential-title">{t("系统凭据", "System credentials")}</h2>
-          <span className={configuredCredential ? "v2-provider-status is-ready" : "v2-provider-status"}>
-            {configuredCredential ? t("已存储", "Stored") : t("未存储", "Not stored")}</span></header>
+          {credentialStatus}</header>
         {credentialField}
         {syncCredentialField}
         <p id="provider-key-help" className="v2-provider-help">{keylessLocal
@@ -1347,7 +1369,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
         aria-labelledby="provider-harness-title">
         <header><div><h2 id="provider-harness-title">{prepareForDraft ? t("首次模型检查", "First model check") : t("模型兼容性", "Model compatibility")}</h2>
           {prepareForDraft && <p>{t("保存后会自动检查模型，通常产生两次模型调用。通过后会在原草稿中选中该模型。", "Saving starts a check that usually makes two model calls. On success the model is selected in your draft.")}</p>}</div>
-          {!prepareForDraft && <button className="secondary" disabled={Boolean(harnessBlocker) || busy || harnessBusy}
+          {!prepareForDraft && <button className="secondary" disabled={needsCredential || Boolean(harnessBlocker) || busy || harnessBusy}
             onClick={() => setHarnessConfirmOpen(true)} ref={harnessButtonRef} type="button">
             {harnessBusy ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
               : <ShieldCheck aria-hidden="true" size={14} />}
@@ -1406,8 +1428,8 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     </form>
 
     <V2ConfirmDialog busy={busy} confirmLabel={t("删除", "Delete")} danger
-      description={configuredCredential
-        ? t("确认供应商版本与路由引用允许删除后，将一并移除供应商定义和系统凭据。仍被路由引用或版本已更新时，原凭据会保留。", "After checking the provider revision and route references, delete both the definition and system credential. If routes still use it or its revision changed, the credential is preserved.")
+      description={configuredCredential !== false
+        ? t("删除供应商定义时会一并移除其系统凭据（如有）。仍被路由引用或版本已更新时，原凭据会保留。", "Deleting the provider also removes its system credential, if any. If routes still use it or its revision changed, the credential is preserved.")
         : t("供应商定义将从可用模型列表中移除。仍有路由引用它时，请先更换这些路由的模型，再重试删除。", "The definition will be removed from available models. If routes still reference it, change their models before deleting.")}
       onCancel={() => setDeleteOpen(false)} onConfirm={() => void removeDefinition()}
       open={deleteOpen} returnFocusRef={deleteButtonRef} title={t(`删除 ${draft.displayName || draft.id}`, `Delete ${draft.displayName || draft.id}`)} />

@@ -2,10 +2,11 @@ import { createRef } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sidebarWidthKey, V2SidebarLayout } from "./sidebar-layout";
+import { focusWorkspaceFiles } from "../workspace-tabs";
 
 const sidebarRef = createRef<HTMLDivElement>();
-function layout(visible = true, narrow = false) {
-  return <V2SidebarLayout sidebar={<nav>Saved chats</nav>} sidebarRef={sidebarRef} visible={visible} narrow={narrow}>
+function layout(visible = true, narrow = false, threadID = "") {
+  return <V2SidebarLayout sidebar={<nav>Saved chats</nav>} sidebarRef={sidebarRef} visible={visible} narrow={narrow} threadID={threadID}>
     <main><textarea aria-label="Draft" defaultValue="Keep this draft" /></main>
   </V2SidebarLayout>;
 }
@@ -83,7 +84,8 @@ it("supports keyboard sizing, resetting, and reopening with the chosen width", (
   render(layout());
   expect(handle()).toHaveAttribute("aria-valuenow", "420");
   fireEvent.doubleClick(handle());
-  expect(localStorage.getItem(sidebarWidthKey)).toBe("299");
+  expect(handle()).toHaveAttribute("aria-valuenow", "299");
+  expect(localStorage.getItem(sidebarWidthKey)).toBeNull();
 });
 
 it("preserves the preferred width through window resizing and disables the narrow overlay handle", () => {
@@ -104,6 +106,17 @@ it("preserves the preferred width through window resizing and disables the narro
   act(() => { window.innerWidth = 1280; fireEvent.resize(window); });
   expect(handle()).toHaveAttribute("aria-valuenow", "420");
   expect(screen.getByRole("textbox", { name: "Draft" })).toHaveValue("Keep this draft");
+});
+
+it("keeps the conversation above the split breakpoint as the default sidebar contracts", () => {
+  window.innerWidth = 1000;
+  render(layout(true, false, "split-boundary"));
+  expect(1000 - Number(handle().getAttribute("aria-valuenow")) - 1).toBeGreaterThan(720);
+  act(() => focusWorkspaceFiles("split-boundary"));
+  expect(handle()).toHaveAttribute("aria-valuenow", "248");
+  expect(localStorage.getItem(sidebarWidthKey)).toBeNull();
+  fireEvent.keyDown(handle(), { key: "End" });
+  expect(handle()).toHaveAttribute("aria-valuenow", "420");
 });
 
 it("defaults invalid stored widths and keeps resizing usable if storage is unavailable", () => {

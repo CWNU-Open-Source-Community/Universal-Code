@@ -98,18 +98,13 @@ function renderArchived(threads: ThreadView[]) {
   return { getPage, transitionThread };
 }
 
-function renderModels(configuredProviders: string[] = []) {
-  const providerDefinitions = vi.fn().mockResolvedValue({
-    version: "provider_definition_collection.v1",
-    revision: 0,
-    providers: [],
-  });
-  const providerCredentialStatuses = vi.fn().mockResolvedValue({
+function modelCredentials(configuredProviders: string[] = []) {
+  return {
     protocol_version: "provider_credential.v1",
-    items: configuredProviders.map((provider) => ({
+    items: ["official-anthropic", "official-openai"].map((provider) => ({
       protocol_version: "provider_credential.v1",
       provider,
-      configured: true,
+      configured: configuredProviders.includes(provider),
       plaintext_returned: false,
       registry_generation: 1,
       registry_reloaded: false,
@@ -117,12 +112,22 @@ function renderModels(configuredProviders: string[] = []) {
       store_available: true,
       store_kind: "windows_credential_manager",
     })),
+  };
+}
+
+function renderModels(configuredProviders: string[] = [], overrides: Partial<APIClient> = {}) {
+  const providerDefinitions = vi.fn().mockResolvedValue({
+    version: "provider_definition_collection.v1",
+    revision: 0,
+    providers: [],
   });
+  const providerCredentialStatuses = vi.fn().mockResolvedValue(modelCredentials(configuredProviders));
   const client = {
     hasProviderDefinitions: true,
     hasProviderCredentials: true,
     providerDefinitions,
     providerCredentialStatuses,
+    ...overrides,
   } as unknown as APIClient;
   const queryClient = new QueryClient({ defaultOptions: {
     queries: { retry: false }, mutations: { retry: false },
@@ -131,7 +136,7 @@ function renderModels(configuredProviders: string[] = []) {
     <V2Settings client={client} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
       section="models" threadID="thread-current" workspaces={[]} />
   </QueryClientProvider>);
-  return { providerDefinitions, providerCredentialStatuses };
+  return { providerDefinitions, providerCredentialStatuses, queryClient };
 }
 
 describe("V2 archived settings", () => {
@@ -268,6 +273,99 @@ describe("V2 general permission summary", () => {
 });
 
 describe("V2 model provider catalog", () => {
+  function pendingCredentials() {
+    let resolve!: (value: ReturnType<typeof modelCredentials>) => void;
+    const pending = new Promise<ReturnType<typeof modelCredentials>>((done) => { resolve = done; });
+    renderModels([], { providerCredentialStatuses: vi.fn().mockReturnValue(pending) });
+    return resolve;
+  }
+
+  it("keeps the focused provider accessible when a late credential response groups candidates", async () => {
+    const user = userEvent.setup();
+    const resolve = pendingCredentials();
+    const catalog = screen.getByRole("list", { name: "模型供应商" });
+    expect(catalog).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("button", { name: /保存 API Key/u })).not.toBeInTheDocument();
+    const claude = () => screen.getByRole("button", { name: /^Claude，/u });
+    screen.getByRole("button", { name: /ChatGPT，订阅账户/u }).focus();
+    await user.tab();
+    expect(claude()).toHaveFocus();
+    resolve(modelCredentials(["official-openai"]));
+    await screen.findByRole("button", { name: /^OpenAI，.*已保存 API Key/u });
+    expect(claude()).toHaveAccessibleName(/尚未保存 API Key/u);
+    expect(claude()).toBeVisible();
+    expect(claude()).toHaveFocus();
+    expect(screen.getByRole("button", { name: /^DeepSeek，/u })).not.toHaveAccessibleName(/保存 API Key/u);
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("button", { name: "返回模型目录" }));
+    await waitFor(() => expect(claude()).toHaveFocus());
+    expect(claude()).toBeVisible();
+  });
+
+  it("keeps the focused provider accessible when a connected ChatGPT account arrives later", async () => {
+    let resolve!: (value: unknown) => void;
+    const pending = new Promise((done) => { resolve = done; });
+    renderModels([], { hasChatGPTAuth: true, chatGPTAuthStatus: vi.fn().mockReturnValue(pending) });
+    const claude = await screen.findByRole("button", { name: /^Claude，.*尚未保存 API Key/u });
+    claude.focus();
+    resolve({ available: true, accounts: [{ state: "connected" }] });
+    await screen.findByRole("button", { name: /ChatGPT，订阅账户，账户已连接/u });
+    const focused = screen.getByRole("button", { name: /^Claude，/u });
+    expect(focused).toBeVisible();
+    expect(focused).toHaveFocus();
+  });
+
+  it("does not steal focus back from a different control after a late credential response", async () => {
+    const resolve = pendingCredentials();
+    screen.getByRole("button", { name: /^Claude，/u }).focus();
+    const pricing = screen.getByRole("button", { name: "默认模型与价格" });
+    pricing.focus();
+    resolve(modelCredentials(["official-openai"]));
+    expect((await screen.findByText("添加模型供应商")).closest("details")).not.toHaveAttribute("open");
+    expect(pricing).toHaveFocus();
+  });
+
+  it("removes stale saved labels on refresh failure without losing the active provider", async () => {
+    const controls = renderModels(["official-openai"]);
+    (await screen.findByRole("button", { name: /^OpenAI，.*已保存 API Key/u })).focus();
+    controls.providerCredentialStatuses.mockRejectedValueOnce(new Error("status unavailable"));
+    await controls.queryClient.invalidateQueries({ queryKey: ["v2", "provider-credentials"] });
+    await screen.findByText("无法读取 API Key 状态");
+    expect(screen.queryAllByRole("button", { name: /保存 API Key/u })).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /^OpenAI，/u })).toHaveFocus();
+  });
+
+  it("keeps setup available without claiming credentials are missing when access is disabled", () => {
+    const controls = renderModels([], { hasProviderCredentials: false });
+    expect(controls.providerCredentialStatuses).not.toHaveBeenCalled();
+    expect(screen.getByRole("list", { name: "模型供应商" })).not.toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: /^Claude，/u })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /保存 API Key/u })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["request fails", vi.fn().mockRejectedValue(new Error("internal failure")), "无法读取 API Key 状态"],
+    ["store is unavailable", vi.fn().mockResolvedValue({ items: modelCredentials().items.map(
+      (item) => ({ ...item, store_available: false })) }), "凭据库不可用"],
+  ] as const)("reports one credential issue when the %s without mislabeling providers", async (_, read, message) => {
+    renderModels([], { providerCredentialStatuses: read });
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /保存 API Key/u })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Claude，/u })).toBeVisible();
+    expect(screen.queryByText("添加模型供应商")).not.toBeInTheDocument();
+  });
+
+  it("restores focus inside the available provider list when leaving an unsaved preset", async () => {
+    const user = userEvent.setup();
+    renderModels(["official-openai"]);
+    await user.click(await screen.findByText("添加模型供应商"));
+    const candidate = () => screen.getByRole("button", { name: /^Claude，.*尚未保存 API Key/u });
+    await user.click(candidate());
+    await user.click(await screen.findByRole("button", { name: "返回模型目录" }));
+    await waitFor(() => expect(candidate()).toHaveFocus());
+    expect(candidate().closest("details")).toHaveAttribute("open");
+  });
+
   it("opens an official preset as an editable provider draft and restores catalog focus", async () => {
     const user = userEvent.setup();
     const controls = renderModels(["official-openai"]);

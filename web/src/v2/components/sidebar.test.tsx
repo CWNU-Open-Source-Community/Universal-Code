@@ -29,6 +29,20 @@ const thread: ThreadView = {
   updated_at: "2026-08-29T00:00:00Z",
 };
 
+it("hides filters for a new account but keeps a way back from an empty filtered list", () => {
+  const change = vi.fn();
+  const sidebar = (executionFilter: "" | "running") => <V2Sidebar threads={[]} workspaces={[]} selectedThreadID=""
+    searchOpen={false} onSearchOpen={vi.fn()} onNewConversation={vi.fn()} onOpenModels={vi.fn()}
+    onSelectThread={vi.fn()} onOpenSettings={vi.fn()} onArchive={vi.fn()}
+    executionFilter={executionFilter} onExecutionFilterChange={change} />;
+  const first = render(sidebar(""));
+  expect(screen.queryByRole("group", { name: "按执行状态筛选" })).not.toBeInTheDocument();
+  first.unmount();
+  render(sidebar("running"));
+  fireEvent.click(screen.getByRole("button", { name: "全部" }));
+  expect(change).toHaveBeenCalledWith("");
+});
+
 it("shows the same accessible unread marker for pinned and ordinary chats alongside execution status", () => {
   const pinned = { ...thread, id: "pinned-chat", title: "Pinned result", pinned: true, execution_state: "completed" as const };
   render(<V2Sidebar threads={[thread, pinned]} workspaces={[workspace]} selectedThreadID={thread.id}

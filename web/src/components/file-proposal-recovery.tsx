@@ -5,6 +5,7 @@ import { AlertTriangle, History, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import { useLocale } from "../lib/locale";
 import { usePrayuTheme } from "../lib/appearance";
+import { languageForPath } from "../lib/file-language";
 import { ErrorState, LoadingState, StatusBadge } from "./common";
 
 export function FileProposalRecovery({ client, runID, editID, onClose }: {
@@ -51,7 +52,7 @@ export function FileProposalRecovery({ client, runID, editID, onClose }: {
       {editorState === "ready" ? <DiffEditor height="100%" language={languageForPath(recovery.path)}
         modified={recovery.proposed_content} original={recovery.original_content}
         options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)',
-          fontSize: 13, letterSpacing: 0, minimap: { enabled: false }, readOnly: true, renderSideBySide: true,
+          fontSize: 13, lineDecorationsWidth: 22, lineNumbersMinChars: 3, letterSpacing: 0, minimap: { enabled: false }, readOnly: true, renderSideBySide: true,
           scrollBeyondLastLine: false }} theme={theme === "dark" ? "vs-dark" : "vs"} /> :
         <div className={`monaco-local-state${editorState === "failed" ? " inline-warning" : ""}`}
           role={editorState === "failed" ? "alert" : "status"}>
@@ -83,11 +84,4 @@ function RecoveryStatus({ children, onClose }: {
     </header>
     {children}
   </section>;
-}
-
-function languageForPath(path: string): string {
-  const extension = path.includes(".") ? path.slice(path.lastIndexOf(".") + 1).toLowerCase() : "";
-  return ({ go: "go", ts: "typescript", tsx: "typescript", js: "javascript",
-    jsx: "javascript", json: "json", md: "markdown", py: "python", rs: "rust",
-    css: "css", html: "html", yaml: "yaml", yml: "yaml", sh: "shell" } as Record<string, string>)[extension] ?? "plaintext";
 }

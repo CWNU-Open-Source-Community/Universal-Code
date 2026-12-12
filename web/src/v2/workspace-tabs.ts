@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { updateBrowserStorageRecord } from "../lib/browser-storage-record";
 import { formatWorkspacePathLabel } from "../lib/format";
 import type { LocaleText } from "../lib/locale";
@@ -12,9 +12,10 @@ const legacyWorkspaceTabsStorageKey = "universal-code.workspace-tabs.v1";
 export const workspaceTabsChangedEvent = "universal-code:workspace-tabs";
 const changedEvent = workspaceTabsChangedEvent;
 
-export const defaultWorkspaceWidth = 440;
+export const defaultWorkspaceWidth = 488;
 export const minWorkspaceWidth = 340;
 export const maxWorkspaceWidth = 960;
+export const compactConversationWidth = 720;
 const maxTabsPerThread = 12;
 
 export type WorkspaceFileTab = {
@@ -84,6 +85,26 @@ interface PersistedWorkspaceStore {
 
 export const clampWorkspaceWidth = (width: number, maximum = maxWorkspaceWidth) =>
   Math.max(minWorkspaceWidth, Math.min(Math.max(minWorkspaceWidth, maximum), Math.round(width)));
+
+// Measure the space left by the sidebar, including while it is being dragged.
+// Keep the user's preferred width separate so a temporary squeeze is reversible.
+export function useWorkspaceLayout(preferredWidth: number, liveWidth: number | null, beforeResize?: () => void) {
+  const [stageWidth, setStageWidth] = useState(0);
+  const stageRef = useCallback((stage: HTMLElement | null) => {
+    if (!stage) return;
+    const measure = () => {
+      beforeResize?.();
+      setStageWidth(stage.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [beforeResize]);
+  const maximum = clampWorkspaceWidth(stageWidth - 340);
+  return { stageRef, stageWidth, maximum, width: clampWorkspaceWidth(liveWidth ?? preferredWidth, maximum) };
+}
 
 const emptyTabs: WorkspaceTab[] = [];
 
@@ -780,9 +801,28 @@ export function setWorkspaceFullView(threadID: string, fullView: boolean) {
   writeThreadWorkspaceState(threadID, (state) => (state.fullView === fullView ? state : { ...state, fullView }));
 }
 
-export function setWorkspaceWidth(threadID: string, width: number) {
-  const clamped = clampWorkspaceWidth(width);
-  writeThreadWorkspaceState(threadID, (state) => (state.width === clamped ? state : { ...state, width: clamped }));
+export function setWorkspaceWidth(threadID: string, width: number | ((current: number) => number)) {
+  // Resolve relative changes inside the transaction. Several key presses can
+  // arrive before React sees the result of the first IndexedDB write.
+  writeThreadWorkspaceState(threadID, (state) => {
+    const next = clampWorkspaceWidth(typeof width === "function" ? width(state.width) : width);
+    return state.width === next ? state : { ...state, width: next };
+  });
+}
+
+export function resizeWorkspaceByKey(threadID: string, key: string, maximum: number): boolean {
+  // Moving the left edge to the left widens the right-hand pane.
+  const delta = key === "ArrowLeft" ? 16 : key === "ArrowRight" ? -16 : 0;
+  const target = key === "Home" ? minWorkspaceWidth : key === "End" ? maximum
+    : key === "Enter" ? defaultWorkspaceWidth : undefined;
+  if (!delta && target === undefined) return false;
+  setWorkspaceWidth(threadID, (width) => {
+    if (target !== undefined) return target;
+    const visible = clampWorkspaceWidth(width, maximum);
+    const next = clampWorkspaceWidth(visible + delta, maximum);
+    return next === visible ? width : next;
+  });
+  return true;
 }
 
 export function setWorkspaceTerminalSession(threadID: string, sessionID: string, expectedSessionID?: string, expectedScope?: string) {

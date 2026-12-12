@@ -16,12 +16,13 @@ function selectedLines(root: HTMLElement | null): SelectedLines | null {
   if (!source.contains(range.commonAncestorContainer)) return null;
   const lines = Array.from(source.querySelectorAll<HTMLElement>(".explorer-line-content"))
     .filter((line) => {
-      const text = line.firstChild;
-      if (!text?.textContent) return false;
+      if (!range.intersectsNode(line) || !line.textContent) return false;
+      // A selection may start inside any syntax token or end just before its first character.
       const content = line.ownerDocument.createRange();
-      content.selectNodeContents(text);
-      return range.compareBoundaryPoints(Range.START_TO_END, content) > 0 &&
-        range.compareBoundaryPoints(Range.END_TO_START, content) < 0;
+      content.selectNodeContents(line);
+      if (line.contains(range.startContainer)) content.setStart(range.startContainer, range.startOffset);
+      if (line.contains(range.endContainer)) content.setEnd(range.endContainer, range.endOffset);
+      return content.toString().length > 0;
     }).map((line) => Number(line.parentElement?.dataset.line));
   return lines.length ? { first: lines[0], last: lines[lines.length - 1] } : null;
 }

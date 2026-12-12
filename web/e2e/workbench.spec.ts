@@ -249,8 +249,9 @@ test("present opens the delivered file from its recorded Run", async ({ page }, 
   await files.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("present-files.png") });
   await link.click();
-  await expect(page.locator(".workspace-explorer .explorer-file")).toContainText(line);
-  const identity = page.locator(".v2-file-drawer-context:visible details");
+  const explorer = page.getByRole("region", { name: "工作区文件", exact: true });
+  await expect(explorer.locator(".explorer-file")).toContainText(line);
+  const identity = explorer.locator("details").filter({ has: page.getByText("执行信息", { exact: true }) });
   await identity.locator("summary").click();
   await expect(identity.locator("code")).toHaveText(receipt!.run_id);
   await expect(identity.getByRole("button", { name: "复制完整 ID" })).toBeInViewport({ ratio: 1 });
@@ -307,6 +308,10 @@ test("normal entry reads a real project file and retains the task after reload",
   const timings: Timing[] = [];
   try {
     await measure(timings, "connect-to-workbench", () => connect(page));
+    const welcome = (await page.getByRole("heading", { name: "接下来要做什么？" }).boundingBox())!;
+    const composer = (await page.getByRole("form", { name: "消息编辑器" }).boundingBox())!;
+    expect(composer.y).toBeGreaterThan(welcome.y + welcome.height);
+    expect(composer.y - welcome.y - welcome.height).toBeLessThan(48);
     await measure(timings, "keyboard-import-project", () => importProject(page));
     await measure(timings, "send-task-to-visible-file-result", () => submitRead(page));
     const taskURL = page.url();
@@ -324,21 +329,20 @@ test("normal entry reads a real project file and retains the task after reload",
     for (const colorScheme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", colorScheme);
-      await expect(heading).toHaveCSS("border-top-left-radius", "20px");
-      await expect(navigation).toHaveCSS("border-top-left-radius", "14px");
       const titleRow = (await heading.boundingBox())!;
       const toolRow = (await navigation.boundingBox())!;
-      expect(toolRow.x).toBe(titleRow.x);
-      expect(toolRow.y - (titleRow.y + titleRow.height)).toBe(8);
+      expect(toolRow.x).toBeGreaterThanOrEqual(titleRow.x + titleRow.width);
+      expect(toolRow.y + toolRow.height / 2).toBeCloseTo(titleRow.y + titleRow.height / 2, 0);
     }
     const actions = page.getByRole("button", { name: "对话操作" });
-    const firstTool = navigation.getByRole("button", { name: "对话", exact: true });
-    await actions.press("Tab");
-    await expect(firstTool).toBeFocused();
+    const review = navigation.getByRole("button", { name: "审阅改动" });
+    await actions.press("Shift+Tab");
+    await expect(review).toBeFocused();
     await actions.press("ArrowDown");
     await expect(page.getByRole("menuitem", { name: "归档对话" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(firstTool).toBeFocused();
+    await expect(page.getByRole("menu", { name: "对话操作" })).toBeHidden();
+    await expect(page.locator("body")).not.toBeFocused();
 
     await narrowConversation(page);
     const compactTitle = (await heading.boundingBox())!;
@@ -516,13 +520,141 @@ test("two windows keep both tab additions when writes overlap", async ({ page, c
 async function editReadme(page: Page) {
   const files = page.locator(".v2-file-drawer");
   await files.getByRole("tab", { name: /^README\.md/u }).or(files.getByRole("button", { name: /^README\.md/u })).first().click();
-  await files.getByRole("button", { name: "编辑提案", exact: true }).click();
   const editor = page.getByRole("region", { name: "编辑 README.md 的提案", exact: true });
+  const edit = files.getByRole("button", { name: "编辑提案", exact: true });
+  await expect(edit.or(editor)).toBeVisible();
+  if (!await editor.isVisible()) await edit.click();
   await expect(editor.locator(".monaco-editor")).toBeVisible();
   // Monaco's native EditContext is a zero-size keyboard target on modern Chromium.
   await expect(editor.getByRole("textbox", { name: "Editor content", exact: true })).toBeAttached();
   return editor;
 }
+
+test("source lines and workspace controls stay aligned when the sidebar takes more space", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const source = `const label = "${"long line ".repeat(14)}";\nexport { label };\n`;
+  await writeFile(join(metadata().workspace, "reader-layout.ts"), source);
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^reader-layout\.ts/u }).click();
+  const reader = page.locator(".explorer-file-lines");
+  await expect(reader.locator(".hljs-string")).toContainText("long line");
+  expect((await reader.locator(".explorer-line-content").allTextContents()).join("\n")).toBe(source);
+  const gutter = reader.locator(".explorer-line-number").first();
+  const left = await gutter.evaluate((el) => el.getBoundingClientRect().left);
+  expect(await reader.evaluate((el) => { el.scrollLeft = el.scrollWidth; return el.scrollLeft; })).toBeGreaterThan(0);
+  await expect.poll(() => gutter.evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(left, 0);
+
+  const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
+  const dock = page.getByRole("complementary", { name: "工作区文件" });
+  const width = () => dock.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const maximum = Number(await resize.getAttribute("aria-valuemax"));
+  await resize.press("End");
+  await expect.poll(width).toBe(maximum);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect.poll(width).toBeLessThan(maximum);
+  const constrained = await width();
+  await expect(resize).toHaveAttribute("aria-valuemax", String(constrained));
+  await expect(resize).toHaveAttribute("aria-valuenow", String(constrained));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(width).toBe(maximum);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect(resize).toHaveAttribute("aria-valuenow", String(constrained));
+  await resize.press("ArrowRight");
+  await expect.poll(width).toBe(constrained - 16);
+  const sidebar = page.getByRole("separator", { name: "调整侧栏宽度" });
+  await sidebar.press("End");
+  await expect(sidebar).toHaveAttribute("aria-valuenow", "420");
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect(resize).toBeHidden();
+  await openFiles(page);
+  const dialog = page.getByRole("dialog", { name: "工作区文件" });
+  await expect(dialog).toBeVisible();
+  await withinViewport(dialog, page);
+  await expect(dialog.getByRole("button", { name: "关闭文件面板" })).toBeFocused();
+});
+
+test("long file and proposal diff keep actions visible in a laptop window", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const original = "# Setup\n\nnpm ci\n" + "Example line\n".repeat(80);
+  await writeFile(join(metadata().workspace, "review-layout.md"), original);
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^review-layout\.md/u }).click();
+  await expect(page.locator(".explorer-file-lines")).toContainText("npm ci");
+  const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
+  await expect(resize).toHaveAttribute("aria-valuenow", "488");
+  // A burst of key presses can arrive before the first IndexedDB write commits.
+  const release = await holdWorkspaceWrites(page);
+  try {
+    for (let step = 0; step < 3; step++) await resize.press("ArrowRight");
+  } finally {
+    await release();
+  }
+  await expect(resize).toHaveAttribute("aria-valuenow", "440");
+  const reader = page.locator(".explorer-file-lines");
+  await expect.poll(() => reader.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await reader.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  const receivesClick = (button: Locator) => button.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  for (const name of ["附加证据", "编辑提案"]) {
+    await expect.soft.poll(() => receivesClick(page.getByRole("button", { name, exact: true })), { timeout: 2000, message: name }).toBe(true);
+  }
+  const sidebar = page.getByRole("separator", { name: "调整侧栏宽度" });
+  await expect(sidebar).toHaveAttribute("aria-valuenow", "248");
+  await sidebar.press("ArrowRight");
+  await expect(sidebar).toHaveAttribute("aria-valuenow", "260");
+  await sidebar.press("Enter");
+  await expect(sidebar).toHaveAttribute("aria-valuenow", "248");
+  await expect(page.getByRole("button", { name: "审阅改动" })).toBeInViewport();
+  await page.getByRole("button", { name: "进入完整视图" }).click();
+  await page.getByRole("button", { name: "编辑提案" }).click();
+  const editor = page.getByRole("region", { name: "编辑 review-layout.md 的提案" });
+  await editor.getByRole("textbox", { name: "Editor content" }).focus();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.insertText(original.replace("npm ci", "npm install\nnpm test"));
+  await expect(editor.getByText("草稿已保存在本机")).toBeVisible();
+  const diff = editor.getByRole("button", { name: "差异" });
+  await expect.soft.poll(() => receivesClick(diff), { timeout: 1500 }).toBe(true);
+  await diff.press("Enter");
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", theme);
+    await expect(editor.locator(".line-insert").first()).toBeVisible();
+    for (const kind of ["insert", "delete"]) {
+      for (const part of ["line", "char"]) {
+        const mark = editor.locator(`.${part}-${kind}`).first();
+        await expect.soft(mark).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)", { timeout: 1000 });
+      }
+      const sign = editor.locator(`.${kind}-sign`).first();
+      expect.soft(await sign.evaluate((el) => getComputedStyle(el, "::before").content)).not.toBe("none");
+    }
+    const submit = editor.getByRole("button", { name: "提交审阅" });
+    await expect(submit).toBeEnabled();
+    await expect.soft(submit).toBeInViewport({ ratio: 1, timeout: 1000 });
+    await expect.soft.poll(() => receivesClick(submit), { timeout: 1000 }).toBe(true);
+    await page.screenshot({ path: info.outputPath(`proposal-${theme}.png`), animations: "disabled" });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "显示侧栏" })).toBeVisible();
+  await openFiles(page);
+  const reopen = page.getByRole("button", { name: "编辑提案", exact: true });
+  await expect(reopen.or(editor)).toBeVisible();
+  if (!await editor.isVisible()) await reopen.click();
+  const close = editor.getByRole("button", { name: "关闭文件提案编辑器" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const modes = (await editor.getByRole("group", { name: "编辑器模式" }).boundingBox())!;
+  const closeBox = (await close.boundingBox())!;
+  expect(closeBox.y + closeBox.height / 2).toBeCloseTo(modes.y + modes.height / 2, 0);
+  expect(closeBox.x).toBeGreaterThan(modes.x + modes.width);
+  await expect.poll(() => receivesClick(close)).toBe(true);
+});
 
 async function keepDraft(page: Page) {
   const dialog = page.getByRole("dialog", { name: "处理未提交的文件修改", exact: true });
@@ -587,7 +719,9 @@ test("thread records return through one browser Back step per page", async ({ pa
   await importProject(page);
   await submitRead(page);
   const conversationURL = page.url();
-  await page.getByRole("button", { name: "执行记录", exact: true }).click();
+  await page.getByRole("button", { name: "对话操作", exact: true }).press("Enter");
+  await page.getByRole("menuitem", { name: "执行记录", exact: true }).press("Enter");
+  await expect(page.getByRole("tab", { name: "执行记录", exact: true })).toBeFocused();
   // The first return gives the records tab its explicit route. Reopening the
   // resource must then reuse that parent instead of duplicating its entry.
   for (let visit = 0; visit < 2; visit++) {
@@ -615,7 +749,8 @@ test("an approved child runs continuously and the main conversation receives its
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "继续对话" })).toBeVisible();
     const conversationURL = page.url();
-    await page.getByRole("button", { name: "执行记录", exact: true }).click();
+    await page.getByRole("button", { name: "对话操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "执行记录", exact: true }).click();
     await page.getByRole("button", { name: "执行记录选项", exact: true }).click();
     await page.getByRole("menuitem", { name: "运行与工具", exact: true }).click();
     await page.getByRole("button", { name: "高级诊断", exact: true }).click();

@@ -59,6 +59,7 @@ import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { eventShortcut, shortcutLabel, useChatPreferences } from "../chat-preferences";
 import {
   collapseWorkspacePanel,
+  compactConversationWidth,
   focusWorkspaceFiles,
   focusWorkspaceSingletonTab,
   openWorkspaceFile,
@@ -67,6 +68,7 @@ import {
   toggleWorkspaceFullView,
   toggleWorkspaceSingletonTab,
   useThreadWorkspaceState,
+  useWorkspaceLayout,
 } from "../workspace-tabs";
 import { V2FileWorkspaceContent, V2WorkspaceDock } from "./workspace-dock";
 import { V2ThreadExport } from "./thread-export";
@@ -300,12 +302,16 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const fullViewShortcut = Object.values(chatPreferences.shortcuts).includes("Mod+Shift+F") ? "" : "Mod+Shift+F";
   const fullViewShortcutLabel = fullViewShortcut ? shortcutLabel(fullViewShortcut) : "";
   const [contextOpen, setContextOpen] = useState(false);
-  const [roomForDock, setRoomForDock] = useState(false);
-  const [wideHeader, setWideHeader] = useState(false);
   const [compactPaneOpen, setCompactPaneOpen] = useState(false);
-  const [dockResizing, setDockResizing] = useState(false);
   const [liveDockWidth, setLiveDockWidth] = useState<number | null>(null);
-  const docked = roomForDock;
+  const workbenchSlot = useRef<HTMLDivElement>(null);
+  const dockFocusedBeforeResize = useRef(false);
+  const rememberDockFocus = useCallback(() => {
+    // Records, review and preview unmount their content when the dock is hidden.
+    dockFocusedBeforeResize.current = workbenchSlot.current?.contains(document.activeElement) ?? false;
+  }, []);
+  const layout = useWorkspaceLayout(workspaceState.width, liveDockWidth, rememberDockFocus);
+  const docked = layout.stageWidth > compactConversationWidth;
   const hasWorkspaceTabs = activeWorkspaceTab !== null;
   const dockVisible = docked && hasWorkspaceTabs && workspaceState.open;
   const modalVisible = !docked && hasWorkspaceTabs && compactPaneOpen;
@@ -315,12 +321,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const [reviewFileTarget, setReviewFileTarget] = useState<FileEditReviewTarget | undefined>();
   const [reviewToolTarget, setReviewToolTarget] = useState<{ runID: string; tool: "github-review" }>();
   const reviewReturnFocus = useRef<HTMLButtonElement | null>(null);
-  const contextTrigger = useRef<HTMLButtonElement>(null);
-  const contextReturnFocus = useRef<HTMLButtonElement | null>(null);
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const browserTrigger = useRef<HTMLButtonElement>(null);
-  const recordsTrigger = useRef<HTMLButtonElement>(null);
-  const recordsReturnFocus = useRef<HTMLButtonElement | null>(null);
   const composerContainerRef = useRef<HTMLDivElement>(null);
   const mainColumnRef = useRef<HTMLDivElement>(null);
   const [composerFocusRequest, setComposerFocusRequest] = useState<{ threadID: string } | null>(null);
@@ -332,14 +334,17 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const terminalReturnFocus = useRef<HTMLElement | null>(null);
   const terminalAvailable = desktopUserTerminalEnabled();
   const currentRunIDRef = useRef("");
+  const focusRecordsOnOpen = useRef(false);
+  const focusAfterCollapse = useRef<HTMLElement | null>(null);
 
   const openSingletonSurface = useCallback((kind: "terminal" | "preview" | "browser" | "review" | "records") => {
     setContextOpen(false);
     const perform = () => {
+      focusRecordsOnOpen.current = docked && kind === "records";
       focusWorkspaceSingletonTab(threadID, kind);
       if (!docked) setCompactPaneOpen(true);
     };
-    if (workspaceVisible && activeWorkspaceTab?.kind === "file") {
+    if ((workspaceVisible || !docked) && activeWorkspaceTab?.kind === "file") {
       leaveFileEdit(perform);
       return;
     }
@@ -386,7 +391,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       openWorkspaceFile(threadID, { path, line, runID }, currentRunIDRef.current || undefined);
       if (!docked) setCompactPaneOpen(true);
     };
-    if (workspaceVisible && activeWorkspaceTab?.kind === "file") {
+    if ((workspaceVisible || !docked) && activeWorkspaceTab?.kind === "file") {
       leaveFileEdit(perform);
       return;
     }
@@ -476,16 +481,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const confirmedExecution = client.hasThreadExecutionRead === true && !executionQuery.isError &&
     executionQuery.data?.thread_id === threadID ? executionQuery.data : undefined;
   const stopAction = useV2ThreadStop(client, threadID, confirmedExecution);
-  const conversationRef = useRef<HTMLElement>(null);
-  const workbenchSlot = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
-  const workflowFocusTarget = (target: HTMLButtonElement | null) => {
-    const group = target?.closest(".v2-task-workflows");
-    return group && getComputedStyle(group).display === "none" ? menuTriggerRef.current : target;
-  };
-  const contextFocusTarget = { get current() { return workflowFocusTarget(contextReturnFocus.current); } };
-  const reviewFocusTarget = { get current() { return workflowFocusTarget(reviewReturnFocus.current); } };
   const workspaceFocusTarget: RefObject<HTMLElement | null> = {
     get current() {
       switch (activeWorkspaceTab?.kind) {
@@ -498,9 +495,9 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         case "preview":
           return previewTrigger.current;
         case "review":
-          return workflowFocusTarget(reviewReturnFocus.current?.isConnected ? reviewReturnFocus.current : reviewTrigger.current);
+          return reviewReturnFocus.current?.isConnected ? reviewReturnFocus.current : reviewTrigger.current;
         case "records":
-          return workflowFocusTarget(recordsReturnFocus.current?.isConnected ? recordsReturnFocus.current : recordsTrigger.current);
+          return menuTriggerRef.current;
         default:
           return fileTrigger.current;
       }
@@ -736,7 +733,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     setMenuOpen(false);
     setContextOpen(false);
     setCompactPaneOpen(false);
-    setDockResizing(false);
+    focusRecordsOnOpen.current = false;
+    focusAfterCollapse.current = null;
     setLiveDockWidth(null);
     setReviewFileTarget(undefined);
     setReviewToolTarget(undefined);
@@ -818,26 +816,26 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   }, [menuOpen]);
 
   useLayoutEffect(() => {
-    const container = conversationRef.current;
-    if (!container) return;
-    const shell = container.closest<HTMLElement>(".v2-shell");
-    const column = mainColumnRef.current;
-    const measure = () => {
-      if (column) setWideHeader(column.getBoundingClientRect().width > 720);
-      const fits = (shell ?? container).clientWidth > (shell?.classList.contains("has-sidebar") ? 960 : 720);
-      if (!fits && workbenchSlot.current?.contains(document.activeElement)) {
+    // A full view keeps the header inert until the collapse has actually committed.
+    if (!dockVisible && focusAfterCollapse.current) {
+      focusAfterCollapse.current.focus();
+      focusAfterCollapse.current = null;
+    }
+    if (!docked) {
+      focusRecordsOnOpen.current = false;
+      const active = document.activeElement;
+      if (workbenchSlot.current?.contains(active) || (dockFocusedBeforeResize.current && active === document.body)) {
         workspaceFocusTarget.current?.focus();
       }
-      setRoomForDock(fits);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    if (shell) observer.observe(shell);
-    if (column) observer.observe(column);
-    return () => observer.disconnect();
-  }, [detailQuery.isSuccess]);
+      dockFocusedBeforeResize.current = false;
+      return;
+    }
+    // Tab activation can complete after the action menu has unmounted (IndexedDB).
+    if (focusRecordsOnOpen.current && dockVisible && activeWorkspaceTab?.kind === "records") {
+      focusRecordsOnOpen.current = false;
+      workbenchSlot.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    }
+  }, [docked, dockVisible, activeWorkspaceTab?.kind, menuOpen]);
 
   useEffect(() => { if (docked) setCompactPaneOpen(false); }, [docked]);
 
@@ -977,14 +975,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     return "added";
   };
   const handleCollapseWorkspace = () => {
-    const focusInsideDock = Boolean(workbenchSlot.current?.contains(document.activeElement));
+    if (docked && workbenchSlot.current?.contains(document.activeElement)) {
+      focusAfterCollapse.current = workspaceFocusTarget.current;
+    }
     setCompactPaneOpen(false);
     collapseWorkspacePanel(threadID);
-    if (docked && focusInsideDock) {
-      // Full view makes the whole chat column inert, including its header.
-      // Restore focus after React has made that column interactive again.
-      requestAnimationFrame(() => workspaceFocusTarget.current?.focus());
-    }
   };
   const handlePreviewStartRequest = () => {
     if (!onDraftChange) return;
@@ -997,7 +992,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       request, phase: "draft",
     });
   };
-  const effectiveDockWidth = liveDockWidth ?? workspaceState.width;
   const renderWorkspaceDock = (isDocked: boolean, isVisible: boolean) => (
     <V2WorkspaceDock
       canQuote={Boolean(onDraftChange)}
@@ -1007,16 +1001,14 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       detail={detail}
       docked={isDocked}
       fullViewShortcutLabel={fullViewShortcutLabel}
+      layout={layout}
       key={threadID}
       onAddComment={onDraftChange ? addReviewComment : undefined}
       onCollapse={handleCollapseWorkspace}
       onOpenWorktree={onOpenWorktree}
       onRequestChange={appendDraftAndReveal}
       onRequestPreviewStart={handlePreviewStartRequest}
-      onResizeStateChange={(resizing, width) => {
-        setDockResizing(resizing);
-        setLiveDockWidth(width);
-      }}
+      onLiveWidthChange={setLiveDockWidth}
       onReturnToDraft={() => appendDraftAndReveal("")}
       onToggleFullView={() => toggleWorkspaceFullView(threadID)}
       panelVisible={isVisible}
@@ -1083,40 +1075,22 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         {desktopSharedBrowserEnabled() && <button aria-label={t("浏览器", "Browser")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "browser"} onClick={() => toggleSingletonSurface("browser")}
           ref={browserTrigger} title={t("浏览器", "Browser")} type="button"><Globe aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("浏览器", "Browser")}</span></button>}
         <button aria-label={t("应用预览", "App preview")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "preview"} onClick={() => toggleSingletonSurface("preview")}
-          ref={previewTrigger} title={t("应用预览", "App preview")} type="button"><PanelTop aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("应用预览", "App preview")}</span></button>
-      </div>
-      <div className="v2-task-workflows" role="group" aria-label={t("任务流程", "Task workflow")}>
+          ref={previewTrigger} title={t("应用预览", "App preview")} type="button"><PanelTop aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("预览", "Preview")}</span></button>
         <button aria-label={t("审阅改动", "Review changes")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "review"} onClick={() => {
           setReviewFileTarget(undefined);
           setReviewToolTarget(undefined);
           reviewReturnFocus.current = reviewTrigger.current;
           toggleSingletonSurface("review");
-        }} ref={reviewTrigger} title={t("改动与交付", "Changes and delivery")} type="button"><FileDiff aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("改动与交付", "Changes and delivery")}</span></button>
-        <button aria-label={t("查看上下文", "View context")} aria-pressed={contextOpen} onClick={() => {
-          contextReturnFocus.current = contextTrigger.current;
-          if (!docked && modalVisible) {
-            leaveFileEdit(() => {
-              setCompactPaneOpen(false);
-              setContextOpen((open) => !open);
-            });
-            return;
-          }
-          setContextOpen((open) => !open);
-        }}
-          ref={contextTrigger} title={t("上下文与恢复", "Context and recovery")} type="button"><BookOpen aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("上下文与恢复", "Context and recovery")}</span></button>
-        <button aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "records"}
-          onClick={(event) => { recordsReturnFocus.current = event.currentTarget; toggleSingletonSurface("records"); }}
-          ref={recordsTrigger} title={t("执行记录", "Execution records")} type="button">
-          <Microscope aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("执行记录", "Execution records")}</span></button>
+        }} ref={reviewTrigger} title={t("改动与交付", "Changes and delivery")} type="button"><FileDiff aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("改动", "Changes")}</span></button>
       </div>
     </nav>
   );
-  return <section className="v2-conversation" ref={conversationRef}>
+  return <section className="v2-conversation" ref={layout.stageRef}>
     <div className={`v2-conversation-stage${stageFullView ? " is-full-view" : ""}`}>
     <div className="v2-conversation-main-column" ref={mainColumnRef} aria-hidden={stageFullView || undefined} inert={stageFullView}>
     <header className="v2-conversation-header">
       <div className="v2-chat-heading"><MessageSquare aria-hidden="true" size={16} /><h1 title={detail.thread.title}>{detail.thread.title}</h1></div>
-      {!wideHeader && taskNavigation}
+      {taskNavigation}
       <div className="v2-header-actions">
         <button aria-expanded={menuOpen} aria-haspopup="menu" aria-label={t("对话操作", "Conversation actions")}
           onClick={() => { focusLastMenuItem.current = false; setMenuOpen((value) => !value); }}
@@ -1151,20 +1125,15 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
             <Archive aria-hidden="true" size={15} />{t("归档对话", "Archive conversation")}</button>
           <button onClick={() => { setMenuOpen(false); setExportThreadID(threadID); }} role="menuitem" tabIndex={-1} type="button">
             <Download aria-hidden="true" size={15} />{t("导出对话", "Export conversation")}</button>
-          <button className="v2-task-compact-action" onClick={() => {
-            setMenuOpen(false); setReviewFileTarget(undefined); setReviewToolTarget(undefined);
-            reviewReturnFocus.current = menuTriggerRef.current; openSingletonSurface("review");
-          }} role="menuitem" tabIndex={-1} type="button"><FileDiff aria-hidden="true" size={15} />{t("审阅改动", "Review changes")}</button>
-          <button className="v2-task-compact-action" onClick={() => {
-            setMenuOpen(false); contextReturnFocus.current = menuTriggerRef.current; setContextOpen(true);
+          <button onClick={() => {
+            setMenuOpen(false); setContextOpen(true);
           }} role="menuitem" tabIndex={-1} type="button"><BookOpen aria-hidden="true" size={15} />{t("查看上下文", "View context")}</button>
           <button onClick={() => {
-            setMenuOpen(false); recordsReturnFocus.current = menuTriggerRef.current; openSingletonSurface("records");
+            setMenuOpen(false); menuTriggerRef.current?.focus(); openSingletonSurface("records");
           }} role="menuitem" tabIndex={-1} type="button">
             <Microscope aria-hidden="true" size={15} />{t("执行记录", "Execution records")}</button>
         </div>}
       </div>
-      {wideHeader && taskNavigation}
     </header>
     <div className="v2-conversation-viewport">
     <div className="v2-conversation-scroll" ref={scrollRef} onScroll={scrollMemory.onScroll}>
@@ -1334,11 +1303,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     {!modalVisible && <div
       aria-hidden={!dockVisible}
       className={`v2-workbench-slot${dockVisible ? " is-open" : ""}`}
-      data-resizing={dockResizing ? "true" : undefined}
+      data-resizing={liveDockWidth !== null || undefined}
       id={`v2-workbench-slot-${threadID.replace(/[^a-zA-Z0-9_-]/gu, "-")}`}
       inert={!dockVisible}
       ref={workbenchSlot}
-      style={{ "--v2-workbench-width": `${effectiveDockWidth}px` } as CSSProperties}
+      style={{ "--v2-workbench-width": `${layout.width}px` } as CSSProperties}
     >
       {hasWorkspaceTabs && renderWorkspaceDock(true, dockVisible)}
     </div>}
@@ -1347,7 +1316,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       onReply={replyToPinProposal}
       onOpenRecovery={onOpenTool ? (pane) => { setContextOpen(false); onOpenTool("run", currentRun.id, pane); } : undefined}
       onOpenSession={onOpenTool && currentRun.session_id ? () => { setContextOpen(false); onOpenTool("session", currentRun.session_id); } : undefined}
-      onClose={() => setContextOpen(false)} onRequestChange={appendDraftAndReveal} returnFocusRef={contextFocusTarget} />}
+      onClose={() => setContextOpen(false)} onRequestChange={appendDraftAndReveal} returnFocusRef={menuTriggerRef} />}
     {modalVisible && renderWorkspaceDock(false, true)}
     {exportThreadID === threadID && <V2ThreadExport key={threadID} client={client} threadID={threadID} title={detail.thread.title}
       returnFocusRef={menuTriggerRef} onClose={() => setExportThreadID(null)} />}

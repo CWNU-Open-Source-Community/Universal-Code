@@ -54,7 +54,8 @@ it("preserves an unknown submission across execution records/settings and confir
   expect(submit).toHaveBeenCalledTimes(2); // Existing bounded automatic confirmation, same intent.
   expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0]);
   const originalCall = submit.mock.calls[0];
-  await user.click(screen.getByRole("button", { name: "执行记录" }));
+  await user.click(await screen.findByRole("button", { name: "对话操作" }));
+  await user.click(screen.getByRole("menuitem", { name: "执行记录" }));
   expect(await screen.findByRole("region", { name: "Execution records fixture" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "重试核对" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "设置" }));

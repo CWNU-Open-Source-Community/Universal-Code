@@ -205,10 +205,10 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
       {!embedded && <header><div className="v2-review-title"><strong>{t("审阅与交付", "Review and delivery")}</strong><span title={detail.thread.title}>{detail.thread.title}</span></div>
         <button aria-label={t("关闭任务审阅", "Close task review")} onClick={onClose} ref={close} type="button"><X aria-hidden="true" size={18} /></button></header>}
       <div className="v2-review-navigation" ref={navigation}>
-        <div className="v2-review-main-nav">
-          <div aria-label={t("交付流程", "Delivery workflow")} role="group">{primaryTabs.map(({ value, label, icon: Icon }) => <button
+        <div className="v2-review-main-nav" aria-label={t("交付流程", "Delivery workflow")} role="group">
+          {primaryTabs.map(({ value, label, icon: Icon }) => <button
             aria-pressed={tab === value} data-review-tab={value} key={value} onClick={() => selectTab(value)}
-            type="button"><Icon size={16} aria-hidden="true" />{label}</button>)}</div>
+            type="button"><Icon size={16} aria-hidden="true" />{label}</button>)}
           <button className="v2-review-history-toggle" aria-expanded={showHistory} aria-controls="v2-review-history-nav"
             onClick={() => setShowHistory((value) => !value)} type="button">{t("记录与恢复", "Records and recovery")}<ChevronDown size={14} aria-hidden="true" /></button>
         </div>
@@ -230,9 +230,7 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
           <button onClick={() => selectTab("overview", true)} type="button"><ArrowLeft size={14} aria-hidden="true" />{t("返回任务改动", "Back to task changes")}</button>
           <h2>{primaryTabs.find((item) => item.value === tab)?.label ?? historyTabs.find(([value]) => value === tab)?.[1]}</h2></div>}
         {tab === "overview" && <TaskOverview client={client} threadID={detail.thread.id} onFeedback={onRequestChange} onAddComment={addComment}
-          onReviewFile={reviewFile} onGit={() => selectTab("git", true)}
-          onPullRequest={() => selectTab("pr", true)}
-          onChecks={() => selectTab("checks", true)}
+          onReviewFile={reviewFile}
           currentRunDetail={currentPlanQuery.data} />}
         {tab === "git" && <TaskGit client={client} threadID={detail.thread.id} working={working} onFeedback={onRequestChange} onAddComment={addComment} onPullRequest={() => selectTab("pr", true)} onOpenWorktree={onOpenWorktree} />}
         {tab === "pr" && <TaskPullRequest client={client} threadID={detail.thread.id} working={working} onFeedback={onRequestChange} onGit={() => selectTab("git", true)} />}

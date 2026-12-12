@@ -11,6 +11,7 @@ import type { PageResult, ThreadDetailView, ThreadExecutionView, ThreadTranscrip
 import type { ThreadTranscriptActivityItem } from "../projection/narrative";
 import type { ThreadReview } from "../../api/task-delivery";
 import { v2QueryKeys } from "../query-keys";
+import { getThreadWorkspaceState } from "../workspace-tabs";
 import { V2RecoveryProvider } from "../recovery-storage";
 import * as desktopBridge from "../../lib/desktop-bridge";
 import { V2Conversation, V2FileDrawer, V2TerminalDrawer, parseProjectFileLink } from "./conversation";
@@ -74,6 +75,8 @@ vi.mock("../../components/user-terminal-panel", () => ({
 afterEach(() => { cleanup(); composerFiles.current = undefined; streams.events = "live"; streams.model = "waiting"; });
 
 const workspaces = [{ id: "workspace-1", name: "Workspace 1" }] as WorkspaceView[];
+const sourceLine = (text: string) => (_: string, element: Element | null) =>
+  element?.classList.contains("explorer-line-content") === true && element.textContent === text;
 
 function detail(threadID: string): ThreadDetailView {
   return {
@@ -1111,7 +1114,8 @@ describe("V2Conversation", () => {
       });
       chat.scrollTop = 80;
       fireEvent.scroll(chat);
-      await user.click(screen.getByRole("button", { name: "执行记录" }));
+      await user.click(await screen.findByRole("button", { name: "对话操作" }));
+      await user.click(screen.getByRole("menuitem", { name: "执行记录" }));
       const dock = await screen.findByRole("complementary", { name: "执行记录" });
       await user.click(await within(dock).findByRole("button", { name: "加载较早记录" }));
       await waitFor(() => expect(chat).toHaveTextContent("oldest dock message"));
@@ -1185,12 +1189,13 @@ describe("V2Conversation", () => {
     expect(fileTrigger).toHaveFocus();
   });
 
-  it("collapses workbench panels in stages and restores the selected file without taking focus", async () => {
+  it("sizes the split from the conversation even with a wide sidebar and restores the file without stealing focus", async () => {
     let width = 1140;
+    let sidebar = 299;
     const resizes = new Set<() => void>();
     const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get")
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains("v2-shell") ? width : this.classList.contains("v2-conversation") ? width - 299 : 0;
+        return this.classList.contains("v2-shell") ? width : this.classList.contains("v2-conversation") ? width - sidebar : 0;
       });
     vi.stubGlobal("ResizeObserver", class {
       private resize: () => void;
@@ -1222,20 +1227,20 @@ describe("V2Conversation", () => {
       within(dock).getAllByRole("tab")[0].focus();
       await user.tab({ shift: true });
       expect(screen.getByRole("button", { name: "发送 thread-a" })).toHaveFocus();
-      expect(await within(dock).findByText("export const value = 1;")).toBeInTheDocument();
+      expect(await within(dock).findByText(sourceLine("export const value = 1;"))).toBeVisible();
       within(dock).getByRole("button", { name: "关闭文件面板" }).focus();
-      await act(async () => { width = 960; resizes.forEach((resize) => resize()); });
+      await act(async () => { width = 1000; sidebar = 421; resizes.forEach((resize) => resize()); });
       expect(screen.queryByRole("complementary", { name: "工作区文件" })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog", { name: "工作区文件" })).not.toBeInTheDocument();
       expect(dock.closest(".v2-workbench-slot")).toHaveAttribute("inert");
       expect(trigger).toHaveFocus();
       screen.getByRole("button", { name: "发送 thread-a" }).focus();
-      await act(async () => { width = 961; resizes.forEach((resize) => resize()); });
+      await act(async () => { width = 1142; resizes.forEach((resize) => resize()); });
       expect(screen.getByRole("complementary", { name: "工作区文件" })).toBe(dock);
-      expect(within(dock).getByText("export const value = 1;")).toBeInTheDocument();
+      expect(within(dock).getByText(sourceLine("export const value = 1;"))).toBeVisible();
       expect(screen.getByRole("button", { name: "发送 thread-a" })).toHaveFocus();
       await act(async () => {
-        view.container.classList.remove("has-sidebar"); width = 800; resizes.forEach((resize) => resize());
+        view.container.classList.remove("has-sidebar"); sidebar = 0; width = 800; resizes.forEach((resize) => resize());
       });
       expect(screen.getByRole("complementary", { name: "工作区文件" })).toBe(dock);
       await act(async () => { width = 720; resizes.forEach((resize) => resize()); });
@@ -1245,12 +1250,59 @@ describe("V2Conversation", () => {
       expect(modal).toHaveAttribute("aria-modal", "true");
       expect(modal.parentElement?.parentElement).toBe(document.body);
       expect(document.querySelector(".v2-conversation")?.closest("[inert]")).not.toBeNull();
-      expect(await within(modal).findByText("export const value = 1;")).toBeInTheDocument();
+      expect(await within(modal).findByText(sourceLine("export const value = 1;"))).toBeVisible();
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("dialog", { name: "工作区文件" })).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
       await act(async () => { width = 1140; resizes.forEach((resize) => resize()); });
       expect(screen.queryByRole("complementary", { name: "工作区文件" })).not.toBeInTheDocument();
+    } finally {
+      cleanup(); clientWidth.mockRestore(); vi.unstubAllGlobals();
+    }
+  });
+
+  it("reports the visible divider range, restores the saved width, and starts dragging at the visible edge", async () => {
+    let width = 1031;
+    const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("v2-conversation") ? width : 0;
+    });
+    let resize: () => void;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(element: Element) {
+        if (element.classList.contains("v2-conversation")) resize = () => this.callback([], this as unknown as ResizeObserver);
+      }
+      disconnect() {}
+    });
+    try {
+      const user = userEvent.setup();
+      renderConversation(baseClient(), "thread-divider");
+      await user.click(await screen.findByRole("button", { name: "工作区文件" }));
+      const handle = await screen.findByRole("separator", { name: "调整右侧工作区宽度" });
+      Object.assign(handle, { setPointerCapture: vi.fn(), hasPointerCapture: () => true, releasePointerCapture: vi.fn() });
+      const check = (now: number, maximum: number) => {
+        expect(handle).toHaveAttribute("aria-valuenow", String(now));
+        expect(handle).toHaveAttribute("aria-valuetext", `${now} 像素`);
+        expect(handle).toHaveAttribute("aria-valuemax", String(maximum));
+        expect(handle.closest<HTMLElement>(".v2-workbench-slot")?.style.getPropertyValue("--v2-workbench-width")).toBe(`${now}px`);
+      };
+      fireEvent.keyDown(handle, { key: "End" });
+      check(691, 691);
+      act(() => { width = 851; resize(); });
+      check(511, 511);
+      fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientX: 340 });
+      fireEvent.pointerUp(handle, { pointerId: 1, button: 0, clientX: 340 });
+      act(() => { width = 1031; resize(); });
+      check(691, 691);
+      act(() => { width = 851; resize(); });
+      fireEvent.pointerDown(handle, { pointerId: 2, button: 0, clientX: 340 });
+      fireEvent.pointerMove(handle, { pointerId: 2, clientX: 360 });
+      check(491, 511);
+      expect(getThreadWorkspaceState("thread-divider").width).toBe(691);
+      fireEvent.pointerUp(handle, { pointerId: 2, button: 0, clientX: 360 });
+      expect(getThreadWorkspaceState("thread-divider").width).toBe(491);
+      fireEvent.keyDown(handle, { key: "ArrowRight" });
+      check(475, 511);
     } finally {
       cleanup(); clientWidth.mockRestore(); vi.unstubAllGlobals();
     }
@@ -1313,7 +1365,7 @@ describe("V2Conversation", () => {
       await userEvent.click(link);
       const dock = await screen.findByRole("complementary", { name: "工作区文件" });
       expect(dock.closest(".v2-conversation-stage")).not.toBeNull();
-      expect(await within(dock).findByText(content)).toBeInTheDocument();
+      expect(await within(dock).findByText(sourceLine(content))).toBeVisible();
       expect(within(dock).getByRole("tab", { name: filename })).toHaveAttribute("aria-selected", "true");
       expect(client.workspaceExplore).toHaveBeenCalledWith("workspace-1", filename, expect.any(AbortSignal));
     } finally {
@@ -1552,16 +1604,16 @@ describe("V2Conversation", () => {
 
       await user.click(await screen.findByRole("link", { name: "index.ts" }));
       const dock = await screen.findByRole("complementary", { name: "工作区文件" });
-      expect(await within(dock).findByText("export const indexValue = 1;")).toBeInTheDocument();
+      expect(await within(dock).findByText(sourceLine("export const indexValue = 1;"))).toBeVisible();
 
       await user.click(screen.getByRole("link", { name: "README.md" }));
-      expect(await within(dock).findByText("# Project Overview")).toBeInTheDocument();
+      expect(await within(dock).findByText(sourceLine("# Project Overview"))).toBeVisible();
       const tabsAfterFiles = within(dock).getAllByRole("tab");
       expect(tabsAfterFiles.map((tab) => tab.textContent)).toEqual(["index.ts", "README.md"]);
 
       // Switch to index.ts via tab click, then switch to Terminal via top header, then back to top Files button.
       await user.click(within(dock).getByRole("tab", { name: "index.ts" }));
-      expect(within(dock).getByText("export const indexValue = 1;")).toBeVisible();
+      expect(within(dock).getByText(sourceLine("export const indexValue = 1;"))).toBeVisible();
 
       const headerNav = screen.getByRole("navigation", { name: "任务工作区" });
       await user.click(within(headerNav).getByRole("button", { name: "终端" }));
@@ -1575,7 +1627,7 @@ describe("V2Conversation", () => {
       await user.click(within(headerNav).getByRole("button", { name: "工作区文件" }));
       expect(screen.getByRole("complementary", { name: "工作区文件" })).toBe(dock);
       expect(within(dock).getByRole("tab", { name: "index.ts" })).toHaveAttribute("aria-selected", "true");
-      expect(within(dock).getByText("export const indexValue = 1;")).toBeVisible();
+      expect(within(dock).getByText(sourceLine("export const indexValue = 1;"))).toBeVisible();
       expect(client.workspaceExplore).not.toHaveBeenCalledWith("workspace-1", ".", expect.anything());
       // Terminal tab panel stays mounted while hidden.
       expect(within(dock).getByTestId("user-terminal-panel")).toHaveAttribute("data-session-id", "sess-created");
@@ -1653,8 +1705,8 @@ it("switches the mounted task navigation and open conversation menu while preser
   expect(within(navigation).getByRole("button", { name: "Workspace files" })).toHaveTextContent("Files");
   expect(within(navigation).getByRole("button", { name: "Terminal" })).toBeInTheDocument();
   expect(within(navigation).getByRole("button", { name: "App preview" })).toBeInTheDocument();
-  expect(within(navigation).getByRole("button", { name: "Review changes" })).toHaveTextContent("Changes and delivery");
-  expect(within(navigation).getByRole("button", { name: "View context" })).toHaveTextContent("Context and recovery");
+  expect(within(navigation).getByRole("button", { name: "Review changes" })).toHaveTextContent("Changes");
+  expect(screen.getByRole("menuitem", { name: "View context" })).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Archive conversation" })).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Execution records" })).toBeInTheDocument();
   expect(screen.getByText("用户消息和工具输出保持原文")).toBeInTheDocument();

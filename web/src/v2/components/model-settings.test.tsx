@@ -21,6 +21,7 @@ const presets: V2ModelProviderPreset[] = [
     providerName: "OpenAI",
     modelName: "GPT-5",
     icon: <Circle data-testid="openai-mark" />,
+    credentialConfigured: false,
   },
   {
     id: "anthropic",
@@ -44,47 +45,48 @@ function client(): APIClient {
   } as unknown as APIClient;
 }
 
-function renderSettings(onSelectPreset = vi.fn()) {
+function renderSettings(onSelectPreset = vi.fn(), providers = presets) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={queryClient}>
-    <V2ModelSettings client={client()} onSelectPreset={onSelectPreset} presets={presets} />
+    <V2ModelSettings client={client()} onSelectPreset={onSelectPreset} presets={providers} />
   </QueryClientProvider>);
   return { ...view, onSelectPreset };
 }
 
 describe("V2 model settings", () => {
-  it("keeps custom configuration first and renders concise two-column provider cards", () => {
+  it("prioritizes saved credentials and groups other providers without repeating missing-key captions", async () => {
     renderSettings();
-
     const list = screen.getByRole("list", { name: "模型供应商" });
     const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(4);
-    expect(within(items[0]).getByRole("button", { name: "打开自定义模型配置" }))
-      .toHaveTextContent(/^自定义配置$/u);
-    expect(within(items[2]).getByRole("button", {
-      name: "OpenAI，GPT-5，尚未保存 API Key",
-    })).toHaveTextContent("OpenAIGPT-5");
-    expect(within(items[3]).getByRole("button", {
-      name: "Anthropic，Claude Opus，已保存 API Key",
-    })).toHaveTextContent("AnthropicClaude Opus");
-    expect(within(items[2]).getByText("尚未保存 API Key")).toBeVisible();
-    expect(within(items[3]).getByText("已保存 API Key")).toBeVisible();
-    expect(within(items[1]).getByRole("button", { name: /ChatGPT，订阅账户/u }))
-      .toHaveTextContent("ChatGPT订阅账户");
-    expect(screen.queryByText("需要 API Key")).not.toBeInTheDocument();
+    expect(items).toHaveLength(3);
+    expect(within(items[0]).getByRole("button", { name: "Anthropic，Claude Opus，已保存 API Key" }))
+      .toHaveTextContent("AnthropicClaude Opus");
+    expect(within(items[1]).getByRole("button", { name: "打开自定义模型配置" })).toHaveTextContent(/^自定义配置$/u);
+    expect(within(items[2]).getByRole("button", { name: /ChatGPT，订阅账户/u })).toHaveTextContent("ChatGPT订阅账户");
+    expect(within(items[0]).getByText("已保存 API Key")).toBeVisible();
     expect(screen.queryByText("已接入")).not.toBeInTheDocument();
-    const openAIButton = screen.getByRole("button", { name: /OpenAI，GPT-5/u });
+    const add = screen.getByText("添加模型供应商");
+    expect(add.closest("details")).not.toHaveAttribute("open");
+    await userEvent.setup().click(add);
+    const openAIButton = screen.getByRole("button", { name: "OpenAI，GPT-5，尚未保存 API Key" });
+    expect(openAIButton).toBeVisible();
+    expect(openAIButton).toHaveTextContent(/^OpenAIGPT-5$/u);
     expect(openAIButton).not.toHaveAttribute("title");
     expect(openAIButton).toHaveAttribute("data-model-provider-id", "openai");
-
     expect(document.querySelector("style[data-v2-model-settings]")).toBeNull();
     expect(list.querySelector("[style]")).toBeNull();
-    expect(modelStyles).toMatch(/\.v2-model-catalog\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/u);
-    expect(modelStyles).toMatch(/@container secondary-page \(max-width: 620px\)\s*\{\s*\.v2-model-catalog\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/u);
+    expect(list).toHaveClass("v2-settings-card");
+  });
+
+  it("shows the full provider list for first-time setup", () => {
+    renderSettings(vi.fn(), presets.map((preset) => ({ ...preset, credentialConfigured: false })));
+    expect(screen.queryByText("添加模型供应商")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /OpenAI，GPT-5/u })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Anthropic，Claude Opus/u })).toBeVisible();
   });
 
   it("keeps provider icons decorative and uses the theme's paired foreground and background colors", () => {
-    renderSettings();
+    renderSettings(vi.fn(), [presets[0]!]);
 
     const openAIButton = screen.getByRole("button", { name: /OpenAI，GPT-5/u });
     const icon = within(openAIButton).getByTestId("openai-mark");
@@ -100,7 +102,7 @@ describe("V2 model settings", () => {
     expect(modelCardRule).toContain("-webkit-appearance: none");
     expect(modelCardRule).toContain("appearance: none");
     expect(modelCardRule).toContain("background-clip: padding-box");
-    expect(modelCardRule).toContain("border-radius: var(--prayu-radius-panel)");
+    expect(modelCardRule).toContain("min-height: 54px");
     expect(modelCardRule).toContain("overflow: hidden");
     expect(modelCardIconRule).toContain("border-radius: var(--prayu-radius-control)");
     expect(modelCardIconRule).toContain("overflow: hidden");
@@ -126,9 +128,14 @@ describe("V2 model settings", () => {
     renderSettings(onSelectPreset);
 
     await user.tab();
+    expect(screen.getByRole("button", { name: /Anthropic，Claude Opus/u })).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole("button", { name: "打开自定义模型配置" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: /ChatGPT，订阅账户/u })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByText("添加模型供应商")).toHaveFocus();
+    await user.keyboard("{Enter}");
     await user.tab();
     const openAIButton = screen.getByRole("button", { name: /OpenAI，GPT-5/u });
     expect(openAIButton).toHaveFocus();

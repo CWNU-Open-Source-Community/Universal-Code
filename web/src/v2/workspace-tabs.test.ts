@@ -20,6 +20,7 @@ import {
   promptLegacyWorkspaceTabs,
   refreshWorkspaceTabs,
   resetWorkspaceTabsMemoryCache as clearWorkspaceCache,
+  resizeWorkspaceByKey,
   resolveWorkspaceStorageConflict,
   restoreLegacyWorkspaceTabs,
   selectWorkspaceTab,
@@ -546,6 +547,40 @@ describe("workspace-tabs store", () => {
       terminalSessionID: "",
       hadTerminalSession: true,
     });
+  });
+
+  it("applies queued keyboard changes to the latest width, including resets and bounds", () => {
+    const id = "keyboard-width";
+    focusWorkspaceFiles(id, "run-1");
+    const press = (key: string) => resizeWorkspaceByKey(id, key, 600);
+    const release = delayNextTransaction();
+    press("End");
+    press("ArrowLeft");
+    press("ArrowRight");
+    press("ArrowRight");
+    expect(getThreadWorkspaceState(id).width).toBe(defaultWorkspaceWidth);
+    release();
+    expect(getThreadWorkspaceState(id).width).toBe(600 - 32);
+    press("Home");
+    press("ArrowRight");
+    expect(getThreadWorkspaceState(id).width).toBe(minWorkspaceWidth);
+    press("Enter");
+    expect(press("Tab")).toBe(false);
+    expect(getThreadWorkspaceState(id).width).toBe(defaultWorkspaceWidth);
+  });
+
+  it("starts queued steps at the visible width without replacing a wider preference at the limit", () => {
+    const id = "clipped-width";
+    focusWorkspaceFiles(id, "run-1");
+    setWorkspaceWidth(id, 691);
+    resizeWorkspaceByKey(id, "ArrowLeft", 511);
+    expect(getThreadWorkspaceState(id).width).toBe(691);
+    const release = delayNextTransaction();
+    for (let i = 0; i < 3; i++) resizeWorkspaceByKey(id, "ArrowRight", 511);
+    release();
+    expect(getThreadWorkspaceState(id).width).toBe(511 - 3 * 16);
+    resizeWorkspaceByKey(id, "Enter", 420);
+    expect(getThreadWorkspaceState(id).width).toBe(defaultWorkspaceWidth);
   });
 
   it("clamps panel width and sanitizes malformed persisted payloads safely", () => {
