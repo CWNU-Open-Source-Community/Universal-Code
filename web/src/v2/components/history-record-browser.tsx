@@ -48,6 +48,7 @@ function RecordList({ client, kind, restore, onOpen }: {
   const searchField = useRef<HTMLInputElement>(null);
   const returnRow = useRef<HTMLButtonElement>(null);
   const pendingReturn = useRef(Boolean(restore));
+  const focusMoved = useRef(false);
   const query = useInfiniteQuery({
     queryKey: [...v2QueryKeys.historyRecords, kind],
     queryFn: ({ signal, pageParam }) => client.getPage<RunView | SessionView>(
@@ -65,12 +66,13 @@ function RecordList({ client, kind, restore, onOpen }: {
     const needsPage = !row && hasNextPage && pageCount < restore.pageCount;
     if (isPending || (!row && isError) || needsPage) {
       if (needsPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
-      // A refetch must not pull focus away after the user has moved on.
-      const cancel = () => { pendingReturn.current = false; };
-      document.addEventListener("focusin", cancel);
-      return () => document.removeEventListener("focusin", cancel);
+      // Focusing Retry or another control only cancels the focus and scroll jump.
+      const keepFocus = () => { focusMoved.current = true; };
+      document.addEventListener("focusin", keepFocus);
+      return () => document.removeEventListener("focusin", keepFocus);
     }
     pendingReturn.current = false;
+    if (focusMoved.current) return;
     const page = row?.closest<HTMLElement>(".v2-page-scroll");
     if (page) page.scrollTop = restore.scrollTop;
     const target = row ?? searchField.current;

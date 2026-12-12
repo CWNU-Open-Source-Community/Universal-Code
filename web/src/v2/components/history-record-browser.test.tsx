@@ -36,6 +36,27 @@ describe("History record browser", () => {
     expect(screen.getByRole("button", { name: "加载更早运行记录" })).toBeEnabled();
   });
 
+  it("resumes the remaining pages after a retry without moving the user's focus", async () => {
+    const user = userEvent.setup();
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const getPage = vi.fn().mockResolvedValueOnce(page([record("run-new")], "second"))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(page([record("run-middle")], "third"))
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    mount(getPage, { kind: "run", id: "run-old", search: "old", scrollTop: 200, pageCount: 3 });
+    const retry = await screen.findByRole("button", { name: "重试运行记录" });
+    expect(getPage).toHaveBeenCalledTimes(2);
+    await user.click(retry);
+    await waitFor(() => expect(getPage).toHaveBeenCalledTimes(4));
+    expect(getPage.mock.calls.map(call => call[2])).toEqual(["", "second", "second", "third"]);
+    const search = screen.getByRole("searchbox");
+    search.focus();
+    finish(page([record("run-old")], "unvisited"));
+    await screen.findByRole("button", { name: "打开运行记录 run-old" });
+    expect(search).toHaveFocus();
+    expect(getPage).toHaveBeenCalledTimes(4);
+  });
+
   it("falls back to the restored search when the original record is no longer present", async () => {
     mount(vi.fn().mockResolvedValue(page([])), { kind: "run", id: "run-old", search: "old", scrollTop: 200, pageCount: 1 });
     await screen.findByText("已加载记录中没有匹配项");
