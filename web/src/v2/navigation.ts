@@ -142,6 +142,6 @@ export function useV2Navigation() {
     else if (location.index > 0) window.history.back();
     else if (route.kind === "history") navigate({ kind: "new" }, true);
   };
-  return { route: location.route, navigate, back, canGoBack: location.index > 0 || Boolean(location.route.section ||
+  return { route: location.route, index: location.index, navigate, back, canGoBack: location.index > 0 || Boolean(location.route.section ||
     location.route.panel || ["history", "run", "session", "automations"].includes(location.route.kind)) };
 }

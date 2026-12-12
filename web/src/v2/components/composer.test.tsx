@@ -318,7 +318,29 @@ it("offers the “/” command menu: Enter inserts the exact match, arguments re
   expect(dialog).toBeInTheDocument();
   const composerForm = input.closest("form")!;
   expect(composerForm.contains(dialog)).toBe(false);
+  expect(input.closest("[inert]")).not.toBeNull();
+  expect(screen.getByRole("textbox", { name: "指令名" })).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(screen.getByRole("button", { name: "关闭" })).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(screen.getByRole("button", { name: "删除 /release-check" })).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "关闭" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(dialog).not.toBeInTheDocument();
+  expect(input).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(screen.getByRole("menuitem", { name: "管理指令库…" })).toHaveFocus();
+  await user.keyboard("{ArrowUp}");
+  expect(screen.getByRole("menuitem", { name: /release-check/ })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(input).toHaveFocus();
+  await user.tab({ shift: true });
+  await user.keyboard("{Enter}");
   await user.click(screen.getByRole("button", { name: "关闭" }));
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("/");
+  expect(onSubmit).not.toHaveBeenCalled();
 
   // Without a confident match, Enter sends the draft as ordinary text and the
   // menu only hints that nothing matched.

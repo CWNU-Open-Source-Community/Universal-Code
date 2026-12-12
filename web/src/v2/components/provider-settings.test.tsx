@@ -193,6 +193,25 @@ async function fillRequiredProvider(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("V2 custom Provider settings", () => {
+  it("keeps keyboard focus above the sticky actions and inside the top of the settings pane", async () => {
+    const { container } = renderSettings(createClient().client);
+    container.classList.add("v2-settings-scroll");
+    await userEvent.click(await screen.findByRole("button", { name: "添加供应商" }));
+    const actions = container.querySelector(".v2-provider-actions")!;
+    const models = screen.getByLabelText("模型列表");
+    const endpoint = screen.getByLabelText("请求地址");
+    vi.spyOn(container, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 40, 380, 480));
+    vi.spyOn(actions, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 400, 380, 120));
+    vi.spyOn(models, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 370, 340, 100));
+    vi.spyOn(endpoint, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 10, 340, 32));
+
+    models.focus();
+    expect(container.scrollTop).toBeGreaterThanOrEqual(70);
+    const previous = container.scrollTop;
+    endpoint.focus();
+    expect(container.scrollTop).toBeLessThanOrEqual(previous - 30);
+  });
+
   it("keeps an unreadable key distinct from a missing key in the provider list and editor", async () => {
     const controls = createClient([provider()]);
     controls.providerCredentialStatuses.mockRejectedValue(new Error("status unavailable"));

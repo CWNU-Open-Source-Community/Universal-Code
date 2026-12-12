@@ -1,5 +1,6 @@
 .v2-sidebar-layout > .v2-sidebar-slot { position: relative; }
 .v2-sidebar-layout[data-resizing="true"] { transition: none; cursor: col-resize; user-select: none; }
+.v2-sidebar-layout:has(.v2-sidebar-resize-handle:focus-visible) { transition: none; }
 .v2-sidebar-resize-handle { position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; user-select: none; }
 .v2-sidebar-resize-handle[hidden] { display: none; }
 .v2-shell .v2-sidebar-resize-handle:focus-visible { outline: none; }

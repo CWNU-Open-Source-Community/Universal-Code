@@ -77,14 +77,14 @@ export function DesktopSkillPreviewDialog({ open, onClose, installationEnabled =
 
   return (
     <div className="desktop-dialog-backdrop" role="presentation">
-      <section aria-labelledby="desktop-skill-title" aria-modal="true" className="desktop-dialog"
+      <section aria-labelledby="desktop-skill-title" aria-modal="true" className="desktop-dialog desktop-skill-preview"
         ref={dialogRef} role="dialog" tabIndex={-1}>
         <header>
           <div>
             <span className="dialog-icon"><FileArchive aria-hidden="true" size={18} /></span>
             <h2 id="desktop-skill-title">{t("Skill 包预览", "Skill package preview")}</h2>
           </div>
-          <button aria-label={t("关闭", "Close")} autoFocus className="icon-button" disabled={loading} onClick={onClose} title={t("关闭", "Close")} type="button">
+          <button aria-label={t("关闭", "Close")} className="icon-button" disabled={loading} onClick={onClose} title={t("关闭", "Close")} type="button">
             <X aria-hidden="true" size={17} />
           </button>
         </header>

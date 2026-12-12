@@ -25,8 +25,17 @@
 .shared-skill-confirmation input { flex-shrink: 0; margin-top: 5px; }
 .v2-skill-settings-card,
 .v2-record-preferences { display: grid; gap: 20px; min-width: 0; padding: 20px; }
-.v2-skill-settings-card { justify-items: start; gap: 16px; }
+.v2-skill-settings-card { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 16px; }
 .v2-skill-settings-card > p { margin: 0; overflow-wrap: anywhere; }
+.skill-package-registry-list { display: grid; gap: 16px; padding: 0; list-style: none; }
+.skill-package-registry-list > li { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.skill-package-registry-controls,
+.skill-package-registry-row,
+.skill-package-registry-action { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.skill-package-registry label { display: flex; align-items: flex-start; gap: 7px; line-height: 1.6; }
+.skill-package-registry input { flex-shrink: 0; margin-top: 4px; }
+.desktop-skill-preview > footer { flex-wrap: wrap; }
+.desktop-skill-preview .desktop-dialog-actions { margin-inline-start: auto; }
 .v2-skill-settings-card > *,
 .v2-record-preferences > * { min-width: 0; max-width: 100%; }
 .v2-record-preferences > .settings-action { justify-self: start; }

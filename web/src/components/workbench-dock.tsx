@@ -116,7 +116,7 @@ export function WorkbenchDock({ children, client, desktop, resourceKind, runID, 
   }, [effectiveRunID, terminalSessionID]);
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!event.ctrlKey || event.metaKey) return;
+      if (event.defaultPrevented || !event.ctrlKey || event.metaKey || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (event.key.toLowerCase() === "j" && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         setBottomVisible((visible) => !visible);

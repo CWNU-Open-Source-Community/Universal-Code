@@ -14,6 +14,7 @@ import { v2FileReferenceKey, type V2FileReference } from "./components/file-cont
 import { V2Conversation } from "./components/conversation";
 import { V2ConfirmDialog } from "./components/dialog";
 import { V2LazySurface } from "./components/lazy-surface";
+import type { HistoryRecordPosition } from "./components/history-record-browser";
 import type { V2NetworkMode } from "./components/network-scope-control";
 import { V2SettingsSidebar, V2Sidebar, type V2SettingsSection } from "./components/sidebar";
 import { V2SidebarLayout } from "./components/sidebar-layout";
@@ -314,6 +315,11 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const selectThread = useConnectionStore((state) => state.selectThread);
   const navigation = useV2Navigation();
   const { route, navigate } = navigation;
+  // Keep the search in memory only, scoped to the original history entry.
+  const [historyReturn, setHistoryReturn] = useState<{ index: number; client: APIClient; position: HistoryRecordPosition }>();
+  useEffect(() => {
+    if (historyReturn && (historyReturn.client !== client || navigation.index < historyReturn.index)) setHistoryReturn(undefined);
+  }, [client, navigation.index, historyReturn]);
   const routeRef = useRef(route);
   routeRef.current = route;
   const selectedThreadID = route.threadID ?? "";
@@ -797,7 +803,10 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
             <V2AutomationsPage client={client} initialRunID={route.resourceID} initialThreadID={selectedThreadID} /></V2LazySurface>
           : route.kind === "history"
           ? <V2LazySurface resetKey="history" loadingText={t("正在加载历史记录…", "Loading history…")} errorLabel={t("历史记录", "History")}>
-            <V2HistoryPage client={client} onOpenRecord={(kind, resourceID) => navigate({ kind, resourceID })} /></V2LazySurface>
+            <V2HistoryPage client={client}
+              initialPosition={historyReturn?.client === client && historyReturn.index === navigation.index ? historyReturn.position : undefined}
+              onOpenRecord={(kind, resourceID, position) => navigate({ kind, resourceID }, false, () =>
+                setHistoryReturn({ index: navigation.index, client, position: { ...position, kind, id: resourceID } }))} /></V2LazySurface>
           : newConversation || !selectedThreadID
           ? <NewConversation client={client} draft={drafts[draftKey] ?? ""} onDraftChange={updateDraft}
             projectID={projectID}
