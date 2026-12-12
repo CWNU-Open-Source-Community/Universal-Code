@@ -12,9 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"cyberagent-workbench/internal/redact"
 )
 
 const maxDocumentBytes = 32 << 20
@@ -130,7 +133,7 @@ func (r *Runtime) Execute(ctx context.Context, request Request, data []byte) (Ou
 	defer cancel()
 	cmd := exec.CommandContext(ctx, r.node, "--input-type=module", "-", r.directory)
 	cmd.Dir = dir
-	cmd.Env = cleanNodeEnvironment()
+	cmd.Env = documentEngineEnvironment()
 	cmd.Stdin = strings.NewReader(officeScript)
 	var diagnostic bytes.Buffer
 	cmd.Stderr = &diagnostic
@@ -167,5 +170,20 @@ func cleanNodeEnvironment() []string {
 	return slices.DeleteFunc(os.Environ(), func(e string) bool {
 		key, _, _ := strings.Cut(e, "=")
 		return strings.HasPrefix(strings.ToUpper(key), "NODE_")
+	})
+}
+
+var credentialEnvironmentName = regexp.MustCompile(
+	`(?i)(?:^|_)(?:TOKEN|SECRET|PASSWORD|PASSWD|PASS|PWD|PASSPHRASE|KEYS?|CREDENTIALS?|AUTH|AUTHORIZATION|COOKIE|BEARER|PAT)(?:_|$)`)
+
+// documentEngineEnvironment is what the child that parses an untrusted
+// document receives. Next to cleanNodeEnvironment it withholds variables named
+// like credentials and any value that redacts. Both are best effort: a secret
+// under an unrelated name still passes. npm ci keeps cleanNodeEnvironment
+// because it needs the network configuration, proxies included.
+func documentEngineEnvironment() []string {
+	return slices.DeleteFunc(cleanNodeEnvironment(), func(e string) bool {
+		key, _, _ := strings.Cut(e, "=")
+		return credentialEnvironmentName.MatchString(key) || redact.String(e) != e
 	})
 }

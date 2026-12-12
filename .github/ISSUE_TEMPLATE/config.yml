@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and design discussion / 问答与设计讨论
-    url: https://github.com/Qiyuanqiii/Traverse-Board/discussions
+    url: https://github.com/CWNU-Open-Source-Community/Universal-Code/discussions
     about: Ask for help or discuss an early idea before opening an actionable issue.
   - name: Security-sensitive report / 安全敏感报告
-    url: https://github.com/Qiyuanqiii/Traverse-Board/security
+    url: https://github.com/CWNU-Open-Source-Community/Universal-Code/security
     about: Do not disclose credentials, personal data, or exploitable details in a public issue; review the repository Security page first.

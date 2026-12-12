@@ -108,7 +108,7 @@ CLI / React Web + Desktop / loopback API / maintenance TUI + headless
                   SQLite Event and State Store
 ```
 
-Desktop D0-A/D0-B is a presentation adapter, not another control plane. Wails v2.13.0 embeds the production React bundle and routes requests to the existing Go HTTP Handler in process without a listening socket. Its native binding surface uses a memory-only bootstrap and pathless, Go-owned selectors. The direct default exposes bounded controls and, only after a current platform proof, the sandboxed command runtime; it grants no unsandboxed host process, arbitrary Shell, Docker, Scope, Policy, or renderer path-input authority. Schema v99 adds an explicit startup-only `--enable-docker-execution` option, which requires the independent permission capability and composes the same `DockerSandboxService` used by CLI/HTTP; the renderer still cannot manufacture the capability or submit Docker options. Ordinary Web retains SSE while Windows Desktop uses `run-event-poll.v1` with the same durable Run-bound high-water cursor and real event frames. Go owns same-database reopen, serialized window lifecycle, WebView2 prerequisite failure, and exact renderer-origin handling; renderer memory and navigation guards add no authority. See ADR 0034, ADR 0035, and ADR 0099.
+Desktop D0-A/D0-B is a presentation adapter, not another control plane. Wails v2 embeds the production React bundle and routes requests to the existing Go HTTP Handler in process without a listening socket. Its native binding surface uses a memory-only bootstrap and pathless, Go-owned selectors. The direct default exposes bounded controls and, only after a current platform proof, the sandboxed command runtime; it grants no unsandboxed host process, arbitrary Shell, Docker, Scope, Policy, or renderer path-input authority. Schema v99 adds an explicit startup-only `--enable-docker-execution` option, which requires the independent permission capability and composes the same `DockerSandboxService` used by CLI/HTTP; the renderer still cannot manufacture the capability or submit Docker options. Ordinary Web retains SSE while Windows Desktop uses `run-event-poll.v1` with the same durable Run-bound high-water cursor and real event frames. Go owns same-database reopen, serialized window lifecycle, WebView2 prerequisite failure, and exact renderer-origin handling; renderer memory and navigation guards add no authority. See ADR 0034, ADR 0035, and ADR 0099.
 
 Allowed external directions remain:
 
@@ -298,8 +298,10 @@ atomically convert the completed action to a recoverable wait and move the Run t
 `paused`. Session messages, checkpoint, events, and status commit together; completion
 replay remains exactly once. Only a later durable operator `paused -> running`
 transition resets a detected guard. The migration fabricates no progress record and
-the guard stores no model text. Real Local/Docker processes remain disabled, so
-process-tree start/wait/TERM/KILL/orphan handling remains a separate future gate.
+the guard stores no model text. At v79, real Local/Docker processes were still
+disabled. Process-tree start, wait, termination and orphan handling now belong to
+the command runtime adapters (see
+[Command Runtime adapter split](architecture/command-runtime-adapter-split.md)).
 
 ## Agent Coordinator
 
@@ -314,7 +316,7 @@ One `AgentCoordinator` owns the graph for a run:
 - completion reports from child to parent;
 - snapshot/recovery metadata.
 
-Agents communicate through coordinator messages. A child never invokes a parent callback and siblings do not share mutable memory. Multi-agent execution is opt-in; the first implementation runs one root agent through the same coordinator API.
+Agents communicate through coordinator messages. A child never invokes a parent callback and siblings do not share mutable memory. Multi-agent execution is opt-in; the first coordinator slice ran one root agent through the same coordinator API, and the Specialist sections below extend it.
 
 Schema v19 implements that first single-root slice. Every new Run receives one stable root `AgentNode`; existing databases register it lazily on the next Coordinator/Supervisor operation. `BeginSupervisorTurn`, lifecycle completion/failure/finalization, ordinary Run transitions, inbox changes, and graph recovery snapshots share their existing SQLite business transaction. Root `continue`, `wait`, `finish`, operator failure, and Run cancellation therefore cannot leave the Run and Agent projection in different committed states. `run graph` validates the current node/inbox projection against its latest `agent_graph.v1` snapshot.
 
