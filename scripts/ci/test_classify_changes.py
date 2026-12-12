@@ -191,7 +191,8 @@ class GoPlanClassificationTests(unittest.TestCase):
         self.assertNotIn("cyberagent-workbench/internal/store", plan["test"] + plan["compile"])
         self.assertEqual(plan["production_affected"], [])
         self.assertEqual(plan["integrations"], [{"package": "cyberagent-workbench/internal/application",
-                         "run": "^(TestPortableSkillUpstreamImportReadResourceAndRestart)$"}])
+                         "run": "^(TestPortableSkillUpstreamImportReadResourceAndRestart|"
+                                + runner.STORE_CAPABILITY_CONFORMANCE + ")$"}])
         checks, plan = self.classify(b"internal/agentpackages/testdata/upstream/pins.json")
         self.assertEqual(checks, {"backend"})
         self.assertEqual(plan["test"], ["cyberagent-workbench/internal/agentpackages"])
