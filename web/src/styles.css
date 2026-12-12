@@ -2541,8 +2541,7 @@ body { background: transparent; }
   .model-control-workspace .model-availability-body { padding-right: 16px; padding-left: 16px; }
 }
 
-/* Neutral Acrylic material system. White emphasis stays opaque in every theme;
-   danger and source diff colors are the only chromatic semantic tokens. */
+/* Workbench materials. Theme previews also consume these tokens. */
 :root,
 [data-prayu-theme="dark"] {
   --prayu-window: rgb(18 18 18 / 72%);
@@ -2636,6 +2635,60 @@ body { background: transparent; }
   --prayu-terminal-text: #202020;
   --prayu-terminal-muted: #616161;
   --prayu-terminal-border: rgb(0 0 0 / 12%);
+}
+
+[data-prayu-theme="sketchbook"] {
+  color-scheme: light;
+  --prayu-sketch-ink: #342e2c;
+  --prayu-sketch-link: #305b75;
+  --prayu-sketch-gold: #e9a834;
+  --prayu-sketch-wash: #f6eacd;
+  --prayu-window: #fffdf8;
+  --prayu-titlebar: var(--prayu-window);
+  --prayu-sidebar: #f5f2eb;
+  --prayu-panel: var(--prayu-window);
+  --prayu-panel-strong: var(--prayu-surface-solid);
+  --prayu-control: var(--prayu-surface-solid);
+  --prayu-control-hover: #e3edf0;
+  --prayu-primary-bg: var(--prayu-sketch-ink);
+  --prayu-primary-fg: #fff8e2;
+  --prayu-primary-hover: #51443a;
+  --prayu-primary-border: rgb(52 46 44 / 24%);
+  --prayu-primary-shadow: rgb(63 48 32 / 12%);
+  --prayu-selected: var(--prayu-sketch-wash);
+  --prayu-selected-ink: var(--prayu-sketch-ink);
+  --prayu-surface-solid: #fffefa;
+  --prayu-text: var(--prayu-sketch-ink);
+  --prayu-muted: #635d56;
+  --prayu-border: #dedad0;
+  --prayu-border-strong: #c7c0b3;
+  --prayu-shadow: rgb(63 48 32 / 14%);
+  --prayu-focus: var(--prayu-sketch-link);
+  --prayu-accent: var(--prayu-sketch-link);
+  --prayu-task-selected: var(--prayu-sketch-link);
+  --prayu-task-complete: #326747;
+  --prayu-task-attention: #884d0b;
+  --prayu-danger: #a23d38;
+  --prayu-success: var(--prayu-task-complete);
+  --prayu-warning: var(--prayu-task-attention);
+  --prayu-diff-add: #326747;
+  --prayu-diff-delete: #a23d38;
+  --prayu-diff-add-strength: 14%;
+  --prayu-diff-delete-strength: 12%;
+  --prayu-glass-fill: var(--prayu-panel);
+  --prayu-glass-fill-strong: var(--prayu-surface-solid);
+  --prayu-glass-highlight: var(--prayu-surface-solid);
+  --prayu-glass-shadow: var(--prayu-shadow);
+  --prayu-terminal-bg: var(--prayu-surface-solid);
+  --prayu-terminal-control: var(--prayu-sidebar);
+  --prayu-terminal-control-hover: var(--prayu-control-hover);
+  --prayu-terminal-text: var(--prayu-text);
+  --prayu-terminal-muted: var(--prayu-muted);
+  --prayu-terminal-border: var(--prayu-border);
+}
+
+:root[data-prayu-theme="sketchbook"] :is(input, textarea)::placeholder {
+  color: var(--prayu-muted);
 }
 
 [data-prayu-theme="glass"] {

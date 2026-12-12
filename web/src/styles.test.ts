@@ -98,7 +98,7 @@ describe("product typography roles", () => {
 });
 
 describe("review color tokens", () => {
-  it.each(["light", "dark", "glass"] as const)("keeps the %s CSS tokens aligned with the appearance defaults", (theme) => {
+  it.each(["light", "dark", "glass", "sketchbook"] as const)("keeps the %s CSS tokens aligned with the appearance defaults", (theme) => {
     const selector = `[data-prayu-theme="${theme}"]`;
     expect(declarationsFor(selector, "--prayu-diff-add")).toEqual([defaultPrayuReviewColors[theme].add]);
     expect(declarationsFor(selector, "--prayu-diff-delete")).toEqual([defaultPrayuReviewColors[theme].remove]);

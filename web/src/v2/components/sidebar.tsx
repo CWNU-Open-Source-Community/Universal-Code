@@ -38,7 +38,7 @@ export type V2SettingsSection = "general" | "permissions" | "appearance" | "voic
   "advanced-models" | "about" | "shortcuts" | "connections" | "task-configuration" | "configuration" | "usage";
 
 export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, onSearchOpen,
-  onNewConversation, onOpenModels, onSelectThread, onVisibleChatOrder, onOpenSettings, onArchive,
+  onNewConversation, newConversationActive, onOpenModels, onSelectThread, onVisibleChatOrder, onOpenSettings, onArchive,
   onOpenHistory, historyActive = false, onOpenConnections, onOpenAutomations, automationsActive = false,
   search = "", appliedSearch = "", searchPending = false, searchTooLong = false, onSearchChange, onSearchCompositionChange,
   searchResults = [], includeArchived = false, onIncludeArchivedChange, onSelectSearchResult,
@@ -55,6 +55,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
   searchOpen: boolean;
   onSearchOpen: (open: boolean) => void;
   onNewConversation: () => void;
+  newConversationActive?: boolean;
   onOpenModels: () => void;
   onSelectThread: (threadID: string) => void;
   onVisibleChatOrder?: (threadIDs: readonly string[]) => void;
@@ -375,7 +376,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
         {searchOpen ? <X aria-hidden="true" size={16} /> : <Search aria-hidden="true" size={16} />}
       </button></div>
     <nav aria-label={t("对话导航", "Conversation navigation")} className="v2-sidebar-actions">
-      <button onClick={onNewConversation} type="button"><SquarePen aria-hidden="true" size={16} />
+      <button aria-current={newConversationActive ? "page" : undefined} onClick={onNewConversation} type="button"><SquarePen aria-hidden="true" size={16} />
         <span>{t("新对话", "New conversation")}</span>{newChatKeys && <kbd aria-hidden="true">{newChatKeys}</kbd>}</button>
       <button onClick={onOpenModels} type="button"><Cpu aria-hidden="true" size={16} />
         <span>{t("接入模型", "Connect models")}</span></button>
