@@ -468,6 +468,122 @@ describe("UserTerminalPanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("failed");
   });
 
+  it.each(["read", "status"])("reconnects after a %s poll failure from the last parsed byte without replaying output", async (phase) => {
+    vi.useFakeTimers();
+    const session = { ...runningClipboardSession(), output_base_cursor: 30, output_next_cursor: 33 };
+    const page = (text: string, next_cursor: number) => ({
+      data_bytes: text.length, data_base64: btoa(text), next_cursor, dropped: false,
+    });
+    terminalMocks.get.mockResolvedValue(session);
+    terminalMocks.read.mockResolvedValueOnce(page("one", 33));
+    const onSession = vi.fn();
+    render(<UserTerminalPanel runID="run-1" sessionID={session.session_id} onSession={onSession} />);
+    await act(async () => {});
+    expect(screen.getByText("Terminal connected")).toBeVisible();
+
+    if (phase === "read") terminalMocks.read.mockRejectedValueOnce(new Error("read failed"));
+    else {
+      terminalMocks.read.mockResolvedValueOnce(page("two", 36));
+      terminalMocks.get.mockRejectedValueOnce(new Error("status failed"));
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+    expect(screen.getByText("Terminal disconnected")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(`${phase} failed`);
+    expect(screen.queryByText("Terminal connected")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restart" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Allow Agent/ })).not.toBeInTheDocument();
+    await act(async () => {
+      terminalMocks.emitData("blocked");
+      terminalMocks.key(new KeyboardEvent("keydown", { key: "v", ctrlKey: true }));
+      await vi.advanceTimersByTimeAsync(1200);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Paste after the terminal reconnects.");
+    expect(terminalMocks.clipboardRead).not.toHaveBeenCalled();
+    expect(terminalMocks.read).toHaveBeenCalledTimes(2);
+    const cursor = phase === "read" ? 33 : 36;
+    const resumed = { ...session, output_next_cursor: cursor + 3 };
+    terminalMocks.get.mockResolvedValue(resumed);
+    let completeRead!: (value: unknown) => void;
+    terminalMocks.read.mockReturnValueOnce(new Promise((resolve) => { completeRead = resolve; }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reconnect" })); });
+    expect(screen.getByText("Reconnecting")).toBeVisible();
+    expect(terminalMocks.read).toHaveBeenNthCalledWith(3, session.session_id, cursor);
+    await act(async () => { terminalMocks.emitData("too early"); });
+    expect(terminalMocks.write).not.toHaveBeenCalled();
+    await act(async () => { completeRead(page("new", cursor + 3)); });
+    expect(screen.getByText("Terminal connected")).toBeVisible();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(terminalMocks.instances).toHaveLength(1);
+    expect(terminalMocks.output.mock.calls.map(([bytes]) => new TextDecoder().decode(bytes)))
+      .toEqual(phase === "read" ? ["one", "new"] : ["one", "two", "new"]);
+    await act(async () => {
+      terminalMocks.emitData("resumed");
+      await vi.advanceTimersByTimeAsync(120);
+    });
+    expect(terminalMocks.write).toHaveBeenCalledExactlyOnceWith(session.session_id, "resumed");
+    expect(terminalMocks.read).toHaveBeenNthCalledWith(4, session.session_id, cursor + 3);
+    expect(terminalMocks.close).not.toHaveBeenCalled();
+    expect(terminalMocks.start).not.toHaveBeenCalled();
+    expect(onSession).not.toHaveBeenCalled();
+  });
+
+  it("keeps the reconnect action after a failed retry even if the retained output has advanced", async () => {
+    const { onSession } = await renderClipboardTerminal();
+    terminalMocks.read.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("still offline"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+    terminalMocks.get.mockResolvedValue({ ...runningClipboardSession(), output_base_cursor: 40, output_next_cursor: 43 });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reconnect" })); });
+    expect(screen.getByRole("status")).toHaveTextContent("still offline");
+    expect(screen.getByText("Terminal disconnected")).toBeVisible();
+    terminalMocks.read.mockResolvedValueOnce({ data_bytes: 3, data_base64: btoa("new"), next_cursor: 43, dropped: true });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reconnect" })); });
+    expect(terminalMocks.read).toHaveBeenLastCalledWith("terminal-clipboard", 0);
+    expect(terminalMocks.output).toHaveBeenCalledOnce();
+    expect(screen.getByText("Terminal connected")).toBeVisible();
+    expect(onSession).not.toHaveBeenCalled();
+  });
+
+  it("does not send queued input or a delayed clipboard read across a disconnection", async () => {
+    await renderClipboardTerminal();
+    let finishPaste!: (text: string) => void;
+    let finishWrite!: () => void;
+    terminalMocks.clipboardRead.mockReturnValueOnce(new Promise((resolve) => { finishPaste = resolve; }));
+    terminalMocks.write.mockReturnValueOnce(new Promise((resolve) => {
+      finishWrite = () => resolve({ protocol_version: "desktop_user_terminal.v1", session_id: "terminal-clipboard", bytes_written: 1 });
+    }));
+    await act(async () => {
+      terminalMocks.key(new KeyboardEvent("keydown", { key: "v", ctrlKey: true }));
+      terminalMocks.emitData("a");
+      terminalMocks.emitData("b");
+    });
+    terminalMocks.read.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reconnect" })); });
+    expect(screen.getByText("Terminal connected")).toBeVisible();
+    await act(async () => { finishWrite(); finishPaste("stale"); });
+    expect(terminalMocks.write).toHaveBeenCalledExactlyOnceWith("terminal-clipboard", "a");
+    expect(terminalMocks.paste).not.toHaveBeenCalled();
+  });
+
+  it.each(["missing", "replaced", "unmounted"])("guards a failed reconnect lookup when the source is %s", async (change) => {
+    const { view, onSession } = await renderClipboardTerminal();
+    terminalMocks.read.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+    let rejectLookup!: (error: Error) => void;
+    terminalMocks.get.mockReturnValueOnce(new Promise((_, reject) => { rejectLookup = reject; }));
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    if (change === "unmounted") view.unmount();
+    if (change === "replaced") {
+      terminalMocks.get.mockResolvedValue(runningClipboardSession("replacement"));
+      view.rerender(<UserTerminalPanel runID="run-1" sessionID="replacement" onSession={onSession} />);
+    }
+    await act(async () => { rejectLookup(new Error("desktop terminal session was not found")); });
+    if (change === "missing") expect(onSession).toHaveBeenCalledExactlyOnceWith("", "terminal-clipboard");
+    else expect(onSession).not.toHaveBeenCalled();
+    expect(terminalMocks.close).not.toHaveBeenCalled();
+    expect(terminalMocks.start).not.toHaveBeenCalled();
+  });
+
   it("shows shell state separately and keeps a terminal attached when ending it fails", async () => {
     terminalMocks.get.mockResolvedValue({ session_id: "terminal-end", run_id: "run-1", state: "running", output_base_cursor: 0 });
     terminalMocks.close.mockRejectedValueOnce(new Error("Process busy"));
@@ -705,7 +821,8 @@ describe("UserTerminalPanel", () => {
         expect(terminal.options.theme).toEqual(terminalXtermTheme(theme));
         if (theme === "sketchbook") {
           expect(terminal.options.theme).toMatchObject({
-            background: "#fffefa", foreground: "#342e2c", cursor: "#305b75",
+            background: "#ffffff", foreground: "#222222", cursor: "#222222",
+            cursorAccent: "#ffffff", selectionBackground: "#00000018", black: "#222222",
             red: "#a23d38", green: "#326747",
           });
         }
@@ -720,6 +837,22 @@ describe("UserTerminalPanel", () => {
     } finally {
       cleanup();
       applyPrayuTheme("light", false);
+    }
+  });
+
+  it("keeps all 16 Sketchbook ANSI colors readable under the black selection on white", () => {
+    const theme = terminalXtermTheme("sketchbook");
+    const linear = (byte: number) => {
+      const value = byte / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    const selection = linear(255 - parseInt(theme.selectionBackground!.slice(7), 16));
+    for (const key of ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+      "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta",
+      "brightCyan", "brightWhite"] as const) {
+      const [r, g, b] = theme[key]!.slice(1).match(/../gu)!.map((hex) => linear(parseInt(hex, 16)));
+      const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      expect((selection + 0.05) / (ink + 0.05), key).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -762,7 +895,7 @@ describe("UserTerminalPanel", () => {
     await act(async () => { rejectLookup(new Error("unavailable")); });
     expect(terminalMocks.get).toHaveBeenCalledExactlyOnceWith("terminal-1");
     expect(previous).not.toHaveBeenCalled();
-    expect(current).toHaveBeenCalledExactlyOnceWith("");
+    expect(current).toHaveBeenCalledExactlyOnceWith("", "terminal-1");
   });
 
   it("allows Ctrl+Shift+F and Cmd+Shift+F full-view shortcuts to bubble past xterm", async () => {
