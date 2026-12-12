@@ -33,7 +33,7 @@ import {
 } from "./model-provider-presets";
 import { V2PermissionControl } from "./permission-control";
 import { V2AdvancedPermissionSettings } from "./permission-advanced-settings";
-import { V2ProviderSettings } from "./provider-settings";
+import { useProviderCredentials, V2ProviderSettings } from "./provider-settings";
 import { saveChatPreferences, useChatPreferences, type SendPreference } from "../chat-preferences";
 import { V2KeyboardSettings } from "./keyboard-settings";
 import { V2NotificationSettings } from "./notification-settings";
@@ -358,35 +358,16 @@ function ModelSettingsPage({ client, initialAdvancedOpen = false, prepareForDraf
   const [selected, setSelected] = useState<V2ConfiguredModelProviderPreset | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(initialAdvancedOpen);
   useEffect(() => { if (initialAdvancedOpen) setAdvancedOpen(true); }, [initialAdvancedOpen]);
-  const selectedIDRef = useRef("");
-  const credentials = useQuery({
-    queryKey: ["v2", "provider-credentials"],
-    queryFn: ({ signal }) => client.providerCredentialStatuses(signal),
-    enabled: Boolean(client.hasProviderCredentials),
-  });
-  const configuredProviderIDs = useMemo(() => new Set(
-    (credentials.data?.items ?? []).filter((status) => status.configured)
-      .map((status) => status.provider),
-  ), [credentials.data?.items]);
+  const [returnProviderID, setReturnProviderID] = useState<string>();
+  const credentials = useProviderCredentials(client);
   const presets = useMemo<V2ConfiguredModelProviderPreset[]>(() =>
     localizedModelProviderPresets(t).map((preset) => ({ ...preset,
-      credentialConfigured: configuredProviderIDs.has(preset.id) })),
-  [configuredProviderIDs, t]);
+      credentialConfigured: credentials.configured.get(preset.id) })),
+  [credentials.configured, t]);
 
-  const restoreCatalogFocus = () => {
-    const selectedID = selectedIDRef.current;
-    setSelected(null);
-    requestAnimationFrame(() => {
-      const trigger = document.querySelector<HTMLButtonElement>(`[data-model-provider-id="${selectedID}"]`);
-      const group = trigger?.closest("details");
-      if (group) group.open = true;
-      trigger?.focus();
-    });
-  };
   const selectPreset = (catalogPreset: V2ModelProviderPreset) => {
     const preset = presets.find((candidate) => candidate.id === catalogPreset.id);
     if (!preset) return;
-    selectedIDRef.current = preset.id;
     setSelected(preset);
   };
 
@@ -401,12 +382,13 @@ function ModelSettingsPage({ client, initialAdvancedOpen = false, prepareForDraf
   if (selected) {
     return <>{initialAdvancedOpen && advancedPanel}
       <V2ProviderSettings client={client} initialPreset={selected.draft}
-        onExit={restoreCatalogFocus} prepareForDraft={prepareForDraft}
+        onExit={() => { setReturnProviderID(selected.id); setSelected(null); }} prepareForDraft={prepareForDraft}
         onReady={(definition) => onModelReady?.(setupToken, definition)} /></>;
   }
 
   return <>
     <V2ModelSettings client={client} onSelectPreset={selectPreset} presets={presets}
+      initialFocusID={returnProviderID} credentialsLoading={credentials.loading} credentialError={credentials.error}
       prepareForDraft={prepareForDraft} onReady={(source) => onModelReady?.(setupToken, source)} />
     {advancedPanel}
   </>;

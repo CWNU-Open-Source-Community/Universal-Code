@@ -192,6 +192,21 @@ async function fillRequiredProvider(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("V2 custom Provider settings", () => {
+  it("keeps an unreadable key distinct from a missing key in the provider list and editor", async () => {
+    const controls = createClient([provider()]);
+    controls.providerCredentialStatuses.mockRejectedValue(new Error("status unavailable"));
+    renderSettings(controls.client);
+    await screen.findByText("无法读取 API Key 状态");
+    const row = await screen.findByRole("button", { name: /Acme AI/u });
+    expect(row).not.toHaveTextContent("无系统密钥");
+    await userEvent.click(row);
+    expect(screen.getByText("无法读取 API Key 状态")).toBeVisible();
+    expect(screen.queryByText(/未存储|请先把 API Key 保存/u)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "测试连接与模型" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "删除供应商" }));
+    expect(screen.getByRole("dialog", { name: "删除 Acme AI" })).toHaveTextContent("系统凭据（如有）");
+  });
+
   it.each(["success", "failure"])("locks editing while an unchanged save refetch is pending: %s", async (outcome) => {
     const definition = provider();
     const controls = createClient([definition]);

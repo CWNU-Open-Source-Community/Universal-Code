@@ -21,6 +21,7 @@ const presets: V2ModelProviderPreset[] = [
     providerName: "OpenAI",
     modelName: "GPT-5",
     icon: <Circle data-testid="openai-mark" />,
+    credentialConfigured: false,
   },
   {
     id: "anthropic",
