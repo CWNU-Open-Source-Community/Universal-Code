@@ -71,10 +71,12 @@ describe("WorkspaceExplorer Markdown preview", () => {
     expect(await screen.findByText("Positioned at line 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Source", pressed: true })).toBeInTheDocument();
     expect(view.container.querySelector('[data-line="2"]')).toHaveClass("is-highlighted");
+    expect(view.container.querySelector(".explorer-line-number.is-highlighted")).toHaveTextContent("2");
 
     await user.click(screen.getByRole("button", { name: "Preview" }));
     view.rerender(explorer(3));
     expect(await screen.findByText("Positioned at line 3")).toBeInTheDocument();
+    expect(view.container.querySelector(".explorer-line-number.is-highlighted")).toHaveTextContent("3");
     expect(screen.getByRole("button", { name: "Source", pressed: true })).toBeInTheDocument();
   });
 

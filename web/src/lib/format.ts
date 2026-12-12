@@ -1,3 +1,8 @@
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
+
 export function formatDate(value?: string): string {
   if (!value) {
     return "-";
@@ -6,10 +11,7 @@ export function formatDate(value?: string): string {
   if (Number.isNaN(date.getTime())) {
     return value;
   }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(date);
+  return dateFormatter.format(date);
 }
 
 export function formatCompactDate(value: string): string {

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderComponent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
+import * as format from "../../lib/format";
 import { HistoryRecordBrowser, type HistoryRecordPosition } from "./history-record-browser";
 
 function mount(getPage: ReturnType<typeof vi.fn>, initialPosition?: HistoryRecordPosition) {
@@ -18,6 +19,32 @@ const record = (id: string) => ({ id, status: "completed", updated_at: "2026-09-
 const page = (items: unknown[], next_cursor = "") => ({ items, page: { limit: 50, next_cursor } });
 
 describe("History record browser", () => {
+  it("reuses unchanged summaries while filtering and refreshes repeated IDs on the next page", async () => {
+    const user = userEvent.setup();
+    const session = { ...record("session-a"), title: "First draft", status: "active" };
+    const getPage = vi.fn().mockResolvedValueOnce(page([session], "next"))
+      .mockResolvedValueOnce(page([{ ...session, title: "Final draft", status: "archived" }]));
+    const onOpen = mount(getPage);
+    await user.click(screen.getByRole("button", { name: "会话记录" }));
+    const row = await screen.findByRole("button", { name: "打开会话记录 session-a" });
+    const search = screen.getByRole("searchbox");
+    const dates = vi.spyOn(format, "formatDate");
+    try {
+      await user.type(search, " DrafT ");
+      expect(row).toHaveTextContent("First draft");
+      expect(dates).not.toHaveBeenCalled();
+    } finally {
+      dates.mockRestore();
+    }
+    await user.click(screen.getByRole("button", { name: "加载更早会话记录" }));
+    await screen.findByText("Final draft");
+    expect(screen.queryByText("First draft")).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, "FINAL");
+    await user.click(screen.getByRole("button", { name: "打开会话记录 session-a" }));
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("session", "session-a", { search: "FINAL", scrollTop: 0, pageCount: 2 });
+  });
+
   it("restores an older record after the history query was evicted", async () => {
     const getPage = vi.fn().mockResolvedValueOnce(page([record("run-new")], "older"))
       .mockResolvedValueOnce(page([record("run-old")], "oldest"));

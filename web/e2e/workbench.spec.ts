@@ -652,6 +652,50 @@ async function editReadme(page: Page) {
   return editor;
 }
 
+test("a large source keeps its gutter, scroll position and selection while typing", async ({ page }) => {
+  const rows = Array.from({ length: 4096 }, (_, index) => index % 7 === 0 ? "" : `row ${index + 1}`);
+  rows[0] = "wide text ".repeat(150);
+  rows[4094] = "倒数第二行";
+  rows[4095] = "last line";
+  await writeFile(join(metadata().workspace, "large-source.txt"), rows.join("\n"));
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^large-source\.txt/u }).click();
+  const reader = page.locator(".explorer-file-lines");
+  const numbers = reader.locator(".explorer-line-number");
+  await expect(numbers).toHaveCount(rows.length);
+  const left = await numbers.first().evaluate((el) => el.getBoundingClientRect().left);
+  const position = await reader.evaluate((el) => {
+    el.scrollTo({ left: el.scrollWidth, top: el.scrollHeight, behavior: "instant" });
+    return [el.scrollLeft, el.scrollTop];
+  });
+  expect(position[0]).toBeGreaterThan(0);
+  expect(position[1]).toBeGreaterThan(0);
+  const draft = page.getByRole("textbox", { name: "继续对话" });
+  await draft.pressSequentially("draft");
+  const search = page.getByRole("searchbox", { name: "搜索工作区证据" });
+  await search.pressSequentially("row");
+  await expect(draft).toHaveValue("draft");
+  await expect(search).toHaveValue("row");
+  expect(await reader.evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual(position);
+  await expect(numbers.last()).toBeInViewport();
+  expect(await numbers.last().evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(left, 0);
+  const lastLine = reader.locator('[data-line="4096"]');
+  expect(await numbers.last().evaluate((el) => el.getBoundingClientRect().top))
+    .toBeCloseTo(await lastLine.evaluate((el) => el.getBoundingClientRect().top), 0);
+  await reader.evaluate((el) => {
+    el.scrollLeft = 0;
+    const start = el.querySelector('[data-line="4095"] .explorer-line-content')!.firstChild!;
+    const end = el.querySelector('[data-line="4096"] .explorer-line-content')!.firstChild!;
+    window.getSelection()!.setBaseAndExtent(end, 4, start, 1);
+  });
+  await expect(page.getByText("预览第 4095–4096 行", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "引用选中行" }).click();
+  await expect(draft).toHaveValue(/倒数第二行\nlast line/u);
+});
+
 test("source lines and workspace controls stay aligned when the sidebar takes more space", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const source = `const label = "${"long line ".repeat(14)}";\nexport { label };\n`;
