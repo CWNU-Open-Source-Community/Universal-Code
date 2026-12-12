@@ -58,6 +58,31 @@ export function terminalXtermTheme(theme: PrayuTheme): ITheme {
       brightWhite: "#111827",
     };
   }
+  if (theme === "sketchbook") {
+    return {
+      background: "#fffefa",
+      foreground: "#342e2c",
+      cursor: "#305b75",
+      cursorAccent: "#fffefa",
+      selectionBackground: "#305b7526",
+      black: "#342e2c",
+      red: "#a23d38",
+      green: "#326747",
+      yellow: "#855516",
+      blue: "#305b75",
+      magenta: "#72477c",
+      cyan: "#20676b",
+      white: "#5b534d",
+      brightBlack: "#635d56",
+      brightRed: "#b63430",
+      brightGreen: "#2e7348",
+      brightYellow: "#925619",
+      brightBlue: "#205d94",
+      brightMagenta: "#873770",
+      brightCyan: "#0c686f",
+      brightWhite: "#271f1b",
+    };
+  }
   if (theme === "glass") {
     return {
       background: "#eff1f5",
@@ -317,6 +342,9 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     if (terminal) await new Promise<void>((resolve) => terminal.write(bytes, resolve));
   }, []);
 
+  // A fresh workspace callback must not restart replay from the beginning of the buffer.
+  const clearUnavailableSession = useEffectEvent(() => onSession(""));
+
   useEffect(() => {
     if (!sessionID || !enabled) {
       replayingRef.current = false;
@@ -372,7 +400,7 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     }).catch((error) => {
       if (!cancelled) {
         finishReplay();
-        onSession("");
+        clearUnavailableSession();
         setMessage(desktopErrorMessage(error));
       }
     });
@@ -381,7 +409,7 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
       replayingRef.current = false;
       window.clearTimeout(timer);
     };
-  }, [enabled, onSession, sessionID, writePage]);
+  }, [enabled, sessionID, writePage]);
 
   useEffect(() => {
     if (!runID || !sessionID || !agentInputEnabled || !mode || mode === "disabled") {

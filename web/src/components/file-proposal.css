@@ -1,0 +1,51 @@
+/* Keep Monaco's light syntax theme and supply workbench colors through bundled CSS.
+   The production CSP can block Monaco's dynamically generated theme stylesheet. */
+@media (forced-colors: none) {
+  [data-prayu-theme="sketchbook"] .monaco-proposal-surface :is(.monaco-editor, .monaco-diff-editor, .monaco-component) {
+    --vscode-editor-background: var(--prayu-surface-solid);
+    --vscode-editor-foreground: var(--prayu-text);
+    --vscode-editorGutter-background: var(--prayu-surface-solid);
+    --vscode-editorLineNumber-foreground: var(--prayu-muted);
+    --vscode-editorLineNumber-activeForeground: var(--prayu-text);
+    --vscode-editorCursor-foreground: var(--prayu-focus);
+    --vscode-focusBorder: var(--prayu-focus);
+    --vscode-editor-selectionBackground: color-mix(in srgb, var(--prayu-focus) 12%, var(--prayu-control-hover));
+    --vscode-editor-inactiveSelectionBackground: var(--prayu-control-hover);
+    --vscode-editor-findMatchBackground: var(--prayu-sketch-wash);
+    --vscode-editor-findMatchBorder: var(--prayu-focus);
+    --vscode-editor-findMatchHighlightBackground: var(--prayu-control-hover);
+    --vscode-editorStickyScroll-background: var(--prayu-surface-solid);
+    --vscode-editorStickyScrollGutter-background: var(--prayu-surface-solid);
+    --vscode-editorStickyScrollHover-background: var(--prayu-control-hover);
+    --vscode-editorWidget-background: var(--prayu-panel-strong);
+    --vscode-editorWidget-foreground: var(--prayu-text);
+    --vscode-editorWidget-border: var(--prayu-border-strong);
+    --vscode-editorHoverWidget-background: var(--prayu-panel-strong);
+    --vscode-editorHoverWidget-foreground: var(--prayu-text);
+    --vscode-editorHoverWidget-border: var(--prayu-border-strong);
+    --vscode-editorSuggestWidget-background: var(--prayu-panel-strong);
+    --vscode-editorSuggestWidget-foreground: var(--prayu-text);
+    --vscode-editorSuggestWidget-border: var(--prayu-border-strong);
+    --vscode-diffEditorGutter-insertedLineBackground: var(--prayu-diff-add-soft);
+    --vscode-diffEditorGutter-removedLineBackground: var(--prayu-diff-delete-soft);
+    --vscode-scrollbarSlider-background: color-mix(in srgb, var(--prayu-muted) 40%, transparent);
+    --vscode-scrollbarSlider-hoverBackground: color-mix(in srgb, var(--prayu-muted) 60%, transparent);
+    --vscode-scrollbarSlider-activeBackground: var(--prayu-muted);
+  }
+
+  [data-prayu-theme="sketchbook"] .monaco-proposal-surface .cursors-layer > .cursor {
+    background-color: var(--prayu-focus);
+    border-color: var(--prayu-focus);
+    color: var(--prayu-surface-solid);
+  }
+
+  /* Leave the added and removed line backgrounds visible in both diff layouts. */
+  [data-prayu-theme="sketchbook"] .monaco-proposal-surface .monaco-editor:not(.monaco-diff-editor *) :is(.current-line-exact, .current-line-margin-both) {
+    background-color: var(--prayu-sketch-wash);
+    border: 0;
+  }
+
+  [data-prayu-theme="sketchbook"] .monaco-proposal-surface .monaco-editor:not(.monaco-diff-editor *) .current-line-margin-both {
+    box-shadow: inset 3px 0 var(--prayu-sketch-gold);
+  }
+}

@@ -691,29 +691,78 @@ describe("UserTerminalPanel", () => {
     expect(onQuote).not.toHaveBeenCalled();
   });
 
-  it("syncs xterm theme options with light, glass, and dark application themes", async () => {
+  it("updates xterm colors without replacing the terminal, losing selection or replaying output", async () => {
     try {
-      applyPrayuTheme("light");
-      render(<UserTerminalPanel runID="run-1" sessionID="" onSession={vi.fn()} />);
-      expect(terminalMocks.instances[0].options.theme).toEqual(terminalXtermTheme("light"));
-
-      act(() => {
-        applyPrayuTheme("glass");
+      applyPrayuTheme("light", false);
+      const { view } = await renderClipboardTerminal();
+      const terminal = terminalMocks.instances[0];
+      expect(terminal.options.theme).toEqual(terminalXtermTheme("light"));
+      act(() => terminal.select("selected output"));
+      for (const theme of ["glass", "dark", "sketchbook", "light"] as const) {
+        await act(async () => { applyPrayuTheme(theme, false); });
+        // The workspace passes an inline callback on each render.
+        view.rerender(<UserTerminalPanel runID="run-1" sessionID="terminal-clipboard" onSession={vi.fn()} />);
+        expect(terminal.options.theme).toEqual(terminalXtermTheme(theme));
+        if (theme === "sketchbook") {
+          expect(terminal.options.theme).toMatchObject({
+            background: "#fffefa", foreground: "#342e2c", cursor: "#305b75",
+            red: "#a23d38", green: "#326747",
+          });
+        }
+      }
+      await act(async () => {
+        terminalMocks.key(new KeyboardEvent("keydown", { key: "c", ctrlKey: true }));
       });
-      await waitFor(() => {
-        expect(terminalMocks.instances[0].options.theme).toEqual(terminalXtermTheme("glass"));
-      });
-
-      act(() => {
-        applyPrayuTheme("dark");
-      });
-      await waitFor(() => {
-        expect(terminalMocks.instances[0].options.theme).toEqual(terminalXtermTheme("dark"));
-      });
+      expect(terminalMocks.instances).toHaveLength(1);
+      expect(terminal.disposed).toBe(false);
+      expect(terminalMocks.clipboardWrite).toHaveBeenCalledExactlyOnceWith("selected output");
+      expect(terminalMocks.read).toHaveBeenCalledOnce();
     } finally {
       cleanup();
-      applyPrayuTheme("light");
+      applyPrayuTheme("light", false);
     }
+  });
+
+  it("keeps real xterm scrollback and selection when entering and leaving Sketchbook", async () => {
+    const { Terminal } = await vi.importActual<typeof import("@xterm/xterm")>("@xterm/xterm");
+    vi.stubGlobal("matchMedia", () => ({ addListener() {}, removeListener() {} }));
+    // xterm measures a 32-character span to convert line offsets to pixels. jsdom has no layout.
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(16);
+    const terminal = new Terminal({ cols: 40, rows: 5, theme: terminalXtermTheme("dark") });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    try {
+      terminal.open(host);
+      const output = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\r\n");
+      await new Promise<void>((resolve) => terminal.write(output, resolve));
+      terminal.scrollToLine(8);
+      terminal.select(0, 9, 6);
+      expect(terminal.buffer.active.viewportY).toBe(8);
+      expect(terminal.getSelection()).toBe("line 9");
+      for (const theme of ["sketchbook", "light"] as const) {
+        terminal.options.theme = terminalXtermTheme(theme);
+        await new Promise(requestAnimationFrame);
+        expect(terminal.buffer.active.viewportY).toBe(8);
+        expect(terminal.getSelection()).toBe("line 9");
+      }
+    } finally {
+      terminal.dispose();
+      host.remove();
+    }
+  });
+
+  it("reports a failed initial lookup to the latest session callback without restarting it", async () => {
+    let rejectLookup: (error: Error) => void = () => {};
+    terminalMocks.get.mockReturnValueOnce(new Promise((_, reject) => { rejectLookup = reject; }));
+    const previous = vi.fn();
+    const current = vi.fn();
+    const view = render(<UserTerminalPanel runID="run-1" sessionID="terminal-1" onSession={previous} />);
+    view.rerender(<UserTerminalPanel runID="run-1" sessionID="terminal-1" onSession={current} />);
+    await act(async () => { rejectLookup(new Error("unavailable")); });
+    expect(terminalMocks.get).toHaveBeenCalledExactlyOnceWith("terminal-1");
+    expect(previous).not.toHaveBeenCalled();
+    expect(current).toHaveBeenCalledExactlyOnceWith("");
   });
 
   it("allows Ctrl+Shift+F and Cmd+Shift+F full-view shortcuts to bubble past xterm", async () => {
