@@ -304,7 +304,13 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const [contextOpen, setContextOpen] = useState(false);
   const [compactPaneOpen, setCompactPaneOpen] = useState(false);
   const [liveDockWidth, setLiveDockWidth] = useState<number | null>(null);
-  const layout = useWorkspaceLayout(workspaceState.width, liveDockWidth);
+  const workbenchSlot = useRef<HTMLDivElement>(null);
+  const dockFocusedBeforeResize = useRef(false);
+  const rememberDockFocus = useCallback(() => {
+    // Records, review and preview unmount their content when the dock is hidden.
+    dockFocusedBeforeResize.current = workbenchSlot.current?.contains(document.activeElement) ?? false;
+  }, []);
+  const layout = useWorkspaceLayout(workspaceState.width, liveDockWidth, rememberDockFocus);
   const docked = layout.stageWidth > compactConversationWidth;
   const hasWorkspaceTabs = activeWorkspaceTab !== null;
   const dockVisible = docked && hasWorkspaceTabs && workspaceState.open;
@@ -475,7 +481,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const confirmedExecution = client.hasThreadExecutionRead === true && !executionQuery.isError &&
     executionQuery.data?.thread_id === threadID ? executionQuery.data : undefined;
   const stopAction = useV2ThreadStop(client, threadID, confirmedExecution);
-  const workbenchSlot = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const workspaceFocusTarget: RefObject<HTMLElement | null> = {
@@ -818,7 +823,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     }
     if (!docked) {
       focusRecordsOnOpen.current = false;
-      if (workbenchSlot.current?.contains(document.activeElement)) workspaceFocusTarget.current?.focus();
+      const active = document.activeElement;
+      if (workbenchSlot.current?.contains(active) || (dockFocusedBeforeResize.current && active === document.body)) {
+        workspaceFocusTarget.current?.focus();
+      }
+      dockFocusedBeforeResize.current = false;
       return;
     }
     // Tab activation can complete after the action menu has unmounted (IndexedDB).

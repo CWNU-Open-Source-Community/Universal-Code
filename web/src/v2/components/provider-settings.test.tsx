@@ -179,9 +179,10 @@ function renderSettings(client: APIClient) {
   const queryClient = new QueryClient({ defaultOptions: {
     queries: { retry: false }, mutations: { retry: false },
   } });
-  return render(<QueryClientProvider client={queryClient}>
+  const view = render(<QueryClientProvider client={queryClient}>
     <V2ProviderSettings client={client} />
   </QueryClientProvider>);
+  return { ...view, queryClient };
 }
 
 async function fillRequiredProvider(user: ReturnType<typeof userEvent.setup>) {
@@ -203,6 +204,8 @@ describe("V2 custom Provider settings", () => {
     expect(screen.getByText("无法读取 API Key 状态")).toBeVisible();
     expect(screen.queryByText(/未存储|请先把 API Key 保存/u)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "测试连接与模型" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "获取模型列表" }));
+    expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
     await userEvent.click(screen.getByRole("button", { name: "删除供应商" }));
     expect(screen.getByRole("dialog", { name: "删除 Acme AI" })).toHaveTextContent("系统凭据（如有）");
   });
@@ -480,6 +483,52 @@ describe("V2 custom Provider settings", () => {
     expect(screen.queryByRole("checkbox", { name: "选择模型 stale-model" })).not.toBeInTheDocument();
   });
 
+  it("keeps discovery bound to the saved provider after a failed background credential refresh", async () => {
+    const saved = provider();
+    const controls = createClient([saved]);
+    const user = userEvent.setup();
+    const { queryClient } = renderSettings(controls.client);
+    await user.click(await screen.findByRole("button", { name: /Acme AI.*密钥已存储/u }));
+    controls.providerCredentialStatuses.mockRejectedValueOnce(new Error("refresh failed"));
+    await queryClient.invalidateQueries({ queryKey: ["v2", "provider-credentials"] });
+    expect(await screen.findByText("无法读取 API Key 状态")).toBeVisible();
+    expect(screen.queryByText("已存储")).not.toBeInTheDocument();
+
+    const discover = screen.getByRole("button", { name: "获取模型列表" });
+    await user.click(discover);
+    expect(controls.discoverProviderModels).toHaveBeenCalledWith({
+      version: "provider_model_discovery.v1", provider_id: saved.id, transport: saved.transport,
+      endpoint_url: saved.endpoint_url, advanced_config: {}, confirm_discovery: true,
+      expected_definition_revision: saved.revision,
+    }, expect.any(AbortSignal));
+
+    fireEvent.change(screen.getByLabelText("协议"), { target: { value: "openai_responses" } });
+    await user.click(discover);
+    expect(controls.discoverProviderModels).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("协议"), { target: { value: saved.transport } });
+    fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://new.example/v1" } });
+    await user.click(discover);
+    expect(controls.discoverProviderModels).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "temporary-api-key" } });
+    await user.click(discover);
+    const request = controls.discoverProviderModels.mock.calls[1][0];
+    expect(request.secret).toBe("temporary-api-key");
+    expect(request).not.toHaveProperty("expected_definition_revision");
+  });
+
+  it("ignores cached credentials when the connection no longer supports credential access", async () => {
+    const controls = createClient([provider()]);
+    Object.assign(controls.client, { hasProviderCredentials: false });
+    const { queryClient } = renderSettings(controls.client);
+    queryClient.setQueryData(["v2", "provider-credentials"], {
+      items: [{ provider: "acme", configured: true, store_available: true }],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    await userEvent.click(screen.getByRole("button", { name: "获取模型列表" }));
+    expect(controls.providerCredentialStatuses).not.toHaveBeenCalled();
+    expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
+  });
+
   it("never discovers a changed endpoint using its old stored credential", async () => {
     const controls = createClient([provider()]);
     const user = userEvent.setup();
@@ -688,6 +737,8 @@ describe("V2 custom Provider settings", () => {
     await user.click(row);
     expect(screen.getByText(/本机模型未引用凭据，可留空并进行连接验证/u)).toBeInTheDocument();
     const verify = screen.getByRole("button", { name: "测试连接与模型" });
+    await user.click(screen.getByRole("button", { name: "获取模型列表" }));
+    expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
     expect(verify).toBeEnabled();
     await user.click(verify);
     const dialog = screen.getByRole("dialog", { name: "测试连接与模型？" });

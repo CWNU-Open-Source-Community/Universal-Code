@@ -271,15 +271,20 @@ function SourceLines({ content, lines, path, highlightLine, highlightedLineRef }
   const [highlight, setHighlight] = useState<typeof import("./workspace-highlight").highlightSourceLines>();
   useEffect(() => {
     if (highlight || language === "plaintext" || language === "markdown" || content.length > maxHighlightLength) return;
-    let active = true;
+    const controller = new AbortController();
     void import("./workspace-highlight").then(({ highlightSourceLines }) => {
-      if (!active || !reader.current) return;
+      const root = reader.current;
+      if (controller.signal.aborted || !root) return;
       // Do not replace the text nodes underneath an in-progress selection.
-      const selection = reader.current.ownerDocument.getSelection();
-      if (selection && !selection.isCollapsed && selection.containsNode(reader.current, true)) return;
-      setHighlight(() => highlightSourceLines);
+      const apply = () => {
+        const selection = root.ownerDocument.getSelection();
+        if (selection?.rangeCount && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(root)) return;
+        setHighlight(() => highlightSourceLines);
+      };
+      root.ownerDocument.addEventListener("selectionchange", apply, { signal: controller.signal });
+      apply();
     }).catch(() => { /* The original source remains readable without the optional chunk. */ });
-    return () => { active = false; };
+    return () => controller.abort();
   }, [content, language, highlight]);
   const tokens = useMemo(() => highlight?.(content, language), [content, language, highlight]);
   return <div className="explorer-file-lines" ref={reader}>

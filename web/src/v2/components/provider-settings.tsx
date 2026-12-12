@@ -41,7 +41,12 @@ export function useProviderCredentials(client: APIClient) {
     .map((item) => [item.provider, item.configured])), [items]);
   const error = enabled && query.isError ? t("无法读取 API Key 状态", "Could not read API key status")
     : items?.some((item) => !item.store_available) ? t("凭据库不可用", "Credential store unavailable") : "";
-  return { configured, error, loading: enabled && query.isPending };
+  // After a failed refresh, only discovery may use the last confirmed status.
+  // Go checks the saved definition before and after reading the actual key.
+  const canRequestStoredKey = (provider: string) => configured.get(provider) ??
+    (enabled && query.isRefetchError && query.data.items.some((item) =>
+      item.provider === provider && item.store_available && item.configured));
+  return { configured, error, loading: enabled && query.isPending, canRequestStoredKey };
 }
 
 type ProviderDraft = {
@@ -671,8 +676,9 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       return;
     }
     const existing = draft.existing;
-    const useStoredKey = !draft.apiKey && credentials.configured.get(draft.id);
-    if (useStoredKey && (!existing || draft.endpointURL.trim() !== existing.endpoint_url || draft.transport !== existing.transport)) {
+    const useStoredKey = !draft.apiKey && credentials.canRequestStoredKey(draft.id);
+    if (useStoredKey && (!existing || draft.id !== existing.id ||
+      draft.endpointURL.trim() !== existing.endpoint_url || draft.transport !== existing.transport)) {
       setDiscoveryError(t("请求地址或协议已变更。请填写此地址的 API Key 后获取模型，或先保存新的连接配置。", "The endpoint or protocol changed. Enter this endpoint's API key to fetch models, or save the new connection first."));
       return;
     }

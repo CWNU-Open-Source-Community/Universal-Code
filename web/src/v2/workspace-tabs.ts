@@ -88,17 +88,20 @@ export const clampWorkspaceWidth = (width: number, maximum = maxWorkspaceWidth) 
 
 // Measure the space left by the sidebar, including while it is being dragged.
 // Keep the user's preferred width separate so a temporary squeeze is reversible.
-export function useWorkspaceLayout(preferredWidth: number, liveWidth: number | null) {
+export function useWorkspaceLayout(preferredWidth: number, liveWidth: number | null, beforeResize?: () => void) {
   const [stageWidth, setStageWidth] = useState(0);
   const stageRef = useCallback((stage: HTMLElement | null) => {
     if (!stage) return;
-    const measure = () => setStageWidth(stage.clientWidth);
+    const measure = () => {
+      beforeResize?.();
+      setStageWidth(stage.clientWidth);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [beforeResize]);
   const maximum = clampWorkspaceWidth(stageWidth - 340);
   return { stageRef, stageWidth, maximum, width: clampWorkspaceWidth(liveWidth ?? preferredWidth, maximum) };
 }

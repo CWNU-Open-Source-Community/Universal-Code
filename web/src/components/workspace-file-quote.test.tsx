@@ -40,6 +40,30 @@ function select(container: HTMLElement, first: number, firstOffset: number, last
 }
 afterEach(() => { document.getSelection()?.removeAllRanges(); });
 
+it("defers late syntax highlighting until the user releases the source selection", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  vi.doMock("./workspace-highlight", async () => {
+    await pending;
+    return vi.importActual("./workspace-highlight");
+  });
+  try {
+    const { container } = setup("added", { ...snapshot(), content: "const value = 42;" });
+    await screen.findByRole("button", { name: "Quote selected lines" });
+    select(container, 1, 6, 1, 11);
+    await act(async () => { release(); await import("./workspace-highlight"); });
+    expect(document.getSelection()?.toString()).toBe("value");
+    expect(container.querySelector(".hljs-keyword")).toBeNull();
+    act(() => {
+      document.getSelection()!.removeAllRanges();
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    await waitFor(() => expect(container.querySelector(".hljs-keyword")).toHaveTextContent("const"));
+  } finally {
+    vi.doUnmock("./workspace-highlight");
+  }
+});
+
 it("leaves unknown languages and oversized sources as plain text", async () => {
   const { highlightSourceLines } = await import("./workspace-highlight");
   const source = "const label = 'hello';";

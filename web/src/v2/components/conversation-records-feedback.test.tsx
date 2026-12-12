@@ -424,7 +424,7 @@ it("returns compact records to the action menu after resizing", async () => {
   expectNoWrites();
 });
 
-it.each([false, true])("guards the dirty file editor before switching to records (narrowed: %s)", async (narrowed) => {
+function observeConversationWidth() {
   let width = 1200;
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
   let resize: () => void;
@@ -435,11 +435,40 @@ it.each([false, true])("guards the dirty file editor before switching to records
     }
     disconnect() {}
   });
+  return (next: number) => { width = next; resize(); };
+}
+
+it.each(["records", "full view", "composer", "composer during resize"])(
+  "preserves the keyboard target when narrowing a records dock from %s", async (target) => {
+    const resize = observeConversationWidth();
+    const { expectNoWrites } = setup(true);
+    const panel = await screen.findByRole("complementary", { name: "执行记录" });
+    const trigger = screen.getByRole("button", { name: "对话操作" });
+    const editor = screen.getByRole("textbox", { name: "继续对话" });
+    if (target === "full view") {
+      await userEvent.click(within(panel).getByRole("button", { name: "进入完整视图" }));
+      expect(trigger.closest("[inert]")).not.toBeNull();
+    }
+    const search = await within(panel).findByLabelText("在已加载记录中查找");
+    search.focus();
+    expect(search).toHaveFocus();
+    if (target === "composer") editor.focus();
+    act(() => {
+      resize(579);
+      if (target === "composer during resize") editor.focus();
+    });
+    expect(search).not.toBeInTheDocument();
+    expect(target.startsWith("composer") ? editor : trigger).toHaveFocus();
+    expectNoWrites();
+  });
+
+it.each([false, true])("guards the dirty file editor before switching to records (narrowed: %s)", async (narrowed) => {
+  const resize = observeConversationWidth();
   const { expectNoWrites } = setup(false, true);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "工作区文件" }));
   if (narrowed) {
-    act(() => { width = 579; resize(); });
+    act(() => resize(579));
     expect(screen.queryByRole("complementary", { name: "工作区文件" })).toBeNull();
   }
   await user.click(await screen.findByRole("button", { name: "对话操作" }));
