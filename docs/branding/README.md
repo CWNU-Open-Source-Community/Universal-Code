@@ -24,25 +24,23 @@ canonical repository URLs while preserving compatibility identifiers.
 
 ## 官方图形标志 / Official Mark
 
-维护者提供的玻璃地球、终端提示符与深蓝分段圆环图形是 Universal-Code 的正式图标。规范母版位于
+Universal-Code 的正式图标中，女孩举着放大镜观察停在笔记本电脑上的瓢虫。规范母版位于
 [`assets/branding/traverse-board-mark.png`](../../assets/branding/traverse-board-mark.png)，
-尺寸为 1254×1254，保留原始白色圆角承托；SHA-256 为
-`a97e71e5f373d5d48ce24e39360cd390be2beabfe731037ac114ec38f12407d6`。
+尺寸为 427×420，保留所提供 PNG 的全部原始字节。SHA-256 为
+`1dcbf5eb1f6037a53d6997e6c0a3dad80eb2ff47ad399d9b31e02d25f46cb1e8`。
 
-Web、Windows 与 macOS 资产从母版中心的 60% 区域进行确定性裁切，再缩放、添加圆角
-透明遮罩并转换容器格式。这样去掉展示留白，让图形主体占图标约 75%，在 16px、32px
-任务栏与 favicon 中保持可辨认；母版本身不变。不得用字母 `T`、旧 `P` 标志或生成式重绘替代。小尺寸界面使用图形标志
-本身，并由周围的可访问名称提供完整产品名。运行
-`pwsh ./scripts/generate-brand-assets.ps1` 可一次重建所有受版本控制的平台派生件。
+各平台按目标宽度等比缩放整幅图，高度取最接近的整数像素。方形画布上下按需留透明行，
+保留原画四角和手绘边框。不得用字母 `T`、旧 `P` 标志或生成式重绘替代。
+小尺寸界面由周围的可访问名称提供完整产品名。
+在 Windows 上运行 `pwsh ./scripts/generate-brand-assets.ps1` 可重建全部平台图标和桌面资源。
 
-The maintainer-supplied glass globe, terminal prompt, and segmented navy ring are the official Universal-Code icon.
-Platform assets use a centered crop of the middle 60% of the exact supplied master, followed
-by resizing, rounded-alpha masking, and container conversion. The mark occupies about 75%
-of the output while the master remains unchanged; generative redraws and letter placeholders are not canonical.
+The official Universal-Code icon shows a girl examining a ladybug through a magnifying glass.
+All platforms use the complete 427×420 illustration, including its hand-drawn border.
+Square icons center the scaled artwork with transparent padding above and below as needed.
 
 | Surface | Derived assets |
 |---|---|
-| React/Web | `web/src/assets/traverse-board-mark.png`, 32px favicon, 180px touch icon |
+| React/Web | 512px `web/src/assets/traverse-board-mark.png`, 32px favicon, 180px touch icon |
 | Windows | MSIX Store/44/150px PNGs, 300px Partner Center listing icon, multi-resolution ICO, amd64/arm64 executable resources |
 | macOS | Complete 16px–1024px `TraverseBoard.icns` copied into the signed app bundle |
 

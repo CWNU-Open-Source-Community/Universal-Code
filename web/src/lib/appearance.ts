@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import { setDesktopWindowTheme } from "./desktop-window";
 import { applyTypography, readTypography } from "./typography";
 
-export type PrayuTheme = "light" | "dark" | "glass";
+export const prayuThemes = ["light", "dark", "glass", "sketchbook"] as const;
+export type PrayuTheme = typeof prayuThemes[number];
 export type PrayuThemePreference = PrayuTheme | "system";
 
 export interface PrayuReviewColors {
@@ -37,6 +38,7 @@ export const defaultPrayuReviewColors: Readonly<Record<PrayuTheme, Readonly<Pray
   light: Object.freeze({ add: "#1a7f37", remove: "#cf222e" }),
   dark: Object.freeze({ add: "#7ee787", remove: "#ffa198" }),
   glass: Object.freeze({ add: "#3e7659", remove: "#955151" }),
+  sketchbook: Object.freeze({ add: "#326747", remove: "#a23d38" }),
 });
 
 export const prayuGlassPresets: Readonly<
@@ -174,13 +176,12 @@ export function readPrayuReviewColors(): Record<PrayuTheme, PrayuReviewColors> {
     light: normalizePrayuReviewColors(overrides.light, defaultPrayuReviewColors.light),
     dark: normalizePrayuReviewColors(overrides.dark, defaultPrayuReviewColors.dark),
     glass: normalizePrayuReviewColors(overrides.glass, defaultPrayuReviewColors.glass),
+    sketchbook: normalizePrayuReviewColors(overrides.sketchbook, defaultPrayuReviewColors.sketchbook),
   };
 }
 
-function readActiveReviewTheme(): PrayuTheme {
-  const applied = document.documentElement.dataset.prayuTheme;
-  if (applied === "light" || applied === "dark" || applied === "glass") return applied;
-  return readPrayuTheme();
+function isPrayuTheme(value: string | null | undefined): value is PrayuTheme {
+  return prayuThemes.some((theme) => theme === value);
 }
 
 function syncReviewColorVariables(
@@ -197,7 +198,7 @@ export function savePrayuReviewColors(theme: PrayuTheme, input: Partial<PrayuRev
   const overrides = readPrayuReviewColorOverrides();
   overrides[theme] = next;
   persistPrayuReviewColorOverrides(overrides);
-  if (readActiveReviewTheme() === theme) syncReviewColorVariables(theme, next);
+  if (readAppliedTheme() === theme) syncReviewColorVariables(theme, next);
   return next;
 }
 
@@ -206,7 +207,7 @@ export function resetPrayuReviewColors(theme: PrayuTheme): PrayuReviewColors {
   delete overrides[theme];
   persistPrayuReviewColorOverrides(overrides);
   const colors = { ...defaultPrayuReviewColors[theme] };
-  if (readActiveReviewTheme() === theme) syncReviewColorVariables(theme, colors);
+  if (readAppliedTheme() === theme) syncReviewColorVariables(theme, colors);
   return colors;
 }
 
@@ -214,7 +215,7 @@ export function readPrayuThemePreference(): PrayuThemePreference {
   if (typeof window === "undefined") return "system";
   try {
     const stored = window.localStorage.getItem(themeStorageKey);
-    if (stored === "system" || stored === "light" || stored === "dark" || stored === "glass") return stored;
+    if (stored === "system" || isPrayuTheme(stored)) return stored;
   } catch {
     // Fall through to the system preference.
   }
@@ -234,7 +235,8 @@ function subscribeToTheme(onChange: () => void): () => void {
 }
 
 function readAppliedTheme(): PrayuTheme {
-  return (document.documentElement.dataset.prayuTheme as PrayuTheme | undefined) ?? readPrayuTheme();
+  const applied = document.documentElement.dataset.prayuTheme;
+  return isPrayuTheme(applied) ? applied : readPrayuTheme();
 }
 
 export function usePrayuTheme(): PrayuTheme {
@@ -249,7 +251,7 @@ export function applyPrayuTheme(theme: PrayuThemePreference, persist = true): vo
     const resolved = theme === "system" ? systemTheme?.matches ? "light" : "dark" : theme;
     document.documentElement.dataset.prayuTheme = resolved;
     document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
-    setDesktopWindowTheme(resolved);
+    setDesktopWindowTheme(resolved === "sketchbook" ? "light" : resolved);
     syncReviewColorVariables(resolved);
   };
   syncTheme();

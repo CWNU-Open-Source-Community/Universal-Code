@@ -1,12 +1,9 @@
 package releasegate
 
 import (
-	"bytes"
 	"encoding/xml"
 	"fmt"
 	"image"
-	"image/color"
-	"image/png"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -65,22 +62,7 @@ func TestWindowsMSIXVisualAssetMatrixIsExact(t *testing.T) {
 		if len(data) >= 204800 {
 			t.Fatalf("%s is %d bytes; Windows App Certification requires less than 204800", entry.Name(), len(data))
 		}
-		decoded, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			t.Fatalf("decode %s: %v", entry.Name(), err)
-		}
-		got := image.Pt(decoded.Bounds().Dx(), decoded.Bounds().Dy())
-		if got != want {
-			t.Fatalf("%s dimensions are %v; want %v", entry.Name(), got, want)
-		}
-		corner := color.NRGBAModel.Convert(decoded.At(decoded.Bounds().Min.X, decoded.Bounds().Min.Y)).(color.NRGBA)
-		center := color.NRGBAModel.Convert(decoded.At(
-			decoded.Bounds().Min.X+decoded.Bounds().Dx()/2,
-			decoded.Bounds().Min.Y+decoded.Bounds().Dy()/2,
-		)).(color.NRGBA)
-		if corner.A > 32 || center.A != 255 {
-			t.Fatalf("%s rounded alpha is corner=%d center=%d; want <=32/255", entry.Name(), corner.A, center.A)
-		}
+		assertBrandPNG(t, entry.Name(), data, want)
 	}
 
 	helperPath := filepath.Join(root, "scripts", "windows-visual-assets.ps1")

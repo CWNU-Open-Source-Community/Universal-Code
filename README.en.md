@@ -25,7 +25,7 @@
 - **Transparent Permission Control**: Ask / Auto / Full authorization allows, requests approval for, or denies operations according to current permissions, verified effects, and safety policy. Full requires explicit activation in the current process.
 - **Ready for Any Model**: Native support for OpenAI, Anthropic Claude, DeepSeek, Kimi, local Ollama models, and custom OpenAI-compatible endpoints with on-the-fly model switching. Also supports quick browser-based ChatGPT account sign-in.
 - **Traceable Web Research**: Prioritizes provider-hosted native search, fetches GitHub Issues/PRs, Hacker News, and RSS/Atom feeds, and keeps source snapshots and citations.
-- **Switchable Interface Themes**: Dark, Light, and Mist themes use CSS blur, translucent backgrounds, gradients, and edge shadows for a glass-like appearance.
+- **Interface themes** include Dark, Light, Mist, and [Sketchbook](docs/usage.md#外观--appearance). Sketchbook uses black ink, hand-drawn borders, and pencil hatching to highlight the composer, selections, and primary actions.
 
 ---
 
@@ -97,7 +97,7 @@ When opening the app or starting a new thread, click the model selector above th
 | :---: | :---: |
 | ![Light and Dark comparison](docs/images/appearance/light-dark.png) | ![Mist appearance](docs/images/appearance/conversation-mist.png) |
 
-Switch between **System, Light, Dark, and Mist** under **Settings → Appearance**.
+Choose **System, Light, Dark, Mist, or [Sketchbook](docs/images/appearance/sketchbook.png)** under **Settings → Appearance**. The default follows your system.
 
 Open **Execution records** in a conversation to see its model office. Both agents shown here use Claude. The specialist is at work while the main agent waits by the sofa. The log below lists tool calls, approvals, and exceptions for each run.
 

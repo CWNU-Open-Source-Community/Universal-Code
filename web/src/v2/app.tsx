@@ -2,6 +2,7 @@ import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefOb
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Brain, SlidersHorizontal } from "lucide-react";
 import { PrayuBrand } from "../components/prayu-brand";
+import { usePrayuTheme } from "../lib/appearance";
 import type { APIClient } from "../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../api/types";
 import { normalizedTaskBudget } from "../api/task-configuration";
@@ -57,6 +58,8 @@ type NewThreadOptions = { networkMode: V2NetworkMode; allowedTargets: string[];
   modelRoute: { provider: string; model: string } | null };
 import "./styles.css";
 import "./shared-shell.css";
+import "./sketchbook.css";
+import "./components/sketchbook-surfaces.css";
 
 const V2Settings = lazy(() => import("./components/settings").then((module) => ({
   default: module.V2Settings,
@@ -96,6 +99,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   moreProjects?: React.ReactNode;
 }) {
   const { t } = useLocale();
+  const sketchbook = usePrayuTheme() === "sketchbook";
   const queryClient = useQueryClient();
   const turn = useV2ThreadTurn(client);
   const recovery = useV2RecoveryStore();
@@ -242,19 +246,20 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
       if (!requestIsCurrent()) return v2ComposerNotSubmitted;
     } finally { setApprovalRequest((current) => current?.id === creationRequest ? null : current); }
   };
+  const projectTools = (browserTrigger: React.ReactNode) => <div className="v2-new-tools">
+    <V2WorkspaceStart client={client} onSelect={(workspace) => onImported(workspace, draft)} />{moreProjects}{browserTrigger}
+  </div>;
   return <V2DraftBrowserWorkspace workspaceID={workspaceID} tools={[
     { id: "task-configuration", label: t("任务配置", "Task configuration"), icon: <SlidersHorizontal size={20} aria-hidden="true" />, onOpen: onOpenTaskConfiguration },
     { id: "models", label: t("模型", "Models"), icon: <Brain size={20} aria-hidden="true" />, onOpen: () => onManageModels(true) },
   ]}>{(browserTrigger) => <section className="v2-new-conversation">
     <div className="v2-new-conversation-body">
       <div className="v2-new-copy">
-        <PrayuBrand variant="icon" />
+        {!sketchbook && <PrayuBrand variant="icon" />}
         <h1>{t("接下来要做什么？", "What would you like to do next?")}</h1>
         {!workspaceID && !client.hasProjectlessWorkspaces && <p>{t("先接入项目。你也可以先写下需求，选择项目后继续。", "Connect a project to get started. You can write your request first and continue after selecting a project.")}</p>}
       </div>
-      <div className="v2-new-tools">
-        <V2WorkspaceStart client={client} onSelect={(workspace) => onImported(workspace, draft)} />{moreProjects}{browserTrigger}
-      </div>
+      {!sketchbook && projectTools(browserTrigger)}
       <div className="v2-new-notices">
         {workspaceNotice}
         {creationRecovery.notice}
@@ -274,6 +279,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
       onManageModels={onManageModels} onPendingModelRouteChange={(route) =>
         onOptionsChange({ ...options, modelRoute: route })}
       pendingModelRoute={modelRoute}
+      projectTools={sketchbook ? projectTools(browserTrigger) : undefined}
       projectControls={<button aria-label={t("任务预算与项目配置", "Task budget and project configuration")} className="v2-composer-chip"
         title={t("任务预算与项目配置", "Task budget and project configuration")}
         onClick={onOpenTaskConfiguration} type="button"><SlidersHorizontal aria-hidden="true" size={14} /><span>{t("任务配置", "Task configuration")}{budget ? t(" · 自定义", " · Custom") : ""}</span></button>}
@@ -723,6 +729,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     <V2SidebarLayout threadID={surface === "conversation" ? selectedThreadID : ""} sidebarRef={sidebarSlot} visible={sidebarVisible} narrow={narrowLayout}
       sidebar={surface === "settings" ? <V2SettingsSidebar onBack={returnFromSettings}
         onSelect={setSettingsSection} section={settingsSection} /> : <V2Sidebar
+          newConversationActive={surface === "conversation" && newConversation}
           onArchive={setArchiveCandidate} onNewConversation={() => startNew()} onOpenModels={() => openModels(newConversation)}
           onNewInProject={(id) => startNew(id)} client={client}
           executionFilter={executionFilter} onExecutionFilterChange={setExecutionFilter}

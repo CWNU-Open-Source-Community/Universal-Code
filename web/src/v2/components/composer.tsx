@@ -36,7 +36,7 @@ export type V2ComposerSubmitResult = void | typeof v2ComposerNotSubmitted;
 
 export function V2Composer({ client, threadID, workspaceID, runID, workspaces, disabled = false, submitDisabled = false,
   projectID, allowProjectless = false,
-  placeholder, projectControls, newThreadControls, threadControls, runActive = false, onManageModels,
+  placeholder, projectControls, projectTools, newThreadControls, threadControls, runActive = false, onManageModels,
   pendingModelRoute, onPendingModelRouteChange, onWorkspaceChange, onSubmit, onStop, stopState, draft, onDraftChange, onStartNextMessage,
   fileReferenceUnavailableReason, confirmedSubmission, presentedSubmissionErrors = [] }: {
   client: APIClient;
@@ -50,6 +50,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   submitDisabled?: boolean;
   placeholder?: string;
   projectControls?: ReactNode;
+  projectTools?: ReactNode;
   newThreadControls?: ReactNode;
   threadControls?: (hasUnsentDraft: boolean) => ReactNode;
   runActive?: boolean;
@@ -393,7 +394,22 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     label: plainText ? t("切换为 Markdown 编辑", "Switch to Markdown editing") : t("切换为纯文本编辑", "Switch to plain text editing"),
     icon: <SquarePen aria-hidden="true" size={18} />, disabled, onSelect: () => toggleEditorMode(addTriggerRef.current) });
 
-  return <form aria-label={t("消息编辑器", "Message composer")} className="v2-composer" data-empty={!hasUnsentDraft} data-editor-expanded={editorExpanded}
+  const projectRow = !threadID && <div className="v2-composer-project">
+    <label className="v2-workspace-picker">
+      <FolderOpen aria-hidden="true" size={15} />
+      <select aria-label={t("选择工作区", "Select workspace")} disabled={submitting || (!allowProjectless && workspaces.length === 0)}
+        onChange={(event) => onWorkspaceChange(event.target.value)} value={projectID ?? workspaceID}>
+        {allowProjectless && <option value="">{t("本地聊天", "Local chats")}</option>}
+        {!allowProjectless && !workspaceID && <option value="" disabled>{t("选择工作区", "Select workspace")}</option>}
+        {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+      </select>
+      <ChevronDown aria-hidden="true" size={12} />
+    </label>
+    {projectControls}
+    {projectTools}
+  </div>;
+  // The project import dialog owns a separate form. Keep its events outside the message composer.
+  return <><form aria-label={t("消息编辑器", "Message composer")} className="v2-composer" data-empty={!hasUnsentDraft} data-editor-expanded={editorExpanded}
     onSubmit={(event) => void submit(event)} onKeyDownCapture={(event) => {
       // A running turn takes precedence over Tiptap's native Escape binding.
       stopFromInput(event); onKeyDown(event);
@@ -513,19 +529,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         </div>
       </div>
     </div>
-    {!threadID && <div className="v2-composer-project">
-      <label className="v2-workspace-picker">
-        <FolderOpen aria-hidden="true" size={15} />
-        <select aria-label={t("选择工作区", "Select workspace")} disabled={submitting || (!allowProjectless && workspaces.length === 0)}
-          onChange={(event) => onWorkspaceChange(event.target.value)} value={projectID ?? workspaceID}>
-          {allowProjectless && <option value="">{t("本地聊天", "Local chats")}</option>}
-          {!allowProjectless && !workspaceID && <option value="" disabled>{t("选择工作区", "Select workspace")}</option>}
-          {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-        </select>
-        <ChevronDown aria-hidden="true" size={12} />
-      </label>
-      {projectControls}
-    </div>}
+    {!projectTools && projectRow}
     {promptHistory.notice && <p className={promptHistory.notice.error ? "v2-composer-error" : "v2-composer-caption"}
       role={promptHistory.notice.error ? "alert" : "status"}>{promptHistory.notice.text}</p>}
     {workspaceID && references.files.length > 0 && fileReferenceUnavailableReason &&
@@ -549,5 +553,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     {error && !presentedSubmissionErrors.some((input) => input.threadID === threadID &&
       input.workspaceID === workspaceID && input.operationKey === error.operationKey) &&
       <p className="v2-composer-error" role="alert">{localUIMessage(error.message, t)}</p>}
-  </form>;
+  </form>
+    {projectTools && projectRow}
+  </>;
 }
