@@ -27,7 +27,11 @@ $selectCandidate = [scriptblock]::Create($assignments[0].Extent.Text)
 $checkVersion = [scriptblock]::Create($guards[0].Extent.Text)
 $validateParameter = [scriptblock]::Create(
     $ast.ParamBlock.Extent.Text + [Environment]::NewLine + '$ExpectedGoVersion')
+$pinned = [regex]::Match(
+    [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\..\go.mod')),
+    '(?m)^go ([0-9]+\.[0-9]+\.[0-9]+)\r?$').Groups[1].Value
 foreach ($case in @(
+    @{ Version = $pinned; Accepted = $true },
     @{ Version = '1.26.9'; Accepted = $true },
     @{ Version = '1.26.10'; Accepted = $true },
     @{ Version = '1.25.14'; Accepted = $false },
@@ -62,6 +66,8 @@ foreach ($candidates in @(@($current), @($current, $older), @($older, $current))
     Write-Output "fixed_go_candidate_order_$($candidates.Count): pass"
 }
 foreach ($case in @(
+    @{ Version = "go$pinned"; Expected = $pinned; ExitCode = 0; Accepted = $true },
+    @{ Version = 'go1.26.11'; Expected = $pinned; ExitCode = 0; Accepted = $false },
     @{ Version = 'go1.26.9'; Expected = '1.26.9'; ExitCode = 0; Accepted = $true },
     @{ Version = 'go1.26.10'; Expected = '1.26.10'; ExitCode = 0; Accepted = $true },
     @{ Version = 'go1.26.8'; Expected = '1.26.9'; ExitCode = 0; Accepted = $false },
