@@ -2,17 +2,10 @@
 
 package desktop
 
-import (
-	"os/exec"
-	"runtime"
-)
+import "os/exec"
 
 func launchChatGPTBrowser(target string) error {
-	launcher := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		launcher = "open"
-	}
-	command := exec.Command(launcher, target)
+	command := exec.Command("xdg-open", target)
 	if err := command.Start(); err != nil {
 		return err
 	}

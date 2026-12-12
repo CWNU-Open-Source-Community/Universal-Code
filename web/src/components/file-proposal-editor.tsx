@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Editor, { DiffEditor } from "@monaco-editor/react";
+import Editor from "@monaco-editor/react";
 import { Check, FileDiff, LoaderCircle, Pencil, RefreshCw, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import type { FileEditProposalSourceView } from "../api/types";
@@ -9,6 +9,8 @@ import { usePrayuTheme } from "../lib/appearance";
 import { languageForPath } from "../lib/file-language";
 import { ErrorState } from "./common";
 import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
+import { FileProposalDiff } from "./file-proposal-diff";
+import "./file-proposal.css";
 
 export function FileProposalEditor({ client, runID, source, onClose, tools }: {
   client: APIClient;
@@ -123,7 +125,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
           readOnly: mutation.isPending, renderWhitespace: "selection", scrollBeyondLastLine: false, tabSize: 2, wordWrap: "off" }}
         path={`proposal://${runID}/${activeSource.content_sha256}/${activeSource.path}`}
         theme={monacoTheme} value={draft} /> :
-        <DiffEditor height="100%" language={language} modified={draft} original={activeSource.content}
+        <FileProposalDiff language={language} modified={draft} original={activeSource.content}
           options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
             lineDecorationsWidth: 22, lineNumbersMinChars: 3, readOnly: true, renderSideBySide: true, scrollBeyondLastLine: false }}
           theme={monacoTheme} />)}

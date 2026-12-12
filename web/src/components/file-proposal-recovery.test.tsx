@@ -29,6 +29,13 @@ it("renders a durable pending proposal as read-only stale review context", async
   expect(editor).toHaveAttribute("data-theme", "vs");
   await act(async () => { applyPrayuTheme("dark", false); });
   expect(editor).toHaveAttribute("data-theme", "vs-dark");
+  editor.scrollTop = 66;
+  await act(async () => { applyPrayuTheme("sketchbook", false); });
+  expect(screen.getByLabelText("Recovered proposal diff")).toBe(editor);
+  expect(editor).toHaveAttribute("data-theme", "vs");
+  expect(editor).toHaveTextContent("after");
+  expect(editor.scrollTop).toBe(66);
+  expect(recoverFileEditProposal).toHaveBeenCalledOnce();
   expect(screen.getByText("Workspace source changed")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /apply|approve|create proposal/i }))
     .not.toBeInTheDocument();

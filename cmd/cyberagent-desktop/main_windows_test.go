@@ -21,7 +21,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
-func TestTrustedDesktopRendererHostRejectsDarwinAuthority(t *testing.T) {
+func TestTrustedDesktopRendererHostRejectsBareWailsHost(t *testing.T) {
 	if trustedDesktopRendererHost() != "wails.localhost" {
 		t.Fatalf("unexpected Windows renderer host: %q", trustedDesktopRendererHost())
 	}
@@ -38,7 +38,7 @@ func TestTrustedDesktopRendererHostRejectsDarwinAuthority(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusForbidden || called {
-		t.Fatalf("darwin authority reached API on Windows: status=%d called=%t",
+		t.Fatalf("bare wails host reached API: status=%d called=%t",
 			response.Code, called)
 	}
 }

@@ -1,5 +1,8 @@
 # Project Status
 
+> 2026-12-13 · [ADR 0213](adr/0213-retire-macos-preview.md) retires the macOS preview.
+> Earlier checkpoints below describe the platform coverage at those revisions.
+
 > 2026-10-17 #368 Markdown 输入：共享输入框使用 Tiptap/ProseMirror 显示格式，
 > 可切换纯文本原文，继续使用既有 Markdown 草稿与提交接口。用户消息与模型回复
 > 共用 Markdown 展示和文本/代码块复制。浏览器已验证粘贴、模式切换、提交及复制，

@@ -1,4 +1,4 @@
-//go:build darwin || linux
+//go:build linux
 
 package terminal
 
@@ -226,9 +226,8 @@ func (p *posixProcess) await(command *exec.Cmd) {
 
 func trustedPOSIXBashPath() (string, error) {
 	// Do not resolve an interpreter from an operator- or workspace-modified
-	// PATH. These fixed locations cover the platform Bash shipped by macOS and
-	// mainstream Linux distributions. EvalSymlinks accepts merged-/usr layouts
-	// while the final target must still be a regular executable file.
+	// PATH. EvalSymlinks accepts merged-/usr layouts while the final target
+	// must still be a regular executable file.
 	for _, candidate := range []string{"/bin/bash", "/usr/bin/bash"} {
 		resolved, err := filepath.EvalSymlinks(candidate)
 		if err != nil || !filepath.IsAbs(resolved) {

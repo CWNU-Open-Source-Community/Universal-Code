@@ -1,5 +1,5 @@
 import { useLocale } from "../../lib/locale";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronRight, ListChecks, MessagesSquare, Search } from "lucide-react";
 import type { APIClient } from "../../api/client";
@@ -79,11 +79,17 @@ function RecordList({ client, kind, restore, onOpen }: {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
   }, [fetchNextPage, hasNextPage, isError, isFetching, isPending, pageCount, restore]);
-  const loaded = useMemo(() => [...new Map((query.data?.pages ?? []).flatMap((page) => page.items)
-    .map((record) => [record.id, record])).values()], [query.data]);
+  const loaded = useMemo(() => {
+    const byId = new Map<string, RunView | SessionView>();
+    for (const page of query.data?.pages ?? []) {
+      for (const record of page.items) byId.set(record.id, record);
+    }
+    return Array.from(byId.values(), (record) => ({
+      record, text: `${record.id} ${"title" in record ? record.title : ""}`.toLocaleLowerCase(),
+    }));
+  }, [query.data]);
   const normalized = search.trim().toLocaleLowerCase();
-  const visible = loaded.filter((record) => !normalized ||
-    `${record.id} ${"title" in record ? record.title : ""}`.toLocaleLowerCase().includes(normalized));
+  const visible = normalized ? loaded.filter(({ text }) => text.includes(normalized)) : loaded;
   const label = kind === "run" ? t("运行记录", "Run records") : t("会话记录", "Session records");
   return <>
     <label className="v2-record-search"><Search aria-hidden="true" size={16} />
@@ -96,17 +102,13 @@ function RecordList({ client, kind, restore, onOpen }: {
         type="button">{t(`重试${label}`, `Retry ${label.toLowerCase()}`)}</button></p>}
     {!query.isPending && !query.isFetchingNextPage && !query.isError && visible.length === 0 && <p role="status">
       {normalized ? t("已加载记录中没有匹配项", "No matches in loaded records") : t(`暂无${label}`, `No ${label.toLowerCase()} yet`)}</p>}
-    <ul className="v2-record-list">{visible.map((record) => <li key={record.id}>
+    <ul className="v2-record-list">{visible.map(({ record }) => <li key={record.id}>
       <button aria-label={t(`打开${label} ${record.id}`, `Open ${label.toLowerCase()} ${record.id}`)}
         ref={restore?.id === record.id ? returnRow : undefined} type="button"
         onClick={(event) => onOpen(kind, record.id, {
           search, pageCount, scrollTop: event.currentTarget.closest(".v2-page-scroll")?.scrollTop ?? 0,
         })}>
-        <span className="v2-record-name"><strong>{"title" in record && record.title ? record.title : record.id}</strong>
-          {"title" in record && record.title && <code>{record.id}</code>}</span>
-        <span aria-label={kind === "run" ? t("执行记录状态", "Run record status") : t("上下文记录状态", "Context record status")} className={`v2-record-status${record.status === "failed" ? " is-failed" : record.status === "waiting_approval" ? " is-pending" : ""}`}>
-          <LifecycleStatusLabel status={record.status} kind={kind} /></span>
-        <time dateTime={record.updated_at}>{formatDate(record.updated_at)}</time>
+        <RecordSummary record={record} kind={kind} />
       </button>
     </li>)}</ul>
     {query.hasNextPage && !query.isFetchNextPageError && <button className="v2-record-load-more" disabled={query.isFetchingNextPage}
@@ -114,3 +116,17 @@ function RecordList({ client, kind, restore, onOpen }: {
       {query.isFetchingNextPage ? t("正在加载更早记录…", "Loading earlier records…") : t(`加载更早${label}`, `Load earlier ${label.toLowerCase()}`)}</button>}
   </>;
 }
+
+const RecordSummary = memo(function RecordSummary({ kind, record }: {
+  kind: RecordKind;
+  record: RunView | SessionView;
+}) {
+  const { t } = useLocale();
+  return <>
+    <span className="v2-record-name"><strong>{"title" in record && record.title ? record.title : record.id}</strong>
+      {"title" in record && record.title && <code>{record.id}</code>}</span>
+    <span aria-label={kind === "run" ? t("执行记录状态", "Run record status") : t("上下文记录状态", "Context record status")} className={`v2-record-status${record.status === "failed" ? " is-failed" : record.status === "waiting_approval" ? " is-pending" : ""}`}>
+      <LifecycleStatusLabel status={record.status} kind={kind} /></span>
+    <time dateTime={record.updated_at}>{formatDate(record.updated_at)}</time>
+  </>;
+});

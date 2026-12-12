@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -1568,10 +1567,6 @@ func (s *AgentRunner) invokeSupervisorToolWithTimeout(ctx context.Context, turn 
 }
 
 func supervisorToolExecutionTimeout(name toolgateway.ToolName) time.Duration {
-	return supervisorToolExecutionTimeoutForPlatform(name, runtime.GOOS)
-}
-
-func supervisorToolExecutionTimeoutForPlatform(name toolgateway.ToolName, goos string) time.Duration {
 	if name == toolgateway.OfficeDocumentTool {
 		return 2 * time.Minute
 	}
@@ -1580,13 +1575,6 @@ func supervisorToolExecutionTimeoutForPlatform(name toolgateway.ToolName, goos s
 	}
 	if name == toolgateway.WebSearchTool || name == toolgateway.SourceSearchTool {
 		return supervisorWebSearchToolCallTimeout
-	}
-	if name == toolgateway.BrowserNavigateTool && goos == "darwin" {
-		// First navigation verifies Chrome's full signature before launch. Cold
-		// Intel macOS runners can spend over a minute in that native check.
-		// Keep the launch budget bounded; the caller's deadline and cancellation
-		// still apply through context.WithTimeout at the dispatch boundary.
-		return 3 * time.Minute
 	}
 	return supervisorToolCallTimeout
 }

@@ -11,16 +11,14 @@ import (
 func TestAgentBrowserConnectStartupDeadlineAndCancellation(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		budget     time.Duration
 		parent     time.Duration
 		cancelLife time.Duration
 		want       time.Duration
 		wantErr    error
 	}{
-		{"windows_budget", 30 * time.Second, 5 * time.Minute, 0, 30 * time.Second, context.DeadlineExceeded},
-		{"macos_budget", 3 * time.Minute, 5 * time.Minute, 0, 3 * time.Minute, context.DeadlineExceeded},
-		{"shorter_parent", 3 * time.Minute, 45 * time.Second, 0, 45 * time.Second, context.DeadlineExceeded},
-		{"runtime_cancel", 3 * time.Minute, 5 * time.Minute, 2 * time.Second, 2 * time.Second, context.Canceled},
+		{"startup_timeout", 5 * time.Minute, 0, 30 * time.Second, context.DeadlineExceeded},
+		{"shorter_parent", 15 * time.Second, 0, 15 * time.Second, context.DeadlineExceeded},
+		{"runtime_cancel", 5 * time.Minute, 2 * time.Second, 2 * time.Second, context.Canceled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// No endpoint is published: exercise the real discovery wait with
@@ -39,7 +37,7 @@ func TestAgentBrowserConnectStartupDeadlineAndCancellation(t *testing.T) {
 					process: &retryableAgentBrowserTestProcess{done: make(chan struct{})},
 				}
 				started := time.Now()
-				err := r.connect(ctx, profile, tc.budget)
+				err := r.connect(ctx, profile)
 				if !errors.Is(err, tc.wantErr) || time.Since(started) != tc.want {
 					t.Fatalf("endpoint discovery ended after %s with %v; want %s and %v", time.Since(started), err, tc.want, tc.wantErr)
 				}

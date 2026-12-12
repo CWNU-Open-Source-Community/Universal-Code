@@ -1373,17 +1373,6 @@ body { background: transparent; }
   --wails-draggable: drag;
 }
 
-/* macOS keeps native traffic lights over the hidden inset titlebar: reserve
-   their left space and let them own minimize/zoom/close instead of drawing
-   duplicate custom window controls. */
-.prayu-titlebar.mac-titlebar {
-  padding-left: 84px;
-}
-
-.prayu-titlebar.mac-titlebar .desktop-window-controls {
-  display: none;
-}
-
 .titlebar-navigation,
 .titlebar-menu,
 .titlebar-product {
@@ -2541,8 +2530,7 @@ body { background: transparent; }
   .model-control-workspace .model-availability-body { padding-right: 16px; padding-left: 16px; }
 }
 
-/* Neutral Acrylic material system. White emphasis stays opaque in every theme;
-   danger and source diff colors are the only chromatic semantic tokens. */
+/* Workbench materials. Theme previews also consume these tokens. */
 :root,
 [data-prayu-theme="dark"] {
   --prayu-window: rgb(18 18 18 / 72%);
@@ -2636,6 +2624,64 @@ body { background: transparent; }
   --prayu-terminal-text: #202020;
   --prayu-terminal-muted: #616161;
   --prayu-terminal-border: rgb(0 0 0 / 12%);
+}
+
+[data-prayu-theme="sketchbook"] {
+  color-scheme: light;
+  --prayu-sketch-ink: #222222;
+  --prayu-sketch-link: #343434;
+  --prayu-sketch-pencil: #bebebe;
+  --prayu-sketch-wash: #e4e4e4;
+  --prayu-sketch-line: #393939;
+  --prayu-sketch-shadow: #c7c7c7;
+  --prayu-sketch-frame: url("./assets/sketchbook-frame.svg") 12 / 12px / 1px stretch;
+  --prayu-sketch-hand: KaiTi, STKaiti, "Kaiti SC", "Segoe Print", serif;
+  --prayu-window: #ffffff;
+  --prayu-titlebar: var(--prayu-window);
+  --prayu-sidebar: #f7f7f7;
+  --prayu-panel: var(--prayu-window);
+  --prayu-panel-strong: var(--prayu-surface-solid);
+  --prayu-control: var(--prayu-surface-solid);
+  --prayu-control-hover: #eeeeee;
+  --prayu-primary-bg: #232323;
+  --prayu-primary-fg: #ffffff;
+  --prayu-primary-hover: #404040;
+  --prayu-primary-border: var(--prayu-sketch-line);
+  --prayu-primary-shadow: var(--prayu-sketch-shadow);
+  --prayu-selected: var(--prayu-sketch-wash);
+  --prayu-selected-ink: var(--prayu-sketch-ink);
+  --prayu-surface-solid: #ffffff;
+  --prayu-text: var(--prayu-sketch-ink);
+  --prayu-muted: #555555;
+  --prayu-border: #cdcdcd;
+  --prayu-border-strong: #838383;
+  --prayu-shadow: rgb(0 0 0 / 14%);
+  --prayu-focus: #111111;
+  --prayu-accent: var(--prayu-sketch-link);
+  --prayu-task-selected: var(--prayu-sketch-link);
+  --prayu-task-complete: #326747;
+  --prayu-task-attention: #884d0b;
+  --prayu-danger: #a23d38;
+  --prayu-success: var(--prayu-task-complete);
+  --prayu-warning: var(--prayu-task-attention);
+  --prayu-diff-add: #326747;
+  --prayu-diff-delete: #a23d38;
+  --prayu-diff-add-strength: 14%;
+  --prayu-diff-delete-strength: 12%;
+  --prayu-glass-fill: var(--prayu-panel);
+  --prayu-glass-fill-strong: var(--prayu-surface-solid);
+  --prayu-glass-highlight: var(--prayu-surface-solid);
+  --prayu-glass-shadow: var(--prayu-shadow);
+  --prayu-terminal-bg: var(--prayu-surface-solid);
+  --prayu-terminal-control: var(--prayu-sidebar);
+  --prayu-terminal-control-hover: var(--prayu-control-hover);
+  --prayu-terminal-text: var(--prayu-text);
+  --prayu-terminal-muted: var(--prayu-muted);
+  --prayu-terminal-border: var(--prayu-border);
+}
+
+:root[data-prayu-theme="sketchbook"] :is(input, textarea)::placeholder {
+  color: var(--prayu-muted);
 }
 
 [data-prayu-theme="glass"] {

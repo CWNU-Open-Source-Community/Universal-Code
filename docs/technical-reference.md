@@ -8,7 +8,7 @@
 
 ## 定位与运行时
 
-针路簿是一个由 Go 主控的本地 AI Agent 工作台。它把模型路由、长任务恢复、工作区、工具调用、审批、预算、记忆和审计事件统一到一个 Thread/Run 运行时中，并通过 Windows/macOS Desktop、React Thread 工作台、CLI 和 loopback HTTP/OpenAPI 提供同一套核心能力。TUI、headless 与扩展入口按明确的 maintenance/extension 等级维护，而不是另一套产品。
+针路簿是一个由 Go 主控的本地 AI Agent 工作台。它把模型路由、长任务恢复、工作区、工具调用、审批、预算、记忆和审计事件统一到一个 Thread/Run 运行时中，并通过 Windows Desktop、React Thread 工作台、CLI 和 loopback HTTP/OpenAPI 提供同一套核心能力。TUI、headless 与扩展入口按明确的 maintenance/extension 等级维护，而不是另一套产品。
 
 面向用户的规范词汇是：`Thread（任务）` 表示稳定任务与历史身份，`Run` 表示一次有限执行尝试，`Step` 与 `Tool Item` 表示 Run 中的叙事步骤与结构化工具项，`Workspace` 表示操作者选择的源码范围，`Plan item（计划项）` 表示 Plan/Delivery 中的有界条目。`Mission`（不可变意图与 Scope）和 `Session`（Run 独占的上下文与授权边界）只在高级诊断或兼容语境出现。终态 Run 后继续输入会在同一 Thread 内原子创建全新 Run 及其 Session，且不继承旧审批、租约、进程、网络或凭证。模型可以规划和提出动作，但 Go 始终拥有状态机、凭证、权限、持久化与执行边界。仓库文件、网页、模型文字和工具输出都只是不可信证据，不能自行升级为指令或权限。完整词汇映射见[规范词汇表](convergence/vocabulary.md)，运行合同见 [ADR 0132](adr/0132-thread-identity-run-succession.md)。
 
@@ -29,7 +29,7 @@
 ### 单一控制平面
 
 ```text
-CLI / React / Windows + macOS Desktop / loopback API
+CLI / React / Windows Desktop / loopback API
                     |
               Go control plane
        +------------+-------------+
@@ -54,7 +54,7 @@ CLI / React / Windows + macOS Desktop / loopback API
 | 代码工作流 | 系统目录选择与 Workspace 导入、工作区浏览、仓库状态、提交历史、Diff 审阅、文件编辑提案、只读 `code-intel-lsp.v1` 语义工具、事务化 Workspace Checkpoint、Run-owned Drydock、稳定 hunk、stash/rebase/cherry-pick/bisect、受管 worktree、GitHub App PR/CI 证据与审批回写、Undo/Redo/Rewind、独立 Fork、验证计划、`standard_code_delivery.v1` 交付真实性、Code Journey 与 Handoff |
 | 可观测性 | 追加式 Run 事件、Live Activity、公开模型进度、Harness 事实、Artifact、Finding/Evidence/Report、SARIF、持久化有界计划任务与脱敏结构化诊断包 |
 | 扩展 | 模式感知的惰性 Skill 包、生成候选人工审查、两阶段 MCP Client、签名 `plugin.v1`、受限生命周期 Hooks、Provider/Tool 接口、Go/Rust JSON 协议、内嵌 WASI Analyzer、Sandbox 合同与默认关闭的 network-none Docker 产品执行 |
-| 客户端 | `cyberagent` CLI、Bubble Tea TUI、认证 HTTP/OpenAPI、React/Vite、Windows/macOS Desktop 便携预览 |
+| 客户端 | `cyberagent` CLI、Bubble Tea TUI、认证 HTTP/OpenAPI、React/Vite、Windows Desktop 便携预览 |
 
 ### 模型可调用的工作区工具
 
@@ -164,7 +164,7 @@ Desktop、认证 OpenAPI 与只读/导出 CLI 共用同一份不可变 Attempt�
 |---|---|---|
 | 类型化 Git | 真实 `git` 进程；覆盖本地整文件与稳定 hunk 操作、stash、rebase/cherry-pick/bisect、受管 worktree，以及独立授权的 fetch、fast-forward pull、push branch、创建/更新 PR | 参数由 Go 合成，固定仓库/权限/lease 状态并先审批与 Checkpoint；禁用 hook/外部 diff/凭证/自定义 driver，raw argv、force push 与共享历史改写不开放 |
 | Run-owned 命令运行时 | 同一 `command-runtime.v2` Job/cursor/Artifact 协议，运行于 ready Local、固定 Docker 或显式安装的宿主 adapter | Code/Deliver/root + 当前 Ask/Auto/Full；sandbox 须独立 readiness，host Ask/Auto 须精确审批，Full 须当前激活。adapter/generation、当前 lease、输入和 Policy 每次复核 |
-| Debug 持久终端 | Windows PowerShell/ConPTY/Job 或 macOS Bash/PTY/进程组 | Debug 是 interaction；Agent 输入要求现代 Full、当前激活、用户启动的终端和可撤销的 15 秒至 15 分钟独立租约 |
+| Debug 持久终端 | Windows PowerShell/ConPTY/Job | Debug 是 interaction；Agent 输入要求现代 Full、当前激活、用户启动的终端和可撤销的 15 秒至 15 分钟独立租约 |
 | 操作者固定命令 | 显式确认的 CLI `host-execute` | 进入同一 Command Runtime/Job 账本；不保留另一套 Once/Host 执行器 |
 
 `command_runtime` 与用户持久终端不共享 session 或所有权。Schema v116 先以当前 Supervisor generation lease 写入不可变启动意图；schema v131 再把 exact adapter kind/backend/identity/generation/isolation/network/credential policy 固定到广告、调用、Job 与回执。独立、可过期的进程所有者心跳维持后台 Job，另一进程不能凭数据库记录收养它；旧 v116 行只读投影为不可执行的 `legacy_unbound`。宿主、Windows Local 与固定 Docker adapter 都复用同一套有界 stdin 生命周期；Local 把 manager-owned pipe 复制到 AppContainer 的唯一 stdin handle，Docker 则以 runner v2 + schema v132 生命周期 WAL 把进程内输入绑定到精确 owned container。输入字节不持久化，重启也不会收养旧管道。崩溃时 backend 必须回收 owned 进程树，重启只把所有者已过期的记录收敛为 `interrupted`，绝不按持久 PID 重新执行。stdout/stderr 以单调 cursor 保留通道与时间，内联窗口溢出后仍可生成有 SHA-256 的有界 Artifact；所有返回模型的内容统一去除 ANSI/C1/Unicode 控制序列、修复 UTF-8 并脱敏。
@@ -181,8 +181,8 @@ Desktop、认证 OpenAPI 与只读/导出 CLI 共用同一份不可变 Attempt�
 - 新命令与精确审批使用统一 Command Runtime；Debug interaction 的终端输入另需短期租约。模型、Skill 与仓库文档不能开启宿主执行或终端权限。
 - Docker Sandbox 产品入口默认关闭。显式进程 capability、当前 `docker` Profile、匹配权限档、精确 per-call 审批、Policy、预算与 30 秒 readiness 必须同时成立；数据库记录不能在重启后恢复 start authority。
 - 当前产品执行只接受 environment-free、secret-free 的 `network=disabled` Manifest，并在 Docker create/inspect 两侧固定 `network none`。allowlist/scoped egress 仍缺少 Go-owned host/port/protocol guard，因此一律以 `managed_egress_unavailable` 失败关闭；Docker 不可用时没有宿主 fallback。
-- Windows Desktop 只在显式 `--enable-ui-evidence` 及其 Run execution/danger-full-access/restricted-CDP 前置条件同时成立时开放 loopback-only 真实浏览器证据；macOS 与普通 CLI 保持只读。Full CDP 是现代 Full 下的可选子权限：进入 Full 默认开启，可随时关闭，重新开启需要当前进程激活和显式高风险确认，离开 Full 时强制关闭。它只面向 Traverse 管理的隔离内置浏览器，不是 Wails WebView 或系统 Chrome；切换开关本身不启动浏览器。Windows Wails Desktop 已提供 Run-scoped Open/Status/Close 生产接口：后端发现可信浏览器、创建独立 Profile、持有 Job/CDP 生命周期，并在显式关闭、TTL、进程退出、撤权、Run 终态或 Desktop 退出时收敛清理。普通 CLI 与 Supervisor 仍不获得这一进程 authority。
-- Windows/macOS Desktop 当前都是未签名的开发者/操作者便携预览，不是正式安装包；macOS 产物只有 ad-hoc 签名且未公证。
+- Windows Desktop 只在显式 `--enable-ui-evidence` 及其 Run execution/danger-full-access/restricted-CDP 前置条件同时成立时开放 loopback-only 真实浏览器证据；普通 CLI 保持只读。Full CDP 是现代 Full 下的可选子权限：进入 Full 默认开启，可随时关闭，重新开启需要当前进程激活和显式高风险确认，离开 Full 时强制关闭。它只面向 Traverse 管理的隔离内置浏览器，不是 Wails WebView 或系统 Chrome；切换开关本身不启动浏览器。Windows Wails Desktop 已提供 Run-scoped Open/Status/Close 生产接口：后端发现可信浏览器、创建独立 Profile、持有 Job/CDP 生命周期，并在显式关闭、TTL、进程退出、撤权、Run 终态或 Desktop 退出时收敛清理。普通 CLI 与 Supervisor 仍不获得这一进程 authority。
+- Windows Desktop 当前提供未签名的便携预览版。
 
 ### Docker Sandbox 产品入口（默认关闭）
 

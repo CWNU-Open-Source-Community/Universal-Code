@@ -17,7 +17,7 @@ This document is the authority for current product scope. If a historical task, 
 - 默认关闭、Run allowlist 约束的公网 Web Search/Fetch/Citation 与不可变来源快照；
 - Tool Gateway、Skill、Policy、Scope、Approval、Capability 和权限档位；
 - Artifact、Finding、Evidence、Report、SARIF 和 Live Activity；
-- Windows/macOS Desktop、React/Vite Thread 工作台、CLI 与 loopback HTTP/OpenAPI；
+- Windows Desktop、React/Vite Thread 工作台、CLI 与 loopback HTTP/OpenAPI；
 - Go 主控的 Browser、Git/GitHub Review、multi-agent 与 Sandbox 能力，以及可选的 MCP、Plugin/Hook、Skill、Rust/WASI Analyzer 扩展合同。
 
 The active product is a general-purpose, local-first AI Agent Harness and Code Agent workflow covering Thread-first resumable execution, models and context, planning, bounded model-callable Workspace reads and reviewed mutations, default-off Run-allowlisted public Web Search/Fetch/Citation with immutable source snapshots, Run-owned Drydocks, the atomic Standard Code preset, approval-gated stable hunks/stash/rebase/cherry-pick/bisect, product-managed worktrees, isolated deliverable-child worktrees and local merge review, permissions, audit/reporting, and shared Desktop/React, CLI, and loopback HTTP/OpenAPI clients.
@@ -30,7 +30,7 @@ The active product is a general-purpose, local-first AI Agent Harness and Code A
 
 | Tier | 当前范围 / Current scope |
 |---|---|
-| Active | Windows/macOS Desktop、React Thread 工作台、`cyberagent` CLI、loopback HTTP/OpenAPI，以及通过同一 Go Application 合同进入的核心能力 |
+| Active | Windows Desktop、React Thread 工作台、`cyberagent` CLI、loopback HTTP/OpenAPI，以及通过同一 Go Application 合同进入的核心能力 |
 | Maintenance-only | Bubble Tea TUI、headless event/CI 命令、旧 Run/Session 诊断视图；只做安全、兼容、数据丢失和严重缺陷修复 |
 | Extension-only | MCP、Plugin/Hook、第三方 Skill、Rust/WASI Analyzer、CTF/cyber add-on skeleton；扩展合同受支持，但不是核心发布依赖 |
 | Deferred | hosted/multi-tenant、Linux/mobile/editor 原生全客户端、公开扩展市场与自主攻防包 |

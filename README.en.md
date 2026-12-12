@@ -13,7 +13,7 @@
     <a href="https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/CWNU-Open-Source-Community/Universal-Code/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white"></a>
     <a href="https://github.com/CWNU-Open-Source-Community/Universal-Code/releases"><img alt="Latest version (including previews)" src="https://img.shields.io/github/v/release/CWNU-Open-Source-Community/Universal-Code?include_prereleases&sort=date&label=version&style=flat-square&color=blue&logo=github"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/CWNU-Open-Source-Community/Universal-Code?style=flat-square&color=green"></a>
-    <a href="#option-1-download-pre-built-binaries"><img alt="Windows and macOS support" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-64748b?style=flat-square"></a>
+    <a href="#option-1-download-pre-built-binaries"><img alt="Windows support" src="https://img.shields.io/badge/platform-Windows-64748b?style=flat-square"></a>
   </p>
 </div>
 
@@ -25,7 +25,7 @@
 - **Transparent Permission Control**: Ask / Auto / Full authorization allows, requests approval for, or denies operations according to current permissions, verified effects, and safety policy. Full requires explicit activation in the current process.
 - **Ready for Any Model**: Native support for OpenAI, Anthropic Claude, DeepSeek, Kimi, local Ollama models, and custom OpenAI-compatible endpoints with on-the-fly model switching. Also supports quick browser-based ChatGPT account sign-in.
 - **Traceable Web Research**: Prioritizes provider-hosted native search, fetches GitHub Issues/PRs, Hacker News, and RSS/Atom feeds, and keeps source snapshots and citations.
-- **Switchable Interface Themes**: Dark, Light, and Mist themes use CSS blur, translucent backgrounds, gradients, and edge shadows for a glass-like appearance.
+- **Interface themes** include Dark, Light, Mist, and [Sketchbook](docs/usage.md#外观--appearance). Sketchbook uses black ink, hand-drawn borders, and pencil hatching to highlight the composer, selections, and primary actions.
 
 ---
 
@@ -39,9 +39,8 @@ Current public preview: [**v1.0.0-preview.20261020**](https://github.com/CWNU-Op
 | OS | Download and launch |
 | :--- | :--- |
 | **Windows x64** | Download [TraverseBoard.exe](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe) and double-click it. Edge WebView2 Runtime is required. See the [Windows download guide](docs/windows-release.md). |
-| **macOS Apple Silicon / Intel** | In [Release Assets](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/tag/v1.0.0-preview.20261020), choose the `.dmg` containing `macos-arm64` (Apple Silicon) or `macos-amd64` (Intel), then drag `TraverseBoard.app` into Applications. See the [macOS download guide](docs/macos-release.md). |
 
-Public Release downloads require no GitHub login and are not subject to Actions artifact retention limits. Verify downloads against [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) on the same release. The Windows EXE is unsigned; Mac apps are ad-hoc signed and unnotarized, so the OS may block the first launch. This is a preview; see the release notes for verified scope and known issues.
+Public Release downloads require no GitHub login and are not subject to Actions artifact retention limits. Verify downloads against [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) on the same release. The Windows EXE is unsigned, so the OS may block the first launch. This is a preview; see the release notes for verified scope and known issues.
 <!-- public-downloads:end -->
 
 For test candidates newer than the public preview, use the [Desktop release run list](https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/workflows/release-desktop.yml) and check the version and source revision. Actions downloads require a GitHub login and expire.
@@ -63,15 +62,8 @@ On Windows, run in PowerShell from the repository root:
 .\build\desktop\TraverseBoard.exe
 ```
 
-On macOS, install Xcode Command Line Tools, then run from the repository root:
-
-```sh
-CGO_ENABLED=1 bash scripts/build-desktop-darwin.sh -Version v1.0.0-dev
-open build/desktop/TraverseBoard.app
-```
-
-The scripts install locked frontend dependencies, check and build the embedded UI, and use the platform's required Go tags and linker options.
-The desktop application includes its backend. See the [Windows](docs/windows-release.md) / [macOS](docs/macos-release.md) guides for the full requirements.
+The script installs locked frontend dependencies, checks and builds the embedded UI, and applies the Windows build tags and linker options.
+The desktop application includes its backend. See the [Windows](docs/windows-release.md) guide for the full requirements.
 
 ---
 
@@ -97,7 +89,7 @@ When opening the app or starting a new thread, click the model selector above th
 | :---: | :---: |
 | ![Light and Dark comparison](docs/images/appearance/light-dark.png) | ![Mist appearance](docs/images/appearance/conversation-mist.png) |
 
-Switch between **System, Light, Dark, and Mist** under **Settings → Appearance**.
+Choose **System, Light, Dark, Mist, or [Sketchbook](docs/images/appearance/sketchbook.png)** under **Settings → Appearance**. The default follows your system.
 
 Open **Execution records** in a conversation to see its model office. Both agents shown here use Claude. The specialist is at work while the main agent waits by the sofa. The log below lists tool calls, approvals, and exceptions for each run.
 

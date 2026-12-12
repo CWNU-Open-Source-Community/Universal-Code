@@ -5,7 +5,6 @@ package runner
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -20,17 +19,12 @@ func TestCommandRuntimePOSIXGoBuildCache(t *testing.T) {
 			t.Setenv("GOCACHE", "")
 			t.Setenv("XDG_CACHE_HOME", "")
 			want := filepath.Join(home, ".cache", "go-build")
-			if runtime.GOOS == "darwin" {
-				want = filepath.Join(home, "Library", "Caches", "go-build")
-			}
 			var explicit []CommandRuntimeEnvironment
 			switch source {
 			case "xdg":
 				cache := t.TempDir()
 				t.Setenv("XDG_CACHE_HOME", cache)
-				if runtime.GOOS != "darwin" {
-					want = filepath.Join(cache, "go-build")
-				}
+				want = filepath.Join(cache, "go-build")
 			case "inherited":
 				want = t.TempDir()
 				t.Setenv("GOCACHE", want)

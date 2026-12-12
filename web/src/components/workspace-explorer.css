@@ -128,21 +128,33 @@
   overflow: auto;
 }
 .v2-file-drawer-body .monaco-proposal-surface { overflow: hidden; }
-.v2-file-drawer-body .explorer-file-lines {
+/* Keep the grid out of flex sizing. One gutter shares the source rows, including
+   blank and wrapped lines, without a sticky layout constraint per line. */
+.explorer-source-grid {
   display: grid;
-  grid-template-columns: max-content minmax(max-content, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   align-content: start;
+}
+.explorer-line-numbers {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  padding-left: 8px;
+  user-select: none;
+}
+.explorer-source-grid .explorer-file-line { grid-column: 2; padding-inline-start: 0; }
+.v2-file-drawer-body .explorer-source-grid {
+  width: max-content;
+  min-width: 100%;
+  grid-template-columns: max-content minmax(max-content, 1fr);
   tab-size: 4;
 }
-.v2-file-drawer-body .explorer-file-line {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  padding-inline-start: 0;
-}
-.v2-file-drawer-body .explorer-line-number {
+.v2-file-drawer-body .explorer-line-numbers {
   position: sticky;
   left: 0;
+  padding-left: 0;
+}
+.v2-file-drawer-body .explorer-line-number {
   padding: 0 10px;
   margin-right: 12px;
   border-right: 1px solid var(--prayu-border);
@@ -151,7 +163,7 @@
   font-variant-numeric: tabular-nums;
 }
 .v2-file-drawer-body .explorer-file-line.is-highlighted,
-.v2-file-drawer-body .is-highlighted .explorer-line-number {
+.v2-file-drawer-body .explorer-line-number.is-highlighted {
   background: color-mix(in srgb, var(--prayu-accent) 10%, var(--prayu-surface-solid));
 }
 .v2-file-drawer-body .explorer-line-content { white-space: pre; overflow-wrap: normal; }

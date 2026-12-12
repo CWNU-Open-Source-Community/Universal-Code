@@ -1,4 +1,4 @@
-//go:build desktop
+//go:build windows && desktop
 
 package main
 
@@ -144,18 +144,9 @@ func workspaceLauncher(id, label string, kind desktop.WorkspaceLauncherKind,
 	executable string, passRoot, allowReparse bool) workspaceLauncherCandidate {
 	return workspaceLauncherCandidate{
 		descriptor: desktop.WorkspaceLauncherDescriptor{ID: id, Label: label, Kind: kind},
-		// An empty executable stays empty: the macOS Finder candidate opens the
-		// registered directory through /usr/bin/open and carries no app path.
-		executable: cleanWorkspaceLauncherExecutable(executable),
+		executable: filepath.Clean(executable),
 		passRoot:   passRoot, allowReparse: allowReparse,
 	}
-}
-
-func cleanWorkspaceLauncherExecutable(value string) string {
-	if value == "" {
-		return ""
-	}
-	return filepath.Clean(value)
 }
 
 func addWorkspaceLauncher(target map[string]workspaceLauncherCandidate,

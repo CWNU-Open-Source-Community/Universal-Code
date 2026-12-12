@@ -1,5 +1,8 @@
 # Frontend rebuild status
 
+> 2026-12-13 · [ADR 0213](adr/0213-retire-macos-preview.md) retires the macOS preview.
+> Earlier checkpoints below describe the platform coverage at those revisions.
+
 ## Reading hierarchy and neutral materials — 2026-10-11
 
 The reading pass starts from merged main `e573a600`. It keeps JetBrains Mono,

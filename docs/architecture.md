@@ -1432,7 +1432,7 @@ sanitized, explicitly untrusted post-grant results are durable Supervisor eviden
 raw PTY bytes, process environment, root paths, and bearer tokens stay in memory. A
 process-local root digest and exact mode revision revoke bindings on Workspace or
 phase drift. Windows uses
-ConPTY plus a creation-time Job Object; macOS/POSIX uses Bash PTY plus owned process-
+ConPTY plus a creation-time Job Object; Linux uses Bash PTY plus owned process-
 group cleanup. Cyber and Plan do not expose the tool.
 
 ## Run-Owned Ordinary Command Runtime

@@ -13,7 +13,7 @@
     <a href="https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/CWNU-Open-Source-Community/Universal-Code/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white"></a>
     <a href="https://github.com/CWNU-Open-Source-Community/Universal-Code/releases"><img alt="最新版本（含预览版）" src="https://img.shields.io/github/v/release/CWNU-Open-Source-Community/Universal-Code?include_prereleases&sort=date&label=version&style=flat-square&color=blue&logo=github"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/CWNU-Open-Source-Community/Universal-Code?style=flat-square&color=green"></a>
-    <a href="#方式一下载预编译客户端"><img alt="支持 Windows 和 macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-64748b?style=flat-square"></a>
+    <a href="#方式一下载预编译客户端"><img alt="支持 Windows" src="https://img.shields.io/badge/platform-Windows-64748b?style=flat-square"></a>
   </p>
 </div>
 
@@ -25,7 +25,7 @@
 - **透明可控的安全策略**：采用 Ask / Auto / Full 分级授权；操作按当前权限、实际影响和安全策略自动执行、请求审批或拒绝，Full 须在当前进程显式激活。
 - **主流模型即开即用**：原生接入 OpenAI、Anthropic Claude、DeepSeek、Kimi、Ollama 本地模型与任何兼容 OpenAI 的第三方 API，支持单会话内即时热切，并支持通过系统浏览器快速完成 ChatGPT 账户授权登录。
 - **真实来源的网络检索**：优先调用供应商原生搜索，支持直接抓取 GitHub PR/Issue、Hacker News 与 RSS/Atom 资讯，自动附带快照存证与引用出处。
-- **可切换的界面主题**：提供深色、浅色与雾透主题，使用 CSS 模糊、半透明背景、渐变和边缘阴影呈现玻璃质感。
+- **界面主题**支持浅色、深色、雾透和[速写本](docs/usage.md#外观--appearance)。速写本用黑白线稿、手绘边框和铅笔排线区分输入区、选中项与主要操作。
 
 ---
 
@@ -39,9 +39,8 @@
 | 平台 | 下载与运行说明 |
 | :--- | :--- |
 | **Windows x64** | 下载 [TraverseBoard.exe](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe)，双击运行；需要 Edge WebView2 Runtime。详见 [Windows 下载说明](docs/windows-release.md)。 |
-| **macOS Apple Silicon / Intel** | 在 [Release Assets](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/tag/v1.0.0-preview.20261020) 中选择名称含 `macos-arm64`（M 系列）或 `macos-amd64`（Intel）的 `.dmg`，将 `TraverseBoard.app` 拖入 Applications。详见 [macOS 下载说明](docs/macos-release.md)。 |
 
-公开 Release 下载无需登录 GitHub，不受 Actions artifact 保留期限限制；可用同页的 [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) 核对文件。Windows EXE 未签名，Mac 包仅 ad-hoc 签名、未经 Apple 公证，首次启动可能被系统阻止。这是预览版，验证范围与已知问题以 Release 说明为准。
+公开 Release 下载无需登录 GitHub，不受 Actions artifact 保留期限限制；可用同页的 [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) 核对文件。Windows EXE 未签名，首次启动可能被系统阻止。这是预览版，验证范围与已知问题以 Release 说明为准。
 <!-- public-downloads:end -->
 
 需要比公开预览更新的测试候选时，查看 [Desktop release 打包记录](https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/workflows/release-desktop.yml)，核对版本与源码提交。Actions 下载需要登录 GitHub，且会过期。
@@ -63,15 +62,8 @@ Windows 在仓库根目录的 PowerShell 中运行：
 .\build\desktop\TraverseBoard.exe
 ```
 
-macOS 需要 Xcode Command Line Tools。在仓库根目录运行：
-
-```sh
-CGO_ENABLED=1 bash scripts/build-desktop-darwin.sh -Version v1.0.0-dev
-open build/desktop/TraverseBoard.app
-```
-
-脚本会安装前端锁定依赖、检查并构建内嵌界面，再使用各平台需要的 Go 标签和链接参数生成桌面应用。
-应用包含后端服务，无需另外启动后端。完整要求见 [Windows](docs/windows-release.md) / [macOS](docs/macos-release.md) 说明。
+脚本会安装前端锁定依赖、检查并构建内嵌界面，再使用 Windows 所需的 Go 标签和链接参数生成桌面应用。
+应用包含后端服务，无需另外启动后端。完整要求见 [Windows](docs/windows-release.md) 说明。
 
 ---
 
@@ -97,7 +89,7 @@ open build/desktop/TraverseBoard.app
 | :---: | :---: |
 | ![浅色与深色界面对比](docs/images/appearance/light-dark.png) | ![雾透外观](docs/images/appearance/conversation-mist.png) |
 
-可在客户端 **设置 → 外观** 中自由切换 **系统跟随、浅色、深色、雾透玻璃**。
+在客户端 **设置 → 外观** 中选择 **系统、浅色、深色、雾透、[速写本](docs/images/appearance/sketchbook.png)**。默认跟随系统。
 
 打开对话里的 **执行记录** 即可查看模型办公室。图中两位代理都使用 Claude，子代理在工位处理任务，主代理在沙发旁待命。下方保留每次运行的工具调用、审批和异常记录。
 

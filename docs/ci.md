@@ -91,9 +91,7 @@ green PR as current full security evidence.
 The 2026-10-08 database update exposed the retired Go 1.25 baseline in the
 2026-10-09 nightly run ([#289](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/289)).
 The repair upgrades Go and `golang.org/x/net` without suppressing advisories or
-changing the schedule. Go 1.26 requires macOS 12+, so native build flags, bundle
-metadata and package verification use that same minimum; the earlier macOS 11
-declaration was already inconsistent with Go 1.25's supported platforms.
+changing the schedule.
 
 ## October 2026 runtime security updates
 
@@ -116,8 +114,7 @@ as base installations and rebuild container images with updated CA certificates.
 UC's project-preparation pip path uses local wheel URLs, `--no-index`,
 `--no-deps`, `--require-hashes`, and `--disable-pip-version-check`; downloads go
 through the Go dependency broker. Its pip >=25.3 requirement describes offline
-lockfile compatibility, not a safe version for general network use. The Python
-3.9 CI job remains an offline macOS archive compatibility test.
+lockfile compatibility, not a safe version for general network use.
 
 Updating build configuration does not replace installed application binaries,
 user-managed interpreters, or existing sandbox images. Go-built releases must
@@ -134,6 +131,12 @@ to test files or local testdata stays with its package. Shared fixture paths in
 fixture therefore runs both the agent-package and MCP suites. Upstream skill
 fixtures also select their snapshot, import, CLI or Store consumers.
 
+The two generated Windows resource objects in `cmd/cyberagent-desktop/`
+(`traverse_board_windows_amd64.syso` and `traverse_board_windows_arm64.syso`)
+select the `internal/releasegate` tests and native packaging checks. The
+desktop command requires the `desktop` build tag and is absent from the
+default Linux package graph. Other unowned `.syso` files still select full CI.
+
 Directly changed packages run their complete tests. Indirect consumers also run
 their tests except the four large integration packages: `application`, `app`,
 `httpapi` and `desktop`. Those compile their tests and run explicitly selected
@@ -144,8 +147,9 @@ Vet covers the entire affected set; subsequent tests disable duplicate automatic
 
 This deliberately reserves the entire large integration suites for direct
 changes and full CI. A direct `application` change can still take significantly
-longer than a frontend or leaf-package change. A removed package or an input
-with no current Go owner selects full checks, including Store and all platforms.
+longer than a frontend or leaf-package change. A removed Go package or an input
+with no current Go owner or declared test consumer selects full checks,
+including Store and all platforms.
 
 The native jobs retain their real platform checks. On a runtime-only change they
 run desktop boundary and tagged adapter tests without producing release archives

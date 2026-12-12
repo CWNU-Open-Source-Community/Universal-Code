@@ -19,10 +19,17 @@ OPENAPI_GOLDEN = "TestOpenAPIGoldenDocumentMatchesGoDTOs"
 # Application discovers store capabilities by type assertion and loses them
 # without an error. Any change that reaches the package must prove they remain.
 STORE_CAPABILITY_CONFORMANCE = "TestSQLiteStoreSatisfiesEveryProbedCapability"
+# The desktop build tag hides this command from the Linux package graph.
+# The releasegate tests read both generated resource objects directly.
+WINDOWS_DESKTOP_RESOURCES = (
+    "cmd/cyberagent-desktop/traverse_board_windows_amd64.syso",
+    "cmd/cyberagent-desktop/traverse_board_windows_arm64.syso",
+)
 # Tests also read inputs outside their package. Keep these known consumers
 # explicit: they affect tests, without propagating production import edges.
 # A trailing slash denotes a subtree; None means the consumer's normal suite.
 TEST_INPUT_CONSUMERS = {
+    **dict.fromkeys(WINDOWS_DESKTOP_RESOURCES, (("internal/releasegate", None),)),
     "docs/openapi.json": (("internal/httpapi", OPENAPI_GOLDEN),),
     "internal/agentpackages/testdata/launch-handoff/": (("internal/mcp", None),),
     "internal/agentpackages/testdata/upstream/agent-plugins-example/": (

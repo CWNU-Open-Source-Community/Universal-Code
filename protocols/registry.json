@@ -613,8 +613,6 @@
         "browser_status_result.v1",
         "browser_target_scope.v1",
         "browser_type.v1",
-        "darwin_agent_browser_exit.v1",
-        "darwin_chrome_supervision.v1",
         "full_cdp_cookie_access.v1",
         "full_cdp_interaction.v1",
         "full_cdp_page_snapshot.v1",
@@ -626,7 +624,20 @@
         "restricted_browser_screenshot.v1",
         "restricted_cdp_authorization.v1"
       ],
-      "retired_identifiers": []
+      "retired_identifiers": [
+        {
+          "identifier": "darwin_agent_browser_exit.v1",
+          "decision": "ADR 0213 retires the macOS preview and its platform-specific contracts.",
+          "restart_evidence": "The removed Chrome process supervisor and exit markers lived only in memory. A restart cannot recover a process or its authority.",
+          "rollback": "Restore the signed-browser supervisor and its lifecycle tests before enabling new sessions."
+        },
+        {
+          "identifier": "darwin_chrome_supervision.v1",
+          "decision": "ADR 0213 retires the macOS preview and its platform-specific contracts.",
+          "restart_evidence": "The removed Chrome process supervisor and exit markers lived only in memory. A restart cannot recover a process or its authority.",
+          "rollback": "Restore the signed-browser supervisor and its lifecycle tests before enabling new sessions."
+        }
+      ]
     },
     {
       "id": "browser-ui-evidence-ledgers",
@@ -1034,7 +1045,6 @@
         "github-public.v1",
         "hacker-news-public.v1",
         "lexical_window.v1",
-        "macos_portable_compatibility.v1",
         "msix_manifest.v1",
         "msix_manifest.v2",
         "pe_authenticode_normalized.v1",
@@ -1121,13 +1131,25 @@
         "work_board.v1",
         "work_item_create.v1",
         "work_item_transition.v1",
-        "workbench.prayu.desktop.credentials.v1",
         "workspace-checkpoint-api.v1",
         "workspace-checkpoint-transaction.v1",
         "workspace-checkpoint.v1",
         "yaml.v3"
       ],
-      "retired_identifiers": []
+      "retired_identifiers": [
+        {
+          "identifier": "macos_portable_compatibility.v1",
+          "decision": "ADR 0213 retires the macOS preview and its platform-specific contracts.",
+          "migration_evidence": "This identifier described macOS preview build evidence. Prior release archives and checksums stay with the published revision. Windows artifacts and user databases do not use this format.",
+          "rollback": "Restore both archive tooling and matching verification from the last supported revision before producing new artifacts."
+        },
+        {
+          "identifier": "workbench.prayu.desktop.credentials.v1",
+          "decision": "ADR 0213 removes the preview Keychain adapter with the macOS desktop.",
+          "migration_evidence": "Existing Keychain items remain on the original machine under their previous service name. No Windows credential reads, exports or overwrites those secrets.",
+          "rollback": "Use the previous signed application identity and its original Keychain access controls to recover existing items before any future service migration."
+        }
+      ]
     },
     {
       "id": "credential-provider-ledgers",
@@ -1779,7 +1801,6 @@
         "context_pin_proposal.v1",
         "context_provenance.v0",
         "context_provenance.v1",
-        "darwin_group_and_scoped_children.v1",
         "debug-query.v1",
         "diagnostic-bundle.v1",
         "docker_environment.v1",
@@ -1905,6 +1926,12 @@
         "workspace_search.v1"
       ],
       "retired_identifiers": [
+        {
+          "identifier": "darwin_group_and_scoped_children.v1",
+          "decision": "ADR 0213 retires the macOS preview and its platform-specific contracts.",
+          "migration_evidence": "The Darwin-only cleanup scope belonged to local browser process receipts. Existing evidence stays archived. Windows cleanup and the no-owned-process case retain their own checks.",
+          "rollback": "Restore the platform process owner, Go response and generated clients together before emitting this scope again."
+        },
         {
           "identifier": "thread_activity_detail.v1",
           "decision": "The unreleased generic facts prototype was replaced by thread_activity_detail.v2 before merge so every public activity detail is a strict Go-owned discriminated union.",
@@ -2592,12 +2619,18 @@
         ]
       },
       "active_identifiers": [
-        "macos_release_archive.v1",
         "portable_build_diagnostic.v1",
         "portable_release_metadata.v1",
         "portable_zip_manifest.v1"
       ],
-      "retired_identifiers": []
+      "retired_identifiers": [
+        {
+          "identifier": "macos_release_archive.v1",
+          "decision": "ADR 0213 retires the macOS preview and its platform-specific contracts.",
+          "migration_evidence": "This identifier described macOS preview build evidence. Prior release archives and checksums stay with the published revision. Windows artifacts and user databases do not use this format.",
+          "rollback": "Restore both archive tooling and matching verification from the last supported revision before producing new artifacts."
+        }
+      ]
     },
     {
       "id": "report-summary-projections",

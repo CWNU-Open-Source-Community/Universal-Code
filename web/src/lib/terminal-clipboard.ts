@@ -1,5 +1,5 @@
 interface TerminalClipboardOptions {
-  platform: "windows" | "macos" | "other";
+  platform: "windows" | "other";
   clipboard: { readText: () => Promise<string>; writeText: (text: string) => Promise<void> };
   getSelection: () => string;
   capturePaste: () => ((text: string) => void) | null;
@@ -9,7 +9,7 @@ interface TerminalClipboardOptions {
 export function createTerminalClipboardKeyHandler(options: TerminalClipboardOptions) {
   return (event: KeyboardEvent): boolean => {
     if (event.type !== "keydown" || event.isComposing || event.keyCode === 229 ||
-        options.platform === "macos" || event.altKey || event.metaKey) return true;
+        event.altKey || event.metaKey) return true;
     const key = event.key.toLowerCase();
     const copyKey = event.ctrlKey && (key === "c" || key === "insert" && !event.shiftKey);
     const selection = copyKey ? options.getSelection() : "";

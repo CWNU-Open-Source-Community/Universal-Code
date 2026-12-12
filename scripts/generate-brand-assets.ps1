@@ -29,24 +29,6 @@ function Resolve-RepositoryFile {
     return $resolved
 }
 
-function New-RoundedRectanglePath {
-    param(
-        [Parameter(Mandatory = $true)]
-        [int]$Size
-    )
-
-    $radius = [single]($Size * 0.18)
-    $diameter = [single]($radius * 2)
-    $extent = [single]($Size - 1)
-    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $path.AddArc(0, 0, $diameter, $diameter, 180, 90)
-    $path.AddArc($extent - $diameter, 0, $diameter, $diameter, 270, 90)
-    $path.AddArc($extent - $diameter, $extent - $diameter, $diameter, $diameter, 0, 90)
-    $path.AddArc(0, $extent - $diameter, $diameter, $diameter, 90, 90)
-    $path.CloseFigure()
-    return $path
-}
-
 function New-PlatformIconBitmap {
     param(
         [Parameter(Mandatory = $true)]
@@ -56,48 +38,11 @@ function New-PlatformIconBitmap {
         [int]$Size
     )
 
-    # Supersampling keeps the rounded alpha edge stable at favicon/taskbar sizes.
-    $scale = if ($Size -le 256) { 4 } else { 2 }
-    $workingSize = $Size * $scale
-    $working = [System.Drawing.Bitmap]::new(
-        $workingSize,
-        $workingSize,
-        [System.Drawing.Imaging.PixelFormat]::Format32bppArgb
-    )
-    $working.SetResolution(96, 96)
-    $graphics = [System.Drawing.Graphics]::FromImage($working)
-    $clip = $null
-    try {
-        $graphics.Clear([System.Drawing.Color]::Transparent)
-        $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
-        $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
-        $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $clip = New-RoundedRectanglePath -Size $workingSize
-        $graphics.SetClip($clip)
-        # The master includes presentation padding: its navy mark occupies only
-        # 45% of the canvas. Use the central 60% for platform icons so the same
-        # artwork occupies about 75%, while keeping a clear inset on every side.
-        $sourceInset = [single]($Source.Width * 0.20)
-        $sourceBounds = [System.Drawing.RectangleF]::new(
-            $sourceInset, $sourceInset,
-            [single]($Source.Width - 2 * $sourceInset),
-            [single]($Source.Height - 2 * $sourceInset)
-        )
-        $targetBounds = [System.Drawing.RectangleF]::new(0, 0, $workingSize, $workingSize)
-        $graphics.DrawImage($Source, $targetBounds, $sourceBounds, [System.Drawing.GraphicsUnit]::Pixel)
-    } finally {
-        if ($null -ne $clip) {
-            $clip.Dispose()
-        }
-        $graphics.Dispose()
-    }
-
-    if ($scale -eq 1) {
-        return $working
-    }
-
+    # The illustration fills the master. Fit the entire frame to the square,
+    # centering any transparent rows left after rounding to whole pixels.
+    $height = [int][Math]::Round($Size * $Source.Height / $Source.Width)
+    $top = [int][Math]::Floor(($Size - $height) / 2)
+    $target = [System.Drawing.Rectangle]::new(0, $top, $Size, $height)
     $output = [System.Drawing.Bitmap]::new(
         $Size,
         $Size,
@@ -105,16 +50,20 @@ function New-PlatformIconBitmap {
     )
     $output.SetResolution(96, 96)
     $graphics = [System.Drawing.Graphics]::FromImage($output)
+    $attributes = [System.Drawing.Imaging.ImageAttributes]::new()
     try {
         $graphics.Clear([System.Drawing.Color]::Transparent)
         $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
         $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
         $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $graphics.DrawImage($working, 0, 0, $Size, $Size)
+        # Sample the edge pixels during resampling instead of blending them with transparent black.
+        $attributes.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+        $graphics.DrawImage($Source, $target, 0, 0, $Source.Width, $Source.Height,
+            [System.Drawing.GraphicsUnit]::Pixel, $attributes)
     } finally {
+        $attributes.Dispose()
         $graphics.Dispose()
-        $working.Dispose()
     }
     return $output
 }
@@ -142,9 +91,7 @@ function Convert-PngBytesToIndexed8 {
 
     # WPF provides a compact, adaptive 8-bit palette, but its format converter
     # flattens transparent pixels. Preserve its colour indices and restore the
-    # rounded-corner mask explicitly in a GDI+ indexed bitmap. Keeping a single
-    # binary transparency entry is sufficient at 600px (Windows scales this
-    # 400% resource down to 150 logical pixels) and leaves 255 adaptive colours.
+    # transparent padding explicitly in a GDI+ indexed bitmap.
     Add-Type -AssemblyName PresentationCore
     $inputStream = [System.IO.MemoryStream]::new($Bytes, $false)
     try {
@@ -160,10 +107,14 @@ function Convert-PngBytesToIndexed8 {
             $null,
             0
         )
+        # Only the 600px MSIX tile needs a smaller palette to stay below 200 KiB.
+        $adaptivePalette = if ($frame.PixelWidth -eq 600) {
+            [System.Windows.Media.Imaging.BitmapPalette]::new($frame, 96)
+        } else { $null }
         $converted = [System.Windows.Media.Imaging.FormatConvertedBitmap]::new(
             $frame,
             [System.Windows.Media.PixelFormats]::Indexed8,
-            $null,
+            $adaptivePalette,
             0
         )
 
@@ -184,7 +135,7 @@ function Convert-PngBytesToIndexed8 {
             }
         }
         if ($transparentPaletteIndex -lt 0) {
-            throw "Indexed Windows icon has no transparent pixels to preserve."
+            throw "Indexed icon has no transparent pixels to preserve."
         }
 
         $colors = $converted.Palette.Colors
@@ -218,7 +169,7 @@ function Convert-PngBytesToIndexed8 {
             if ($rgbaPixels[($index * 4) + 3] -lt 128) {
                 $indexedPixels[$index] = [byte]$transparentPaletteIndex
             } elseif ([int]$indexedPixels[$index] -eq $transparentPaletteIndex) {
-                # The adaptive quantizer may also use the corner's palette slot
+                # The adaptive quantizer may also use the padding's palette slot
                 # for opaque artwork. Move those pixels to its nearest colour so
                 # the transparent entry cannot punch holes in the artwork.
                 $indexedPixels[$index] = [byte]$replacementIndex
@@ -323,7 +274,7 @@ function Write-PngAsset {
         if ($Indexed8) {
             $bytes = Convert-PngBytesToIndexed8 -Bytes $bytes
         }
-        if ($RelativePath.Replace("\", "/").StartsWith("packaging/windows/Assets/") -and
+        if ($RelativePath.Replace("\", "/").StartsWith("packaging/windows/") -and
             $bytes.Length -ge 204800) {
             throw "Packaged Windows visual asset must be smaller than 204800 bytes: $RelativePath ($($bytes.Length) bytes)"
         }
@@ -358,34 +309,6 @@ function Write-LittleEndianUInt32 {
     $Writer.Write($Value)
 }
 
-function Write-BigEndianUInt32 {
-    param(
-        [Parameter(Mandatory = $true)]
-        [System.IO.BinaryWriter]$Writer,
-
-        [Parameter(Mandatory = $true)]
-        [uint32]$Value
-    )
-
-    $Writer.Write([byte](($Value -shr 24) -band 0xff))
-    $Writer.Write([byte](($Value -shr 16) -band 0xff))
-    $Writer.Write([byte](($Value -shr 8) -band 0xff))
-    $Writer.Write([byte]($Value -band 0xff))
-}
-
-function Write-Ascii {
-    param(
-        [Parameter(Mandatory = $true)]
-        [System.IO.BinaryWriter]$Writer,
-
-        [Parameter(Mandatory = $true)]
-        [ValidateLength(4, 4)]
-        [string]$Value
-    )
-
-    $Writer.Write([System.Text.Encoding]::ASCII.GetBytes($Value))
-}
-
 function New-IcoBytes {
     param(
         [Parameter(Mandatory = $true)]
@@ -412,42 +335,6 @@ function New-IcoBytes {
             $offset += $entry.Bytes.Length
         }
         foreach ($entry in $Entries) {
-            $writer.Write([byte[]]$entry.Bytes)
-        }
-        $writer.Flush()
-        return ,$stream.ToArray()
-    } finally {
-        $writer.Dispose()
-        $stream.Dispose()
-    }
-}
-
-function New-IcnsBytes {
-    param(
-        [Parameter(Mandatory = $true)]
-        [object[]]$Entries
-    )
-
-    $tocLength = 8 + (8 * $Entries.Count)
-    $totalLength = 8 + $tocLength
-    foreach ($entry in $Entries) {
-        $totalLength += 8 + $entry.Bytes.Length
-    }
-
-    $stream = [System.IO.MemoryStream]::new()
-    $writer = [System.IO.BinaryWriter]::new($stream)
-    try {
-        Write-Ascii -Writer $writer -Value "icns"
-        Write-BigEndianUInt32 -Writer $writer -Value ([uint32]$totalLength)
-        Write-Ascii -Writer $writer -Value "TOC "
-        Write-BigEndianUInt32 -Writer $writer -Value ([uint32]$tocLength)
-        foreach ($entry in $Entries) {
-            Write-Ascii -Writer $writer -Value $entry.Type
-            Write-BigEndianUInt32 -Writer $writer -Value ([uint32](8 + $entry.Bytes.Length))
-        }
-        foreach ($entry in $Entries) {
-            Write-Ascii -Writer $writer -Value $entry.Type
-            Write-BigEndianUInt32 -Writer $writer -Value ([uint32](8 + $entry.Bytes.Length))
             $writer.Write([byte[]]$entry.Bytes)
         }
         $writer.Flush()
@@ -488,21 +375,21 @@ Add-Type -AssemblyName System.Drawing
 $sourceFile = Resolve-RepositoryFile -Path $SourcePath
 $source = [System.Drawing.Image]::FromFile($sourceFile)
 try {
-    if ($source.Width -ne 1254 -or $source.Height -ne 1254) {
-        throw "Approved brand master must be exactly 1254x1254; got $($source.Width)x$($source.Height)."
+    if ($source.Width -ne 427 -or $source.Height -ne 420) {
+        throw "Approved brand master must be exactly 427x420; got $($source.Width)x$($source.Height)."
     }
 
-    Write-PngAsset -Source $source -Size 512 -RelativePath "web/src/assets/traverse-board-mark.png" | Out-Null
+    Write-PngAsset -Source $source -Size 512 -Indexed8 -RelativePath "web/src/assets/traverse-board-mark.png" | Out-Null
     Write-PngAsset -Source $source -Size 32 -RelativePath "web/public/traverse-board-favicon-32.png" | Out-Null
     Write-PngAsset -Source $source -Size 180 -RelativePath "web/public/apple-touch-icon.png" | Out-Null
     Write-PngAsset -Source $source -Size 50 -RelativePath "packaging/windows/Assets/StoreLogo.png" | Out-Null
-    Write-PngAsset -Source $source -Size 300 -RelativePath "packaging/windows/StoreListingIcon.png" | Out-Null
+    Write-PngAsset -Source $source -Size 300 -Indexed8 -RelativePath "packaging/windows/StoreListingIcon.png" | Out-Null
     Write-PngAsset -Source $source -Size 44 -RelativePath "packaging/windows/Assets/Square44x44Logo.png" | Out-Null
     Write-PngAsset -Source $source -Size 150 -RelativePath "packaging/windows/Assets/Square150x150Logo.png" | Out-Null
     foreach ($asset in @(
             [pscustomobject]@{ Name = "Square44x44Logo.scale-200.png"; Size = 88 },
             [pscustomobject]@{ Name = "Square44x44Logo.scale-400.png"; Size = 176 },
-            [pscustomobject]@{ Name = "Square150x150Logo.scale-200.png"; Size = 300 },
+            [pscustomobject]@{ Name = "Square150x150Logo.scale-200.png"; Size = 300; Indexed8 = $true },
             [pscustomobject]@{ Name = "Square150x150Logo.scale-400.png"; Size = 600; Indexed8 = $true },
             [pscustomobject]@{ Name = "StoreLogo.scale-125.png"; Size = 63 },
             [pscustomobject]@{ Name = "StoreLogo.scale-150.png"; Size = 75 },
@@ -520,36 +407,16 @@ try {
         }
     }
 
-    $pngBySize = @{}
-    foreach ($size in @(16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256, 512, 1024)) {
+    $icoEntries = foreach ($size in @(16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256)) {
         $bitmap = New-PlatformIconBitmap -Source $source -Size $size
         try {
-            $pngBySize[$size] = Convert-BitmapToPngBytes -Bitmap $bitmap
+            [pscustomobject]@{ Size = $size; Bytes = Convert-BitmapToPngBytes -Bitmap $bitmap }
         } finally {
             $bitmap.Dispose()
         }
     }
-
-    $icoEntries = foreach ($size in @(16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256)) {
-        [pscustomobject]@{ Size = $size; Bytes = $pngBySize[$size] }
-    }
     $icoPath = Join-Path $repoRoot "packaging/windows/TraverseBoard.ico"
     Write-Bytes -Path $icoPath -Bytes (New-IcoBytes -Entries $icoEntries)
-
-    $icnsEntries = @(
-        [pscustomobject]@{ Type = "icp4"; Bytes = $pngBySize[16] },
-        [pscustomobject]@{ Type = "icp5"; Bytes = $pngBySize[32] },
-        [pscustomobject]@{ Type = "ic07"; Bytes = $pngBySize[128] },
-        [pscustomobject]@{ Type = "ic08"; Bytes = $pngBySize[256] },
-        [pscustomobject]@{ Type = "ic09"; Bytes = $pngBySize[512] },
-        [pscustomobject]@{ Type = "ic10"; Bytes = $pngBySize[1024] },
-        [pscustomobject]@{ Type = "ic11"; Bytes = $pngBySize[32] },
-        [pscustomobject]@{ Type = "ic12"; Bytes = $pngBySize[64] },
-        [pscustomobject]@{ Type = "ic13"; Bytes = $pngBySize[256] },
-        [pscustomobject]@{ Type = "ic14"; Bytes = $pngBySize[512] }
-    )
-    Write-Bytes -Path (Join-Path $repoRoot "packaging/macos/TraverseBoard.icns") `
-        -Bytes (New-IcnsBytes -Entries $icnsEntries)
 
     Write-WindowsResource -Architecture amd64 -IcoPath $icoPath `
         -RelativeOutputPath "cmd/cyberagent-desktop/traverse_board_windows_amd64.syso"
@@ -560,4 +427,4 @@ try {
 }
 
 $sourceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $sourceFile).Hash.ToLowerInvariant()
-Write-Output "Generated Web, Windows, and macOS brand assets from $sourceHash."
+Write-Output "Generated Web and Windows brand assets from $sourceHash."

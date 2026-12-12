@@ -64,7 +64,6 @@ jobs:
     name: Go checks
     needs: classify
     if: ${{ !cancelled() && needs.classify.result == 'success' }}
-    # Keep Python 3.9 packaging checks on a runner with published binaries.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -202,18 +201,6 @@ jobs:
         run: |
           printf '%s' "$GO_PLAN" > "$RUNNER_TEMP/go-plan.json"
           python -B scripts/ci/run_go_checks.py --plan "$RUNNER_TEMP/go-plan.json"
-      - name: Set up Python 3.9 for macOS packaging compatibility
-        if: ${{ needs.classify.outputs.packaging == 'true' }}
-        id: macos-package-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.9'
-          update-environment: false
-      - name: Verify macOS archive tooling on Python 3.9
-        if: ${{ needs.classify.outputs.packaging == 'true' }}
-        env:
-          MACOS_PACKAGE_TEST_PYTHON: ${{ steps.macos-package-python.outputs.python-path }}
-        run: '"$MACOS_PACKAGE_TEST_PYTHON" -B -m unittest discover -s scripts -p "test_macos_*.py" -v'
 
   go-race:
     name: Go authority race checks
@@ -326,7 +313,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up repository-pinned Go
@@ -543,127 +530,6 @@ jobs:
         env:
           CYBERAGENT_ANALYZER_CONFORMANCE_BINARY: ${{ github.workspace }}/analyzers/target/debug/cyberagent-analyzer-fixture
         run: go test -count=1 ./internal/analyzer -run '^Test(SubprocessConformance|AnalyzerResultStaging|Analyzer(ImmutableHandleHandoff|DedicatedLowPrivilegeIdentity|ReadOnlyFilesystemPrivateStaging)Conformance)'
-
-  desktop-macos:
-    name: macOS Desktop shell (${{ matrix.arch }})
-    needs: classify
-    if: ${{ !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.native == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: amd64
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Set up repository-pinned Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          check-latest: true
-          cache: true
-      - name: Report Go toolchain
-        run: go version
-      - name: Verify native macOS architecture
-        env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
-        run: |
-          case "$(uname -m):$(go env GOARCH):$EXPECTED_ARCH" in
-            arm64:arm64:arm64|x86_64:amd64:amd64) ;;
-            *) echo "Runner, Go and expected native architectures differ" >&2; exit 1 ;;
-          esac
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24.22.1'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build embedded renderer
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-      - name: Verify isolated macOS Keychain persistence
-        env:
-          CGO_ENABLED: '1'
-          TRAVERSE_TEST_KEYCHAIN: '1'
-        run: go test -v -tags keychainintegration -count=1 -timeout=90s ./internal/credential
-      - name: Verify POSIX command runtime transport
-        run: |
-          python3 --version
-          go test -v -count=1 ./internal/runner -run '^TestCommandRuntimePlatform(ShellSmoke|CancelReapsOwnedProcessTree|PythonVenv.*)$'
-      - name: Verify browser startup tool deadlines and cancellation on macOS
-        run: >-
-          go test -v -count=1 -timeout=1m ./internal/application
-          -run '^(TestSupervisorBrowserTimeoutIncludesDarwinLaunch|TestAgentBrowserLaunch.*|TestAgentBrowserCancelledStartedCallNeverDispatchesAgain)$'
-      - name: Verify signed Chrome native startup and lifecycle on macOS
-        env:
-          CGO_ENABLED: '1'
-          TRAVERSE_TEST_DARWIN_CHROME: '1'
-          TRAVERSE_TEST_AGENT_BROWSER: '1'
-          TRAVERSE_TEST_AGENT_BROWSER_PRODUCT: chrome
-          AGENT_BROWSER_HTTP_TEST: '1'
-          AGENT_BROWSER_PRODUCT_TEST: '1'
-          TRAVERSE_DARWIN_CHROME_EVIDENCE: ${{ github.workspace }}/build/darwin-chrome-evidence
-          AGENT_BROWSER_HTTP_EVIDENCE: ${{ github.workspace }}/build/darwin-chrome-evidence
-        run: |
-          mkdir -p "$TRAVERSE_DARWIN_CHROME_EVIDENCE"
-          sw_vers > "$TRAVERSE_DARWIN_CHROME_EVIDENCE/platform.txt"
-          uname -m >> "$TRAVERSE_DARWIN_CHROME_EVIDENCE/platform.txt"
-          git rev-parse HEAD >> "$TRAVERSE_DARWIN_CHROME_EVIDENCE/platform.txt"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' '/Applications/Google Chrome.app/Contents/Info.plist' >> "$TRAVERSE_DARWIN_CHROME_EVIDENCE/platform.txt"
-          # Approval subtests each launch and verify a fresh signed Chrome.
-          # Give these scenarios their own test budget on slower Intel runners.
-          go test -v -count=1 -timeout=15m ./internal/browserruntime -run '^TestAgentBrowserReal(Scoped|Internet)WriteExactApproval$'
-          go test -v -count=1 -timeout=25m ./internal/browserruntime -run '^(TestDarwinChromeNativeBindingAndLifecycle|TestDarwinProcessObservationDistinguishesExitFromErrors|TestAgentBrowserReal.*|TestAgentBrowserDarwinRevocationBeforeResume|TestAgentBrowserCleanupRequiresItsActualProcessScope)$' -skip '^TestAgentBrowserReal(Scoped|Internet)WriteExactApproval$'
-          go test -v -count=1 -timeout=5m ./internal/httpapi -run '^TestAgentBrowserHTTPProductApprovalAndScreenshot$'
-          go test -v -count=1 -timeout=15m ./internal/store -run '^TestBrowserNetworkRequestRealApprovalControl$'
-          go test -v -count=1 -timeout=3m ./internal/app ./internal/desktop -run '^(TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests|TestAPIServeWiresOrdinaryAgentBrowserIntoModelRequests|TestCLIExecutionEntrypointsWireOrdinaryAgentBrowser|TestCLIWakeConsumeWiresOrdinaryAgentBrowser|TestCLIApprovalExecutionHandoffWiresOrdinaryAgentBrowser|TestCLIExecutionRuntimeClosesAgentBrowserWithoutGrantingPersistedFullAccess)$'
-      - name: Capture actual Agent Browser workbench before and after on macOS
-        run: bash scripts/ci/verify-macos-agent-browser-ui.sh 3341c0e3a35b9f84a38b913465c0252e10f95649
-      - name: Upload native Chrome experiment and actual browser PNGs
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: darwin-chrome-native-${{ github.sha }}
-          path: build/darwin-chrome-evidence/
-          if-no-files-found: error
-          retention-days: 14
-      - name: Verify dependency cache roots on macOS
-        run: go test -count=1 ./internal/dependencycache
-      - name: Verify desktop boundaries without packaging
-        if: ${{ needs.classify.outputs.packaging != 'true' }}
-        run: |
-          go test -count=1 ./internal/desktop ./internal/webui
-          go test -count=1 -tags desktop ./cmd/cyberagent-desktop ./web
-      - name: Build and verify downloadable macOS preview
-        if: ${{ needs.classify.outputs.packaging == 'true' }}
-        env:
-          RELEASE_ARCH: ${{ matrix.arch }}
-        run: bash scripts/release-desktop-darwin.sh "v1.0.0-ci.$GITHUB_RUN_ID" "$GITHUB_SHA" "$RELEASE_ARCH"
-      - name: Build and verify macOS drag-to-install disk image
-        if: ${{ needs.classify.outputs.packaging == 'true' }}
-        env:
-          RELEASE_ARCH: ${{ matrix.arch }}
-        run: python3 scripts/package-desktop-dmg.py "v1.0.0-ci.$GITHUB_RUN_ID" "$GITHUB_SHA" "$RELEASE_ARCH"
-      - name: Upload downloadable macOS preview
-        if: ${{ needs.classify.outputs.packaging == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: TraverseBoard-macos-preview-${{ matrix.arch }}
-          path: build/macos-public/*
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload macOS preview disk image
-        if: ${{ needs.classify.outputs.packaging == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: TraverseBoard-macos-dmg-preview-${{ matrix.arch }}
-          path: build/macos-dmg/*
-          if-no-files-found: error
-          retention-days: 30
 
   desktop:
     name: Windows Desktop shell
@@ -1050,7 +916,7 @@ jobs:
 
   full-ci:
     name: Full CI verification
-    needs: [classify, go, code-intel-lsp, web, web-build, web-audit, rust, desktop-macos, desktop, ui-evidence-windows]
+    needs: [classify, go, code-intel-lsp, web, web-build, web-audit, rust, desktop, ui-evidence-windows]
     if: ${{ !cancelled() && needs.classify.outputs.full == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -1062,7 +928,7 @@ jobs:
           import json, os
           needs = json.loads(os.environ["NEEDS_JSON"])
           required = {"classify", "go", "code-intel-lsp", "web", "web-build", "web-audit",
-                      "rust", "desktop-macos", "desktop", "ui-evidence-windows"}
+                      "rust", "desktop", "ui-evidence-windows"}
           failed = sorted(name for name in required | needs.keys() if needs.get(name, {}).get("result") != "success")
           if failed:
               raise SystemExit("Full CI did not succeed: " + ", ".join(failed))
@@ -1071,7 +937,7 @@ jobs:
 
   pr-gate:
     name: PR Gate
-    needs: [classify, go, code-intel-lsp, web, web-build, web-audit, rust, desktop-macos, desktop, ui-evidence-windows, full-ci]
+    needs: [classify, go, code-intel-lsp, web, web-build, web-audit, rust, desktop, ui-evidence-windows, full-ci]
     # Branch protection needs an explicit result even when a prerequisite failed or skipped.
     if: ${{ always() }}
     runs-on: ubuntu-latest

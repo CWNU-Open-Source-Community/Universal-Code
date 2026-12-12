@@ -8,7 +8,7 @@ Profile, Surface, and Mission include diagnostic and compatibility concepts, not
 
 ## Product and runtime
 
-Traverse Board is a local AI agent workbench controlled by Go. It unifies model routing, resumable long-running tasks, workspaces, tool calls, approvals, budgets, memory, and audit events in a Thread/Run runtime shared by Windows/macOS Desktop, the React Thread workbench, the CLI, and loopback HTTP/OpenAPI. TUI, headless, and extension entries have explicit maintenance/extension tiers rather than forming another product.
+Traverse Board is a local AI agent workbench controlled by Go. It unifies model routing, resumable long-running tasks, workspaces, tool calls, approvals, budgets, memory, and audit events in a Thread/Run runtime shared by Windows Desktop, the React Thread workbench, the CLI, and loopback HTTP/OpenAPI. TUI, headless, and extension entries have explicit maintenance/extension tiers rather than forming another product.
 
 The canonical user vocabulary is: `Thread` for the stable task and history identity, `Run` for one finite execution attempt, `Step` and `Tool Item` for narrative and structured tool activity within a Run, `Workspace` for operator-selected source scope, and `Plan item` for one bounded Plan/Delivery entry. `Mission` (immutable intent and Scope) and `Session` (a Run-local context and authority boundary) appear only in advanced diagnostics or compatibility contexts. Continuing after a terminal Run atomically creates a fresh Run and its Session in the same Thread without inheriting approvals, leases, processes, network, or credentials. Models may plan and propose actions, but Go owns the state machine, credentials, permissions, persistence, and execution boundaries. Repository files, web pages, model text, and tool output are untrusted evidence rather than instructions or authority. See the [canonical vocabulary](convergence/vocabulary.md) and [ADR 0132](adr/0132-thread-identity-run-succession.md).
 
@@ -29,7 +29,7 @@ The hard part of a useful agent is not merely allowing a model to call tools. Lo
 ### One control plane
 
 ```text
-CLI / React / Windows + macOS Desktop / loopback API
+CLI / React / Windows Desktop / loopback API
                     |
               Go control plane
        +------------+-------------+
@@ -54,7 +54,7 @@ The allowed direction is always `TypeScript -> Go -> LLM/Rust/Docker`. TypeScrip
 | Code workflows | Native folder selection and Workspace import, workspace browsing, repository state/history, diff review, file-edit proposals, read-only `code-intel-lsp.v1` semantic tools, transactional Workspace Checkpoints, Run-owned Drydocks, stable hunks, stash/rebase/cherry-pick/bisect, managed worktrees, Undo/Redo/Rewind, independent Forks, verification plans, Code Journey, and Handoff |
 | Observability | Append-only Run events, Live Activity, public model commentary, Harness facts, Artifacts, Findings/Evidence/Reports, and SARIF |
 | Extension seams | Mode-aware inert Skill packages, human-reviewed generated candidates, a two-stage MCP Client, signed `plugin.v1`, restricted lifecycle hooks, Provider and Tool interfaces, an embedded WASI Analyzer, and network-none Docker product execution disabled by default |
-| Clients | `cyberagent` CLI, Bubble Tea TUI, authenticated HTTP/OpenAPI, React/Vite, and Windows/macOS Desktop portable preview |
+| Clients | `cyberagent` CLI, Bubble Tea TUI, authenticated HTTP/OpenAPI, React/Vite, and Windows Desktop portable preview |
 
 ### Model-callable workspace tools
 
@@ -162,7 +162,7 @@ Traverse Board invokes real Git and operating-system shells; it is not a command
 |---|---|---|
 | Typed Git | The real `git` process for whole-file and stable-hunk operations, stash, rebase/cherry-pick/bisect, managed worktrees, and separately authorized fetch, fast-forward pull, branch push, and PR create/update | Go constructs arguments, binds repository/authority/lease state, and requires preview, Approval, and Checkpoint. Hooks, external diff, credentials, and custom drivers are disabled; raw argv, force push, and shared-history rewrite are not exposed |
 | Run-owned command runtime | One `command-runtime.v2` Job/cursor/Artifact protocol for ready Local, fixed Docker or an explicitly installed host adapter | Code/Deliver/root with current Ask/Auto/Full. Sandboxes need independent readiness; host Ask/Auto calls need exact durable approval, Full needs live activation. Each call rechecks adapter generation, inputs, current lease and Policy |
-| Persistent Debug terminal | Windows PowerShell/ConPTY/Job or macOS Bash/PTY/process group | Debug is an interaction setting. Agent input requires modern Full, live activation, a user-started terminal and a revocable 15-second to 15-minute independent lease |
+| Persistent Debug terminal | Windows PowerShell/ConPTY/Job | Debug is an interaction setting. Agent input requires modern Full, live activation, a user-started terminal and a revocable 15-second to 15-minute independent lease |
 | Operator fixed command | Explicitly confirmed CLI `host-execute` | Uses the same Command Runtime/Job ledger; no separate Once/Host executor remains |
 
 `command_runtime` does not share a session or ownership with the persistent user terminal. Its installed host and sandbox adapters share the same Job protocol. Schema v116 writes an immutable launch intent under the current Supervisor generation lease, then keeps a background Job alive under a separate expiring process-owner heartbeat. A later turn can continue reading or writing stdin, while a second process cannot adopt the Job from SQLite. On crash, a creation-time Windows Job Object or POSIX guardian/process group reaps the owned process tree; restart only converges an expired owner record to `interrupted` and never re-executes a persisted PID. Deliberate POSIX daemonization into a new session outside the inherited process group remains an unsandboxed host-execution residual risk. stdout/stderr retain channel and time under a monotonic cursor, and bounded overflow becomes a SHA-256-addressed Artifact. Model-facing bytes are UTF-8 repaired, secret-redacted, and stripped of ANSI/C1/Unicode controls.
@@ -179,8 +179,8 @@ Every `debug_terminal` command write still passes Shell Policy; commands that re
 - New commands and exact approvals use the shared Command Runtime. Debug interaction input additionally needs its short-lived terminal lease. A model, Skill or repository document cannot enable host execution or terminal authority.
 - The Docker Sandbox product entry is disabled by default. An explicit process capability, the current `docker` Profile, a matching permission tier, an exact per-call approval, Policy, budgets, and a 30-second readiness check must all hold at once; database records can never restore start authority after a restart.
 - Product execution currently accepts only environment-free, secret-free `network=disabled` Manifests and pins `network none` on both the Docker create and inspect sides. Allowlist/scoped egress still lacks a Go-owned host/port/protocol guard, so it always fails closed with `managed_egress_unavailable`; there is no host fallback when Docker is unavailable.
-- Windows Desktop exposes loopback-only real-browser evidence only when explicit `--enable-ui-evidence` and its Run-execution/danger-full-access/restricted-CDP prerequisites all hold. Full CDP is a sub-permission of modern Full with live activation; it can be disabled independently and only controls the managed isolated browser. It does not grant access to the system browser or application WebView. macOS and ordinary CLI do not obtain this browser process authority.
-- Windows/macOS Desktop are currently unsigned developer/operator portable previews, not released installers; the macOS artifact is only ad-hoc signed and not notarized.
+- Windows Desktop exposes loopback-only real-browser evidence only when explicit `--enable-ui-evidence` and its Run-execution/danger-full-access/restricted-CDP prerequisites all hold. Full CDP is a sub-permission of modern Full with live activation; it can be disabled independently and only controls the managed isolated browser. It does not grant access to the system browser or application WebView. The CLI does not obtain this browser process authority.
+- Windows Desktop currently ships as an unsigned portable preview.
 
 ### Docker Sandbox product entry (disabled by default)
 

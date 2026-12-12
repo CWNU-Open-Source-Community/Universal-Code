@@ -9,11 +9,22 @@ type SelectedLines = { first: number; last: number };
 // Only quote lines from the visible source view, never line numbers, Markdown
 // preview text, another file panel, or content outside the displayed snapshot.
 function selectedLines(root: HTMLElement | null): SelectedLines | null {
-  const source = root?.querySelector(".explorer-file-lines");
   const selection = root?.ownerDocument.getSelection();
-  if (!source || !selection || selection.isCollapsed || selection.rangeCount !== 1) return null;
+  if (!selection?.anchorNode || !root?.contains(selection.anchorNode) || selection.isCollapsed || selection.rangeCount !== 1) return null;
   const range = selection.getRangeAt(0);
-  if (!source.contains(range.commonAncestorContainer)) return null;
+  const source = root.querySelector(".explorer-file-lines");
+  if (!source?.contains(range.commonAncestorContainer)) return null;
+  // A drag through text usually includes characters at both ends. Resolve just
+  // those two lines, even when each endpoint is inside a syntax token.
+  const { startContainer, startOffset, endContainer, endOffset } = range;
+  if (startContainer instanceof Text && startOffset < startContainer.length &&
+      endContainer instanceof Text && endOffset > 0) {
+    const first = startContainer.parentElement?.closest(".explorer-line-content")?.parentElement?.dataset.line;
+    const last = endContainer.parentElement?.closest(".explorer-line-content")?.parentElement?.dataset.line;
+    if (first && last) return { first: Number(first), last: Number(last) };
+  }
+  // At an element or column boundary, intersecting a line does not imply
+  // that any of its text was selected.
   const lines = Array.from(source.querySelectorAll<HTMLElement>(".explorer-line-content"))
     .filter((line) => {
       if (!range.intersectsNode(line) || !line.textContent) return false;

@@ -34,12 +34,13 @@ Open **Settings → Appearance** to choose a theme. Your choice is saved on the 
 | 浅色 / Light | 明亮的中性白色界面。A bright, neutral white interface. |
 | 深色 / Dark | 深灰界面与玻璃材质。Dark gray surfaces with glass materials. |
 | 雾透 / Mist | 灰蓝透色与轻盈磨砂，可调模糊度、磨砂度、背景亮度和光斑。Muted blue-gray frosted surfaces with adjustable blur, opacity, brightness, and ambient glow. |
+| 速写本 / Sketchbook | 白底、手绘墨线和黑底白字的主按钮。代码差异和警告保留颜色。Black ink on white, with hand-drawn outlines and dark primary buttons. Diffs and warnings keep their colors. |
 
-![外观设置中的四个主题选项](images/appearance/theme-options.png)
+![外观设置中的五个主题选项](images/appearance/theme-options.png)
 
-系统选项的预览左右分色；其他预览展示对应主题的侧栏、对话与输入框。手动选择浅色、
-深色或雾透后，设备设置的变化不会覆盖该选择。雾透的「还原默认值」恢复标准云母参数。
-System uses a split preview; the other previews show their sidebar, conversation, and composer.
+系统选项的预览左右分色，其他预览展示对应主题的侧栏、对话与输入框。手动指定主题后，
+设备设置的变化不会覆盖该选择。雾透的「还原默认值」恢复标准云母参数。
+System uses a split preview. The other previews show their sidebar, conversation, and composer.
 An explicit theme stays selected when the device appearance changes. Mist’s **Reset to defaults**
 restores the standard Mica settings.
 
@@ -50,6 +51,11 @@ README 的分割图由同一对话的浅色与深色原图组合。
 Screenshots were captured from a production build in Edge on Windows at 1440 × 900 on
 2026-10-19. Project content, replies, and usage are offline demonstration data. The README
 combines the Light and Dark captures of the same conversation.
+
+![速写本的新对话界面 / New chat in Sketchbook](images/appearance/sketchbook.png)
+
+速写本与主题选项截图来自 2026-12-13 的 Windows / Chrome 生产构建，使用离线示例项目。
+The Sketchbook and theme picker screenshots use a local demo project in a production build on Windows and Chrome, captured on 2026-12-13.
 
 ### 窄窗口 / Narrow windows
 
@@ -379,8 +385,8 @@ Web/Desktop 的输入框默认显示 Markdown 格式，支持标题、粗体、�
 切换视图不会改写尚未编辑的原稿，发送和草稿恢复仍使用 Markdown 文本。
 
 普通段落中 Enter 发送；标题、列表、引用、表格和代码块中 Enter 继续编辑。
-Ctrl+Enter（macOS 为 Cmd+Enter）始终发送，Shift+Enter 换行。
-Ctrl+Shift+V（macOS 为 Cmd+Shift+V）按纯文本粘贴，保留 Markdown 标点符号。
+Ctrl+Enter 始终发送，Shift+Enter 换行。
+Ctrl+Shift+V 按纯文本粘贴，保留 Markdown 标点符号。
 
 用户消息与模型回复使用相同的 Markdown 展示。需要单独复制的文字可放在 `text`
 围栏块中；块顶部显示“文本”和复制按钮，复制内容不包含围栏。代码围栏显示语言名称。
@@ -2533,7 +2539,7 @@ The persistent Debug terminal is user-owned by default and default-off at proces
   --enable-user-terminal
 ```
 
-Windows uses PowerShell in a ConPTY assigned to a creation-time kill-on-close Job Object. macOS uses Bash with `--noprofile --norc` in a PTY and an owned process group. Ordinary POSIX background jobs share that group, but a command that deliberately creates a new session/daemon can escape group cleanup; The Debug interaction is a host terminal, not a permission tier or containment boundary. Each Run may have one active process-local terminal and one active Agent-input binding; the binding lasts 15 seconds to 15 minutes, is capped and immediately revocable, and is invalid after restart. The model tool is advertised only to the root Supervisor in Code/Deliver with modern Full, current process activation, the Debug interaction and a live terminal-input lease. It supports one complete policy-checked command line, one bounded cursor read, or `action: "interrupt"` to send Ctrl+C to the foreground program. Commands that Policy classifies as denied or requiring separate per-command approval do not reach the PTY. Grant records the current output watermark, and every later read is clamped to it, so pre-grant user scrollback cannot enter model context. Output pages are at most 64 KiB, explicitly marked untrusted, stripped of terminal controls, repaired to UTF-8, and secret-redacted.
+Windows uses PowerShell in a ConPTY assigned to a creation-time kill-on-close Job Object. Linux uses Bash with `--noprofile --norc` in a PTY and an owned process group. Ordinary POSIX background jobs share that group, but a command that deliberately creates a new session/daemon can escape group cleanup; The Debug interaction is a host terminal, not a permission tier or containment boundary. Each Run may have one active process-local terminal and one active Agent-input binding; the binding lasts 15 seconds to 15 minutes, is capped and immediately revocable, and is invalid after restart. The model tool is advertised only to the root Supervisor in Code/Deliver with modern Full, current process activation, the Debug interaction and a live terminal-input lease. It supports one complete policy-checked command line, one bounded cursor read, or `action: "interrupt"` to send Ctrl+C to the foreground program. Commands that Policy classifies as denied or requiring separate per-command approval do not reach the PTY. Grant records the current output watermark, and every later read is clamped to it, so pre-grant user scrollback cannot enter model context. Output pages are at most 64 KiB, explicitly marked untrusted, stripped of terminal controls, repaired to UTF-8, and secret-redacted.
 
 Interrupt accepts no command or cursor and sends exactly one `0x03` byte without a newline. It uses the same live input lease, Run/Workspace binding, host Policy checks, operation-key deduplication, audit, and native authorization as command input. It leaves the persistent shell available when the foreground program handles Ctrl+C; a successful tool result confirms the byte was submitted, so read subsequent output to verify the program stopped. Ambiguous writes are never automatically retried.
 

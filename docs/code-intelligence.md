@@ -204,7 +204,7 @@ Git 来源绑定复用仓库的 exact-root 检查；带重定向 `.git` 文件�
 
 ## 验证 / Verification
 
-普通测试使用协议级假 Server 覆盖崩溃、hang、cancel、oversize、非法 JSON-RPC、restart、进程回收、恶意 URI/link/secret 和稳定分页。CI 另在 Linux、macOS、Windows 安装固定版本的 `gopls v0.21.1`、`typescript-language-server 6.0.0` 和 `typescript 5.9.3`：gopls 必须协商并执行全部十项工具；TypeScript Server 必须执行其实际声明的九项工具，完整集合由两者共同覆盖。Linux 还运行 race/fault suite。
+普通测试使用协议级假 Server 覆盖崩溃、hang、cancel、oversize、非法 JSON-RPC、restart、进程回收、恶意 URI/link/secret 和稳定分页。CI 另在 Linux 和 Windows 安装固定版本的 `gopls v0.21.1`、`typescript-language-server 6.0.0` 和 `typescript 5.9.3`：gopls 必须协商并执行全部十项工具；TypeScript Server 必须执行其实际声明的九项工具，完整集合由两者共同覆盖。Linux 还运行 race/fault suite。
 
 `TestRealGoplsAppliedDiagnosticDelta` 使用同一 gopls 版本，经操作者配置加载和
 初始化，在普通目录及有初始 commit 的 Git 项目中执行
