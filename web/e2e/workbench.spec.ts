@@ -249,8 +249,9 @@ test("present opens the delivered file from its recorded Run", async ({ page }, 
   await files.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("present-files.png") });
   await link.click();
-  await expect(page.locator(".workspace-explorer .explorer-file")).toContainText(line);
-  const identity = page.locator(".v2-file-drawer-context:visible details");
+  const explorer = page.getByRole("region", { name: "工作区文件", exact: true });
+  await expect(explorer.locator(".explorer-file")).toContainText(line);
+  const identity = explorer.locator("details").filter({ has: page.getByText("执行信息", { exact: true }) });
   await identity.locator("summary").click();
   await expect(identity.locator("code")).toHaveText(receipt!.run_id);
   await expect(identity.getByRole("button", { name: "复制完整 ID" })).toBeInViewport({ ratio: 1 });
@@ -541,7 +542,13 @@ test("long file and proposal diff keep actions visible in a laptop window", asyn
   await expect(page.locator(".explorer-file-lines")).toContainText("npm ci");
   const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
   await expect(resize).toHaveAttribute("aria-valuenow", "488");
-  for (let step = 0; step < 3; step++) await resize.press("ArrowRight");
+  // A burst of key presses can arrive before the first IndexedDB write commits.
+  const release = await holdWorkspaceWrites(page);
+  try {
+    for (let step = 0; step < 3; step++) await resize.press("ArrowRight");
+  } finally {
+    await release();
+  }
   await expect(resize).toHaveAttribute("aria-valuenow", "440");
   const reader = page.locator(".explorer-file-lines");
   await expect.poll(() => reader.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Globe, Maximize2, Minimize2, PanelRightClose } from "lucide-react";
 import { desktopSharedBrowserEnabled } from "../../lib/desktop-bridge";
 import { useLocale } from "../../lib/locale";
-import { clampWorkspaceWidth, collapseWorkspacePanel, defaultWorkspaceWidth, focusWorkspaceSingletonTab,
-  minWorkspaceWidth, setWorkspaceWidth, setWorkspaceFullView, toggleWorkspaceFullView, useThreadWorkspaceState } from "../workspace-tabs";
+import { clampWorkspaceWidth, collapseWorkspacePanel, focusWorkspaceSingletonTab, minWorkspaceWidth,
+  resizeWorkspaceByKey, setWorkspaceWidth, setWorkspaceFullView, toggleWorkspaceFullView, useThreadWorkspaceState } from "../workspace-tabs";
 import { V2SharedBrowser, type SharedBrowserTool } from "./shared-browser";
 import "./workspace-dock.css";
 
@@ -63,9 +63,7 @@ export function V2DraftBrowserWorkspace({ workspaceID, children, tools }: {
           }} onPointerCancel={() => { drag.current = null; setLiveWidth(null); }}
           onLostPointerCapture={() => { drag.current = null; setLiveWidth(null); }}
           onKeyDown={(event) => {
-            const next = event.key === "ArrowLeft" ? state.width + 16 : event.key === "ArrowRight" ? state.width - 16
-              : event.key === "Home" ? minWorkspaceWidth : event.key === "End" ? maximum() : event.key === "Enter" ? defaultWorkspaceWidth : undefined;
-            if (next !== undefined) { event.preventDefault(); setWorkspaceWidth(scope, clampWorkspaceWidth(next, maximum())); }
+            if (resizeWorkspaceByKey(scope, event.key, maximum())) event.preventDefault();
           }} />}
         <header className="v2-workspace-tabbar">
           <div className="v2-workspace-tabs-track"><div className="v2-workspace-tablist" role="tablist" aria-label={t("工作区标签", "Workspace tabs")} ref={setTabTarget} /></div>

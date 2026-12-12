@@ -780,9 +780,23 @@ export function setWorkspaceFullView(threadID: string, fullView: boolean) {
   writeThreadWorkspaceState(threadID, (state) => (state.fullView === fullView ? state : { ...state, fullView }));
 }
 
-export function setWorkspaceWidth(threadID: string, width: number) {
-  const clamped = clampWorkspaceWidth(width);
-  writeThreadWorkspaceState(threadID, (state) => (state.width === clamped ? state : { ...state, width: clamped }));
+export function setWorkspaceWidth(threadID: string, width: number | ((current: number) => number)) {
+  // Resolve relative changes inside the transaction. Several key presses can
+  // arrive before React sees the result of the first IndexedDB write.
+  writeThreadWorkspaceState(threadID, (state) => {
+    const next = clampWorkspaceWidth(typeof width === "function" ? width(state.width) : width);
+    return state.width === next ? state : { ...state, width: next };
+  });
+}
+
+export function resizeWorkspaceByKey(threadID: string, key: string, maximum: number): boolean {
+  // Moving the left edge to the left widens the right-hand pane.
+  const delta = key === "ArrowLeft" ? 16 : key === "ArrowRight" ? -16 : 0;
+  const target = key === "Home" ? minWorkspaceWidth : key === "End" ? maximum
+    : key === "Enter" ? defaultWorkspaceWidth : undefined;
+  if (!delta && target === undefined) return false;
+  setWorkspaceWidth(threadID, (width) => clampWorkspaceWidth(target ?? Math.min(width, maximum) + delta, maximum));
+  return true;
 }
 
 export function setWorkspaceTerminalSession(threadID: string, sessionID: string, expectedSessionID?: string, expectedScope?: string) {

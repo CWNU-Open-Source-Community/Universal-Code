@@ -49,7 +49,8 @@
 
 - 在 `web` 运行 `npm run build`，TypeScript 和生产打包通过。Vite 提示部分产物大于 500 kB。
 - 受影响的 25 个测试文件共 379 项 Vitest 测试通过。窄窗标题行最后调整后复跑其中 5 个文件，46 项通过。
-- [工作台浏览器测试](../web/e2e/workbench.spec.ts)覆盖进入任务、双窗口、提案差异、草稿恢复、记录返回和子任务审批。6 条流程和 4 项[分隔条布局测试](../web/scripts/workspace-resize-geometry.test.mjs)通过。
+- [首次 CI](https://github.com/CWNU-Open-Source-Community/Universal-Code/actions/runs/48905435669/job/150407180358) 暴露了执行信息定位失效和连续按键丢失的问题。在存储写入暂停时连按三次右方向键，修复前宽度从 488px 变为 472px。改为在写入事务内计算每一步后，最终宽度为 440px。交付文件从“执行信息”展开后仍须与交付回执的执行 ID 一致。
+- 修复后重新运行生产构建和 110 项相关 Vitest 测试，均通过。默认启用的 14 条[浏览器流程](../web/e2e)和 4 项[分隔条布局测试](../web/scripts/workspace-resize-geometry.test.mjs)通过。需额外启用的原生浏览器和 Office 流程跳过。
 
 在已安装依赖和 Chrome 的 Windows 环境中，从 `web` 目录复查上述浏览器流程。
 
@@ -58,5 +59,5 @@ npm run build
 $env:PLAYWRIGHT_CHROMIUM_EXECUTABLE = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 $env:WORKBENCH_JOURNEY_BROWSER_CHANNEL = 'chrome'
 $env:WORKBENCH_JOURNEY_SKIP_BUILD = '1'
-npm run test:journeys -- --grep 'normal entry|long file and proposal|manual file draft|thread records return|an approved child|two windows keep'
+npm run test:journeys
 ```

@@ -41,6 +41,7 @@ import {
   maxWorkspaceWidth,
   minWorkspaceWidth,
   promptLegacyWorkspaceTabs,
+  resizeWorkspaceByKey,
   resolveWorkspaceStorageConflict,
   restoreLegacyWorkspaceTabs,
   selectWorkspaceTab,
@@ -389,18 +390,7 @@ export function V2WorkspaceDock({
       return;
     }
     if (dragRef.current) return;
-    const maximum = computeMaxWidth(event.currentTarget);
-    // Dragging the left edge further left widens the right workspace pane.
-    const next = event.key === "ArrowLeft" ? state.width + 16
-      : event.key === "ArrowRight" ? state.width - 16
-        : event.key === "Home" ? minWorkspaceWidth
-          : event.key === "End" ? maximum
-            : event.key === "Enter" ? defaultWorkspaceWidth
-              : undefined;
-    if (next !== undefined) {
-      event.preventDefault();
-      setWorkspaceWidth(threadID, clampWorkspaceWidth(next, maximum));
-    }
+    if (resizeWorkspaceByKey(threadID, event.key, computeMaxWidth(event.currentTarget))) event.preventDefault();
   };
 
   const onResizePointerDown = (event: PointerEvent<HTMLDivElement>) => {
