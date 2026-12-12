@@ -58,6 +58,31 @@ export function terminalXtermTheme(theme: PrayuTheme): ITheme {
       brightWhite: "#111827",
     };
   }
+  if (theme === "sketchbook") {
+    return {
+      background: "#ffffff",
+      foreground: "#222222",
+      cursor: "#222222",
+      cursorAccent: "#ffffff",
+      selectionBackground: "#00000018",
+      black: "#222222",
+      red: "#a23d38",
+      green: "#326747",
+      yellow: "#855516",
+      blue: "#305b75",
+      magenta: "#72477c",
+      cyan: "#20676b",
+      white: "#555555",
+      brightBlack: "#606060",
+      brightRed: "#b63430",
+      brightGreen: "#2e7348",
+      brightYellow: "#925619",
+      brightBlue: "#205d94",
+      brightMagenta: "#873770",
+      brightCyan: "#0c686f",
+      brightWhite: "#111111",
+    };
+  }
   if (theme === "glass") {
     return {
       background: "#eff1f5",
@@ -139,6 +164,9 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
   const replayingRef = useRef(false);
   const writeQueueRef = useRef(Promise.resolve());
   const [session, setSession] = useState<DesktopTerminalSession | null>(null);
+  const [connection, setConnection] = useState<"active" | "interrupted" | "reconnecting">("active");
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const running = connection === "active" && session?.state === "running" && session.session_id === sessionID;
   const [agentBinding, setAgentBinding] =
     useState<DesktopDebugTerminalAgentInputBinding | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,31 +209,32 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     };
   }, []);
 
+  // Queued keystrokes and clipboard reads belong to the connection that accepted them.
+  const acceptsInput = useEffectEvent((sourceRun: string, sourceSession: string, attempt: number) =>
+    mountedRef.current && running && runID === sourceRun && sessionID === sourceSession && reconnectAttempt === attempt);
   const handleTerminalData = useEffectEvent((data: string) => {
-    if (session?.state !== "running" || session.session_id !== sessionID) return;
-    const current = sessionID;
-    writeQueueRef.current = writeQueueRef.current
-      .then(() => writeDesktopUserTerminal(current, data))
-      .then(() => undefined)
-      .catch((error) => setMessage(desktopErrorMessage(error)));
-  });
-
-  const pasteIntoSession = useEffectEvent((terminal: Terminal, sourceRunID: string, sourceSessionID: string, text: string) => {
-    if (!mountedRef.current || terminalRef.current !== terminal || runID !== sourceRunID ||
-        sessionID !== sourceSessionID || session?.state !== "running" || session.session_id !== sourceSessionID) return;
-    terminal.paste(text);
+    if (!running) return;
+    writeQueueRef.current = writeQueueRef.current.then(async () => {
+      if (acceptsInput(runID, sessionID, reconnectAttempt)) await writeDesktopUserTerminal(sessionID, data);
+    }).catch((error) => {
+      if (acceptsInput(runID, sessionID, reconnectAttempt)) setMessage(desktopErrorMessage(error));
+    });
   });
 
   const capturePaste = useEffectEvent(() => {
     const terminal = terminalRef.current;
-    if (!terminal || session?.state !== "running" || session.session_id !== sessionID) return null;
-    const sourceRunID = runID;
-    const sourceSessionID = sessionID;
-    return (text: string) => pasteIntoSession(terminal, sourceRunID, sourceSessionID, text);
+    if (!terminal || !running) return null;
+    return (text: string) => {
+      if (terminalRef.current === terminal && acceptsInput(runID, sessionID, reconnectAttempt)) terminal.paste(text);
+    };
   });
 
   const reportClipboardError = useEffectEvent((action: "copy" | "paste", error: unknown) => {
     if (!mountedRef.current) return;
+    if (action === "paste" && connection !== "active") {
+      setMessage(t("请在终端重新连接后粘贴。", "Paste after the terminal reconnects."));
+      return;
+    }
     setMessage(`${action === "copy" ? t("复制失败", "Copy failed") : t("粘贴失败", "Paste failed")}: ${desktopErrorMessage(error)}`);
   });
 
@@ -213,8 +242,7 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     if (!active || replayingRef.current) return;
     fitRef.current?.fit();
     const terminal = terminalRef.current;
-    if (terminal && session?.state === "running" && session.session_id === sessionID &&
-      terminal.cols >= 20 && terminal.rows >= 5) {
+    if (terminal && running && terminal.cols >= 20 && terminal.rows >= 5) {
       void resizeDesktopUserTerminal(sessionID, terminal.cols, terminal.rows)
         .catch((error) => setMessage(desktopErrorMessage(error)));
     }
@@ -307,8 +335,8 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
 
   useEffect(() => {
     // The first ResizeObserver callback may precede the session lookup on reopen.
-    if (session?.state === "running") resizeTerminal();
-  }, [session?.session_id, session?.state, sessionID]);
+    if (running) resizeTerminal();
+  }, [running]);
 
   const writePage = useCallback(async (encoded: string) => {
     const binary = window.atob(encoded);
@@ -316,6 +344,15 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     const terminal = terminalRef.current;
     if (terminal) await new Promise<void>((resolve) => terminal.write(bytes, resolve));
   }, []);
+
+  // A fresh workspace callback must not restart replay from the beginning of the buffer.
+  const clearUnavailableSession = useEffectEvent(() => onSession("", sessionID));
+
+  const reconnect = () => {
+    setMessage("");
+    setConnection("reconnecting");
+    setReconnectAttempt((attempt) => attempt + 1);
+  };
 
   useEffect(() => {
     if (!sessionID || !enabled) {
@@ -325,8 +362,10 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
       return;
     }
     let cancelled = false;
+    const stale = () => cancelled || !mountedRef.current || sessionRef.current !== sessionID;
     let timer = 0;
     let replayEndCursor = 0;
+    let resuming = reconnectAttempt > 0;
     replayingRef.current = true;
     const finishReplay = () => {
       if (!replayingRef.current) return;
@@ -334,45 +373,53 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
       resizeTerminal();
     };
     const poll = async () => {
+      if (stale()) return;
       try {
         const page = await readDesktopUserTerminal(sessionID, cursorRef.current);
-        if (cancelled) return;
+        if (stale()) return;
         if (page.dropped) {
           terminalRef.current?.clear();
         }
         if (page.data_bytes > 0) {
           await writePage(page.data_base64);
         }
-        if (cancelled) return;
+        if (stale()) return;
         cursorRef.current = page.next_cursor;
         if (cursorRef.current >= replayEndCursor) finishReplay();
         const current = await getDesktopUserTerminal(sessionID);
-        if (cancelled) return;
+        if (stale()) return;
         setSession(current);
+        if (resuming) {
+          resuming = false;
+          setConnection("active");
+        }
         // An exited session can still have unread pages in its retained output.
         if (current.state === "starting" || current.state === "running" || cursorRef.current < current.output_next_cursor) {
           timer = window.setTimeout(() => void poll(), terminalPollMilliseconds);
         }
       } catch (error) {
-        if (!cancelled) {
+        if (!stale()) {
           finishReplay();
+          setConnection("interrupted");
           setMessage(desktopErrorMessage(error));
         }
       }
     };
     void getDesktopUserTerminal(sessionID).then((current) => {
-      if (cancelled) return;
+      if (stale()) return;
       setSession(current);
-      cursorRef.current = current.output_base_cursor;
+      // A reconnect keeps the existing xterm buffer. Let the read report any dropped bytes.
+      if (!resuming) cursorRef.current = current.output_base_cursor;
       replayEndCursor = current.output_next_cursor;
       // Cursor-position escapes must replay at the backend's dimensions, even while the drawer animates.
       terminalRef.current?.resize(current.columns, current.rows);
       if (cursorRef.current >= replayEndCursor) finishReplay();
       void poll();
     }).catch((error) => {
-      if (!cancelled) {
+      if (!stale()) {
         finishReplay();
-        onSession("");
+        if (resuming) setConnection("interrupted");
+        clearUnavailableSession();
         setMessage(desktopErrorMessage(error));
       }
     });
@@ -381,7 +428,7 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
       replayingRef.current = false;
       window.clearTimeout(timer);
     };
-  }, [enabled, onSession, sessionID, writePage]);
+  }, [enabled, sessionID, writePage, reconnectAttempt]);
 
   useEffect(() => {
     if (!runID || !sessionID || !agentInputEnabled || !mode || mode === "disabled") {
@@ -527,7 +574,7 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
   };
 
   const sessionEnded = Boolean(session && (session.state === "exited" || session.state === "closed" || session.state === "failed"));
-  const showRestart = (!sessionID && recoverable) || (Boolean(sessionID) && sessionEnded);
+  const showRestart = (!sessionID && recoverable) || (Boolean(sessionID) && connection === "active" && sessionEnded);
 
   return <div className="user-terminal-panel">
     <div aria-label={t("用户终端控制", "User terminal controls")} className="user-terminal-controls" role="toolbar">
@@ -545,13 +592,17 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
           <RotateCcw aria-hidden="true" size={14} />}
         <span>{t("重新启动", "Restart")}</span>
       </button>}
+      {sessionID && connection === "interrupted" && <button disabled={!enabled || busy} onClick={reconnect} type="button">
+        <RotateCcw aria-hidden="true" size={14} />
+        <span>{t("重新连接", "Reconnect")}</span>
+      </button>}
       {sessionID && <button disabled={busy} onClick={() => void stop()}
         title={t("结束此终端及其后台进程", "End this terminal and its background processes")} type="button">
         {busy ? <LoaderCircle aria-hidden="true" className="spin" size={14} /> :
           <Square aria-hidden="true" size={13} />}
         <span>{t("结束终端", "End terminal")}</span>
       </button>}
-      {sessionID && session?.state === "running" && mode !== "disabled" && !agentBinding && <button
+      {sessionID && running && mode !== "disabled" && !agentBinding && <button
         disabled={busy || !agentInputEnabled || !mode} onClick={() => void grantAgentInput()}
         title={mode === "full" ? t("按终端设置恢复 Agent 控制；任务须具备完全访问权限", "Resume Agent control using terminal settings; the task must have Full access") : t("限时授权：本机文件、网络和后台进程；命令与脱敏结果保存到执行记录", "Temporary access: host files, network, and background processes; commands and redacted results are saved in execution records")}
         type="button">
@@ -571,8 +622,10 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
         <Quote aria-hidden="true" size={14} />
         <span>{t("引用选中日志", "Quote selection")}</span>
       </button>}
-      <span className={`user-terminal-state ${session?.state ?? "idle"}`}>
-        {!enabled ? t("桌面终端未启用", "Desktop terminal disabled") : !session
+      <span className={`user-terminal-state ${connection === "active" ? session?.state ?? "idle" : connection}`}>
+        {!enabled ? t("桌面终端未启用", "Desktop terminal disabled")
+          : connection === "interrupted" ? t("终端连接已中断", "Terminal disconnected")
+          : connection === "reconnecting" ? t("正在重新连接", "Reconnecting") : !session
           ? recoverable ? t("上次会话已结束 · 不自动重跑旧命令", "Previous session ended · commands are not rerun") : t("未启动", "Not started")
           : session.state === "running" ? t("终端已连接", "Terminal connected")
             : session.state === "starting" ? t("正在启动", "Starting")

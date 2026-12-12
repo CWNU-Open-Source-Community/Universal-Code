@@ -69,7 +69,7 @@ describe("Prayu appearance", () => {
       expect(document.documentElement.dataset.prayuTheme).toBe("light");
       expect(light).toHaveBeenCalledOnce();
 
-      for (const theme of ["glass", "dark", "light"] as const) {
+      for (const theme of ["sketchbook", "glass", "dark", "light"] as const) {
         applyPrayuTheme(theme);
         media.matches = !media.matches;
         media.dispatchEvent(new Event("change"));
@@ -79,6 +79,24 @@ describe("Prayu appearance", () => {
     } finally {
       window.runtime = previousRuntime;
     }
+  });
+
+  it("restores Sketchbook with light controls and a light desktop window even on a dark system", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
+    const runtime = { WindowSetLightTheme: vi.fn(), WindowSetDarkTheme: vi.fn() };
+    vi.stubGlobal("runtime", runtime);
+    applyPrayuTheme("sketchbook");
+    expect(window.localStorage.getItem("prayu.theme")).toBe("sketchbook");
+    expect(readPrayuTheme()).toBe("sketchbook");
+    expect(runtime.WindowSetLightTheme).toHaveBeenCalledOnce();
+
+    applyPrayuTheme("system", false);
+    expect(document.documentElement.dataset.prayuTheme).toBe("dark");
+    expect(runtime.WindowSetDarkTheme).toHaveBeenCalledOnce();
+    initializePrayuAppearance();
+    expect(document.documentElement.dataset.prayuTheme).toBe("sketchbook");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(runtime.WindowSetLightTheme).toHaveBeenCalledTimes(2);
   });
 
   it("persists and restores mist with default Mica parameters", () => {
@@ -181,6 +199,30 @@ describe("Prayu appearance", () => {
 
     window.localStorage.setItem("prayu.reviewColors", "{");
     expect(readPrayuReviewColors()).toEqual(defaultPrayuReviewColors);
+  });
+
+  it("saves and resets Sketchbook colors without changing existing theme overrides", () => {
+    const previous = {
+      light: { add: "#225533", remove: "#991100" },
+      dark: { add: "#aaffaa" },
+      glass: { remove: "#993311" },
+    };
+    window.localStorage.setItem("prayu.reviewColors", JSON.stringify(previous));
+    applyPrayuTheme("light");
+    applyPrayuTheme("sketchbook", false);
+    const style = document.documentElement.style;
+    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#326747");
+    expect(style.getPropertyValue("--prayu-diff-delete")).toBe("#a23d38");
+    savePrayuReviewColors("sketchbook", { add: "#123456" });
+    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#123456");
+
+    applyPrayuTheme("light");
+    expect(style.getPropertyValue("--prayu-diff-add")).toBe(previous.light.add);
+    applyPrayuTheme("sketchbook");
+    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#123456");
+    resetPrayuReviewColors("sketchbook");
+    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#326747");
+    expect(JSON.parse(window.localStorage.getItem("prayu.reviewColors") ?? "{}")).toEqual(previous);
   });
 
   it("switches review colors when the system theme changes", async () => {

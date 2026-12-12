@@ -1753,7 +1753,7 @@
   position: relative;
   width: 100%;
 }
-:where([data-prayu-theme="light"], [data-prayu-theme="glass"]) .v2-approval-card { color-scheme: light; }
+:where([data-prayu-theme="light"], [data-prayu-theme="glass"], [data-prayu-theme="sketchbook"]) .v2-approval-card { color-scheme: light; }
 article.v2-approval-card:focus-visible { outline: 2px solid var(--prayu-focus); outline-offset: -3px; }
 .v2-approval-source { align-items: center; color: color-mix(in srgb, var(--approval-ink) 65%, var(--approval-surface)); display: flex; gap: 8px; line-height: 20px; padding-inline-end: 24px; }
 .v2-approval-source svg { flex: none; color: var(--prayu-task-attention); }

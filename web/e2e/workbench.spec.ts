@@ -304,6 +304,68 @@ async function narrowConversation(page: Page) {
   await expect(page.getByRole("navigation", { name: "对话导航", exact: true })).toBeHidden();
 }
 
+async function expectWelcomeSpacing(page: Page) {
+  const welcome = (await page.getByRole("heading", { name: "接下来要做什么？" }).boundingBox())!;
+  const composer = (await page.getByRole("form", { name: "消息编辑器" }).boundingBox())!;
+  expect(composer.y).toBeGreaterThan(welcome.y + welcome.height);
+  expect(composer.y - welcome.y - welcome.height).toBeLessThan(48);
+}
+
+test("Sketchbook is opt-in, persists and keeps project import usable on a narrow canvas", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const art = new Set<string>();
+  page.on("request", (request) => {
+    const asset = /\/sketchbook-([a-z]+)[^/]*\.(?:webp|svg)$/u.exec(request.url());
+    if (asset?.[1]) art.add(asset[1]);
+  });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await connect(page);
+  await button("设置").click();
+  await button("外观").click();
+  await expect(button("速写本")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "dark");
+  expect(art.size).toBe(0);
+  await button("速写本").click();
+  await expect(button("速写本")).toHaveAttribute("aria-pressed", "true");
+  await button("返回应用").click();
+  await expect.poll(() => [...art].sort()).toEqual(["frame", "loupe"]);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "sketchbook");
+  await reconnect(page);
+  await button("新对话").click();
+  await page.mouse.move(0, 0);
+  await expect(button("新对话")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(button("新对话")).toHaveCSS("background-color", "rgb(35, 35, 35)");
+  await expect(page.locator(".v2-composer-surface")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const draft = page.getByRole("textbox", { name: "开始新对话" });
+  await draft.fill("保留这段草稿");
+  const project = button("接入项目");
+  for (const [width, height] of [[1280, 720], [840, 320], [390, 684], [320, 400]]) {
+    await page.setViewportSize({ width, height });
+    if (width >= 840) {
+      await expect(page.locator(".v2-project-section-heading")).toBeInViewport({ ratio: 1 });
+      await expect(button("设置")).toBeInViewport({ ratio: 1 });
+    }
+    await expect(project).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.locator(".v2-new-conversation").evaluate((el) =>
+      el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expectWelcomeSpacing(page);
+  }
+  await project.press("Enter");
+  await expect(page.getByRole("textbox", { name: "项目名称" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(project).toBeFocused();
+  await expect(draft).toHaveValue("保留这段草稿");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await button("设置").click();
+  await button("外观").click();
+  await button("系统").click();
+  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "dark");
+  await button("返回应用").click();
+  await expect(page.locator(".v2-new-conversation-body .v2-new-tools")).toBeVisible();
+  await expect(draft).toHaveValue("保留这段草稿");
+});
+
 test("a new chat keeps both model menu levels clear of the title bar as the window shrinks", async ({ page }) => {
   await connect(page);
   const trigger = page.getByRole("button", { name: /^模型路由/ });
@@ -372,10 +434,7 @@ test("normal entry reads a real project file and retains the task after reload",
   const timings: Timing[] = [];
   try {
     await measure(timings, "connect-to-workbench", () => connect(page));
-    const welcome = (await page.getByRole("heading", { name: "接下来要做什么？" }).boundingBox())!;
-    const composer = (await page.getByRole("form", { name: "消息编辑器" }).boundingBox())!;
-    expect(composer.y).toBeGreaterThan(welcome.y + welcome.height);
-    expect(composer.y - welcome.y - welcome.height).toBeLessThan(48);
+    await expectWelcomeSpacing(page);
     await measure(timings, "keyboard-import-project", () => importProject(page));
     await measure(timings, "send-task-to-visible-file-result", () => submitRead(page));
     const taskURL = page.url();
@@ -743,6 +802,8 @@ test("source lines and workspace controls stay aligned when the sidebar takes mo
 });
 
 test("long file and proposal diff keep actions visible in a laptop window", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
   const original = "# Setup\n\nnpm ci\n" + "Example line\n".repeat(80);
   await writeFile(join(metadata().workspace, "review-layout.md"), original);
@@ -820,6 +881,8 @@ test("long file and proposal diff keep actions visible in a laptop window", asyn
   expect(closeBox.y + closeBox.height / 2).toBeCloseTo(modes.y + modes.height / 2, 0);
   expect(closeBox.x).toBeGreaterThan(modes.x + modes.width);
   await expect.poll(() => receivesClick(close)).toBe(true);
+  // Narrowing and then reopening the drawer unmounts the previous diff editor.
+  expect(errors).toEqual([]);
 });
 
 async function keepDraft(page: Page) {

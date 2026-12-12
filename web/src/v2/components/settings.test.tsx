@@ -448,6 +448,8 @@ describe("V2 appearance and mist glass controls", () => {
     window.localStorage.removeItem("prayu.theme");
     window.localStorage.removeItem("prayu.glass");
     window.localStorage.removeItem("prayu.reviewColors");
+    delete document.documentElement.dataset.prayuTheme;
+    document.documentElement.style.colorScheme = "";
     document.documentElement.style.removeProperty("--prayu-diff-add");
     document.documentElement.style.removeProperty("--prayu-diff-delete");
   });
@@ -464,7 +466,7 @@ describe("V2 appearance and mist glass controls", () => {
 
     const themeGroup = screen.getByRole("group", { name: "应用主题" });
     expect(within(themeGroup).getAllByRole("button").map((button) => button.textContent))
-      .toEqual(["系统", "浅色", "深色", "雾透"]);
+      .toEqual(["系统", "浅色", "深色", "雾透", "速写本"]);
     await user.click(within(themeGroup).getByRole("button", { name: "系统" }));
     expect(within(themeGroup).getByRole("button", { name: "系统" })).toHaveAttribute("aria-pressed", "true");
     expect(window.localStorage.getItem("prayu.theme")).toBe("system");
@@ -503,6 +505,32 @@ describe("V2 appearance and mist glass controls", () => {
     expect(document.documentElement.style.getPropertyValue("--prayu-glass-brightness-white")).toBe("0");
     expect(document.documentElement.style.getPropertyValue("--prayu-glass-glow")).toBe("0");
     expect(resetButton).toBeDisabled();
+  });
+
+  it("selects Sketchbook by keyboard, hides Mist tuning and restores the saved selection", async () => {
+    window.localStorage.setItem("prayu.locale.v1", "en-US");
+    const user = userEvent.setup();
+    const appearance = <QueryClientProvider client={new QueryClient()}>
+      <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
+        section="appearance" threadID="" workspaces={[]} />
+    </QueryClientProvider>;
+    const view = render(appearance);
+    const themes = within(screen.getByRole("group", { name: "App theme" }));
+    expect(themes.getByRole("button", { pressed: true })).toHaveAccessibleName("System");
+    await user.click(themes.getByRole("button", { name: "Mist" }));
+    expect(screen.getByRole("region", { name: "Mist glass tuning" })).toBeVisible();
+    await user.tab();
+    const sketchbook = themes.getByRole("button", { name: "Sketchbook" });
+    expect(sketchbook).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(sketchbook).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement.dataset.prayuTheme).toBe("sketchbook");
+    expect(screen.queryByRole("region", { name: "Mist glass tuning" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Added color")).toHaveValue("#326747"));
+
+    view.unmount();
+    render(appearance);
+    expect(screen.getByRole("button", { name: "Sketchbook", pressed: true })).toBeVisible();
   });
 
   it("edits review colors per theme and restores the theme default", async () => {

@@ -1,0 +1,202 @@
+:root[data-prayu-theme="sketchbook"] {
+  /* Allow a long query hint and the shortcut recorder to share a row only when they fit. */
+  .v2-shortcut-search { flex-wrap: wrap; }
+  .v2-shortcut-search input { flex-basis: 13rem; }
+  .v2-shortcut-search button { margin-inline-start: auto; }
+
+  /* On short windows the new-chat tools open above the centered input. */
+  @media (max-height: 620px) {
+    .v2-new-conversation :is(.v2-permission-popover, .v2-composer-add-menu) {
+      max-height: calc(50dvh - var(--v2-titlebar-height));
+      @media (max-height: 360px) { max-height: 34dvh; }
+    }
+  }
+
+  @media (max-height: 400px) {
+    .v2-conversation .v2-permission-popover { max-height: 55dvh; }
+  }
+
+  /* History's input toolbar shares its narrow space with a model picker and usage meter. */
+  .v2-resource-body .session-composer {
+    .composer-popover {
+      max-height: min(430px, 65dvh, calc(100dvh - var(--v2-titlebar-height) - var(--v2-toolbar-height) - 68px));
+    }
+    .context-meter:focus-visible { outline: 2px solid var(--prayu-focus); border-radius: 6px; }
+    @container workbench-center (max-width: 700px) {
+      .agent-composer-controls { position: relative; }
+      :is(.composer-popover-root, .context-meter) { position: static; }
+      :is(.composer-popover, .context-meter-popover) { min-width: 0; max-width: 100%; }
+      .context-meter-popover { inset-inline: 0; margin-inline: auto; }
+    }
+  }
+
+  .v2-thread-project-dialog {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+  .v2-thread-project-dialog-body label { min-width: 0; }
+  :is(.v2-resource-menu button, .v2-permission-popover):focus-visible {
+    outline: 2px solid var(--prayu-focus);
+    outline-offset: -2px;
+  }
+
+  @media (forced-colors: none) {
+    /* A tapered pencil line with a lighter return stroke below the last line of the heading. */
+    :is(.connection-heading, .v2-page-column) h1 {
+      font-weight: 700;
+      isolation: isolate;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      position: relative;
+      width: fit-content;
+    }
+    :is(.connection-heading, .v2-page-column) h1:lang(zh):not(.about-prayu > h1) {
+      font-family: var(--prayu-sketch-hand);
+      font-size: 27px;
+      -webkit-text-stroke: .4px;
+    }
+    :is(.connection-heading, .v2-page-column) h1::after {
+      background: linear-gradient(var(--prayu-sketch-line) 40%, var(--prayu-sketch-pencil) 74%);
+      bottom: -3px;
+      clip-path: polygon(0 36%, 36% 15%, 100% 0, 96% 24%, 49% 39%, 5% 61%, 78% 48%, 95% 63%, 50% 75%, 2% 100%, 5% 61%, 0 64%);
+      content: "";
+      height: .26em;
+      inset-inline-start: 0;
+      pointer-events: none;
+      position: absolute;
+      width: min(7em, 100%);
+      z-index: -1;
+    }
+    .about-prayu > h1 { margin-inline: auto; margin-bottom: 18px; }
+    .about-prayu > h1::after { inset-inline: 0; margin-inline: auto; }
+    :is(.connection-heading, .about-mark) .prayu-brand-icon { filter: grayscale(1); }
+
+    /* Frame whole groups. Keep the rows, field labels and data tables unadorned. */
+    :is(
+      .v2-settings-card, .v2-connection-task, .v2-archive-list, .v2-provider-list,
+      .v2-history-collections, .v2-record-list:not(:empty), .v2-automations-page .automation-mode-picker
+    ) {
+      background-color: var(--prayu-surface-solid);
+      border: 1px solid var(--prayu-sketch-line);
+      border-image: var(--prayu-sketch-frame);
+      border-radius: 8px;
+      box-shadow: 2px 2px var(--prayu-sketch-shadow);
+    }
+    /* Keep provider logos as ink on paper, even when the primary button is dark. */
+    .v2-model-card-icon { background: var(--prayu-sidebar); color: var(--prayu-sketch-ink); }
+    .v2-provider-list > .v2-provider-empty { background: transparent; border: 0; box-shadow: none; }
+    .v2-history-collections button + button {
+      border-top: 1px solid var(--v2-border);
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+    .v2-history-collections button > svg:first-child { color: var(--prayu-sketch-link); }
+    :is(
+      .v2-settings-search, .v2-record-search, .v2-archive-search, .v2-shortcut-search input,
+      .v2-page-segments, .v2-setting-segmented, .v2-resource-page > header, .v2-prompt-command-menu,
+      .v2-automations-page :is(input, textarea, select)
+    ) {
+      border-color: var(--prayu-border-strong);
+    }
+
+    .v2-settings-sidebar button[aria-current="page"],
+    :is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) > button[aria-pressed="true"],
+    .v2-automations-page .scheduled-task-list button[aria-pressed="true"],
+    .v2-resource-body .workspace-tabs button[aria-selected="true"],
+    .command-palette-results > button.selected {
+      background: var(--prayu-selected);
+      color: var(--prayu-selected-ink);
+      border-color: transparent;
+      border-radius: 7px 5px 8px 5px;
+      box-shadow: inset 0 0 0 1px var(--prayu-sketch-line);
+    }
+    .v2-settings-sidebar button[aria-current="page"] {
+      border: 1px solid var(--prayu-sketch-line);
+      border-image: var(--prayu-sketch-frame);
+      box-shadow: 1px 2px var(--prayu-sketch-shadow);
+      font-weight: 650;
+      padding: 5px 9px;
+    }
+    .v2-settings-sidebar button[aria-current="page"] svg { stroke-width: 2; }
+
+    :is(.extension-scope-picker, .v2-thread-project-dialog) select,
+    .v2-chat-rename-field input {
+      background: var(--v2-control);
+      border: 1px solid var(--v2-border-strong);
+      border-radius: var(--prayu-radius-control);
+      color: var(--v2-ink);
+      min-height: 36px;
+      min-width: 0;
+      padding-inline: 10px;
+    }
+    .v2-dialog footer button.primary:disabled {
+      background: var(--prayu-sidebar);
+      border-color: var(--v2-border);
+      box-shadow: none;
+      color: var(--v2-muted);
+      opacity: 1;
+    }
+    :is(.v2-model-route-settings, .v2-model-route-scroll, .v2-usage-controls, .v2-shortcut-row) button:disabled,
+    .v2-permission-options > button:disabled:not([aria-pressed="true"]) { opacity: .9; }
+    /* The current policy also has disabled=true because it cannot be selected twice. */
+    .v2-permission-options > button:disabled:is([aria-checked="true"], [aria-pressed="true"]),
+    .v2-file-path-suggestions [role="option"][aria-selected="true"],
+    .composer-popover > button[aria-checked="true"],
+    .v2-model-route-scroll section > button[aria-checked="true"] {
+      background: var(--prayu-selected);
+      box-shadow: inset 3px 0 var(--prayu-sketch-line);
+      opacity: 1;
+    }
+    .v2-high-risk-scope, .v2-high-risk-actions button.danger { border-color: var(--v2-danger); }
+    .v2-high-risk-heading > svg, .v2-permission-options > .is-risk > svg:first-child { stroke-width: 2; }
+    .composer-popover > button:hover:not(:disabled, [aria-checked="true"]) { background: var(--prayu-control-hover); }
+    .v2-model-route-list > footer { background: transparent; }
+    .v2-usage { --usage-chart: var(--prayu-sketch-link); }
+    .v2-usage .v2-usage-heatmap button[data-active="true"] {
+      outline-color: var(--prayu-focus);
+      outline-offset: 0;
+      box-shadow: inset 0 0 0 1px var(--prayu-surface-solid);
+    }
+    .v2-shell .v2-narrative a.v2-resource-link { color: var(--prayu-sketch-link); }
+
+    /* Portals also mount outside the shell. Keep their scrim independent of button colors. */
+    :is(
+      .v2-overlay, .v2-detail-backdrop, .v2-drawer-backdrop, .v2-change-overlay, .v2-queue-details-overlay,
+      .v2-context-overlay, .v2-plan-overlay, .v2-preview-overlay, .desktop-dialog-backdrop, .command-palette-backdrop
+    ) {
+      background: color-mix(in srgb, var(--prayu-sketch-ink) 30%, transparent);
+      backdrop-filter: none;
+    }
+    :is(.v2-image-overlay, .v2-high-risk-overlay) {
+      background: color-mix(in srgb, var(--prayu-sketch-ink) 48%, transparent);
+      backdrop-filter: none;
+    }
+    :is(
+      .connection-panel, .desktop-dialog, .command-palette, .v2-dialog, .v2-high-risk-dialog,
+      .v2-image-dialog, .v2-queue-details-dialog, .v2-change-dialog, .v2-thread-plan,
+      .v2-project-card, .v2-resource-menu, .v2-link-preview, .v2-queue-menu, .v2-approval-menu,
+      .v2-composer-add-menu, .v2-file-path-suggestions, .composer-popover, .context-meter-popover,
+      .v2-thread-menu, .v2-workspace-add-menu, .v2-pinned-projects-menu, .v2-sidebar-customize-popover,
+      .v2-navigator-popover, .v2-model-route-popover, .v2-permission-popover, .v2-network-popover, .v2-run-network-popover
+    ) {
+      background: var(--prayu-surface-solid);
+      backdrop-filter: none;
+      border: 1px solid var(--prayu-sketch-line);
+      border-image: var(--prayu-sketch-frame);
+      border-radius: 8px;
+      box-shadow: 2px 3px var(--prayu-sketch-shadow), 0 5px 14px var(--prayu-shadow);
+    }
+    :is(.v2-detail-backdrop > .v2-detail-drawer:not(.is-docked), .v2-thread-context, .v2-preview-overlay > .v2-app-preview) {
+      background: var(--prayu-surface-solid);
+      border-left: 2px solid var(--prayu-sketch-line);
+      box-shadow: -2px 0 var(--prayu-sketch-shadow), -5px 0 14px var(--prayu-shadow);
+    }
+    :is(.v2-usage-tooltip, .v2-resource-file-tip) {
+      background: var(--prayu-sketch-ink);
+      border-color: transparent;
+      color: var(--prayu-surface-solid);
+      box-shadow: 0 4px 12px var(--prayu-shadow);
+    }
+    .v2-usage-tooltip strong { color: inherit; }
+  }
+}

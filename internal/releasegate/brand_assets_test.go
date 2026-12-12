@@ -16,11 +16,15 @@ import (
 	"testing"
 )
 
-const approvedBrandMasterSHA256 = "a97e71e5f373d5d48ce24e39360cd390be2beabfe731037ac114ec38f12407d6"
+const (
+	approvedBrandMasterWidth  = 427
+	approvedBrandMasterHeight = 420
+	approvedBrandMasterSHA256 = "1dcbf5eb1f6037a53d6997e6c0a3dad80eb2ff47ad399d9b31e02d25f46cb1e8"
+)
 
-// Generated from the approved globe-and-terminal master, including both COFF
+// Generated from the full magnifying-glass illustration, including both COFF
 // resources with the shared PerMonitorV2/asInvoker manifest.
-const approvedBrandDerivativeSetSHA256 = "4db9b74f26d493f64af2b6e21b39db10cdbe08fa935122eebba489f23106206f"
+const approvedBrandDerivativeSetSHA256 = "5eede9b49ad57040fcc237cf8bee8ec3745ddffbf6287c8a7bde97e4f6b9f55f"
 
 func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 	t.Parallel()
@@ -31,7 +35,7 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != approvedBrandMasterSHA256 {
 		t.Fatalf("brand master SHA-256 = %s, want %s", got, approvedBrandMasterSHA256)
 	}
-	assertPNGDimensions(t, masterPath, master, 1254, false)
+	assertBrandPNG(t, masterPath, master, image.Pt(approvedBrandMasterWidth, approvedBrandMasterHeight))
 
 	for _, asset := range []struct {
 		path string
@@ -47,7 +51,7 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 	} {
 		path := filepath.Join(root, asset.path)
 		content := readTestFile(t, path)
-		assertPNGDimensions(t, path, content, asset.size, true)
+		assertBrandPNG(t, path, content, image.Pt(asset.size, asset.size))
 		if strings.Contains(filepath.ToSlash(asset.path), "packaging/windows/") && len(content) >= 204800 {
 			t.Fatalf("Windows package/listing image %s is %d bytes; WACK limit is below 204800", asset.path, len(content))
 		}
@@ -160,7 +164,7 @@ func TestWindowsIconContainerAndExecutableResourcesStaySynchronized(t *testing.T
 			t.Fatalf("ICO entry %d points outside the file", index)
 		}
 		pngBytes := ico[dataOffset : dataOffset+length]
-		assertPNGDimensions(t, "TraverseBoard.ico", pngBytes, wantSize, true)
+		assertBrandPNG(t, "TraverseBoard.ico", pngBytes, image.Pt(wantSize, wantSize))
 		for _, current := range resources {
 			if !bytes.Contains(current.data, pngBytes) {
 				t.Fatalf("%s does not embed ICO entry %d (%dpx)", current.path, index, wantSize)
@@ -183,23 +187,16 @@ func TestSmallPlatformIconsKeepReadableArtwork(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// The approved artwork has a navy ring. Its visible bounds measure
-			// legibility independently of the white tile and transparent corners.
-			var artwork image.Rectangle
-			for y := bitmap.Bounds().Min.Y; y < bitmap.Bounds().Max.Y; y++ {
-				for x := bitmap.Bounds().Min.X; x < bitmap.Bounds().Max.X; x++ {
-					pixel := color.NRGBAModel.Convert(bitmap.At(x, y)).(color.NRGBA)
-					if pixel.A >= 240 && pixel.R < 96 && pixel.G < 112 && pixel.B < 144 {
-						artwork = artwork.Union(image.Rect(x, y, x+1, y+1))
-					}
-				}
-			}
+			// Sample the same landmarks on a 16px grid. Both dark features
+			// must remain distinct from the paper and face after downscaling.
 			size := bitmap.Bounds().Dx()
-			// Round to whole pixels: 70% of a 16px icon is 11.2px.
-			minimum, maximum := size*70/100, (size*85+99)/100
-			if artwork.Dx() < minimum || artwork.Dy() < minimum ||
-				artwork.Dx() > maximum || artwork.Dy() > maximum {
-				t.Fatalf("visible artwork is %dx%d inside %dpx icon; want 70–85%% occupancy", artwork.Dx(), artwork.Dy(), size)
+			gray := func(x, y int) int {
+				return int(color.GrayModel.Convert(bitmap.At(x*size/16, y*size/16)).(color.Gray).Y)
+			}
+			paper, face := gray(2, 2), gray(9, 10)
+			lensRim, laptop := gray(3, 9), gray(6, 14)
+			if min(paper, face)-max(lensRim, laptop) < 50 {
+				t.Fatalf("low contrast at %dpx: paper=%d face=%d lens rim=%d laptop=%d", size, paper, face, lensRim, laptop)
 			}
 		})
 	}
@@ -245,7 +242,7 @@ func TestMacOSIconContainsCompleteRetinaSlotSet(t *testing.T) {
 		if typeCode != expected.typeCode || length <= 8 || offset+length > len(icns) {
 			t.Fatalf("ICNS entry %d = %q/%d, want %q", index, typeCode, length, expected.typeCode)
 		}
-		assertPNGDimensions(t, "TraverseBoard.icns "+typeCode, icns[offset+8:offset+length], expected.size, true)
+		assertBrandPNG(t, "TraverseBoard.icns "+typeCode, icns[offset+8:offset+length], image.Pt(expected.size, expected.size))
 		offset += length
 	}
 	if offset != len(icns) {
@@ -253,29 +250,33 @@ func TestMacOSIconContainsCompleteRetinaSlotSet(t *testing.T) {
 	}
 }
 
-func assertPNGDimensions(t *testing.T, name string, content []byte, size int, roundedAlpha bool) {
+func assertBrandPNG(t *testing.T, name string, content []byte, size image.Point) {
 	t.Helper()
 	config, err := png.DecodeConfig(bytes.NewReader(content))
 	if err != nil {
 		t.Fatalf("decode %s: %v", name, err)
 	}
-	if config.Width != size || config.Height != size {
-		t.Fatalf("%s dimensions = %dx%d, want %dx%d", name, config.Width, config.Height, size, size)
+	if config.Width != size.X || config.Height != size.Y {
+		t.Fatalf("%s dimensions = %dx%d, want %dx%d", name, config.Width, config.Height, size.X, size.Y)
 	}
-	image, err := png.Decode(bytes.NewReader(content))
+	bitmap, err := png.Decode(bytes.NewReader(content))
 	if err != nil {
 		t.Fatalf("decode pixels for %s: %v", name, err)
 	}
-	corner := color.NRGBAModel.Convert(image.At(0, 0)).(color.NRGBA)
-	center := color.NRGBAModel.Convert(image.At(size/2, size/2)).(color.NRGBA)
-	if roundedAlpha {
-		if corner.A > 32 || center.A != 255 {
-			t.Fatalf("%s rounded alpha = corner %d, center %d; want <=32/255", name, corner.A, center.A)
+	// Preserve all four corners of the illustration. Only the rows outside
+	// the centered, aspect-fitted frame may be transparent.
+	height := (size.X*approvedBrandMasterHeight + approvedBrandMasterWidth/2) / approvedBrandMasterWidth
+	top := (size.Y - height) / 2
+	for y := range size.Y {
+		var wantAlpha uint32
+		if y >= top && y < top+height {
+			wantAlpha = 0xffff
 		}
-		return
-	}
-	if corner.A != 255 || center.A != 255 {
-		t.Fatalf("%s approved master must stay opaque", name)
+		for x := range size.X {
+			if _, _, _, alpha := bitmap.At(x, y).RGBA(); alpha != wantAlpha {
+				t.Fatalf("%s alpha at (%d,%d) = %d, want %d", name, x, y, alpha, wantAlpha)
+			}
+		}
 	}
 }
 
