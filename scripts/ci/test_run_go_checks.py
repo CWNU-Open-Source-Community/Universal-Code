@@ -58,7 +58,8 @@ class GoSelectionTests(unittest.TestCase):
         self.assertIn(name("internal/packagede2e"), plan["test"])
         self.assertEqual(plan["integrations"], [
             {"package": name("internal/application"),
-             "run": "^(TestOpenAICompatibleProviderAgentRunnerToolRoundTrip)$"},
+             "run": "^(TestOpenAICompatibleProviderAgentRunnerToolRoundTrip|"
+                    + runner.STORE_CAPABILITY_CONFORMANCE + ")$"},
             {"package": name("internal/httpapi"),
              "run": "^(TestOpenAPIGoldenDocumentMatchesGoDTOs)$"},
         ])
@@ -68,6 +69,18 @@ class GoSelectionTests(unittest.TestCase):
         self.assertIn(name("internal/application"), plan["test"])
         self.assertNotIn(name("internal/application"), plan["compile"])
         self.assertNotIn(name("internal/application"), [x["package"] for x in plan["integrations"]])
+
+    def test_indirect_application_always_checks_probed_store_capabilities(self):
+        self.packages[3]["TestImports"] = [name("internal/store")]
+        plan = self.plan(["internal/store/sqlite.go"])
+        self.assertIn(name("internal/application"), plan["compile"])
+        self.assertNotIn(name("internal/application"), plan["test"])
+        self.assertEqual([(entry["package"], test) for entry in plan["integrations"]
+                          for test in runner._integration_names(entry["run"])],
+                         [(name("internal/application"), runner.STORE_CAPABILITY_CONFORMANCE)])
+        for path in ("internal/store/sqlite_test.go", "internal/unrelated/tool.go"):
+            with self.subTest(path=path):
+                self.assertNotIn(name("internal/application"), self.plan([path])["affected"])
 
     def test_indirect_httpapi_dto_change_keeps_the_openapi_golden(self):
         plan = self.plan(["internal/application/github_review_service.go"])
@@ -120,7 +133,8 @@ class GoSelectionTests(unittest.TestCase):
                                  ("internal/agentpackages", "internal/plugins", "internal/application", extra)})
                 self.assertEqual(set(plan["test"]), {name("internal/agentpackages"), name("internal/plugins")})
                 self.assertEqual(plan["store_affected"], extra == "internal/store")
-                expected = targeted + [("internal/application", "TestPortableSkillUpstreamImportReadResourceAndRestart")]
+                expected = targeted + [("internal/application", "TestPortableSkillUpstreamImportReadResourceAndRestart"),
+                                      ("internal/application", runner.STORE_CAPABILITY_CONFORMANCE)]
                 self.assertEqual({(entry["package"], test) for entry in plan["integrations"]
                                   for test in runner._integration_names(entry["run"])},
                                  {(name(p), test) for p, test in expected})
@@ -217,8 +231,9 @@ class GoSelectionTests(unittest.TestCase):
         plan = self.plan(["internal/llm/openai.go", "internal/toolgateway/gateway.go", "internal/mcp/tools.go"])
         selected = {(entry["package"], test) for entry in plan["integrations"]
                     for test in runner._integration_names(entry["run"])}
-        self.assertEqual(len(selected), 5)
+        self.assertEqual(len(selected), 6)
         self.assertIn((name("internal/httpapi"), "TestOpenAPIGoldenDocumentMatchesGoDTOs"), selected)
+        self.assertIn((name("internal/application"), runner.STORE_CAPABILITY_CONFORMANCE), selected)
         direct = self.plan(["internal/llm/openai.go", "internal/application/thread_turn.go"])
         self.assertNotIn(name("internal/application"), [x["package"] for x in direct["integrations"]])
 
@@ -278,9 +293,13 @@ class GoSelectionTests(unittest.TestCase):
                                   ["internal/llm/openai.go"])
         selected = plan["integrations"][0]
         test_name = "TestOpenAICompatibleProviderAgentRunnerToolRoundTrip"
-        for events, succeeds in (([], False),
-                                 ([{"Action": "pass", "Package": name("internal/unrelated"), "Test": test_name}], False),
-                                 ([{"Action": "pass", "Package": selected["package"], "Test": test_name}], True)):
+
+        def passed(package: str, test: str) -> dict:
+            return {"Action": "pass", "Package": package, "Test": test}
+
+        every = [passed(selected["package"], test) for test in runner._integration_names(selected["run"])]
+        for events, succeeds in (([], False), ([passed(name("internal/unrelated"), test_name)], False),
+                                 ([passed(selected["package"], test_name)], False), (every, True)):
             with self.subTest(events=events):
                 process = MagicMock()
                 process.__enter__.return_value = process

@@ -148,6 +148,6 @@ sensitive data. If you are unsure, use the private security route.
 文档已明确说明尚未实现或默认关闭的能力，通常属于普通 Bug。完成彻底脱敏后，可通过
 [GitHub Issues][issues] 公开报告。如果无法判断，请使用私密安全渠道。
 
-[security-page]: https://github.com/Qiyuanqiii/Traverse-Board/security
+[security-page]: https://github.com/CWNU-Open-Source-Community/Universal-Code/security
 [security-email]: mailto:qiiiqiyuan@gmail.com
-[issues]: https://github.com/Qiyuanqiii/Traverse-Board/issues
+[issues]: https://github.com/CWNU-Open-Source-Community/Universal-Code/issues

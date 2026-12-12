@@ -16,6 +16,9 @@ from typing import Sequence
 VERSION = "go_checks_plan.v1"
 HEAVY_INDIRECT = {"internal/application", "internal/app", "internal/httpapi", "internal/desktop"}
 OPENAPI_GOLDEN = "TestOpenAPIGoldenDocumentMatchesGoDTOs"
+# Application discovers store capabilities by type assertion and loses them
+# without an error. Any change that reaches the package must prove they remain.
+STORE_CAPABILITY_CONFORMANCE = "TestSQLiteStoreSatisfiesEveryProbedCapability"
 # The desktop build tag hides this command from the Linux package graph.
 # The releasegate tests read both generated resource objects directly.
 WINDOWS_DESKTOP_RESOURCES = (
@@ -207,6 +210,9 @@ def select_plan(packages: Sequence[dict], paths: Sequence[str | bytes], full: bo
         httpapi = module + "/internal/httpapi"
         if httpapi in compile_only:
             selected[httpapi].add(OPENAPI_GOLDEN)
+        application = module + "/internal/application"
+        if application in compile_only:
+            selected[application].add(STORE_CAPABILITY_CONFORMANCE)
         for package, names in input_tests.items():
             if package in compile_only:
                 selected[package].update(names)

@@ -9,7 +9,7 @@ body:
       value: |
         Thanks for helping improve Traverse Board. Please search existing issues before filing a new report.
 
-        **Security and privacy:** do not include credentials, API keys, personal data, private prompts, provider payloads, raw tool arguments or output, or unredacted host paths. If the report contains exploitable details or other sensitive material, stop and use the repository's [Security page](https://github.com/Qiyuanqiii/Traverse-Board/security) instead of opening a public issue.
+        **Security and privacy:** do not include credentials, API keys, personal data, private prompts, provider payloads, raw tool arguments or output, or unredacted host paths. If the report contains exploitable details or other sensitive material, stop and use the repository's [Security page](https://github.com/CWNU-Open-Source-Community/Universal-Code/security) instead of opening a public issue.
 
   - type: input
     id: version

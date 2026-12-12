@@ -38,6 +38,52 @@ func TestInstallPinnedOfficeRuntime(t *testing.T) {
 	}
 }
 
+func TestOfficeNodeEnvironmentWithholdsCredentials(t *testing.T) {
+	t.Setenv("OFFICE_PLAIN_SETTING", "value")
+	t.Setenv("OFFICE_PROXY", "http://127.0.0.1:7890")
+	t.Setenv("HOME", "/home/example")
+	t.Setenv("NODE_OPTIONS", "--require=injected.js")
+	t.Setenv("CYBERAGENT_API_TOKEN", "not shaped like a key")
+	t.Setenv("THIRD_PARTY_SECRET", "not shaped like a key")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "not shaped like a key")
+	t.Setenv("DATABASE_PASS", "not shaped like a key")
+	t.Setenv("HTTP_AUTHORIZATION", "not shaped like a key")
+	t.Setenv("UNRELATED", "sk-"+strings.Repeat("a", 24))
+	kept := map[string]bool{}
+	for _, entry := range documentEngineEnvironment() {
+		name, _, _ := strings.Cut(entry, "=")
+		kept[strings.ToUpper(name)] = true
+	}
+	for _, name := range []string{"OFFICE_PLAIN_SETTING", "OFFICE_PROXY", "HOME", "PATH"} {
+		if !kept[name] {
+			t.Errorf("%s is harmless and should reach the engine", name)
+		}
+	}
+	for _, name := range []string{"NODE_OPTIONS", "CYBERAGENT_API_TOKEN", "THIRD_PARTY_SECRET",
+		"AWS_SECRET_ACCESS_KEY", "DATABASE_PASS", "HTTP_AUTHORIZATION", "UNRELATED"} {
+		if kept[name] {
+			t.Errorf("%s should not reach the document engine", name)
+		}
+	}
+}
+
+func TestOfficeInstallKeepsTheNetworkConfiguration(t *testing.T) {
+	t.Setenv("HTTPS_PROXY", "http://user:pass@proxy.example:8080")
+	t.Setenv("NPM_TOKEN", "not shaped like a key")
+	passed := map[string]string{}
+	for _, entry := range cleanNodeEnvironment() {
+		name, value, _ := strings.Cut(entry, "=")
+		passed[strings.ToUpper(name)] = value
+	}
+	// npm ci downloads the engine and needs the proxy and registry credentials.
+	for name, value := range map[string]string{"HTTPS_PROXY": "http://user:pass@proxy.example:8080",
+		"NPM_TOKEN": "not shaped like a key"} {
+		if passed[name] != value {
+			t.Errorf("npm ci no longer receives %s", name)
+		}
+	}
+}
+
 // Set CYBERAGENT_TEST_OFFICE=1 after installing the optional engine to run
 // the document journey. Cached formula values must come from recalculation.
 func TestOfficeEngineDocumentJourney(t *testing.T) {
