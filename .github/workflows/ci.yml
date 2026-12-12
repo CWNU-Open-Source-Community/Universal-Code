@@ -377,7 +377,7 @@ jobs:
   web:
     name: TypeScript console
     needs: classify
-    if: ${{ !cancelled() && needs.classify.result == 'success' && (needs.classify.outputs.web == 'true' || needs.classify.outputs.journeys == 'true') }}
+    if: ${{ !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -391,9 +391,24 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run check:api
-        if: needs.classify.outputs.web == 'true'
       - run: npm test
-        if: needs.classify.outputs.web == 'true'
+
+  web-build:
+    name: Web build and journeys
+    needs: classify
+    if: ${{ !cancelled() && needs.classify.result == 'success' && (needs.classify.outputs.web == 'true' || needs.classify.outputs.journeys == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
       - run: npm run build
       - name: Set up repository-pinned Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -423,8 +438,20 @@ jobs:
           path: output/playwright/workbench-journeys
           if-no-files-found: warn
           retention-days: 5
+
+  web-audit:
+    name: Web dependency audit
+    needs: classify
+    if: ${{ !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.web == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+      # Audit the committed lockfile independently of installation and test results.
       - name: Audit dependencies
-        if: needs.classify.outputs.web == 'true'
+        working-directory: web
         run: |
           for attempt in 1 2 3; do
             if npm audit --audit-level=high; then
@@ -1023,7 +1050,7 @@ jobs:
 
   full-ci:
     name: Full CI verification
-    needs: [classify, go, code-intel-lsp, web, rust, desktop-macos, desktop, ui-evidence-windows]
+    needs: [classify, go, code-intel-lsp, web, web-build, web-audit, rust, desktop-macos, desktop, ui-evidence-windows]
     if: ${{ !cancelled() && needs.classify.outputs.full == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -1034,8 +1061,30 @@ jobs:
           python - <<'PY'
           import json, os
           needs = json.loads(os.environ["NEEDS_JSON"])
-          failed = [name for name, job in needs.items() if job["result"] != "success"]
+          required = {"classify", "go", "code-intel-lsp", "web", "web-build", "web-audit",
+                      "rust", "desktop-macos", "desktop", "ui-evidence-windows"}
+          failed = sorted(name for name in required | needs.keys() if needs.get(name, {}).get("result") != "success")
           if failed:
               raise SystemExit("Full CI did not succeed: " + ", ".join(failed))
           print("Full CI verification succeeded")
           PY
+
+  pr-gate:
+    name: PR Gate
+    needs: [classify, go, code-intel-lsp, web, web-build, web-audit, rust, desktop-macos, desktop, ui-evidence-windows, full-ci]
+    # Branch protection needs an explicit result even when a prerequisite failed or skipped.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Reject a cancelled run
+        if: ${{ cancelled() }}
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - name: Require all selected checks
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python -B scripts/ci/pr_gate.py

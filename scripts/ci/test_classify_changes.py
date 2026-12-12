@@ -249,11 +249,98 @@ class GitDiffTests(unittest.TestCase):
 
 
 class WorkflowGateTests(unittest.TestCase):
+    FULL_JOBS = {"classify", "go", "code-intel-lsp", "web", "web-build", "web-audit",
+                 "rust", "desktop-macos", "desktop", "ui-evidence-windows"}
+
     @classmethod
     def setUpClass(cls):
         cls.root = Path(__file__).resolve().parents[2]
         cls.ci = (cls.root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         cls.release = (cls.root / ".github/workflows/release-desktop.yml").read_text(encoding="utf-8")
+
+        # Scope each assertion to one job, including inline scripts.
+        cls.jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
+                                   cls.ci.split("\njobs:\n", 1)[1], re.M | re.S))
+
+    def field(self, job, key):
+        match = re.search(rf"^    {key}: (.+)$", self.jobs[job], re.M)
+        self.assertIsNotNone(match, f"{job} is missing {key}")
+        return match.group(1)
+
+    def dependencies(self, job):
+        return {item.strip() for item in self.field(job, "needs").strip("[]").split(",")}
+
+    def step(self, job, token):
+        steps = re.split(r"^      - ", self.jobs[job], flags=re.M)[1:]
+        matches = [part for part in steps if token in part]
+        self.assertEqual(len(matches), 1, token)
+        return matches[0]
+
+    def test_selected_jobs_follow_classifier_outputs(self):
+        for key in (*CHECKS, "checks"):
+            self.assertIn(key + ": ${{ steps.changes.outputs." + key + " }}", self.jobs["classify"])
+        optional = self.FULL_JOBS - {"classify", "go"}
+        selectors = {}
+        for job in optional:
+            self.assertEqual(self.dependencies(job), {"classify"}, job)
+            condition = self.field(job, "if")
+            # Only accept the guarded flag or disjunction that we exercise below.
+            flags = re.findall(r"needs\.classify\.outputs\.(\w+) == 'true'", condition)
+            self.assertTrue(flags, job)
+            expr = " || ".join(f"needs.classify.outputs.{key} == 'true'" for key in flags)
+            if len(flags) > 1:
+                expr = f"({expr})"
+            self.assertEqual(condition, "${{ !cancelled() && needs.classify.result == 'success' && "
+                             + expr + " }}", job)
+            selectors[job] = flags
+
+        cases = (
+            (b"README.md", set()),
+            (b"web/src/App.tsx", {"web", "web-build", "web-audit"}),
+            (b"cmd/workbenchjourney/main.go", {"web-build"}),
+            (b"internal/codeintel/runtime.go", {"code-intel-lsp"}),
+            (b"scripts/build-desktop.ps1", {"desktop", "desktop-macos"}),
+            (b"analyzers/src/lib.rs", {"rust", "desktop", "desktop-macos"}),
+            (b".github/workflows/ci.yml", optional),
+        )
+        for path, expected in cases:
+            with self.subTest(path=path):
+                checks = classify_paths([path])
+                selected = {job for job, flags in selectors.items() if any(checks[key] for key in flags)}
+                self.assertEqual(selected, expected)
+        self.assertCountEqual(selectors["web-build"], ["web", "journeys"])
+
+    def test_web_jobs_preserve_bundle_journeys_and_independent_audit(self):
+        self.assertEqual(self.field("web", "name"), "TypeScript console")
+        self.assertIn("run: npm run check:api\n", self.jobs["web"])
+        self.assertIn("run: npm test\n", self.jobs["web"])
+        build = self.jobs["web-build"]
+        self.assertNotIn("if:", self.step("web-build", "run: npm run build"))
+        embedded = self.step("web-build", "go test -count=1 -tags desktop ./web")
+        self.assertIn("go test -count=1 ./internal/webui", embedded)
+        self.assertIn("if: needs.classify.outputs.web == 'true'", embedded)
+        journeys = self.step("web-build", "run: npm run test:journeys")
+        self.assertLess(build.index("run: npm run build"), build.index("run: npm run test:journeys"))
+        self.assertIn("WORKBENCH_JOURNEY_SKIP_BUILD: '1'", journeys)
+        for part in (self.step("web-build", "npx playwright install"), journeys):
+            self.assertIn("if: needs.classify.outputs.journeys == 'true'", part)
+        self.assertIn("!cancelled() && needs.classify.outputs.journeys == 'true'",
+                      self.step("web-build", "path: output/playwright/workbench-journeys"))
+        audit = self.step("web-audit", "npm audit --audit-level=high")
+        self.assertNotIn("continue-on-error: true", audit)
+        self.assertRegex(audit, r"(?s)for attempt in 1 2 3; do.*exit 0.*done\s+exit 1")
+
+    def test_pr_gate_receives_all_direct_results_even_after_failure(self):
+        self.assertEqual(self.dependencies("pr-gate"), self.FULL_JOBS | {"full-ci"})
+        self.assertEqual(self.field("pr-gate", "name"), "PR Gate")
+        self.assertEqual(self.field("pr-gate", "if"), "${{ always() }}")
+        command = "run: python -B scripts/ci/pr_gate.py"
+        step = self.step("pr-gate", command)
+        lines = {line.strip() for line in step.splitlines()}
+        self.assertIn("if: ${{ cancelled() }}", self.step("pr-gate", "run: exit 1"))
+        for line in (command, "NEEDS_JSON: ${{ toJSON(needs) }}"):
+            self.assertIn(line, lines)
+        self.assertNotIn("continue-on-error: true", self.jobs["pr-gate"])
 
     def test_all_builders_use_the_exact_module_toolchain(self):
         module = (self.root / "go.mod").read_text(encoding="utf-8")
@@ -266,8 +353,8 @@ class WorkflowGateTests(unittest.TestCase):
                 r"(?m)^\s*go-version-file: go\.mod$", workflow)))
 
     def run_gate(self, job, needs):
-        start = self.ci.index(f"  {job}:\n")
-        block = self.ci[start:]
+        block = self.jobs[job]
+        self.assertIn("NEEDS_JSON: ${{ toJSON(needs) }}", block)
         match = re.search(r"python - <<'PY'\n(.*?)          PY", block, re.S)
         self.assertIsNotNone(match)
         code = "\n".join(line[10:] for line in match.group(1).splitlines())
@@ -276,31 +363,39 @@ class WorkflowGateTests(unittest.TestCase):
                               capture_output=True, text=True).returncode
 
     def test_partial_gate_requires_selected_jobs_and_allows_unselected_skips(self):
-        needs = {job: {"result": "skipped"}
-                 for job in ("store-tests", "go-race", "go-audit")}
+        selected = {"store-tests": "store", "go-race": "race", "go-audit": "audit"}
+        self.assertEqual(self.field("go", "if"), "${{ !cancelled() }}")
+        self.assertEqual(self.dependencies("go"), {"classify", "go-checks", *selected})
+        needs = {job: {"result": "skipped"} for job in selected}
         checks = dict.fromkeys(CHECKS, False)
         needs["classify"] = {"result": "success", "outputs": {"checks": json.dumps(checks)}}
         needs["go-checks"] = {"result": "success"}
         self.assertEqual(self.run_gate("go", needs), 0)
-        checks["store"] = True
-        needs["classify"]["outputs"]["checks"] = json.dumps(checks)
-        self.assertNotEqual(self.run_gate("go", needs), 0)
-        needs["store-tests"]["result"] = "success"
-        self.assertEqual(self.run_gate("go", needs), 0)
+        for job, flag in selected.items():
+            checks[flag] = True
+            needs["classify"]["outputs"]["checks"] = json.dumps(checks)
+            self.assertNotEqual(self.run_gate("go", needs), 0, job)
+            needs[job]["result"] = "success"
+            self.assertEqual(self.run_gate("go", needs), 0, job)
         needs["classify"]["result"] = "failure"
         self.assertNotEqual(self.run_gate("go", needs), 0)
 
-    def test_full_gate_rejects_failed_cancelled_or_skipped_platform(self):
-        needs = {job: {"result": "success"} for job in (
-            "classify", "go", "code-intel-lsp", "web", "rust",
-            "desktop-macos", "desktop", "ui-evidence-windows",
-        )}
+    def test_full_gate_requires_every_matrix_result_only_on_full_runs(self):
+        self.assertEqual(self.field("full-ci", "name"), "Full CI verification")
+        self.assertEqual(self.field("full-ci", "if"),
+                         "${{ !cancelled() && needs.classify.outputs.full == 'true' }}")
+        self.assertEqual(self.dependencies("full-ci"), self.FULL_JOBS)
+        needs = {job: {"result": "success"} for job in self.dependencies("full-ci")}
         self.assertEqual(self.run_gate("full-ci", needs), 0)
-        for result in ("skipped", "failure", "cancelled"):
-            needs["desktop"]["result"] = result
-            self.assertNotEqual(self.run_gate("full-ci", needs), 0)
-        full_header = self.ci.split("  full-ci:\n", 1)[1].split("    runs-on:", 1)[0]
-        self.assertIn("needs.classify.outputs.full == 'true'", full_header)
+        for job in sorted(needs):
+            with self.subTest(missing=job):
+                partial = needs.copy()
+                del partial[job]
+                self.assertNotEqual(self.run_gate("full-ci", partial), 0)
+            for result in ("skipped", "failure", "cancelled"):
+                with self.subTest(job=job, result=result):
+                    failed = {**needs, job: {"result": result}}
+                    self.assertNotEqual(self.run_gate("full-ci", failed), 0)
 
     def test_release_only_packages_on_relevant_inputs_and_requires_full_ci(self):
         trigger = self.release.split("permissions:", 1)[0]
@@ -308,8 +403,10 @@ class WorkflowGateTests(unittest.TestCase):
                          "protocols/registry.json", "web/public/**"):
             self.assertNotIn(f"      - '{ordinary}'", trigger)
         self.assertIn("      - 'scripts/build-desktop.ps1'", trigger)
-        self.assertIn('Full CI verification', self.release)
-        self.assertIn("/attempts/", self.release)
+        self.assertIn('actions/workflows/ci.yml/runs', self.release)
+        self.assertIn('/attempts/$attempt/jobs', self.release)
+        self.assertIn('$_.name -ceq "Full CI verification"', self.release)
+        self.assertIn('$fullJobs[0].head_sha -ceq $revision', self.release)
 
 
 if __name__ == "__main__":
