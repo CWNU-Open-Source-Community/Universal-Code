@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 116" fill="none" stroke="#222" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="hatch" width="3.4" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M1 0v6" stroke-width=".85"/>
+    </pattern>
+  </defs>
+  <!-- Dotted tracks, with a looser turn before the lens. -->
+  <path d="M4 86c27-2 59-17 60-38C65 22 31 32 42 51c14 26 64 32 97 7l14-12" stroke-width="1.8" stroke-dasharray="4 6.5"/>
+  <path d="M116 27q11-1 12-13 0 11 11 13-11 2-11 13-1-10-12-13ZM82 86q7 0 8-8 1 8 8 8-7 1-8 8-1-7-8-8Z" stroke-width="1.45"/>
+  <path d="m247 14-8 9m25 5-20 6m16 9-13-1" stroke-width="2.25"/>
+  <path d="m246 17 4-5m-1 21 11-3m-16 11 12 2" stroke-width=".65"/>
+  <!-- Handle and ferrule -->
+  <path d="m215 71 11-11 21 12-8 15Z" stroke-width="2" fill="#eee"/>
+  <path d="m219 74 10-12m-7 14 9-12m-5 15 11-11m-7 13 11-10" stroke-width="1.5"/>
+  <path d="M234 87q-3-9 9-18l51 26q7 5 2 13t-12 5Z" fill="#262626" stroke-width="2.2"/>
+  <path d="m240 87 49 24m-44-40 49 25q4 3 2 8" stroke-width=".8"/>
+  <path d="M238 87q0-7 8-14m-3 16q-1-6 7-14m3 4 20 9 11 6m3 1 5 3m1 8-4 4" stroke="white" stroke-width="1.5"/>
+  <path d="m254 81 10 4m-11 1 3-4m-1 5 3-4m-1 6 3-5m19 17 3-5m0 6 3-5m0 6 2-3" stroke="#aaa" stroke-width=".7"/>
+  <!-- An extra pass around the lower rim gives the glass its thickness. -->
+  <path d="M153 38C154 14 178 2 196 4c28 1 44 24 41 48-4 30-28 45-55 38-20-5-34-27-29-52Z" fill="url(#hatch)" stroke-width="2"/>
+  <path d="M150 46C148 18 171 3 192 3c25-1 44 18 43 43-1 23-17 42-42 42-23 2-43-17-43-42Z" stroke-width="2.8" fill="#f9f9f9"/>
+  <path d="M148 49q-1-24 16-37m9-6q22-10 43 3m7 2q19 17 12 48m-1 1q-9 28-43 30-25-1-37-25" stroke-width=".8"/>
+  <path d="M155 45C156 21 174 8 193 9c23 0 38 19 36 39-2 21-17 35-37 35-21 0-37-17-37-38Z" fill="white" stroke-width="1.7"/>
+  <path d="M157 38c6-22 21-29 41-28m32 35q-1 31-31 38m-44-27q4 16 17 22"/>
+  <path d="M161 45q2-23 27-30l-18 22Zm43 31q12-4 17-17l-12 11Z" fill="url(#hatch)" stroke="none"/>
+  <path d="m167 49 11-14m-7 14 6-8m33 20 11-12" opacity=".56"/>
+  <!-- A spotted bug peeking up at the rim -->
+  <g transform="translate(193 48) rotate(-18)" stroke-width="1.9">
+    <path d="m-10-8-5-5-5 1m7 11-7-2-4 2m11 6-6 3-2 5m16-2-3 6-6 1M3 9l1 7 5 2m1-12 6 5 3-1"/>
+    <path d="M5 4q-3-13 7-15c11-1 13 14 4 17Z" fill="#222"/>
+    <path d="M-15 5C-17-7-10-16 1-13c11 2 14 14 7 21q-8 8-23-3Z" fill="white" stroke-width="2.2"/>
+    <path d="M-15 5Q-1 4 6-10M-13 7Q-4 14 6 8" stroke-width="1.45"/>
+    <path d="M9-9q-3-9 1-11m6 10q3-8 8-6" stroke-width="1.45"/>
+    <g stroke="none" fill="#222">
+      <circle cx="10" cy="-20" r="1.9"/><circle cx="24" cy="-16" r="1.9"/>
+      <circle cx="-9" cy="-3" r="3"/><circle cx="-2" cy="-9" r="2.45"/>
+      <circle cx="6" cy="0" r="2.9"/><circle cx="-3" cy="6" r="2.5"/>
+    </g>
+    <circle cx="16" cy="-5" r="1.65" fill="white" stroke="none"/>
+  </g>
+  <path d="M145 90q17 3 41 2l26 .3m-49 3 37-1m-64-1 22 1" opacity=".7"/>
+</svg>

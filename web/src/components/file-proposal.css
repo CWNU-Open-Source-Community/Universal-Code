@@ -46,6 +46,6 @@
   }
 
   [data-prayu-theme="sketchbook"] .monaco-proposal-surface .monaco-editor:not(.monaco-diff-editor *) .current-line-margin-both {
-    box-shadow: inset 3px 0 var(--prayu-sketch-gold);
+    box-shadow: inset 3px 0 var(--prayu-sketch-line);
   }
 }

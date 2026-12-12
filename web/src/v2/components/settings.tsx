@@ -206,16 +206,12 @@ function GeneralSettings({ client, threadID, workspaces, onPermissions }: {
 }
 
 function SketchbookPreview() {
-  return <g fill="var(--prayu-sketch-gold)">
-    <path d="m18 11 1.5 3 3-1-1 3 3 1.5-3 1.5 1 3-3-1-1.5 3-1.5-3-3 1 1-3-3-1.5 3-1.5-1-3 3 1z" />
-    <circle className="v2-theme-mark" cx="18" cy="17.5" r="3" />
-    <path className="v2-theme-line" d="M46 35h19" />
-    <path d="M44 39q12-2 24-1l-3 1-20 2Z" />
-    <circle cx="78" cy="29" r="7" />
-    <path className="v2-theme-mark" opacity=".2" d="m69 39 9-7 8 4 10-9 11 14H69Z" />
-    <path fill="var(--prayu-sketch-link)" d="M84 25h20l-3 15H81Z" />
-    <path className="v2-theme-mark" d="M77 40h24l-2 2H78Z" />
-    <path stroke="var(--prayu-surface-solid)" strokeWidth="1.5" fill="none" d="m88 29 3 3-4 3m6 0h4" />
+  return <g fill="var(--prayu-sketch-wash)" stroke="var(--prayu-sketch-line)" strokeLinejoin="round">
+    <rect x="9" y="15" width="19" height="8" rx="2" fill="var(--prayu-primary-bg)" />
+    <path d="m44 40 28-1m-29 5 31-1m-28 3 17-2m14-9 3-4m-6 2 1-5" strokeLinecap="round" />
+    <circle cx="92" cy="36" r="7" fill="var(--prayu-window)" strokeWidth="1.7" />
+    <path d="m97 41 8 7" strokeWidth="3.5" strokeLinecap="round" />
+    <path d="M89 37q0-4 3-4t2 4q-2 2-5 0" fill="var(--prayu-sketch-ink)" />
   </g>;
 }
 

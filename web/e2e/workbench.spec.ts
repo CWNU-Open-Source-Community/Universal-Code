@@ -313,9 +313,10 @@ async function expectWelcomeSpacing(page: Page) {
 
 test("Sketchbook is opt-in, persists and keeps project import usable on a narrow canvas", async ({ page }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const art: string[] = [];
+  const art = new Set<string>();
   page.on("request", (request) => {
-    if (/sketchbook-(desk|flower).*\.webp$/u.test(request.url())) art.push(request.url());
+    const asset = /\/sketchbook-([a-z]+)[^/]*\.(?:webp|svg)$/u.exec(request.url());
+    if (asset?.[1]) art.add(asset[1]);
   });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await connect(page);
@@ -323,20 +324,28 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await button("外观").click();
   await expect(button("速写本")).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "dark");
-  expect(art).toHaveLength(0);
+  expect(art.size).toBe(0);
   await button("速写本").click();
   await expect(button("速写本")).toHaveAttribute("aria-pressed", "true");
   await button("返回应用").click();
-  await expect.poll(() => new Set(art).size).toBe(2);
+  await expect.poll(() => [...art].sort()).toEqual(["frame", "loupe"]);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "sketchbook");
   await reconnect(page);
   await button("新对话").click();
+  await page.mouse.move(0, 0);
+  await expect(button("新对话")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(button("新对话")).toHaveCSS("background-color", "rgb(35, 35, 35)");
+  await expect(page.locator(".v2-composer-surface")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const draft = page.getByRole("textbox", { name: "开始新对话" });
   await draft.fill("保留这段草稿");
   const project = button("接入项目");
-  for (const [width, height] of [[1280, 720], [390, 684], [320, 400]]) {
+  for (const [width, height] of [[1280, 720], [840, 320], [390, 684], [320, 400]]) {
     await page.setViewportSize({ width, height });
+    if (width >= 840) {
+      await expect(page.locator(".v2-project-section-heading")).toBeInViewport({ ratio: 1 });
+      await expect(button("设置")).toBeInViewport({ ratio: 1 });
+    }
     await expect(project).toBeInViewport({ ratio: 1 });
     await expect.poll(() => page.locator(".v2-new-conversation").evaluate((el) =>
       el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
