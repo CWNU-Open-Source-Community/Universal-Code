@@ -530,6 +530,52 @@ async function editReadme(page: Page) {
   return editor;
 }
 
+test("source lines and workspace controls stay aligned when the sidebar takes more space", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const source = `const label = "${"long line ".repeat(14)}";\nexport { label };\n`;
+  await writeFile(join(metadata().workspace, "reader-layout.ts"), source);
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^reader-layout\.ts/u }).click();
+  const reader = page.locator(".explorer-file-lines");
+  await expect(reader.locator(".hljs-string")).toContainText("long line");
+  expect((await reader.locator(".explorer-line-content").allTextContents()).join("\n")).toBe(source);
+  const gutter = reader.locator(".explorer-line-number").first();
+  const left = await gutter.evaluate((el) => el.getBoundingClientRect().left);
+  expect(await reader.evaluate((el) => { el.scrollLeft = el.scrollWidth; return el.scrollLeft; })).toBeGreaterThan(0);
+  await expect.poll(() => gutter.evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(left, 0);
+
+  const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
+  const dock = page.getByRole("complementary", { name: "工作区文件" });
+  const width = () => dock.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const maximum = Number(await resize.getAttribute("aria-valuemax"));
+  await resize.press("End");
+  await expect.poll(width).toBe(maximum);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect.poll(width).toBeLessThan(maximum);
+  const constrained = await width();
+  await expect(resize).toHaveAttribute("aria-valuemax", String(constrained));
+  await expect(resize).toHaveAttribute("aria-valuenow", String(constrained));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(width).toBe(maximum);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect(resize).toHaveAttribute("aria-valuenow", String(constrained));
+  await resize.press("ArrowRight");
+  await expect.poll(width).toBe(constrained - 16);
+  const sidebar = page.getByRole("separator", { name: "调整侧栏宽度" });
+  await sidebar.press("End");
+  await expect(sidebar).toHaveAttribute("aria-valuenow", "420");
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect(resize).toBeHidden();
+  await openFiles(page);
+  const dialog = page.getByRole("dialog", { name: "工作区文件" });
+  await expect(dialog).toBeVisible();
+  await withinViewport(dialog, page);
+  await expect(dialog.getByRole("button", { name: "关闭文件面板" })).toBeFocused();
+});
+
 test("long file and proposal diff keep actions visible in a laptop window", async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const original = "# Setup\n\nnpm ci\n" + "Example line\n".repeat(80);
@@ -673,8 +719,9 @@ test("thread records return through one browser Back step per page", async ({ pa
   await importProject(page);
   await submitRead(page);
   const conversationURL = page.url();
-  await page.getByRole("button", { name: "对话操作", exact: true }).click();
-  await page.getByRole("menuitem", { name: "执行记录", exact: true }).click();
+  await page.getByRole("button", { name: "对话操作", exact: true }).press("Enter");
+  await page.getByRole("menuitem", { name: "执行记录", exact: true }).press("Enter");
+  await expect(page.getByRole("tab", { name: "执行记录", exact: true })).toBeFocused();
   // The first return gives the records tab its explicit route. Reopening the
   // resource must then reuse that parent instead of duplicating its entry.
   for (let visit = 0; visit < 2; visit++) {

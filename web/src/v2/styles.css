@@ -846,7 +846,8 @@
 .v2-conversation-main-column > .v2-conversation-scroll { flex: 1; min-height: 0; }
 .v2-conversation-main-column > .v2-composer-dock { flex-shrink: 0; }
 .v2-workbench-slot { display: flex; flex: 0 1 0px; min-width: 0; overflow: hidden; visibility: hidden; transition: flex-basis 420ms var(--v2-pane-ease), visibility 420ms; }
-.v2-workbench-slot.is-open { flex-basis: clamp(340px, var(--v2-workbench-width, 488px), calc(100% - 340px)); visibility: visible; }
+/* Only delay hiding on close. The active tab must accept focus on the first open frame. */
+.v2-workbench-slot.is-open { flex-basis: clamp(340px, var(--v2-workbench-width, 488px), calc(100% - 340px)); visibility: visible; transition-property: flex-basis; }
 .v2-workbench-slot > .v2-detail-drawer.is-docked { width: clamp(340px, 32cqw, 420px); transform: translateX(100%); transition: transform 500ms var(--v2-pane-ease); }
 .v2-workbench-slot.is-open > .v2-detail-drawer.is-docked { transform: translateX(0); }
 .v2-workbench-slot > .v2-workspace-dock.is-docked { width: 100%; min-width: 340px; transform: translateX(100%); transition: transform 420ms var(--v2-pane-ease); }
@@ -1024,13 +1025,13 @@
 .v2-shortcut-binding { min-width: 100px; max-width: 55%; }
 .v2-shortcut-binding kbd { font-family: var(--prayu-font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .v2-shortcut-reset { display: inline-flex; padding: 6px; }
-.v2-markdown-code-block { --code-keyword: #7240a0; --code-string: #245a87; --code-number: #96500c; --code-comment: #69717c; --code-name: #8f304c; }
-[data-prayu-theme="dark"] .v2-markdown-code-block { --code-keyword: #c9a2ef; --code-string: #98c6f0; --code-number: #e9b27a; --code-comment: #9aa5b5; --code-name: #f0a4bb; }
-.v2-markdown-code-block :is(.hljs-keyword, .hljs-literal, .hljs-selector-tag) { color: var(--code-keyword); }
-.v2-markdown-code-block :is(.hljs-string, .hljs-attr, .hljs-regexp, .hljs-addition) { color: var(--code-string); }
-.v2-markdown-code-block :is(.hljs-number, .hljs-built_in, .hljs-type) { color: var(--code-number); }
-.v2-markdown-code-block :is(.hljs-comment, .hljs-meta) { color: var(--code-comment); }
-.v2-markdown-code-block :is(.hljs-title, .hljs-name, .hljs-deletion) { color: var(--code-name); }
+:is(.v2-markdown-code-block, .explorer-file-lines) { --code-keyword: #7240a0; --code-string: #245a87; --code-number: #96500c; --code-comment: #69717c; --code-name: #8f304c; }
+[data-prayu-theme="dark"] :is(.v2-markdown-code-block, .explorer-file-lines) { --code-keyword: #c9a2ef; --code-string: #98c6f0; --code-number: #e9b27a; --code-comment: #9aa5b5; --code-name: #f0a4bb; }
+:is(.v2-markdown-code-block, .explorer-file-lines) :is(.hljs-keyword, .hljs-literal, .hljs-selector-tag) { color: var(--code-keyword); }
+:is(.v2-markdown-code-block, .explorer-file-lines) :is(.hljs-string, .hljs-attr, .hljs-regexp, .hljs-addition) { color: var(--code-string); }
+:is(.v2-markdown-code-block, .explorer-file-lines) :is(.hljs-number, .hljs-built_in, .hljs-type) { color: var(--code-number); }
+:is(.v2-markdown-code-block, .explorer-file-lines) :is(.hljs-comment, .hljs-meta) { color: var(--code-comment); }
+:is(.v2-markdown-code-block, .explorer-file-lines) :is(.hljs-title, .hljs-name, .hljs-deletion) { color: var(--code-name); }
 :is(.v2-assistant-turn, .v2-user-markdown) {
   font-size: var(--prayu-prose-size);
   font-weight: var(--prayu-weight-body);

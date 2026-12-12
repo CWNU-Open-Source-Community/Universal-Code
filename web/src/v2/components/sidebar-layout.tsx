@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useLocale } from "../../lib/locale";
-import { useThreadWorkspaceState } from "../workspace-tabs";
+import { compactConversationWidth, useThreadWorkspaceState } from "../workspace-tabs";
 import "./sidebar-layout.css";
 
 export const sidebarWidthKey = "universal-code.sidebar-width.v1";
 const defaultWidth = 299;
+const splitWidth = 248;
 const minimumWidth = 232;
 const maximumWidth = 420;
 const clampWidth = (width: number, maximum = maximumWidth) => Math.max(minimumWidth, Math.min(maximum, Math.round(width)));
@@ -38,8 +39,12 @@ export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow
   const active = visible && !narrow;
   // Leave room for the conversation. A temporary window squeeze does not replace the saved width.
   const maximum = Math.max(minimumWidth, Math.min(maximumWidth, viewportWidth - 420));
-  const split = active && viewportWidth > 960 && workspace.open && workspace.tabs.length > 0;
-  const width = clampWidth(preferredWidth ?? (split ? 248 : defaultWidth), maximum);
+  const split = active && workspace.open && workspace.tabs.length > 0;
+  // Leave one pixel for the surface border and one beyond the compact breakpoint.
+  // Opening a pane must not briefly open a modal while the sidebar shrinks.
+  const restingWidth = threadID && active
+    ? Math.max(splitWidth, Math.min(defaultWidth, viewportWidth - compactConversationWidth - 2)) : defaultWidth;
+  const width = clampWidth(preferredWidth ?? (split ? splitWidth : restingWidth), maximum);
 
   const cancelDrag = () => {
     if (!drag.current) return;

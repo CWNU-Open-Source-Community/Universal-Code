@@ -85,11 +85,25 @@
 }
 .explorer-provenance summary { cursor: pointer; width: fit-content; padding-block: 4px; }
 .file-proposal-tools > .explorer-toolbar { display: contents; }
-/* The active workspace tab already identifies the file in the proposal editor. */
-.v2-workspace-tabpanel .file-proposal-header .explorer-location { flex: none; }
-.v2-workspace-tabpanel .file-proposal-header .explorer-location > :is(svg, code) { display: none; }
+/* The active tab identifies the file and exposes the complete path. */
+.v2-workspace-tabpanel :is(.file-proposal-header, .explorer-toolbar.is-reading) .explorer-location { flex: none; }
+.v2-workspace-tabpanel :is(.file-proposal-header, .explorer-toolbar.is-reading) .explorer-location > :is(svg, code) { display: none; }
+.v2-workspace-tabpanel .explorer-toolbar.is-reading { gap: 6px 8px; min-height: 36px; }
+.v2-workspace-tabpanel .explorer-toolbar.is-reading .explorer-search {
+  flex-basis: 138px;
+  max-width: 420px;
+  margin-inline-end: auto;
+}
+.explorer-file-summary .explorer-source-info { margin-inline-end: auto; }
 .file-proposal-tools .explorer-search { flex: 1 1 120px; max-width: 248px; margin-inline-start: auto; }
 .explorer-file-summary > .workspace-file-quote { margin: 0; min-width: 0; }
+.explorer-file-summary > .workspace-file-quote:has(> p) { display: contents; }
+.explorer-file-summary > .workspace-file-quote > p {
+  order: 1;
+  flex: 1 0 100%;
+  justify-content: flex-end;
+  margin: 0;
+}
 .explorer-provenance code { margin-inline-start: 8px; }
 
 /* Fixed controls keep their intrinsic height. Only the reader/editor fills the remaining space. */
@@ -114,7 +128,32 @@
   overflow: auto;
 }
 .v2-file-drawer-body .monaco-proposal-surface { overflow: hidden; }
-.v2-file-drawer-body .explorer-file-line { min-width: max-content; }
+.v2-file-drawer-body .explorer-file-lines {
+  display: grid;
+  grid-template-columns: max-content minmax(max-content, 1fr);
+  align-content: start;
+  tab-size: 4;
+}
+.v2-file-drawer-body .explorer-file-line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-inline-start: 0;
+}
+.v2-file-drawer-body .explorer-line-number {
+  position: sticky;
+  left: 0;
+  padding: 0 10px;
+  margin-right: 12px;
+  border-right: 1px solid var(--prayu-border);
+  background: var(--prayu-surface-solid);
+  box-shadow: 6px 0 var(--prayu-surface-solid);
+  font-variant-numeric: tabular-nums;
+}
+.v2-file-drawer-body .explorer-file-line.is-highlighted,
+.v2-file-drawer-body .is-highlighted .explorer-line-number {
+  background: color-mix(in srgb, var(--prayu-accent) 10%, var(--prayu-surface-solid));
+}
 .v2-file-drawer-body .explorer-line-content { white-space: pre; overflow-wrap: normal; }
 
 .workspace-explorer .explorer-list {
@@ -190,7 +229,6 @@
   padding: 2px;
   border-radius: var(--prayu-radius-control, 10px);
   background: var(--prayu-control);
-  margin-right: auto;
 }
 
 .workspace-explorer .explorer-view-switch .compact-command {
@@ -215,8 +253,8 @@
 }
 
 .workspace-explorer .explorer-file-lines {
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: var(--prayu-code-size, 15px);
+  line-height: var(--prayu-code-leading, 1.6);
 }
 
 .explorer-markdown-preview {

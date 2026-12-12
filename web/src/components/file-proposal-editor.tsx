@@ -6,6 +6,7 @@ import type { APIClient } from "../api/client";
 import type { FileEditProposalSourceView } from "../api/types";
 import { useLocale } from "../lib/locale";
 import { usePrayuTheme } from "../lib/appearance";
+import { languageForPath } from "../lib/file-language";
 import { ErrorState } from "./common";
 import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
 
@@ -177,11 +178,4 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
     {mutation.isError && <ErrorState error={mutation.error} />}
     {refresh.isError && <ErrorState error={refresh.error} />}
   </section>;
-}
-
-function languageForPath(path: string): string {
-  const extension = path.includes(".") ? path.slice(path.lastIndexOf(".") + 1).toLowerCase() : "";
-  return ({ go: "go", ts: "typescript", tsx: "typescript", js: "javascript",
-    jsx: "javascript", json: "json", md: "markdown", py: "python", rs: "rust",
-    css: "css", html: "html", yaml: "yaml", yml: "yaml", sh: "shell" } as Record<string, string>)[extension] ?? "plaintext";
 }

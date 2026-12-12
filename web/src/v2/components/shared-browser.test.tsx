@@ -7,7 +7,7 @@ import { V2SharedBrowser } from "./shared-browser";
 import { V2DraftBrowserWorkspace } from "./draft-browser-workspace";
 import * as desktopBridge from "../../lib/desktop-bridge";
 import { V2WorkspaceDock } from "./workspace-dock";
-import { defaultWorkspaceWidth, focusWorkspaceSingletonTab, useThreadWorkspaceState } from "../workspace-tabs";
+import { defaultWorkspaceWidth, focusWorkspaceSingletonTab, getThreadWorkspaceState, setWorkspaceWidth, useThreadWorkspaceState, useWorkspaceLayout } from "../workspace-tabs";
 import type { APIClient } from "../../api/client";
 import type { ThreadDetailView } from "../../api/types";
 import { useConnectionStore } from "../../state/connection";
@@ -29,6 +29,7 @@ beforeEach(() => {
   rpc.command.mockReset().mockImplementation(async () => ({ ...initial, revision: 2 }));
   rpc.surface.mockReset().mockImplementation(async (request: SharedBrowserSurface) => ({ ...request }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1280);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect);
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([rect] as unknown as DOMRectList);
 });
@@ -175,19 +176,19 @@ describe("native shared-browser controls", () => {
     focusWorkspaceSingletonTab(scope, "browser");
     function Dock() {
       const state = useThreadWorkspaceState(scope);
-      const [resizing, setResizing] = useState(false);
-      return <div className="v2-conversation-stage"><div className="v2-workbench-slot is-open" data-resizing={resizing || undefined}>
+      const [liveWidth, setLiveWidth] = useState<number | null>(null);
+      const layout = useWorkspaceLayout(state.width, liveWidth);
+      return <div className="v2-conversation-stage" ref={layout.stageRef}><div className="v2-workbench-slot is-open" data-resizing={liveWidth !== null || undefined}>
         <V2WorkspaceDock client={{} as APIClient} threadID={scope} detail={{ thread: { workspace_id: workspaceID } } as ThreadDetailView}
-          currentRunID="run-ui" workspaceName="工作区" working={false} docked panelVisible state={state}
+          currentRunID="run-ui" workspaceName="工作区" working={false} docked panelVisible state={state} layout={layout}
           fullViewShortcutLabel="" onToggleFullView={() => {}} onCollapse={() => {}} returnFocusRef={{ current: null }}
           canQuote={false} onReturnToDraft={() => {}} onRequestChange={() => {}} canRequestPreviewStart={false} onRequestPreviewStart={() => {}}
-          onResizeStateChange={(active) => setResizing(active)} />
+          onLiveWidthChange={setLiveWidth} />
       </div></div>;
     }
     const view = render(<LocaleProvider>{kind === "draft"
       ? <V2DraftBrowserWorkspace workspaceID={workspaceID}>{trigger => <section>{trigger}</section>}</V2DraftBrowserWorkspace>
       : <Dock />}</LocaleProvider>);
-    Object.defineProperty(view.container.querySelector(".v2-conversation-stage"), "clientWidth", { configurable: true, value: 1280 });
     await waitFor(() => expect(rpc.surface.mock.lastCall?.[0].visible).toBe(true));
     const handle = screen.getByRole("separator");
     let captured = false;
@@ -203,11 +204,29 @@ describe("native shared-browser controls", () => {
     await waitFor(() => expect(rpc.surface.mock.lastCall?.[0].visible).toBe(false));
     expect(view.container.querySelector(".v2-workbench-slot")).toHaveAttribute("data-resizing", "true");
     expect(rpc.command).not.toHaveBeenCalled();
+    expect(handle).toHaveAttribute("aria-valuenow", String(defaultWorkspaceWidth + 80));
     pointer("pointerup", 620);
     await waitFor(() => expect(handle).toHaveAttribute("aria-valuenow", String(defaultWorkspaceWidth + 80)));
     await waitFor(() => expect(rpc.surface.mock.lastCall?.[0].visible).toBe(true));
     expect(release).toHaveBeenCalledWith(7);
     expect(view.container.querySelector(".v2-workbench-slot")).not.toHaveAttribute("data-resizing");
+  });
+  it("keeps the draft browser preference when clipped and starts keyboard resizing at the visible edge", async () => {
+    vi.spyOn(desktopBridge, "desktopSharedBrowserEnabled").mockReturnValue(true);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(851);
+    const scope = "draft:workspace-ui";
+    focusWorkspaceSingletonTab(scope, "browser");
+    setWorkspaceWidth(scope, 691);
+    render(<LocaleProvider><V2DraftBrowserWorkspace workspaceID="workspace-ui">{trigger => <section>{trigger}</section>}</V2DraftBrowserWorkspace></LocaleProvider>);
+    const handle = await screen.findByRole("separator", { name: "调整浏览器宽度" });
+    expect(handle).toHaveAttribute("aria-valuemax", "511");
+    expect(handle).toHaveAttribute("aria-valuenow", "511");
+    Object.assign(handle, { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn() });
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 340 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 340 });
+    expect(getThreadWorkspaceState(scope).width).toBe(691);
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(handle).toHaveAttribute("aria-valuenow", "495");
   });
   it("does not exit OS fullscreen for a modal but exits when the browser container unmounts", async () => {
     const changed = vi.fn();
@@ -236,7 +255,7 @@ describe("native shared-browser controls", () => {
     function Dock() {
       const state = useThreadWorkspaceState(threadID);
       return <V2WorkspaceDock client={{} as APIClient} threadID={threadID} detail={{ thread: { workspace_id: "workspace-ui" } } as ThreadDetailView}
-        currentRunID="run-ui" workspaceName="工作区" working={false} docked panelVisible state={state}
+        currentRunID="run-ui" workspaceName="工作区" working={false} docked panelVisible state={state} layout={{ width: state.width, maximum: 940 }}
         fullViewShortcutLabel="" onToggleFullView={() => {}} onCollapse={() => {}} returnFocusRef={{ current: null }}
         canQuote={false} onReturnToDraft={() => {}} onRequestChange={() => {}} canRequestPreviewStart={false} onRequestPreviewStart={() => {}}
         recordsContent={<p>真实记录面板</p>} />;

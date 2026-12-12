@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject, type ReactNode } from "react";
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -38,7 +38,6 @@ import {
   defaultWorkspaceWidth,
   focusWorkspaceSingletonTab,
   hasLegacyWorkspaceTabs,
-  maxWorkspaceWidth,
   minWorkspaceWidth,
   promptLegacyWorkspaceTabs,
   resizeWorkspaceByKey,
@@ -208,10 +207,11 @@ export function V2WorkspaceDock({
   working,
   docked,
   panelVisible,
+  layout,
   state,
   fullViewShortcutLabel,
   onToggleFullView,
-  onResizeStateChange,
+  onLiveWidthChange,
   onCollapse,
   returnFocusRef,
   canQuote,
@@ -237,10 +237,11 @@ export function V2WorkspaceDock({
   working: boolean;
   docked: boolean;
   panelVisible: boolean;
+  layout: { width: number; maximum: number };
   state: ThreadWorkspaceState;
   fullViewShortcutLabel: string;
   onToggleFullView: () => void;
-  onResizeStateChange?: (resizing: boolean, liveWidth: number | null) => void;
+  onLiveWidthChange?: (liveWidth: number | null) => void;
   onCollapse: () => void;
   returnFocusRef: RefObject<HTMLElement | null>;
   canQuote: boolean;
@@ -284,7 +285,6 @@ export function V2WorkspaceDock({
     element: HTMLDivElement;
     originX: number;
     originWidth: number;
-    preferred: number;
     maximum: number;
   } | null>(null);
 
@@ -302,10 +302,13 @@ export function V2WorkspaceDock({
     selectWorkspaceTab(threadID, tabID);
   };
 
+  // A compact dialog can stay open while the active tab (and its opener) changes.
+  const modalOpener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => { modalOpener.current = returnFocusRef.current; }, [returnFocusRef]);
   const dialogRef = useModalFocusTrap<HTMLElement>(!docked && panelVisible, collapsePanel, false, collapseButtonRef, {
     isolateBackground: !docked && panelVisible,
     trapFocus: !docked && panelVisible,
-    returnFocusRef,
+    returnFocusRef: modalOpener,
   });
 
   useEffect(() => { setOpenMenu(null); }, [threadID, panelVisible, activeTab?.id]);
@@ -354,7 +357,7 @@ export function V2WorkspaceDock({
     if (!dragRef.current) return;
     const current = dragRef.current;
     dragRef.current = null;
-    onResizeStateChange?.(false, null);
+    onLiveWidthChange?.(null);
     if (current.element.hasPointerCapture(current.pointerID)) {
       current.element.releasePointerCapture(current.pointerID);
     }
@@ -376,11 +379,6 @@ export function V2WorkspaceDock({
 
   if (!activeTab) return null;
 
-  const computeMaxWidth = (element: HTMLElement | null) => {
-    const stageWidth = element?.closest<HTMLElement>(".v2-conversation-stage")?.clientWidth ?? window.innerWidth;
-    return Math.max(minWorkspaceWidth, Math.min(maxWorkspaceWidth, stageWidth - 340));
-  };
-
   const onResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.isDefaultPrevented() || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape" && dragRef.current) {
@@ -390,32 +388,29 @@ export function V2WorkspaceDock({
       return;
     }
     if (dragRef.current) return;
-    if (resizeWorkspaceByKey(threadID, event.key, computeMaxWidth(event.currentTarget))) event.preventDefault();
+    if (resizeWorkspaceByKey(threadID, event.key, layout.maximum)) event.preventDefault();
   };
 
   const onResizePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || dragRef.current) return;
     event.preventDefault();
     event.currentTarget.focus();
-    const maximum = computeMaxWidth(event.currentTarget);
-    const currentWidth = clampWorkspaceWidth(state.width, maximum);
     dragRef.current = {
       pointerID: event.pointerId,
       element: event.currentTarget,
       originX: event.clientX,
-      originWidth: currentWidth,
-      preferred: state.width,
-      maximum,
+      originWidth: layout.width,
+      maximum: layout.maximum,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
-    onResizeStateChange?.(true, currentWidth);
+    onLiveWidthChange?.(layout.width);
   };
 
   const onResizePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const current = dragRef.current;
     if (!current || current.pointerID !== event.pointerId) return;
     const next = clampWorkspaceWidth(current.originWidth + (current.originX - event.clientX), current.maximum);
-    onResizeStateChange?.(true, next);
+    onLiveWidthChange?.(next);
   };
 
   const onResizePointerUp = (event: PointerEvent<HTMLDivElement>) => {
@@ -423,7 +418,7 @@ export function V2WorkspaceDock({
     if (!current || current.pointerID !== event.pointerId) return;
     const next = clampWorkspaceWidth(current.originWidth + (current.originX - event.clientX), current.maximum);
     dragRef.current = null;
-    onResizeStateChange?.(false, null);
+    onLiveWidthChange?.(null);
     if (next !== current.originWidth) {
       setWorkspaceWidth(threadID, next);
     }
@@ -861,10 +856,10 @@ export function V2WorkspaceDock({
         aria-controls={docked ? `v2-workbench-slot-${sanitizeDomToken(threadID)}` : undefined}
         aria-label={t("调整右侧工作区宽度", "Resize workspace panel")}
         aria-orientation="vertical"
-        aria-valuemax={maxWorkspaceWidth}
+        aria-valuemax={layout.maximum}
         aria-valuemin={minWorkspaceWidth}
-        aria-valuenow={state.width}
-        aria-valuetext={t(`${state.width} 像素`, `${state.width} pixels`)}
+        aria-valuenow={layout.width}
+        aria-valuetext={t(`${layout.width} 像素`, `${layout.width} pixels`)}
         className="v2-workspace-resize-handle"
         hidden={!canResize}
         onDoubleClick={() => setWorkspaceWidth(threadID, defaultWorkspaceWidth)}

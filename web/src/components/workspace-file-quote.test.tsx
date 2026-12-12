@@ -13,21 +13,25 @@ function snapshot(path = "src/example.ts", digest = "a".repeat(64)): WorkspaceEx
     provenance: { version: "context_provenance.v1", source_kind: "workspace_file", source_ref: path,
       content_sha256: digest, instruction_authorized: false } };
 }
-function setup(outcome: WorkspaceQuoteResult = "added") {
-  const client = { workspaceExplore: vi.fn().mockResolvedValue(snapshot()) } as unknown as APIClient;
+function setup(outcome: WorkspaceQuoteResult = "added", file = snapshot()) {
+  const client = { workspaceExplore: vi.fn().mockResolvedValue(file) } as unknown as APIClient;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const quote = vi.fn((_content: string) => outcome);
   const returned = vi.fn();
-  const component = (runID = "actual-run", path = "src/example.ts") => <QueryClientProvider client={queryClient}>
+  const component = (runID = "actual-run", path = file.path) => <QueryClientProvider client={queryClient}>
     <p>Outside the file</p>
     <WorkspaceExplorer client={client} workspaceID="actual-worktree" runID={runID} initialPath={path}
       onQuote={quote} onReturnToDraft={returned} />
   </QueryClientProvider>;
   return { ...render(component()), client, queryClient, quote, returned, component };
 }
+function firstText(container: HTMLElement, line: number) {
+  const content = container.querySelector(`[data-line="${line}"] .explorer-line-content`)!;
+  return document.createTreeWalker(content, NodeFilter.SHOW_TEXT).nextNode()!;
+}
 function select(container: HTMLElement, first: number, firstOffset: number, last: number, lastOffset: number) {
-  const start = container.querySelector(`[data-line="${first}"] .explorer-line-content`)!.firstChild!;
-  const end = container.querySelector(`[data-line="${last}"] .explorer-line-content`)!.firstChild!;
+  const start = firstText(container, first);
+  const end = firstText(container, last);
   act(() => {
     const range = document.createRange(); range.setStart(start, firstOffset); range.setEnd(end, lastOffset);
     const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
@@ -35,6 +39,35 @@ function select(container: HTMLElement, first: number, firstOffset: number, last
   });
 }
 afterEach(() => { document.getSelection()?.removeAllRanges(); });
+
+it("leaves unknown languages and oversized sources as plain text", async () => {
+  const { highlightSourceLines } = await import("./workspace-highlight");
+  const source = "const label = 'hello';";
+  expect(highlightSourceLines(source, "plaintext")).toBeUndefined();
+  expect(highlightSourceLines(source.padEnd(50_001), "typescript")).toBeUndefined();
+});
+
+it("keeps multiline syntax and quotes from a nested token to the next line's column zero", async () => {
+  const lines = ["/* Start", "   End */", 'const label = "<img src=x onerror=alert(1)>";', "  return label;", "const next = 2;", ""];
+  const content = lines.join("\r\n");
+  const { container, quote } = setup("added", { ...snapshot("src/example.tsx"), content,
+    truncated: false, redaction_count: 0, returned_bytes: content.length, total_bytes: content.length });
+  const line = (n: number) => container.querySelector(`[data-line="${n}"] .explorer-line-content`)!;
+  await waitFor(() => expect(line(2)?.querySelector(".hljs-comment")).toHaveTextContent("End */"));
+  expect(Array.from(container.querySelectorAll(".explorer-line-content"), (node) => node.textContent).join("\n")).toBe(content);
+  expect(container.querySelector("img")).toBeNull();
+  act(() => {
+    const range = document.createRange();
+    range.setStart(line(3).querySelector(".hljs-string")!.firstChild!, 2);
+    range.setEnd(line(5).querySelector(".hljs-keyword")!.firstChild!, 0);
+    document.getSelection()!.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Quote selected lines" }));
+  expect(quote.mock.calls[0][0]).toContain("Preview lines 3–4");
+  expect(quote.mock.calls[0][0]).toContain(lines.slice(2, 4).join("\r\n"));
+  expect(quote.mock.calls[0][0]).not.toContain("const next");
+});
 
 it("quotes the full selected source lines with exact provenance, blank lines, safe fences, and no send", async () => {
   const { container, quote, returned, client } = setup();
@@ -69,7 +102,7 @@ it("excludes an end boundary at the next line's column zero and rejects selectio
   act(() => {
     const range = document.createRange();
     range.setStart(screen.getByText("Outside the file").firstChild!, 1);
-    range.setEnd(container.querySelector('[data-line="2"] .explorer-line-content')!.firstChild!, 3);
+    range.setEnd(firstText(container, 2), 3);
     document.getSelection()!.addRange(range);
     document.dispatchEvent(new Event("selectionchange"));
   });

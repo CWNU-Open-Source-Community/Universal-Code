@@ -290,6 +290,38 @@ it("closes selected details before the compact records workspace and restores fo
   expectNoWrites();
 });
 
+it.each([false, true])("enters records from the keyboard menu and returns to its trigger (docked: %s)", async (docked) => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(docked ? 1100 : 579);
+  const { expectNoWrites } = setup();
+  const user = userEvent.setup();
+  const trigger = await screen.findByRole("button", { name: "对话操作" });
+  trigger.focus();
+  await user.keyboard("{ArrowUp}");
+  expect(screen.getByRole("menuitem", { name: "执行记录" })).toHaveFocus();
+  await user.keyboard("{Enter}");
+  const records = await screen.findByRole(docked ? "complementary" : "dialog", { name: "执行记录" });
+  const tab = within(records).getByRole("tab", { name: "执行记录" });
+  if (docked) {
+    expect(tab).toHaveFocus();
+    // Re-selecting the already active records tab still moves focus out of the menu.
+    trigger.focus();
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(tab).toHaveFocus();
+  } else {
+    expect(within(records).getByRole("button", { name: "收起执行记录" })).toHaveFocus();
+    expect(trigger.closest("[inert]")).not.toBeNull();
+    tab.focus();
+    await user.tab({ shift: true });
+    expect(records).toContainElement(document.activeElement as HTMLElement);
+  }
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(screen.queryByRole(docked ? "complementary" : "dialog", { name: "执行记录" })).toBeNull();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("menu", { name: "对话操作" })).toBeVisible();
+  expectNoWrites();
+});
+
 it("keeps exact run and UI evidence links in the records header menu", async () => {
   const { onOpenTool, expectNoWrites } = setup(true);
   const user = userEvent.setup();
@@ -392,11 +424,24 @@ it("returns compact records to the action menu after resizing", async () => {
   expectNoWrites();
 });
 
-it("guards the dirty file editor before switching to execution records", async () => {
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+it.each([false, true])("guards the dirty file editor before switching to records (narrowed: %s)", async (narrowed) => {
+  let width = 1200;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+  let resize: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(element: Element) {
+      if (element.classList.contains("v2-conversation")) resize = () => this.callback([], this as unknown as ResizeObserver);
+    }
+    disconnect() {}
+  });
   const { expectNoWrites } = setup(false, true);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "工作区文件" }));
+  if (narrowed) {
+    act(() => { width = 579; resize(); });
+    expect(screen.queryByRole("complementary", { name: "工作区文件" })).toBeNull();
+  }
   await user.click(await screen.findByRole("button", { name: "对话操作" }));
   await user.click(screen.getByRole("menuitem", { name: "执行记录" }));
   const guard = await screen.findByRole("dialog");
@@ -407,8 +452,10 @@ it("guards the dirty file editor before switching to execution records", async (
   await user.click(await screen.findByRole("button", { name: "对话操作" }));
   await user.click(screen.getByRole("menuitem", { name: "执行记录" }));
   await user.click(screen.getByRole("button", { name: "保留草稿" }));
-  expect(await screen.findByRole("complementary", { name: "执行记录" })).toBeVisible();
+  const records = await screen.findByRole(narrowed ? "dialog" : "complementary", { name: "执行记录" });
+  expect(records).toBeVisible();
   expect(getThreadWorkspaceState("thread-a").activeTabID).toBe("records");
+  expect(records).toContainElement(document.activeElement as HTMLElement);
   expectNoWrites();
 });
 

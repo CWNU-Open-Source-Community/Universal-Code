@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { updateBrowserStorageRecord } from "../lib/browser-storage-record";
 import { formatWorkspacePathLabel } from "../lib/format";
 import type { LocaleText } from "../lib/locale";
@@ -15,6 +15,7 @@ const changedEvent = workspaceTabsChangedEvent;
 export const defaultWorkspaceWidth = 488;
 export const minWorkspaceWidth = 340;
 export const maxWorkspaceWidth = 960;
+export const compactConversationWidth = 720;
 const maxTabsPerThread = 12;
 
 export type WorkspaceFileTab = {
@@ -84,6 +85,23 @@ interface PersistedWorkspaceStore {
 
 export const clampWorkspaceWidth = (width: number, maximum = maxWorkspaceWidth) =>
   Math.max(minWorkspaceWidth, Math.min(Math.max(minWorkspaceWidth, maximum), Math.round(width)));
+
+// Measure the space left by the sidebar, including while it is being dragged.
+// Keep the user's preferred width separate so a temporary squeeze is reversible.
+export function useWorkspaceLayout(preferredWidth: number, liveWidth: number | null) {
+  const [stageWidth, setStageWidth] = useState(0);
+  const stageRef = useCallback((stage: HTMLElement | null) => {
+    if (!stage) return;
+    const measure = () => setStageWidth(stage.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+  const maximum = clampWorkspaceWidth(stageWidth - 340);
+  return { stageRef, stageWidth, maximum, width: clampWorkspaceWidth(liveWidth ?? preferredWidth, maximum) };
+}
 
 const emptyTabs: WorkspaceTab[] = [];
 
@@ -795,7 +813,12 @@ export function resizeWorkspaceByKey(threadID: string, key: string, maximum: num
   const target = key === "Home" ? minWorkspaceWidth : key === "End" ? maximum
     : key === "Enter" ? defaultWorkspaceWidth : undefined;
   if (!delta && target === undefined) return false;
-  setWorkspaceWidth(threadID, (width) => clampWorkspaceWidth(target ?? Math.min(width, maximum) + delta, maximum));
+  setWorkspaceWidth(threadID, (width) => {
+    if (target !== undefined) return target;
+    const visible = clampWorkspaceWidth(width, maximum);
+    const next = clampWorkspaceWidth(visible + delta, maximum);
+    return next === visible ? width : next;
+  });
   return true;
 }
 

@@ -5,6 +5,7 @@ import { AlertTriangle, History, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import { useLocale } from "../lib/locale";
 import { usePrayuTheme } from "../lib/appearance";
+import { languageForPath } from "../lib/file-language";
 import { ErrorState, LoadingState, StatusBadge } from "./common";
 
 export function FileProposalRecovery({ client, runID, editID, onClose }: {
@@ -83,11 +84,4 @@ function RecoveryStatus({ children, onClose }: {
     </header>
     {children}
   </section>;
-}
-
-function languageForPath(path: string): string {
-  const extension = path.includes(".") ? path.slice(path.lastIndexOf(".") + 1).toLowerCase() : "";
-  return ({ go: "go", ts: "typescript", tsx: "typescript", js: "javascript",
-    jsx: "javascript", json: "json", md: "markdown", py: "python", rs: "rust",
-    css: "css", html: "html", yaml: "yaml", yml: "yaml", sh: "shell" } as Record<string, string>)[extension] ?? "plaintext";
 }

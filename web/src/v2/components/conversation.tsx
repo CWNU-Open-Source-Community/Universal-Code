@@ -59,6 +59,7 @@ import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { eventShortcut, shortcutLabel, useChatPreferences } from "../chat-preferences";
 import {
   collapseWorkspacePanel,
+  compactConversationWidth,
   focusWorkspaceFiles,
   focusWorkspaceSingletonTab,
   openWorkspaceFile,
@@ -67,6 +68,7 @@ import {
   toggleWorkspaceFullView,
   toggleWorkspaceSingletonTab,
   useThreadWorkspaceState,
+  useWorkspaceLayout,
 } from "../workspace-tabs";
 import { V2FileWorkspaceContent, V2WorkspaceDock } from "./workspace-dock";
 import { V2ThreadExport } from "./thread-export";
@@ -300,11 +302,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const fullViewShortcut = Object.values(chatPreferences.shortcuts).includes("Mod+Shift+F") ? "" : "Mod+Shift+F";
   const fullViewShortcutLabel = fullViewShortcut ? shortcutLabel(fullViewShortcut) : "";
   const [contextOpen, setContextOpen] = useState(false);
-  const [roomForDock, setRoomForDock] = useState(false);
   const [compactPaneOpen, setCompactPaneOpen] = useState(false);
-  const [dockResizing, setDockResizing] = useState(false);
   const [liveDockWidth, setLiveDockWidth] = useState<number | null>(null);
-  const docked = roomForDock;
+  const layout = useWorkspaceLayout(workspaceState.width, liveDockWidth);
+  const docked = layout.stageWidth > compactConversationWidth;
   const hasWorkspaceTabs = activeWorkspaceTab !== null;
   const dockVisible = docked && hasWorkspaceTabs && workspaceState.open;
   const modalVisible = !docked && hasWorkspaceTabs && compactPaneOpen;
@@ -327,14 +328,17 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const terminalReturnFocus = useRef<HTMLElement | null>(null);
   const terminalAvailable = desktopUserTerminalEnabled();
   const currentRunIDRef = useRef("");
+  const focusRecordsOnOpen = useRef(false);
+  const focusAfterCollapse = useRef<HTMLElement | null>(null);
 
   const openSingletonSurface = useCallback((kind: "terminal" | "preview" | "browser" | "review" | "records") => {
     setContextOpen(false);
     const perform = () => {
+      focusRecordsOnOpen.current = docked && kind === "records";
       focusWorkspaceSingletonTab(threadID, kind);
       if (!docked) setCompactPaneOpen(true);
     };
-    if (workspaceVisible && activeWorkspaceTab?.kind === "file") {
+    if ((workspaceVisible || !docked) && activeWorkspaceTab?.kind === "file") {
       leaveFileEdit(perform);
       return;
     }
@@ -381,7 +385,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       openWorkspaceFile(threadID, { path, line, runID }, currentRunIDRef.current || undefined);
       if (!docked) setCompactPaneOpen(true);
     };
-    if (workspaceVisible && activeWorkspaceTab?.kind === "file") {
+    if ((workspaceVisible || !docked) && activeWorkspaceTab?.kind === "file") {
       leaveFileEdit(perform);
       return;
     }
@@ -471,7 +475,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const confirmedExecution = client.hasThreadExecutionRead === true && !executionQuery.isError &&
     executionQuery.data?.thread_id === threadID ? executionQuery.data : undefined;
   const stopAction = useV2ThreadStop(client, threadID, confirmedExecution);
-  const conversationRef = useRef<HTMLElement>(null);
   const workbenchSlot = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -725,7 +728,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     setMenuOpen(false);
     setContextOpen(false);
     setCompactPaneOpen(false);
-    setDockResizing(false);
+    focusRecordsOnOpen.current = false;
+    focusAfterCollapse.current = null;
     setLiveDockWidth(null);
     setReviewFileTarget(undefined);
     setReviewToolTarget(undefined);
@@ -807,23 +811,22 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   }, [menuOpen]);
 
   useLayoutEffect(() => {
-    const container = conversationRef.current;
-    if (!container) return;
-    const shell = container.closest<HTMLElement>(".v2-shell");
-    const measure = () => {
-      const fits = (shell ?? container).clientWidth > (shell?.classList.contains("has-sidebar") ? 960 : 720);
-      if (!fits && workbenchSlot.current?.contains(document.activeElement)) {
-        workspaceFocusTarget.current?.focus();
-      }
-      setRoomForDock(fits);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    if (shell) observer.observe(shell);
-    return () => observer.disconnect();
-  }, [detailQuery.isSuccess]);
+    // A full view keeps the header inert until the collapse has actually committed.
+    if (!dockVisible && focusAfterCollapse.current) {
+      focusAfterCollapse.current.focus();
+      focusAfterCollapse.current = null;
+    }
+    if (!docked) {
+      focusRecordsOnOpen.current = false;
+      if (workbenchSlot.current?.contains(document.activeElement)) workspaceFocusTarget.current?.focus();
+      return;
+    }
+    // Tab activation can complete after the action menu has unmounted (IndexedDB).
+    if (focusRecordsOnOpen.current && dockVisible && activeWorkspaceTab?.kind === "records") {
+      focusRecordsOnOpen.current = false;
+      workbenchSlot.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    }
+  }, [docked, dockVisible, activeWorkspaceTab?.kind, menuOpen]);
 
   useEffect(() => { if (docked) setCompactPaneOpen(false); }, [docked]);
 
@@ -963,14 +966,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     return "added";
   };
   const handleCollapseWorkspace = () => {
-    const focusInsideDock = Boolean(workbenchSlot.current?.contains(document.activeElement));
+    if (docked && workbenchSlot.current?.contains(document.activeElement)) {
+      focusAfterCollapse.current = workspaceFocusTarget.current;
+    }
     setCompactPaneOpen(false);
     collapseWorkspacePanel(threadID);
-    if (docked && focusInsideDock) {
-      // Full view makes the whole chat column inert, including its header.
-      // Restore focus after React has made that column interactive again.
-      requestAnimationFrame(() => workspaceFocusTarget.current?.focus());
-    }
   };
   const handlePreviewStartRequest = () => {
     if (!onDraftChange) return;
@@ -983,7 +983,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       request, phase: "draft",
     });
   };
-  const effectiveDockWidth = liveDockWidth ?? workspaceState.width;
   const renderWorkspaceDock = (isDocked: boolean, isVisible: boolean) => (
     <V2WorkspaceDock
       canQuote={Boolean(onDraftChange)}
@@ -993,16 +992,14 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       detail={detail}
       docked={isDocked}
       fullViewShortcutLabel={fullViewShortcutLabel}
+      layout={layout}
       key={threadID}
       onAddComment={onDraftChange ? addReviewComment : undefined}
       onCollapse={handleCollapseWorkspace}
       onOpenWorktree={onOpenWorktree}
       onRequestChange={appendDraftAndReveal}
       onRequestPreviewStart={handlePreviewStartRequest}
-      onResizeStateChange={(resizing, width) => {
-        setDockResizing(resizing);
-        setLiveDockWidth(width);
-      }}
+      onLiveWidthChange={setLiveDockWidth}
       onReturnToDraft={() => appendDraftAndReveal("")}
       onToggleFullView={() => toggleWorkspaceFullView(threadID)}
       panelVisible={isVisible}
@@ -1079,7 +1076,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       </div>
     </nav>
   );
-  return <section className="v2-conversation" ref={conversationRef}>
+  return <section className="v2-conversation" ref={layout.stageRef}>
     <div className={`v2-conversation-stage${stageFullView ? " is-full-view" : ""}`}>
     <div className="v2-conversation-main-column" ref={mainColumnRef} aria-hidden={stageFullView || undefined} inert={stageFullView}>
     <header className="v2-conversation-header">
@@ -1123,7 +1120,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
             setMenuOpen(false); setContextOpen(true);
           }} role="menuitem" tabIndex={-1} type="button"><BookOpen aria-hidden="true" size={15} />{t("查看上下文", "View context")}</button>
           <button onClick={() => {
-            setMenuOpen(false); openSingletonSurface("records");
+            setMenuOpen(false); menuTriggerRef.current?.focus(); openSingletonSurface("records");
           }} role="menuitem" tabIndex={-1} type="button">
             <Microscope aria-hidden="true" size={15} />{t("执行记录", "Execution records")}</button>
         </div>}
@@ -1297,11 +1294,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     {!modalVisible && <div
       aria-hidden={!dockVisible}
       className={`v2-workbench-slot${dockVisible ? " is-open" : ""}`}
-      data-resizing={dockResizing ? "true" : undefined}
+      data-resizing={liveDockWidth !== null || undefined}
       id={`v2-workbench-slot-${threadID.replace(/[^a-zA-Z0-9_-]/gu, "-")}`}
       inert={!dockVisible}
       ref={workbenchSlot}
-      style={{ "--v2-workbench-width": `${effectiveDockWidth}px` } as CSSProperties}
+      style={{ "--v2-workbench-width": `${layout.width}px` } as CSSProperties}
     >
       {hasWorkspaceTabs && renderWorkspaceDock(true, dockVisible)}
     </div>}
