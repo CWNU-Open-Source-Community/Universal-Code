@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+import run_go_checks
+
 _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 CHECKS = ("full", "backend", "store", "web", "journeys", "lsp", "rust", "native",
           "ui", "race", "audit", "packaging")
@@ -68,8 +70,9 @@ def classify_paths(paths: Sequence[bytes], affected: Sequence[str] = ()) -> dict
                 checks["native"] = True
             if path.startswith(_RACE_PREFIXES):
                 checks["race"] = True
-            if path.startswith(("internal/releasegate/", "internal/packagede2e/",
-                                "cmd/releasegate/", "cmd/releasegen/", "cmd/packagede2e/")):
+            if path in run_go_checks.WINDOWS_DESKTOP_RESOURCES or path.startswith((
+                    "internal/releasegate/", "internal/packagede2e/",
+                    "cmd/releasegate/", "cmd/releasegen/", "cmd/packagede2e/")):
                 checks["packaging"] = checks["native"] = True
         elif path.startswith("web/"):
             checks["web"] = True
@@ -156,8 +159,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--head", default="")
     args = parser.parse_args(argv)
     try:
-        from run_go_checks import collect_packages, select_plan
-
         full = args.event in {"schedule", "workflow_dispatch"}
         if args.event not in {"pull_request", "push", "schedule", "workflow_dispatch"}:
             raise ClassificationError(f"unsupported event: {args.event}")
@@ -165,10 +166,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         checks = dict.fromkeys(CHECKS, True) if full else classify_paths(paths)
         go_plan = {}
         if checks["backend"]:
-            packages = collect_packages(args.repo)
+            packages = run_go_checks.collect_packages(args.repo)
             go_paths = [path for path in paths if path.startswith((b"internal/", b"cmd/"))
                         or path == b"docs/openapi.json"]
-            go_plan = select_plan(packages, go_paths, full=checks["full"])
+            go_plan = run_go_checks.select_plan(packages, go_paths, full=checks["full"])
             if go_plan["full"]:
                 checks = dict.fromkeys(CHECKS, True)
             else:

@@ -135,19 +135,20 @@ class ClassifyPathsTests(unittest.TestCase):
 
 @patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""})
 class GoPlanClassificationTests(unittest.TestCase):
-    def classify(self, path):
+    def classify(self, *paths):
         root = Path("fixture-repo").absolute()
         module = "cyberagent-workbench"
         records = []
         for directory, imports in (
                 ("internal/agentpackages", []), ("internal/mcp", []), ("internal/plugins", []),
                 ("internal/application", []), ("internal/app", ["internal/application"]),
-                ("internal/httpapi", ["internal/application"]), ("internal/store", [])):
+                ("internal/httpapi", ["internal/application"]), ("internal/store", []),
+                ("internal/releasegate", [])):
             records.append({"ImportPath": module + "/" + directory,
                             "Dir": str(root / directory), "Module": {"Path": module, "Dir": str(root)},
                             "Imports": [module + "/" + imported for imported in imports]})
         output = StringIO()
-        with patch("classify_changes.changed_paths", return_value=[path]), \
+        with patch("classify_changes.changed_paths", return_value=list(paths)), \
                 patch("run_go_checks.collect_packages", return_value=records), \
                 redirect_stdout(output), redirect_stderr(StringIO()):
             self.assertEqual(main(["--event", "pull_request", "--repo", str(root)]), 0)
@@ -155,6 +156,35 @@ class GoPlanClassificationTests(unittest.TestCase):
         checks, plan = json.loads(values["checks"]), json.loads(values["go_plan"])
         runner.validate_plan(plan)
         return {key for key, selected in checks.items() if selected}, plan
+
+    def test_windows_desktop_resources_select_brand_tests_and_native_packaging(self):
+        # The Linux package graph has no desktop-tagged command.
+        amd64 = b"cmd/cyberagent-desktop/traverse_board_windows_amd64.syso"
+        arm64 = b"cmd/cyberagent-desktop/traverse_board_windows_arm64.syso"
+        native = {"backend", "native", "packaging"}
+        for paths, expected in (
+                ((amd64,), native),
+                ((arm64,), native),
+                ((amd64, arm64, b"web/src/v2/sketchbook.css"), native | {"web", "journeys"})):
+            with self.subTest(paths=paths):
+                checks, plan = self.classify(*paths)
+                self.assertEqual(checks, expected)
+                self.assertFalse(plan["full"])
+                self.assertEqual(plan["test"], ["cyberagent-workbench/internal/releasegate"])
+                self.assertEqual(plan["production_affected"], [])
+                self.assertEqual(plan["fallback_reasons"], [])
+
+    def test_known_desktop_resource_does_not_mask_unowned_inputs(self):
+        known = b"cmd/cyberagent-desktop/traverse_board_windows_amd64.syso"
+        for other in (b"cmd/cyberagent-desktop/traverse_board_windows_386.syso",
+                      known + b".bak", b"cmd/cyberagent-desktop/main.go",
+                      b"cmd/other/traverse_board_windows_amd64.syso"):
+            with self.subTest(other=other):
+                checks, plan = self.classify(known, other)
+                self.assertEqual(checks, set(CHECKS))
+                self.assertTrue(plan["full"])
+                self.assertEqual(len(plan["fallback_reasons"]), 1)
+                self.assertIn(other.decode(), plan["fallback_reasons"][0])
 
     def test_indirect_dto_change_keeps_openapi_golden_without_full_httpapi_suite(self):
         checks, plan = self.classify(b"internal/application/github_review_service.go")
@@ -300,6 +330,7 @@ class WorkflowGateTests(unittest.TestCase):
             (b"cmd/workbenchjourney/main.go", {"web-build"}),
             (b"internal/codeintel/runtime.go", {"code-intel-lsp"}),
             (b"scripts/build-desktop.ps1", {"desktop", "desktop-macos"}),
+            (b"cmd/cyberagent-desktop/traverse_board_windows_arm64.syso", {"desktop", "desktop-macos"}),
             (b"analyzers/src/lib.rs", {"rust", "desktop", "desktop-macos"}),
             (b".github/workflows/ci.yml", optional),
         )
