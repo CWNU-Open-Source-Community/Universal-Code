@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft, File, Folder, FolderOpen, Paperclip, Pencil, Search, ShieldCheck, X } from "lucide-react";
 import type { APIClient } from "../api/client";
@@ -81,6 +81,8 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     mutationFn: (sourcePath: string) => client.issueFileEditProposalSource(runID, sourcePath),
   });
   const parent = useMemo(() => parentPath(path), [path]);
+  const source = query.data?.kind === "file" ? query.data.content : undefined;
+  const lines = useMemo(() => source?.split("\n") ?? [], [source]);
   const navigate = (nextPath: string, nextLine?: number) => leave(() => {
     proposalSource.reset();
     setLocation({ path: nextPath, line: nextLine, view: "source" });
@@ -226,7 +228,6 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     snapshot.kind === "file" && (() => {
       const isMarkdown = /\.(md|markdown|mdown)$/iu.test(snapshot.path);
       const showPreview = isMarkdown && location.view === "preview";
-      const lines = snapshot.content.split("\n");
       const lineOutOfRange = highlightLine !== undefined && (highlightLine < 1 || highlightLine > lines.length);
       const lineHighlighted = highlightLine !== undefined && highlightLine >= 1 && highlightLine <= lines.length;
       return <div className="explorer-file">
@@ -259,7 +260,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   </section>;
 }
 
-function SourceLines({ content, lines, path, highlightLine, highlightedLineRef }: {
+const SourceLines = memo(function SourceLines({ content, lines, path, highlightLine, highlightedLineRef }: {
   content: string;
   lines: string[];
   path: string;
@@ -288,17 +289,24 @@ function SourceLines({ content, lines, path, highlightLine, highlightedLineRef }
   }, [content, language, highlight]);
   const tokens = useMemo(() => highlight?.(content, language), [content, language, highlight]);
   return <div className="explorer-file-lines" ref={reader}>
-    {lines.map((lineContent, index) => {
-      const lineNum = index + 1;
-      const isHighlight = lineNum === highlightLine;
-      return <div className={`explorer-file-line${isHighlight ? " is-highlighted" : ""}`}
-        key={lineNum} ref={isHighlight ? highlightedLineRef : undefined} data-line={lineNum}>
-        <span className="explorer-line-number">{lineNum}</span>
-        <span className="explorer-line-content">{tokens?.[index] ?? lineContent}</span>
-      </div>;
-    })}
+    <div className="explorer-source-body">
+      <div className="explorer-source-grid" style={{ gridTemplateRows: `repeat(${lines.length}, auto)` }}>
+        <div className="explorer-line-numbers" aria-hidden="true">
+          {lines.map((_, index) => <span className={`explorer-line-number${index + 1 === highlightLine ? " is-highlighted" : ""}`}
+            key={index}>{index + 1}</span>)}
+        </div>
+        {lines.map((lineContent, index) => {
+          const lineNum = index + 1;
+          const isHighlight = lineNum === highlightLine;
+          return <div className={`explorer-file-line${isHighlight ? " is-highlighted" : ""}`}
+            key={lineNum} ref={isHighlight ? highlightedLineRef : undefined} data-line={lineNum}>
+            <span className="explorer-line-content">{tokens?.[index] ?? lineContent}</span>
+          </div>;
+        })}
+      </div>
+    </div>
   </div>;
-}
+});
 
 function WorkspaceSearchResults({ client, runID, pending, query, onAttach, onClear, onOpen }: {
   client: APIClient;
