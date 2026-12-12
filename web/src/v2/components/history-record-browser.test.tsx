@@ -18,8 +18,26 @@ const record = (id: string) => ({ id, status: "completed", updated_at: "2026-09-
 const page = (items: unknown[], next_cursor = "") => ({ items, page: { limit: 50, next_cursor } });
 
 describe("History record browser", () => {
+  it("restores an older record after the history query was evicted", async () => {
+    const getPage = vi.fn().mockResolvedValueOnce(page([record("run-new")], "older"))
+      .mockResolvedValueOnce(page([record("run-old")], "oldest"));
+    mount(getPage, { kind: "run", id: "run-old", search: "old", scrollTop: 200, pageCount: 2 });
+    expect(await screen.findByRole("button", { name: "打开运行记录 run-old" })).toHaveFocus();
+    expect(getPage).toHaveBeenCalledTimes(2);
+    expect(getPage.mock.calls[1][2]).toBe("older");
+  });
+
+  it("stops at the previously loaded pages if an older record was removed", async () => {
+    const getPage = vi.fn().mockResolvedValueOnce(page([record("run-new")], "older"))
+      .mockResolvedValueOnce(page([record("run-other")], "unvisited"));
+    mount(getPage, { kind: "run", id: "run-old", search: "old", scrollTop: 200, pageCount: 2 });
+    await waitFor(() => expect(screen.getByRole("searchbox")).toHaveFocus());
+    expect(getPage).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "加载更早运行记录" })).toBeEnabled();
+  });
+
   it("falls back to the restored search when the original record is no longer present", async () => {
-    mount(vi.fn().mockResolvedValue(page([])), { kind: "run", id: "run-old", search: "old", scrollTop: 200 });
+    mount(vi.fn().mockResolvedValue(page([])), { kind: "run", id: "run-old", search: "old", scrollTop: 200, pageCount: 1 });
     await screen.findByText("已加载记录中没有匹配项");
     const search = screen.getByRole("searchbox", { name: "搜索运行记录" });
     expect(search).toHaveFocus();
@@ -29,7 +47,7 @@ describe("History record browser", () => {
   it("keeps user focus when a slow return query finishes", async () => {
     let resolve!: (value: ReturnType<typeof page>) => void;
     const getPage = vi.fn(() => new Promise<ReturnType<typeof page>>((done) => { resolve = done; }));
-    mount(getPage, { kind: "session", id: "session-b", search: "session", scrollTop: 200 });
+    mount(getPage, { kind: "session", id: "session-b", search: "session", scrollTop: 200, pageCount: 1 });
     const search = screen.getByRole("searchbox", { name: "搜索会话记录" });
     search.focus();
     resolve(page([record("session-b")]));
@@ -60,7 +78,7 @@ describe("History record browser", () => {
     expect(screen.getByText("已加载记录中没有匹配项")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "加载更早运行记录" }));
     await user.click(await screen.findByRole("button", { name: "打开运行记录 run-old" }));
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-old", { search: "run-old", scrollTop: 0 });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-old", { search: "run-old", scrollTop: 0, pageCount: 2 });
     expect(getPage).toHaveBeenLastCalledWith("/runs", { limit: 50 }, "older", expect.any(AbortSignal));
     expect(getPage).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "搜索已加载的运行 ID");
@@ -77,7 +95,7 @@ describe("History record browser", () => {
     await user.click(screen.getByRole("button", { name: "会话记录" }));
     await user.click(await screen.findByRole("button", { name: "打开会话记录 session-b" }));
     expect(screen.getByRole("button", { name: "打开会话记录 session-a" })).toHaveTextContent("未关闭");
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("session", "session-b", { search: "", scrollTop: 0 });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("session", "session-b", { search: "", scrollTop: 0, pageCount: 1 });
     expect(getPage).toHaveBeenCalledExactlyOnceWith("/sessions", { limit: 50 }, "", expect.any(AbortSignal));
     expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "搜索已加载的会话标题或 ID");
   });
@@ -116,7 +134,7 @@ describe("History record browser", () => {
     expect(failed.querySelector(".v2-record-status")).toHaveClass("is-failed");
     expect(pending.querySelector(".v2-record-status")).toHaveClass("is-pending");
     await user.click(pending);
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-approval", { search: "", scrollTop: 0 });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("run", "run-approval", { search: "", scrollTop: 0, pageCount: 1 });
     expect(getPage).toHaveBeenCalledOnce();
   });
 

@@ -786,6 +786,16 @@ async function keepDraft(page: Page) {
   await expect(dialog).toBeHidden();
 }
 
+async function closeFilesKeepingDraft(page: Page) {
+  await page.getByRole("button", { name: "关闭文件面板", exact: true }).click();
+  await keepDraft(page);
+  // The guard disappears before the workspace transaction commits. The toolbar
+  // then moves with the dock until the closing transition finishes.
+  const files = page.getByRole("button", { name: "工作区文件", exact: true });
+  await expect(files).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".v2-workbench-slot")).toBeHidden();
+}
+
 test("manual file draft survives file switches, panel close and a browser reload", async ({ page }, info) => {
   const timings: Timing[] = [];
   try {
@@ -811,14 +821,12 @@ test("manual file draft survives file switches, panel close and a browser reload
       await expect(editor.locator(".view-lines")).toContainText(marker);
     });
     await measure(timings, "close-and-reopen-file-draft", async () => {
-      await page.getByRole("button", { name: "关闭文件面板", exact: true }).click();
-      await keepDraft(page);
+      await closeFilesKeepingDraft(page);
       await openFiles(page);
       await editReadme(page);
       await expect(editor.locator(".view-lines")).toContainText(marker);
     });
-    await page.getByRole("button", { name: "关闭文件面板", exact: true }).click();
-    await keepDraft(page);
+    await closeFilesKeepingDraft(page);
     await page.reload();
     await reconnect(page);
     await narrowConversation(page);
@@ -830,9 +838,7 @@ test("manual file draft survives file switches, panel close and a browser reload
     expect(await readFile(join(metadata().workspace, "README.md"), "utf8")).toBe(original);
     await withinViewport(page.locator(".v2-file-drawer"), page);
     await withinViewport(page.getByRole("button", { name: "关闭文件面板", exact: true }), page);
-    // Settle the explicit leave guard before closing the page.
-    await page.getByRole("button", { name: "关闭文件面板", exact: true }).click();
-    await keepDraft(page);
+    await closeFilesKeepingDraft(page);
   } finally { await record(timings, info); }
 });
 

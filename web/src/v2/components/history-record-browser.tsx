@@ -11,8 +11,9 @@ import "./secondary-page.css";
 import "./history-page.css";
 
 type RecordKind = "run" | "session";
-export type HistoryRecordPosition = { kind: RecordKind; id: string; search: string; scrollTop: number };
-export type OpenHistoryRecord = (kind: RecordKind, id: string, position: Pick<HistoryRecordPosition, "search" | "scrollTop">) => void;
+type RecordListPosition = { search: string; scrollTop: number; pageCount: number };
+export type HistoryRecordPosition = RecordListPosition & { kind: RecordKind; id: string };
+export type OpenHistoryRecord = (kind: RecordKind, id: string, position: RecordListPosition) => void;
 
 export function HistoryRecordBrowser({ client, initialPosition, onOpen }: {
   client: APIClient;
@@ -54,22 +55,28 @@ function RecordList({ client, kind, restore, onOpen }: {
     initialPageParam: "", getNextPageParam: (page) => page.page.next_cursor || undefined,
     retry: false,
   });
+  const pageCount = query.data?.pages.length ?? 0;
+  const { isPending, isFetching, isError, hasNextPage, fetchNextPage } = query;
   useLayoutEffect(() => {
     if (!restore || !pendingReturn.current) return;
-    if (query.isPending) {
+    const row = returnRow.current;
+    // Inactive queries can expire while viewing a detail. Only reload up to the
+    // depth the user already visited, even if the selected record disappeared.
+    const needsPage = !row && hasNextPage && pageCount < restore.pageCount;
+    if (isPending || (!row && isError) || needsPage) {
+      if (needsPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
       // A refetch must not pull focus away after the user has moved on.
       const cancel = () => { pendingReturn.current = false; };
       document.addEventListener("focusin", cancel);
       return () => document.removeEventListener("focusin", cancel);
     }
     pendingReturn.current = false;
-    const row = returnRow.current;
     const page = row?.closest<HTMLElement>(".v2-page-scroll");
     if (page) page.scrollTop = restore.scrollTop;
     const target = row ?? searchField.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
-  }, [query.isPending, restore]);
+  }, [fetchNextPage, hasNextPage, isError, isFetching, isPending, pageCount, restore]);
   const loaded = useMemo(() => [...new Map((query.data?.pages ?? []).flatMap((page) => page.items)
     .map((record) => [record.id, record])).values()], [query.data]);
   const normalized = search.trim().toLocaleLowerCase();
@@ -85,13 +92,13 @@ function RecordList({ client, kind, restore, onOpen }: {
     {query.isError && <p role="alert">{t(`${label}加载失败`, `Could not load ${label.toLowerCase()}`)}
       <button onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
         type="button">{t(`重试${label}`, `Retry ${label.toLowerCase()}`)}</button></p>}
-    {!query.isPending && !query.isError && visible.length === 0 && <p role="status">
+    {!query.isPending && !query.isFetchingNextPage && !query.isError && visible.length === 0 && <p role="status">
       {normalized ? t("已加载记录中没有匹配项", "No matches in loaded records") : t(`暂无${label}`, `No ${label.toLowerCase()} yet`)}</p>}
     <ul className="v2-record-list">{visible.map((record) => <li key={record.id}>
       <button aria-label={t(`打开${label} ${record.id}`, `Open ${label.toLowerCase()} ${record.id}`)}
         ref={restore?.id === record.id ? returnRow : undefined} type="button"
         onClick={(event) => onOpen(kind, record.id, {
-          search, scrollTop: event.currentTarget.closest(".v2-page-scroll")?.scrollTop ?? 0,
+          search, pageCount, scrollTop: event.currentTarget.closest(".v2-page-scroll")?.scrollTop ?? 0,
         })}>
         <span className="v2-record-name"><strong>{"title" in record && record.title ? record.title : record.id}</strong>
           {"title" in record && record.title && <code>{record.id}</code>}</span>
