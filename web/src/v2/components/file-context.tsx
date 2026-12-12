@@ -82,7 +82,8 @@ export function V2FileContext({ client, workspaceID, files, onChange, disabled, 
           ref={close} type="button"><X aria-hidden="true" size={17} /></button></header>
         <p>{t("最多引用 4 个文件，发送时附加。", "Attach up to 4 file references when you send.")}</p>
         {error && <p role="alert">{error}</p>}
-        <WorkspaceExplorer client={client} workspaceID={workspaceID} onSelectReference={(file) => {
+        {/* Navigation replaces the focused row. Keep keyboard events inside the picker while the next path loads. */}
+        <WorkspaceExplorer client={client} workspaceID={workspaceID} onPathChange={() => close.current?.focus()} onSelectReference={(file) => {
           if (disabled || unavailableReason) return;
           try {
             onChange((current) => withV2FileReference(current, file,

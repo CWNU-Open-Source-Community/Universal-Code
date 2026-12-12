@@ -62,6 +62,23 @@ it("selects files before a Thread exists and keeps each project's references sep
   expect(client.submitThreadTurn).not.toHaveBeenCalled();
 });
 
+it("keeps Escape available when opening a file removes the focused directory entry", async () => {
+  const { client, wrapper } = setup();
+  const user = userEvent.setup();
+  render(<V2Composer client={client} threadID="" workspaceID="workspace-1" workspaces={[]}
+    onSubmit={async () => undefined} onWorkspaceChange={() => undefined} />, { wrapper });
+  const trigger = screen.getByRole("button", { name: "添加附件" });
+  await user.click(trigger);
+  await user.click(screen.getByRole("menuitem", { name: "引用项目文件" }));
+  (await screen.findByRole("button", { name: /README.md/ })).focus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("button", { name: "引用此文件" });
+  expect(screen.getByRole("button", { name: "关闭文件选择" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "选择项目文件" })).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
+
 it("selects a file with its digest, restores the selection across views and keeps late selections", async () => {
   const user = userEvent.setup();
   const { client, wrapper } = setup();
