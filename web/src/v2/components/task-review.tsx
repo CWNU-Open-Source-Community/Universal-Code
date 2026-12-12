@@ -230,9 +230,7 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
           <button onClick={() => selectTab("overview", true)} type="button"><ArrowLeft size={14} aria-hidden="true" />{t("返回任务改动", "Back to task changes")}</button>
           <h2>{primaryTabs.find((item) => item.value === tab)?.label ?? historyTabs.find(([value]) => value === tab)?.[1]}</h2></div>}
         {tab === "overview" && <TaskOverview client={client} threadID={detail.thread.id} onFeedback={onRequestChange} onAddComment={addComment}
-          onReviewFile={reviewFile} onGit={() => selectTab("git", true)}
-          onPullRequest={() => selectTab("pr", true)}
-          onChecks={() => selectTab("checks", true)}
+          onReviewFile={reviewFile}
           currentRunDetail={currentPlanQuery.data} />}
         {tab === "git" && <TaskGit client={client} threadID={detail.thread.id} working={working} onFeedback={onRequestChange} onAddComment={addComment} onPullRequest={() => selectTab("pr", true)} onOpenWorktree={onOpenWorktree} />}
         {tab === "pr" && <TaskPullRequest client={client} threadID={detail.thread.id} working={working} onFeedback={onRequestChange} onGit={() => selectTab("git", true)} />}

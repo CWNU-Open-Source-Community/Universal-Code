@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useLocale } from "../../lib/locale";
+import { useThreadWorkspaceState } from "../workspace-tabs";
 import "./sidebar-layout.css";
 
 export const sidebarWidthKey = "universal-code.sidebar-width.v1";
@@ -11,8 +12,8 @@ const clampWidth = (width: number, maximum = maximumWidth) => Math.max(minimumWi
 function readWidth() {
   try {
     const value = Number(localStorage.getItem(sidebarWidthKey));
-    return Number.isFinite(value) && value >= minimumWidth && value <= maximumWidth ? value : defaultWidth;
-  } catch { return defaultWidth; }
+    return Number.isFinite(value) && value >= minimumWidth && value <= maximumWidth ? value : null;
+  } catch { return null; }
 }
 
 function saveWidth(width: number) {
@@ -20,7 +21,8 @@ function saveWidth(width: number) {
   catch { /* A display preference must not block the workbench. */ }
 }
 
-export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow }: {
+export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow, threadID = "" }: {
+  threadID?: string;
   sidebar: ReactNode;
   children: ReactNode;
   sidebarRef: RefObject<HTMLDivElement | null>;
@@ -29,13 +31,15 @@ export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow
 }) {
   const { t } = useLocale();
   const [preferredWidth, setPreferredWidth] = useState(readWidth);
+  const workspace = useThreadWorkspaceState(threadID);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const [resizing, setResizing] = useState(false);
-  const drag = useRef<{ pointerID: number; element: HTMLDivElement; originX: number; originWidth: number; preferred: number } | null>(null);
+  const drag = useRef<{ pointerID: number; element: HTMLDivElement; originX: number; originWidth: number; preferred: number | null } | null>(null);
   const active = visible && !narrow;
   // Leave room for the conversation. A temporary window squeeze does not replace the saved width.
   const maximum = Math.max(minimumWidth, Math.min(maximumWidth, viewportWidth - 420));
-  const width = clampWidth(preferredWidth, maximum);
+  const split = active && viewportWidth > 960 && workspace.open && workspace.tabs.length > 0;
+  const width = clampWidth(preferredWidth ?? (split ? 248 : defaultWidth), maximum);
 
   const cancelDrag = () => {
     if (!drag.current) return;
@@ -61,15 +65,20 @@ export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow
     setPreferredWidth(value);
     saveWidth(value);
   };
+  const resetWidth = () => {
+    setPreferredWidth(null);
+    try { localStorage.removeItem(sidebarWidthKey); }
+    catch { /* The in-memory default still works. */ }
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.isDefaultPrevented() || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape" && drag.current) {
       event.preventDefault(); cancelDrag(); return;
     }
     if (drag.current) return;
+    if (event.key === "Enter") { event.preventDefault(); resetWidth(); return; }
     const next = event.key === "ArrowLeft" ? width - 12 : event.key === "ArrowRight" ? width + 12
-      : event.key === "Home" ? minimumWidth : event.key === "End" ? maximum
-        : event.key === "Enter" ? defaultWidth : undefined;
+      : event.key === "Home" ? minimumWidth : event.key === "End" ? maximum : undefined;
     if (next !== undefined) { event.preventDefault(); changeWidth(next); }
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -103,7 +112,7 @@ export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow
         aria-valuemin={minimumWidth} aria-valuemax={maximum} aria-valuenow={width}
         aria-valuetext={t(`${width} 像素`, `${width} pixels`)}
         title={t("拖动调整侧栏宽度；双击或 Enter 恢复默认", "Drag to resize the sidebar; double-click or Enter to reset")}
-        onKeyDown={onKeyDown} onDoubleClick={() => changeWidth(defaultWidth)}
+        onKeyDown={onKeyDown} onDoubleClick={resetWidth}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         onPointerCancel={(event) => { if (drag.current?.pointerID === event.pointerId) cancelDrag(); }}
         onLostPointerCapture={(event) => { if (drag.current?.pointerID === event.pointerId) cancelDrag(); }} />

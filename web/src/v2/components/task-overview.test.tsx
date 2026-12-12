@@ -57,7 +57,8 @@ it("explains incomplete attribution and a non-Git directory without claiming no 
     revision: { state: "available", repository_kind: "none", reasons: [] } }));
   await screen.findByText("尚未使用 Git");
   expect(screen.getByText(/请在执行记录和提交页面核对其余改动与检查/)).toBeInTheDocument();
-  expect(screen.getByText(/暂无已应用的编辑/)).toBeInTheDocument();
+  expect(screen.getByText("当前记录中暂无文件编辑或提案。")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "任务检查" })).not.toBeInTheDocument();
   expect(screen.getByText(/覆盖 2 \/ 53 次执行/)).toBeInTheDocument();
 });
 
@@ -82,7 +83,7 @@ it("groups unapplied proposals without repeated status descriptions", async () =
   expect(screen.queryByText("当前内容尚不同于提案")).not.toBeInTheDocument();
   expect(screen.queryByText("当前内容与提案相同，仍以应用记录为准")).not.toBeInTheDocument();
   expect(screen.queryByText("此后已有修改")).not.toBeInTheDocument();
-  expect(screen.getByText(/暂无已应用的编辑/)).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /已应用的编辑/ })).not.toBeInTheDocument();
 });
 
 it("keeps wrapping beside file review actions and scopes it to the selected file", async () => {
@@ -120,10 +121,7 @@ it("keeps wrapping beside file review actions and scopes it to the selected file
   expect(screen.queryByText("历史执行的提案")).not.toBeInTheDocument();
 });
 
-it("surfaces delivery actions and distinguishes current run checks from historical checks", async () => {
-  const onGit = vi.fn();
-  const onPR = vi.fn();
-  const onChecks = vi.fn();
+it("distinguishes current run checks from historical checks without repeating the delivery tabs", async () => {
   const rev = review({
     checks: [
       { run_id: "new-run", id: "check-1", source_kind: "test", title: "Unit Tests", outcome: "passed", reason: "passed",
@@ -132,26 +130,12 @@ it("surfaces delivery actions and distinguishes current run checks from historic
         revision_state: "stale", recorded_at: when, handoff_url: "/old" },
     ],
   });
-  const client = { get: vi.fn().mockResolvedValue(rev) } as unknown as APIClient;
-  const user = userEvent.setup();
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TaskOverview client={client} threadID="task" onFeedback={vi.fn()} onGit={onGit} onPullRequest={onPR} onChecks={onChecks} />
-    </QueryClientProvider>
-  );
-
+  setup(rev);
   expect(await screen.findByText("Unit Tests")).toBeInTheDocument();
   expect(screen.getByText("当前执行")).toBeInTheDocument();
   expect(screen.getByText("历史执行")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: /PR 状态与交付/ }));
-  expect(onPR).toHaveBeenCalledOnce();
-
-  await user.click(screen.getByRole("button", { name: /完整检查与环境/ }));
-  expect(onChecks).toHaveBeenCalledOnce();
-
-  await user.click(screen.getByRole("button", { name: /选择文件并提交/ }));
-  expect(onGit).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: /选择文件并提交|PR 状态与交付|完整检查与环境/ })).not.toBeInTheDocument();
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {

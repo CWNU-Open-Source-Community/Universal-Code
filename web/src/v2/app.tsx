@@ -1,6 +1,6 @@
 import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Brain, MessageSquare, SlidersHorizontal } from "lucide-react";
+import { Brain, SlidersHorizontal } from "lucide-react";
 import { PrayuBrand } from "../components/prayu-brand";
 import type { APIClient } from "../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../api/types";
@@ -245,17 +245,14 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
     { id: "task-configuration", label: t("任务配置", "Task configuration"), icon: <SlidersHorizontal size={20} aria-hidden="true" />, onOpen: onOpenTaskConfiguration },
     { id: "models", label: t("模型", "Models"), icon: <Brain size={20} aria-hidden="true" />, onOpen: () => onManageModels(true) },
   ]}>{(browserTrigger) => <section className="v2-new-conversation">
-    <header>
-      <div className="v2-chat-heading"><MessageSquare aria-hidden="true" size={16} /><strong>{t("新对话", "New conversation")}</strong></div>
-      <div className="v2-new-tools">
-        <V2WorkspaceStart client={client} onSelect={(workspace) => onImported(workspace, draft)} />{moreProjects}{browserTrigger}
-      </div>
-    </header>
     <div className="v2-new-conversation-body">
       <div className="v2-new-copy">
         <PrayuBrand variant="icon" />
         <h1>{t("接下来要做什么？", "What would you like to do next?")}</h1>
         {!workspaceID && !client.hasProjectlessWorkspaces && <p>{t("先接入项目。你也可以先写下需求，选择项目后继续。", "Connect a project to get started. You can write your request first and continue after selecting a project.")}</p>}
+      </div>
+      <div className="v2-new-tools">
+        <V2WorkspaceStart client={client} onSelect={(workspace) => onImported(workspace, draft)} />{moreProjects}{browserTrigger}
       </div>
       <div className="v2-new-notices">
         {workspaceNotice}
@@ -717,7 +714,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
       onToggleSidebar={() => setSidebarVisible(!sidebarVisible)} sidebarVisible={sidebarVisible} sidebarToggleRef={sidebarToggle} />
     <button aria-label={t("关闭侧栏", "Close sidebar")} className="v2-sidebar-backdrop" aria-hidden={!sidebarVisible} inert={!sidebarVisible}
       onClick={() => setSidebarVisible(false)} type="button" />
-    <V2SidebarLayout sidebarRef={sidebarSlot} visible={sidebarVisible} narrow={narrowLayout}
+    <V2SidebarLayout threadID={surface === "conversation" ? selectedThreadID : ""} sidebarRef={sidebarSlot} visible={sidebarVisible} narrow={narrowLayout}
       sidebar={surface === "settings" ? <V2SettingsSidebar onBack={returnFromSettings}
         onSelect={setSettingsSection} section={settingsSection} /> : <V2Sidebar
           onArchive={setArchiveCandidate} onNewConversation={() => startNew()} onOpenModels={() => openModels(newConversation)}

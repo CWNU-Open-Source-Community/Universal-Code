@@ -51,7 +51,7 @@ export function FileProposalRecovery({ client, runID, editID, onClose }: {
       {editorState === "ready" ? <DiffEditor height="100%" language={languageForPath(recovery.path)}
         modified={recovery.proposed_content} original={recovery.original_content}
         options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)',
-          fontSize: 13, letterSpacing: 0, minimap: { enabled: false }, readOnly: true, renderSideBySide: true,
+          fontSize: 13, lineDecorationsWidth: 22, lineNumbersMinChars: 3, letterSpacing: 0, minimap: { enabled: false }, readOnly: true, renderSideBySide: true,
           scrollBeyondLastLine: false }} theme={theme === "dark" ? "vs-dark" : "vs"} /> :
         <div className={`monaco-local-state${editorState === "failed" ? " inline-warning" : ""}`}
           role={editorState === "failed" ? "alert" : "status"}>

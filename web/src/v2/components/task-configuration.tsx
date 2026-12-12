@@ -129,7 +129,7 @@ export function TaskConfiguration({ client, workspaceID, profile = "code", surfa
   return <section className="v2-task-configuration" aria-label={t("任务预算与项目配置", "Task budget and project configuration")}>
     <header><h2>{run ? t("本次执行配置", "Configuration for this run") : t("执行预算", "Execution budget")}</h2><button type="button" disabled={!workspaceID || Boolean(inputError) || current?.loading} onClick={() => setRefresh((value) => value + 1)}>{t("重新读取", "Refresh")}</button></header>
     {run && <p>{t("显示创建本次执行时保存的配置。", "Shows the configuration saved when this run was created.")}</p>}
-    {!run && onBudgetChange ? <fieldset disabled={disabled} className="v2-task-budget-fields"><legend>{t("预算设置", "Budget settings")}</legend>{localizedFields.map((field) => <label key={field.key}><span>{field.label}</span>
+    {!run && onBudgetChange ? <fieldset disabled={disabled} className="v2-task-budget-fields"><legend className="sr-only">{t("预算设置", "Budget settings")}</legend>{localizedFields.map((field) => <label key={field.key}><span>{field.label}</span>
       <input aria-label={field.label} type="number" min={field.min} max={field.max} step={field.step} placeholder={field.placeholder}
         value={Number.isNaN(budget?.[field.key]) ? "" : budget?.[field.key] ?? ""} onChange={(event) => change(field.key, event.target.value, event.target.validity.badInput)} />
     </label>)}<button type="button" onClick={() => onBudgetChange(undefined)}>{t("恢复默认预算", "Restore default budget")}</button></fieldset> : null}

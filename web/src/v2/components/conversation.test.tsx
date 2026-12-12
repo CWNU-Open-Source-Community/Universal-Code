@@ -1111,7 +1111,8 @@ describe("V2Conversation", () => {
       });
       chat.scrollTop = 80;
       fireEvent.scroll(chat);
-      await user.click(screen.getByRole("button", { name: "执行记录" }));
+      await user.click(await screen.findByRole("button", { name: "对话操作" }));
+      await user.click(screen.getByRole("menuitem", { name: "执行记录" }));
       const dock = await screen.findByRole("complementary", { name: "执行记录" });
       await user.click(await within(dock).findByRole("button", { name: "加载较早记录" }));
       await waitFor(() => expect(chat).toHaveTextContent("oldest dock message"));
@@ -1653,8 +1654,8 @@ it("switches the mounted task navigation and open conversation menu while preser
   expect(within(navigation).getByRole("button", { name: "Workspace files" })).toHaveTextContent("Files");
   expect(within(navigation).getByRole("button", { name: "Terminal" })).toBeInTheDocument();
   expect(within(navigation).getByRole("button", { name: "App preview" })).toBeInTheDocument();
-  expect(within(navigation).getByRole("button", { name: "Review changes" })).toHaveTextContent("Changes and delivery");
-  expect(within(navigation).getByRole("button", { name: "View context" })).toHaveTextContent("Context and recovery");
+  expect(within(navigation).getByRole("button", { name: "Review changes" })).toHaveTextContent("Changes");
+  expect(screen.getByRole("menuitem", { name: "View context" })).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Archive conversation" })).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Execution records" })).toBeInTheDocument();
   expect(screen.getByText("用户消息和工具输出保持原文")).toBeInTheDocument();

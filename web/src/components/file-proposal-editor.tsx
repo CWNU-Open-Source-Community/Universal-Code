@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Editor, { DiffEditor } from "@monaco-editor/react";
-import { Check, FileDiff, FileText, LoaderCircle, Pencil, RefreshCw, X } from "lucide-react";
+import { Check, FileDiff, LoaderCircle, Pencil, RefreshCw, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import type { FileEditProposalSourceView } from "../api/types";
 import { useLocale } from "../lib/locale";
@@ -9,17 +9,18 @@ import { usePrayuTheme } from "../lib/appearance";
 import { ErrorState } from "./common";
 import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
 
-export function FileProposalEditor({ client, runID, source, onClose }: {
+export function FileProposalEditor({ client, runID, source, onClose, tools }: {
   client: APIClient;
   runID: string;
   source: FileEditProposalSourceView;
   onClose: () => void;
+  tools?: ReactNode;
 }) {
   return <FileProposalSession key={JSON.stringify([source.workspace_id, runID, source.path, source.content_sha256])}
-    client={client} runID={runID} source={source} onClose={onClose} />;
+    client={client} runID={runID} source={source} onClose={onClose} tools={tools} />;
 }
 
-function FileProposalSession({ client, runID, source, onClose }: Parameters<typeof FileProposalEditor>[0]) {
+function FileProposalSession({ client, runID, source, onClose, tools }: Parameters<typeof FileProposalEditor>[0]) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const [activeSource, setActiveSource] = useState(source);
@@ -87,21 +88,26 @@ function FileProposalSession({ client, runID, source, onClose }: Parameters<type
 
   return <section className="file-proposal-editor" aria-label={t(`编辑 ${activeSource.path} 的提案`, `Edit proposal for ${activeSource.path}`)}>
     <header className="file-proposal-header">
-      <div><FileText aria-hidden="true" size={16} /><strong title={activeSource.path}>{activeSource.path}</strong></div>
+      <div className="file-proposal-tools">
+        <div className="file-proposal-modes" role="group" aria-label={t("编辑器模式", "Editor mode")}>
+          <button aria-pressed={mode === "edit"} onClick={() => setMode("edit")} type="button">
+            <Pencil aria-hidden="true" size={14} />{t("编辑", "Edit")}
+          </button>
+          <button aria-pressed={mode === "diff"} onClick={() => setMode("diff")} type="button">
+            <FileDiff aria-hidden="true" size={14} />{t("差异", "Diff")}
+          </button>
+        </div>
+        {tools}
+      </div>
       <button aria-label={t("关闭文件提案编辑器", "Close file proposal editor")} className="icon-button"
         onClick={() => leave(onClose)} title={t("关闭编辑器", "Close editor")} type="button">
         <X aria-hidden="true" size={16} />
       </button>
-      <div className="file-proposal-modes" role="group" aria-label={t("编辑器模式", "Editor mode")}>
-        <button aria-pressed={mode === "edit"} onClick={() => setMode("edit")} type="button">
-          <Pencil aria-hidden="true" size={14} />{t("编辑", "Edit")}
-        </button>
-        <button aria-pressed={mode === "diff"} onClick={() => setMode("diff")} type="button">
-          <FileDiff aria-hidden="true" size={14} />{t("差异", "Diff")}
-        </button>
-      </div>
     </header>
     <div className="monaco-proposal-surface">
+      {mode === "diff" && <div className="proposal-diff-labels">
+        <span>{t("原文件", "Original")}</span><span>{t("修改后", "Proposed")}</span>
+      </div>}
       {editorState === "loading" && <div className="monaco-local-state" role="status">
         {t("正在加载本地编辑器", "Loading local editor")}
       </div>}
@@ -118,7 +124,7 @@ function FileProposalSession({ client, runID, source, onClose }: Parameters<type
         theme={monacoTheme} value={draft} /> :
         <DiffEditor height="100%" language={language} modified={draft} original={activeSource.content}
           options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
-            readOnly: true, renderSideBySide: true, scrollBeyondLastLine: false }}
+            lineDecorationsWidth: 22, lineNumbersMinChars: 3, readOnly: true, renderSideBySide: true, scrollBeyondLastLine: false }}
           theme={monacoTheme} />)}
     </div>
     <footer className="file-proposal-footer">
@@ -126,6 +132,7 @@ function FileProposalSession({ client, runID, source, onClose }: Parameters<type
         <span>{bytes.toLocaleString()} B / 256 KiB</span>
         <span title={`SHA-256: ${activeSource.content_sha256}`}>{t("来源", "Source")} {activeSource.content_sha256.slice(0, 12)}</span>
       </div>
+      {recovery.persisted && recovery.draft && <span role="status">{t("草稿已保存在本机", "Draft saved locally")}</span>}
       <div className="file-proposal-actions">
         {!proposalCreated && (expired || mutation.isError) &&
           <button className="compact-command" disabled={refresh.isPending}
@@ -144,9 +151,8 @@ function FileProposalSession({ client, runID, source, onClose }: Parameters<type
         </button>}
       </div>
     </footer>
-    {(recovery.draft || recovery.error) && <div role={recovery.persisted ? "status" : "alert"}>
-      {recovery.persisted ? t("草稿已保存在本机", "Draft saved locally")
-        : recovery.error ?? t("草稿仅保留在本窗口", "Draft is only kept in this window")}
+    {!recovery.persisted && (recovery.draft || recovery.error) && <div role="alert">
+      {recovery.error ?? t("草稿仅保留在本窗口", "Draft is only kept in this window")}
     </div>}
     {recovery.conflict && <details className="inline-warning">
       <summary>{t("其他窗口也有文件草稿，请核对版本", "Other windows have file drafts. Review the versions.")}</summary>

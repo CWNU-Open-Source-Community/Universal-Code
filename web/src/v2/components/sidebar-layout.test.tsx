@@ -83,7 +83,8 @@ it("supports keyboard sizing, resetting, and reopening with the chosen width", (
   render(layout());
   expect(handle()).toHaveAttribute("aria-valuenow", "420");
   fireEvent.doubleClick(handle());
-  expect(localStorage.getItem(sidebarWidthKey)).toBe("299");
+  expect(handle()).toHaveAttribute("aria-valuenow", "299");
+  expect(localStorage.getItem(sidebarWidthKey)).toBeNull();
 });
 
 it("preserves the preferred width through window resizing and disables the narrow overlay handle", () => {

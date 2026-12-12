@@ -1,7 +1,7 @@
 import { useLocale } from "../../lib/locale";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, FolderOpen, GitBranch, GitPullRequest, RefreshCw, ShieldCheck } from "lucide-react";
+import { FolderOpen, GitBranch, RefreshCw } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import { readThreadReview, type ThreadReview, type ThreadReviewChange } from "../../api/task-delivery";
 import type { RunDetailView } from "../../api/types";
@@ -12,8 +12,6 @@ import type { ReviewCommentResult } from "../review-comment-draft";
 import { DiffWrapButton, ReviewDiff } from "./review-diff";
 import { parseReviewDiff } from "../../lib/review-diff";
 import "./task-delivery.css";
-
-
 
 export const taskReviewKey = (threadID: string) => ["thread", threadID, "task-review"] as const;
 
@@ -27,10 +25,9 @@ export function isCheckFailed(outcome: string): boolean {
   return normalized === "fail" || normalized === "failed" || normalized === "failure" || normalized === "error";
 }
 
-export function TaskOverview({ client, threadID, onFeedback, onAddComment, onGit, onPullRequest, onChecks, onReviewFile, currentRunDetail }: {
-  client: APIClient; threadID: string; onFeedback: (context: string) => void; onGit?: () => void;
+export function TaskOverview({ client, threadID, onFeedback, onAddComment, onReviewFile, currentRunDetail }: {
+  client: APIClient; threadID: string; onFeedback: (context: string) => void;
   onAddComment?: (context: string) => ReviewCommentResult;
-  onPullRequest?: () => void; onChecks?: () => void;
   onReviewFile?: (target: FileEditReviewTarget) => void;
   currentRunDetail?: RunDetailView;
 }) {
@@ -59,11 +56,9 @@ export function TaskOverview({ client, threadID, onFeedback, onAddComment, onGit
           <span>{review.target.kind === "drydock" ? t("隔离工作目录", "Isolated working directory") : review.target.kind === "source" ? t("项目来源目录", "Source project directory") : t("目录类型待确认", "Directory type unconfirmed")}</span>
           {review.revision.repository_kind === "none" ? <span>{t("尚未使用 Git", "Not using Git")}</span> : <span><GitBranch size={14} aria-hidden="true" />{review.revision.branch || t("未确认分支", "Branch unconfirmed")}</span>}
         </div>
-        <div className="v2-overview-counts" aria-label={t("已记录的任务范围", "Recorded task scope")}>
-          <span><strong>{review.applied_changes.length}</strong> {t(" 条已应用编辑", " applied edits")}</span>
-          <span><strong>{review.unapplied_changes.length}</strong> {t(" 条未应用提案", " unapplied proposals")}</span>
+        {totalChecks > 0 && <div className="v2-overview-counts" aria-label={t("已记录的任务范围", "Recorded task scope")}>
           <span><strong>{totalChecks}</strong> {t(" 项检查记录", " check records")}{failedChecksCount > 0 ? t(`（${failedChecksCount} 项未通过）`, ` (${failedChecksCount} failed)`) : allPassed ? t("（全部通过）", " (all passed)") : ""}</span>
-        </div>
+        </div>}
         <details className="v2-delivery-details"><summary>{t("目录与版本详情", "Directory and revision details")}</summary><dl>
           <div><dt>{t("实际执行目录", "Execution directory")}</dt><dd>{review.target.root_path || t("尚无法确认", "Unconfirmed")}</dd></div>
           <div><dt>{t("当前提交", "Current commit")}</dt><dd><code>{review.revision.head || t("未确认提交", "Commit unconfirmed")}</code></dd></div>
@@ -73,31 +68,22 @@ export function TaskOverview({ client, threadID, onFeedback, onAddComment, onGit
         {(review.reasons.length > 0 || review.revision.reasons.length > 0) && <details><summary>{t("审阅范围与缺失信息", "Review scope and missing information")}</summary>
           <ul>{[...new Set([...review.reasons, ...review.revision.reasons])].map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}
       </div>
-      {(onGit || onPullRequest || onChecks) && <div className="v2-overview-next-actions">
-        {onGit && <button className="v2-delivery-primary" onClick={onGit} type="button">
-          {t("选择文件并提交", "Select files and commit")}<ArrowRight size={15} aria-hidden="true" /></button>}
-        {onPullRequest && <button className="v2-delivery-secondary" onClick={onPullRequest} type="button">
-          <GitPullRequest size={15} aria-hidden="true" />{t("PR 状态与交付", "PR status and delivery")}</button>}
-        {onChecks && <button className="v2-delivery-secondary" onClick={onChecks} type="button">
-          <ShieldCheck size={15} aria-hidden="true" />{t("完整检查与环境", "All checks and environment")}</button>}
-      </div>}
       {currentRunDetail?.plan_delivery && <section className="v2-overview-plan-delivery" aria-label={t("交付计划", "Delivery plan")}>
         <h3>{t("当前执行的交付计划", "Current run's delivery plan")}</h3>
         <PlanDeliveryPanel client={client} detail={currentRunDetail}
           key={`plan:${review.current_run_id}`} state={currentRunDetail.plan_delivery} threadID={threadID} />
       </section>}
       <div className="v2-overview-review-grid"><section aria-label={t("任务编辑", "Task edits")}>
-      <h3>{t("尚未应用的提案 ", "Unapplied proposals")}<span>({review.unapplied_changes.length})</span></h3>
-      {!review.unapplied_changes.length && <p>{t("没有已记录的待应用提案。", "No recorded proposals awaiting application.")}</p>}
+      {!review.unapplied_changes.length && !review.applied_changes.length &&
+        <p>{t("当前记录中暂无文件编辑或提案。", "No file edits or proposals in these records.")}</p>}
+      {review.unapplied_changes.length > 0 && <h3>{t("尚未应用的提案 ", "Unapplied proposals")}<span>({review.unapplied_changes.length})</span></h3>}
       {[...review.unapplied_changes].sort((left, right) => Number(right.run_id === review.current_run_id) - Number(left.run_id === review.current_run_id))
         .map((change) => <TaskChange key={`${change.run_id}:${change.edit_id}`} change={change} observedAt={review.observed_at}
           onFeedback={feedback} onAddComment={onAddComment} onReviewFile={onReviewFile} />)}
-      <h3>{t("已应用的编辑 ", "Applied edits")}<span>({review.applied_changes.length})</span></h3>
-      {!review.applied_changes.length && <p>{t("暂无已应用的编辑", "No applied edits recorded")}</p>}
+      {review.applied_changes.length > 0 && <h3>{t("已应用的编辑 ", "Applied edits")}<span>({review.applied_changes.length})</span></h3>}
       {review.applied_changes.map((change) => <TaskChange key={`${change.run_id}:${change.edit_id}`} change={change} observedAt={review.observed_at} onFeedback={feedback} onAddComment={onAddComment} />)}
-      </section><section aria-label={t("任务检查", "Task checks")}>
+      </section>{totalChecks > 0 && <section aria-label={t("任务检查", "Task checks")}>
       <h3>{t("检查结果 ", "Check results")}<span>({review.checks.length})</span></h3>
-      {!review.checks.length && <p>{t("尚无已记录的检查结果。", "No recorded check results.")}</p>}
       {currentRunChecks.length > 0 && <div className="v2-delivery-checks-group">
         <h4>{t("当前执行 ", "Current run")}<span>({currentRunChecks.length})</span></h4>
         <div className="v2-delivery-checks">{currentRunChecks.map((check) => <CheckCard key={`${check.run_id}:${check.source_kind}:${check.id}`}
@@ -108,7 +94,7 @@ export function TaskOverview({ client, threadID, onFeedback, onAddComment, onGit
         <div className="v2-delivery-checks">{historicalChecks.map((check) => <CheckCard key={`${check.run_id}:${check.source_kind}:${check.id}`}
           check={check} observedAt={review.observed_at} isFetching={query.isFetching || query.isError} onFeedback={feedback} />)}</div>
       </div>}
-      </section></div>
+      </section>}</div>
     </>}
   </section>;
 }

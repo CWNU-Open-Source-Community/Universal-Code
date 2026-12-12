@@ -164,10 +164,10 @@ export function V2FileWorkspaceContent({
 
   const resolvedWorkspaceID = workspaceQuery.data ?? "";
 
+  const runDetails = runID && <V2IdentityDisclosure identity={runID} identityLabel={t("执行 ID", "Run ID")} summary={t("执行信息", "Run details")} />;
+
   return <>
-    {runID && <div className="v2-file-drawer-context">
-      <V2IdentityDisclosure identity={runID} identityLabel={t("执行 ID", "Run ID")} summary={t("执行信息", "Run details")} />
-    </div>}
+    {runDetails && (workspaceQuery.isLoading || workspaceQuery.isError) && <div className="v2-file-drawer-context">{runDetails}</div>}
     <div className="v2-file-drawer-body">
       {workspaceQuery.isLoading ? (
         <div className="v2-file-drawer-loading" role="status">
@@ -186,6 +186,7 @@ export function V2FileWorkspaceContent({
           client={client}
           workspaceID={resolvedWorkspaceID}
           runID={runID}
+          runDetails={runDetails}
           initialPath={initialPath}
           initialLine={initialLine}
           onPathChange={onPathChange}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Settings2, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronRight, Settings2, UserRound } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import { V2ProviderSettings } from "./provider-settings";
 import { V2ChatGPTAccountSettings, useChatGPTAuthStatus, type V2ReadyModelSource } from "./chatgpt-account-settings";
@@ -66,17 +66,36 @@ export function V2ModelSettings({ client, presets, onSelectPreset, prepareForDra
         : chatGPT.data?.accounts.some((account) => account.state === "connected") ? t("账户已连接", "Account connected")
           : chatGPT.data?.available === false ? t("凭据库不可用", "Credential store unavailable") : t("使用 ChatGPT 账户登录", "Sign in with a ChatGPT account");
 
+  const configured = presets.filter((preset) => preset.credentialConfigured);
+  const available = presets.filter((preset) => !preset.credentialConfigured);
+  const hasAccount = chatGPT.data?.accounts.some((account) => account.state === "connected");
+  const groupCandidates = configured.length > 0 || hasAccount;
+  const providerRow = (preset: V2ModelProviderPreset) => {
+    const setupState = setupStateLabel(preset, t);
+    return <li key={preset.id}>
+      <button aria-label={[preset.providerName, preset.modelName, setupState].join(t("，", ", "))}
+        className="v2-model-card" onClick={(event) => onSelectPreset(preset, event.currentTarget)}
+        data-model-provider-id={preset.id} type="button">
+        <span aria-hidden="true" className="v2-model-card-icon">{preset.icon}</span>
+        <span className="v2-model-card-copy"><strong>{preset.providerName}</strong>
+          <span>{preset.modelName}</span>{preset.credentialConfigured && <span>{setupState}</span>}</span>
+        <ChevronRight size={15} aria-hidden="true" />
+      </button>
+    </li>;
+  };
+
   return <section aria-labelledby="v2-model-settings-title">
     <header className="v2-model-catalog-heading">
       <h1 id="v2-model-settings-title">{t("模型", "Models")}</h1>
-
     </header>
-    <ul aria-label={t("模型供应商", "Model providers")} className="v2-model-catalog" role="list">
+    <ul aria-label={t("模型供应商", "Model providers")} className="v2-model-catalog v2-settings-card" role="list">
+      {configured.map(providerRow)}
       <li>
         <button aria-label={t("打开自定义模型配置", "Open custom model configuration")} className="v2-model-card is-custom"
           onClick={() => setView("custom")} ref={customTriggerRef} type="button">
           <span aria-hidden="true" className="v2-model-card-icon"><Settings2 /></span>
           <span className="v2-model-card-copy"><strong>{t("自定义配置", "Custom configuration")}</strong></span>
+          <ChevronRight size={15} aria-hidden="true" />
         </button>
       </li>
       <li>
@@ -85,20 +104,16 @@ export function V2ModelSettings({ client, presets, onSelectPreset, prepareForDra
           <span aria-hidden="true" className="v2-model-card-icon"><UserRound /></span>
           <span className="v2-model-card-copy"><strong>ChatGPT</strong>
             <span>{t("订阅账户", "Subscription account")}</span><span>{chatGPTState}</span></span>
+          <ChevronRight size={15} aria-hidden="true" />
         </button>
       </li>
-      {presets.map((preset) => {
-        const setupState = setupStateLabel(preset, t);
-        return <li key={preset.id}>
-          <button aria-label={[preset.providerName, preset.modelName, setupState].join(t("，", ", "))}
-            className="v2-model-card" onClick={(event) => onSelectPreset(preset, event.currentTarget)}
-            data-model-provider-id={preset.id} type="button">
-            <span aria-hidden="true" className="v2-model-card-icon">{preset.icon}</span>
-            <span className="v2-model-card-copy"><strong>{preset.providerName}</strong>
-              <span>{preset.modelName}</span><span>{setupState}</span></span>
-          </button>
-        </li>;
-      })}
+      {!groupCandidates && available.map(providerRow)}
     </ul>
+    {groupCandidates && available.length > 0 && <details className="v2-add-providers">
+      <summary>{t("添加模型供应商", "Add a model provider")}</summary>
+      <ul aria-label={t("可添加的供应商", "Available providers")} className="v2-model-catalog v2-settings-card" role="list">
+        {available.map(providerRow)}
+      </ul>
+    </details>}
   </section>;
 }

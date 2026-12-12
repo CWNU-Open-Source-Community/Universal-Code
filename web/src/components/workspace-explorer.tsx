@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft, File, Folder, FolderOpen, Paperclip, Pencil, Search, ShieldCheck, X } from "lucide-react";
 import type { APIClient } from "../api/client";
@@ -12,10 +12,11 @@ import { useFileEditLeave } from "./file-edit-drafts";
 import { SafeMarkdown } from "./safe-markdown";
 import "./workspace-explorer.css";
 
-export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath = ".", initialLine, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
+export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
   client: APIClient;
   workspaceID: string;
   runID?: string;
+  runDetails?: ReactNode;
   initialPath?: string;
   initialLine?: number;
   onSelectReference?: (file: WorkspaceExplorerView) => void;
@@ -104,12 +105,15 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath
   };
 
   if (!workspaceID) return <section className="workspace-explorer">
+    {runDetails}
     <EmptyState>{t("未绑定项目。", "No project is bound.")}</EmptyState>
   </section>;
   if (query.isLoading) return <section className="workspace-explorer">
+    {runDetails}
     <LoadingState label={t("正在加载工作区文件", "Loading Workspace files")} />
   </section>;
   if (query.isError || !query.data) return <section className="workspace-explorer">
+    {runDetails}
     <div className="explorer-error">
       <h4><span role="alert">{t("无法读取工作区文件", "Unable to read Workspace files")}</span></h4>
       <div className="explorer-error-actions">
@@ -126,13 +130,14 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath
   </section>;
   const snapshot = query.data;
   const pathLabel = formatWorkspacePathLabel(snapshot.path);
+  const editing = proposalSource.data?.path === snapshot.path;
   const LocationIcon = snapshot.kind === "directory" ? FolderOpen : File;
   const canAttach = !onSelectReference && runID && client.hasEvidenceAttachment;
   const canPropose = !onSelectReference && runID && client.hasFileEditProposals &&
     !snapshot.truncated && snapshot.redaction_count === 0;
 
-  return <section className="workspace-explorer" aria-label={t("工作区文件", "Workspace files")} ref={explorerRef}>
-    <header className="explorer-toolbar">
+  const toolbar = (
+    <div className="explorer-toolbar">
       <div className="explorer-location">
         <button aria-label={t("打开上级目录", "Open parent directory")} className="icon-button"
           disabled={path === "." || query.isFetching} onClick={() => navigate(parent)}
@@ -143,7 +148,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath
         <code title={pathLabel}>{pathLabel}</code>
         {snapshot.truncated && <StatusBadge status="truncated" />}
       </div>
-      {snapshot.kind === "file" && (onSelectReference || canAttach || canPropose) && <div className="explorer-toolbar-actions">
+      {snapshot.kind === "file" && (onSelectReference || canAttach || (canPropose && !editing)) && <div className="explorer-toolbar-actions">
         {onSelectReference && <button className="compact-command"
           disabled={query.isFetching} onClick={() => onSelectReference(snapshot)} type="button">
           <Paperclip aria-hidden="true" size={14} />{t("引用此文件", "Reference this file")}
@@ -152,26 +157,33 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath
           onClick={() => attach(snapshot.path, snapshot.provenance.content_sha256)} type="button">
           <Paperclip aria-hidden="true" size={14} />{t("附加证据", "Attach evidence")}
         </button>}
-        {canPropose && <button className="compact-command" disabled={proposalSource.isPending}
+        {canPropose && !editing && <button className="compact-command" disabled={proposalSource.isPending}
           onClick={() => proposalSource.mutate(snapshot.path)} type="button">
           <Pencil aria-hidden="true" size={14} />{t("编辑提案", "Edit proposal")}
         </button>}
       </div>}
-    </header>
-    <form className="explorer-search" onSubmit={submitSearch} role="search">
-      <input aria-label={t("搜索工作区证据", "Search Workspace evidence")} maxLength={128}
-        onChange={(event) => setSearchInput(event.target.value)}
-        placeholder={t("搜索文件", "Search files")} type="search" value={searchInput} />
-      <button aria-label={t("搜索工作区", "Search Workspace")} className="icon-button"
-        disabled={!searchInput.trim() || searchInput.trim() !== searchInput || search.isFetching}
-        title={t("搜索", "Search")} type="submit"><Search aria-hidden="true" size={15} /></button>
-    </form>
-    <div className="explorer-provenance">
-      <ShieldCheck aria-hidden="true" size={14} />
-      <span>{snapshot.provenance.source_kind} / {t("文件来源记录", "File source record")}</span>
-      {snapshot.redaction_count > 0 && <span>{t(`${snapshot.redaction_count} 项已脱敏`, `${snapshot.redaction_count} redacted`)}</span>}
-      <code>{snapshot.provenance.content_sha256.slice(0, 12)}</code>
+      <div className="explorer-source-info">
+        {runDetails}
+        <details className="explorer-provenance">
+          <summary>{t("文件来源", "File origin")}</summary>
+          <span>{snapshot.provenance.source_kind} / {t("文件来源记录", "File source record")}</span>
+          <code>{snapshot.provenance.content_sha256.slice(0, 12)}</code>
+        </details>
+        {snapshot.redaction_count > 0 && <span>{t(`${snapshot.redaction_count} 项已脱敏`, `${snapshot.redaction_count} redacted`)}</span>}
+      </div>
+      <form className="explorer-search" onSubmit={submitSearch} role="search">
+        <input aria-label={t("搜索工作区证据", "Search Workspace evidence")} maxLength={128}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder={t("搜索文件", "Search files")} type="search" value={searchInput} />
+        <button aria-label={t("搜索工作区", "Search Workspace")} className="icon-button"
+          disabled={!searchInput.trim() || searchInput.trim() !== searchInput || search.isFetching}
+          title={t("搜索", "Search")} type="submit"><Search aria-hidden="true" size={15} /></button>
+      </form>
     </div>
+  );
+
+  return <section className="workspace-explorer" aria-label={t("工作区文件", "Workspace files")} ref={explorerRef}>
+    {!editing && toolbar}
     {attachment.isError && <ErrorState error={attachment.error} />}
     {proposalSource.isError && <ErrorState error={proposalSource.error} />}
     {attachment.data && <div className="explorer-attachment-status" role="status">
@@ -201,13 +213,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath
           </div>;
         })}
       </div>}
-    {snapshot.kind === "file" && onQuote && proposalSource.data?.path !== snapshot.path &&
-      <WorkspaceFileQuote key={JSON.stringify([workspaceID, runID, snapshot.path, snapshot.provenance.content_sha256])}
-        rootRef={explorerRef} snapshot={snapshot} runID={runID} disabled={query.isFetching}
-        onQuote={onQuote} onReturnToDraft={onReturnToDraft} />}
-    {proposalSource.data && proposalSource.data.path === snapshot.path ?
+    {proposalSource.data && editing ?
       <FileProposalEditor client={client} onClose={() => proposalSource.reset()}
-        runID={runID} source={proposalSource.data} /> :
+        runID={runID} source={proposalSource.data} tools={toolbar} /> :
     snapshot.kind === "file" && (() => {
       const isMarkdown = /\.(md|markdown|mdown)$/iu.test(snapshot.path);
       const showPreview = isMarkdown && location.view === "preview";
@@ -222,6 +230,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", initialPath
             <button aria-pressed={showPreview} className="compact-command" type="button"
               onClick={() => setLocation((current) => ({ ...current, view: "preview" }))}>{t("预览", "Preview")}</button>
           </div>}
+          {onQuote && <WorkspaceFileQuote key={JSON.stringify([workspaceID, runID, snapshot.path, snapshot.provenance.content_sha256])}
+            rootRef={explorerRef} snapshot={snapshot} runID={runID} disabled={query.isFetching}
+            onQuote={onQuote} onReturnToDraft={onReturnToDraft} />}
           {snapshot.returned_bytes !== snapshot.total_bytes && <span>{t(`已显示 ${formatBytes(snapshot.returned_bytes)}`, `${formatBytes(snapshot.returned_bytes)} shown`)}</span>}
           <span>{t(`共 ${formatBytes(snapshot.total_bytes)}`, `${formatBytes(snapshot.total_bytes)} total`)}</span>
         </div>

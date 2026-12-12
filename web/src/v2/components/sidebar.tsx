@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, ArrowLeft, ChartNoAxesCombined, Box, CalendarClock, ChevronDown, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
+import { ArchiveRestore, ArrowLeft, ChartNoAxesCombined, Box, CalendarClock, Check, ChevronDown, CircleAlert, Clock3, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
   Info, Keyboard, PackageSearch, Palette, PlugZap, Search, Settings, ShieldCheck, SquarePen, X } from "lucide-react";
 import type { ThreadSearchResultView, ThreadView, WorkspaceView } from "../../api/types";
 import type { APIClient } from "../../api/client";
@@ -323,7 +323,10 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
             {unread && <span className="v2-thread-unread" aria-hidden="true" />}
             {!activity && (
               <span aria-hidden="true" className={`v2-thread-state state-${execution.state}`} title={execution.description}>
-                <i />
+                {execution.state === "completed" ? <Check size={13} />
+                  : execution.state === "waiting_approval" ? <Clock3 size={13} />
+                    : execution.state === "failed" || execution.state === "stop_failed" ? <CircleAlert size={13} />
+                      : <i />}
               </span>
             )}
             <span aria-hidden="true" className="v2-thread-state-description">{execution.label}</span>
@@ -377,7 +380,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
       <button onClick={onOpenModels} type="button"><Cpu aria-hidden="true" size={16} />
         <span>{t("接入模型", "Connect models")}</span></button>
     </nav>
-    {!searchOpen && onExecutionFilterChange && <div className="v2-chat-filters" role="group" aria-label={t("按执行状态筛选", "Filter by execution status")}>
+    {!searchOpen && (resultCount > 0 || Boolean(executionFilter)) && onExecutionFilterChange && <div className="v2-chat-filters" role="group" aria-label={t("按执行状态筛选", "Filter by execution status")}>
       {(["", "running", "waiting_approval"] as const).map((value) => <button type="button" key={value} aria-pressed={executionFilter === value}
         onClick={() => onExecutionFilterChange(value)}>{value === "" ? t("全部", "All") : value === "running" ? t("运行中", "Running") : t("待审批", "Awaiting approval")}</button>)}
     </div>}

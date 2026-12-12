@@ -376,9 +376,12 @@ function ModelSettingsPage({ client, initialAdvancedOpen = false, prepareForDraf
   const restoreCatalogFocus = () => {
     const selectedID = selectedIDRef.current;
     setSelected(null);
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(
-      `[data-model-provider-id="${selectedID}"]`,
-    )?.focus());
+    requestAnimationFrame(() => {
+      const trigger = document.querySelector<HTMLButtonElement>(`[data-model-provider-id="${selectedID}"]`);
+      const group = trigger?.closest("details");
+      if (group) group.open = true;
+      trigger?.focus();
+    });
   };
   const selectPreset = (catalogPreset: V2ModelProviderPreset) => {
     const preset = presets.find((candidate) => candidate.id === catalogPreset.id);

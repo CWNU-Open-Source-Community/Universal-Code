@@ -7,7 +7,7 @@ import { V2SharedBrowser } from "./shared-browser";
 import { V2DraftBrowserWorkspace } from "./draft-browser-workspace";
 import * as desktopBridge from "../../lib/desktop-bridge";
 import { V2WorkspaceDock } from "./workspace-dock";
-import { focusWorkspaceSingletonTab, useThreadWorkspaceState } from "../workspace-tabs";
+import { defaultWorkspaceWidth, focusWorkspaceSingletonTab, useThreadWorkspaceState } from "../workspace-tabs";
 import type { APIClient } from "../../api/client";
 import type { ThreadDetailView } from "../../api/types";
 import { useConnectionStore } from "../../state/connection";
@@ -204,7 +204,7 @@ describe("native shared-browser controls", () => {
     expect(view.container.querySelector(".v2-workbench-slot")).toHaveAttribute("data-resizing", "true");
     expect(rpc.command).not.toHaveBeenCalled();
     pointer("pointerup", 620);
-    await waitFor(() => expect(handle).toHaveAttribute("aria-valuenow", "520"));
+    await waitFor(() => expect(handle).toHaveAttribute("aria-valuenow", String(defaultWorkspaceWidth + 80)));
     await waitFor(() => expect(rpc.surface.mock.lastCall?.[0].visible).toBe(true));
     expect(release).toHaveBeenCalledWith(7);
     expect(view.container.querySelector(".v2-workbench-slot")).not.toHaveAttribute("data-resizing");

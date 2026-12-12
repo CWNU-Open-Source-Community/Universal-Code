@@ -12,7 +12,7 @@ const legacyWorkspaceTabsStorageKey = "universal-code.workspace-tabs.v1";
 export const workspaceTabsChangedEvent = "universal-code:workspace-tabs";
 const changedEvent = workspaceTabsChangedEvent;
 
-export const defaultWorkspaceWidth = 440;
+export const defaultWorkspaceWidth = 488;
 export const minWorkspaceWidth = 340;
 export const maxWorkspaceWidth = 960;
 const maxTabsPerThread = 12;

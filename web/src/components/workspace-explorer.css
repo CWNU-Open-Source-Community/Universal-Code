@@ -1,5 +1,6 @@
 .workspace-explorer .explorer-toolbar {
   flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 8px 12px;
   padding: 0;
   border: 0;
@@ -14,7 +15,7 @@
 }
 
 .explorer-location {
-  flex: 1 1 13rem;
+  flex: 1 1 155px;
 }
 
 .explorer-location > :not(code) {
@@ -49,7 +50,9 @@
   grid-template-columns: minmax(0, 1fr) 30px;
   gap: 6px;
   min-height: 36px;
-  margin-block: 8px 2px;
+  flex: 1 1 175px;
+  min-width: 0;
+  margin: 0;
   padding: 2px 4px 2px 12px;
   border: 1px solid var(--prayu-border);
   border-radius: var(--prayu-radius-control, 10px);
@@ -70,12 +73,49 @@
   outline: none;
 }
 
-.workspace-explorer .explorer-provenance {
+.explorer-source-info {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  padding: 8px 12px;
-  font-size: 11px;
+  gap: 4px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--prayu-muted);
 }
+.explorer-provenance summary { cursor: pointer; width: fit-content; padding-block: 4px; }
+.file-proposal-tools > .explorer-toolbar { display: contents; }
+/* The active workspace tab already identifies the file in the proposal editor. */
+.v2-workspace-tabpanel .file-proposal-header .explorer-location { flex: none; }
+.v2-workspace-tabpanel .file-proposal-header .explorer-location > :is(svg, code) { display: none; }
+.file-proposal-tools .explorer-search { flex: 1 1 120px; max-width: 248px; margin-inline-start: auto; }
+.explorer-file-summary > .workspace-file-quote { margin: 0; min-width: 0; }
+.explorer-provenance code { margin-inline-start: 8px; }
+
+/* Fixed controls keep their intrinsic height. Only the reader/editor fills the remaining space. */
+.v2-file-drawer-body > .workspace-explorer > :not(.explorer-file, .file-proposal-editor) { flex-shrink: 0; }
+.v2-file-drawer-body .explorer-file,
+.v2-file-drawer-body .workspace-explorer > .file-proposal-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: min-content;
+  overflow: visible;
+}
+.v2-file-drawer-body .workspace-explorer > .file-proposal-editor { margin: 0; border-radius: 10px; overflow: clip; }
+.v2-file-drawer-body .file-proposal-editor > :is(header, footer),
+.v2-file-drawer-body .explorer-file > .explorer-file-summary { flex-shrink: 0; }
+.v2-file-drawer-body .explorer-file > :is(.explorer-file-lines, .explorer-markdown-preview),
+.v2-file-drawer-body .monaco-proposal-surface {
+  flex: 1 0 160px;
+  min-height: 160px;
+  max-height: none;
+  min-width: 0;
+  overflow: auto;
+}
+.v2-file-drawer-body .monaco-proposal-surface { overflow: hidden; }
+.v2-file-drawer-body .explorer-file-line { min-width: max-content; }
+.v2-file-drawer-body .explorer-line-content { white-space: pre; overflow-wrap: normal; }
 
 .workspace-explorer .explorer-list {
   gap: 2px;

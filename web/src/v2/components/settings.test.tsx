@@ -268,6 +268,17 @@ describe("V2 general permission summary", () => {
 });
 
 describe("V2 model provider catalog", () => {
+  it("restores focus inside the available provider list when leaving an unsaved preset", async () => {
+    const user = userEvent.setup();
+    renderModels(["official-openai"]);
+    await user.click(await screen.findByText("添加模型供应商"));
+    const candidate = () => screen.getByRole("button", { name: /^Claude，.*尚未保存 API Key/u });
+    await user.click(candidate());
+    await user.click(await screen.findByRole("button", { name: "返回模型目录" }));
+    await waitFor(() => expect(candidate()).toHaveFocus());
+    expect(candidate().closest("details")).toHaveAttribute("open");
+  });
+
   it("opens an official preset as an editable provider draft and restores catalog focus", async () => {
     const user = userEvent.setup();
     const controls = renderModels(["official-openai"]);
