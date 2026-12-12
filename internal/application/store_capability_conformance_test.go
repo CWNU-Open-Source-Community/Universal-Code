@@ -63,20 +63,37 @@ var predeclaredTypes = map[string]bool{
 func TestSQLiteStoreSatisfiesEveryProbedCapability(t *testing.T) {
 	reader := newSourceReader(t)
 	production := reader.load("internal/store").methods["SQLiteStore"]
-	if len(production) == 0 {
-		t.Fatal("no SQLiteStore methods were found")
-	}
-	probes, sites := storeCapabilityProbes(t, reader)
+	probes, sites := storeCapabilityProbes(t, reader, "internal/application", production)
 	if sites == 0 {
-		t.Fatal("no store capability probes were found; this scanner or this test is stale")
+		t.Fatal("no assertion on the store was found; this scanner or this test is stale")
 	}
-	files := map[string]bool{}
+	seen := map[string]bool{}
 	for _, probe := range probes {
-		files[probe.file] = true
+		seen[probe.expression] = true
+	}
+	for _, problem := range storeCapabilityProblems(production, probes) {
+		t.Error(problem)
+	}
+	// These reach the store through a helper parameter, which the scanner once
+	// skipped because the parameter was not named store.
+	for _, expression := range []string{"st.(browserNetworkPreferenceReader)", "source.(workerSkillReadLedger)",
+		"source.(portableSkillReadStore)"} {
+		if !seen[expression] {
+			t.Errorf("%s asserts a capability on the store, but the scanner does not see it", expression)
+		}
+	}
+	t.Logf("checked %d capability probes", len(probes))
+}
+
+// storeCapabilityProblems describes every probe that the store no longer
+// satisfies and every probe the scanner cannot read.
+func storeCapabilityProblems(production map[string]string, probes []storeCapabilityProbe) []string {
+	var problems []string
+	for _, probe := range probes {
 		if probe.uncheckable != nil {
-			t.Errorf("%s:%d: %s cannot be checked, so its capability could be lost silently: %v; "+
+			problems = append(problems, fmt.Sprintf("%s:%d: %s cannot be checked, so its capability could be lost silently: %v; "+
 				"extend store_capability_conformance_test.go to read it",
-				probe.file, probe.line, probe.expression, probe.uncheckable)
+				probe.file, probe.line, probe.expression, probe.uncheckable))
 			continue
 		}
 		var broken []string
@@ -93,65 +110,97 @@ func TestSQLiteStoreSatisfiesEveryProbedCapability(t *testing.T) {
 			continue
 		}
 		sort.Strings(broken)
-		t.Errorf("%s:%d: %s no longer holds for the production store: %s",
-			probe.file, probe.line, probe.expression, strings.Join(broken, ", "))
+		problems = append(problems, fmt.Sprintf("%s:%d: %s no longer holds for the production store: %s",
+			probe.file, probe.line, probe.expression, strings.Join(broken, ", ")))
 	}
-	t.Logf("checked %d store capability probes in %d files", len(probes), len(files))
+	return problems
 }
 
-// storeCapabilityProbes returns every capability probe and counts every probe
-// site, including the ones that carry no capability.
-func storeCapabilityProbes(t *testing.T, reader *sourceReader) ([]storeCapabilityProbe, int) {
+// A scannedFunction is one declaration whose body the scanner walks.
+type scannedFunction struct {
+	name   string
+	params []string
+	body   *ast.BlockStmt
+	file   *ast.File
+}
+
+// storeCapabilityProbes returns every capability probe in one package and
+// counts the assertions made on the store itself.
+//
+// A helper may name its parameter anything, so the store is recognized by
+// three signals: the operand is the field or parameter spelled store; a caller
+// passes the store to that parameter or the variable is assigned one; or the
+// asserted interface requires a method that the production store has. An
+// interface for another object in this package shares no method name with the
+// store, which the third signal relies on.
+func storeCapabilityProbes(t *testing.T, reader *sourceReader, directory string,
+	production map[string]string,
+) ([]storeCapabilityProbe, int) {
 	t.Helper()
-	directory, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
 	fset := token.NewFileSet()
-	packages, err := parser.ParseDir(fset, directory, nonTestGoFile, parser.SkipObjectResolution)
+	packages, err := parser.ParseDir(fset, filepath.Join(reader.root, filepath.FromSlash(directory)),
+		nonTestGoFile, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources := reader.load("internal/application")
+	sources := reader.load(directory)
+	functions := scannedFunctions(packages)
+	reached := storeReachedParameters(functions)
 	var probes []storeCapabilityProbe
 	sites := 0
-	for _, pkg := range packages {
-		for _, file := range pkg.Files {
-			ast.Inspect(file, func(node ast.Node) bool {
-				assertion, ok := node.(*ast.TypeAssertExpr)
-				if !ok {
-					return true
-				}
-				if !isStoreOperand(assertion.X) {
-					if !mentionsStore(assertion.X) {
-						return true
-					}
-					// Leaving with an unread probe is the failure this test exists for.
-					probes = append(probes, storeCapabilityProbe{
-						file: filepath.Base(fset.Position(assertion.Pos()).Filename), line: fset.Position(assertion.Pos()).Line,
-						expression:  exprString(fset, assertion),
-						uncheckable: errors.New("the store is asserted through an expression the scanner does not follow"),
-					})
-					return true
-				}
-				if !isCapabilityExpression(assertion.Type) {
-					return true
-				}
-				sites++
-				probe := storeCapabilityProbe{file: filepath.Base(fset.Position(assertion.Pos()).Filename),
-					line: fset.Position(assertion.Pos()).Line}
-				if assertion.Type == nil {
-					probe.expression = exprString(fset, assertion.X) + ".(type)"
-					probe.uncheckable = errors.New("a type switch over the store is not read; assert each capability interface")
-				} else {
-					probe.expression = exprString(fset, assertion.X) + ".(" + exprString(fset, assertion.Type) + ")"
-					probe.methods, probe.uncheckable = capabilityMethods(assertion.Type, fileImports(file), sources, reader,
-						map[string]bool{})
-				}
-				probes = append(probes, probe)
-				return true
-			})
+	for _, function := range functions {
+		known := map[string]bool{}
+		for name := range reached[function.name] {
+			known[name] = true
 		}
+		file := filepath.Base(fset.Position(function.file.Pos()).Filename)
+		ast.Inspect(function.body, func(node ast.Node) bool {
+			if assignment, ok := node.(*ast.AssignStmt); ok && len(assignment.Lhs) == 1 && len(assignment.Rhs) == 1 {
+				if name, ok := assignment.Lhs[0].(*ast.Ident); ok && holdsStore(assignment.Rhs[0], known) {
+					known[name.Name] = true
+				}
+				return true
+			}
+			assertion, ok := node.(*ast.TypeAssertExpr)
+			if !ok {
+				return true
+			}
+			store := isStoreOperand(assertion.X)
+			if name, ok := assertion.X.(*ast.Ident); ok {
+				store = store || known[name.Name]
+			}
+			probe := storeCapabilityProbe{file: file, line: fset.Position(assertion.Pos()).Line}
+			if assertion.Type == nil {
+				if !store && !mentionsStore(assertion.X) {
+					return true
+				}
+				probe.expression = exprString(fset, assertion.X) + ".(type)"
+				probe.uncheckable = errors.New("a type switch over the store is not read; assert each capability interface")
+			} else if isCapabilityExpression(assertion.Type) {
+				probe.expression = exprString(fset, assertion.X) + ".(" + exprString(fset, assertion.Type) + ")"
+				var err error
+				probe.methods, err = capabilityMethods(assertion.Type, fileImports(function.file), sources, reader,
+					map[string]bool{})
+				switch {
+				case !store && mentionsStore(assertion.X):
+					probe.uncheckable = errors.New("the store is asserted through an expression the scanner does not follow")
+				case !store && err != nil:
+					// An interface from elsewhere, on something not known to be the store.
+					return true
+				case !store && !requiresStoreMethod(probe.methods, production):
+					return true
+				case err != nil:
+					probe.uncheckable = err
+				}
+			} else {
+				return true
+			}
+			if store {
+				sites++
+			}
+			probes = append(probes, probe)
+			return true
+		})
 	}
 	sort.Slice(probes, func(i, j int) bool {
 		if probes[i].file != probes[j].file {
@@ -160,6 +209,111 @@ func storeCapabilityProbes(t *testing.T, reader *sourceReader) ([]storeCapabilit
 		return probes[i].line < probes[j].line
 	})
 	return probes, sites
+}
+
+func scannedFunctions(packages map[string]*ast.Package) []scannedFunction {
+	var functions []scannedFunction
+	for _, pkg := range packages {
+		for _, file := range pkg.Files {
+			for _, declaration := range file.Decls {
+				function, ok := declaration.(*ast.FuncDecl)
+				if !ok || function.Body == nil {
+					continue
+				}
+				scanned := scannedFunction{name: function.Name.Name, body: function.Body, file: file}
+				for _, field := range function.Type.Params.List {
+					if len(field.Names) == 0 {
+						scanned.params = append(scanned.params, "")
+						continue
+					}
+					for _, name := range field.Names {
+						scanned.params = append(scanned.params, name.Name)
+					}
+				}
+				functions = append(functions, scanned)
+			}
+		}
+	}
+	return functions
+}
+
+// storeReachedParameters returns, for each function, the parameters that hold
+// the store because a caller passes it to them, through any depth of helpers.
+// A parameter that several same-named methods declare counts as reached when
+// any of them receives the store, which can only add probes.
+func storeReachedParameters(functions []scannedFunction) map[string]map[string]bool {
+	byName := map[string]*scannedFunction{}
+	for index := range functions {
+		if byName[functions[index].name] == nil {
+			byName[functions[index].name] = &functions[index]
+		}
+	}
+	reached := map[string]map[string]bool{}
+	for changed := true; changed; {
+		changed = false
+		for _, caller := range functions {
+			known := map[string]bool{}
+			for name := range reached[caller.name] {
+				known[name] = true
+			}
+			ast.Inspect(caller.body, func(node ast.Node) bool {
+				switch node := node.(type) {
+				case *ast.AssignStmt:
+					if len(node.Lhs) == 1 && len(node.Rhs) == 1 {
+						if name, ok := node.Lhs[0].(*ast.Ident); ok && holdsStore(node.Rhs[0], known) {
+							known[name.Name] = true
+						}
+					}
+				case *ast.CallExpr:
+					target := byName[functionName(node.Fun)]
+					if target == nil {
+						return true
+					}
+					for index, argument := range node.Args {
+						if index < len(target.params) && target.params[index] != "" && holdsStore(argument, known) &&
+							!reached[target.name][target.params[index]] {
+							if reached[target.name] == nil {
+								reached[target.name] = map[string]bool{}
+							}
+							reached[target.name][target.params[index]] = true
+							changed = true
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+	return reached
+}
+
+func functionName(callee ast.Expr) string {
+	switch callee := callee.(type) {
+	case *ast.Ident:
+		return callee.Name
+	case *ast.SelectorExpr:
+		return callee.Sel.Name
+	}
+	return ""
+}
+
+// holdsStore reports an expression that is the store or a name known to hold it.
+func holdsStore(expression ast.Expr, known map[string]bool) bool {
+	if isStoreOperand(expression) {
+		return true
+	}
+	name, ok := expression.(*ast.Ident)
+	return ok && known[name.Name]
+}
+
+// requiresStoreMethod reports an interface that asks for a method the store has.
+func requiresStoreMethod(methods map[string]string, production map[string]string) bool {
+	for name := range methods {
+		if _, present := production[name]; present {
+			return true
+		}
+	}
+	return false
 }
 
 // isStoreOperand recognizes the store field or parameter, also behind a
@@ -315,10 +469,14 @@ func newSourceReader(t *testing.T) *sourceReader {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := filepath.Clean(filepath.Join(directory, "..", ".."))
+	return newSourceReaderAt(t, filepath.Clean(filepath.Join(directory, "..", "..")))
+}
+
+func newSourceReaderAt(t *testing.T, root string) *sourceReader {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil || !strings.Contains(string(data), "module "+storeCapabilityModule+"\n") {
-		t.Fatalf("the module root was not found above %s", directory)
+		t.Fatalf("the module root was not found at %s", root)
 	}
 	return &sourceReader{t: t, root: root, cache: map[string]*packageSources{}}
 }
@@ -582,5 +740,96 @@ func shapes(s *service, store base) {
 	})
 	if followed != 5 || unread != 1 {
 		t.Fatalf("followed %d probes and left %d unread; want 5 and 1", followed, unread)
+	}
+}
+
+// A helper names its store parameter freely. When an interface asserted there
+// gains a method the store does not have, the guard must fail whatever the
+// parameter is called.
+func TestStoreCapabilityProbeFollowsTheStoreIntoHelpers(t *testing.T) {
+	const store = `package store
+
+import "context"
+
+type SQLiteStore struct{}
+
+func (s *SQLiteStore) GetPreference(context.Context, string) (string, error) { return "", nil }
+
+func (s *SQLiteStore) ListReads(context.Context) ([]string, error) { return nil, nil }
+`
+	const service = `package application
+
+import "cyberagent-workbench/internal/store"
+
+type PreferenceReader interface {
+	GetPreference(context.Context, string) (string, error)PREFERENCE
+}
+
+type readLedger interface {
+	ListReads(context.Context) ([]string, error)LEDGER
+}
+
+type service struct{ store *store.SQLiteStore }
+
+func (s *service) create() {
+	inherit(s.store)
+	s.worker(s.store)
+}
+
+func inherit(st any) {
+	if _, ok := st.(PreferenceReader); ok {
+	}
+}
+
+func (s *service) worker(source any) {
+	if _, ok := source.(readLedger); ok {
+	}
+}
+`
+	// scan builds the module with the two interfaces extended by extra and
+	// returns the problems and the lines of the two assertions.
+	scan := func(extra string) ([]string, int, int) {
+		root := t.TempDir()
+		sources := strings.ReplaceAll(service, "PREFERENCE", extra)
+		sources = strings.ReplaceAll(sources, "LEDGER", extra)
+		line := func(expression string) int {
+			return strings.Count(sources[:strings.Index(sources, expression)], "\n") + 1
+		}
+		for name, content := range map[string]string{
+			"go.mod":                          "module " + storeCapabilityModule + "\n",
+			"internal/store/store.go":         store,
+			"internal/application/service.go": sources,
+		} {
+			path := filepath.Join(root, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		reader := newSourceReaderAt(t, root)
+		production := reader.load("internal/store").methods["SQLiteStore"]
+		probes, sites := storeCapabilityProbes(t, reader, "internal/application", production)
+		if sites != 2 || len(probes) != 2 {
+			t.Fatalf("found %d probes in %d assertions on the store; want the two in the helpers", len(probes), sites)
+		}
+		return storeCapabilityProblems(production, probes), line("st.(PreferenceReader)"), line("source.(readLedger)")
+	}
+	if problems, _, _ := scan(""); len(problems) != 0 {
+		t.Fatalf("a satisfied helper probe was reported: %s", strings.Join(problems, "; "))
+	}
+	problems, preference, ledger := scan("\n\tMissing(context.Context) error")
+	want := []string{
+		fmt.Sprintf("service.go:%d: st.(PreferenceReader) no longer holds for the production store: Missing (absent from the store)", preference),
+		fmt.Sprintf("service.go:%d: source.(readLedger) no longer holds for the production store: Missing (absent from the store)", ledger),
+	}
+	if len(problems) != 2 {
+		t.Fatalf("want one problem per helper, got %d: %s", len(problems), strings.Join(problems, "; "))
+	}
+	for index := range want {
+		if problems[index] != want[index] {
+			t.Errorf("problem %d\n got %s\nwant %s", index, problems[index], want[index])
+		}
 	}
 }
