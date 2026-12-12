@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -216,11 +215,7 @@ func TestAPIServeWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 		"api-agent-browser-close-0001",
 		[]byte(fmt.Sprintf(`{"version":"agent_browser_close.v1","session_id":%q}`, status.SessionID)),
 		http.StatusOK, &closed)
-	processesStopped := closed.TreeReaped
-	if runtime.GOOS == "darwin" {
-		processesStopped = !closed.TreeReaped && closed.ProcessScope == "no_owned_process_resources" && closed.ProcessScopeVerified
-	}
-	if closed.State != "closed" || !processesStopped || !closed.ProfileRemoved || closed.CleanupPending {
+	if closed.State != "closed" || !closed.TreeReaped || !closed.ProfileRemoved || closed.CleanupPending {
 		t.Fatalf("idle API Agent browser session did not close cleanly: %#v", closed)
 	}
 }

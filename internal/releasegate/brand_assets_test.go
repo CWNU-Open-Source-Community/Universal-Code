@@ -24,7 +24,7 @@ const (
 
 // Generated from the full magnifying-glass illustration, including both COFF
 // resources with the shared PerMonitorV2/asInvoker manifest.
-const approvedBrandDerivativeSetSHA256 = "5eede9b49ad57040fcc237cf8bee8ec3745ddffbf6287c8a7bde97e4f6b9f55f"
+const approvedBrandDerivativeSetSHA256 = "1d71779a12722592e3ce595db240f8118dbc3f336419e125c0be5b7edd1432ee"
 
 func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 	t.Parallel()
@@ -73,7 +73,6 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 		filepath.Join("web", "public", "apple-touch-icon.png"),
 		filepath.Join("packaging", "windows", "StoreListingIcon.png"),
 		filepath.Join("packaging", "windows", "TraverseBoard.ico"),
-		filepath.Join("packaging", "macos", "TraverseBoard.icns"),
 		filepath.Join("cmd", "cyberagent-desktop", "traverse_board_windows_amd64.syso"),
 		filepath.Join("cmd", "cyberagent-desktop", "traverse_board_windows_arm64.syso"),
 	}
@@ -105,7 +104,7 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 		"scripts/generate-brand-assets.ps1",
 		"scripts/windows-visual-assets.ps1",
 		"assets/branding/**",
-		"packaging/macos/**",
+		"packaging/windows/**",
 	} {
 		if !strings.Contains(workflow, requiredPath) {
 			t.Fatalf("Desktop release workflow does not watch %q", requiredPath)
@@ -199,54 +198,6 @@ func TestSmallPlatformIconsKeepReadableArtwork(t *testing.T) {
 				t.Fatalf("low contrast at %dpx: paper=%d face=%d lens rim=%d laptop=%d", size, paper, face, lensRim, laptop)
 			}
 		})
-	}
-}
-
-func TestMacOSIconContainsCompleteRetinaSlotSet(t *testing.T) {
-	t.Parallel()
-	root := filepath.Clean(filepath.Join("..", ".."))
-	icns := readTestFile(t, filepath.Join(root, "packaging", "macos", "TraverseBoard.icns"))
-	if len(icns) < 8 || string(icns[:4]) != "icns" || int(binary.BigEndian.Uint32(icns[4:8])) != len(icns) {
-		t.Fatal("TraverseBoard.icns has an invalid header")
-	}
-	want := []struct {
-		typeCode string
-		size     int
-	}{
-		{"icp4", 16},
-		{"icp5", 32},
-		{"ic07", 128},
-		{"ic08", 256},
-		{"ic09", 512},
-		{"ic10", 1024},
-		{"ic11", 32},
-		{"ic12", 64},
-		{"ic13", 256},
-		{"ic14", 512},
-	}
-	offset := 8
-	if len(icns) < offset+8 || string(icns[offset:offset+4]) != "TOC " {
-		t.Fatal("TraverseBoard.icns does not begin with a table of contents")
-	}
-	tocLength := int(binary.BigEndian.Uint32(icns[offset+4 : offset+8]))
-	if tocLength != 8+8*len(want) || offset+tocLength > len(icns) {
-		t.Fatalf("ICNS TOC length = %d, want %d", tocLength, 8+8*len(want))
-	}
-	offset += tocLength
-	for index, expected := range want {
-		if offset+8 > len(icns) {
-			t.Fatalf("ICNS entry %d header is truncated", index)
-		}
-		typeCode := string(icns[offset : offset+4])
-		length := int(binary.BigEndian.Uint32(icns[offset+4 : offset+8]))
-		if typeCode != expected.typeCode || length <= 8 || offset+length > len(icns) {
-			t.Fatalf("ICNS entry %d = %q/%d, want %q", index, typeCode, length, expected.typeCode)
-		}
-		assertBrandPNG(t, "TraverseBoard.icns "+typeCode, icns[offset+8:offset+length], image.Pt(expected.size, expected.size))
-		offset += length
-	}
-	if offset != len(icns) {
-		t.Fatalf("TraverseBoard.icns has %d trailing bytes", len(icns)-offset)
 	}
 }
 

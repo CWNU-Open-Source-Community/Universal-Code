@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -207,11 +206,7 @@ func TestBrowserNetworkRequestRealApprovalControl(t *testing.T) {
 	}
 	for _, decision := range []string{"approve", "deny", "close"} {
 		t.Run(decision, func(t *testing.T) {
-			timeout := 45 * time.Second
-			if runtime.GOOS == "darwin" {
-				timeout = 4 * time.Minute
-			}
-			ctx, cancel := context.WithTimeout(t.Context(), timeout)
+			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
 			var writes, undeclared atomic.Int32
 			other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { undeclared.Add(1); w.WriteHeader(204) }))

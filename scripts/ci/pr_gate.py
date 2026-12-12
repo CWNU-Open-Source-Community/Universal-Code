@@ -57,7 +57,6 @@ def verify(needs: dict) -> None:
         "web-audit": checks["web"],
         "code-intel-lsp": checks["lsp"],
         "rust": checks["rust"],
-        "desktop-macos": checks["native"],
         "desktop": checks["native"],
         "ui-evidence-windows": checks["ui"],
         "full-ci": checks["full"],

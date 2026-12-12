@@ -36,7 +36,7 @@ func TestDebugTerminalInterruptNativeForegroundPreservesShell(t *testing.T) {
 		if os.Getenv("CYBERAGENT_TEST_WINDOWS_CONPTY") != "1" {
 			t.Skip("set CYBERAGENT_TEST_WINDOWS_CONPTY=1 to run the real ConPTY interrupt test")
 		}
-	case "darwin", "linux":
+	case "linux":
 	default:
 		t.Skip("native terminal is unavailable on this platform")
 	}

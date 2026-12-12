@@ -1,6 +1,6 @@
 # Windows 下载与发行说明 / Windows distribution
 
-[首页](../README.md) | [English home](../README.en.md) | [Mac 下载](macos-release.md)
+[首页](../README.md) | [English home](../README.en.md)
 
 ## 下载与启动 / Download and launch
 

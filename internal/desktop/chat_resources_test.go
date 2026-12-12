@@ -235,8 +235,8 @@ func TestChatResourcesReadStoredAttachmentAndGeneratedFile(t *testing.T) {
 	}
 	// Moving the conversation changes its current workspace, while old replies
 	// must continue reading the original run's file even if names overlap.
-	// Match the canonical roots returned by the project picker. TempDir can
-	// contain /var symlinks on macOS or short directory names on Windows.
+	// Match the canonical roots returned by the project picker, including
+	// when TempDir contains short directory names on Windows.
 	target, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -12,7 +12,7 @@ Status: **Accepted implementation boundary**
 | Product hero/About | `Prayu` | locale-aware `Traverse Board` / `针路簿`; full bilingual hero | Approved |
 | Go user-visible product name | `internal/buildinfo.ProductName = Prayu` | `Traverse Board` | Change with focused Go/UI tests |
 | React wordmark/title/ARIA | `Prayu` | Responsive locale-aware display name | Keep technical and accessibility subtitles |
-| Windows/macOS display name | `Prayu` | `Traverse Board` | Display fields may change; package identities do not |
+| Windows display name | `Prayu` | `Traverse Board` | Display fields may change; package identities do not |
 | GitHub repository slug | `CTF-CyberAgent-Workbench` | `Traverse-Board` | Settings change after exact URL audit |
 | README clone/cd commands | Old repository slug | New canonical slug | Update immediately after GitHub rename |
 | Badges and canonical links | Old repository slug | New canonical slug | Do not rely on redirects as canonical docs |
@@ -29,7 +29,7 @@ ASCII-only and cannot contain spaces, the middle dot, or Chinese characters.
 | Identifier | Current value/example | Why it remains |
 |---|---|---|
 | CLI executable | `cyberagent` | Scripts, docs, automation, operator muscle memory |
-| Desktop Go entry / macOS executable | `cmd/cyberagent-desktop` / `cyberagent-desktop` | Internal and macOS build contracts; Windows public filename is migrated by ADR 0125 |
+| Desktop Go entry | `cmd/cyberagent-desktop` | Internal build contract; Windows public filename is migrated by ADR 0125 |
 | Go module | `cyberagent-workbench` | Import/build identity |
 | Process/data home | `.cyberagent-workbench`, `CYBERAGENT_HOME` | Existing user state and recovery |
 | Environment variables | `CYBERAGENT_*` | Provider/runtime configuration compatibility |
@@ -45,7 +45,6 @@ ASCII-only and cannot contain spaces, the middle dot, or Chinese characters.
 | npm package name | `prayu-web` | Build-only package identity |
 | Historical/local MSIX identity | `PrayuDesktop` | Preserve existing local-test evidence; it is not proof of the Partner Center identity |
 | Microsoft Store MSIX identity | Exact Partner Center-assigned values | ADR 0145 Store submission identity; value and acceptance must be read back, never guessed |
-| macOS bundle identifier | `workbench.prayu.desktop` | Installed-app identity and future signing/notarization |
 | Historical artifact names | `Prayu-portable-*`, `PrayuDesktop.msix`, `Start-Prayu-*` | Published Release assets stay immutable; they are not current product naming guidance |
 | Current Windows Start helper | none | ADR 0145 makes direct `TraverseBoard.exe` the source and release entry |
 
@@ -62,8 +61,7 @@ tagged Release asset move together. New packages do not carry a duplicate
 `cyberagent-desktop.exe`; historical releases retain their immutable original contents.
 
 This filename migration does not rename `cmd/cyberagent-desktop`, the `cyberagent` CLI, the Go
-module, data/configuration paths, environment variables, protocols, `PrayuDesktop` MSIX identity,
-or the macOS bundle executable.
+module, data/configuration paths, environment variables, protocols or the `PrayuDesktop` MSIX identity.
 
 [ADR 0145](../adr/0145-windows-two-deliverable-release-contract.md) later narrows the current
 Windows user-facing release surface to a Store-certified package and a directly double-clickable
@@ -79,11 +77,11 @@ A future path rename needs a versioned dual-read migration, deterministic preced
 locations exist, conflict rejection, stable fingerprint tests, ignore-file parity, and an
 explicit retirement window. A one-release global rename is not acceptable.
 
-### Windows MSIX and macOS bundle identity
+### Windows MSIX identity
 
-Changing either identity creates a new installed application rather than a display-only rename.
+Changing the package identity creates a new installed application rather than a display-only rename.
 It requires a separate ADR, clean-install and upgrade/downgrade/uninstall matrices, data-root and
-credential discovery tests, signing/notarization decisions, and explicit handling of side-by-side
+credential discovery tests, signing decisions, and explicit handling of side-by-side
 old/new installations. ADR 0145 is the separate decision for a Store-bound MSIX: its manifest
 must take the exact identity assigned by Partner Center, while the literal `PrayuDesktop`
 development identity remains historical/local unless Partner Center assigns that same value.
@@ -97,7 +95,7 @@ The published `v0.1.0-rc.1` prerelease contains
 Those immutable historical assets keep their original names; changing a release title or replacing
 an asset would not rename already downloaded files and could make provenance less clear. Future
 artifact naming must update workflows, packaging scripts, checksums, SBOM metadata, verification
-scripts, README patterns, Windows/macOS guides, and smoke tests in one reviewed change. ADR 0125
+scripts, README patterns, Windows guides, and smoke tests in one reviewed change. ADR 0125
 is the scoped exception for the Windows executable inside and alongside those artifacts. ADR 0145
 removes the current helper without a renamed replacement and forbids publishing launch scripts as
 new user-facing assets. Package identity remains a separate decision from artifact filename.
@@ -136,7 +134,7 @@ migration. Do not couple them to README or UI copy.
 - focused Go buildinfo/CLI/TUI/Desktop tests;
 - React unit tests, strict TypeScript, production build and accessibility-name checks;
 - 1440×900, 1024×768, 390×844 and mixed-DPI visual checks for full/compact/icon brand variants;
-- Windows portable/MSIX and macOS packaging verification when their display fields change;
+- Windows portable/MSIX packaging verification when their display fields change;
 - clean worktree and exact diff review before any GitHub settings change.
 
 ## 6. Rollback boundary

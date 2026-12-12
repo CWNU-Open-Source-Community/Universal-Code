@@ -4,7 +4,7 @@ Date: 2026-08-14
 
 ## Status
 
-Accepted.
+Superseded by [ADR 0213](0213-retire-macos-preview.md).
 
 ## Context
 

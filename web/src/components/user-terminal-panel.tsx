@@ -7,7 +7,6 @@ import {
   closeDesktopUserTerminal,
   desktopDebugTerminalAgentInputEnabled,
   desktopErrorMessage,
-  desktopIsMacPlatform,
   desktopUserTerminalEnabled,
   getDesktopDebugTerminalAgentInput,
   getDesktopUserTerminal,
@@ -269,11 +268,8 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     fitRef.current = fit;
     if (sessionRef.current && active) terminal.focus();
     const selectionSubscription = terminal.onSelectionChange(() => setHasSelection(Boolean(terminal.getSelection())));
-    let platform: "windows" | "macos" | "other" = "other";
-    if (desktopIsMacPlatform()) platform = "macos";
-    else if (/win/iu.test(navigator.platform)) platform = "windows";
     const clipboardKeyHandler = createTerminalClipboardKeyHandler({
-      platform,
+      platform: /^win/iu.test(navigator.platform) ? "windows" : "other",
       clipboard: {
         readText: () => { setMessage(""); return readDesktopClipboardText(); },
         writeText: (text) => { setMessage(""); return writeDesktopClipboardText(text); },

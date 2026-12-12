@@ -176,11 +176,8 @@ func (p *unixCommandRuntimeProcess) Cancel(grace time.Duration) error {
 	if err := syscall.Kill(-p.pgid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return err
 	}
-	// Reap concurrently with the grace period. Darwin reports EPERM rather
-	// than ESRCH when a process group still exists but contains only zombies;
-	// without a waiter, a successful TERM can therefore be mistaken for a
-	// failed escalation. Wait is idempotent and also reaps any remaining owned
-	// descendants before publishing waitDone.
+	// Reap during the grace period so a terminated group can disappear before
+	// escalation. Wait is idempotent and reaps remaining owned descendants.
 	go func() { _, _ = p.Wait() }()
 	deadline := time.Now().Add(grace)
 	for grace > 0 && time.Now().Before(deadline) {

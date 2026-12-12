@@ -1,4 +1,4 @@
-//go:build desktop
+//go:build windows && desktop
 
 package main
 
@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -211,10 +210,7 @@ func trustedDesktopRendererOrigin(request *http.Request) bool {
 		request.URL.RawFragment != "" || request.URL.Opaque != "" {
 		return false
 	}
-	// The Wails AssetServer enforces the platform webview host itself before
-	// the request reaches this handler; trustedDesktopRendererHost pins the
-	// exact per-platform authority (wails.localhost on Windows, wails on
-	// macOS where the custom wails:// scheme owns the renderer).
+	// Verify the WebView2 host and Wails token before forwarding to the API.
 	if !strings.EqualFold(request.Host, trustedDesktopRendererHost()) ||
 		!containsUserAgentToken(request.UserAgent(), wailsassetserver.WailsUserAgentValue) {
 		return false
@@ -225,7 +221,7 @@ func trustedDesktopRendererOrigin(request *http.Request) bool {
 		return request.URL.Scheme == "" && request.URL.Host == ""
 	}
 	return strings.EqualFold(request.URL.Scheme, "http") &&
-		strings.EqualFold(request.URL.Hostname(), "wails.localhost") && request.URL.Port() == ""
+		strings.EqualFold(request.URL.Hostname(), trustedDesktopRendererHost()) && request.URL.Port() == ""
 }
 
 func containsUserAgentToken(value, expected string) bool {
@@ -732,7 +728,7 @@ func runDesktop(config desktopOptions) error {
 	defer closeSharedBrowser()
 	databasePath := filepath.Join(homePath, "cyberagent.db")
 	var computerUseExecutable string
-	if goruntime.GOOS == "windows" && config.runExecution {
+	if config.runExecution {
 		computerUseExecutable, err = os.Executable()
 		if err != nil {
 			return err

@@ -1,4 +1,4 @@
-//go:build desktop
+//go:build windows && desktop
 
 package main
 

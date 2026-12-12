@@ -204,17 +204,14 @@ func TestCommandRuntimeHostNetworkBindsAdapterAndPermissionGeneration(t *testing
 	}
 }
 
-func TestNormalizeCommandRuntimeProcessRejectsExecutableTextDisguisedAsNative(t *testing.T) {
+func TestNormalizeCommandRuntimeProcessRejectsNonNativeExecutables(t *testing.T) {
 	root := t.TempDir()
 	name := "not-native"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	executable := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(executable, []byte("#!/bin/sh\necho unsafe\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	_, err := NormalizeCommandRuntimeSpec(CommandRuntimeSpec{
+	spec := CommandRuntimeSpec{
 		Version: CommandRuntimeProtocolVersion, Profile: CommandRuntimeProcess,
 		Executable: executable, Arguments: []string{}, WorkingDirectory: ".",
 		Environment: []CommandRuntimeEnvironment{},
@@ -223,10 +220,19 @@ func TestNormalizeCommandRuntimeProcessRejectsExecutableTextDisguisedAsNative(t 
 		Output: CommandRuntimeOutputPolicy{InlineBytes: MinCommandRuntimeInlineBytes,
 			ArtifactBytes: MinCommandRuntimeInlineBytes},
 		Network: CommandRuntimeNetworkDisabled, Credentials: CommandRuntimeCredentialsNone,
-		Purpose: "reject a script disguised as a native process",
-	}, root)
-	if !errors.Is(err, ErrCommandRuntimeBoundary) {
-		t.Fatalf("text executable was accepted as native: %v", err)
+		Purpose: "reject an unsupported executable format",
+	}
+	for format, data := range map[string]string{
+		"script":         "#!/bin/sh\necho unsafe\n",
+		"foreign binary": "\xcf\xfa\xed\xfe",
+		"Java class":     "\xca\xfe\xba\xbe",
+	} {
+		if err := os.WriteFile(executable, []byte(data), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := NormalizeCommandRuntimeSpec(spec, root); !errors.Is(err, ErrCommandRuntimeBoundary) {
+			t.Fatalf("%s was accepted as native: %v", format, err)
+		}
 	}
 }
 
