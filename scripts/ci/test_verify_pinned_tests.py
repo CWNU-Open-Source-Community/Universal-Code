@@ -92,6 +92,43 @@ class PinnedTestsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verifier.dead_alternatives("^Test(A", {"TestA"})
 
+    def test_yaml_quoting_around_a_command_does_not_hide_it(self):
+        root = self.repository()
+        head = "jobs:\n  check:\n    steps:\n"
+        pattern = "^(TestPresent|TestRenamed)$"
+        steps = {
+            "double quotes": (f"      - run: \"go test ./internal/one -run '{pattern}'\"\n", 4),
+            "single quotes": (f"      - run: 'go test ./internal/one -run \"{pattern}\"'\n", 4),
+            "double quotes with escaped quotes": (f"      - run: \"go test ./internal/one -run \\\"{pattern}\\\"\"\n", 4),
+            "double quotes and a comment": (f"      - run: \"go test ./internal/one -run '{pattern}'\" # keep\n", 4),
+            "literal block with a comment": (f"      - run: | # ordinary comment\n          go test ./internal/one -run '{pattern}'\n", 5),
+            "folded block with a comment": (f"      - run: >- # ordinary comment\n          go test ./internal/one\n          -run '{pattern}'\n", 5),
+        }
+        for name, (step, line) in steps.items():
+            with self.subTest(step=name):
+                self.assertEqual(verifier.verify(root, root / WORKFLOW, head + step),
+                                 [f"{WORKFLOW.as_posix()}:{line}: `-run` alternative 'TestRenamed' matches no test "
+                                  "in ./internal/one"])
+
+    def test_a_flag_this_reader_never_sees_is_reported(self):
+        root = self.repository()
+        workflow = ("jobs:\n  check:\n    steps:\n"
+                    "      - { run: go test ./internal/one -run '^TestRenamed$' }\n"
+                    "      - run: |\n          $flags = @('-run', '^TestRenamed$')\n")
+        unread = "a `-run` flag here belongs to no `go test` command this checker read, so its tests are not checked"
+        self.assertEqual(verifier.verify(root, root / WORKFLOW, workflow),
+                         [f"{WORKFLOW.as_posix()}:4: {unread}", f"{WORKFLOW.as_posix()}:6: {unread}"])
+
+    def test_names_inside_comments_and_raw_strings_are_not_tests(self):
+        hidden = "internal/one/hidden_test.go"
+        root = self.repository(dict(SOURCES, **{hidden: (
+            "package one\n\n/*\nfunc TestInBlockComment(t *testing.T) {}\n*/\n\n"
+            "var fixture = `\nfunc TestInRawString(t *testing.T) {}\n`\n\n"
+            "// func TestInLineComment(t *testing.T) {}\n"
+            "const quoted = \"/*\"\nfunc TestAfterAQuotedCommentOpener(t *testing.T) {}\n")}))
+        self.assertEqual(verifier.declared_tests(root / "internal/one"),
+                         {"TestPresent", "TestWindowsOnly", "FuzzParser", "ExampleOpen", "TestAfterAQuotedCommentOpener"})
+
     def test_every_declared_test_file_counts_on_every_platform(self):
         self.assertEqual(verifier.declared_tests(self.repository() / "internal/one"),
                          {"TestPresent", "TestWindowsOnly", "FuzzParser", "ExampleOpen"})

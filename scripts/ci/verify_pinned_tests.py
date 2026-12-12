@@ -22,6 +22,8 @@ TEST_FUNCTION = re.compile(r"(?m)^func ((?:Test|Example|Fuzz)[A-Za-z0-9_]+)\(")
 RUN_KEY = re.compile(r"^(?P<indent>\s*)(?:- )?run:(?P<rest>.*)$")
 BLOCK_SCALAR = re.compile(r"[|>][-+0-9]*")
 RUN_FLAG = re.compile(r"-{1,2}run")
+# The same flag as it is written in a workflow, before any YAML is interpreted.
+WRITTEN_RUN_FLAG = re.compile(r"(?<![\w.-])-{1,2}run(?![\w-])")
 WORKFLOW_GLOB = "*.y*ml"
 POWERSHELL_ARRAY = re.compile(r"\$(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*@\((?P<body>.*?)\)", re.S)
 POWERSHELL_STRING = re.compile(r"'(?:[^']|'')*'")
@@ -40,8 +42,49 @@ def declared_tests(directory: Path) -> set[str]:
     """Name every test function in a package, on every platform."""
     names: set[str] = set()
     for path in sorted(directory.glob("*_test.go")):
-        names.update(TEST_FUNCTION.findall(path.read_text(encoding="utf-8")))
+        names.update(TEST_FUNCTION.findall("\n".join(go_code(path.read_text(encoding="utf-8")))))
     return names
+
+
+def go_code(text: str) -> list[str]:
+    """Return the lines of a Go file that begin outside a block comment or a raw string.
+
+    A commented-out test is not a test, and a raw string may hold Go source as
+    data. Line comments need no handling: a declaration starts at column one.
+    """
+    kept: list[str] = []
+    inside = ""
+    for line in text.splitlines():
+        starts_outside = inside == ""
+        index = 0
+        while index < len(line):
+            if inside == "block":
+                end = line.find("*/", index)
+                if end < 0:
+                    break
+                inside, index = "", end + 2
+            elif inside == "raw":
+                end = line.find("`", index)
+                if end < 0:
+                    break
+                inside, index = "", end + 1
+            elif line.startswith("//", index):
+                break
+            elif line.startswith("/*", index):
+                inside, index = "block", index + 2
+            elif line[index] == "`":
+                inside, index = "raw", index + 1
+            elif line[index] in "\"'":
+                quote = line[index]
+                index += 1
+                while index < len(line) and line[index] != quote:
+                    index += 2 if line[index] == "\\" else 1
+                index += 1
+            else:
+                index += 1
+        if starts_outside:
+            kept.append(line)
+    return kept
 
 
 def run_blocks(text: str) -> list[tuple[bool, list[tuple[int, str]]]]:
@@ -58,15 +101,18 @@ def run_blocks(text: str) -> list[tuple[bool, list[tuple[int, str]]]]:
         key_column = match.end("indent") + (2 if match.group(0)[match.end("indent"):].startswith("- ") else 0)
         rest = match["rest"].strip()
         index += 1
-        if not BLOCK_SCALAR.fullmatch(rest):
-            # A plain value continues on lines indented past its key.
+        # A block scalar may carry a YAML comment after its indicator.
+        indicator = rest.partition("#")[0].strip() if rest[:1] in "|>" else ""
+        if not BLOCK_SCALAR.fullmatch(indicator):
+            # A plain or quoted value continues on lines indented past its key.
             content = [(index, rest)] if rest else []
             while index < len(lines) and lines[index].strip() \
                     and len(lines[index]) - len(lines[index].lstrip()) > key_column:
                 content.append((index + 1, lines[index].strip()))
                 index += 1
             if content:
-                blocks.append((True, content))
+                value = yaml_scalar(" ".join(text for _, text in content))
+                blocks.append((True, [(content[0][0], value)] + [(number, "") for number, _ in content[1:]]))
             continue
         content: list[tuple[int, str]] = []
         while index < len(lines):
@@ -77,6 +123,33 @@ def run_blocks(text: str) -> list[tuple[bool, list[tuple[int, str]]]]:
             index += 1
         blocks.append((rest.startswith(">"), content))
     return blocks
+
+
+def yaml_scalar(text: str) -> str:
+    """Return the value of a `run:` scalar, without the quoting YAML adds.
+
+    Only an outer pair of quotes is removed and what follows it is dropped as a
+    comment. Nothing else about YAML is interpreted.
+    """
+    quote = text[:1]
+    if quote not in "\"'":
+        return text
+    value: list[str] = []
+    index = 1
+    while index < len(text):
+        if quote == '"' and text[index:index + 2] in ('\\"', "\\\\"):
+            value.append(text[index + 1])
+            index += 2
+        elif text[index] == quote:
+            if quote == "'" and text[index + 1:index + 2] == quote:
+                value.append(quote)
+                index += 2
+                continue
+            break
+        else:
+            value.append(text[index])
+            index += 1
+    return "".join(value)
 
 
 def logical_lines(folded: bool, content: list[tuple[int, str]]) -> list[tuple[int, str]]:
@@ -377,14 +450,23 @@ def verify(root: Path, workflow: Path, text: str | None = None) -> list[str]:
         text = workflow.read_text(encoding="utf-8")
     shown = workflow.relative_to(root).as_posix() if workflow.is_absolute() else workflow.as_posix()
     problems: list[str] = []
+    # Whatever way a workflow spells a command, the flag is in its text. A flag
+    # on a line that no read command accounts for is a gate lost unnoticed.
+    accounted: set[int] = set()
     for folded, content in run_blocks(text):
         if not any(text for _, text in content):
             continue
+        numbers = {number for number, _ in content}
         try:
             runs = pinned_runs(shown, folded, content)
         except ValueError as error:
             problems.append(str(error))
+            # The block is already reported, so its flags count as accounted for.
+            accounted |= numbers
             continue
+        accounted |= {int(run.location.rpartition(":")[2]) for run in runs}
+        if written_run_flags("\n".join(line for _, line in content)) == len(runs):
+            accounted |= numbers
         for run in runs:
             if not run.packages:
                 problems.append(f"{run.location}: `-run` {run.pattern!r} names no ./package, "
@@ -401,7 +483,17 @@ def verify(root: Path, workflow: Path, text: str | None = None) -> list[str]:
             for alternative in dead:
                 problems.append(f"{run.location}: `-run` alternative {alternative!r} matches no test in "
                                 f"{' '.join(run.packages)}")
+    for number, line in enumerate(text.splitlines(), start=1):
+        if number not in accounted and WRITTEN_RUN_FLAG.search(line) and not line.lstrip().startswith("#"):
+            problems.append(f"{shown}:{number}: a `-run` flag here belongs to no `go test` command this checker "
+                            "read, so its tests are not checked")
     return problems
+
+
+def written_run_flags(text: str) -> int:
+    """Count the `-run` flags on the lines of a workflow that are not comments."""
+    return sum(len(WRITTEN_RUN_FLAG.findall(line)) for line in text.splitlines()
+               if not line.lstrip().startswith("#"))
 
 
 def main(argv: list[str] | None = None) -> int:
