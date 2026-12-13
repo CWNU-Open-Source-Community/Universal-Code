@@ -84,6 +84,9 @@ func (i Installation) validateDescription() error {
 func (s *Service) StageSnapshot(ctx context.Context, snapshot PortableSnapshot, raw []byte,
 	source InstallSource, supersedes, actor, scratchRoot string,
 ) (Installation, bool, error) {
+	if snapshot.Format != snapshot.PublicFormat() {
+		return Installation{}, false, apperror.New(apperror.CodeInvalidArgument, "retired format is only valid in stored snapshots")
+	}
 	if !validText(actor, 256, false) || !validDigest(source.OperationKeyDigest) || (source.Surface != "code" && source.Surface != "cyber") {
 		return Installation{}, false, apperror.New(apperror.CodeInvalidArgument, "portable staging needs an actor and selected surface")
 	}

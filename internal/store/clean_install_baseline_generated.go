@@ -4,7 +4,7 @@ package store
 
 const (
 	cleanInstallBaselineSchemaVersion       = 242
-	cleanInstallBaselineSQLSHA256           = "c7fbe9d06588d01e63f73384d7020e3bb3261271033ac8889d4f80dc186c43d4"
-	cleanInstallBaselineSchemaSHA256        = "67223f621b6b5469dba4bb8740de24464acadf39fd7d5c5a21db392753c368d6"
-	cleanInstallBaselineMigrationPlanSHA256 = "c104596229ce45dd2e802311b61c26a27a1fd808dd2802c465a3ba83d6b38feb"
+	cleanInstallBaselineSQLSHA256           = "ee0c7d72600a2656e85cee0dd31a9dc3454f337c4019d545a664fca5db8d25fe"
+	cleanInstallBaselineSchemaSHA256        = "75a1a2a13d59e73275939f94f69a45d503cb87b64dfe0bb8e237440ea7a2cf59"
+	cleanInstallBaselineMigrationPlanSHA256 = "06574b4618f09df7d14238db0f7e9644df693e78aada883711e582e08676e9b0"
 )

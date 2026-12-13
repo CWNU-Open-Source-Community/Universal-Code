@@ -26,8 +26,9 @@ func universalCodeIdentityStatements() []string {
 	}
 
 	// Catalog installations are signed. Never rewrite their manifest JSON.
-	// The two immutable guards must recognize receipts for both generations.
-	for _, source := range [][]string{skillCandidatePluginReceiptStatements(), pluginSkillSelectionStatements()} {
+	// Use the v197 guard, which delegates native packages to the component
+	// pin check. Reinstalling the earlier v184 guard would reject those packages.
+	for _, source := range [][]string{skillCandidatePluginReceiptStatements(), nativeSkillSelectionStatements()} {
 		for _, sql := range source {
 			if !strings.HasPrefix(sql, "CREATE TRIGGER ") || !strings.Contains(sql, "= 'traverse-skill'") {
 				continue

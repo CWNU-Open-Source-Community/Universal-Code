@@ -20137,7 +20137,7 @@ CREATE TRIGGER trg_run_external_skill_selection_operation_update_immutable BEFOR
 -- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_plugin_item_insert
  BEFORE INSERT ON run_external_skill_selection_items
- WHEN NEW.plugin_binding_json != '{}' AND NOT EXISTS (
+ WHEN NEW.plugin_binding_json != '{}' AND COALESCE(json_extract(NEW.plugin_binding_json, '$.native'), 0) = 0 AND NOT EXISTS (
   SELECT 1 FROM run_external_skill_selections selection
   JOIN plugin_installations installation ON installation.id = NEW.plugin_installation_id
   JOIN plugin_objects object ON object.archive_sha256 = installation.archive_sha256

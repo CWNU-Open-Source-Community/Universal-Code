@@ -226,12 +226,12 @@ func openSandboxManifestStoreAt(t *testing.T, ctx context.Context, path string, 
 	var err error
 	if len(historicalVersion) == 0 {
 		st, err = Open(path)
-	} else if len(historicalVersion) == 1 && historicalVersion[0] == 177 {
-		// Historical migration seeds start before the three-mode migration;
-		// current Sandbox tests retain Open and the public Run writer.
+	} else if len(historicalVersion) == 1 && (historicalVersion[0] == 177 || historicalVersion[0] == 241) {
+		// Fixtures cover the three-mode migration and input mount rename.
+		// Other sandbox tests retain Open and the public Run writer.
 		st = openHistoricalTestDatabase(t, path, historicalVersion[0])
 	} else {
-		t.Fatal("sandbox legacy fixture only supports the frozen v177 prefix")
+		t.Fatal("sandbox legacy fixture only supports the frozen v177 and v241 prefixes")
 	}
 	if err != nil {
 		t.Fatal(err)
