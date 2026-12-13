@@ -298,6 +298,22 @@ func TestGeminiScopeRejectsOtherEndpointAndWireModelBoundaries(t *testing.T) {
 	}
 }
 
+func TestGeminiThoughtSignatureScopeCoversGemini4(t *testing.T) {
+	for _, model := range []string{"gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4.1-pro"} {
+		if !GeminiThoughtSignatureScope(geminiTestEndpoint, model) {
+			t.Errorf("official Gemini 4 model left the signature scope: %s", model)
+		}
+		if !GeminiThoughtSignatureScope("https://generativelanguage.googleapis.com/v1beta/openai", model) {
+			t.Errorf("documented short endpoint rejected Gemini 4 model: %s", model)
+		}
+	}
+	for _, model := range []string{"gemini-4", "gemini-40-pro", "google/gemini-4-neon", " gemini-4-neon ", "GEMINI-4-NEON"} {
+		if GeminiThoughtSignatureScope(geminiTestEndpoint, model) {
+			t.Errorf("unmapped model entered the Gemini 4 scope: %s", model)
+		}
+	}
+}
+
 func TestGeminiConfiguredEndpointNormalizationActualHTTP(t *testing.T) {
 	for _, endpoint := range []string{
 		" https://generativelanguage.googleapis.com/v1beta/openai/// ",

@@ -73,8 +73,13 @@ describe("provider model planning policies", () => {
 
   it.each([["gemini-4-carbon", 512000], ["gemini-4-neon", 512000], ["gemini-4-hydrogen", 1000000]])(
     "caps the exact official Gemini endpoint for %s", (model, window) => {
-      const known = inheritedProviderModelPolicy("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "openai_chat_completions", model, {});
-      expect(known).toEqual({ source: "known", explicitDefault: true, policy: { window_tokens: window, default_output_tokens: 8192, max_output_tokens: 65536 } });
+      for (const endpoint of ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "https://generativelanguage.googleapis.com/v1beta/openai/"]) {
+        expect(inheritedProviderModelPolicy(endpoint, "openai_chat_completions", model, {})).toEqual({
+          source: "known", explicitDefault: true, policy: { window_tokens: window, default_output_tokens: 8192, max_output_tokens: 65536 },
+        });
+      }
       for (const endpoint of ["https://gateway.example/v1beta/openai/chat/completions",
         "https://generativelanguage.googleapis.com.example.org/v1beta/openai/chat/completions",
         "https://generativelanguage.googleapis.com:8443/v1beta/openai/chat/completions",

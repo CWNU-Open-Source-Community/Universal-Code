@@ -87,7 +87,8 @@ export function inheritedProviderModelPolicy(endpointURL: string, transport: str
     return { policy: { window_tokens: 272000, default_output_tokens: 16384, max_output_tokens: 128000 }, source: "known", explicitDefault: true };
   }
   if (endpoint.hostname === "generativelanguage.googleapis.com") {
-    if (transport !== "openai_chat_completions" || path !== "/v1beta/openai/chat/completions") return fallback;
+    if (transport !== "openai_chat_completions" ||
+      (path !== "/v1beta/openai/chat/completions" && path !== "/v1beta/openai")) return fallback;
     const window = wireModel === "gemini-4-hydrogen" ? 1000000
       : ["gemini-4-carbon", "gemini-4-neon"].includes(wireModel) ? 512000 : 0;
     if (window === 0) return fallback;

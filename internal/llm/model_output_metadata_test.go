@@ -78,16 +78,22 @@ func TestOpenAILocalDefaultReachesActualWireWithoutRunBudget(t *testing.T) {
 }
 
 func TestOfficialGeminiModelOutputMetadata(t *testing.T) {
-	endpoint := "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-	for model, window := range map[string]int{
-		"gemini-4-carbon": 512_000, "gemini-4-neon": 512_000, "gemini-4-hydrogen": 1_000_000,
+	for _, endpoint := range []string{
+		"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+		"https://generativelanguage.googleapis.com/v1beta/openai",
+		"https://generativelanguage.googleapis.com/v1beta/openai/",
 	} {
-		w := httpModelContextWindow(endpoint, model, HarnessTransportOpenAIChatCompletions, nil, false)
-		if w.Validate() != nil || w.WindowTokens != window || w.DefaultOutputTokens != 8_192 ||
-			w.MaxOutputTokens != 65_536 || w.Source != "local_model_default" {
-			t.Fatalf("metadata %s: %#v", model, w)
+		for model, window := range map[string]int{
+			"gemini-4-carbon": 512_000, "gemini-4-neon": 512_000, "gemini-4-hydrogen": 1_000_000,
+		} {
+			w := httpModelContextWindow(endpoint, model, HarnessTransportOpenAIChatCompletions, nil, false)
+			if w.Validate() != nil || w.WindowTokens != window || w.DefaultOutputTokens != 8_192 ||
+				w.MaxOutputTokens != 65_536 || w.Source != "local_model_default" {
+				t.Fatalf("metadata %s at %s: %#v", model, endpoint, w)
+			}
 		}
 	}
+	endpoint := "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 	for _, untrusted := range []string{
 		"https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent",
 		"https://generativelanguage.googleapis.com.example.org/v1beta/openai/chat/completions",

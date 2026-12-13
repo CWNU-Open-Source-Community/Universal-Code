@@ -14,13 +14,16 @@ import (
 
 const maxGeminiSignatureBytes = 256 * 1024
 
-// GeminiThoughtSignatureScope identifies the Google AI Studio Gemini 3 Chat
-// protocol. Model mapping is resolved by the caller; route aliases, Vertex,
-// proxies and unrelated OpenAI-compatible providers do not imply this scope.
+// GeminiThoughtSignatureScope identifies the Google AI Studio Gemini 3 and
+// Gemini 4 Chat protocol. Model mapping is resolved by the caller; route
+// aliases, Vertex, proxies and unrelated OpenAI-compatible providers do not
+// imply this scope.
 func GeminiThoughtSignatureScope(endpoint, wireModel string) bool {
 	_, ok := geminiOpenAIEndpoint(endpoint)
 	model, err := normalizeOpenAIModel(wireModel)
-	return ok && err == nil && model == wireModel && (strings.HasPrefix(wireModel, "gemini-3-") || strings.HasPrefix(wireModel, "gemini-3."))
+	return ok && err == nil && model == wireModel &&
+		(strings.HasPrefix(wireModel, "gemini-3-") || strings.HasPrefix(wireModel, "gemini-3.") ||
+			strings.HasPrefix(wireModel, "gemini-4-") || strings.HasPrefix(wireModel, "gemini-4."))
 }
 
 func geminiOpenAIEndpoint(endpoint string) (string, bool) {

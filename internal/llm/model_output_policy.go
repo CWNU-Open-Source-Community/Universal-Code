@@ -58,14 +58,16 @@ func httpModelContextWindow(baseURL, model, transport string, runtime HTTPProvid
 		return DefaultContextWindow()
 	}
 	if strings.EqualFold(endpoint.Hostname(), "generativelanguage.googleapis.com") {
-		if transport != HarnessTransportOpenAIChatCompletions || path != "/v1beta/openai/chat/completions" {
+		if transport != HarnessTransportOpenAIChatCompletions ||
+			(path != "/v1beta/openai/chat/completions" && path != "/v1beta/openai") {
 			return DefaultContextWindow()
 		}
 		window := 0
 		switch wireModel {
 		case "gemini-4-carbon", "gemini-4-neon":
-			// Long-context rates start above 512,000 tokens; Hydrogen is priced
-			// flat across its 1M window.
+			// 512,000 is this project's local planning cap for Carbon and Neon;
+			// no official Google long-context pricing threshold is documented
+			// for them. Hydrogen keeps its documented 1M window.
 			window = 512_000
 		case "gemini-4-hydrogen":
 			window = 1_000_000

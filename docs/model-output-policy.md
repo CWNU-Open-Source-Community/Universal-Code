@@ -26,11 +26,13 @@ model. It is independent of file edit size; no new per-edit limit is imposed.
   OpenAI announced on 2026-10-12 that Sol's plan default context is 500,000
   tokens without a subscription long-context surcharge. Astra and Luna keep the
   272,000-token window; the output limits are unchanged.
-- The exact official Gemini OpenAI-compatible endpoint uses a 512,000-token
-  local window for `gemini-4-carbon` and `gemini-4-neon`, and 1,000,000 tokens
-  for `gemini-4-hydrogen`, which is priced flat across its 1M window. Both use a
-  65,536-token maximum and an 8,192-token local default. Unknown Gemini models,
-  other paths and other transports stay conservative.
+- The exact official Gemini OpenAI-compatible endpoint (`/v1beta/openai` or
+  `/v1beta/openai/chat/completions`) uses a 512,000-token local window for
+  `gemini-4-carbon` and `gemini-4-neon`. That cap is a project choice, not a
+  documented Google long-context pricing threshold. `gemini-4-hydrogen` uses
+  1,000,000 tokens, which Google documents as priced flat across its 1M window.
+  Both use a 65,536-token maximum and an 8,192-token local default. Unknown
+  Gemini models, other paths and other transports stay conservative.
 - Exact official DeepSeek Chat/Messages endpoints and documented Flash/Pro IDs
   use the published model metadata. Non-thinking defaults to 8192 tokens;
   thinking defaults to 65536. Existing reasoning options are read, never enabled

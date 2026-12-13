@@ -392,6 +392,21 @@ describe("V2 custom Provider settings", () => {
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });
 
+  it("describes the inherited Gemini output policy with its own numbers", async () => {
+    const controls = createClient();
+    const user = userEvent.setup();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2ProviderSettings client={controls.client} initialPreset={{ ...openAIPreset, id: "official-google-gemini",
+        endpointURL: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        transport: "openai_chat_completions", models: ["gemini-4-neon"], defaultModel: "gemini-4-neon" }} />
+    </QueryClientProvider>);
+    await screen.findByRole("heading", { name: "添加供应商" });
+    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    expect(screen.getByText(/默认输出 8,192 token/)).toBeInTheDocument();
+    expect(screen.getByText(/65,536 token 上限/)).toBeInTheDocument();
+    expect(screen.queryByText(/16,384 token/)).not.toBeInTheDocument();
+  });
+
   it("invalidates cached qualification and route state after saving a changed output policy", async () => {
     const controls = createClient([provider()]);
     const user = userEvent.setup();

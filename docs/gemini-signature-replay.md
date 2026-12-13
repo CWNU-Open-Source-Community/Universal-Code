@@ -1,13 +1,13 @@
 # Gemini signature replay
 
-The OpenAI Chat adapter preserves Gemini 3 tool-round thought signatures for
+The OpenAI Chat adapter preserves Gemini 3 and Gemini 4 tool-round thought signatures for
 the official Google AI Studio HTTPS endpoint at
 `generativelanguage.googleapis.com/v1beta/openai/chat/completions`, including
 configuration using the documented `/v1beta/openai` base URL. Scope follows
 the constructor's surrounding-whitespace and trailing-slash normalization,
 with no port or the default HTTPS port 443. Model scope uses
-the actual wire model after custom model mapping: `gemini-3-…` or
-`gemini-3.…`. A local route alias can select that model. A provider display name,
+the actual wire model after custom model mapping: `gemini-3-…`, `gemini-3.…`,
+`gemini-4-…` or `gemini-4.…`. A local route alias can select that model. A provider display name,
 a proxy hostname, Vertex endpoint or a `google/` prefix does not establish the
 AI Studio protocol.
 
@@ -26,7 +26,7 @@ Chat assembler. Late metadata, including an empty-content terminal delta, is
 captured without changing finish, usage, model, SSE or `[DONE]` requirements.
 Unknown extension siblings are ignored and never reflected into requests.
 
-For Gemini 3 the first tool call of each current-turn step must carry its own
+For Gemini 3 and Gemini 4 the first tool call of each current-turn step must carry its own
 signature. Subsequent parallel calls may be unsigned; the first signature is
 never copied to them. Every prior step retains its own signature when the next
 request contains only tool results. The original assistant batch precedes all
@@ -73,6 +73,11 @@ Protocols checked on 2026-10-01:
 - [Google OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai)
 - [Google ADK Chat response metadata](https://github.com/google/adk-java/blob/main/core/src/main/java/com/google/adk/models/chat/ChatCompletionsResponse.java)
 - [Google ADK Chat request metadata](https://github.com/google/adk-java/blob/main/core/src/main/java/com/google/adk/models/chat/ChatCompletionsRequest.java)
+
+Protocols checked on 2026-12-13 for Gemini 4:
+
+- [Google thought signatures](https://aistudio.google.com/docs/thought-signatures?generate-content=true): Gemini 4 and Gemini 3 must pass thought signatures back during function calling, otherwise the request fails with a 4xx validation error, and the first `functionCall` part of each current-turn step carries the signature.
+- Gemini 4 reuses the same `extra_content.google.thought_signature` field on the same OpenAI-compatibility endpoint. That field name is evidenced for the Gemini 3 era by the ADK implementation above and is assumed unchanged for Gemini 4; no paid Gemini 4 call was made for this change.
 
 The terminal message-level metadata path is also evidenced by the official ADK
 implementation. AI Studio does not document signature-string concatenation or
