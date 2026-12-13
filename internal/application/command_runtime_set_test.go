@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type commandRuntimeSetUnreadyLocalBackend struct{ sandbox.LocalBackend }

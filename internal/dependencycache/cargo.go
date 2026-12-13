@@ -15,7 +15,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -42,7 +42,7 @@ func resetCargoVendor(ctx context.Context, root *os.Root, plan projectprep.Plan,
 	if err := root.RemoveAll(directory); err != nil {
 		return err
 	}
-	return writeAtomic(root, path.Join(directory, ".traverse-vendor"), []byte("locked Cargo sources\n"), 0600)
+	return writeAtomic(root, path.Join(directory, ".universal-code-vendor"), []byte("locked Cargo sources\n"), 0600)
 }
 
 func validateCargoPlan(plan projectprep.Plan) error {

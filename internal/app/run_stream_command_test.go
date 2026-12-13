@@ -53,7 +53,7 @@ func requireRunStillCreated(t *testing.T, runID string) {
 }
 
 func TestRunEventsFollowStreamsUntilTerminal(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "run events follow")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -86,7 +86,7 @@ func TestRunEventsFollowStreamsUntilTerminal(t *testing.T) {
 }
 
 func TestRunStartStreamRoutesReceiptToStderrAndStreams(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "run start stream")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -115,7 +115,7 @@ func TestRunStartStreamRoutesReceiptToStderrAndStreams(t *testing.T) {
 }
 
 func TestRunEventsOneShotOutputUnchanged(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "run events one-shot")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -134,7 +134,7 @@ func TestRunEventsOneShotOutputUnchanged(t *testing.T) {
 }
 
 func TestRunStreamFlagValidation(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "run stream validation")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -142,7 +142,7 @@ func TestRunStreamFlagValidation(t *testing.T) {
 	runID := runIDPattern.FindString(created)
 
 	_, stderr, code = executeTestCommand(t, "run", "events")
-	if code == 0 || !strings.Contains(stderr, "usage: cyberagent run events <run-id> [--follow]") {
+	if code == 0 || !strings.Contains(stderr, "usage: universal-code run events <run-id> [--follow]") {
 		t.Fatalf("events usage must mention --follow: stderr=%q code=%d", stderr, code)
 	}
 	for _, flag := range []string{"--stream", "--stream=false"} {
@@ -160,7 +160,7 @@ func TestRunStreamTimeoutEmitsResumableDeadlineRecord(t *testing.T) {
 		{"start", "--stream", "1ns"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
-			t.Setenv("CYBERAGENT_HOME", t.TempDir())
+			t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 			created, stderr, code := executeTestCommand(t, "run", "create", "run stream timeout")
 			if code != 0 {
 				t.Fatal(stderr)
@@ -196,7 +196,7 @@ func TestRunStreamTimeoutEmitsResumableDeadlineRecord(t *testing.T) {
 }
 
 func TestRunStreamTimeoutValidation(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "run stream timeout validation")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)

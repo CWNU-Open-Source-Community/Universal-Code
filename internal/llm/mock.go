@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+const DefaultMockModel = "mock-universal-code"
+
 type MockProvider struct{}
 
 func NewMockProvider() MockProvider {
@@ -19,7 +21,7 @@ func (MockProvider) Name() string {
 
 func (MockProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	return []ModelInfo{
-		{ID: "mock-cyber-agent", DisplayName: "Mock Cyber Agent", Provider: "mock", Capabilities: []string{"chat", "tools", "json"}},
+		{ID: DefaultMockModel, DisplayName: "Mock Universal-Code", Provider: "mock", Capabilities: []string{"chat", "tools", "json"}},
 		{ID: "mock-fast", DisplayName: "Mock Fast", Provider: "mock", Capabilities: []string{"chat"}},
 		{ID: "mock-code", DisplayName: "Mock Code", Provider: "mock", Capabilities: []string{"chat", "code"}},
 	}, nil
@@ -31,7 +33,7 @@ func (MockProvider) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, e
 	}
 	model := req.Model
 	if model == "" {
-		model = "mock-cyber-agent"
+		model = DefaultMockModel
 	}
 	last := lastUserMessage(req.Messages)
 	text := fmt.Sprintf("mock plan [%s]: inspect workspace context, keep actions scoped, produce a safe artifact for %q", model, last)
@@ -118,7 +120,7 @@ func (m MockProvider) StreamChat(ctx context.Context, req ChatRequest) (<-chan C
 }
 
 func (MockProvider) SupportsTools(model string) bool {
-	return model == "" || model == "mock-cyber-agent"
+	return model == "" || model == DefaultMockModel
 }
 
 func (MockProvider) SupportsVision(model string) bool {

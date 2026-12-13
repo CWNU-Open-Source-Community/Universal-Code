@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 const sharedCommandServiceCheckpointReason = "a shared command service may write concurrently; checkpoint changes cannot be attributed to one operation"

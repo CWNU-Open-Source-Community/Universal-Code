@@ -1,8 +1,8 @@
 import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Brain, SlidersHorizontal } from "lucide-react";
-import { PrayuBrand } from "../components/prayu-brand";
-import { usePrayuTheme } from "../lib/appearance";
+import { UniversalCodeBrand } from "../components/universal-code-brand";
+import { useUniversalCodeTheme } from "../lib/appearance";
 import type { APIClient } from "../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../api/types";
 import { normalizedTaskBudget } from "../api/task-configuration";
@@ -99,7 +99,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   moreProjects?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const sketchbook = usePrayuTheme() === "sketchbook";
+  const sketchbook = useUniversalCodeTheme() === "sketchbook";
   const queryClient = useQueryClient();
   const turn = useV2ThreadTurn(client);
   const recovery = useV2RecoveryStore();
@@ -255,7 +255,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   ]}>{(browserTrigger) => <section className="v2-new-conversation">
     <div className="v2-new-conversation-body">
       <div className="v2-new-copy">
-        {!sketchbook && <PrayuBrand variant="icon" />}
+        {!sketchbook && <UniversalCodeBrand variant="icon" />}
         <h1>{t("接下来要做什么？", "What would you like to do next?")}</h1>
         {!workspaceID && !client.hasProjectlessWorkspaces && <p>{t("先接入项目。你也可以先写下需求，选择项目后继续。", "Connect a project to get started. You can write your request first and continue after selecting a project.")}</p>}
       </div>
@@ -314,7 +314,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const unread = useV2ThreadUnread(client, scopeID);
   const [readRequest, setReadRequest] = useState({ threadID: "", revision: 0 });
   useEffect(() => {
-    document.documentElement.dataset.prayuDensity = readDensity();
+    document.documentElement.dataset.universalCodeDensity = readDensity();
   }, []);
   const queryClient = useQueryClient();
   const previousThreadID = useConnectionStore((state) => state.selectedThreadID);

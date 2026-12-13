@@ -3,7 +3,7 @@ package desktop
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const DesktopRiskRestartProtocolVersion = "desktop_risk_restart.v1"

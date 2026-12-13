@@ -9,8 +9,8 @@ credential store. The checks do not start a model login or save credentials.
 For authenticated pagination without mutations:
 
 ```powershell
-$env:TRAVERSE_GITHUB_LIVE = '1'
-$env:TRAVERSE_GITHUB_LIVE_REPORT = "$PWD/output/github-live/pagination.json"
+$env:UNIVERSAL_CODE_GITHUB_LIVE = '1'
+$env:UNIVERSAL_CODE_GITHUB_LIVE_REPORT = "$PWD/output/github-live/pagination.json"
 go test ./internal/githubreview -run '^TestLiveFollowupAuthenticatedPagination$' -count=1 -v
 ```
 
@@ -39,8 +39,8 @@ before retrying.
 
 `Run` reads the existing model settings database with SQLite `mode=ro` and loads
 credentials through the OS credential store. Defaults are
-`~/.cyberagent-workbench/cyberagent.db` and `deepseek/deepseek-v4-flash`;
-`TRAVERSE_LIVE_MODEL_SETTINGS` and `TRAVERSE_LIVE_MODEL_ROUTE` select existing
+`~/.universal-code/universal-code.db` and `deepseek/deepseek-v4-flash`;
+`UNIVERSAL_CODE_LIVE_MODEL_SETTINGS` and `UNIVERSAL_CODE_LIVE_MODEL_ROUTE` select existing
 alternatives. A missing model qualification runs the ordinary qualification
 routine and records its calls separately from the repair.
 

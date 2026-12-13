@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"cyberagent-workbench/internal/sbxmcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sbxmcp"
 )
 
 func TestSBXReadinessCachesOnlyHashBoundCLIVersion(t *testing.T) {

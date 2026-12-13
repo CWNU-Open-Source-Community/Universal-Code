@@ -1,13 +1,15 @@
 # ADR 0004: Go-Owned Plan/Delivery Workflow
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0004-plan-delivery-workflow.md)
+
 Status: Accepted
 Date: 2026-07-13
 
 ## Context / 背景
 
-CyberAgent Workbench already separates a stable Mission from resumable Runs, and schema v41 gives each Run an immutable `code|cyber` surface plus an operator-controlled `plan|deliver` phase. Product-style planning guidance alone is not a reliable state or authorization boundary: model text can be malformed, repeated after restart, or attempt to imply selection and execution in one response.
+Universal-Code already separates a stable Mission from resumable Runs, and schema v41 gives each Run an immutable `code|cyber` surface plus an operator-controlled `plan|deliver` phase. Product-style planning guidance alone is not a reliable state or authorization boundary: model text can be malformed, repeated after restart, or attempt to imply selection and execution in one response.
 
-CyberAgent Workbench 已经区分稳定 Mission 与可恢复 Run，schema v41 也为每个 Run 固定了 `code|cyber` 工作面，并由操作者控制 `plan|deliver` 阶段。仅靠产品式提示词无法承担状态或授权边界：模型输出可能畸形、重启后重复，也可能把“提出方案、选择方案、执行方案”混在一次响应中。
+Universal-Code 已经区分稳定 Mission 与可恢复 Run，schema v41 也为每个 Run 固定了 `code|cyber` 工作面，并由操作者控制 `plan|deliver` 阶段。仅靠产品式提示词无法承担状态或授权边界：模型输出可能畸形、重启后重复，也可能把“提出方案、选择方案、执行方案”混在一次响应中。
 
 ## Decision / 决策
 

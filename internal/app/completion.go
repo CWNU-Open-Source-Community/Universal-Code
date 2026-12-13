@@ -24,49 +24,49 @@ type commandSpec struct {
 // order. The hidden plumbing command "__complete" is deliberately
 // excluded: it is a completion protocol, not a user-facing command.
 var commandTable = []commandSpec{
-	{"analyzer", "Execute the analyzer pass over a run", "cyberagent analyzer execute"},
-	{"api", "Serve the HTTP API and print the OpenAPI document", "cyberagent api serve|openapi"},
-	{"approval", "Review, approve, deny, and grant tool approvals", "cyberagent approval list|show|approve-once|approve-for-thread|deny|grant"},
-	{"artifact", "List, show, read, and verify run artifacts", "cyberagent artifact list|show|read|verify"},
-	{"code-intel", "Show code intelligence status and qualification", "cyberagent code-intel status|qualify"},
-	{"completion", "Emit shell completion scripts for bash, zsh, or fish", "cyberagent completion bash|zsh|fish"},
-	{"context", "Compact context and manage instructions and memory", "cyberagent context compact|show|instructions|memory"},
-	{"ctf", "Scaffold CTF challenge workspaces, analysis worksheets, and writeups", "cyberagent ctf init|analyze|writeup"},
-	{"debug", "Run bounded debug queries against a run", "cyberagent debug query --run <run-id> [bounded filters] [--json]"},
-	{"doctor", "Diagnose installation, runtime readiness, and run health", "cyberagent doctor portable|snapshot|bundle|browser-readiness|browser-network-probe|browser-network-review"},
-	{"drydock", "Manage deterministic run checkpoints, rewind, fork, and cleanup", "cyberagent drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc"},
-	{"edit", "Propose and review workspace file edits", "cyberagent edit propose|list|show|review-approve|review-deny|approve|apply|deny"},
+	{"analyzer", "Execute the analyzer pass over a run", "universal-code analyzer execute"},
+	{"api", "Serve the HTTP API and print the OpenAPI document", "universal-code api serve|openapi"},
+	{"approval", "Review, approve, deny, and grant tool approvals", "universal-code approval list|show|approve-once|approve-for-thread|deny|grant"},
+	{"artifact", "List, show, read, and verify run artifacts", "universal-code artifact list|show|read|verify"},
+	{"code-intel", "Show code intelligence status and qualification", "universal-code code-intel status|qualify"},
+	{"completion", "Emit shell completion scripts for bash, zsh, or fish", "universal-code completion bash|zsh|fish"},
+	{"context", "Compact context and manage instructions and memory", "universal-code context compact|show|instructions|memory"},
+	{"ctf", "Scaffold CTF challenge workspaces, analysis worksheets, and writeups", "universal-code ctf init|analyze|writeup"},
+	{"debug", "Run bounded debug queries against a run", "universal-code debug query --run <run-id> [bounded filters] [--json]"},
+	{"doctor", "Diagnose installation, runtime readiness, and run health", "universal-code doctor portable|snapshot|bundle|browser-readiness|browser-network-probe|browser-network-review"},
+	{"drydock", "Manage deterministic run checkpoints, rewind, fork, and cleanup", "universal-code drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc"},
+	{"edit", "Propose and review workspace file edits", "universal-code edit propose|list|show|review-approve|review-deny|approve|apply|deny"},
 	{"exec", "Start a one-shot agent run and print its result", execUsage},
-	{"git-advanced", "Preview and run advanced Git operations against a workspace", "cyberagent git-advanced status|discover-hunks|preview|run"},
-	{"git-op", "Review and execute typed local Git mutations bound to a run", "cyberagent git-op stage|unstage|commit|create-branch|switch-branch --run <run-id> [--path p]... [--all] [--message m] [--branch b] --operation-key <key> [--confirm]"},
-	{"git-remote", "Review and execute network-scoped Git remote and PR operations", "cyberagent git-remote fetch|pull|push-branch|create-pr|update-pr --run <run-id> --remote <https-url> --branch <name> [--base <name>] [--title <t>] [--body <b>] [--pr-number <n>] [--credential <name>] [--ttl 30s] --operation-key <key> [--confirm]"},
-	{"github-review", "Configure credentials and drive GitHub review evidence", "cyberagent github-review configure|credential|login|qualify|fetch|evidence|status|write|recover"},
-	{"headless", "Stream headless run events", "cyberagent headless events"},
-	{"help", "Show the command list or details for one command", "cyberagent help [command]"},
-	{"hooks", "Inspect registered lifecycle hooks", "cyberagent hooks list|validate"},
-	{"learn", "Ask the learn route a one-off question", "cyberagent learn ask"},
-	{"mcp", "Serve, connect, and configure MCP servers and credentials", "cyberagent mcp serve|client|credential"},
-	{"model", "List models and set route bindings", "cyberagent model list|set"},
-	{"note", "Create and manage workspace notes", "cyberagent note create|list|show|get|update|archive|restore"},
-	{"office", "Install the optional Office document engine", "cyberagent office install"},
-	{"once-command", "List once-command proposals for a run (legacy)", "cyberagent once-command proposals <run-id>"},
-	{"plugin", "Stage, review, trust, and roll back plugins", "cyberagent plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp"},
-	{"project-config", "Show and validate the narrowing-only project configuration", "cyberagent project-config show|validate <path> [--profile <p> --max-turns <n> --max-tool-calls <n>]"},
-	{"provider", "List, test, and qualify model providers and import pricing", "cyberagent provider list|test|qualify|price-import|price-list"},
-	{"report", "Show reports, findings, and checks", "cyberagent report show|finding|check"},
-	{"run", "Create, inspect, and drive execution runs", "cyberagent run create|adapt-task|list|show|mode|phase|execution-profile|execution-interaction|execution-permission|browser-cdp-permission|capability-readiness|command-plan|command-execute|host-execute|project-action|command-proposal|events|usage|start|step|execute|checkpoint|graph|lease|finish|fail|pause|resume|cancel|delegations|delegation|specialist-step|plans|plan|delivery|steer|fanouts|fanout|sandbox|standard-code|wake|schedule"},
-	{"sandbox", "Validate sandbox templates and local readiness", "cyberagent sandbox validate|template|local-readiness"},
-	{"script", "Create and record local script templates and runs", "cyberagent script new|run"},
-	{"session", "Manage run-local sessions, checkpoints, forks, and resumes", "cyberagent session create|list|send|history|tree|checkpoint|fork|resume"},
-	{"skill", "Manage packaged skills, candidates, selections, and workspace discovery", "cyberagent skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog"},
-	{"thread", "Create and manage persistent task threads", "cyberagent thread create|list|show|send|compact|compactions|history|rename|pin|archive|restore|delete|export"},
-	{"todo", "Create and manage run todo items", "cyberagent todo create|list|show|update|start|block|reopen|unblock|complete|cancel"},
-	{"tool", "Inspect, invoke, approve, and deny gateway tools", "cyberagent tool schema|invoke|list|show|approve|deny"},
-	{"tui", "Open the terminal UI for a run or session", "cyberagent tui [--run <run-id> | --session <session-id>] [--print]"},
-	{"ui-evidence", "Inspect UI evidence artifacts", "cyberagent ui-evidence list|show|artifact"},
-	{"version", "Print the product name and version", "cyberagent version"},
-	{"web-evidence", "Inspect collected web evidence for a run", "cyberagent web-evidence list --run <run-id> [--limit <n>]"},
-	{"workspace", "Initialize and inspect source workspaces", "cyberagent workspace init|list|show|tree|read|checkpoint"},
+	{"git-advanced", "Preview and run advanced Git operations against a workspace", "universal-code git-advanced status|discover-hunks|preview|run"},
+	{"git-op", "Review and execute typed local Git mutations bound to a run", "universal-code git-op stage|unstage|commit|create-branch|switch-branch --run <run-id> [--path p]... [--all] [--message m] [--branch b] --operation-key <key> [--confirm]"},
+	{"git-remote", "Review and execute network-scoped Git remote and PR operations", "universal-code git-remote fetch|pull|push-branch|create-pr|update-pr --run <run-id> --remote <https-url> --branch <name> [--base <name>] [--title <t>] [--body <b>] [--pr-number <n>] [--credential <name>] [--ttl 30s] --operation-key <key> [--confirm]"},
+	{"github-review", "Configure credentials and drive GitHub review evidence", "universal-code github-review configure|credential|login|qualify|fetch|evidence|status|write|recover"},
+	{"headless", "Stream headless run events", "universal-code headless events"},
+	{"help", "Show the command list or details for one command", "universal-code help [command]"},
+	{"hooks", "Inspect registered lifecycle hooks", "universal-code hooks list|validate"},
+	{"learn", "Ask the learn route a one-off question", "universal-code learn ask"},
+	{"mcp", "Serve, connect, and configure MCP servers and credentials", "universal-code mcp serve|client|credential"},
+	{"model", "List models and set route bindings", "universal-code model list|set"},
+	{"note", "Create and manage workspace notes", "universal-code note create|list|show|get|update|archive|restore"},
+	{"office", "Install the optional Office document engine", "universal-code office install"},
+	{"once-command", "List once-command proposals for a run (legacy)", "universal-code once-command proposals <run-id>"},
+	{"plugin", "Stage, review, trust, and roll back plugins", "universal-code plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp"},
+	{"project-config", "Inspect or migrate project settings", projectConfigUsage},
+	{"provider", "List, test, and qualify model providers and import pricing", "universal-code provider list|test|qualify|price-import|price-list"},
+	{"report", "Show reports, findings, and checks", "universal-code report show|finding|check"},
+	{"run", "Create, inspect, and drive execution runs", "universal-code run create|adapt-task|list|show|mode|phase|execution-profile|execution-interaction|execution-permission|browser-cdp-permission|capability-readiness|command-plan|command-execute|host-execute|project-action|command-proposal|events|usage|start|step|execute|checkpoint|graph|lease|finish|fail|pause|resume|cancel|delegations|delegation|specialist-step|plans|plan|delivery|steer|fanouts|fanout|sandbox|standard-code|wake|schedule"},
+	{"sandbox", "Validate sandbox templates and local readiness", "universal-code sandbox validate|template|local-readiness"},
+	{"script", "Create and record local script templates and runs", "universal-code script new|run"},
+	{"session", "Manage run-local sessions, checkpoints, forks, and resumes", "universal-code session create|list|send|history|tree|checkpoint|fork|resume"},
+	{"skill", "Manage packaged skills, candidates, selections, and workspace discovery", "universal-code skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog"},
+	{"thread", "Create and manage persistent task threads", "universal-code thread create|list|show|send|compact|compactions|history|rename|pin|archive|restore|delete|export"},
+	{"todo", "Create and manage run todo items", "universal-code todo create|list|show|update|start|block|reopen|unblock|complete|cancel"},
+	{"tool", "Inspect, invoke, approve, and deny gateway tools", "universal-code tool schema|invoke|list|show|approve|deny"},
+	{"tui", "Open the terminal UI for a run or session", "universal-code tui [--run <run-id> | --session <session-id>] [--print]"},
+	{"ui-evidence", "Inspect UI evidence artifacts", "universal-code ui-evidence list|show|artifact"},
+	{"version", "Print the product name and version", "universal-code version"},
+	{"web-evidence", "Inspect collected web evidence for a run", "universal-code web-evidence list --run <run-id> [--limit <n>]"},
+	{"workspace", "Initialize and inspect source workspaces", "universal-code workspace init|list|show|tree|read|checkpoint"},
 }
 
 // Completion directives mirror cobra's values so generic tooling can
@@ -101,7 +101,7 @@ func findCommandSpec(name string) (commandSpec, bool) {
 // earlier releases — receive plain candidate lines only, so upgrading the
 // binary alone never leaks protocol markers like ":4" into the offered
 // candidates.
-const completeProtocolEnvironment = "CYBERAGENT_COMPLETE_PROTOCOL"
+const completeProtocolEnvironment = "UNIVERSAL_CODE_COMPLETE_PROTOCOL"
 
 // completeCommand implements the hidden "__complete" protocol consumed by
 // the generated shell scripts: every argument is a word from the command
@@ -156,7 +156,7 @@ var commandSubcommands = map[string][]string{
 	"office":         {"install"},
 	"once-command":   {"proposals"},
 	"plugin":         {"import-git", "import-url", "list", "review", "revoke-publisher", "rollback", "show", "stage", "stage-mcp", "trust-publisher"},
-	"project-config": {"show", "validate"},
+	"project-config": {"migrate", "show", "validate"},
 	"provider":       {"list", "price-import", "price-list", "qualify", "test"},
 	"report":         {"check", "finding", "show"},
 	"report finding": {"accept", "attach", "fix", "reject", "remediation", "validate", "verify"},
@@ -488,13 +488,13 @@ func (a *App) printCommandHelp(name string) error {
 	}
 	fmt.Fprintf(a.out, "%s - %s\n", spec.name, spec.description)
 	fmt.Fprintf(a.out, "usage: %s\n", spec.usage)
-	fmt.Fprintln(a.out, "Run 'cyberagent help' for the full command list.")
+	fmt.Fprintln(a.out, "Run 'universal-code help' for the full command list.")
 	return nil
 }
 
 func (a *App) completionCommand(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: cyberagent completion bash|zsh|fish")
+		return errors.New("usage: universal-code completion bash|zsh|fish")
 	}
 	switch args[0] {
 	case "bash":
@@ -512,17 +512,17 @@ func (a *App) completionCommand(args []string) error {
 }
 
 // bashCompletionScript emits a bash completer that delegates candidate
-// generation to 'cyberagent __complete' under the CYBERAGENT_COMPLETE_
+// generation to 'universal-code __complete' under the UNIVERSAL_CODE_COMPLETE_
 // PROTOCOL=4 handshake so the binary emits the trailing directive line.
 // The ${context_words[@]+...} guard keeps the unset-array expansion safe
 // under 'set -u' on older bash.
-const bashCompletionScript = `# bash completion for cyberagent
+const bashCompletionScript = `# bash completion for universal-code
 #
-# Delegates candidate generation to 'cyberagent __complete'; the binary
+# Delegates candidate generation to 'universal-code __complete'; the binary
 # filters by the current word, so results are appended verbatim instead of
 # being re-split through compgen -W, which would cut names at spaces.
 
-_cyberagent_completions() {
+_universal_code_completions() {
   local cur
   local -a context_words
   local i
@@ -544,7 +544,7 @@ _cyberagent_completions() {
     cur=$2
   fi
   local raw candidates directive line
-  raw="$(CYBERAGENT_COMPLETE_PROTOCOL=4 command cyberagent __complete ${context_words[@]+"${context_words[@]}"} "$cur" 2>/dev/null)" || return 0
+  raw="$(UNIVERSAL_CODE_COMPLETE_PROTOCOL=4 command universal-code __complete ${context_words[@]+"${context_words[@]}"} "$cur" 2>/dev/null)" || return 0
   candidates=""
   directive="4"
   while IFS= read -r line; do
@@ -582,23 +582,23 @@ _cyberagent_completions() {
   fi
 }
 
-complete -F _cyberagent_completions cyberagent
+complete -F _universal_code_completions universal-code
 `
 
 // fishCompletionScript emits a fish completer that delegates candidate
-// generation to 'cyberagent __complete' under the CYBERAGENT_COMPLETE_
+// generation to 'universal-code __complete' under the UNIVERSAL_CODE_COMPLETE_
 // PROTOCOL=4 handshake and parses the trailing directive: candidates are
 // offered as-is, and an empty result with the default directive falls back
 // to fish's path completion.
-const fishCompletionScript = `# fish completion for cyberagent
-# Delegates candidate generation to 'cyberagent __complete'. Install under
-# ~/.config/fish/completions/cyberagent.fish.
+const fishCompletionScript = `# fish completion for universal-code
+# Delegates candidate generation to 'universal-code __complete'. Install under
+# ~/.config/fish/completions/universal-code.fish.
 
-function __cyberagent_complete
+function __universal_code_complete
     set -l tokens (commandline -opc) (commandline -ct)
     set -l candidates
     set -l directive 4
-    for line in (env CYBERAGENT_COMPLETE_PROTOCOL=4 cyberagent __complete $tokens[2..-1] 2>/dev/null)
+    for line in (env UNIVERSAL_CODE_COMPLETE_PROTOCOL=4 universal-code __complete $tokens[2..-1] 2>/dev/null)
         if string match -q -- ':*' "$line"
             set directive (string replace -r '^:' '' $line)
         else
@@ -620,19 +620,19 @@ function __cyberagent_complete
     end
 end
 
-complete -c cyberagent -f -a '(__cyberagent_complete)'
+complete -c universal-code -f -a '(__universal_code_complete)'
 `
 
 // zshCompletionScript emits a zsh completer that delegates candidate
-// generation to 'cyberagent __complete' under the CYBERAGENT_COMPLETE_
+// generation to 'universal-code __complete' under the UNIVERSAL_CODE_COMPLETE_
 // PROTOCOL=4 handshake.
-const zshCompletionScript = `#compdef cyberagent
-# Delegates candidate generation to 'cyberagent __complete'.
+const zshCompletionScript = `#compdef universal-code
+# Delegates candidate generation to 'universal-code __complete'.
 
-_cyberagent() {
+_universal_code() {
   local -a candidates lines
   local directive=4 line
-  lines=(${(f)"$(env CYBERAGENT_COMPLETE_PROTOCOL=4 cyberagent __complete "${(@)words[2,CURRENT]}" 2>/dev/null)"})
+  lines=(${(f)"$(env UNIVERSAL_CODE_COMPLETE_PROTOCOL=4 universal-code __complete "${(@)words[2,CURRENT]}" 2>/dev/null)"})
   for line in $lines; do
     if [[ $line == :* ]]; then
       directive=${line#:}
@@ -641,7 +641,7 @@ _cyberagent() {
     fi
   done
   if ((${#candidates[@]})); then
-    _describe -t cyberagent-commands 'cyberagent command' candidates
+    _describe -t universal-code-commands 'universal-code command' candidates
   elif [[ $directive == 0 ]]; then
     if [[ $PREFIX == -*=* ]]; then
       local flag_prefix="${PREFIX%%=*}="
@@ -651,5 +651,5 @@ _cyberagent() {
   fi
 }
 
-_cyberagent "$@"
+_universal_code "$@"
 `

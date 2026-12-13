@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestLegacySkillSnapshotRetainsSignedBytesAndRejectsDescriptionDrift(t *testing.T) {
@@ -34,6 +34,22 @@ func TestLegacySkillSnapshotRetainsSignedBytesAndRejectsDescriptionDrift(t *test
 	}
 	if !bytes.Equal(pkg.Archive(), raw) || pkg.Snapshot.Legacy == nil || len(pkg.Snapshot.Inventory) != 3 {
 		t.Fatal("legacy signature or archive was rewritten")
+	}
+	old := pkg.Snapshot
+	old.Format = "traverse-skill"
+	archived, err := OpenPortableSnapshot(t.Context(), old, raw, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if archived.snapshot.Format != old.Format || archived.snapshot.PublicFormat() != pkg.Snapshot.Format {
+		t.Fatal("retained snapshot lost its identity")
+	}
+	if err := archived.Close(); err != nil {
+		t.Fatal(err)
+	}
+	old.Name = "changed"
+	if _, err := OpenPortableSnapshot(t.Context(), old, raw, t.TempDir()); err == nil {
+		t.Fatal("accepted a changed historical descriptor")
 	}
 	reader, err := OpenPortableSnapshot(t.Context(), pkg.Snapshot, raw, t.TempDir())
 	if err != nil {

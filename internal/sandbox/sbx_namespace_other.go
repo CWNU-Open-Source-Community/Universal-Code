@@ -32,7 +32,7 @@ func sbxAcquireNamespaceNamedLock(appName string) (*sbxNamespaceLock, error) {
 	if err != nil || !info.IsDir() || !sbxNamespaceOwnedBy(info, uid) {
 		return nil, errors.Join(ErrSBXOwnership, err)
 	}
-	directory := filepath.Join(home, ".traverse-sbx-locks")
+	directory := filepath.Join(home, ".universal-code-sbx-locks")
 	if err := os.Mkdir(directory, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return nil, errors.Join(ErrSBXOwnership, err)
 	}

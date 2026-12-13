@@ -1,5 +1,7 @@
 # ADR 0090: Embedded WASI Analyzer Isolation Candidate
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0090-embedded-wasi-analyzer-isolation-candidate.md)
+
 - Status: Accepted
 - Date: 2026-08-05
 
@@ -15,7 +17,7 @@ filesystem, environment, network, and orphan-process attack surfaces.
 
 The Rust analyzer already accepts a bounded JSON envelope on standard input and
 returns bounded JSON on standard output. It has no reason to own a native host
-process. Prayu therefore needs a smaller primary isolation candidate while
+process. Universal-Code therefore needs a smaller primary isolation candidate while
 preserving `TypeScript -> Go -> Rust` and keeping Go as the only control plane.
 
 ## Decision

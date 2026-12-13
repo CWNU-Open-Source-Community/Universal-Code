@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 // seedRetainedNativePermission uses a private test database's retained v1 row.

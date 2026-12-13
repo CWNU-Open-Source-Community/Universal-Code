@@ -69,7 +69,7 @@ function mount(kind: "v2" | "legacy", options: { external?: boolean; pending?: b
   const emptyPage = { items: [], page: { limit: 100 }, requestID: "history" };
   vi.spyOn(client, "controlledCommandProposals").mockResolvedValue(emptyPage);
   vi.spyOn(client, "hostCommandProposals").mockResolvedValue(emptyPage);
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: {
     queries: { retry: false }, mutations: { retry: false },
   } })}><LocaleProvider>{kind === "v2"

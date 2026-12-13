@@ -1,11 +1,11 @@
-# CyberAgent Deterministic Analyzers
+# Universal-Code Deterministic Analyzers
 
 ## 中文
 
 此目录承载由 Go 控制平面定义协议、由 Rust 实现的确定性分析工具。Rust 不是 Agent，
 不管理 Run、Session、LLM、用户配置、API key、审批、Docker、网络或持久化。
 
-当前 `cyberagent-analyzer-fixture` 实现 `analyzer_protocol.v1` 的两项开发期纯函数：
+当前 `universal-code-analyzer-fixture` 实现 `analyzer_protocol.v1` 的两项开发期纯函数：
 
 - 从 stdin 读取最多 96 KiB 的严格 JSON；
 - 只接受 Base64 内联输入，不接受路径、URL 或命令；
@@ -66,7 +66,7 @@ This directory contains deterministic Rust analyzers behind a Go-owned protocol.
 not an Agent and does not own Runs, Sessions, LLM calls, user configuration, API keys,
 approvals, Docker, networking, or persistence.
 
-The current `cyberagent-analyzer-fixture` implements the pinned
+The current `universal-code-analyzer-fixture` implements the pinned
 `analyzer_protocol.v1` reference with `fixture.digest.v1` and
 `archive.zip.inventory.v1`. The latter uses pinned `rawzip 0.5.1` to iterate only an
 in-memory ZIP central directory. It never opens entry content, decompresses, extracts,

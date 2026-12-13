@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // NextOccurrence returns the first schedule instant strictly after `after`.

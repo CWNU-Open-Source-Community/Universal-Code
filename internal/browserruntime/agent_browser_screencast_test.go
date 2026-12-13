@@ -316,7 +316,7 @@ func TestAgentBrowserScreencastRejectsViewerWithoutSession(t *testing.T) {
 }
 
 // TestAgentBrowserRealScreencastLiveFrames requires the opt-in real installed
-// browser (TRAVERSE_TEST_AGENT_BROWSER=1): it verifies the P0 live view end to
+// browser (UNIVERSAL_CODE_TEST_AGENT_BROWSER=1): it verifies the P0 live view end to
 // end — Page.startScreencast against real Chromium yields decoded JPEG frames
 // for an animated page, and Stop tears the tap down without killing the run.
 func TestAgentBrowserRealScreencastLiveFrames(t *testing.T) {

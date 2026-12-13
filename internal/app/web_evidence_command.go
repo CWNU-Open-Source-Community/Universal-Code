@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
-const webEvidenceUsage = "usage: cyberagent web-evidence list --run <run-id> [--limit <n>]"
+const webEvidenceUsage = "usage: universal-code web-evidence list --run <run-id> [--limit <n>]"
 
 func (a *App) webEvidenceCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] != "list" {

@@ -1792,7 +1792,7 @@ it("switches the new conversation and shell language without changing user proje
   expect(within(group).getByRole("button", { name: "新对话：排查连接" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "新对话：排查连接 chat options" }));
   expect(screen.getByRole("menuitem", { name: "Archive 新对话：排查连接" })).toBeInTheDocument();
-  expect(window.localStorage.getItem("prayu.locale.v1")).toBe("en-US");
+  expect(window.localStorage.getItem("universal-code.locale.v1")).toBe("en-US");
 
   await user.click(screen.getByRole("button", { name: "Switch test language" }));
   expect(screen.getByRole("heading", { name: "接下来要做什么？" })).toBeInTheDocument();
@@ -1805,6 +1805,6 @@ it("switches the new conversation and shell language without changing user proje
 
 // Retain textarea coverage through the supported plain-text editing mode.
 beforeEach(() => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   localStorage.setItem("universal-code.composer-plain-text", "true");
 });

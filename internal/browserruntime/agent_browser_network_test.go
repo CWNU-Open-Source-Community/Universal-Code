@@ -60,7 +60,7 @@ func TestAgentBrowserNetworkContinuationWaitsForProtocolError(t *testing.T) {
 }
 
 func TestAgentBrowserRealScopedNetworkOrigins(t *testing.T) {
-	if os.Getenv("TRAVERSE_TEST_AGENT_BROWSER") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER") != "1" {
 		t.Skip("opt-in real installed browser")
 	}
 	var undeclaredHits, declaredReads, workerReads, sharedWorkerReads atomic.Int32

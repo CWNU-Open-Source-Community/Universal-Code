@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestFailureNoticeReferencesExactDurableSubjectWithoutChangingEventIdentity(t *testing.T) {

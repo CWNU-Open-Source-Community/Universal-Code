@@ -1,5 +1,7 @@
 # ADR 0091: Embedded Analyzer Product Route And Bilingual Desktop Preview
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0091-embedded-analyzer-product-route-bilingual-desktop-preview.md)
+
 - Status: Accepted
 - Date: 2026-08-05
 
@@ -52,7 +54,7 @@ Run Workspace before passing bytes to the filesystem-free guest. The public
 view exposes only metadata and all-false host authority.
 
 Desktop language is `zh-CN|en-US`, defaults to Chinese, and persists only as a
-local UI preference. Technical identifiers and proper names such as Prayu,
+local UI preference. Technical identifiers and proper names such as Universal-Code,
 Run, Session, Provider, Harness, Skill, API, JSON, SHA-256, Code, and Cyber may
 remain English; ordinary navigation, controls, states, and help text are
 bilingual.
@@ -72,7 +74,7 @@ The portable package includes a hash-bound operator-preview launcher and
 bilingual local-test guide. The launcher passes only `--operator-preview`; it
 must not contain danger-full-access, maximum Debug, Full CDP, user-terminal, or
 background wake-worker flags. Direct EXE launch remains conservative by
-design. A smoke script uses an isolated `CYBERAGENT_HOME`, verifies that the
+design. A smoke script uses an isolated `UNIVERSAL_CODE_HOME`, verifies that the
 Desktop remains alive long enough to create and migrate its local store, and
 closes only the exact process it started.
 

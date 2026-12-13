@@ -10,8 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 	MaxSearchReadBytes    = MaxSearchFiles * (MaxExplorerReadBytes + utf8.UTFMax)
 	MaxSearchSnippetBytes = 512
 
-	explorerStagingPrefix = ".cyberagent-edit-"
+	explorerStagingPrefix = ".universal-code-edit-"
 )
 
 type SearchResult struct {

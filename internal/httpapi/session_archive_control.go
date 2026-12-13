@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const (
@@ -55,7 +55,7 @@ func (a *API) serveSessionArchiveControl(writer http.ResponseWriter,
 		return
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid control bearer authorization is required"), http.StatusUnauthorized)
 		return

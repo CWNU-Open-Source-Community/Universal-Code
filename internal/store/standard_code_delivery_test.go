@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 )
 
 func TestStandardCodeDeliveryLedgerSealsReplaysAndRejectsMutation(t *testing.T) {

@@ -1,12 +1,14 @@
 # Shell 修复与真实交付验证
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_L_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-09。工作树 `<workspace>`，分支 `codex/ux-journey-convergence`，基线 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。本轮遵循用户“Shell 仍未修好不能以阶段验收结束”的纠正，持续处理实际启动、文件读取、退出状态和交付链。A–L 是本地未提交改动，未推送/发布。
 
 ## 最终支持策略及实现
 
-- Windows Local Sandbox 的 PowerShell profile 使用 PowerShell 7；宿主可用 `CYBERAGENT_POWERSHELL_PATH` 指定完整 `pwsh.exe`。显式错误配置不静默回退，模型不能通过命令环境选择运行时。既有 host profile 仍可使用 PS5。所有运行时均经过项目外路径、文件别名、PE 和指纹检查。
+- Windows Local Sandbox 的 PowerShell profile 使用 PowerShell 7；宿主可用 `UNIVERSAL_CODE_POWERSHELL_PATH` 指定完整 `pwsh.exe`。显式错误配置不静默回退，模型不能通过命令环境选择运行时。既有 host profile 仍可使用 PS5。所有运行时均经过项目外路径、文件别名、PE 和指纹检查。
 - Windows `windows_appcontainer_policy.v2` 为受信 PowerShell profile 增加 `lpacInstrumentation`。启动前精确校验实际 token：普通命令两项、PS7 三项能力及属性，无网络能力。结果与 owner v2 的事实及指纹绑定此选择，旧 owner v1 按原格式恢复；无新数据库表。
 - 系统 PS5 的 ETW、COM 和相对路径问题均实际定位。诊断时加入 COM 可使其启动，但外部 `.ps1` 策略读取仍被拒绝。最终生产不保留这项额外 COM 权限，也不修改 ExecutionPolicy 或共享祖先 ACL。微软说明 LPAC 需要明确能力访问 COM 等系统资源：[官方机制说明](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)。
 - `NormalizeLocalSandboxCommandRuntimeSpec` 在写入 Job/审批重放指纹前构造真实规范 argv。使用 PowerShell 自带临时 PSDrive，以已验证工作区为根并保留相对 cwd；不靠读取宿主祖先目录元数据完成路径规范化。UTF16LE `EncodedCommand` 和 `OutputFormat Text` 保持多行/中文传输并遵守 Manifest 参数限制。
@@ -47,7 +49,7 @@
 - `ui-24-confirm-settled.log` 确认 Composer 在原请求成功后仍残留初次错误。现复用已有提交记录，按同 Thread/Workspace/原 operationKey 清除对应错误，保留新草稿和其他请求错误。真实 Conversation＋Composer 交互覆盖“初次失败→确认也失败→原 key 确认成功”、新草稿和跨任务晚返回，共 3 文件 21 项通过（3.93s），typecheck 通过。失败复现及最终日志为 `composer-confirmation-retry-before.log`、`composer-confirmation-request-identity-final.log`。该回归证明同页清理；重载后的截图不替代它。
 - 最终前端类型检查/构建通过（`final-ui-build-confirm-retry.log`），API 随后重启。`ui-26-final.log` 确认实际加载 `index-DrhK6kxc.js`，无旧错误或结果未知提示；当前报告仍通过，计划项已完成，对话可继续。1440×960 与 390×844 截图 `26-final-report-wide.png` / `26-final-report-narrow.png` 经目视与遮挡检查，报告结论可达。旧大包告警仍存在，未宣称性能改进。
 - 最终 `verify_persistence.py --final --require-turn-complete` exit0，39 项通过，0 pending / 0 failed，详见 `persistence-final-assets.log` / `verification.json`。1 个真实 Job、2 份 sealed report、1 项完成的人工计划，源文件、笔记与 I 旧历史保持；无待处理消息或 active lease。没有跑完整 Go、所有前端测试或全原生平台矩阵。
-- 最终 API `cyberagent-ux-phase-l-confirm.exe` SHA256 `d454d8e37328db70df1ef0edeac74fbb6819b8af18132d3e3a9af8903f5a0a5f`；JS SHA256 `ec5c98e122fe09e022e0ed282bf20af08d5f5eb0e7b5ea61a6e40227ec8beb6c`，CSS `index-hT11lUFT.css`。完整产物与相关源码摘要在 `final-build-identities.json`。
+- 最终 API `universal-code-ux-phase-l-confirm.exe` SHA256 `d454d8e37328db70df1ef0edeac74fbb6819b8af18132d3e3a9af8903f5a0a5f`；JS SHA256 `ec5c98e122fe09e022e0ed282bf20af08d5f5eb0e7b5ea61a6e40227ec8beb6c`，CSS `index-hT11lUFT.css`。完整产物与相关源码摘要在 `final-build-identities.json`。
 - 08:47:53 +08 清理完成：API77864、provider82864、Playwright uxphasel/daemon67956 均关闭，18867/18868 无监听，L 运行时无残留进程。24 次 native 诊断的进程树/profile/ACL 均已回收。证据和运行时副本保留；`cleanup-final.json` 与 `native/diagnostic-cleanup-final.json` 可核对。
 
 ## 当前剩余范围

@@ -1,6 +1,6 @@
 # MCP Client、Plugin 与受限生命周期 Hooks
 
-本文说明 schema v120-v121 引入的低信任扩展运行时及后续 Universal Code 接线。英文说明见下半部分。
+本文说明 schema v120-v121 引入的低信任扩展运行时及后续 Universal-Code 接线。英文说明见下半部分。
 
 Windows 桌面版内置的应用操作服务见 [Computer Use 使用与授权](computer-use.md)。它复用下述 MCP 运行时，由宿主提供固定执行器和工具清单。
 
@@ -32,23 +32,23 @@ staged
 先创建 descriptor JSON，再执行：
 
 ```powershell
-cyberagent mcp client stage --file .\server.json
-cyberagent mcp client review <server-id> --action approve_discovery `
+universal-code mcp client stage --file .\server.json
+universal-code mcp client review <server-id> --action approve_discovery `
   --descriptor-fingerprint <sha256> --by <actor>
-cyberagent mcp client refresh <server-id>
-cyberagent mcp client review <server-id> --action enable_capabilities `
+universal-code mcp client refresh <server-id>
+universal-code mcp client review <server-id> --action enable_capabilities `
   --descriptor-fingerprint <sha256> --capability-fingerprint <sha256> --by <actor>
-cyberagent mcp client list --workspace <workspace-id> --run <run-id>
-cyberagent mcp client calls --run <run-id>
+universal-code mcp client list --workspace <workspace-id> --run <run-id>
+universal-code mcp client calls --run <run-id>
 ```
 
 远程凭证只通过命名引用管理：
 
 ```powershell
-$env:PRAYU_MCP_TOKEN = '<access-token>'
-cyberagent mcp credential set github-mcp --from-env PRAYU_MCP_TOKEN --confirm
-cyberagent mcp credential status github-mcp
-Remove-Item Env:PRAYU_MCP_TOKEN
+$env:UNIVERSAL_CODE_MCP_TOKEN = '<access-token>'
+universal-code mcp credential set github-mcp --from-env UNIVERSAL_CODE_MCP_TOKEN --confirm
+universal-code mcp credential status github-mcp
+Remove-Item Env:UNIVERSAL_CODE_MCP_TOKEN
 ```
 
 CLI 只打印 `configured` 和凭证存储类型，不提供 readback。Server 在 discovery 中断、重启时处于 `connecting`，过期的持久 lease 会被确定性转为 `quarantined/unavailable`；调用阶段的连接、协商或工具失败会立即标记为 `unavailable` 并从模型工具投影移除，直到显式 refresh 再次真实发现。系统不会凭旧数据库记录自动恢复执行权。
@@ -67,18 +67,18 @@ staged -> approved -> enabled -> disabled/quarantined/revoked
 典型命令：
 
 ```powershell
-cyberagent plugin stage --file .\plugin.zip --by <actor>
-cyberagent plugin import-url --url https://plugins.example/plugin.zip `
+universal-code plugin stage --file .\plugin.zip --by <actor>
+universal-code plugin import-url --url https://plugins.example/plugin.zip `
   --sha256 <archive-sha256> --by <actor>
-cyberagent plugin import-git --repo https://github.com/example/plugin.git `
+universal-code plugin import-git --repo https://github.com/example/plugin.git `
   --commit <full-commit-sha> --archive dist/plugin.zip --by <actor>
-cyberagent plugin trust-publisher <installation-id> --by <actor>  # 同一动作已在桌面/Web 的“发布者信任”区提供，需绑定当前指纹与代次并显式确认
-cyberagent plugin review <installation-id> --action approve `
+universal-code plugin trust-publisher <installation-id> --by <actor>  # 同一动作已在桌面/Web 的“发布者信任”区提供，需绑定当前指纹与代次并显式确认
+universal-code plugin review <installation-id> --action approve `
   --fingerprint <sha256> --generation <n> --by <actor>
-cyberagent plugin review <installation-id> --action enable `
+universal-code plugin review <installation-id> --action enable `
   --fingerprint <sha256> --generation <n> `
   --capabilities skills,mcp_servers,ui_metadata,hooks --by <actor>
-cyberagent plugin stage-mcp <installation-id> --scope workspace `
+universal-code plugin stage-mcp <installation-id> --scope workspace `
   --workspace <workspace-id>
 ```
 
@@ -91,17 +91,17 @@ HTTPS 导入要求预先给出 archive SHA-256 并拒绝所有 redirect。Git �
 原生 Agent Skill 或标准 Agent Plugins 目录使用原始 `SKILL.md` 和资源文件；导入保留所选目录的不可变快照。确认只启用 Skill 读取，不执行脚本或建立 MCP 连接：
 
 ```powershell
-cyberagent skill import-dir .\my-skill --surface code `
+universal-code skill import-dir .\my-skill --surface code `
   --operation-key my-skill-v1 --confirm-untrusted-skill
-cyberagent plugin list
-cyberagent plugin show <installation-id>
+universal-code plugin list
+universal-code plugin show <installation-id>
 ```
 
 Supervisor 首次最多展示 32 条已安装 Skill 摘要。更多摘要通过 `skill_read` 的 `{"catalog":true}` 请求及返回的 `next_request` 分页取得，不会因第 33 项让 Run 失败。分页只返回元数据，不占用激活名额；读取正文仍核对当前启用状态、surface、revision 和 generation。单次正文或资源读取仍有 64 KiB 上限，暂不支持内容分页。
 
 要为当前任务明确指定 Skill，在新任务的任务设置中选择已安装技能，再确认使用其不可信上下文。
 候选同时包含旧登记、已启用的版本化 Skill 包和原生 `SKILL.md` 组件，并按当前工作区、
-工作面、阶段与任务类型核对资格。无需编辑 `.prayu/config.yaml`。原生 Skill 保存真实安装、
+工作面、阶段与任务类型核对资格。无需编辑 `.universal-code/config.yaml`。原生 Skill 保存真实安装、
 组件与内容版本的绑定；停用、撤销或版本改变后，旧选择不能恢复权限。手动选择沿用每任务
 最多 4 项、合计最多 4096 Token 的边界，超出预算会拒绝而不会截断正文。
 
@@ -114,13 +114,13 @@ Plugin 来源导入支持 URL/Git，由对应后端 capability 控制；高级�
 同一来源的新 revision 使用新的 operation key 导入。如果旧 revision 仍启用，命令会报告 `another plugin version is enabled`；此时新 revision 已保留为 `approved`，旧 revision 继续启用。通过 `plugin list`、`plugin show` 核对两者的来源和 revision，并从各自最新输出取得 ID、`package_fingerprint` 与 `generation`，然后显式切换：
 
 ```powershell
-cyberagent plugin review <old-installation-id> --action disable `
+universal-code plugin review <old-installation-id> --action disable `
   --fingerprint <old-package-fingerprint> --generation <old-generation> --by operator
-cyberagent plugin review <new-installation-id> --action enable `
+universal-code plugin review <new-installation-id> --action enable `
   --fingerprint <new-package-fingerprint> --generation <new-generation> `
   --capabilities skills --confirm-untrusted --by operator
-cyberagent plugin show <old-installation-id>
-cyberagent plugin show <new-installation-id>
+universal-code plugin show <old-installation-id>
+universal-code plugin show <new-installation-id>
 ```
 
 这两个步骤之间没有启用的 revision；这是显式停用/启用流程，不是原子替换。旧 revision 和对象仍保留可检查。用原 operation key 重试相同来源内容不会恢复已停用权限，也不会增加 generation；内容变化必须使用新的 operation key。
@@ -157,7 +157,7 @@ cyberagent plugin show <new-installation-id>
 
 脚本 Hook（`action: "script"`）是对操作者开放的有界例外：一个哈希固定的外部程序在事件边界运行，只能通过一个有界 JSON 输出 **deny 或 annotate**。它不能修改工具参数、授予权限、访问网络凭据或递归触发 Hook；仓库内容、项目指令、Skill、Plugin 和工具输出都不能安装或放宽脚本 Hook——脚本 Hook 只来自操作者自己的主目录。
 
-- **位置**：`<CYBERAGENT_HOME>/hooks.d/*.json` 声明 + 同目录树内的脚本文件。目录缺失等于未配置；声明与插件 Hook 共享引擎 64 条总上限（合并超限会以可诊断错误整体失败关闭），声明单文件 64 KiB，脚本单文件 1 MiB。任何异常（symlink/junction、超大、非法 JSON、路径逃逸、内容哈希漂移）都失败关闭而不是跳过。
+- **位置**：`<UNIVERSAL_CODE_HOME>/hooks.d/*.json` 声明 + 同目录树内的脚本文件。目录缺失等于未配置；声明与插件 Hook 共享引擎 64 条总上限（合并超限会以可诊断错误整体失败关闭），声明单文件 64 KiB，脚本单文件 1 MiB。任何异常（symlink/junction、超大、非法 JSON、路径逃逸、内容哈希漂移）都失败关闭而不是跳过。
 - **声明**：`script` 动作必须带 `script` 规格：`interpreter`（`powershell`（仅 Windows）/`pwsh`/`sh`（仅 POSIX）/`python`/`node`）、相对 `path`（不得绝对、不得 `..`）、`args`（最多 8 个、限定安全字符集）、`sha256`（脚本内容 SHA-256）。脚本 Hook 超时上限 10 秒（声明式 Hook 仍为 2 秒），不允许 `post_tool`。
 - **执行**：宿主每次执行前经 `os.Root` 重新验证脚本是普通文件并复算哈希，漂移立即失败；子进程以固定的解释器参数向量启动（无 shell），工作目录为 hooks.d，环境仅含 OS 运行必需变量（Windows：`SystemRoot` 等；POSIX：`PATH`/`TMPDIR`），不继承父进程环境的任何其他变量，凭据与 Provider 配置对脚本不可见。stdin 收到有界 JSON（`event`/`run_id`/`workspace_id`/`tool_name`/`payload`）；stdout 必须是单个有界 JSON（`protocol_version` + `denied`/`reason`/`annotations`），16 KiB 上限、拒绝未知字段和尾随 JSON；stderr 只以有界形式进入失败错误文本。已知的残留边界：校验与解释器打开文件之间存在固有 TOCTOU 窗口（写 hooks.d 即操作者级权限）；超时只终止直接子进程，脚本自行遗留的后台子进程会令本次执行失败关闭；固定 digest 只覆盖声明脚本本身，不覆盖其 import 的模块——模块解析限定在 hooks.d 目录内，helper 是操作者信任文件而非 digest 固定文件，改动 helper 不会触发哈希漂移。
 - **审计**：脚本拒绝与声明式 deny 一样写 `plugin_hook_audits`（`plugin_id=operator`，fingerprint 为脚本哈希；schema v223 扩展了审计表的 action 约束与绑定触发器）；`denied` 输出映射为拒绝结果，但模型侧错误文本仍是固定的官方文案，脚本提供的 `reason` 不进入模型可见错误。插件路径三重强制：manifest 校验拒绝 script 声明，加载时过滤历史 staging 残留，引擎注册表拒绝非 `operator` 来源的 script hook。
@@ -172,7 +172,7 @@ Desktop 设置页的“**MCP 与 Plugin**”按选定 Run/Workspace 展示来源
 
 # MCP Client, Plugins, and restricted lifecycle hooks
 
-Schemas v120-v121 introduced the low-trust extension runtime; Universal Code adds the current launch and operation-authority wiring. It creates no second control plane. Go still owns state, credentials, tool registration, schemas, Policy, budgets, scope, and final invocation authority.
+Schemas v120-v121 introduced the low-trust extension runtime; Universal-Code adds the current launch and operation-authority wiring. It creates no second control plane. Go still owns state, credentials, tool registration, schemas, Policy, budgets, scope, and final invocation authority.
 
 ## Trust and execution boundaries
 
@@ -202,7 +202,7 @@ and repository content, project instructions, skills, plugins, and tool output
 can never install or widen script hooks — they come only from the operator's
 own home directory.
 
-- **Location**: `<CYBERAGENT_HOME>/hooks.d/*.json` declarations plus script files
+- **Location**: `<UNIVERSAL_CODE_HOME>/hooks.d/*.json` declarations plus script files
   inside the same tree. A missing directory means none are configured;
   declarations share the engine's 64-entry ceiling with enabled plugin hooks
   (an over-cap merge fails closed with a diagnosable error), each declaration

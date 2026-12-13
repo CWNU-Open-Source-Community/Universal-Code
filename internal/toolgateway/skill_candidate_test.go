@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 const validSkillCandidatePayload = `{"version":"skill_candidate_proposal.v1","name":"bounded-helper","skill_version":"1.0.0","description":"A reusable generated workflow.","profiles":["code"],"surfaces":["code"],"phases":["plan","deliver"],"roles":["root"],"user_invocable":true,"model_invocable":false,"explicit_only":true,"tool_dependencies":["list_workspace","read_file"],"content":"# Bounded helper\n\nInspect, verify, and report.\n"}`

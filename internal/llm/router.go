@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 type ModelRef struct {
@@ -42,13 +42,13 @@ func NewRouter(defaultRef ModelRef) *Router {
 }
 
 func NewDefaultRouter() *Router {
-	r := NewRouter(ModelRef{Provider: "mock", Model: "mock-cyber-agent"})
+	r := NewRouter(ModelRef{Provider: "mock", Model: DefaultMockModel})
 	r.RegisterProvider(NewMockProvider())
-	r.SetRoute("ctf", ModelRef{Provider: "mock", Model: "mock-cyber-agent"})
+	r.SetRoute("ctf", ModelRef{Provider: "mock", Model: DefaultMockModel})
 	r.SetRoute("script", ModelRef{Provider: "mock", Model: "mock-code"})
 	r.SetRoute("learn", ModelRef{Provider: "mock", Model: "mock-fast"})
 	r.SetRoute("code", ModelRef{Provider: "mock", Model: "mock-code"})
-	r.SetRoute("review", ModelRef{Provider: "mock", Model: "mock-cyber-agent"})
+	r.SetRoute("review", ModelRef{Provider: "mock", Model: DefaultMockModel})
 	return r
 }
 

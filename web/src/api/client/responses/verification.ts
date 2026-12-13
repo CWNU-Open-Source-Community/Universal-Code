@@ -531,7 +531,7 @@ export async function parseVerificationSnapshotExport(value: unknown, runID: str
       throw new APIRequestError("Verification snapshot outcome counts are inconsistent",
         "INVALID_RESPONSE", 502);
     }
-  } else if (!value.content.startsWith("# CyberAgent Verification Snapshot\n") ||
+  } else if (!value.content.startsWith("# Universal-Code Verification Snapshot\n") ||
     !value.content.includes(`Run: \`${runID}\``) ||
     !value.content.includes(`Plan: \`${planID}\``) ||
     !value.content.includes(`Item: \`${ordinal}\``) ||

@@ -13,7 +13,7 @@ const MaxRunFileAttachmentInputs = 64
 
 // FileAttachmentInput describes an original file, not parsed document content
 // or an instruction grant. RelativePath is relative to the runtime's fixed
-// TRAVERSE_ATTACHMENTS_DIR; it is never a user-supplied host path.
+// UNIVERSAL_CODE_ATTACHMENTS_DIR; it is never a user-supplied host path.
 type FileAttachmentInput struct {
 	ID           string `json:"id"`
 	WorkspaceID  string `json:"workspace_id"`

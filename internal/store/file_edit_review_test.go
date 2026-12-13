@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 func atomicFileReviewFixture(t *testing.T) (*SQLiteStore, domain.Run, fileedit.Edit, approval.Record, approval.DecisionRequest) {

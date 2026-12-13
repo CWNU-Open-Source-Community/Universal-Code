@@ -1,5 +1,7 @@
 # 第十五批：暂停和结束后的单文件逆向审阅
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_O_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-09，Asia/Hong_Kong。状态：本轮限定范围已实施并完成真实验收；完整 UX 清单仍未完成。
@@ -64,7 +66,7 @@ completed、原草稿及焦点、无自动发送/写入、取消不变、只读/
 保留，不能把中间构建冒充最终界面。`frontend-build-natural-draft.log` 记录构建成功
 （1.86s），输出主资产 `index-6LYNjlnn.js`；ui10 实际回读确认加载该资产。
 
-后端命令均使用进程级 `GOTMPDIR`、`TEMP`、`TMP` 指向 `D:/Traverse-O-Temp`，详细
+后端命令均使用进程级 `GOTMPDIR`、`TEMP`、`TMP` 指向 `D:/Universal-Code-O-Temp`，详细
 原文与边界见 `output/playwright/ux-phase-o/backend/backend-validation-results.md`。
 
 | 检查 | 结果与原始日志 |
@@ -201,7 +203,7 @@ Apply、Job、报告、provider 日志及 Thread 记录摘要前后不变。未�
 
 ## 构建身份、清理与未覆盖范围
 
-最终 `cyberagent-ux-phase-o-release.exe` SHA256
+最终 `universal-code-ux-phase-o-release.exe` SHA256
 `54ac1a1d43a239374a26b82ac4416146bca39ae1a48efda56924a37ac840b321`，
 实际 JS `index-6LYNjlnn.js`、CSS `index-hT11lUFT.css`，schema 仍为 v155。
 ui32e/33/34d 使用包含队列修复的前一版程序；最终 release 只额外修正冲突说明，

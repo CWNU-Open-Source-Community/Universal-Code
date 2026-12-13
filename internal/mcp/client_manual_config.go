@@ -14,10 +14,10 @@ import (
 	"strings"
 	"unicode"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/mcpoauth"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcpoauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // ConfigClientProtocolVersion is the manual connection codec. It is independent

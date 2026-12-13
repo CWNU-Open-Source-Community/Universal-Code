@@ -6,17 +6,17 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 type RunExecutionHandoffStore interface {

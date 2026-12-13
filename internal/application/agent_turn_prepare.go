@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"slices"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // agentTurnPreparation groups the context, capability snapshots and request for

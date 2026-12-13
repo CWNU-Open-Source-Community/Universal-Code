@@ -15,10 +15,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/outputsafe"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/outputsafe"
 )
 
 const (

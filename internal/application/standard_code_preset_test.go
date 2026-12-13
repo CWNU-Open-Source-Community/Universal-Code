@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	eventpkg "cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	eventpkg "github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestStandardCodePresetConfiguresOneAtomicLocalTupleAndReplays(t *testing.T) {

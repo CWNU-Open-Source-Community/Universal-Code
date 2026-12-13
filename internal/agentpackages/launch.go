@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func bindLaunch(server serverDescription, ref toolcontract.ComponentRef) (toolcontract.LaunchDeclaration, error) {

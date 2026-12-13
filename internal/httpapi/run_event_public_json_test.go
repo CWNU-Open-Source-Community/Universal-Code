@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestPublicRunEventJSONKeepsOnlyAllowlistedAuditMetadata(t *testing.T) {

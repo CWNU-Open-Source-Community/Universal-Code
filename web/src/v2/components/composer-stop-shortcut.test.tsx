@@ -9,7 +9,7 @@ import { V2Composer } from "./composer";
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 function setup(plainText = true, overrides: Partial<ComponentProps<typeof V2Composer>> = {}) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   localStorage.setItem("universal-code.composer-plain-text", String(plainText));
   const onStop = vi.fn(() => true);
   const onSubmit = vi.fn(async () => undefined);

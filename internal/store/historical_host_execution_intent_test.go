@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 // Frozen old writer used only to construct authentic v141/v142 upgrade input.

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const ProviderSearchReadinessPathTemplate = "/api/v1/threads/{thread_id}/search-readiness"
@@ -56,7 +56,7 @@ func (a *API) serveProviderSearchReadiness(writer http.ResponseWriter,
 		return
 	}
 	if !a.authorized(request, a.tokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid bearer authorization is required"), http.StatusUnauthorized)
 		return

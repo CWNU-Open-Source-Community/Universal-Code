@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func validCustomDefinition(endpoint string) ProviderDefinition {

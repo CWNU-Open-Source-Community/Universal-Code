@@ -183,7 +183,7 @@ Global runtime capabilities list installed adapter receipts without granting the
 `run_capability_readiness.v1` adds the current-Run projection. Persisted readiness,
 an installed backend, or a selected permission never becomes execution authority.
 
-## Universal Code process dispatch increment
+## Universal-Code process dispatch increment
 
 New application `command_runtime` starts and stdin writes now use the common
 `executionauth.PolicyAuthorizer`. The host binds the final resolved executable,

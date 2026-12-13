@@ -10,7 +10,7 @@ import (
 // codes (4 = failed precondition, 2 = invalid argument) instead of the
 // internal default (1).
 func TestPreconditionAndArgumentClassification(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "cls-ws"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}

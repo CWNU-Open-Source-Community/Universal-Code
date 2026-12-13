@@ -355,12 +355,12 @@ func TestDockerHostInputHandoffAllowlistRejectsExecutionAndArbitraryPaths(t *tes
 }
 
 func TestDockerHostInputHandoffReservesItsDestinationTree(t *testing.T) {
-	for _, target := range []string{"/", "/cyberagent-input", "/cyberagent-input/nested"} {
+	for _, target := range []string{"/", "/universal-code-input", "/universal-code-input/nested"} {
 		if !dockerHostInputDestinationConflicts([]DockerHostMount{{Target: target}}) {
 			t.Fatalf("handoff accepted overlapping mount target %q", target)
 		}
 	}
-	for _, target := range []string{"/workspace", "/output", "/cyberagent-input-other"} {
+	for _, target := range []string{"/workspace", "/output", "/universal-code-input-other"} {
 		if dockerHostInputDestinationConflicts([]DockerHostMount{{Target: target}}) {
 			t.Fatalf("handoff rejected independent mount target %q", target)
 		}

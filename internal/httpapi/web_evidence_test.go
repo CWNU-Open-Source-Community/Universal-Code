@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/threadtranscript"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 func apiWebOperation(t *testing.T, runID, toolName, key string,

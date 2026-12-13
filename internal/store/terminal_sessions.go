@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 // TerminalSessionRecord is the durable session ledger row. Agent input

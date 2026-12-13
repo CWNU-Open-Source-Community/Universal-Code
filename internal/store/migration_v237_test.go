@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 func TestSchemaV237PreservesFileEditApplyJournal(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const SharedBrowserProtocolVersion = "desktop_shared_browser.v1"

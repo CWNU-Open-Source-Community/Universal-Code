@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // PullRequest is public remote evidence. Its text never grants instructions or
@@ -56,7 +56,7 @@ func (d PullRequestDraft) Validate() error {
 	return nil
 }
 
-const pullRequestMarkerPrefix = "<!-- traverse-board-pr:"
+const pullRequestMarkerPrefix = "<!-- universal-code-pr:"
 
 func draftMarker(d PullRequestDraft) string { return pullRequestMarkerPrefix + d.Marker + " -->" }
 

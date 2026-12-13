@@ -14,15 +14,15 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 )
 
 type Model struct {
@@ -468,9 +468,9 @@ func (m *Model) Snapshot() string {
 		sideWidth = width - 4
 	}
 
-	headerText := fmt.Sprintf("Universal Code  session=%s  route=%s", m.session.ID, m.session.Route)
+	headerText := fmt.Sprintf("Universal-Code  session=%s  route=%s", m.session.ID, m.session.Route)
 	if m.runContext.Found {
-		headerText = fmt.Sprintf("Universal Code  run=%s  status=%s  mode=%s/%s  session=%s  route=%s",
+		headerText = fmt.Sprintf("Universal-Code  run=%s  status=%s  mode=%s/%s  session=%s  route=%s",
 			m.runContext.Run.ID, m.runContext.Run.Status, m.runContext.Mode.Surface,
 			m.runContext.Mode.Phase, m.session.ID, m.session.Route)
 	}

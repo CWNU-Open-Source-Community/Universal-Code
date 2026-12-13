@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
 )
 
 type githubReviewControllerStub struct {
@@ -153,8 +153,8 @@ func TestGitHubReviewHTTPConfigurationRequiresEveryAuthorityGate(t *testing.T) {
 		ExecutionPermissionControlEnabled: true,
 		ExecutionPermissionCapabilities: domain.ExecutionPermissionRuntimeCapabilities{
 			OperatorApprovalEnabled: true},
-		ApprovalControlEnabled: true,
-		ApprovalController:     application.NewApprovalControlService(fixture.store, nil, nil),
+		ApprovalControlEnabled:     true,
+		ApprovalController:         application.NewApprovalControlService(fixture.store, nil, nil),
 		GitHubReviewControlEnabled: true,
 		GitHubReviewController:     &githubReviewControllerStub{}}
 	if _, err := New(fixture.store, valid); err != nil {

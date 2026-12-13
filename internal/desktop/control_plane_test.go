@@ -21,14 +21,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 )
 
 const desktopControlPlaneTestToken = "desktop-control-plane-read-token-0123456789"
@@ -376,7 +376,7 @@ func TestControlPlaneRegistersAnExistingWorkspaceDirectoryWithoutModifyingIt(t *
 func TestControlPlaneBootstrapsOnlyAnEmptyWorkspaceRegistry(t *testing.T) {
 	home := t.TempDir()
 	plane, err := OpenControlPlane(ControlPlaneConfig{
-		DatabasePath: filepath.Join(home, "prayu.db"), HomePath: home,
+		DatabasePath: filepath.Join(home, "universal-code.db"), HomePath: home,
 		ReadToken: desktopControlPlaneTestToken, AppVersion: "desktop-test",
 	})
 	if err != nil {

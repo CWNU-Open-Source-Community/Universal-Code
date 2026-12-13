@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$BinaryPath = "build/desktop/TraverseBoard.exe",
+    [string]$BinaryPath = "build/desktop/Universal-Code.exe",
     [string]$SeedDatabasePath = "",
     [ValidateRange(3, 60)][int]$StartupTimeoutSeconds = 15,
     [switch]$KeepData
@@ -46,11 +46,11 @@ function Find-SqlitePython {
         }
         $arguments = @($candidate.Prefix) + @(
             "-c",
-            "import sqlite3; print('traverse-board-sqlite-ready')"
+            "import sqlite3; print('universal-code-sqlite-ready')"
         )
         $probe = Invoke-NativeCommandCapture -Executable $command.Source -Arguments $arguments
         $probeText = (($probe.Output | ForEach-Object { $_.ToString() }) -join "`n").Trim()
-        if ($probe.ExitCode -eq 0 -and $probeText -ceq "traverse-board-sqlite-ready") {
+        if ($probe.ExitCode -eq 0 -and $probeText -ceq "universal-code-sqlite-ready") {
             return [pscustomobject]@{
                 Executable = $command.Source
                 Prefix = @($candidate.Prefix)
@@ -168,7 +168,7 @@ try:
         (sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]),
     )
     connection.commit()
-    print("traverse-board-sentinel-ready")
+    print("universal-code-sentinel-ready")
 except Exception:
     if connection.in_transaction:
         connection.rollback()
@@ -179,7 +179,7 @@ finally:
     $resultText = Invoke-SqlitePython -PythonRuntime $PythonRuntime -Script $script `
         -ScriptArguments @($DatabasePath, $SentinelID, $SentinelName, $SentinelRoot,
             $SentinelCreatedAt) -Description "Prepare isolated Desktop smoke sentinel"
-    if ($resultText -cne "traverse-board-sentinel-ready") {
+    if ($resultText -cne "universal-code-sentinel-ready") {
         throw "Could not confirm the isolated Desktop smoke sentinel: $resultText"
     }
 }
@@ -427,7 +427,7 @@ function Read-CanonicalRepairTriggers {
     }
     $source = [System.IO.File]::ReadAllText($baselinePath)
     $blocks = [regex]::Split($source,
-        '(?m)^-- traverse-board-clean-install-object-boundary --\r?$')
+        '(?m)^-- universal-code-clean-install-object-boundary --\r?$')
     $result = @{}
     foreach ($name in @(
             "trg_risk_escalation_supervisor_authority_insert",
@@ -630,15 +630,15 @@ if (-not [string]::IsNullOrWhiteSpace($SeedDatabasePath)) {
 
 $temporaryRoot = Join-Path $repositoryRoot ".tmp"
 $isolatedHome = Join-Path $temporaryRoot ("desktop-direct-launch-smoke-" + [guid]::NewGuid().ToString("N"))
-$database = Join-Path $isolatedHome "cyberagent.db"
+$database = Join-Path $isolatedHome "universal-code.db"
 [System.IO.Directory]::CreateDirectory($isolatedHome) | Out-Null
 $sentinelToken = [guid]::NewGuid().ToString("N")
 $sentinelID = "desktop-seeded-smoke-$sentinelToken"
-$sentinelName = "Traverse Board seeded smoke $sentinelToken"
-$sentinelRoot = "C:\TraverseBoardSeededSmoke\$sentinelToken"
+$sentinelName = "Universal-Code seeded smoke $sentinelToken"
+$sentinelRoot = "C:\UniversalCodeSeededSmoke\$sentinelToken"
 $sentinelCreatedAt = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ",
     [System.Globalization.CultureInfo]::InvariantCulture)
-$previousHome = $env:CYBERAGENT_HOME
+$previousHome = $env:UNIVERSAL_CODE_HOME
 $process = $null
 $startedProcessID = $null
 $startupSucceeded = $false
@@ -681,7 +681,7 @@ try {
             throw "Isolated Workspace sentinel was not durable before Desktop launch"
         }
     }
-    $env:CYBERAGENT_HOME = $isolatedHome
+    $env:UNIVERSAL_CODE_HOME = $isolatedHome
     $process = Start-Process -FilePath $binary -PassThru
     $startedProcessID = $process.Id
     $deadline = [DateTime]::UtcNow.AddSeconds($StartupTimeoutSeconds)
@@ -756,7 +756,7 @@ catch {
 }
 finally {
     try {
-        $env:CYBERAGENT_HOME = $previousHome
+        $env:UNIVERSAL_CODE_HOME = $previousHome
         if ($null -ne $process) {
             try {
                 $process.Refresh()

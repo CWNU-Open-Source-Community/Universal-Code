@@ -12,14 +12,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/agent"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agent"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sqlitepath"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 
 	"github.com/mattn/go-sqlite3"
 )
@@ -141,11 +142,7 @@ func restrictSQLiteFilePermissions(path string) error {
 }
 
 func sqliteDSN(path string) string {
-	separator := "?"
-	if strings.Contains(path, "?") {
-		separator = "&"
-	}
-	return path + separator + "_txlock=immediate"
+	return sqlitepath.URI(path) + "?_txlock=immediate"
 }
 
 func (s *SQLiteStore) Close() error {
@@ -540,7 +537,8 @@ func migrationPlan() []migration {
 		migration{Version: 238, Name: "Preserve exact command working directories", Statements: exactCommandWorkingDirectoryStatements(), DisableForeignKeys: true},
 		migration{Version: 239, Name: "Widen supervisor tool batch position and round limits", Statements: supervisorToolThroughputMigrationStatements(), DisableForeignKeys: true},
 		migration{Version: 240, Name: "Conversation tools and turn deliverables", Statements: conversationToolMigrationStatements(), DisableForeignKeys: true},
-		migration{Version: 241, Name: "Native coding turn replay", Statements: supervisorCodingReplayStatements})
+		migration{Version: 241, Name: "Native coding turn replay", Statements: supervisorCodingReplayStatements},
+		migration{Version: 242, Name: "Universal-Code input mounts, skill receipts and model routes", Statements: universalCodeIdentityStatements()})
 }
 
 func (s *SQLiteStore) SaveWorkspace(ctx context.Context, rec WorkspaceRecord) error {

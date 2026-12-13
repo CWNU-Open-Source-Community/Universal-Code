@@ -10,17 +10,17 @@ never falls back to the host executor.
 Readiness is opt-in and non-authorizing:
 
 ```powershell
-cyberagent sandbox local-readiness --enable-workspace-sandbox
-cyberagent sandbox local-readiness --enable-workspace-sandbox --json
-cyberagent run capability-readiness <run-id> --json `
+universal-code sandbox local-readiness --enable-workspace-sandbox
+universal-code sandbox local-readiness --enable-workspace-sandbox --json
+universal-code run capability-readiness <run-id> --json `
   --enable-permission-control --enable-workspace-sandbox
 ```
 
 Desktop and the loopback API accept the same explicit startup flag:
 
 ```powershell
-cyberagent api serve --enable-permission-control --enable-workspace-sandbox
-cyberagent-desktop --enable-permission-control --enable-workspace-sandbox
+universal-code api serve --enable-permission-control --enable-workspace-sandbox
+universal-code-desktop --enable-permission-control --enable-workspace-sandbox
 ```
 
 The backend emits `local_sandbox_readiness.v1`. Its stable states are `ready`,
@@ -56,13 +56,13 @@ execution policy, widen shared ancestor ACLs, or switch to host execution to
 make PS5 work inside LPAC.
 
 On Windows, Command Runtime first checks the host environment variable
-`CYBERAGENT_POWERSHELL_PATH`. Set it before starting the CLI, API, or Desktop to
+`UNIVERSAL_CODE_POWERSHELL_PATH`. Set it before starting the CLI, API, or Desktop to
 select an existing, trusted `pwsh.exe` or `powershell.exe` by its absolute local
 path. For example, after extracting an official PowerShell ZIP distribution:
 
 ```powershell
-$env:CYBERAGENT_POWERSHELL_PATH = 'C:\Tools\PowerShell\7\pwsh.exe'
-cyberagent api serve --enable-permission-control --enable-workspace-sandbox
+$env:UNIVERSAL_CODE_POWERSHELL_PATH = 'C:\Tools\PowerShell\7\pwsh.exe'
+universal-code api serve --enable-permission-control --enable-workspace-sandbox
 ```
 
 Keep the complete distribution and its runtime dependencies together, outside
@@ -85,12 +85,12 @@ Do not assume an executable alias from a Store/MSIX installation is a complete
 toolchain directory. Readiness proves the isolation backend; a successful
 command through that backend is still required to verify the chosen runtime.
 
-The Local Sandbox startup script creates a temporary `TraverseWorkspace:`
+The Local Sandbox startup script creates a temporary `UniversalCodeWorkspace:`
 PowerShell drive rooted at the owned Workspace and selects the requested
 working directory within it. This avoids inspecting shared host ancestors.
 It is a PowerShell session mapping, not a new Windows drive or an ACL grant;
 native programs and .NET APIs need a physical path, such as
-`$PWD.ProviderPath`, rather than the `TraverseWorkspace:` display path. See
+`$PWD.ProviderPath`, rather than the `UniversalCodeWorkspace:` display path. See
 [New-PSDrive](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/new-psdrive?view=powershell-7.6).
 
 Inline PowerShell is a **command body**, for example `& ./check.ps1`. Put full
@@ -186,7 +186,7 @@ guarantee. No inferred path threshold, ancestor ACL expansion or automatic
 fallback is added; the exact comparisons and limits are recorded in
 [Phase N validation](UX_FIXES_PHASE_N_VALIDATION.md).
 
-Project files named `.traverse-board/home/...` remain ordinary project files.
+Project files named `.universal-code/home/...` remain ordinary project files.
 Existing runtime files and sealed reports are preserved; diff/checkpoint capture
 does not hide these paths or rewrite historical receipts. New cache state is
 disposable between commands, so cache reuse across commands is not promised and

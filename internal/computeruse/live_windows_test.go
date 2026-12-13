@@ -164,7 +164,7 @@ func TestLiveWindowsFixture(t *testing.T) {
 	decode(call("computer_list_windows", map[string]any{}), &list)
 	var target Window
 	for _, w := range list.Windows {
-		if w.PID == uint32(fixturePID) && w.Title == "Universal Code Computer Use Fixture" && w.HWND == initial.HWND {
+		if w.PID == uint32(fixturePID) && w.Title == "Universal-Code Computer Use Fixture" && w.HWND == initial.HWND {
 			if target.WindowID != "" {
 				t.Fatal("fixture window identity is ambiguous")
 			}
@@ -240,7 +240,7 @@ func TestLiveWindowsFixture(t *testing.T) {
 	activation := call("computer_activate", identity())
 	activationMethod := "automatic"
 	if activation.IsError && manualFocus {
-		t.Log("Windows did not activate the fixture. Select the Universal Code Computer Use Fixture window; waiting up to 3 minutes without sending input.")
+		t.Log("Windows did not activate the fixture. Select the Universal-Code Computer Use Fixture window; waiting up to 3 minutes without sending input.")
 		deadline := time.Now().Add(3 * time.Minute)
 		selected := false
 		for time.Now().Before(deadline) && ctx.Err() == nil {

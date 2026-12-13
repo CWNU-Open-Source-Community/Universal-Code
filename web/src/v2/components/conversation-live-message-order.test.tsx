@@ -41,7 +41,7 @@ function snapshot(updatedAt: string): PublicModelStreamSnapshot {
 }
 
 it("keeps a main input before its own live work during a delayed optimistic-to-durable handoff", async () => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-12T10:26:43.129Z"));
   type Submission = Awaited<ReturnType<APIClient["submitThreadTurn"]>>;
@@ -84,7 +84,7 @@ it("keeps a main input before its own live work during a delayed optimistic-to-d
 });
 
 it("keeps the running task input in place while its queue record stays pending across tool boundaries", async () => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const inputID = "steer-main-input";
   const task = { id: inputID, input_message_id: inputID, state: "running" as const,
     started_at: "2026-11-12T12:32:28Z" };

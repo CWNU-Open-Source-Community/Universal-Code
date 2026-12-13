@@ -1,5 +1,7 @@
 # ADR 0031: Content-Addressed Inert User Skill Registry
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0031-content-addressed-inert-skill-registry.md)
+
 ## Status
 
 Accepted for schema v69. This decision adds local import, immutable metadata
@@ -72,7 +74,7 @@ operator-supplied object bytes.
 
 Validated archive bytes are stored below:
 
-`$CYBERAGENT_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`
+`$UNIVERSAL_CODE_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`
 
 `PackageObjectStore` exposes only `Put` and `Verify`; it has no execute or
 delete method. The local implementation uses an `os.Root`, same-directory

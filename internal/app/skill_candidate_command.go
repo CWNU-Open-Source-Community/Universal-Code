@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 func (a *App) skillCandidateService(registry *skills.Registry) (*application.SkillCandidateService, error) {
@@ -26,7 +26,7 @@ func (a *App) skillCandidateCommand(ctx context.Context, args []string,
 	registry *skills.Registry,
 ) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent skill candidate list|show|approve|reject|import")
+		return errors.New("usage: universal-code skill candidate list|show|approve|reject|import")
 	}
 	service, err := a.skillCandidateService(registry)
 	if err != nil {
@@ -40,7 +40,7 @@ func (a *App) skillCandidateCommand(ctx context.Context, args []string,
 			return err
 		}
 		if flags.NArg() != 0 {
-			return errors.New("usage: cyberagent skill candidate list [--run <run-id>]")
+			return errors.New("usage: universal-code skill candidate list [--run <run-id>]")
 		}
 		values, err := service.List(ctx, *runID)
 		if err != nil {
@@ -65,7 +65,7 @@ func (a *App) skillCandidateCommand(ctx context.Context, args []string,
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent skill candidate show <candidate-id> [--show-content]")
+			return errors.New("usage: universal-code skill candidate show <candidate-id> [--show-content]")
 		}
 		value, err := service.Get(ctx, flags.Arg(0))
 		if err != nil {
@@ -87,7 +87,7 @@ func (a *App) skillCandidateCommand(ctx context.Context, args []string,
 			return err
 		}
 		if flags.NArg() != 1 {
-			return fmt.Errorf("usage: cyberagent skill candidate %s <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> [--operator cli_operator] [--reason text]", args[0])
+			return fmt.Errorf("usage: universal-code skill candidate %s <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> [--operator cli_operator] [--reason text]", args[0])
 		}
 		decision := skills.SkillCandidateReviewApprove
 		if args[0] == "reject" {
@@ -119,7 +119,7 @@ func (a *App) skillCandidateCommand(ctx context.Context, args []string,
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent skill candidate import <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --confirm-untrusted-skill [--operator cli_operator]")
+			return errors.New("usage: universal-code skill candidate import <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --confirm-untrusted-skill [--operator cli_operator]")
 		}
 		result, err := service.Import(ctx, application.ImportSkillCandidateRequest{
 			CandidateID: flags.Arg(0), CandidateFingerprint: *fingerprint,

@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	reporting "cyberagent-workbench/internal/report"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	reporting "github.com/CWNU-Open-Source-Community/Universal-Code/internal/report"
 )
 
 func (a *App) reportCommand(ctx context.Context, args []string) error {
@@ -78,7 +78,7 @@ func (a *App) reportFindingAttach(ctx context.Context, args []string) error {
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" ||
 		strings.TrimSpace(*note) == "" {
-		return errors.New("usage: cyberagent report finding attach <finding-id> <artifact-id> --operation-key <key> --note <text> [--operator <id>]")
+		return errors.New("usage: universal-code report finding attach <finding-id> <artifact-id> --operation-key <key> --note <text> [--operator <id>]")
 	}
 	result, err := application.NewFindingReportService(a.store).AttachArtifactEvidence(ctx,
 		application.AttachFindingArtifactEvidenceRequest{
@@ -117,7 +117,7 @@ func (a *App) reportFindingDecide(ctx context.Context, args []string,
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" ||
 		strings.TrimSpace(*reason) == "" {
-		return fmt.Errorf("usage: cyberagent report finding %s <finding-id> --operation-key <key> --reason <text> [--operator <id>]", name)
+		return fmt.Errorf("usage: universal-code report finding %s <finding-id> --operation-key <key> --reason <text> [--operator <id>]", name)
 	}
 	result, err := application.NewFindingReportService(a.store).DecideValidation(ctx,
 		application.DecideFindingValidationRequest{
@@ -151,7 +151,7 @@ func (a *App) reportFindingAccept(ctx context.Context, args []string) error {
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" ||
 		strings.TrimSpace(*reason) == "" {
-		return errors.New("usage: cyberagent report finding accept <finding-id> --operation-key <key> --reason <text> [--operator <id>]")
+		return errors.New("usage: universal-code report finding accept <finding-id> --operation-key <key> --reason <text> [--operator <id>]")
 	}
 	result, err := application.NewFindingReportService(a.store).Accept(ctx,
 		application.DecideFindingAcceptanceRequest{
@@ -186,7 +186,7 @@ func (a *App) reportFindingRemediationAttach(ctx context.Context, args []string)
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" ||
 		strings.TrimSpace(*note) == "" {
-		return errors.New("usage: cyberagent report finding remediation attach <finding-id> <artifact-id> --operation-key <key> --note <text> [--operator <id>]")
+		return errors.New("usage: universal-code report finding remediation attach <finding-id> <artifact-id> --operation-key <key> --note <text> [--operator <id>]")
 	}
 	result, err := application.NewFindingReportService(a.store).
 		AttachRemediationEvidence(ctx, application.AttachFindingRemediationEvidenceRequest{
@@ -219,7 +219,7 @@ func (a *App) reportFindingFix(ctx context.Context, args []string) error {
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" ||
 		strings.TrimSpace(*reason) == "" {
-		return errors.New("usage: cyberagent report finding fix <finding-id> --operation-key <key> --reason <text> [--operator <id>]")
+		return errors.New("usage: universal-code report finding fix <finding-id> --operation-key <key> --reason <text> [--operator <id>]")
 	}
 	result, err := application.NewFindingReportService(a.store).Fix(ctx,
 		application.DecideFindingFixRequest{
@@ -246,7 +246,7 @@ func (a *App) reportFindingVerify(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent report finding verify <finding-id>")
+		return errors.New("usage: universal-code report finding verify <finding-id>")
 	}
 	result, err := application.NewFindingReportService(a.store).
 		VerifyArtifactEvidence(ctx, fs.Arg(0))
@@ -270,7 +270,7 @@ func (a *App) reportShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent report show <report-id> [--format markdown|json|sarif]")
+		return errors.New("usage: universal-code report show <report-id> [--format markdown|json|sarif]")
 	}
 	value, err := application.NewFindingReportService(a.store).Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -292,7 +292,7 @@ func (a *App) reportCheck(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent report check <report-id> [--fail-status validated|active|none] [--min-severity info|low|medium|high|critical] [--format text|json|github]")
+		return errors.New("usage: universal-code report check <report-id> [--fail-status validated|active|none] [--min-severity info|low|medium|high|critical] [--format text|json|github]")
 	}
 	outputFormat := strings.ToLower(strings.TrimSpace(*format))
 	if outputFormat != "text" && outputFormat != "json" && outputFormat != "github" {

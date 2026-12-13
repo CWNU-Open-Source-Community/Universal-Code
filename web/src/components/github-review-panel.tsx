@@ -63,7 +63,7 @@ function sourceMatches(binding: GitHubReviewSourceBinding | undefined,
 
 function connectionForm(connection: GitHubReviewConnectionView | null): ConnectionForm {
   return { connection, repository: connection?.repository.full_name ?? "",
-    credentialName: connection?.credential.name ?? "prayu-github-app",
+    credentialName: connection?.credential.name ?? "universal-code-github-app",
     clientID: connection?.client_id ?? "", writeEnabled: connection?.network.write_enabled ?? false };
 }
 
@@ -414,7 +414,7 @@ function GitHubReviewWorkspace({ client, runID, onOpenApprovals,
           placeholder="owner/repository" value={form.repository} />
         <input aria-label={t("凭据引用", "Credential reference")} disabled={pending}
           onChange={(event) => setForm({ ...form, credentialName: event.target.value })}
-          placeholder="prayu-github-app" value={form.credentialName} />
+          placeholder="universal-code-github-app" value={form.credentialName} />
         <input aria-label="GitHub App Client ID" disabled={pending || Boolean(form.connection && form.connection.credential.kind !== "github_app_device")}
           onChange={(event) => setForm({ ...form, clientID: event.target.value })}
           placeholder="GitHub App Client ID" value={form.clientID} />
@@ -525,7 +525,7 @@ function GitHubReviewWorkspace({ client, runID, onOpenApprovals,
               spec: { ...draft, protocol_version: "github-review-write.v1",
                 identity: latest.identity, credential: form.connection!.credential,
                 capability_generation: latest.capability.generation,
-                validation_summary: "Operator-reviewed Traverse Board evidence graph" } });
+                validation_summary: "Operator-reviewed Universal-Code evidence graph" } });
           }} />
       {review && <div className="github-review-approval"><ShieldCheck size={15} />
         <div className="github-review-preview-summary"><strong>{operationLabels[review.preview.operation]}</strong>

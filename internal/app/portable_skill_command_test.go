@@ -7,7 +7,7 @@ import (
 )
 
 func TestPortableSkillCLIImportsThroughExistingCommandAndPluginLifecycle(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	directory, err := filepath.Abs(filepath.Join("..", "agentpackages", "testdata", "upstream", "agent-plugins-example"))
 	if err != nil {
 		t.Fatal(err)

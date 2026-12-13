@@ -29,8 +29,8 @@ $pathVariables = @(
     "GOTMPDIR",
     "PLAYWRIGHT_BROWSERS_PATH",
     "PLAYWRIGHT_ARTIFACTS_DIR",
-    "TRAVERSE_PLAYWRIGHT_OUTPUT_DIR",
-    "CYBERAGENT_HOME",
+    "UNIVERSAL_CODE_PLAYWRIGHT_OUTPUT_DIR",
+    "UNIVERSAL_CODE_HOME",
     "XDG_CACHE_HOME",
     "APPDATA",
     "LOCALAPPDATA"
@@ -59,7 +59,7 @@ $runtimeVariables = @(
     "GOPATH",
     "GOTMPDIR",
     "PLAYWRIGHT_BROWSERS_PATH",
-    "CYBERAGENT_HOME",
+    "UNIVERSAL_CODE_HOME",
     "XDG_CACHE_HOME",
     "APPDATA",
     "LOCALAPPDATA"
@@ -73,7 +73,7 @@ foreach ($name in $runtimeVariables) {
     }
 }
 
-foreach ($name in @("PLAYWRIGHT_ARTIFACTS_DIR", "TRAVERSE_PLAYWRIGHT_OUTPUT_DIR")) {
+foreach ($name in @("PLAYWRIGHT_ARTIFACTS_DIR", "UNIVERSAL_CODE_PLAYWRIGHT_OUTPUT_DIR")) {
     $resolved = [System.IO.Path]::GetFullPath(
         [System.Environment]::GetEnvironmentVariable($name, "Process"))
     if (-not ([string]::Equals($resolved, $playwrightRoot,

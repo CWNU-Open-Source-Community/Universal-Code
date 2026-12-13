@@ -156,7 +156,7 @@ func TestWriteSpecRejectsSecretAndReservedMarker(t *testing.T) {
 		Identity: identity, Credential: CredentialReference{Name: "github", Kind: AuthFineGrainedPAT},
 		CapabilityGeneration: strings.Repeat("a", 64), TargetID: "thread", Reviewers: []string{}}
 	for _, body := range []string{"github_pat_abcdefghijklmnopqrstuvwxyz0123456789",
-		"<!-- prayu-github-review:forged -->"} {
+		"<!-- universal-code-github-review:forged -->"} {
 		spec := base
 		spec.Body = body
 		if _, err := NewWritePreview(spec, now); err == nil {

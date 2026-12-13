@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 // CheckSearchConnection performs at most one HTTP request to the configured

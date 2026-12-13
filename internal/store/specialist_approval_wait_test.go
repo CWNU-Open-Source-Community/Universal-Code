@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 func TestSpecialistWaitingScheduleReplaysThenResumesOriginalAttempt(t *testing.T) {

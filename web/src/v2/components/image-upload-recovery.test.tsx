@@ -37,7 +37,7 @@ async function fixture() {
 const choose = (image: File) => fireEvent.change(screen.getByLabelText("选择图片或文件"), { target: { files: [image] } });
 const input = () => screen.getByRole("textbox", { name: "开始新对话" });
 beforeEach(() => {
-  localStorage.clear(); localStorage.setItem("prayu.locale.v1", "zh-CN"); localStorage.setItem("universal-code.composer-plain-text", "true");
+  localStorage.clear(); localStorage.setItem("universal-code.locale.v1", "zh-CN"); localStorage.setItem("universal-code.composer-plain-text", "true");
   vi.stubGlobal("File", NodeFile); vi.stubGlobal("crypto", webcrypto);
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:image"), revokeObjectURL: vi.fn() }));
 });

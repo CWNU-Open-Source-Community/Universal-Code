@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/mcpoauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcpoauth"
 )
 
 // Optional browser fixture uses the production API and application service with
@@ -96,7 +96,7 @@ func testMCPOAuthHTTPAndBrowserFixture(t *testing.T, mode string) {
 	defer func() { http.DefaultTransport = prior }()
 	f, controller, _, _ := newExtensionOnboardingFixture(t)
 	var keys credential.Store = credential.NewMemoryStore()
-	if os.Getenv("CYBERAGENT_OAUTH_BROWSER_SYSTEM_STORE") == "1" {
+	if os.Getenv("UNIVERSAL_CODE_OAUTH_BROWSER_SYSTEM_STORE") == "1" {
 		keys = credential.NewSystemStore()
 		if !keys.Available() {
 			t.Fatal("system credential store unavailable")
@@ -116,7 +116,7 @@ func testMCPOAuthHTTPAndBrowserFixture(t *testing.T, mode string) {
 	decodeDataStatus(t, extensionOnboardingRequest(t, f.api, ExtensionMCPRegistrationPath, registration), http.StatusAccepted, &registered)
 	d := registered.Server
 	binding := MCPCredentialBindingView{ServerID: d.ID, WorkspaceID: d.WorkspaceID, RunID: d.RunID, ExpectedDescriptorFingerprint: d.DescriptorFingerprint, Target: d.Target, CredentialRef: d.CredentialRef}
-	if output := os.Getenv("CYBERAGENT_OAUTH_BROWSER_FIXTURE"); output != "" {
+	if output := os.Getenv("UNIVERSAL_CODE_OAUTH_BROWSER_FIXTURE"); output != "" {
 		api := httptest.NewServer(f.api)
 		defer api.Close()
 		raw, _ := json.Marshal(map[string]any{"api_url": api.URL, "issuer": issuer.URL, "server": registered.Server, "read_token": testAccessToken, "control_token": testControlToken})

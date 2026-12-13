@@ -17,7 +17,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [capability-readiness-projection](#capability-readiness-projection) | `projection` | Application readiness maintainers | 6 | true |
 | [chatgpt-account-sessions](#chatgpt-account-sessions) | `internal-durable` | ChatGPT authentication and credential maintainers | 1 | true |
 | [cli-headless-contract](#cli-headless-contract) | `external-durable` | CLI and headless surface maintainers | 2 | true |
-| [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 118 | true |
+| [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 117 | true |
 | [credential-provider-ledgers](#credential-provider-ledgers) | `internal-durable` | Credential, provider, model-route, and pricing maintainers | 24 | true |
 | [desktop-risk-restart-session](#desktop-risk-restart-session) | `ephemeral` | Desktop shell lifecycle maintainers | 2 | false |
 | [desktop-terminal-settings](#desktop-terminal-settings) | `internal-durable` | Desktop terminal maintainers | 1 | true |
@@ -543,7 +543,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 - Class: `external-durable`
 - Owner: CLI and headless surface maintainers
-- Source of truth: `cmd/cyberagent`, `internal/headless`
+- Source of truth: `cmd/universal-code`, `internal/headless`
 - Persistence/export boundary: Machine-readable CLI/headless output and diagnostics are exported to scripts and operators.
 - Compatibility rule: Add fields and aliases compatibly; preserve command and exit categories and reject unknown machine formats.
 - Retirement gate (`migration-or-retention`): ADR-backed retirement decision and rollback path; Old-version fixtures remain until every supported source is migrated or retained; Reader history is append-only; retirement requires migration or retention evidence
@@ -578,7 +578,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `provider-private-replay-envelope-reader` (`v1, v2, v3, v4`, active) at `internal/llm/provider_replay.go`
   - `provider-private-replay-kimi-v4-history-reader` (`v4`, active) at `internal/store/supervisor_assistant_replay.go`
 
-<details><summary>118 active identifiers</summary>
+<details><summary>117 active identifiers</summary>
 
 - `byte_identical.v1`
 - `chat_schedule.v1`
@@ -608,7 +608,6 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `github-public.v1`
 - `hacker-news-public.v1`
 - `lexical_window.v1`
-- `msix_manifest.v1`
 - `msix_manifest.v2`
 - `pe_authenticode_normalized.v1`
 - `provider_grounded_citation.v1`
@@ -701,9 +700,10 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 </details>
 
-<details><summary>2 retained retirement records</summary>
+<details><summary>3 retained retirement records</summary>
 
 - `macos_portable_compatibility.v1`: ADR 0213 retires the macOS preview and its platform-specific contracts.
+- `msix_manifest.v1`: ADR 0214 retires the previous product namespace.
 - `workbench.prayu.desktop.credentials.v1`: ADR 0213 removes the preview Keychain adapter with the macOS desktop.
 
 </details>
@@ -756,15 +756,15 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 - Class: `ephemeral`
 - Owner: Desktop shell lifecycle maintainers
-- Source of truth: `cmd/cyberagent-desktop`, `internal/desktop`
+- Source of truth: `cmd/universal-code-desktop`, `internal/desktop`
 - Persistence/export boundary: The parent/helper readiness channel exists only for one same-executable restart attempt and grants no durable authority.
 - Compatibility rule: Fail closed unless the helper proves the expected parent and exact readiness protocol before the parent exits.
 - Retirement gate (`restart-non-persistence`): Restart tests prove no handle, token, stream, or authority is adopted; Runtime metadata cannot substitute for a fresh admission; Shutdown and crash recovery discard process-local state
 - Restart proof: Every restart creates a fresh one-shot readiness channel; the helper cannot reuse a prior channel or carry authority across attempts.
 - Writers:
-  - `desktop-risk-restart-session-writer` (`v1`, write-current) at `cmd/cyberagent-desktop`
+  - `desktop-risk-restart-session-writer` (`v1`, write-current) at `cmd/universal-code-desktop`
 - Readers:
-  - `desktop-risk-restart-session-reader` (`v1`, active) at `cmd/cyberagent-desktop`
+  - `desktop-risk-restart-session-reader` (`v1`, active) at `cmd/universal-code-desktop`
 
 <details><summary>2 active identifiers</summary>
 
@@ -845,14 +845,14 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `desktop_workspace_import.v1`
 - `desktop_workspace_launcher_list.v1`
 - `desktop_workspace_open.v1`
-- `prayu.run-navigation.v1`
-- `prayu.typography.v1`
 - `universal-code.batch-workbench.v1`
 - `universal-code.chat-preferences.v1`
 - `universal-code.prompt-commands.v1`
+- `universal-code.run-navigation.v1`
 - `universal-code.sidebar-width.v1`
 - `universal-code.specialist-continuation.v1`
 - `universal-code.turn-notifications.v1`
+- `universal-code.typography.v1`
 - `universal-code.workspace-tabs.v1`
 - `universal-code.workspace-tabs.v2`
 - `universal-code.workspace-tabs.v3`
@@ -860,10 +860,12 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 </details>
 
-<details><summary>3 retained retirement records</summary>
+<details><summary>5 retained retirement records</summary>
 
+- `prayu.run-navigation.v1`: ADR 0214 retires the previous product namespace.
 - `prayu.settings.sidebar.width.v1`: Remove the unreachable legacy SettingsView and its private sidebar-width preference reader/writer.
 - `prayu.sidebar.width.v1`: The authorized unified-shell replacement removed the legacy App sidebar reader/writer. This is presentation retirement only; existing localStorage values are neither deleted nor migrated.
+- `prayu.typography.v1`: ADR 0214 retires the previous product namespace.
 - `universal-code.specialist.v1`: The ordinary child button now invokes an explicitly confirmed continuous execution with completion summary. Its pending operation key uses a separate presentation namespace so a prior single-step key cannot authorize the new workflow.
 
 </details>
@@ -1439,7 +1441,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - Class: `external-durable`
 - Owner: Project configuration and instruction maintainers
 - Source of truth: `configs`, `internal/application/project_instruction_delivery.go`, `internal/projectconfig`, `internal/store/run_instruction_snapshots.go`
-- Persistence/export boundary: .prayu configuration, instruction precedence, fingerprints and opt-in delivery classifications persist in user projects and immutable Run snapshot revisions; project-rule.v1 identities persist in source-bound model-start audits.
+- Persistence/export boundary: .universal-code configuration, instruction precedence, fingerprints and opt-in delivery classifications persist in user projects and immutable Run snapshot revisions; project-rule.v1 identities persist in source-bound model-start audits.
 - Compatibility rule: Use deterministic dual-read for path/precedence changes, reject conflicts, and keep old-project fixtures. ADR 0162 retains legacy fingerprints and optional selection when delivery is absent; new readers also validate classified snapshots. InstructionDelivery and ProjectInstructionDelivery tests prove classified binding, old-reader rejection and SQLite close/reopen revision retention. Retain the classified snapshot and dispatch readers on writer rollback; never rewrite historical fingerprints or audit identities.
 - Retirement gate (`migration-or-retention`): ADR-backed retirement decision and rollback path; Classified Run readers and dispatch fences remain until every classified revision and model-start audit has migration or retention evidence; Old-version fixtures remain until every supported source is migrated or retained; Reader history is append-only; retirement requires migration or retention evidence
 - Writers:
@@ -1452,7 +1454,6 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 <details><summary>11 active identifiers</summary>
 
-- `prayu.locale.v1`
 - `project-hook-file-version.v1`
 - `project-hook-format.v1`
 - `project-hook-workspace.v1`
@@ -1463,11 +1464,13 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `project_instruction_guidance.v1`
 - `project_instruction_scaffold.v1`
 - `project_instruction_snapshot.v1`
+- `universal-code.locale.v1`
 
 </details>
 
-<details><summary>1 retained retirement records</summary>
+<details><summary>2 retained retirement records</summary>
 
+- `prayu.locale.v1`: ADR 0214 retires the previous product namespace.
 - `project-hook-test.v1`: Source- and authority-bound project-hook-test.v2 replaces the foreground-only test trigger key; current test Job keys belong to process-runtime-lifecycle.
 
 </details>
@@ -2074,10 +2077,19 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 
 <details><summary>4 active identifiers</summary>
 
-- `traverse_ui_reference_baselines.v1`
-- `traverse_ui_staged_baselines.v1`
-- `traverse_ui_test_environment.v1`
-- `traverse_visual_diff.v1`
+- `universal_code_ui_reference_baselines.v1`
+- `universal_code_ui_staged_baselines.v1`
+- `universal_code_ui_test_environment.v1`
+- `universal_code_visual_diff.v1`
+
+</details>
+
+<details><summary>4 retained retirement records</summary>
+
+- `traverse_ui_reference_baselines.v1`: ADR 0214 retires the previous product namespace.
+- `traverse_ui_staged_baselines.v1`: ADR 0214 retires the previous product namespace.
+- `traverse_ui_test_environment.v1`: ADR 0214 retires the previous product namespace.
+- `traverse_visual_diff.v1`: ADR 0214 retires the previous product namespace.
 
 </details>
 
@@ -2125,7 +2137,7 @@ These identifiers remain inside the scan. Each exemption is bound to exact files
 
 | Identifier | Kind | Exact sources | Reason |
 | --- | --- | --- | --- |
-| `TraverseBoard.LocalSandbox.Test.Host.v1` | `test-fixture` | `internal/sandbox/sbx_namespace_windows_test.go`, `internal/sandboxtest/null_device_windows.go` | Windows Local Sandbox disposable test-host marker. |
+| `UniversalCode.LocalSandbox.Test.Host.v1` | `test-fixture` | `internal/sandbox/sbx_namespace_windows_test.go`, `internal/sandboxtest/null_device_windows.go` | Windows Local Sandbox disposable test-host marker. |
 | `agent_completion.v2` | `test-fixture` | `internal/domain/agent_completion_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `analyzer_descriptor.v2` | `test-fixture` | `internal/analyzer/descriptor_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `analyzer_executable_format.v2` | `test-fixture` | `internal/analyzer/executable_format_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
@@ -2158,7 +2170,7 @@ These identifiers remain inside the scan. Each exemption is bound to exact files
 | `archive.inventory.v1` | `test-fixture` | `analyzers/fixture/src/lib.rs`, `analyzers/testdata/archive_inventory_v1_vectors.json`, `internal/analyzer/descriptor.go` | Analyzer ZIP inventory is retained only for protocol/test conformance vectors. |
 | `archive.zip.inventory.v1` | `test-fixture` | `analyzers/fixture/src/lib.rs`, `analyzers/testdata/archive_inventory_v1_vectors.json`, `internal/analyzer/descriptor.go` | Analyzer ZIP inventory implementation is retained only for protocol/test conformance. |
 | `archive_inventory_golden_vectors.v1` | `golden-vector` | `analyzers/fixture/tests/shared_vectors.rs`, `analyzers/testdata/archive_inventory_v1_vectors.json`, `internal/analyzer/archive_golden_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
-| `asm.v3` | `conformance-test` | `cmd/cyberagent-desktop/windows_resources_test.go` | Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Traverse Board wire or persisted protocol. |
+| `asm.v3` | `conformance-test` | `cmd/universal-code-desktop/windows_resources_test.go` | Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Universal-Code wire or persisted protocol. |
 | `batch-mailbox.v1` | `test-fixture` | `internal/store/batch_delivery_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `batch-owner-token.v1` | `test-fixture` | `internal/store/batch_delivery_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `batch-receipt.v1` | `test-fixture` | `internal/store/batch_delivery_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
@@ -2171,7 +2183,7 @@ These identifiers remain inside the scan. Each exemption is bound to exact files
 | `browser_snapshot.v3` | `negative-version-fixture` | `internal/store/supervisor_tool_rejection_test.go` | Unsupported future snapshot version in an exact rejected-diagnostic negative test; never a production protocol. |
 | `browser_type.v3` | `negative-version-fixture` | `internal/llm/tool_request_rejection_test.go` | Unsupported future type version in an exact redacted diagnostic negative test; never a production protocol. |
 | `call.v1` | `test-fixture` | `internal/store/batch_delivery_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
-| `compatibility.v1` | `conformance-test` | `cmd/cyberagent-desktop/windows_resources_test.go` | Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Traverse Board wire or persisted protocol. |
+| `compatibility.v1` | `conformance-test` | `cmd/universal-code-desktop/windows_resources_test.go` | Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Universal-Code wire or persisted protocol. |
 | `desktop_test_matrix.v2` | `test-fixture` | `scripts/desktop-test-matrix.ps1` | CI/Desktop test-matrix report identifier, not a product runtime protocol. |
 | `detached_signature.v1` | `test-fixture` | `internal/analyzer/release_manifest_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `diff.v1` | `test-fixture` | `internal/store/batch_delivery_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
@@ -2202,7 +2214,7 @@ These identifiers remain inside the scan. Each exemption is bound to exact files
 | `next.good.v4` | `test-fixture` | `internal/protocolregistry/registry_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `ok.v1` | `test-fixture` | `internal/protocolregistry/registry_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `other.v1` | `negative-version-fixture` | `internal/application/session_message_submission_test.go`, `internal/httpapi/session_message_control_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
-| `pelicanRide.items.v1` | `test-fixture` | `internal/application/testdata/workspace-coverage-phase3-boundary.json`, `internal/application/testdata/workspace-coverage-phase3.json`, `internal/application/testdata/workspace-read-pages.json` | Application storage key inside captured synthetic workspace content; not a Traverse runtime protocol or authority source. |
+| `pelicanRide.items.v1` | `test-fixture` | `internal/application/testdata/workspace-coverage-phase3-boundary.json`, `internal/application/testdata/workspace-coverage-phase3.json`, `internal/application/testdata/workspace-read-pages.json` | Application storage key inside captured synthetic workspace content; not a Universal-Code runtime protocol or authority source. |
 | `plan_delivery.v2` | `test-fixture` | `internal/domain/plan_delivery_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `project_config.v9` | `negative-version-fixture` | `internal/projectconfig/projectconfig_test.go` | Test-only or golden/negative-vector identifier; exact source binding prevents production classification. |
 | `protocol_registry_example.v1` | `compatibility-example` | `internal/protocolregistry/registry_test.go`, `internal/protocolregistry/testdata/compatibility_v1.json` | Old v1 compatibility fixture retained to prove dual-read behavior. |

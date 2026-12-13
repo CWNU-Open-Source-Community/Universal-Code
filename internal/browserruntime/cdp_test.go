@@ -86,10 +86,10 @@ func TestFakeCDPTransportProducesBoundedMetadataForEveryAction(t *testing.T) {
 	}{
 		{CDPActionNavigate, nil, "", 0},
 		{CDPActionDOMSnapshot, []byte(`{"nodes":[]}`),
-			"application/vnd.prayu.dom-snapshot+json", 0},
+			"application/vnd.universal-code.dom-snapshot+json", 0},
 		{CDPActionScreenshot, []byte("\x89PNG\r\n\x1a\nfixture"), "image/png", 0},
 		{CDPActionRequestCapture, []byte(`{"requests":[{},{}]}`),
-			"application/vnd.prayu.request-capture+json", 2},
+			"application/vnd.universal-code.request-capture+json", 2},
 	}
 	for _, testCase := range tests {
 		t.Run(string(testCase.action), func(t *testing.T) {
@@ -142,7 +142,7 @@ func TestFakeCDPTransportEnforcesCancellationDeadlineAndResultBounds(t *testing.
 	cancel()
 	cancelledTransport := mustFakeCDPTransport(t, request, FakeCDPTransportPlan{
 		Payload:   []byte(`{"nodes":[]}`),
-		MediaType: "application/vnd.prayu.dom-snapshot+json",
+		MediaType: "application/vnd.universal-code.dom-snapshot+json",
 	})
 	cancelled := executeCDP(t, cancelledContext, session, executable, ownership,
 		request, cancelledTransport)
@@ -154,7 +154,7 @@ func TestFakeCDPTransportEnforcesCancellationDeadlineAndResultBounds(t *testing.
 	defer timeoutCancel()
 	timedTransport := mustFakeCDPTransport(t, request, FakeCDPTransportPlan{
 		Payload:   []byte(`{"nodes":[]}`),
-		MediaType: "application/vnd.prayu.dom-snapshot+json", Delay: 100 * time.Millisecond,
+		MediaType: "application/vnd.universal-code.dom-snapshot+json", Delay: 100 * time.Millisecond,
 	})
 	timedOut := executeCDP(t, timeoutContext, session, executable, ownership,
 		request, timedTransport)
@@ -173,7 +173,7 @@ func TestFakeCDPTransportEnforcesCancellationDeadlineAndResultBounds(t *testing.
 	}
 
 	invalidTransport := mustFakeCDPTransport(t, request, FakeCDPTransportPlan{
-		Payload: []byte("not-json"), MediaType: "application/vnd.prayu.dom-snapshot+json",
+		Payload: []byte("not-json"), MediaType: "application/vnd.universal-code.dom-snapshot+json",
 	})
 	invalid := executeCDP(t, context.Background(), session, executable, ownership,
 		request, invalidTransport)
@@ -186,7 +186,7 @@ func TestFakeCDPTransportEnforcesCancellationDeadlineAndResultBounds(t *testing.
 		CDPActionRequestCapture)
 	countMismatchTransport := mustFakeCDPTransport(t, captureRequest, FakeCDPTransportPlan{
 		Payload:              []byte(`{"requests":[]}`),
-		MediaType:            "application/vnd.prayu.request-capture+json",
+		MediaType:            "application/vnd.universal-code.request-capture+json",
 		CapturedRequestCount: 1,
 	})
 	countMismatch := executeCDP(t, context.Background(), session, executable, ownership,

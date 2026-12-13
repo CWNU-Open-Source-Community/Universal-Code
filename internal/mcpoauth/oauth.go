@@ -21,7 +21,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/oauth2"
@@ -438,7 +438,7 @@ func StartWithOptions(ctx context.Context, b Binding, issuer, clientID string, o
 			return r.Method == http.MethodPost && r.URL.String() == asm.RegistrationEndpoint
 		})
 		registered, err := oauthex.RegisterClient(ctx, asm.RegistrationEndpoint, &oauthex.ClientRegistrationMetadata{
-			ClientName: "Universal Code", ApplicationType: "native", RedirectURIs: []string{callback}, TokenEndpointAuthMethod: "none",
+			ClientName: "Universal-Code", ApplicationType: "native", RedirectURIs: []string{callback}, TokenEndpointAuthMethod: "none",
 			GrantTypes: []string{"authorization_code", "refresh_token"}, ResponseTypes: []string{"code"},
 		}, registrationClient)
 		if err != nil || registered == nil || !validClientID(registered.ClientID) || registered.ClientSecret != "" || registered.TokenEndpointAuthMethod != "none" || !slices.Contains(registered.RedirectURIs, callback) {
@@ -509,7 +509,7 @@ func StartWithOptions(ctx context.Context, b Binding, issuer, clientID string, o
 			return
 		}
 		result <- &auth.AuthorizationResult{Code: q.Get("code"), State: q.Get("state"), Iss: q.Get("iss")}
-		_, _ = io.WriteString(w, "Authorization received. Return to Universal Code to check the result.")
+		_, _ = io.WriteString(w, "Authorization received. Return to Universal-Code to check the result.")
 	})
 	go func() { _ = server.Serve(listener) }()
 	config := &auth.AuthorizationCodeHandlerConfig{RedirectURL: callback, Client: tokenClient, RequestRefreshToken: true, AcceptUnadvertisedIss: true,

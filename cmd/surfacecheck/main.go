@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"cyberagent-workbench/internal/surfacegovernance"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/surfacegovernance"
 )
 
 func main() {

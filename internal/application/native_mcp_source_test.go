@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"testing"
 
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 func TestNativeMCPSourceChecksExactInstallationAndMaterialization(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 type draftResolveHook struct {
@@ -76,7 +76,7 @@ func TestDraftDispatchFreezesInputsAndCannotFollowPostRedirect(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Error(err)
 			}
-			if payload["title"] != "original title" || payload["body"] != "original body\n\n<!-- traverse-board-pr:"+Fingerprint("frozen-draft")+" -->" {
+			if payload["title"] != "original title" || payload["body"] != "original body\n\n<!-- universal-code-pr:"+Fingerprint("frozen-draft")+" -->" {
 				t.Errorf("caller mutation changed dispatched body: %#v", payload)
 			}
 			w.Header().Set("Location", "/repeat")

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 // A real import and SQLite registration must remain manageable through the
@@ -87,7 +87,7 @@ func TestExtensionNativeMCPInventoryFromPersistedRegistration(t *testing.T) {
 	response := f.get(t, ExtensionInventoryPath+"?run_id="+f.run.ID)
 	var inventory ExtensionInventoryView
 	decodeData(t, response, &inventory)
-	if output := os.Getenv("TRAVERSE_TEST_NATIVE_INVENTORY_OUTPUT"); output != "" {
+	if output := os.Getenv("UNIVERSAL_CODE_TEST_NATIVE_INVENTORY_OUTPUT"); output != "" {
 		if err := os.WriteFile(output, response.Body.Bytes(), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -147,7 +147,7 @@ func TestExtensionNativeMCPInventoryFromPersistedRegistration(t *testing.T) {
 		*stored.Descriptor.NativeSource != *native.Descriptor.NativeSource {
 		t.Fatal("HTTP disable did not preserve the durable native source", err)
 	}
-	if output := os.Getenv("TRAVERSE_TEST_NATIVE_INVENTORY_OUTPUT"); output != "" {
+	if output := os.Getenv("UNIVERSAL_CODE_TEST_NATIVE_INVENTORY_OUTPUT"); output != "" {
 		if err := os.WriteFile(output+".review.json", review.Body.Bytes(), 0600); err != nil {
 			t.Fatal(err)
 		}

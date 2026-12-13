@@ -52,7 +52,7 @@ it.each([
   expect(screen.getByTestId("v2-workbench")).toBeInTheDocument();
   expect(JSON.parse(screen.getByTestId("shell-route").textContent!)).toEqual(route);
   expect(screen.queryByTestId("connection-gate")).not.toBeInTheDocument();
-  expect(document.querySelector(".prayu-shell")).not.toBeInTheDocument();
+  expect(document.querySelector(".universal-code-shell")).not.toBeInTheDocument();
 });
 
 it("does not replace the shell or connection while moving between task and resource pages", () => {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/verification"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
 )
 
 func TestVerificationSnapshotExportIsDeterministicBoundedAndBodyless(t *testing.T) {

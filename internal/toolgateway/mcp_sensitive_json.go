@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const mcpSensitiveFieldPlaceholder = redact.SensitiveJSONFieldPlaceholder

@@ -61,7 +61,7 @@ def classify_paths(paths: Sequence[bytes], affected: Sequence[str] = ()) -> dict
             return dict.fromkeys(CHECKS, True)
         if path.startswith(("internal/", "cmd/")):
             checks["backend"] = True
-            if path.startswith(("internal/desktop/", "cmd/cyberagent-desktop/", "cmd/cyberagent/")):
+            if path.startswith(("internal/desktop/", "cmd/universal-code-desktop/", "cmd/universal-code/")):
                 checks["native"] = True
             if path.startswith(("internal/httpapi/", "internal/webui/")):
                 checks["web"] = True

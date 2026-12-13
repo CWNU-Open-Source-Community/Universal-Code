@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"cyberagent-workbench/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
 )
 
 func TestWorkspaceImageArtifactRetainsExactInvocationScope(t *testing.T) {

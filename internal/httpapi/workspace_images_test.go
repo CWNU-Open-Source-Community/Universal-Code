@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestWorkspaceImageUploadKeepsPublishedFormatsAndRejectsGIF(t *testing.T) {
@@ -101,7 +101,7 @@ func TestWorkspaceImageHTTPImmutableUploadAuthenticatedBytesAndScope(t *testing.
 		}
 	}
 	response := performSessionMessageRequest(t, api, http.MethodGet, path+"/"+first.Image.ID+"/content", testAccessToken, "", "", nil)
-	if response.Code != 200 || !bytes.Equal(response.Body.Bytes(), pixels.Bytes()) || response.Header().Get("ETag") != `"`+first.Image.SHA256+`"` || response.Header().Get("X-Cyberagent-Content-SHA256") != first.Image.SHA256 || response.Header().Get("Content-Type") != "image/png" {
+	if response.Code != 200 || !bytes.Equal(response.Body.Bytes(), pixels.Bytes()) || response.Header().Get("ETag") != `"`+first.Image.SHA256+`"` || response.Header().Get("X-Universal-Code-Content-SHA256") != first.Image.SHA256 || response.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("original content/headers mismatch: %d %v", response.Code, response.Header())
 	}
 	response = performSessionMessageRequest(t, api, http.MethodGet, "/api/v1/workspaces/another-workspace/image-attachments/"+first.Image.ID+"/content", testAccessToken, "", "", nil)

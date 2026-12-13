@@ -21,8 +21,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/sumdb/dirhash"
 	modzip "golang.org/x/mod/zip"
@@ -289,7 +289,7 @@ const yarnPreparationRC = "yarn-offline-mirror \"./yarn-mirror\"\nyarn-offline-m
 // Git reads this directory-local exclusion itself, so staging never edits the
 // linked worktree's shared repository configuration or a project's ignore file.
 func ensureStagingIgnore(root *os.Root) error {
-	const relative = ".traverse-preparation/.gitignore"
+	const relative = ".universal-code-preparation/.gitignore"
 	if info, err := root.Lstat(relative); err == nil {
 		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() != 2 {
 			return errors.New("dependency staging has an unknown exclusion file")
@@ -480,7 +480,7 @@ func verifyArtifact(pkg projectprep.Package, body []byte) error {
 			return ErrIntegrity
 		}
 	case projectprep.KindGoZip:
-		file, err := os.CreateTemp("", "traverse-module-*.zip")
+		file, err := os.CreateTemp("", "universal-code-module-*.zip")
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"os"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 func pythonSeedBytes(plan projectprep.Plan) (int64, error) {

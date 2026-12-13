@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 // CommitFileEditReview publishes the exact operator decision and file review

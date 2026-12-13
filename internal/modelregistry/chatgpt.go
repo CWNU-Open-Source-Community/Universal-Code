@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/chatgptauth"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/chatgptauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 const CredentialSourceChatGPT = "chatgpt_oauth"

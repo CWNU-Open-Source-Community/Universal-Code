@@ -36,7 +36,7 @@ func (f *anthropicHarnessFixture) phase(raw []byte) (string, string, error) {
 	}
 	probe := false
 	for _, tool := range body.Tools {
-		if tool.Name == "prayu_harness_echo" {
+		if tool.Name == "universal_code_harness_echo" {
 			probe = true
 		}
 	}
@@ -51,7 +51,7 @@ func (f *anthropicHarnessFixture) phase(raw []byte) (string, string, error) {
 	if json.Unmarshal(body.Messages[0], &first) != nil || first.Role != "user" || json.Unmarshal(first.Content, &prompt) != nil {
 		return "", "", errors.New("probe lost its original user prompt")
 	}
-	match := regexp.MustCompile(`^Call prayu_harness_echo exactly once with nonce ([0-9a-f]{32})\.$`).FindStringSubmatch(prompt)
+	match := regexp.MustCompile(`^Call universal_code_harness_echo exactly once with nonce ([0-9a-f]{32})\.$`).FindStringSubmatch(prompt)
 	var system string
 	if len(match) != 2 || json.Unmarshal(body.System, &system) != nil ||
 		!strings.Contains(system, "After receiving its result, return exactly one JSON object with version model_harness_probe.v1") {
@@ -82,7 +82,7 @@ func (f *anthropicHarnessFixture) phase(raw []byte) (string, string, error) {
 	var arguments struct {
 		Nonce string `json:"nonce"`
 	}
-	if json.Unmarshal(assistant.Content, &calls) != nil || len(calls) != 1 || calls[0].Type != "tool_use" || calls[0].ID != "qualification-tool-1" || calls[0].Name != "prayu_harness_echo" || decodeHarnessFixtureJSON(calls[0].Input, &arguments) != nil || arguments.Nonce != f.nonce {
+	if json.Unmarshal(assistant.Content, &calls) != nil || len(calls) != 1 || calls[0].Type != "tool_use" || calls[0].ID != "qualification-tool-1" || calls[0].Name != "universal_code_harness_echo" || decodeHarnessFixtureJSON(calls[0].Input, &arguments) != nil || arguments.Nonce != f.nonce {
 		return "", "", errors.New("probe continuation lost the accepted synthetic call")
 	}
 	var results []struct {

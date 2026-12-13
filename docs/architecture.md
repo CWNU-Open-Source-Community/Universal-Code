@@ -2,7 +2,7 @@
 
 Conversation web access is an independent Go-owned Run preference: disabled, exact-host rules, or full public HTTPS. Quiescent changes append a mode revision and fence old web calls; saved snapshots remain readable. See [ADR 0175](adr/0175-explicit-web-access-modes.md).
 
-Universal Code is a run-centric, resumable Agent workbench. Go owns execution, policy and persistence; Desktop, Web and CLI use the same application services.
+Universal-Code is a run-centric, resumable Agent workbench. Go owns execution, policy and persistence; Desktop, Web and CLI use the same application services.
 
 Task-title search applies in SQLite before the existing creation-keyset page.
 Each list item carries a Go-owned live/durable execution observation distinct
@@ -69,14 +69,14 @@ Current source names describe their responsibilities directly:
 | `application.AgentRunner` | Main Agent model/tool loop and Run lifecycle | `RunSupervisor` |
 | `application.SubagentRunner` | Delegated child Agent execution | `SpecialistRunner` |
 | `runworktree` / `application.RunWorktreeService` | Run-owned Git worktrees, checkpoints and recovery | `drydock` / `DrydockService` |
-| `APIClient` | Frontend HTTP client | `CyberAgentClient` |
+| `APIClient` | Frontend HTTP client | `Universal-CodeClient` |
 
 `Thread` is the continuing conversation, `Run` is its execution lifecycle, and
 `Session` stores model messages. `runworktree` owns a Run's workspace lifecycle;
 the lower-level `gitadvanced.ManagedWorktree` describes the actual Git worktree.
 Existing protocol IDs, serialized fields, database names and user-data locations
 retain their established identifiers. Historical ADRs use the names recorded at
-the time. Product display strings use Universal Code.
+the time. Product display strings use Universal-Code.
 
 ```text
 CLI / React Web + Desktop / loopback API / maintenance TUI + headless
@@ -529,19 +529,19 @@ On recovery, the durable requirement is authoritative: `required=true` forces v5
 
 Schema v58 still does not hand bytes to Docker. Direct archive upload to a read-only target conflicts with Docker Engine API behavior, so the target root or input mount is not made writable merely to satisfy the handoff. Schema v59 must separately prove a daemon-owned writable carrier, fixed-destination upload, daemon readback against the v57 digest, carrier removal, and recreation of the never-started target with the verified carrier mounted read-only. Start and every execution/backend/Artifact authority remain false. See [ADR 0018](adr/0018-durable-pre-stage-host-input-requirement.md).
 
-Schema v59 adds that independently gated handoff. An immutable handoff requirement is committed with every new attempt, and a write-ahead intent binds the required v58 choice, exact v57 report and bundle digest, stopped target, current lease generation, plan, requester, and authority before archive or volume mutation. The default-disabled Linux transport accepts only the fixed local Unix endpoint and Docker API `1.40`. Deterministic request-derived names identify one local volume and one never-started carrier; `/cyberagent-input/bundle.tar` is the only archive destination and the complete destination tree is reserved from Manifest mounts.
+Schema v59 adds that independently gated handoff. An immutable handoff requirement is committed with every new attempt, and a write-ahead intent binds the required v58 choice, exact v57 report and bundle digest, stopped target, current lease generation, plan, requester, and authority before archive or volume mutation. The default-disabled Linux transport accepts only the fixed local Unix endpoint and Docker API `1.40`. Deterministic request-derived names identify one local volume and one never-started carrier; `/universal-code-input/bundle.tar` is the only archive destination and the complete destination tree is reserved from Manifest mounts.
 
 The carrier receives the exact sealed archive into its writable volume. A daemon GET reads the file back, after which Go checks exact length and SHA-256. Only then are the carrier and original stopped target removed and the target recreated with that volume read-only. The recreated target is fully re-inspected and removed, followed by non-forced volume deletion. A retry first reconciles only exact label/configuration/fingerprint matches, including carrier, volume, or final-target residue. Foreign same-name resources fail closed and are never deleted. Independent failure cleanup removes only exact owned resources; a pending intent can resume under a later generation without repeating v55 stage.
 
 The result is immutable and metadata-only. SQLite gates required cleanup and completion on it and fixes container start, process execution, output export, backend enablement, execution authority, and Artifact commit authority to false. Schema v59 proves bounded daemon consumption/readback followed by cleanup; it does not define runtime input projection, process isolation, termination, orphan recovery for running containers, or production output export. See [ADR 0019](adr/0019-daemon-owned-host-input-handoff.md).
 
-Schema v60 defines that runtime-input mapping as a separately confirmed plan without contacting Docker. Application revalidates the complete v48-v59 authority chain, recompiles the exact resubmitted Manifest and v54 container specification, and recaptures a short-lived v57 sealed bundle whose report, digest, length, counts, and Artifact payload identity must match the completed v59 handoff. Go accepts only byte-for-byte canonical v57 PAX tar data and rejects links, devices, traversal, duplicate or parentless entries, unexpected roots, empty Artifacts, trailing data, and non-canonical headers. The first profile intentionally accepts only directory-root read-only mounts; input Artifacts map to fixed `/cyberagent-input/artifacts`.
+Schema v60 defines that runtime-input mapping as a separately confirmed plan without contacting Docker. Application revalidates the complete v48-v59 authority chain, recompiles the exact resubmitted Manifest and v54 container specification, and recaptures a short-lived v57 sealed bundle whose report, digest, length, counts, and Artifact payload identity must match the completed v59 handoff. Go accepts only byte-for-byte canonical v57 PAX tar data and rejects links, devices, traversal, duplicate or parentless entries, unexpected roots, empty Artifacts, trailing data, and non-canonical headers. The first profile intentionally accepts only directory-root read-only mounts; input Artifacts map to fixed `/universal-code-input/artifacts`.
 
 Each source root is compiled in memory into an ordered relative tar projection and future read-only/no-copy volume binding. Future volume identity includes the immutable handoff fingerprint, giving retry convergence without cross-Run name collisions. SQLite atomically commits the operator-confirmed plan, metadata-only items, aggregate completion marker, digest-only idempotency operation, and event. Raw targets, host paths, archive names, file names/content, volume names, and bytes are not durable. Status remains `compiled_not_applied`; daemon contact/application, start, exec, export, backend, execution, and Artifact authority are fixed false. See [ADR 0020](adr/0020-deterministic-runtime-input-projection.md).
 
 Schema v61 applies those projections behind a second dual-confirmation gate. A write-ahead intent and independent generation lease commit before daemon mutation. Application then revalidates v48-v60, recompiles the exact specification, re-resolves the one writable output bind, recaptures the sealed bundle, and reproduces the v60 projection set. Completion and failure are fenced to the current active generation; replay of a completed operation returns metadata without recapture or Docker access.
 
-The fixed local-Unix transport creates one local volume and one never-started writable carrier per projection, uploads only at `/cyberagent-input`, reads the archive back, and verifies the complete expected tar semantics before deleting the carrier. The retained target mounts every volume read-only with `NoCopy` and preserves the reviewed output bind as its sole writable mount. Image, identity, read-only root, capability, resource, network, environment, port, device, attachment, label, mount, and never-started configuration are inspected exactly. Retry and bounded independent cleanup operate only on full request/role/item authority matches; foreign collisions are protected. Operation work has a pre-expiry cutoff and cleanup reserve before a later generation may take over.
+The fixed local-Unix transport creates one local volume and one never-started writable carrier per projection, uploads only at `/universal-code-input`, reads the archive back, and verifies the complete expected tar semantics before deleting the carrier. The retained target mounts every volume read-only with `NoCopy` and preserves the reviewed output bind as its sole writable mount. Image, identity, read-only root, capability, resource, network, environment, port, device, attachment, label, mount, and never-started configuration are inspected exactly. Retry and bounded independent cleanup operate only on full request/role/item authority matches; foreign collisions are protected. Operation work has a pre-expiry cutoff and cleanup reserve before a later generation may take over.
 
 Durable v61 facts contain only bounded IDs, digests, counts, timestamps, typed failure codes, and false authority flags. Targets, paths, file and resource names, raw daemon IDs, archives, sockets, operation keys, and lease owners remain private or transient. The final status `volumes_applied_target_never_started` proves input-volume materialization and target configuration, not process isolation. Start, exec, attach, logs, export, backend, execution, and Artifact commit remain unavailable. See [ADR 0021](adr/0021-recoverable-runtime-input-application.md).
 
@@ -734,10 +734,10 @@ Environment adapters expose `mimo`, `deepseek`, and `anthropic` over the shared
 Anthropic-compatible transport, plus the canonical `openai` adapter over OpenAI Chat
 Completions, and the keyless `ollama` adapter over the native local daemon protocol.
 Each adapter reads only its dedicated API-key/base-URL/model namespace.
-For `openai`, that namespace is `CYBERAGENT_OPENAI_API_KEY`,
-`CYBERAGENT_OPENAI_BASE_URL`, and `CYBERAGENT_OPENAI_MODEL`; its defaults are
+For `openai`, that namespace is `UNIVERSAL_CODE_OPENAI_API_KEY`,
+`UNIVERSAL_CODE_OPENAI_BASE_URL`, and `UNIVERSAL_CODE_OPENAI_MODEL`; its defaults are
 `https://api.openai.com` and `gpt-4.1-mini`. For `ollama`, the namespace is the
-loopback-only `CYBERAGENT_OLLAMA_BASE_URL` plus `CYBERAGENT_OLLAMA_MODEL`; there is
+loopback-only `UNIVERSAL_CODE_OLLAMA_BASE_URL` plus `UNIVERSAL_CODE_OLLAMA_MODEL`; there is
 no credential, and the endpoint stays off unless both variables are set explicitly.
 The Provider object and secrets remain
 inside the Go control plane and never enter Run configuration or event payloads.
@@ -774,7 +774,7 @@ Schema v114 extends that boundary with three deliberately non-authorizing contex
 `project_instruction_snapshot.v1` discovers bounded root-to-target guidance, selecting
 non-empty `AGENTS.override.md` ahead of same-directory `AGENTS.md`, with fallback when
 the override is absent, empty, or explicitly ignored. It also reads `CLAUDE.md`,
-`.claude/CLAUDE.md`, and `.prayu` guidance, explains superseded sources in `ignored`,
+`.claude/CLAUDE.md`, and `.universal-code` guidance, explains superseded sources in `ignored`,
 records path/hash/scope/trust/applicability and
 why-effective metadata, and pins the full fingerprint to the Run. Live file drift is
 read-only until an operator confirms a diff bound to both the old pinned fingerprint and the
@@ -933,7 +933,7 @@ and [ADR 0142](adr/0142-standard-code-delivery-truth-gate.md).
 ## Packaged Standard Code security matrix
 
 `standard_code_packaged_security_evidence.v1` is the independent #181 security
-slice for the #140 release gate. A byte-identical portable `TraverseBoard.exe`
+slice for the #140 release gate. A byte-identical portable `Universal-Code.exe`
 executes the frozen 40-case/75-backend matrix through Tool Gateway and the
 Application-owned Local/Docker Command Runtime path. Evidence binds the clean
 source revision, EXE/ZIP, fixture/matrix, OS, backend identity/generation,
@@ -1028,7 +1028,7 @@ Existing tables remain available during migration. JSON files may be exported fo
 ## Current Package Responsibilities
 
 ```text
-cmd/cyberagent/             CLI entrypoint
+cmd/universal-code/             CLI entrypoint
 internal/domain/            Mission, Run, AgentNode, WorkItem, Note and Finding
 internal/application/       AgentRunner, SubagentRunner and use-case services
 internal/coordinator/       Agent graph, inbox, scheduling, cancellation
@@ -1057,7 +1057,7 @@ Packages split when a concrete implementation establishes different ownership. N
 
 The redesign was informed by the public architecture and product behavior of [usestrix/strix](https://github.com/usestrix/strix), especially its resumable run state, addressable agent graph, per-agent work memory, sandbox lifecycle, explicit completion tools, event-driven UI, skills, and structured reports.
 
-CyberAgent Workbench does not copy Strix source code or reproduce its Python architecture. The implementation remains original Go code with stricter approval defaults, SQLite as the authoritative state store, a separate Rust analyzer boundary, and a broader generic-agent scope.
+Universal-Code does not copy Strix source code or reproduce its Python architecture. The implementation remains original Go code with stricter approval defaults, SQLite as the authoritative state store, a separate Rust analyzer boundary, and a broader generic-agent scope.
 
 ## Schema v80 Code Delivery Projections
 

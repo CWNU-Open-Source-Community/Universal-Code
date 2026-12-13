@@ -5,9 +5,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/contextmgr"
 	"encoding/json"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
 )
 
 const ThreadContextCompactionVersion = "thread_context_compaction.v1"

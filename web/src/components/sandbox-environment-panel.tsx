@@ -107,7 +107,7 @@ export function SandboxEnvironmentPanel({ client }: { client: APIClient }) {
           <label className="sandbox-environment-toggle"><input checked={draft.sbx_enabled} onChange={(event) => change({ ...draft, sbx_enabled: event.currentTarget.checked })} type="checkbox" />{t("启用 Docker Sandboxes (sbx)", "Enable Docker Sandboxes (sbx)")}</label>
           <label>{t("sbx 固定模板", "Pinned sbx template")}<input autoComplete="off" maxLength={512} onChange={(event) => change({ ...draft, sbx_template: event.currentTarget.value })}
             placeholder="registry/repository@sha256:…" spellCheck={false} value={draft.sbx_template} /></label>
-          <p>{t("sbx 0.47.0 需要登录专用 traverse-runtime 命名空间，并使用含完整 SHA-256 摘要的 OCI 模板。", "sbx 0.47.0 requires sign-in to the traverse-runtime namespace and an OCI template with a full SHA-256 digest.")}</p>
+          <p>{t("sbx 0.47.0 需要登录专用 universal-code-sbx 命名空间，并使用含完整 SHA-256 摘要的 OCI 模板。", "sbx 0.47.0 requires sign-in to the universal-code-sbx namespace and an OCI template with a full SHA-256 digest.")}</p>
         </div>
         {!valid && <p role="alert">{t("请启用选作默认的后端，并核对固定镜像摘要或 sbx 模板格式。", "Enable the default backend and check the image digest or sbx template format.")}</p>}
         <button className="command-button primary" disabled={!dirty || !valid || locked || !client.hasControl}

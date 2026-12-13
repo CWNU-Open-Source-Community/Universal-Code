@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
 )
 
 func TestDrydockCLIRequiresPinnedTrustAndEmitsLifecycleReceipts(t *testing.T) {
@@ -24,7 +24,7 @@ func testDrydockCLIPermission(t *testing.T, mode string) {
 		t.Skip("git is unavailable")
 	}
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "drydock-cli"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -175,7 +175,7 @@ func runDrydockCLIGit(t *testing.T, root string, args ...string) string {
 // single usage line made required flags like --generation undiscoverable
 // and blocked the checkpoint/rewind lifecycle entirely.
 func TestDrydockUsagePerSubcommand(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	cases := map[string][]string{
 		"checkpoint": {"--generation <n>"},
 		"rewind":     {"--target-checkpoint <id>", "Preview by default", "--confirm --enable-permission-control", "--enable-danger-full-access --confirm-full"},
@@ -187,7 +187,7 @@ func TestDrydockUsagePerSubcommand(t *testing.T) {
 	}
 	for sub, fragments := range cases {
 		_, stderr, code := executeTestCommand(t, "drydock", sub)
-		if code != 2 || !strings.Contains(stderr, "usage: cyberagent drydock "+sub) {
+		if code != 2 || !strings.Contains(stderr, "usage: universal-code drydock "+sub) {
 			t.Fatalf("drydock %s: stderr=%q code=%d", sub, stderr, code)
 		}
 		_, help, _ := executeTestCommand(t, "drydock", sub, "--help")

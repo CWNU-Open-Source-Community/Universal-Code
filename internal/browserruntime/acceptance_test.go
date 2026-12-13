@@ -113,8 +113,8 @@ func TestBrowserAcceptanceRejectsDriftAndTampering(t *testing.T) {
 }
 
 func TestInstalledBrowserAcceptanceSmoke(t *testing.T) {
-	if os.Getenv("CYBERAGENT_BROWSER_DISCOVERY_SMOKE") != "1" {
-		t.Skip("set CYBERAGENT_BROWSER_DISCOVERY_SMOKE=1 for local read-only browser acceptance")
+	if os.Getenv("UNIVERSAL_CODE_BROWSER_DISCOVERY_SMOKE") != "1" {
+		t.Skip("set UNIVERSAL_CODE_BROWSER_DISCOVERY_SMOKE=1 for local read-only browser acceptance")
 	}
 	if runtime.GOOS != "windows" {
 		t.Skip("Windows Authenticode acceptance is only available on Windows")

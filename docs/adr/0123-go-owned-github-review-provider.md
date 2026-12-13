@@ -1,5 +1,7 @@
 # ADR 0123: Go-owned GitHub Review Provider
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0123-go-owned-github-review-provider.md)
+
 - Status: accepted
 - Date: 2026-08-21
 - Issue: #118 (child of #107; follows #116 and #117)
@@ -7,7 +9,7 @@
 
 ## Context
 
-Prayu already had typed Git push and Pull Request create/update operations, but review agents lacked a trustworthy loop connecting GitHub PR metadata, review positions, CI evidence and the exact local merge-base diff. Browser-side SDKs, raw tokens, generic HTTP tools, or model-authored mutations would bypass the Go policy/approval/recovery boundary.
+Universal-Code already had typed Git push and Pull Request create/update operations, but review agents lacked a trustworthy loop connecting GitHub PR metadata, review positions, CI evidence and the exact local merge-base diff. Browser-side SDKs, raw tokens, generic HTTP tools, or model-authored mutations would bypass the Go policy/approval/recovery boundary.
 
 ## Decision
 

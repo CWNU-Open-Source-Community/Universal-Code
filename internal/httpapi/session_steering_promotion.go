@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const SessionSteeringPromotionPathTemplate = "/api/v1/sessions/{session_id}/messages/{message_id}/promote"
@@ -103,7 +103,7 @@ func (a *API) serveSessionSteeringPromotion(w http.ResponseWriter, request *http
 		return
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid control bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}

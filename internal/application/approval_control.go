@@ -4,16 +4,16 @@ import (
 	"context"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/scriptprocess"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/toolrun"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scriptprocess"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 const (

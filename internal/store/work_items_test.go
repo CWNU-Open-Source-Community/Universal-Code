@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 func TestSQLiteWorkItemsPersistDependenciesAndTransactionalEvents(t *testing.T) {
@@ -358,7 +358,7 @@ func TestSQLiteWorkItemEventFailureRollsBackUpdate(t *testing.T) {
 
 func openWorkItemTestStore(t *testing.T) *SQLiteStore {
 	t.Helper()
-	return openCurrentTestDatabase(t, filepath.Join(t.TempDir(), "cyberagent.db"))
+	return openCurrentTestDatabase(t, filepath.Join(t.TempDir(), "universal-code.db"))
 }
 
 func createWorkItemTestRun(t *testing.T, ctx context.Context, st *SQLiteStore, goal string) (domain.Mission, domain.Run) {

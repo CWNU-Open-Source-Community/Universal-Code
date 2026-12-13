@@ -8,7 +8,7 @@ function fixture() {
   // A cross-language acceptance run sets this to the exact envelope emitted by
   // TestExtensionNativeMCPInventoryFromPersistedRegistration. Ordinary frontend
   // runs retain a small deterministic specimen of the same public projection.
-  const path = process.env.TRAVERSE_TEST_NATIVE_INVENTORY_OUTPUT;
+  const path = process.env.UNIVERSAL_CODE_TEST_NATIVE_INVENTORY_OUTPUT;
   if (path) return JSON.parse(readFileSync(path, "utf8"));
   const legacy = { protocol_version: "mcp-client-server.v1", id: "legacy-inventory", name: "Legacy server",
     transport: "streamable_http", target: "https://legacy.invalid/mcp", declared_capabilities: ["tools"],
@@ -30,7 +30,7 @@ it("parses a mixed legacy/native HTTP inventory and its existing pinned disable 
   const envelope = fixture();
   const native = envelope.data.mcp_servers.find((item: { target: string }) => item.target === "");
   expect(native).toBeDefined();
-  const path = process.env.TRAVERSE_TEST_NATIVE_INVENTORY_OUTPUT;
+  const path = process.env.UNIVERSAL_CODE_TEST_NATIVE_INVENTORY_OUTPUT;
   const reviewed = path ? JSON.parse(readFileSync(`${path}.review.json`, "utf8"))
     : { ...envelope, data: { ...native, state: "disabled", generation: native.generation + 1 } };
   const fetchMock = vi.fn().mockResolvedValueOnce(response(envelope))

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const CommandRuntimeAttachmentEnvironment = "TRAVERSE_ATTACHMENTS_DIR"
+const CommandRuntimeAttachmentEnvironment = "UNIVERSAL_CODE_ATTACHMENTS_DIR"
 
 // CommandRuntimeAttachmentInput is populated only by the application after
 // validating sent attachment identities and materializing their original bytes.

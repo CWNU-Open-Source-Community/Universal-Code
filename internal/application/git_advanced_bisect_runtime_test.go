@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 func TestGitAdvancedBisectExecutionErrorHidesBackendOutput(t *testing.T) {
@@ -32,7 +32,7 @@ func TestGitAdvancedBisectHostEnvironmentIsReplaced(t *testing.T) {
 	if err := gitBisectHostEnvironment(&resolved); err != nil {
 		t.Fatal(err)
 	}
-	root := filepath.Join(os.TempDir(), "cyberagent-git-bisect-cache")
+	root := filepath.Join(os.TempDir(), "universal-code-git-bisect-cache")
 	var home, cache string
 	for _, value := range resolved.Environment {
 		if strings.HasPrefix(value, "HOME=") {

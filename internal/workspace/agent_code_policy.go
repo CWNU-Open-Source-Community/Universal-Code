@@ -1,7 +1,7 @@
 package workspace
 
 import (
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 	"sort"
 	"strings"
 )

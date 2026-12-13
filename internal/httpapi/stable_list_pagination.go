@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const stableListCursorVersion = 2

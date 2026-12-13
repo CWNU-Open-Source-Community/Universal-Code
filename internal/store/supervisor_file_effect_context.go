@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // Previous-turn file observations are rehydrated from the immutable ledger,

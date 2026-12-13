@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type BrowserModelScreenshot struct {

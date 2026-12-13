@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const SpecialistReadRevokePathTemplate = "/api/v1/runs/{run_id}/agents/{agent_id}/revoke-read-tools"
@@ -112,7 +112,7 @@ func (a *API) serveSpecialistExecution(w http.ResponseWriter, r *http.Request, r
 			return
 		}
 		if !a.authorized(r, a.tokenHash) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 			a.writeError(w, requestID,
 				apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"),
 				http.StatusUnauthorized)

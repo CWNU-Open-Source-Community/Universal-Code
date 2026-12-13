@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 type reviewedProposalContinuationStub struct {
@@ -179,10 +179,10 @@ func TestFileReviewHTTPAppliesDirectlyAndHandlesCASConflict(t *testing.T) {
 				WithExecutionPermissionCapabilities(caps)
 			turns := application.NewThreadTurnServiceWithExecutionCapabilities(st, lifecycle, execution, caps)
 			api, err := New(st, Config{
-				AccessToken:                     testAccessToken,
-				ControlToken:                    testControlToken,
-				FileEditReviewEnabled:           true,
-				FileEditReviewController:        application.NewFileEditReviewService(st),
+				AccessToken:              testAccessToken,
+				ControlToken:             testControlToken,
+				FileEditReviewEnabled:    true,
+				FileEditReviewController: application.NewFileEditReviewService(st),
 				RunExecutionEnabled:      true,
 				RunExecutionController:   execution,
 				ThreadTurnController:     turns,
@@ -250,4 +250,3 @@ func TestFileReviewHTTPAppliesDirectlyAndHandlesCASConflict(t *testing.T) {
 		})
 	}
 }
-

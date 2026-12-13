@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestProjectlessDirectoriesPersistAndStayOutOfProjects(t *testing.T) {

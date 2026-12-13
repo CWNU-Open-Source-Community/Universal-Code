@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 // This capability is private to the host interpreter. Ordinary Agent receipt

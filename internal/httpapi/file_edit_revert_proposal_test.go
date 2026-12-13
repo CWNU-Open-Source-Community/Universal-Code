@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 func TestFileEditRevertProposalHTTPUsesReviewGateAndStrictExactControl(t *testing.T) {

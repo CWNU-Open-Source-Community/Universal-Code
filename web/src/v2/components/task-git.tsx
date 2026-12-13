@@ -282,7 +282,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
         {preview.target_commit_oid && <p>{t("目标提交：", "Target commit: ")}{preview.target_commit_oid.slice(0, 8)}</p>}
         {preview.commit_author && <p>{t("提交作者：", "Commit author: ")}{preview.commit_author.name} &lt;{preview.commit_author.email}&gt;</p>}
         {preview.spec.message && <pre>{preview.spec.message}</pre>}
-        {preview.spec.operation === "commit" && <p>{t("提交说明末尾会附加 Traverse-Operation 标识。", "A Traverse-Operation ID is appended to the commit message.")}</p>}
+        {preview.spec.operation === "commit" && <p>{t("提交说明末尾会附加 Universal-Code-Operation 标识。", "A Universal-Code-Operation ID is appended to the commit message.")}</p>}
         {preview.spec.paths?.length ? <div className="v2-git-selected"><p>{t("本次所选文件（", "Selected files (")}{preview.spec.paths.length}）</p><ul>{preview.spec.paths.map((path) => <li key={path}>{path}</li>)}</ul></div> : null}
         <details className="v2-git-evidence"><summary>{t("完整位置与预览记录", "Full location and preview record")}</summary><dl>
           <div><dt>{t("操作目录", "Working directory")}</dt><dd>{preview.repository_root}</dd></div>

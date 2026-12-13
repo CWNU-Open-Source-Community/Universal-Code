@@ -46,8 +46,8 @@ it("uses the chat and code sizes for saved messages with Han paragraphs, English
     expect(getComputedStyle(message.querySelector("pre code")!).lineHeight).toBe("22.5px");
     expect(getComputedStyle(message.querySelector("p code")!).fontSize).toBe("14.72px");
   }
-  view.container.style.setProperty("--prayu-message-size", "20px");
-  view.container.style.setProperty("--prayu-code-size", "19px");
+  view.container.style.setProperty("--universal-code-message-size", "20px");
+  view.container.style.setProperty("--universal-code-code-size", "19px");
   for (const message of messages) {
     for (const paragraph of message.querySelectorAll(":scope > p")) {
       expect(getComputedStyle(paragraph).fontSize).toBe("20px");
@@ -70,8 +70,8 @@ it("keeps paragraphs flush in the rich editor and uses the selected sizes in bot
   const rich = view.getByRole("textbox");
   expect(getComputedStyle(rich.querySelector("p + p")!).marginTop).toBe("0px");
   expect(getComputedStyle(rich.querySelector("pre code")!).lineHeight).toBe("20px");
-  view.container.style.setProperty("--prayu-message-size", "20px");
-  view.container.style.setProperty("--prayu-code-size", "19px");
+  view.container.style.setProperty("--universal-code-message-size", "20px");
+  view.container.style.setProperty("--universal-code-code-size", "19px");
   expect(getComputedStyle(rich.querySelector("p")!).lineHeight).toBe("28px");
   expect(getComputedStyle(rich.querySelector("pre code")!).fontSize).toBe("19px");
   expect(getComputedStyle(rich.querySelector("pre code")!).lineHeight).toBe("24px");

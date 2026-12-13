@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 type advancedStash struct {

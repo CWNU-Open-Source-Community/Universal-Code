@@ -1,7 +1,7 @@
 {
   "protocol": "skill.v1",
   "name": "office",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Render Office or PDF pages, convert documents, and recalculate spreadsheet formulas. Use for document and spreadsheet requests.",
   "profiles": [
     "code",
@@ -26,7 +26,7 @@
     "read_file"
   ],
   "content_path": "SKILL.md",
-  "content_sha256": "92703fda910787d2eb147baab7d640b0c217ac09fa3d281937050579d5eed256",
-  "content_bytes": 823,
-  "content_token_upper_bound": 823
+  "content_sha256": "436e947e5c2868d814f98afe76f3799360cd88b1a4a0b4b5febf781031985a06",
+  "content_bytes": 827,
+  "content_token_upper_bound": 827
 }

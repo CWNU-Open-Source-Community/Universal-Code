@@ -40,7 +40,7 @@ test("a damaged image upload record can be left out without deleting another dra
   await expect(page.getByText(/图片上传记录无法读取/u)).toBeVisible();
   await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
   for (const theme of ["light", "dark"] as const) {
-    await page.evaluate((value) => localStorage.setItem("prayu.theme", value), theme);
+    await page.evaluate((value) => localStorage.setItem("universal-code.theme", value), theme);
     await page.reload(); await reconnect();
     for (const [width, height] of [[1280, 800], [390, 844]]) {
       await page.setViewportSize({ width, height });

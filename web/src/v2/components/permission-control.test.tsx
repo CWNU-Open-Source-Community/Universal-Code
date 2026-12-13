@@ -13,7 +13,7 @@ import { V2Composer } from "./composer";
 import { v2ImageReferenceKey } from "./image-input";
 import { V2PermissionControl } from "./permission-control";
 
-afterEach(() => window.localStorage.removeItem("prayu.locale.v1"));
+afterEach(() => window.localStorage.removeItem("universal-code.locale.v1"));
 
 function permission(overrides: Partial<ThreadExecutionPermissionView> = {}):
 ThreadExecutionPermissionView {
@@ -180,7 +180,7 @@ describe("Composer permission integration", () => {
 
 // Match the production locale boundary instead of the isolated English default.
 function render(ui: ReactNode) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider });
 }
 

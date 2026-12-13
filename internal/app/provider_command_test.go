@@ -9,7 +9,7 @@ import (
 )
 
 func TestDeepSeekProviderRegistersFromEnvironmentAndUsesDefaults(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	t.Setenv("DEEPSEEK_API_KEY", "test-deepseek-api-key")
 	t.Setenv("DEEPSEEK_MODEL", "")
 	requestSeen := make(chan struct{}, 1)

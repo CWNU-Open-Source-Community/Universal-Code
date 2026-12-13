@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (
@@ -110,7 +110,7 @@ func fetchPinnedGitArchive(ctx context.Context, repoURL, commit, archivePath,
 	if strings.TrimSpace(stagingRoot) == "" {
 		stagingRoot = os.TempDir()
 	}
-	staging, err := os.MkdirTemp(stagingRoot, "prayu-plugin-git-")
+	staging, err := os.MkdirTemp(stagingRoot, "universal-code-plugin-git-")
 	if err != nil {
 		return nil, fmt.Errorf("prepare plugin Git staging: %w", err)
 	}

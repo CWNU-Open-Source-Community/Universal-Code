@@ -88,7 +88,7 @@ describe("v2 model provider presets", () => {
       endpointURL: "https://api.kimi.com/coding/v1/chat/completions",
       models: ["kimi-for-coding", "k3", "k3-256k", "kimi-for-coding-highspeed"],
       searchMode: "web",
-      advancedConfig: { request_headers: { "User-Agent": "Traverse-Board" } },
+      advancedConfig: { request_headers: { "User-Agent": "Universal-Code" } },
     });
     expect(kimi?.draft?.id).not.toBe(coding?.draft?.id);
   });

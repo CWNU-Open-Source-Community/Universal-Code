@@ -316,7 +316,7 @@ export function parseExtensionInventory(value: unknown, hiddenLocalSource = fals
       throw new APIRequestError("Plugin installation projection is invalid", "INVALID_RESPONSE", 502);
     }
     if (item.protocol_version === "plugin-installation.v2" &&
-      (!isRecord(item.snapshot) || !["agent-skills", "agent-plugins", "traverse-skill"].includes(String(item.snapshot.format)) ||
+      (!isRecord(item.snapshot) || !["agent-skills", "agent-plugins", "universal-code-skill"].includes(String(item.snapshot.format)) ||
         !isSHA256(item.snapshot.revision) || item.snapshot.revision !== item.archive_sha256 ||
         !["code", "cyber"].includes(String(item.snapshot.surface)) ||
         (item.manifest.version !== "" && !boundedText(item.manifest.version, 256)) || item.manifest.publisher !== "" ||

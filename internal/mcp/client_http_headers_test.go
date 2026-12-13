@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestResolvedHTTPGeneratedHeadersPrecedeMixedCaseConfiguration(t *testing.T) {

@@ -1,5 +1,7 @@
 # ADR 0108: typed 本地 Git 写工作流与变更审阅
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0108-typed-git-mutation-workflow.md)
+
 Date: 2026-08-16
 
 ## Status
@@ -38,6 +40,6 @@ git.mutation_completed（metadata-only）。operation key 幂等重放。
 
 ## 后果 / Consequences
 
-- 操作者可用 cyberagent git-op 在 Run 上下文中审阅并执行本地写操作，全程可审计。
+- 操作者可用 universal-code git-op 在 Run 上下文中审阅并执行本地写操作，全程可审计。
 - 非目标：push/pull/fetch/PR、历史重写、远端工作流。
 

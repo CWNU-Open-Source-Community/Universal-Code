@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func getSupervisorApprovalCallTx(ctx context.Context, tx *sql.Tx, runID, callID string) (domain.SupervisorToolCall, bool, error) {

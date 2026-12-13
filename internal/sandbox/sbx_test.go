@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/sbxmcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sbxmcp"
 )
 
 type sbxFakeTransport struct {
@@ -446,12 +446,12 @@ func TestSBXReplacementBeforeExecutionPreventsDispatch(t *testing.T) {
 func TestSBXRecoveryOnlyCleansJournaledExactIdentity(t *testing.T) {
 	b, fake, r := sbxFixture(t)
 	owned := sbxRecord{AppName: SBXAppName, Version: SBXPolicyVersion, OperationDigest: sbxDigest(r.OperationKey), RequestFingerprint: r.RequestFingerprint,
-		Name: "traverse-sbx-" + strings.Repeat("c", 32), ID: "exact-owned-id", Workspace: r.DrydockRoot, Phase: "dispatching"}
+		Name: "universal-code-sbx-" + strings.Repeat("c", 32), ID: "exact-owned-id", Workspace: r.DrydockRoot, Phase: "dispatching"}
 	if err := b.save(owned); err != nil {
 		t.Fatal(err)
 	}
 	fake.entries = []sbxInventoryEntry{{ID: owned.ID, Name: owned.Name, Workspaces: []string{owned.Workspace, filepath.Join(owned.Workspace, ".git") + ":ro"}},
-		{ID: "foreign-vm", Name: "traverse-sbx-" + strings.Repeat("d", 32), Workspaces: []string{owned.Workspace}}}
+		{ID: "foreign-vm", Name: "universal-code-sbx-" + strings.Repeat("d", 32), Workspaces: []string{owned.Workspace}}}
 	if err := b.RecoverStartup(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +483,7 @@ func TestSBXRecoveryPreservesMissingInventoryJournal(t *testing.T) {
 		t.Run(phase, func(t *testing.T) {
 			b, fake, r := sbxFixture(t)
 			owned := sbxRecord{AppName: SBXAppName, Version: SBXPolicyVersion, OperationDigest: sbxDigest(r.OperationKey), RequestFingerprint: r.RequestFingerprint,
-				Name: "traverse-sbx-" + strings.Repeat("c", 32), ID: "exact-owned-id", Workspace: r.DrydockRoot, Phase: phase}
+				Name: "universal-code-sbx-" + strings.Repeat("c", 32), ID: "exact-owned-id", Workspace: r.DrydockRoot, Phase: phase}
 			if err := b.save(owned); err != nil {
 				t.Fatal(err)
 			}
@@ -611,12 +611,12 @@ func TestSBXBackendConfigValidatesAppNamespace(t *testing.T) {
 		{"CLI allowed characters", "App_9-test", true},
 		{"default user namespace", "", false},
 		{"over maximum length", strings.Repeat("a", 21), false},
-		{"previous oversized namespace", "traverse-command-runtime", false},
-		{"path separator", "traverse/runtime", false},
-		{"dot", "traverse.runtime", false},
-		{"space", "traverse runtime", false},
-		{"non ASCII", "traverse-运行", false},
-		{"control character", "traverse-runtime\n", false},
+		{"previous oversized namespace", "universal-code-command-runtime", false},
+		{"path separator", "universal/code", false},
+		{"dot", "universal.code", false},
+		{"space", "universal code", false},
+		{"non ASCII", "universal-code-运行", false},
+		{"control character", "universal-code-sbx\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := config.validate(tc.appName)

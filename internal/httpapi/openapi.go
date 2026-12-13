@@ -10,41 +10,41 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/buildinfo"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileattachment"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/githubreview"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/operationreceipt"
-	"cyberagent-workbench/internal/operatoraction"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runactivity"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/scheduler"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/standardcodedelivery"
-	"cyberagent-workbench/internal/threadtranscript"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/uievidence"
-	"cyberagent-workbench/internal/verification"
-	"cyberagent-workbench/internal/webevidence"
-	"cyberagent-workbench/internal/workspace"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operationreceipt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operatoraction"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scheduler"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 const (
@@ -62,7 +62,7 @@ type openAPIDocument struct {
 	Tags              []openAPITag               `json:"tags"`
 	Paths             map[string]openAPIPathItem `json:"paths"`
 	Components        openAPIComponents          `json:"components"`
-	ReadOnly          bool                       `json:"x-cyberagent-read-only"`
+	ReadOnly          bool                       `json:"x-universal-code-read-only"`
 }
 
 type openAPIInfo struct {
@@ -104,8 +104,8 @@ type openAPIOperation struct {
 	Responses   map[string]any        `json:"responses"`
 	Security    []map[string][]string `json:"security,omitempty"`
 	RequestBody *openAPIRequestBody   `json:"requestBody,omitempty"`
-	ReadOnly    bool                  `json:"x-cyberagent-read-only"`
-	Streaming   bool                  `json:"x-cyberagent-streaming,omitempty"`
+	ReadOnly    bool                  `json:"x-universal-code-read-only"`
+	Streaming   bool                  `json:"x-universal-code-streaming,omitempty"`
 }
 
 type openAPIRequestBody struct {
@@ -957,7 +957,7 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 				{Name: "profile", In: "query", Required: true, Schema: map[string]any{"type": "string", "enum": []string{"code", "learn", "review", "script"}}},
 			}},
 		{Path: TaskConfigurationPreviewPath, Method: http.MethodPost, OperationID: "previewTaskConfiguration", Summary: "Preview task budget and project narrowing", Tag: "Runs", SuccessStatus: http.StatusOK,
-			Description: "Read-only bounded workspace configuration preview using the read bearer. Loads inert .prayu/config.yaml through the same Go resolver as creation. Rejections block the entire creation; no source bytes, host paths or secrets are returned. No command, model, network, Skill or capability is executed or granted. Cost limits require an operator price snapshot at execution and do not represent exact billing.",
+			Description: "Read-only bounded workspace configuration preview using the read bearer. Loads inert .universal-code/config.yaml through the same Go resolver as creation. Rejections block the entire creation; no source bytes, host paths or secrets are returned. No command, model, network, Skill or capability is executed or granted. Cost limits require an operator price snapshot at execution and do not represent exact billing.",
 			DataType:    reflect.TypeOf(application.TaskConfigurationView{}), RequestType: reflect.TypeOf(application.TaskConfigurationRequest{}), NotFound: true},
 		{Path: RunTaskConfigurationPathTemplate, OperationID: "getRunTaskConfiguration", Summary: "Read immutable task configuration", Tag: "Runs",
 			Description: "Projects only stored Run budget and project snapshot, never live repository configuration. Legacy snapshots use snapshot provenance when operator input was not retained. This read grants no capability.",
@@ -1198,7 +1198,7 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			Parameters: []openAPIParameter{workspaceID, pathIdentityParameter("attachment_id", "Immutable attachment identity")}},
 		{Path: "/api/v1/workspaces/{workspace_id}/file-attachments/{attachment_id}/content",
 			OperationID: "readWorkspaceFileAttachmentContent", Summary: "Download original authenticated file bytes", Tag: "Workspaces",
-			Description: "Exact original bytes with application/octet-stream attachment disposition, Content-Length, SHA256 ETag, X-Cyberagent-Content-SHA256, nosniff and no-store. Workspace identity and read bearer are required.",
+			Description: "Exact original bytes with application/octet-stream attachment disposition, Content-Length, SHA256 ETag, X-Universal-Code-Content-SHA256, nosniff and no-store. Workspace identity and read bearer are required.",
 			RawArtifact: true, NotFound: true,
 			Parameters: []openAPIParameter{workspaceID, pathIdentityParameter("attachment_id", "Immutable attachment identity")}},
 		{Path: "/api/v1/workspaces/{workspace_id}/image-attachments", Method: http.MethodPost,
@@ -1218,7 +1218,7 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			Parameters: []openAPIParameter{workspaceID, pathIdentityParameter("image_id", "Immutable image identity")}},
 		{Path: "/api/v1/workspaces/{workspace_id}/image-attachments/{image_id}/content",
 			OperationID: "readWorkspaceImageContent", Summary: "Read original authenticated image bytes", Tag: "Workspaces",
-			Description: "Returns exact original bytes with stored MIME type, Content-Length, SHA256 ETag and X-Cyberagent-Content-SHA256. Read bearer required; no-store and nosniff. The image must belong to the exact workspace.",
+			Description: "Returns exact original bytes with stored MIME type, Content-Length, SHA256 ETag and X-Universal-Code-Content-SHA256. Read bearer required; no-store and nosniff. The image must belong to the exact workspace.",
 			RawArtifact: true, NotFound: true,
 			Parameters: []openAPIParameter{workspaceID, pathIdentityParameter("image_id", "Immutable image identity")}},
 		{Path: ThreadExecutionPathTemplate,
@@ -1964,7 +1964,7 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 		{Path: FullCDPPreviewImagePathTemplate, Method: http.MethodGet,
 			OperationID: "readRunFullCDPPreviewImage", Summary: "Read the exact current preview PNG",
 			Tag: "Runs", RawArtifact: true, NotFound: true,
-			Description: "Returns authenticated image/png with exact SHA256 ETag and X-Cyberagent-Content-SHA256. Never captures again. Revalidates the current session and live permission; closed, revoked, or replaced references fail instead of returning another image.",
+			Description: "Returns authenticated image/png with exact SHA256 ETag and X-Universal-Code-Content-SHA256. Never captures again. Revalidates the current session and live permission; closed, revoked, or replaced references fail instead of returning another image.",
 			Parameters: []openAPIParameter{runID,
 				{Name: "session_id", In: "query", Required: true, Schema: map[string]any{"type": "string", "minLength": 1, "maxLength": 256}},
 				{Name: "sha256", In: "query", Required: true, Schema: map[string]any{"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64}}}},

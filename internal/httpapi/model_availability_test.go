@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestModelAvailabilityIsRedactedAndDoesNotProbeProviders(t *testing.T) {
@@ -86,7 +86,7 @@ func TestModelAvailabilityIsRedactedAndDoesNotProbeProviders(t *testing.T) {
 		}
 		if provider.Name == "ollama" {
 			// The keyless loopback provider stays off without an explicit
-			// CYBERAGENT_OLLAMA_BASE_URL + CYBERAGENT_OLLAMA_MODEL.
+			// UNIVERSAL_CODE_OLLAMA_BASE_URL + UNIVERSAL_CODE_OLLAMA_MODEL.
 			foundOllama = provider.Kind == modelregistry.ProviderKindOllama &&
 				provider.Status == modelregistry.ProviderNotConfigured &&
 				provider.CredentialSource == "none" &&

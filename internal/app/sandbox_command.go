@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func (a *App) sandboxCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent sandbox validate|template|local-readiness")
+		return errors.New("usage: universal-code sandbox validate|template|local-readiness")
 	}
 	switch args[0] {
 	case "validate":
@@ -27,7 +27,7 @@ func (a *App) sandboxCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent sandbox validate <manifest.json>")
+			return errors.New("usage: universal-code sandbox validate <manifest.json>")
 		}
 		manifest, err := readSandboxManifest(fs.Arg(0))
 		if err != nil {
@@ -54,7 +54,7 @@ func (a *App) sandboxCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 {
-			return errors.New("usage: cyberagent sandbox template")
+			return errors.New("usage: universal-code sandbox template")
 		}
 		encoded, err := json.MarshalIndent(defaultSandboxManifestTemplate(), "", "  ")
 		if err != nil {
@@ -74,7 +74,7 @@ func (a *App) sandboxCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 {
-			return errors.New("usage: cyberagent sandbox local-readiness [--enable-workspace-sandbox] [--json]")
+			return errors.New("usage: universal-code sandbox local-readiness [--enable-workspace-sandbox] [--json]")
 		}
 		backend, readiness, err := openLocalSandbox(ctx, *enabled)
 		if err != nil {
@@ -89,7 +89,7 @@ func (a *App) sandboxCommand(ctx context.Context, args []string) error {
 
 func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run sandbox docker-readiness|docker-admit|docker-start|docker-cancel|docker-status|prepare|list|show|request|review|candidate|candidates|candidate-show|begin|preflight|preflights|preflight-show|evidence|evidences|evidence-show|output-simulate|output-simulations|output-simulation-show|observe|observations|observation-show|docker-plan|docker-plans|docker-plan-show|docker-rehearse|docker-attempts|docker-attempt-show|docker-attempt-resume|docker-host-inputs|docker-host-input-show|docker-host-input-handoffs|docker-host-input-handoff-show|docker-runtime-input-plan|docker-runtime-input-plans|docker-runtime-input-plan-show|docker-runtime-input-apply|docker-runtime-input-apply-resume|docker-runtime-input-applications|docker-runtime-input-application-show|docker-runtime-input-resource-inspect|docker-runtime-input-resource-inspections|docker-runtime-input-resource-inspection-show|docker-runtime-input-resource-cleanup|docker-runtime-input-resource-cleanup-resume|docker-runtime-input-resource-cleanups|docker-runtime-input-resource-cleanup-show|docker-start-gate-review|docker-start-gate-reviews|docker-start-gate-review-show|docker-production-evidence-capture|docker-production-evidence-attempts|docker-production-evidence-attempt-show|docker-production-evidence-attempt-resume|docker-production-evidence-captures|docker-production-evidence-show|docker-production-evidence-review|docker-production-evidence-reviews|docker-production-evidence-review-show|docker-rehearsals|docker-rehearsal-show|cancel|cleanup|executions|execution-show")
+		return errors.New("usage: universal-code run sandbox docker-readiness|docker-admit|docker-start|docker-cancel|docker-status|prepare|list|show|request|review|candidate|candidates|candidate-show|begin|preflight|preflights|preflight-show|evidence|evidences|evidence-show|output-simulate|output-simulations|output-simulation-show|observe|observations|observation-show|docker-plan|docker-plans|docker-plan-show|docker-rehearse|docker-attempts|docker-attempt-show|docker-attempt-resume|docker-host-inputs|docker-host-input-show|docker-host-input-handoffs|docker-host-input-handoff-show|docker-runtime-input-plan|docker-runtime-input-plans|docker-runtime-input-plan-show|docker-runtime-input-apply|docker-runtime-input-apply-resume|docker-runtime-input-applications|docker-runtime-input-application-show|docker-runtime-input-resource-inspect|docker-runtime-input-resource-inspections|docker-runtime-input-resource-inspection-show|docker-runtime-input-resource-cleanup|docker-runtime-input-resource-cleanup-resume|docker-runtime-input-resource-cleanups|docker-runtime-input-resource-cleanup-show|docker-start-gate-review|docker-start-gate-reviews|docker-start-gate-review-show|docker-production-evidence-capture|docker-production-evidence-attempts|docker-production-evidence-attempt-show|docker-production-evidence-attempt-resume|docker-production-evidence-captures|docker-production-evidence-show|docker-production-evidence-review|docker-production-evidence-reviews|docker-production-evidence-review-show|docker-rehearsals|docker-rehearsal-show|cancel|cleanup|executions|execution-show")
 	}
 	service := application.NewSandboxManifestService(a.store, a.checker)
 	if a.dockerObserver != nil {
@@ -132,7 +132,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox prepare <run-id> --manifest <manifest.json> --operation-key <key> [--approval <id>] [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox prepare <run-id> --manifest <manifest.json> --operation-key <key> [--approval <id>] [--operator <id>]")
 		}
 		manifest, err := readSandboxManifest(*manifestPath)
 		if err != nil {
@@ -153,7 +153,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox list <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox list <run-id> [--limit <n>]")
 		}
 		values, err := service.List(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -176,7 +176,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox show <preparation-id>")
+			return errors.New("usage: universal-code run sandbox show <preparation-id>")
 		}
 		value, err := service.Get(ctx, fs.Arg(0))
 		if err != nil {
@@ -191,7 +191,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox request <preparation-id> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox request <preparation-id> [--operator <id>]")
 		}
 		record, err := service.RequestApproval(ctx, fs.Arg(0), *operator)
 		if err != nil {
@@ -213,7 +213,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		action := approval.Action(strings.TrimSpace(*decision))
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" ||
 			(action != approval.ActionApprove && action != approval.ActionDeny) {
-			return errors.New("usage: cyberagent run sandbox review <preparation-id> --decision approve|deny --operation-key <key> [--reviewer <id>] [--reason <text>]")
+			return errors.New("usage: universal-code run sandbox review <preparation-id> --decision approve|deny --operation-key <key> [--reviewer <id>] [--reason <text>]")
 		}
 		result, err := service.ReviewApproval(ctx, fs.Arg(0), action, *operationKey,
 			*reviewer, *reason)
@@ -236,7 +236,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox candidate <preparation-id> --manifest <manifest.json> --operation-key <key> [--approval <id>] [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox candidate <preparation-id> --manifest <manifest.json> --operation-key <key> [--approval <id>] [--operator <id>]")
 		}
 		manifest, err := readSandboxManifest(*manifestPath)
 		if err != nil {
@@ -259,7 +259,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox candidates <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox candidates <run-id> [--limit <n>]")
 		}
 		values, err := service.ListExecutionCandidates(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -281,7 +281,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox candidate-show <candidate-id>")
+			return errors.New("usage: universal-code run sandbox candidate-show <candidate-id>")
 		}
 		value, err := service.GetExecutionCandidate(ctx, fs.Arg(0))
 		if err != nil {
@@ -301,7 +301,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox begin <candidate-id> --manifest <manifest.json> --operation-key <key> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox begin <candidate-id> --manifest <manifest.json> --operation-key <key> [--operator <id>]")
 		}
 		manifest, err := readSandboxManifest(*manifestPath)
 		if err != nil {
@@ -328,7 +328,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox preflight <execution-id> --manifest <manifest.json> --operation-key <key> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox preflight <execution-id> --manifest <manifest.json> --operation-key <key> [--operator <id>]")
 		}
 		manifest, err := readSandboxManifest(*manifestPath)
 		if err != nil {
@@ -351,7 +351,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox preflights <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox preflights <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDisabledPreflights(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -373,7 +373,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox preflight-show <preflight-id>")
+			return errors.New("usage: universal-code run sandbox preflight-show <preflight-id>")
 		}
 		value, err := service.GetDisabledPreflight(ctx, fs.Arg(0))
 		if err != nil {
@@ -394,7 +394,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*imageDigest) == "" || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox evidence <preflight-id> --manifest <manifest.json> --image-digest <sha256:digest> --operation-key <key> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox evidence <preflight-id> --manifest <manifest.json> --image-digest <sha256:digest> --operation-key <key> [--operator <id>]")
 		}
 		manifest, err := readSandboxManifest(*manifestPath)
 		if err != nil {
@@ -417,7 +417,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox evidences <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox evidences <run-id> [--limit <n>]")
 		}
 		values, err := service.ListBackendEvidence(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -439,7 +439,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox evidence-show <evidence-id>")
+			return errors.New("usage: universal-code run sandbox evidence-show <evidence-id>")
 		}
 		value, err := service.GetBackendEvidence(ctx, fs.Arg(0))
 		if err != nil {
@@ -460,7 +460,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*fixturePath) == "" || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox output-simulate <evidence-id> --manifest <manifest.json> --fixture <fixture.json> --operation-key <key> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox output-simulate <evidence-id> --manifest <manifest.json> --fixture <fixture.json> --operation-key <key> [--operator <id>]")
 		}
 		manifest, err := readSandboxManifest(*manifestPath)
 		if err != nil {
@@ -487,7 +487,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox output-simulations <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox output-simulations <run-id> [--limit <n>]")
 		}
 		values, err := service.ListOutputSimulations(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -509,7 +509,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox output-simulation-show <simulation-id>")
+			return errors.New("usage: universal-code run sandbox output-simulation-show <simulation-id>")
 		}
 		value, err := service.GetOutputSimulation(ctx, fs.Arg(0))
 		if err != nil {
@@ -533,7 +533,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*simulationID) == "" ||
 			strings.TrimSpace(*manifestPath) == "" || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox observe <evidence-id> --simulation <simulation-id> --manifest <manifest.json> --operation-key <key> --confirm-readonly-probe [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox observe <evidence-id> --simulation <simulation-id> --manifest <manifest.json> --operation-key <key> --confirm-readonly-probe [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -559,7 +559,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox observations <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox observations <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerObservations(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -582,7 +582,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox observation-show <observation-id>")
+			return errors.New("usage: universal-code run sandbox observation-show <observation-id>")
 		}
 		value, err := service.GetDockerObservation(ctx, fs.Arg(0))
 		if err != nil {
@@ -605,7 +605,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-plan <observation-id> --manifest <manifest.json> --operation-key <key> --confirm-fake-write [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-plan <observation-id> --manifest <manifest.json> --operation-key <key> --confirm-fake-write [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -630,7 +630,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-plans <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-plans <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerContainerPlans(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -653,7 +653,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-plan-show <plan-id>")
+			return errors.New("usage: universal-code run sandbox docker-plan-show <plan-id>")
 		}
 		value, err := service.GetDockerContainerPlan(ctx, fs.Arg(0))
 		if err != nil {
@@ -686,7 +686,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-rehearse <plan-id> --manifest <manifest.json> --operation-key <key> --confirm-daemon-write [--stage-host-inputs --confirm-host-input-staging [--handoff-host-inputs --confirm-host-input-handoff]] [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-rehearse <plan-id> --manifest <manifest.json> --operation-key <key> --confirm-daemon-write [--stage-host-inputs --confirm-host-input-staging [--handoff-host-inputs --confirm-host-input-handoff]] [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -735,7 +735,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-attempts <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-attempts <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerContainerRehearsalAttempts(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -763,7 +763,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-attempt-show <attempt-id>")
+			return errors.New("usage: universal-code run sandbox docker-attempt-show <attempt-id>")
 		}
 		value, err := service.GetDockerContainerRehearsalAttempt(ctx, fs.Arg(0))
 		if err != nil {
@@ -793,7 +793,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-attempt-resume <attempt-id> --manifest <manifest.json> --confirm-daemon-write [--stage-host-inputs --confirm-host-input-staging [--handoff-host-inputs --confirm-host-input-handoff]] [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-attempt-resume <attempt-id> --manifest <manifest.json> --confirm-daemon-write [--stage-host-inputs --confirm-host-input-staging [--handoff-host-inputs --confirm-host-input-handoff]] [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -842,7 +842,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-host-inputs <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-host-inputs <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerHostInputStagings(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -871,7 +871,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-host-input-show <intent-id>")
+			return errors.New("usage: universal-code run sandbox docker-host-input-show <intent-id>")
 		}
 		value, err := service.GetDockerHostInputStaging(ctx, fs.Arg(0))
 		if err != nil {
@@ -886,7 +886,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-host-input-handoffs <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-host-input-handoffs <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerHostInputHandoffs(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -917,7 +917,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-host-input-handoff-show <intent-id>")
+			return errors.New("usage: universal-code run sandbox docker-host-input-handoff-show <intent-id>")
 		}
 		value, err := service.GetDockerHostInputHandoff(ctx, fs.Arg(0))
 		if err != nil {
@@ -940,7 +940,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-plan <handoff-intent-id> --manifest <manifest.json> --operation-key <key> --confirm-runtime-input-plan [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-plan <handoff-intent-id> --manifest <manifest.json> --operation-key <key> --confirm-runtime-input-plan [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -969,7 +969,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-plans <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-plans <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerRuntimeInputProjectionPlans(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -992,7 +992,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-plan-show <projection-id>")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-plan-show <projection-id>")
 		}
 		value, err := service.GetDockerRuntimeInputProjectionPlan(ctx, fs.Arg(0))
 		if err != nil {
@@ -1018,7 +1018,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-apply <projection-id> --manifest <manifest.json> --operation-key <key> --confirm-runtime-input-apply --confirm-daemon-write [--operator <id>] [--owner <id>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-apply <projection-id> --manifest <manifest.json> --operation-key <key> --confirm-runtime-input-apply --confirm-daemon-write [--operator <id>] [--owner <id>]")
 		}
 		if !*operatorConfirmed || !*daemonConfirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1059,7 +1059,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-apply-resume <application-intent-id> --manifest <manifest.json> --confirm-runtime-input-apply --confirm-daemon-write [--operator <id>] [--owner <id>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-apply-resume <application-intent-id> --manifest <manifest.json> --confirm-runtime-input-apply --confirm-daemon-write [--operator <id>] [--owner <id>]")
 		}
 		if !*operatorConfirmed || !*daemonConfirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1091,7 +1091,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-applications <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-applications <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerRuntimeInputApplications(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1121,7 +1121,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-application-show <application-intent-id>")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-application-show <application-intent-id>")
 		}
 		value, err := service.GetDockerRuntimeInputApplication(ctx, fs.Arg(0))
 		if err != nil {
@@ -1144,7 +1144,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-inspect <application-intent-id> --manifest <manifest.json> --operation-key <key> --confirm-readonly-probe [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-inspect <application-intent-id> --manifest <manifest.json> --operation-key <key> --confirm-readonly-probe [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1175,7 +1175,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-inspections <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-inspections <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerRuntimeInputResourceInspections(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1198,7 +1198,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-inspection-show <inspection-id>")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-inspection-show <inspection-id>")
 		}
 		value, err := service.GetDockerRuntimeInputResourceInspection(ctx, fs.Arg(0))
 		if err != nil {
@@ -1224,7 +1224,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-cleanup <inspection-id> --manifest <manifest.json> --operation-key <key> --confirm-resource-cleanup --confirm-daemon-write [--operator <id>] [--owner <id>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-cleanup <inspection-id> --manifest <manifest.json> --operation-key <key> --confirm-resource-cleanup --confirm-daemon-write [--operator <id>] [--owner <id>]")
 		}
 		if !*operatorConfirmed || !*daemonConfirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1264,7 +1264,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-cleanup-resume <cleanup-intent-id> --manifest <manifest.json> --confirm-resource-cleanup --confirm-daemon-write [--operator <id>] [--owner <id>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-cleanup-resume <cleanup-intent-id> --manifest <manifest.json> --confirm-resource-cleanup --confirm-daemon-write [--operator <id>] [--owner <id>]")
 		}
 		if !*operatorConfirmed || !*daemonConfirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1294,7 +1294,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-cleanups <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-cleanups <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerRuntimeInputResourceCleanups(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1323,7 +1323,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-runtime-input-resource-cleanup-show <cleanup-intent-id>")
+			return errors.New("usage: universal-code run sandbox docker-runtime-input-resource-cleanup-show <cleanup-intent-id>")
 		}
 		value, err := service.GetDockerRuntimeInputResourceCleanup(ctx, fs.Arg(0))
 		if err != nil {
@@ -1346,7 +1346,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 			strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-start-gate-review <cleanup-intent-id> --manifest <manifest.json> --operation-key <key> --confirm-design-review [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-start-gate-review <cleanup-intent-id> --manifest <manifest.json> --operation-key <key> --confirm-design-review [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1374,7 +1374,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-start-gate-reviews <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-start-gate-reviews <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerStartGateReviews(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1396,7 +1396,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-start-gate-review-show <review-id>")
+			return errors.New("usage: universal-code run sandbox docker-start-gate-review-show <review-id>")
 		}
 		value, err := service.GetDockerStartGateReview(ctx, fs.Arg(0))
 		if err != nil {
@@ -1418,7 +1418,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-capture <review-id> --operation-key <key> --confirm-machine-capture [--operator <id>] [--owner <id>]")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-capture <review-id> --operation-key <key> --confirm-machine-capture [--operator <id>] [--owner <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1444,7 +1444,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-attempts <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-attempts <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerProductionEvidenceAttempts(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1474,7 +1474,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-attempt-show <attempt-id>")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-attempt-show <attempt-id>")
 		}
 		value, err := service.GetDockerProductionEvidenceAttempt(ctx, fs.Arg(0))
 		if err != nil {
@@ -1494,7 +1494,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-attempt-resume <attempt-id> --confirm-machine-capture [--operator <id>] [--owner <id>]")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-attempt-resume <attempt-id> --confirm-machine-capture [--operator <id>] [--owner <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1518,7 +1518,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-captures <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-captures <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerProductionEvidence(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1540,7 +1540,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-show <evidence-id>")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-show <evidence-id>")
 		}
 		value, err := service.GetDockerProductionEvidence(ctx, fs.Arg(0))
 		if err != nil {
@@ -1564,7 +1564,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*decision) == "" ||
 			strings.TrimSpace(*reasonCode) == "" || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-review <evidence-id> --decision accepted|rejected --reason-code <code> --operation-key <key> --confirm-evidence-review [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-review <evidence-id> --decision accepted|rejected --reason-code <code> --operation-key <key> --confirm-evidence-review [--operator <id>]")
 		}
 		if !*confirmed {
 			return apperror.New(apperror.CodeFailedPrecondition,
@@ -1588,7 +1588,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-reviews <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-reviews <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerProductionEvidenceReviews(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1610,7 +1610,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-production-evidence-review-show <review-id>")
+			return errors.New("usage: universal-code run sandbox docker-production-evidence-review-show <review-id>")
 		}
 		value, err := service.GetDockerProductionEvidenceReview(ctx, fs.Arg(0))
 		if err != nil {
@@ -1625,7 +1625,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-rehearsals <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox docker-rehearsals <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDockerContainerRehearsals(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1647,7 +1647,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox docker-rehearsal-show <rehearsal-id>")
+			return errors.New("usage: universal-code run sandbox docker-rehearsal-show <rehearsal-id>")
 		}
 		value, err := service.GetDockerContainerRehearsal(ctx, fs.Arg(0))
 		if err != nil {
@@ -1665,7 +1665,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox cancel <execution-id> --operation-key <key> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox cancel <execution-id> --operation-key <key> [--operator <id>]")
 		}
 		value, err := service.CancelDisabledExecution(ctx, application.CancelSandboxExecutionRequest{
 			ExecutionID: fs.Arg(0), OperationKey: *operationKey, RequestedBy: *operator,
@@ -1685,7 +1685,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run sandbox cleanup <execution-id> --operation-key <key> [--operator <id>]")
+			return errors.New("usage: universal-code run sandbox cleanup <execution-id> --operation-key <key> [--operator <id>]")
 		}
 		value, err := service.CleanupDisabledExecution(ctx, application.CleanupSandboxExecutionRequest{
 			ExecutionID: fs.Arg(0), OperationKey: *operationKey, ReconciledBy: *operator,
@@ -1702,7 +1702,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox executions <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run sandbox executions <run-id> [--limit <n>]")
 		}
 		values, err := service.ListDisabledExecutions(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -1725,7 +1725,7 @@ func (a *App) runSandboxManifest(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run sandbox execution-show <execution-id>")
+			return errors.New("usage: universal-code run sandbox execution-show <execution-id>")
 		}
 		value, err := service.GetDisabledExecution(ctx, fs.Arg(0))
 		if err != nil {

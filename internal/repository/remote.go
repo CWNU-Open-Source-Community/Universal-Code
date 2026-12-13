@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/gitmutation"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 const (
@@ -389,7 +389,7 @@ func (e *RemoteExecutor) pinRemoteTransport(rawURL string) (*remoteTransportConf
 		(!e.allowLocalRemote || parsed.Scheme != "file" && parsed.Scheme != "http") {
 		return nil, errors.New("remote transport requires the validated HTTPS URL")
 	}
-	file, err := os.CreateTemp("", "cyberagent-remote-config-*.gitconfig")
+	file, err := os.CreateTemp("", "universal-code-remote-config-*.gitconfig")
 	if err != nil {
 		return nil, err
 	}

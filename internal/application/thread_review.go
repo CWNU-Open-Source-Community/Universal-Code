@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 const (

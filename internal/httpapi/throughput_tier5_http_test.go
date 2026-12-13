@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type tier5HTTPProvider struct {
@@ -590,7 +590,7 @@ func TestThroughputTier5_HTTP_StandardCodeDirectApplyAdvancesEpochAndContinuatio
 	runtime := application.CapabilityReadinessRuntime{
 		RunControlEnabled: true, RunExecutionEnabled: true, ExecutionPermissionControlEnabled: true, StandardCodePresetEnabled: true,
 		ExecutionPermissionCapabilities: caps,
-		LocalSandboxInstalled: true, LocalSandboxProven: true, LocalBackendReady: true,
+		LocalSandboxInstalled:           true, LocalSandboxProven: true, LocalBackendReady: true,
 		CommandRuntimeAdapters: []commandruntimeadapter.Identity{commandruntimeadapter.SandboxedWorkspace(
 			application.CommandRuntimeLocalSandboxBackend, "tier5-sc-http", "tier5-sc-http-gen")},
 	}

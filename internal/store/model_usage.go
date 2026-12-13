@@ -5,9 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // GetModelUsage uses the immutable model terminal receipts, which retain the

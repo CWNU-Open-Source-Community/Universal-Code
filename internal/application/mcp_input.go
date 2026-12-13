@@ -3,7 +3,7 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 func (s *ExtensionControlService) ListMCPInputs(ctx context.Context, runID string) ([]mcp.InputView, error) {

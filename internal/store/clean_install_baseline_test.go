@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestCleanInstallBaselineRequiresAProvablyEmptyMainSchema(t *testing.T) {
@@ -174,7 +174,7 @@ func TestCleanInstallBaselineMatchesRepresentativeLegacyUpgrades(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, version := range []int{1, 97, 128, 132, 171, 192, 198, 203, 205, 239} {
+	for _, version := range []int{1, 97, 128, 132, 171, 192, 198, 203, 205, 239, 241} {
 		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), fmt.Sprintf("legacy-v%d.db", version))
 			legacy := openUnmigratedSQLiteStore(t, path)

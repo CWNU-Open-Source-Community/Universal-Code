@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestRealGoplsAppliedDiagnosticDelta(t *testing.T) {
-	executable := strings.TrimSpace(os.Getenv("CYBERAGENT_GOPLS_SMOKE_BINARY"))
+	executable := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY"))
 	if executable == "" {
-		t.Skip("CYBERAGENT_GOPLS_SMOKE_BINARY is not set")
+		t.Skip("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY is not set")
 	}
 	for _, gitWorkspace := range []bool{false, true} {
 		t.Run(fmt.Sprintf("git=%t", gitWorkspace), func(t *testing.T) {

@@ -1,5 +1,7 @@
 # ADR 0114: Real Shell Transports And Supervised Debug Terminal
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0114-real-shell-transports-and-supervised-debug-terminal.md)
+
 - Status: Accepted
 - Date: 2026-08-18
 - Scope: Code Surface only; schemas v108 and v113
@@ -7,7 +9,7 @@
 
 ## Context
 
-Prayu already executed real typed Git operations, four conservative diagnostics,
+Universal-Code already executed real typed Git operations, four conservative diagnostics,
 one-shot native processes, and a user-owned Windows ConPTY terminal. Two gaps made
 the Code workflow materially weaker than Codex- or Claude-Code-style development:
 
@@ -101,7 +103,7 @@ that table; no row can revive a process or lease.
 
 ## Consequences
 
-- Prayu can run real PowerShell and Git Bash workflows instead of only executable
+- Universal-Code can run real PowerShell and Git Bash workflows instead of only executable
   argv, while keeping per-command review separate from Debug access.
 - Debug supports iterative CLI work and background jobs within one owned terminal,
   but only after a visible time-bound grant.

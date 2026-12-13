@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 func TestControlPlaneOwnsPeerDeliveryWorkerLifetime(t *testing.T) {

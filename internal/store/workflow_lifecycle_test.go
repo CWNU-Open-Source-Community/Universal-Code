@@ -1,13 +1,13 @@
 package store
 
 import (
-	"cyberagent-workbench/internal/domain"
 	"encoding/json"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 func TestWorkflowLifecycleClaimsPausedOnlyWhenMaintenanceIsDue(t *testing.T) {

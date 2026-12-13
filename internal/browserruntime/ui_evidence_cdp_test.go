@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
 func TestUIEvidenceCDPUsesFixedActionsCapturesDiagnosticsAndMasksScreenshot(t *testing.T) {

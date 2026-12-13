@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 func pnpmPlan(body []byte) projectprep.Plan {

@@ -7,6 +7,33 @@ import (
 	"testing"
 )
 
+func TestMockDefaultModelMatchesCatalogAndRoutes(t *testing.T) {
+	provider := NewMockProvider()
+	response, err := provider.Chat(t.Context(), ChatRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Model != "mock-universal-code" || !provider.SupportsTools(response.Model) {
+		t.Fatalf("unexpected default tool model %q", response.Model)
+	}
+	router := NewDefaultRouter()
+	for _, route := range []string{"", "ctf", "review"} {
+		if got := router.Resolve(route); got.Provider != "mock" || got.Model != response.Model {
+			t.Fatalf("route %q resolved to %+v", route, got)
+		}
+	}
+	models, err := provider.ListModels(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range models {
+		if model.ID == response.Model && model.DisplayName == "Mock Universal-Code" {
+			return
+		}
+	}
+	t.Fatalf("default model missing from catalog: %+v", models)
+}
+
 func TestMockProviderDeterministicResponse(t *testing.T) {
 	provider := NewMockProvider()
 	req := ChatRequest{Model: "mock-code", Messages: []Message{{Role: "user", Content: "build parser"}}}

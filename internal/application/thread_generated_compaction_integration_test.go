@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 const (
@@ -577,7 +577,7 @@ func (p *generatedProtocolProvider) respond(ctx context.Context, request llm.Cha
 
 func trackGeneratedFixture(t *testing.T, p *generatedProtocolProvider) {
 	t.Helper()
-	root := os.Getenv("TRAVERSE_GENERATED_TEST_EVIDENCE_DIR")
+	root := os.Getenv("UNIVERSAL_CODE_GENERATED_TEST_EVIDENCE_DIR")
 	if root == "" {
 		return
 	}

@@ -45,7 +45,7 @@ func TestWindowsLocalNamedPipeNamespaceProbe(t *testing.T) {
 		}
 	})
 	request := localWindowsTestRequest(t, backend, drydock, tools, "/tools", "/tools/probe.exe", []string{"-test.run=^TestWindowsLocalNamedPipeChildProbe$", "-test.v"})
-	request.Manifest.Environment = []EnvironmentBinding{{Name: "TRAVERSE_BOARD_LOCAL_CHILD", Source: EnvironmentLiteral, Value: "node-pipe"}}
+	request.Manifest.Environment = []EnvironmentBinding{{Name: "UNIVERSAL_CODE_LOCAL_CHILD", Source: EnvironmentLiteral, Value: "node-pipe"}}
 	request.Manifest.Resources.MemoryBytes = 512 * 1024 * 1024
 	result, err := backend.Run(t.Context(), request)
 	t.Logf("exit=%d cleanup=%t/%t err=%v stdout=%s stderr=%s", result.ExitCode, result.TreeReaped, result.ACLsRestored, err, result.Stdout.Data, result.Stderr.Data)
@@ -55,7 +55,7 @@ func TestWindowsLocalNamedPipeNamespaceProbe(t *testing.T) {
 }
 
 func TestWindowsLocalNamedPipeChildProbe(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_LOCAL_CHILD") != "node-pipe" {
+	if os.Getenv("UNIVERSAL_CODE_LOCAL_CHILD") != "node-pipe" {
 		t.Skip("synthetic LPAC child helper")
 	}
 	var token windows.Token
@@ -80,7 +80,7 @@ func TestWindowsLocalNamedPipeChildProbe(t *testing.T) {
 	for _, prefix := range []string{`\\?\pipe\uv\`, `\\.\pipe\LOCAL\uv\`} {
 		for _, exact := range []bool{false, true} {
 			for _, writeDACL := range []bool{false, true} {
-				name := fmt.Sprintf("%straverse-probe-%d-%t-%t", prefix, os.Getpid(), exact, writeDACL)
+				name := fmt.Sprintf("%suniversal-code-probe-%d-%t-%t", prefix, os.Getpid(), exact, writeDACL)
 				pointer, err := windows.UTF16PtrFromString(name)
 				if err != nil {
 					t.Fatal(err)

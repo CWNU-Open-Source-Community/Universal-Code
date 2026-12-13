@@ -35,8 +35,8 @@ const home = await mkdtemp(join(tmpdir(), "contributor-startup-"));
 const children = [];
 let browser;
 function start(command) {
-  const env = { ...process.env, CYBERAGENT_HOME: home, NO_COLOR: "1" };
-  for (const key of ["CYBERAGENT_API_TARGET", "VITE_API_BASE_URL", "CYBERAGENT_API_TOKEN", "CYBERAGENT_API_CONTROL_TOKEN"]) {
+  const env = { ...process.env, UNIVERSAL_CODE_HOME: home, NO_COLOR: "1" };
+  for (const key of ["UNIVERSAL_CODE_API_TARGET", "VITE_API_BASE_URL", "UNIVERSAL_CODE_API_TOKEN", "UNIVERSAL_CODE_API_CONTROL_TOKEN"]) {
     delete env[key];
   }
   // Windows PowerShell 5.1 also exercises legacy native-argument quoting.

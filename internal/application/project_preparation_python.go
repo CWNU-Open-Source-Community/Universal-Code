@@ -6,12 +6,12 @@ import (
 	"path"
 	"path/filepath"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 func preparePythonPreparationSpec(plan projectprep.Plan, adapter commandruntimeadapter.Identity, workspaceRoot string, testing bool, module string) (runner.CommandRuntimeSpec, error) {

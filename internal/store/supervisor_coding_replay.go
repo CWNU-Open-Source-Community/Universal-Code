@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/providerhistory"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/providerhistory"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 var supervisorCodingReplayStatements = []string{

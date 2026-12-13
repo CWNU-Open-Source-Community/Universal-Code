@@ -42,7 +42,7 @@ const cancellationResult: SessionSteeringCancellationView = {
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   sessionStorage.clear();
 });
 
@@ -97,7 +97,7 @@ describe("SessionComposer", () => {
     expect(first?.[2]).toBe(second?.[2]);
     expect(screen.getByLabelText("Message current Run")).toHaveValue("");
     expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)))
-      .toEqual(["prayu.locale.v1"]);
+      .toEqual(["universal-code.locale.v1"]);
     expect(sessionStorage.length).toBe(0);
   });
 
@@ -380,7 +380,7 @@ describe("SessionSteeringQueue", () => {
     expect(cancelSessionSteering.mock.calls[0]?.[3]).toBe(
       cancelSessionSteering.mock.calls[1]?.[3]);
     expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)))
-      .toEqual(["prayu.locale.v1"]);
+      .toEqual(["universal-code.locale.v1"]);
     expect(sessionStorage.length).toBe(0);
   });
 

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 type memoryStore struct {

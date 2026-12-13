@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 type scriptedDockerIOHTTPDoer struct {
@@ -285,7 +285,7 @@ func TestDockerContainerIOTransportAttachAndArchiveAllowlist(t *testing.T) {
 	}
 	exportPlan, err := NewDockerOutputExportPlan(idgen.New("sandbox-docker-attempt"), 1,
 		idgen.New("sandbox-docker-run"), testDockerContainerFingerprint(),
-		"/run/cyberagent/outputs", MaxDockerOutputFiles, MaxDockerOutputFileBytes,
+		"/run/universal-code/outputs", MaxDockerOutputFiles, MaxDockerOutputFileBytes,
 		MaxDockerOutputTotalBytes)
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +297,7 @@ func TestDockerContainerIOTransportAttachAndArchiveAllowlist(t *testing.T) {
 	}
 	_ = archive.Close()
 	if len(doer.requests) != 2 || doer.requests[1].Method != http.MethodGet ||
-		doer.requests[1].URL.RawQuery != "path=%2Frun%2Fcyberagent%2Foutputs" {
+		doer.requests[1].URL.RawQuery != "path=%2Frun%2Funiversal-code%2Foutputs" {
 		t.Fatalf("unexpected archive request: %#v", doer.requests[1])
 	}
 }
@@ -471,7 +471,7 @@ func TestDockerContainerOwnedIORejectsUnownedOutputTargetBeforeInspect(t *testin
 	_, doer, transport, request := testOwnedDockerIOTransport(t)
 	plan, err := NewDockerOutputExportPlan(request.AttemptID,
 		request.Ownership.ResourceGeneration, request.WriteRequest.Spec.RunID,
-		request.ResourceIDFingerprint, "/run/cyberagent/not-outputs",
+		request.ResourceIDFingerprint, "/run/universal-code/not-outputs",
 		MaxDockerOutputFiles, MaxDockerOutputFileBytes, MaxDockerOutputTotalBytes)
 	if err != nil {
 		t.Fatal(err)
@@ -501,9 +501,9 @@ func TestDockerContainerIOTransportRejectsEverythingElse(t *testing.T) {
 		{name: "archive root target", method: http.MethodGet, path: base + "/archive",
 			rawQuery: "path=%2F"},
 		{name: "archive unclean target", method: http.MethodGet, path: base + "/archive",
-			rawQuery: "path=%2Frun%2Fcyberagent%2Foutputs%2F"},
+			rawQuery: "path=%2Frun%2Funiversal-code%2Foutputs%2F"},
 		{name: "archive extra parameter", method: http.MethodGet, path: base + "/archive",
-			rawQuery: "path=%2Frun%2Fcyberagent%2Foutputs&force=1"},
+			rawQuery: "path=%2Frun%2Funiversal-code%2Foutputs&force=1"},
 		{name: "archive relative target", method: http.MethodGet, path: base + "/archive",
 			rawQuery: "path=outputs"},
 		{name: "wrong verb", method: http.MethodDelete, path: base, rawQuery: "v=1"},
@@ -542,7 +542,7 @@ func TestDockerContainerIOTransportResponseValidation(t *testing.T) {
 			transport := testDockerIOTransport(t, doer)
 			plan, err := NewDockerOutputExportPlan(idgen.New("sandbox-docker-attempt"), 1,
 				idgen.New("sandbox-docker-run"), testDockerContainerFingerprint(),
-				"/run/cyberagent/outputs", MaxDockerOutputFiles, MaxDockerOutputFileBytes,
+				"/run/universal-code/outputs", MaxDockerOutputFiles, MaxDockerOutputFileBytes,
 				MaxDockerOutputTotalBytes)
 			if err != nil {
 				t.Fatal(err)

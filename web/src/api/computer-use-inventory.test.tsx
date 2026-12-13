@@ -35,7 +35,7 @@ it("labels the host-provided MCP, omits connection credentials, and retains pinn
   const client = new APIClient("read", "/api/v1", "control", { extensionControlEnabled: true });
   vi.spyOn(client, "codeIntelInventory").mockResolvedValue({ protocol_version: "code-intel-lsp.v1",
     enabled: true, qualifications: [], servers: [], configurations: [] });
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: {
     queries: { retry: false }, mutations: { retry: false },
   } })}><LocaleProvider><ExtensionSettings client={client} selectedRunID="" selectedWorkspaceID="project-one" /></LocaleProvider></QueryClientProvider>);

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestProposalAndCredentialHTTPControlsAreDefaultOff(t *testing.T) {

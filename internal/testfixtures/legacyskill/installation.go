@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 // Seed opens an already migrated test database and inserts one pending intent.

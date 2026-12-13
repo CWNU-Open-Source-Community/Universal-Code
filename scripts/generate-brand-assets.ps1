@@ -1,5 +1,5 @@
 param(
-    [string]$SourcePath = "assets/branding/traverse-board-mark.png"
+    [string]$SourcePath = "assets/branding/universal-code-mark.png"
 )
 
 Set-StrictMode -Version Latest
@@ -360,7 +360,7 @@ function Write-WindowsResource {
 
     $outputPath = Join-Path $repoRoot $RelativeOutputPath
     # Both architectures embed the same Wails DPI and non-elevating manifest.
-    $manifestPath = Join-Path $repoRoot "packaging/windows/TraverseBoard.exe.manifest"
+    $manifestPath = Join-Path $repoRoot "packaging/windows/Universal-Code.exe.manifest"
     & go run github.com/akavel/rsrc@v0.10.2 `
         -arch $Architecture `
         -ico $IcoPath `
@@ -379,8 +379,8 @@ try {
         throw "Approved brand master must be exactly 427x420; got $($source.Width)x$($source.Height)."
     }
 
-    Write-PngAsset -Source $source -Size 512 -Indexed8 -RelativePath "web/src/assets/traverse-board-mark.png" | Out-Null
-    Write-PngAsset -Source $source -Size 32 -RelativePath "web/public/traverse-board-favicon-32.png" | Out-Null
+    Write-PngAsset -Source $source -Size 512 -Indexed8 -RelativePath "web/src/assets/universal-code-mark.png" | Out-Null
+    Write-PngAsset -Source $source -Size 32 -RelativePath "web/public/universal-code-favicon-32.png" | Out-Null
     Write-PngAsset -Source $source -Size 180 -RelativePath "web/public/apple-touch-icon.png" | Out-Null
     Write-PngAsset -Source $source -Size 50 -RelativePath "packaging/windows/Assets/StoreLogo.png" | Out-Null
     Write-PngAsset -Source $source -Size 300 -Indexed8 -RelativePath "packaging/windows/StoreListingIcon.png" | Out-Null
@@ -415,13 +415,13 @@ try {
             $bitmap.Dispose()
         }
     }
-    $icoPath = Join-Path $repoRoot "packaging/windows/TraverseBoard.ico"
+    $icoPath = Join-Path $repoRoot "packaging/windows/Universal-Code.ico"
     Write-Bytes -Path $icoPath -Bytes (New-IcoBytes -Entries $icoEntries)
 
     Write-WindowsResource -Architecture amd64 -IcoPath $icoPath `
-        -RelativeOutputPath "cmd/cyberagent-desktop/traverse_board_windows_amd64.syso"
+        -RelativeOutputPath "cmd/universal-code-desktop/universal_code_windows_amd64.syso"
     Write-WindowsResource -Architecture arm64 -IcoPath $icoPath `
-        -RelativeOutputPath "cmd/cyberagent-desktop/traverse_board_windows_arm64.syso"
+        -RelativeOutputPath "cmd/universal-code-desktop/universal_code_windows_arm64.syso"
 } finally {
     $source.Dispose()
 }

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func TestThreadSummaryContinuityRollsOnlyWithExactOriginalReceipt(t *testing.T) {

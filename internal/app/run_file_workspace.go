@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
 )
 
 func (a *App) newMCPWorkspaceRootProvider() mcp.WorkspaceRootProvider {

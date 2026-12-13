@@ -204,7 +204,7 @@ func (c *Client) do(ctx context.Context, method, target string, body io.Reader,
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("X-GitHub-Api-Version", RESTAPIVersion)
-	request.Header.Set("User-Agent", "Prayu-GitHub-Review/"+ProtocolVersion)
+	request.Header.Set("User-Agent", "Universal-Code-GitHub-Review/"+ProtocolVersion)
 	request.Header.Set("Authorization", "Bearer "+lease.value)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")

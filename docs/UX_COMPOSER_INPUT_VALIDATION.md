@@ -1,5 +1,7 @@
 # 输入、图片与原始附件验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_COMPOSER_INPUT_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-12。实施目录：`<workspace>`。这是本地未提交候选的有限验收记录，不是全项目完成或发布声明。
@@ -16,7 +18,7 @@
 
 ## 原文件进入工具的方式
 
-原 SQLite blob → 当前准备输入及同 Thread 已提交历史的精确集合 → 独立应用缓存 → 既有 `command_runtime`。通过固定环境变量 `TRAVERSE_ATTACHMENTS_DIR` 定位原件；文件身份、字节、manifest 与原 Job 指纹绑定，调用前重核。
+原 SQLite blob → 当前准备输入及同 Thread 已提交历史的精确集合 → 独立应用缓存 → 既有 `command_runtime`。通过固定环境变量 `UNIVERSAL_CODE_ATTACHMENTS_DIR` 定位原件；文件身份、字节、manifest 与原 Job 指纹绑定，调用前重核。
 
 Local 后端复用现有只读输入与 AppContainer 边界，附件目录不进入 PATH；FullAccess 保持原授权，不宣称宿主机只读隔离。不向用户仓库复制文件，不因附件自动扩大权限。未提供支持的命令工具或 Docker 不显示假的可用路径。历史集合取近期最多 64 个、当前输入优先，遗漏数量明确；达到历史上限不会阻断后续纯文字对话。
 
@@ -78,7 +80,7 @@ Local 后端复用现有只读输入与 AppContainer 边界，附件目录不进
 
 ## 最终本地试用包
 
-[TraverseBoard-UX-Composer-Input-V2.exe]（本地保留证据，未公开：`output/playwright/ux-composer-input/delivery-v2/TraverseBoard-UX-Composer-Input-V2.exe`），105361920 B，SHA256 `726fd33e9a8103a72c2d38cd0394eca0e9a017b15d5111f78bdf7d4bf5a06dd9`，root已独立核对。20项静态检查通过，1784个源码输入在构建期间不变、116个最终前端资源精确嵌入；amd64 GUI、PerMonitorV2/asInvoker、15图标、无DevTools构建标签。EXE没有启动，因此这些不等于原生窗口验收。较早 `delivery-final` 候选缺最后排版/标签修正，保留证据，以 V2 为准。
+[UniversalCode-UX-Composer-Input-V2.exe]（本地保留证据，未公开：`output/playwright/ux-composer-input/delivery-v2/UniversalCode-UX-Composer-Input-V2.exe`），105361920 B，SHA256 `726fd33e9a8103a72c2d38cd0394eca0e9a017b15d5111f78bdf7d4bf5a06dd9`，root已独立核对。20项静态检查通过，1784个源码输入在构建期间不变、116个最终前端资源精确嵌入；amd64 GUI、PerMonitorV2/asInvoker、15图标、无DevTools构建标签。EXE没有启动，因此这些不等于原生窗口验收。较早 `delivery-final` 候选缺最后排版/标签修正，保留证据，以 V2 为准。
 
 正常发送清空、实际原 ZIP 工具链、独立账本核对、最终浏览器浅深宽窄检查均已完成。原会话下载退出在干净 CLI 与直接 Chrome 未复现，原因仍未确定；对应失败记录保留。硬终止恢复最近草稿的保证、原生物理剪贴板与安全缓存自动回收仍是明确限制，不以本批完成掩盖。
 

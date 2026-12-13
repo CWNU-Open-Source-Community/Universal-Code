@@ -717,7 +717,7 @@ func (transport dockerEngineContainerLifecycleTransport) do(ctx context.Context,
 			newDockerContainerLifecycleError(DockerContainerLifecycleFailureInvalidResponse)
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "prayu/docker-lifecycle-probe-v1")
+	request.Header.Set("User-Agent", "universal-code/docker-lifecycle-probe-v1")
 	response, err := transport.doer.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {

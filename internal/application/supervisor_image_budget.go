@@ -1,8 +1,8 @@
 package application
 
 import (
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // Existing operator images and earlier projections share the router's byte

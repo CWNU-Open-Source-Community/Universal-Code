@@ -11,11 +11,11 @@ import (
 )
 
 const (
-	analyzerIsolationHelperModeEnv = "CYBERAGENT_ANALYZER_ISOLATION_HELPER_MODE"
-	analyzerIsolationHandleEnv     = "CYBERAGENT_ANALYZER_ISOLATION_HANDLE"
-	analyzerIsolationInputEnv      = "CYBERAGENT_ANALYZER_ISOLATION_INPUT"
-	analyzerIsolationStagingEnv    = "CYBERAGENT_ANALYZER_ISOLATION_STAGING"
-	analyzerIsolationOutsideEnv    = "CYBERAGENT_ANALYZER_ISOLATION_OUTSIDE"
+	analyzerIsolationHelperModeEnv = "UNIVERSAL_CODE_ANALYZER_ISOLATION_HELPER_MODE"
+	analyzerIsolationHandleEnv     = "UNIVERSAL_CODE_ANALYZER_ISOLATION_HANDLE"
+	analyzerIsolationInputEnv      = "UNIVERSAL_CODE_ANALYZER_ISOLATION_INPUT"
+	analyzerIsolationStagingEnv    = "UNIVERSAL_CODE_ANALYZER_ISOLATION_STAGING"
+	analyzerIsolationOutsideEnv    = "UNIVERSAL_CODE_ANALYZER_ISOLATION_OUTSIDE"
 )
 
 type analyzerImmutableHandleObservation struct {

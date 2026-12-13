@@ -149,7 +149,7 @@ func TestSecurityCandidateRejectsScriptLauncherAndPreviewMetadata(t *testing.T) 
 	}
 	t.Run("script launcher", func(t *testing.T) {
 		archive := packagedSecurityTestArchiveWithOptions(t, packagedSecurityArchiveOptions{
-			ExtraFiles: map[string][]byte{"Start-Traverse-Board.cmd": []byte("@echo off\r\n")},
+			ExtraFiles: map[string][]byte{"Start-Example.cmd": []byte("@echo off\r\n")},
 		})
 		if _, err := VerifyStandardCodeSecurityCandidate(executable, archive); err == nil {
 			t.Fatal("portable archive with a script launcher was accepted")
@@ -190,7 +190,7 @@ func packagedSecurityTestArchiveWithOptions(t *testing.T,
 	if err != nil {
 		t.Fatal(err)
 	}
-	archivePath := filepath.Join(t.TempDir(), "TraverseBoard-test.zip")
+	archivePath := filepath.Join(t.TempDir(), "Universal-Code-test.zip")
 	file, err := os.OpenFile(archivePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func packagedSecurityTestArchiveWithOptions(t *testing.T,
 		NodeLockSHA256: strings.Repeat("d", 64), CargoLockSHA256: strings.Repeat("d", 64),
 		EmbeddedAnalyzerSHA256: strings.Repeat("d", 64), TargetOS: runtime.GOOS,
 		TargetArch: runtime.GOARCH, CGOEnabled: "0", Trimpath: true,
-		BinaryName: "TraverseBoard.exe", SHA256: executableSHA, OperatorPreviewIncluded: false,
+		BinaryName: "Universal-Code.exe", SHA256: executableSHA, OperatorPreviewIncluded: false,
 		OperatorPreviewLauncherName: "", OperatorPreviewLauncherSHA256: "",
 		LocalTestGuideName:   "LOCAL-TEST-GUIDE.txt",
 		LocalTestGuideSHA256: hex.EncodeToString(guideDigest[:]),
@@ -223,7 +223,7 @@ func packagedSecurityTestArchiveWithOptions(t *testing.T,
 		t.Fatal(err)
 	}
 	files := map[string][]byte{
-		"TraverseBoard.exe":     binary,
+		"Universal-Code.exe":    binary,
 		"LOCAL-TEST-GUIDE.txt":  guide,
 		"LICENSE":               []byte("test license\n"),
 		"README.md":             []byte("test readme\n"),

@@ -6,10 +6,10 @@ $ErrorActionPreference = "Stop"
 $fixtureDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 # Explicit, pre-downloaded input; the build never contacts a package registry.
 # https://registry.npmjs.org/pnpm/-/pnpm-10.28.1.tgz
-$pnpmTarball = [Environment]::GetEnvironmentVariable("CYBERAGENT_STANDARD_CODE_PNPM_TARBALL")
+$pnpmTarball = [Environment]::GetEnvironmentVariable("UNIVERSAL_CODE_STANDARD_CODE_PNPM_TARBALL")
 $pnpmIntegrity = "sha512-fX27yp6ZRHt8O/enMoavqva+mSUeuUmLrvp9QGiS9nuHmts6HX5of8TMwaOIxxdfuq5WeiarRNEGe1T8sNajFg=="
 if ([string]::IsNullOrWhiteSpace($pnpmTarball)) {
-  throw "CYBERAGENT_STANDARD_CODE_PNPM_TARBALL must name the pre-downloaded pnpm 10.28.1 tarball ($pnpmIntegrity); this script does not download"
+  throw "UNIVERSAL_CODE_STANDARD_CODE_PNPM_TARBALL must name the pre-downloaded pnpm 10.28.1 tarball ($pnpmIntegrity); this script does not download"
 }
 $pnpmFile = Get-Item -LiteralPath $pnpmTarball -Force
 if ($pnpmFile.PSIsContainer -or ($pnpmFile.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
@@ -20,11 +20,11 @@ if ((Get-FileHash -LiteralPath $pnpmFile.FullName -Algorithm SHA512).Hash -ne $e
   throw "pnpm 10.28.1 tarball does not match its fixed SRI checksum"
 }
 $required = @(
-  "CYBERAGENT_STANDARD_CODE_GO_IMAGE_DIGEST",
-  "CYBERAGENT_STANDARD_CODE_NODE_IMAGE_DIGEST",
-  "CYBERAGENT_STANDARD_CODE_PYTHON_IMAGE_DIGEST",
-  "CYBERAGENT_STANDARD_CODE_RUST_IMAGE_DIGEST",
-  "CYBERAGENT_STANDARD_CODE_BUN_IMAGE_DIGEST"
+  "UNIVERSAL_CODE_STANDARD_CODE_GO_IMAGE_DIGEST",
+  "UNIVERSAL_CODE_STANDARD_CODE_NODE_IMAGE_DIGEST",
+  "UNIVERSAL_CODE_STANDARD_CODE_PYTHON_IMAGE_DIGEST",
+  "UNIVERSAL_CODE_STANDARD_CODE_RUST_IMAGE_DIGEST",
+  "UNIVERSAL_CODE_STANDARD_CODE_BUN_IMAGE_DIGEST"
 )
 
 $images = @{}
@@ -41,11 +41,11 @@ foreach ($name in $required) {
 }
 
 $ownedID = [guid]::NewGuid().ToString("N")
-$tag = "cyberagent-standard-code-fixture:issue133-$ownedID"
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ("cyberagent-standard-code-$ownedID")
+$tag = "universal-code-standard-code-fixture:issue133-$ownedID"
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-code-standard-code-$ownedID")
 $contextDirectory = Join-Path $work "context"
 $imageDirectory = Join-Path $work "image"
-$finalTar = Join-Path ([System.IO.Path]::GetTempPath()) ("cyberagent-standard-code-$ownedID.tar")
+$finalTar = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-code-standard-code-$ownedID.tar")
 $existingTag = docker image ls --filter "reference=$tag" --format "{{.Repository}}:{{.Tag}}"
 if ($LASTEXITCODE -ne 0) {
   throw "inspect prospective fixture tag failed"
@@ -89,11 +89,11 @@ try {
 
   $rawTagOwned = $true
   docker build --pull=false --network=none --provenance=false --platform linux/amd64 `
-    --build-arg "GO_IMAGE=$($images['CYBERAGENT_STANDARD_CODE_GO_IMAGE_DIGEST'])" `
-    --build-arg "NODE_IMAGE=$($images['CYBERAGENT_STANDARD_CODE_NODE_IMAGE_DIGEST'])" `
-    --build-arg "PYTHON_IMAGE=$($images['CYBERAGENT_STANDARD_CODE_PYTHON_IMAGE_DIGEST'])" `
-    --build-arg "RUST_IMAGE=$($images['CYBERAGENT_STANDARD_CODE_RUST_IMAGE_DIGEST'])" `
-    --build-arg "BUN_IMAGE=$($images['CYBERAGENT_STANDARD_CODE_BUN_IMAGE_DIGEST'])" `
+    --build-arg "GO_IMAGE=$($images['UNIVERSAL_CODE_STANDARD_CODE_GO_IMAGE_DIGEST'])" `
+    --build-arg "NODE_IMAGE=$($images['UNIVERSAL_CODE_STANDARD_CODE_NODE_IMAGE_DIGEST'])" `
+    --build-arg "PYTHON_IMAGE=$($images['UNIVERSAL_CODE_STANDARD_CODE_PYTHON_IMAGE_DIGEST'])" `
+    --build-arg "RUST_IMAGE=$($images['UNIVERSAL_CODE_STANDARD_CODE_RUST_IMAGE_DIGEST'])" `
+    --build-arg "BUN_IMAGE=$($images['UNIVERSAL_CODE_STANDARD_CODE_BUN_IMAGE_DIGEST'])" `
     -t $tag $contextDirectory
   if ($LASTEXITCODE -ne 0) { throw "build fixed Standard Code image failed" }
 
@@ -128,19 +128,19 @@ try {
   if (($null -ne $config.Env -and @($config.Env).Count -ne 0) -or
       $null -ne $config.Volumes -or $null -eq $config.Labels -or
       @($config.Labels.PSObject.Properties).Count -ne 5 -or
-      $config.Labels.'org.traverse-board.project-actions' -ne '1' -or
-      $config.Labels.'org.traverse-board.project-preparation' -ne '1' -or
-      $config.Labels.'org.traverse-board.pnpm-version' -ne '10.28.1' -or
-      $config.Labels.'org.traverse-board.yarn-version' -ne '1.22.22' -or
-      $config.Labels.'org.traverse-board.bun-version' -ne '1.4.3' -or
+      $config.Labels.'org.universal-code.project-actions' -ne '1' -or
+      $config.Labels.'org.universal-code.project-preparation' -ne '1' -or
+      $config.Labels.'org.universal-code.pnpm-version' -ne '10.28.1' -or
+      $config.Labels.'org.universal-code.yarn-version' -ne '1.22.22' -or
+      $config.Labels.'org.universal-code.bun-version' -ne '1.4.3' -or
       $config.User -ne "65532:65532" -or $config.WorkingDir -ne "/workspace" -or
       @($config.Entrypoint).Count -ne 1 -or
-      $config.Entrypoint[0] -ne "/traverse-board/standard-code-runner") {
+      $config.Entrypoint[0] -ne "/universal-code/standard-code-runner") {
     throw "fixed Standard Code image config is not exact"
   }
   $digest = ($repoDigest -split '@')[-1]
-  Write-Output "CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST=$digest"
-  Write-Output "CYBERAGENT_STANDARD_CODE_DOCKER_TEST_IMAGE_DIGEST=$digest"
+  Write-Output "UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST=$digest"
+  Write-Output "UNIVERSAL_CODE_STANDARD_CODE_DOCKER_TEST_IMAGE_DIGEST=$digest"
   # The successfully validated final tag is the requested fixture output.
   $rawTagOwned = $false
 } finally {
@@ -152,7 +152,7 @@ try {
   }
   if ($workOwned -and (Test-Path -LiteralPath $work)) {
     $resolvedWork = [System.IO.Path]::GetFullPath($work)
-    $expectedWork = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetTempPath()) ("cyberagent-standard-code-$ownedID")))
+    $expectedWork = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetTempPath()) ("universal-code-standard-code-$ownedID")))
     $workEntry = Get-Item -LiteralPath $resolvedWork -Force
     if ($resolvedWork -ne $expectedWork -or -not $workEntry.PSIsContainer -or
         ($workEntry.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {

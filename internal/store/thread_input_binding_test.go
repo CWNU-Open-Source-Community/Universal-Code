@@ -4,12 +4,12 @@ import (
 	"strconv"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/runactivity"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 func TestThreadInputBindingStaysAtQueueAcrossAutomaticToolBoundaries(t *testing.T) {

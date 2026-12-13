@@ -1,5 +1,7 @@
 # ADR 0071: Inert Browser Executable Identity, Profile Lifecycle, And Sealed CDP
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0071-inert-browser-executable-profile-lifecycle-and-sealed-cdp.md)
+
 - Status: Accepted
 - Date: 2026-07-23
 - Scope: non-schema Go browser-runtime adapters with no product execution
@@ -51,7 +53,7 @@ remain separate gates.
 
 This batch does not launch a browser or any other process, connect to a target or proxy, resolve
 DNS, create a profile root, write an owner marker, delete a directory, read a credential, mutate
-or replay a request, or commit an Artifact. Wails WebView2 remains only the Prayu renderer.
+or replay a request, or commit an Artifact. Wails WebView2 remains only the Universal-Code renderer.
 
 The executable identity is discovery evidence, not an allowlist or TOCTOU-safe launch handle.
 The cleanup plan is an exact candidate, not deletion permission. A Fake CDP success is synthetic
@@ -71,7 +73,7 @@ Docker, Shell, Provider, Store/Event, or Artifact path ran.
 
 ## Consequences
 
-- Prayu can now describe installed-browser identity, disposable-profile ownership, recovery,
+- Universal-Code can now describe installed-browser identity, disposable-profile ownership, recovery,
   cleanup, and CDP result shapes without claiming an operational built-in browser.
 - The next batch must close publisher trust, handle-bound revalidation, durable launch ownership,
   process-tree cleanup, and operator review before any real browser start is considered.

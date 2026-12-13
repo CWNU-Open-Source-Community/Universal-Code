@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 )
 
 type runBinding struct {

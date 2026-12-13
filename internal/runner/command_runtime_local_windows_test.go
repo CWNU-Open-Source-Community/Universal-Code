@@ -17,7 +17,7 @@ import (
 func TestLocalSandboxPowerShellCommandBodyExitSemantics(t *testing.T) {
 	executable, err := resolveCommandRuntimeShell(CommandRuntimePowerShell)
 	if err != nil || !strings.EqualFold(filepath.Base(executable), "pwsh.exe") {
-		t.Skipf("trusted PowerShell 7 is unavailable; configure CYBERAGENT_POWERSHELL_PATH to run the real shell regression: %v", err)
+		t.Skipf("trusted PowerShell 7 is unavailable; configure UNIVERSAL_CODE_POWERSHELL_PATH to run the real shell regression: %v", err)
 	}
 	windowsRoot, err := controlledWindowsDirectory()
 	if err != nil {
@@ -96,7 +96,7 @@ func TestLocalSandboxRejectsSystemPowerShellBeforeLaunchSpec(t *testing.T) {
 	if _, err := os.Stat(executable); err != nil {
 		t.Skipf("system Windows PowerShell is unavailable: %v", err)
 	}
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", executable)
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", executable)
 	resolved, err := NormalizeLocalSandboxCommandRuntimeSpec(commandRuntimeTestPowerShellSpec(), t.TempDir())
 	if !errors.Is(err, ErrCommandRuntimeLocalPowerShell) ||
 		resolved.ExecutablePath != "" || len(resolved.CanonicalArgv) != 0 {

@@ -1,5 +1,7 @@
 # ADR 0121: 持久化有界监控与结构化诊断 / Durable Bounded Monitoring and Structured Diagnostics
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0121-durable-scheduled-monitoring-and-structured-diagnostics.md)
+
 Date: 2026-08-20
 
 ## Status / 状态
@@ -102,7 +104,7 @@ Benefits:
 
 Costs and residuals:
 
-- process-local scheduling runs only while an explicitly configured Prayu process is alive;
+- process-local scheduling runs only while an explicitly configured Universal-Code process is alive;
 - notifications are durable in-product records, not email/push delivery;
 - wall-clock and OS suspend can delay a wake, resolved by the selected misfire policy;
 - structured diagnostics intentionally omit raw evidence, so an operator may still need a

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func RenderGitHubAnnotations(result GateResult) ([]byte, error) {
@@ -26,7 +26,7 @@ func RenderGitHubAnnotations(result GateResult) ([]byte, error) {
 				"line="+strconv.Itoa(match.LineStart),
 				"endLine="+strconv.Itoa(match.LineEnd))
 		}
-		title := fmt.Sprintf("CyberAgent %s: %s",
+		title := fmt.Sprintf("Universal-Code %s: %s",
 			strings.ToUpper(string(match.Severity)), match.Title)
 		properties = append(properties,
 			"title="+escapeGitHubCommandProperty(title))

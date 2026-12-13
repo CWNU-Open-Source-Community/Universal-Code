@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
 )
 
 func TestProduceRejectsRetiredFallbackBeforeReadingProductState(t *testing.T) {
@@ -83,7 +83,7 @@ func TestEvidenceFilesBindLaunchAndEveryManualProjection(t *testing.T) {
 	runbook := validRunbook()
 	launch := launchRecord{ProtocolVersion: "standard_code_product_launch.v1",
 		CandidateSHA256:  runbook.CandidateSHA256,
-		ExecutableName:   "TraverseBoard.exe",
+		ExecutableName:   "Universal-Code.exe",
 		ExecutableSHA256: runbook.CandidateSHA256, Arguments: []string{},
 		ProcessID: 4242, StartedAt: time.Now().UTC()}
 	launchBytes, err := json.Marshal(launch)
@@ -146,7 +146,7 @@ func TestEvidenceFilesBindLaunchAndEveryManualProjection(t *testing.T) {
 	runbook.Platforms[0].EvidencePath = "windows_10/repaired.png"
 	runbook.Platforms[0].EvidenceSHA256 = writeEvidence(runbook.Platforms[0].EvidencePath,
 		[]byte("repaired platform evidence"))
-	launch.ExecutableName = "Start-Traverse-Board.cmd"
+	launch.ExecutableName = "Start-Example.cmd"
 	launchBytes, err = json.Marshal(launch)
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestEvidenceFilesBindLaunchAndEveryManualProjection(t *testing.T) {
 	if err := validateEvidenceFiles(root, runbook); err == nil {
 		t.Fatal("script launcher was accepted as the direct product entry")
 	}
-	launch.ExecutableName = "TraverseBoard.exe"
+	launch.ExecutableName = "Universal-Code.exe"
 	launch.Arguments = []string{"--operator-preview"}
 	launchBytes, err = json.Marshal(launch)
 	if err != nil {
@@ -215,8 +215,8 @@ func TestReportSealRejectsTamperingAndIncompleteTruth(t *testing.T) {
 
 func TestValidateCandidateBindsExactPortableFilesAndOracle(t *testing.T) {
 	root := t.TempDir()
-	binaryPath := filepath.Join(root, "TraverseBoard.exe")
-	zipPath := filepath.Join(root, "TraverseBoard-portable-v0.1.0-test-windows-amd64.zip")
+	binaryPath := filepath.Join(root, "Universal-Code.exe")
+	zipPath := filepath.Join(root, "Universal-Code-portable-v0.1.0-test-windows-amd64.zip")
 	metadataPath := filepath.Join(root, "release-metadata.json")
 	manifestPath := filepath.Join(root, "portable-zip-manifest.json")
 	fixturePath := filepath.Join(root, "fixture-set.json")
@@ -235,7 +235,7 @@ func TestValidateCandidateBindsExactPortableFilesAndOracle(t *testing.T) {
 		RustVersion: "rustc 1.97.1", GoSumSHA256: digest, NodeLockSHA256: digest,
 		CargoLockSHA256: digest, EmbeddedAnalyzerSHA256: digest, TargetOS: "windows",
 		TargetArch: "amd64", CGOEnabled: "1", Trimpath: true,
-		BinaryName: "TraverseBoard.exe", SHA256: binaryHash,
+		BinaryName: "Universal-Code.exe", SHA256: binaryHash,
 		OperatorPreviewIncluded:       false,
 		OperatorPreviewLauncherName:   "",
 		OperatorPreviewLauncherSHA256: "",
@@ -247,11 +247,11 @@ func TestValidateCandidateBindsExactPortableFilesAndOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTestFile(t, metadataPath, metadataBytes)
-	contents := []string{"TraverseBoard.exe", "LOCAL-TEST-GUIDE.txt",
+	contents := []string{"Universal-Code.exe", "LOCAL-TEST-GUIDE.txt",
 		"LICENSE", "README.md", "NOTICE", "sbom.json",
 		"release-metadata.json"}
 	archiveFiles := map[string][]byte{
-		"TraverseBoard.exe":     binaryBytes,
+		"Universal-Code.exe":    binaryBytes,
 		"LOCAL-TEST-GUIDE.txt":  guide,
 		"LICENSE":               []byte("test license\n"),
 		"README.md":             []byte("test readme\n"),
@@ -309,7 +309,7 @@ func TestValidateCandidateBindsExactPortableFilesAndOracle(t *testing.T) {
 		oracle.ManifestSHA256 != definition.ManifestSHA256 {
 		t.Fatalf("unexpected candidate/oracle: %#v %#v", candidate, oracle)
 	}
-	legacyLauncherName := "Start-Traverse-Board.cmd"
+	legacyLauncherName := "Start-Example.cmd"
 	legacyLauncher := []byte("@echo off\r\n")
 	legacyContents := append(append([]string(nil), contents...), legacyLauncherName)
 	archiveFiles[legacyLauncherName] = legacyLauncher

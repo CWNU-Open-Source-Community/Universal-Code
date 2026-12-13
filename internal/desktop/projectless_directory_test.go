@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func TestChooseProjectlessDirectoryUsesNativeSelectionOnly(t *testing.T) {

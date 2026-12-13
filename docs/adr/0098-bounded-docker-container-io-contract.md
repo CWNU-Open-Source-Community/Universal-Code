@@ -1,5 +1,7 @@
 # ADR 0098: Bounded Docker Container I/O Contract
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0098-bounded-docker-container-io-contract.md)
+
 Date: 2026-08-14
 
 ## Status
@@ -27,7 +29,7 @@ container perspective.
    manifest of canonical container-relative paths, SHA-256, size, and media
    type, bound to the lifecycle attempt/generation, plan, observation, Run,
    Mission, Workspace, and spec fingerprints. The input mount target stays
-   fixed at /run/cyberagent/inputs with read-only access; the spec invariant
+   fixed at /run/universal-code/inputs with read-only access; the spec invariant
    of exactly one writable (dedicated output) mount is unchanged. A mount
    isolation verifier checks real inspection mounts: the output target is the
    only writable mount in its tree and the input/workspace trees are

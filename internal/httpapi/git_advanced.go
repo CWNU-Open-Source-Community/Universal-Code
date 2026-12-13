@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
 )
 
 const MaxGitAdvancedRequestBodyBytes = 128 * 1024
@@ -81,10 +81,10 @@ func (a *API) serveGitAdvanced(writer http.ResponseWriter, request *http.Request
 		return
 	}
 	authorization := a.tokenHash
-	realm := `Bearer realm="CyberAgent API"`
+	realm := `Bearer realm="Universal-Code API"`
 	if action != "discover-hunks" {
 		authorization = a.controlTokenHash
-		realm = `Bearer realm="CyberAgent Control API"`
+		realm = `Bearer realm="Universal-Code Control API"`
 	}
 	if !a.authorized(request, authorization) {
 		writer.Header().Set("WWW-Authenticate", realm)
@@ -187,7 +187,7 @@ func (a *API) serveGitAdvancedProjection(writer http.ResponseWriter,
 		return
 	}
 	if !a.authorized(request, a.tokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid bearer authorization is required"), http.StatusUnauthorized)
 		return

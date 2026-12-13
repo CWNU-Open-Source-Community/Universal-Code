@@ -1,5 +1,7 @@
 # S：失败反馈、命令结果层级与 Windows DPI 资源
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_S_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-10，实施树 `<workspace>`，分支 `codex/ux-journey-convergence`，基线 HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2`。用户在 R 剩余项截图上要求继续处理，随后明确“先完成后台验证，原生窗口稍后检查”。本批后台与浏览器限定验收已完成；原生高 DPI 显示尚未验收。所有 A–S 修改仍未提交、推送、合并或发布。
@@ -56,13 +58,13 @@
 
 最初 R 前端诊断基线曾在独立 home、dummy 本机模型配置下启动；隐藏窗口无句柄，后续可见基线激活失败，捕获出现其他全屏应用内容，无法据此判断原生渲染是否正常。没有输入到用户的其他应用、没有操作密钥授权窗口。用户要求后台优先后，核对 PID/路径并关闭了我们自己的基线窗口。没有改变系统缩放或安全设置。
 
-最新普通包 `TraverseBoard-UX-S-native-2.exe` SHA256 `e3661d9b14f2991f1c795e40b6897a63228e6de040dc500b1cbad821273ca0db`，不含 devtools、未启动。2,372 源/资源文件（含 116 个 dist 文件）构建前后无变化，最终 PE 含准确 manifest、完整 15 图像；arm64 仅验证资源，不是平台运行验证。[包冻结证据](../output/playwright/ux-phase-s/native-artifact-freeze-2.json)。
+最新普通包 `UniversalCode-UX-S-native-2.exe` SHA256 `e3661d9b14f2991f1c795e40b6897a63228e6de040dc500b1cbad821273ca0db`，不含 devtools、未启动。2,372 源/资源文件（含 116 个 dist 文件）构建前后无变化，最终 PE 含准确 manifest、完整 15 图像；arm64 仅验证资源，不是平台运行验证。[包冻结证据](../output/playwright/ux-phase-s/native-artifact-freeze-2.json)。
 
 后续仍需：实际 Windows/WebView2 高 DPI、多屏切换与 Acrylic；全键盘/屏幕阅读器；权限与交付页其余内部术语/枚举、交付页静态 Run“运行中”与当前工作轮 idle 的表达、未配置 Standard Code 时的冗余信息。此次没有清空所有内部信息，也没有处理旧 risk_escalation 输出结构、历史乱码恢复、真实 LSP、全文搜索/大历史性能和其余 F01–F14。原生检查由用户明确延后，不再强行打开窗口。
 
 ## 当前环境与续接
 
-- 当前 API PID **150464**，`127.0.0.1:18874`，S `cyberagent-ux-s.exe`，SHA256 `540517a6591f2de89d30b4c1de3ddaea62685d16c73bab375df51dfff93d9d25`。
+- 当前 API PID **150464**，`127.0.0.1:18874`，S `universal-code-ux-s.exe`，SHA256 `540517a6591f2de89d30b4c1de3ddaea62685d16c73bab375df51dfff93d9d25`。
 - S provider PID **125240**，18875；脚本化本机响应，无真实供应商密钥。Q 旧 provider PID 130732/18871 仍空闲；R API PID 105128 已在 Q 只读 117 项通过并核身份后停止。S API 131720 是前一实例，已在空闲核对后被 150464 替代。
 - S Thread `thread-run-20260910151911-eb9055a4f0b5`，Run `run-20260910151911-eb9055a4f0b5`，Session `sess-20260910151911-503158cb08f3`，Workspace `ws-import-686b3524b2074fe692d18ff6`。
 - 最终 JS SHA256 `bcc22f596e7ee06ed05c6939cc3ffcaf25aa14af81c515cb32bdd50c5d924de0`。API 会启动时缓存前端，后续换包需核当前实际 JS 和空闲状态，不能只重建 dist 就称已验新前端。

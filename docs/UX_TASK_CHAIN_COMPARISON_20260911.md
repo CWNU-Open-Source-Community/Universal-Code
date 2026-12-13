@@ -1,5 +1,7 @@
 # 完整任务链路与下一步功能建议
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_TASK_CHAIN_COMPARISON_20260911.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-11。基于当前未提交实施树、A–S 与统一框架验收、当日打开的官方文档。CC 指 Claude Code；区分 CLI 与桌面能力。本次是只读评估，不是三款产品的同条件性能测试，也未开始实施以下建议。
@@ -12,7 +14,7 @@
 
 **第3/4项后续实施（同日，最新状态覆盖下方评估基线）：** 图片粘贴/预览/删除/真实图像传入与应用预览已完成限定验收，见 [图片与预览](UX_IMAGES_PREVIEW_VALIDATION.md)。任务级审阅/Git/PR已接通并完成独立仓库与环回协议验收，见 [交付流程](UX_TASK_DELIVERY_VALIDATION.md)；其后完成 [交付与Inspector收敛](UX_DELIVERY_CONVERGENCE_VALIDATION.md)。下表第3/4项缺口描述已成为修复前基线，不能继续当作当前完全缺失。真实GitHub账号、模型自主按评论修复和原生DPI仍未据此验收；第5/6项尚未成为新的实施授权。最新剩余源码复核见工作必读v1.86。
 
-Traverse Board 的基本编程循环已有真实证据：接入工程、实际检索/安装、文件创建、运行测试、修复失败、审阅交付和原对话继续。见 [真实工程验收](UX_REAL_AGENT_ACCEPTANCE.md)。Q 后续解决审批自动续跑、模型切换设置保持和具体失败反馈；统一框架解决对话/Inspector/设置割裂。不能重列为完全没有这些功能。
+Universal-Code 的基本编程循环已有真实证据：接入工程、实际检索/安装、文件创建、运行测试、修复失败、审阅交付和原对话继续。见 [真实工程验收](UX_REAL_AGENT_ACCEPTANCE.md)。Q 后续解决审批自动续跑、模型切换设置保持和具体失败反馈；统一框架解决对话/Inspector/设置割裂。不能重列为完全没有这些功能。
 
 与成熟产品相比，仍缺少充分验证的长期连续使用体验，以及从需求到可合并代码的完整工作流。一个经过人工干预和模型切换的工程成功，不能证明稳定无人干预完成；UI统一也不能证明模型能力提升。不提供“完成度百分比”或未经控制的 harness 排名。
 

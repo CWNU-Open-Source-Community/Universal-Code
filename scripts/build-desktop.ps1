@@ -11,8 +11,8 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory))
 $repositoryFull = [System.IO.Path]::GetFullPath($repositoryRoot)
-$binaryPath = Join-Path $outputRoot "TraverseBoard.exe"
-$reproBinaryPath = Join-Path $outputRoot "TraverseBoard.repro.exe"
+$binaryPath = Join-Path $outputRoot "Universal-Code.exe"
+$reproBinaryPath = Join-Path $outputRoot "Universal-Code.repro.exe"
 $metadataPath = Join-Path $outputRoot "release-metadata.json"
 $guideName = "LOCAL-TEST-GUIDE.txt"
 $guideSourcePath = Join-Path $repositoryRoot "packaging/windows/$guideName"
@@ -21,7 +21,7 @@ $goSumPath = Join-Path $repositoryRoot "go.sum"
 $nodeLockPath = Join-Path $repositoryRoot "web/package-lock.json"
 $cargoLockPath = Join-Path $repositoryRoot "analyzers/Cargo.lock"
 $rustToolchainPath = Join-Path $repositoryRoot "analyzers/rust-toolchain.toml"
-$embeddedAnalyzerPath = Join-Path $repositoryRoot "internal/analyzer/embedded/cyberagent-analyzer-fixture.wasm"
+$embeddedAnalyzerPath = Join-Path $repositoryRoot "internal/analyzer/embedded/universal-code-analyzer-fixture.wasm"
 
 if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
     throw "Desktop portable build currently supports only Windows"
@@ -108,7 +108,7 @@ try {
         go test ./internal/desktop ./internal/webui -count=1 `
             -skip '^TestWindowsControlPlaneConsumesValidatedLocalSandboxReadiness$'
     } "Desktop Go boundary tests failed"
-    Invoke-Checked { go test -count=1 -tags "desktop,wv2runtime.error" ./cmd/cyberagent-desktop ./web } "Wails adapter tests failed"
+    Invoke-Checked { go test -count=1 -tags "desktop,wv2runtime.error" ./cmd/universal-code-desktop ./web } "Wails adapter tests failed"
 
     $revision = (& git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$') {
@@ -156,20 +156,16 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
-    # Current end-user builds launch TraverseBoard.exe directly. Remove stale
-    # generated shortcuts so an incremental build cannot accidentally publish
-    # either the pre-brand or current-brand developer launcher.
-    foreach ($staleLauncher in @(
-            "Start-Prayu-Operator-Preview.cmd",
-            "Start-Traverse-Board.cmd"
-        )) {
-        $staleLauncherPath = Join-Path $outputRoot $staleLauncher
-        if (Test-Path -LiteralPath $staleLauncherPath -PathType Leaf) {
-            Remove-Item -LiteralPath $staleLauncherPath -Force
-        }
+    # Refuse to mix another build's launchers with the current release.
+    $otherLaunchers = @(Get-ChildItem -LiteralPath $outputRoot -File -Force | Where-Object {
+            $_.Extension -in @(".exe", ".cmd") -and
+                $_.Name -notin @("Universal-Code.exe", "Universal-Code.direct.exe", "Universal-Code.repro.exe")
+        })
+    if ($otherLaunchers.Count -gt 0) {
+        throw "Desktop output contains other executables or launch scripts. Choose a clean -OutputDirectory."
     }
     foreach ($staleReleaseBinding in @(
-            "TraverseBoard.direct.exe",
+            "Universal-Code.direct.exe",
             "direct-exe-signing-request.json",
             "direct-exe-signing-handoff.json",
             "direct-exe-signing.json",
@@ -183,24 +179,24 @@ try {
     Copy-Item -LiteralPath $guideSourcePath -Destination $guidePath -Force
     $ldflags = @(
         "-s", "-w", "-H=windowsgui",
-        "-X=cyberagent-workbench/internal/buildinfo.Version=$Version",
-        "-X=cyberagent-workbench/internal/buildinfo.Revision=$revision",
-        "-X=cyberagent-workbench/internal/buildinfo.SourceDateEpoch=$sourceDateEpoch",
-        "-X=cyberagent-workbench/internal/buildinfo.Modified=$modified",
-        "-X=cyberagent-workbench/internal/buildinfo.CGOEnabled=$cgoEnabled"
+        "-X=github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo.Version=$Version",
+        "-X=github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo.Revision=$revision",
+        "-X=github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo.SourceDateEpoch=$sourceDateEpoch",
+        "-X=github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo.Modified=$modified",
+        "-X=github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo.CGOEnabled=$cgoEnabled"
     ) -join " "
     $previousSourceDateEpoch = $env:SOURCE_DATE_EPOCH
     $env:SOURCE_DATE_EPOCH = $sourceDateEpoch
     try {
         Invoke-Checked {
             go build -tags "desktop,production,wv2runtime.error" -trimpath -ldflags $ldflags `
-                -o $binaryPath ./cmd/cyberagent-desktop
+                -o $binaryPath ./cmd/universal-code-desktop
         } "Desktop production build failed"
         $reproducible = $false
         if ($VerifyReproducible) {
             Invoke-Checked {
                 go build -tags "desktop,production,wv2runtime.error" -trimpath -ldflags $ldflags `
-                    -o $reproBinaryPath ./cmd/cyberagent-desktop
+                    -o $reproBinaryPath ./cmd/universal-code-desktop
             } "Desktop reproducibility build failed"
             $firstHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $binaryPath).Hash
             $secondHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $reproBinaryPath).Hash
@@ -237,7 +233,7 @@ try {
         target_arch = $targetArch
         cgo_enabled = $cgoEnabled
         trimpath = $true
-        binary_name = "TraverseBoard.exe"
+        binary_name = "Universal-Code.exe"
         sha256 = $hash
         operator_preview_included = $false
         operator_preview_launcher_name = ""
@@ -268,7 +264,7 @@ finally {
 Write-Output "desktop_binary: $binaryPath"
 Write-Output "desktop_sha256: $hash"
 Write-Output "release_metadata: $metadataPath"
-Write-Output "desktop_launch_contract: direct TraverseBoard.exe with no launcher script"
+Write-Output "desktop_launch_contract: direct Universal-Code.exe with no launcher script"
 Write-Output "local_test_guide: $guidePath"
 Write-Output "desktop_reproducible: $reproducible"
 Write-Output "desktop_installer_included: false"

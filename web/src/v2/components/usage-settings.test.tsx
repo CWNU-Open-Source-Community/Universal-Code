@@ -27,8 +27,8 @@ const data: UsageStatistics = {
   activity_days: [{ date: "2026-10-19", calls: 4, total_tokens: 1500 }],
 };
 
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "en-US"));
-afterEach(() => { localStorage.removeItem("prayu.locale.v1"); vi.restoreAllMocks(); });
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "en-US"));
+afterEach(() => { localStorage.removeItem("universal-code.locale.v1"); vi.restoreAllMocks(); });
 
 function setup(get = vi.fn().mockResolvedValue(data), integrated = false, threadID = "") {
   const onOpenThread = vi.fn();

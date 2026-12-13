@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // This private plan is frozen while constructing a Registry. Qualification
@@ -35,11 +35,11 @@ func (r *Registry) probeGeminiHarness(ctx context.Context, ref llm.ModelRef, bas
 		return llm.HarnessQualification{}, 0, 0, err
 	}
 	nonces := []string{hex.EncodeToString(nonceBytes[:16]), hex.EncodeToString(nonceBytes[16:])}
-	tool := llm.ToolSpec{Name: "prayu_harness_echo",
+	tool := llm.ToolSpec{Name: "universal_code_harness_echo",
 		Description: "Return the supplied qualification nonce without side effects.",
 		Parameters:  json.RawMessage(`{"type":"object","additionalProperties":false,"required":["nonce"],"properties":{"nonce":{"type":"string"}}}`)}
 	request := llm.ChatRequest{Messages: []llm.Message{
-		{Role: "system", Content: "Universal Code Gemini model Harness qualification. Call only prayu_harness_echo exactly once with nonce " + nonces[0] +
+		{Role: "system", Content: "Universal-Code Gemini model Harness qualification. Call only universal_code_harness_echo exactly once with nonce " + nonces[0] +
 			". After its result, call the same tool exactly once with nonce " + nonces[1] +
 			". After the second result, return exactly one JSON object with version " + HarnessProbeProtocolVersion + ", status ok, and nonce " + nonces[0] +
 			". Do not call further tools. No external work is performed by this probe."},

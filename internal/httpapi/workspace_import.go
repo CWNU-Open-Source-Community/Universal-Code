@@ -10,10 +10,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 const (
@@ -51,7 +51,7 @@ func (a *API) serveWorkspaceImport(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid control bearer authorization is required"), http.StatusUnauthorized)
 		return

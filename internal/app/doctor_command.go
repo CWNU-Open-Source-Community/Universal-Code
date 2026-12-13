@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/buildinfo"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo"
 )
 
 func (a *App) doctorCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent doctor <portable|snapshot|bundle|browser-network-probe|browser-network-review|browser-readiness>")
+		return errors.New("usage: universal-code doctor <portable|snapshot|bundle|browser-network-probe|browser-network-review|browser-readiness>")
 	}
 	switch args[0] {
 	case "portable":
@@ -31,7 +31,7 @@ func (a *App) doctorCommand(ctx context.Context, args []string) error {
 	case "browser-readiness":
 		return a.doctorBrowserReadinessCommand(ctx, args[1:])
 	default:
-		return errors.New("usage: cyberagent doctor <portable|snapshot|bundle|browser-network-probe|browser-network-review|browser-readiness>")
+		return errors.New("usage: universal-code doctor <portable|snapshot|bundle|browser-network-probe|browser-network-review|browser-readiness>")
 	}
 }
 
@@ -45,7 +45,7 @@ func (a *App) doctorSnapshotCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 {
-		return errors.New("usage: cyberagent doctor snapshot [--run <run-id>] [--json]")
+		return errors.New("usage: universal-code doctor snapshot [--run <run-id>] [--json]")
 	}
 	if err := a.ensureStore(); err != nil {
 		return err
@@ -92,7 +92,7 @@ func (a *App) doctorBundleCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 || strings.TrimSpace(*runID) == "" {
-		return errors.New("usage: cyberagent doctor bundle --run <run-id> [--after <sequence>] [--limit <1..100>] [--from <RFC3339>] [--to <RFC3339>]")
+		return errors.New("usage: universal-code doctor bundle --run <run-id> [--after <sequence>] [--limit <1..100>] [--from <RFC3339>] [--to <RFC3339>]")
 	}
 	from, err := parseOptionalDiagnosticTime(*fromText)
 	if err != nil {
@@ -125,7 +125,7 @@ func (a *App) doctorPortableCommand(args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 {
-		return errors.New("usage: cyberagent doctor portable [--json]")
+		return errors.New("usage: universal-code doctor portable [--json]")
 	}
 	diagnostic := buildinfo.PortableDiagnostic()
 	if *jsonOutput {
@@ -163,7 +163,7 @@ func (a *App) doctorBrowserNetworkProbeCommand(ctx context.Context,
 	if flags.NArg() != 0 || strings.TrimSpace(*collector) == "" ||
 		*collector != strings.TrimSpace(*collector) ||
 		*confirmation != browserruntime.BrowserNetworkProbeConfirmation {
-		return fmt.Errorf("usage: cyberagent doctor browser-network-probe --product <edge|chrome|chromium> --collector <operator> --confirm %s [--json]",
+		return fmt.Errorf("usage: universal-code doctor browser-network-probe --product <edge|chrome|chromium> --collector <operator> --confirm %s [--json]",
 			browserruntime.BrowserNetworkProbeConfirmation)
 	}
 	selectedProduct, err := parseBrowserNetworkProbeProduct(*product)
@@ -225,7 +225,7 @@ func (a *App) doctorBrowserNetworkReviewCommand(ctx context.Context, args []stri
 	}
 	if flags.NArg() != 0 || *accept == *reject ||
 		strings.TrimSpace(*reviewer) == "" || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent doctor browser-network-review --product <edge|chrome|chromium> --reviewer <operator> --operation-key <key> (--accept|--reject)")
+		return errors.New("usage: universal-code doctor browser-network-review --product <edge|chrome|chromium> --reviewer <operator> --operation-key <key> (--accept|--reject)")
 	}
 	selectedProduct, err := parseBrowserNetworkProbeProduct(*product)
 	if err != nil {
@@ -270,7 +270,7 @@ func (a *App) doctorBrowserReadinessCommand(ctx context.Context, args []string) 
 		return err
 	}
 	if flags.NArg() != 0 {
-		return errors.New("usage: cyberagent doctor browser-readiness --product <edge|chrome|chromium> [--json]")
+		return errors.New("usage: universal-code doctor browser-readiness --product <edge|chrome|chromium> [--json]")
 	}
 	selectedProduct, err := parseBrowserNetworkProbeProduct(*product)
 	if err != nil {

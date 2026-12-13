@@ -1,5 +1,7 @@
 # ADR 0203: exec --instructions as a Thread context pin
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0203-exec-instructions-thread-pin.md)
+
 - Status: Proposed
 - Date: 2026-11-10
 - Scope: CLI surfaces and per-invocation operator guidance
@@ -9,7 +11,7 @@
 
 ## Problem
 
-`cyberagent exec` (ADR 0201) takes the task prompt but no per-invocation
+`universal-code exec` (ADR 0201) takes the task prompt but no per-invocation
 guidance channel. Operators automating the CLI need to customize agent
 behavior for one invocation — output format, commit style, focus constraints —
 without writing files into the workspace or editing global configuration.

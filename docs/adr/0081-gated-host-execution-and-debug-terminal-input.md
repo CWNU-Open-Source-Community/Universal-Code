@@ -1,5 +1,7 @@
 # ADR 0081: Gated Host Execution And Debug Terminal Input
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0081-gated-host-execution-and-debug-terminal-input.md)
+
 - Status: Accepted; product-route limitations partially superseded by ADR 0114
 - Date: 2026-07-30
 - Scope: P12-E1, P12-E2, and P12-E3 on schema v90
@@ -19,13 +21,13 @@ The four schema-v88 permission ceilings also need distinct implementations:
 
 Persisting a selected permission mode is not sufficient authority. A model,
 Agent, Skill, repository document, or old database row must not be able to
-restore elevated process rights after Prayu restarts.
+restore elevated process rights after Universal-Code restarts.
 
 ## Decision
 
 ### P12-E1: separate approval contract
 
-Prayu adds `host_command.v1`, `host_command_proposal.v1`, and
+Universal-Code adds `host_command.v1`, `host_command_proposal.v1`, and
 `host_command_review.v1` as Go domain contracts. They are deliberately
 separate from `controlled_command_proposal.v1`.
 
@@ -54,7 +56,7 @@ Schema v90 adds a separate write-ahead intent, digest-keyed operation, and
 immutable metadata-only receipt for an operator CLI command:
 
 ```text
-cyberagent run host-execute
+universal-code run host-execute
 ```
 
 The operation requires all of the following:

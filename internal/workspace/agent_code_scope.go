@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 // AgentCodeScopePath describes the only files a narrowed child may discover.

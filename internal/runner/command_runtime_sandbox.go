@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 )
 
 // CommandRuntimeSandboxResult is the small terminal boundary a sandbox backend

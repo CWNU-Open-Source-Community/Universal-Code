@@ -5,7 +5,7 @@ import { Check, FileDiff, LoaderCircle, Pencil, RefreshCw, X } from "lucide-reac
 import type { APIClient } from "../api/client";
 import type { FileEditProposalSourceView } from "../api/types";
 import { useLocale } from "../lib/locale";
-import { usePrayuTheme } from "../lib/appearance";
+import { useUniversalCodeTheme } from "../lib/appearance";
 import { languageForPath } from "../lib/file-language";
 import { ErrorState } from "./common";
 import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
@@ -82,7 +82,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
   const invalid = editorState !== "ready" || bytes > 256 * 1024 ||
     draft === activeSource.content || expired || recovery.changedBase || recovery.conflict;
   const language = languageForPath(activeSource.path);
-  const monacoTheme = usePrayuTheme() === "dark" ? "vs-dark" : "vs";
+  const monacoTheme = useUniversalCodeTheme() === "dark" ? "vs-dark" : "vs";
   useFileEditLeaveEntry({ path: activeSource.path, dirty: Boolean(recovery.draft),
     busy: mutation.isPending, canSave: !invalid,
     save: () => mutation.mutateAsync(recovery.captureSubmission(draft)), keep: recovery.keep,
@@ -121,12 +121,12 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
         <Editor height="100%" language={language} onChange={(value) => {
           recovery.change(value ?? ""); mutation.reset(); setVersionError("");
         }}
-        options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
+        options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
           readOnly: mutation.isPending, renderWhitespace: "selection", scrollBeyondLastLine: false, tabSize: 2, wordWrap: "off" }}
         path={`proposal://${runID}/${activeSource.content_sha256}/${activeSource.path}`}
         theme={monacoTheme} value={draft} /> :
         <FileProposalDiff language={language} modified={draft} original={activeSource.content}
-          options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
+          options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
             lineDecorationsWidth: 22, lineNumbersMinChars: 3, readOnly: true, renderSideBySide: true, scrollBeyondLastLine: false }}
           theme={monacoTheme} />)}
     </div>

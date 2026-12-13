@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
 )
 
 func TestPriceSnapshotImportAndList(t *testing.T) {

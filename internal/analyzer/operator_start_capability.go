@@ -17,7 +17,7 @@ const (
 )
 
 var analyzerOperatorStartCapabilitySigningDomain = []byte(
-	"Prayu/analyzer-operator-start-capability-request/v1\x00",
+	"Universal-Code/analyzer-operator-start-capability-request/v1\x00",
 )
 
 // AnalyzerOperatorStartCapabilityRequest is a signable, metadata-only request.

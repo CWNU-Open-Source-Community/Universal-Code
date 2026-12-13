@@ -12,9 +12,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 // skillDiscoverCommand reports workspace-local skills/<dir>/SKILL.md
@@ -29,7 +29,7 @@ func (a *App) skillDiscoverCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*workspaceValue) == "" {
-		return errors.New("usage: cyberagent skill discover --workspace <name> [--json]")
+		return errors.New("usage: universal-code skill discover --workspace <name> [--json]")
 	}
 	if err := a.ensureStore(); err != nil {
 		return err
@@ -67,7 +67,7 @@ func (a *App) skillDiscoverCommand(ctx context.Context, args []string) error {
 	fmt.Fprintln(a.out, "untrusted: workspace files are untrusted data; discovery never installs, selects, or exposes skill content to a run")
 	if len(discovery.Candidates) > 0 {
 		directory := filepath.Join(record.RootPath, filepath.FromSlash(discovery.Candidates[0].Directory))
-		fmt.Fprintln(a.out, "next: cyberagent skill import-dir "+quoteDiscoveryShellPath(directory, runtime.GOOS)+
+		fmt.Fprintln(a.out, "next: universal-code skill import-dir "+quoteDiscoveryShellPath(directory, runtime.GOOS)+
 			" --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill")
 	}
 	return nil

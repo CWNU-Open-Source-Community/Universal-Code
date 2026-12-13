@@ -19,7 +19,7 @@ async function geometry(kind, width, scale, fullView = false) {
     const page = await context.newPage();
     const separator = `<div class="v2-workspace-resize-handle" role="separator"${fullView ? " hidden" : ""}></div>`;
     await page.setContent(`<style>${css}
-      :root{--v2-border:#ddd;--prayu-surface-solid:#fff;--v2-pane-ease:linear}
+      :root{--v2-border:#ddd;--universal-code-surface-solid:#fff;--v2-pane-ease:linear}
       html,body{margin:0;width:100%;height:100%} *{transition:none!important;animation:none!important}
       .v2-conversation-stage{height:100vh} .v2-workspace-tabbar{box-sizing:border-box}
     </style><div class="v2-conversation-stage${kind === "draft" ? " v2-draft-browser-stage" : ""}${fullView ? " is-full-view" : ""}">

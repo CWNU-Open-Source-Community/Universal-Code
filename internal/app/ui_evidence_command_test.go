@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
 func TestUIEvidenceCLIListsShowsAndExclusivelyExportsVerifiedUntrustedEvidence(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "ui-cli"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init stderr=%q code=%d", stderr, code)
 	}
@@ -84,7 +84,7 @@ func seedCLIUIEvidence(t *testing.T, home, runID string) (
 ) {
 	t.Helper()
 	ctx := context.Background()
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

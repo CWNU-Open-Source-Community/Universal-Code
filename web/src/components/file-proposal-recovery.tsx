@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, History, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import { useLocale } from "../lib/locale";
-import { usePrayuTheme } from "../lib/appearance";
+import { useUniversalCodeTheme } from "../lib/appearance";
 import { languageForPath } from "../lib/file-language";
 import { ErrorState, LoadingState, StatusBadge } from "./common";
 import { FileProposalDiff } from "./file-proposal-diff";
@@ -16,7 +16,7 @@ export function FileProposalRecovery({ client, runID, editID, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useLocale();
-  const theme = usePrayuTheme();
+  const theme = useUniversalCodeTheme();
   const [editorState, setEditorState] = useState<"loading" | "ready" | "failed">("loading");
   const query = useQuery({
     queryKey: ["run", runID, "file-edit-recovery", editID],
@@ -52,7 +52,7 @@ export function FileProposalRecovery({ client, runID, editID, onClose }: {
     <div className="monaco-proposal-surface">
       {editorState === "ready" ? <FileProposalDiff language={languageForPath(recovery.path)}
         modified={recovery.proposed_content} original={recovery.original_content}
-        options={{ automaticLayout: true, fontFamily: 'var(--prayu-font-mono, "JetBrains Mono", Consolas, monospace)',
+        options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)',
           fontSize: 13, lineDecorationsWidth: 22, lineNumbersMinChars: 3, letterSpacing: 0, minimap: { enabled: false }, readOnly: true, renderSideBySide: true,
           scrollBeyondLastLine: false }} theme={theme === "dark" ? "vs-dark" : "vs"} /> :
         <div className={`monaco-local-state${editorState === "failed" ? " inline-warning" : ""}`}

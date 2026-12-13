@@ -37,7 +37,7 @@ counted as another product Surface.
 | --- | --- | --- | --- | --- | --- |
 | Windows Wails Desktop | User surface | Yes | `active` | `desktop-product` | Primary packaged product; build, startup, renderer-integrity, and recovery checks are release-blocking. |
 | React/Vite Thread workbench | User surface | Yes | `active` | `desktop-product` | Shared renderer for Desktop and authenticated loopback Web; Thread is primary and TypeScript remains presentation-only. |
-| cyberagent CLI | User/control surface | Yes | `active` | `runtime-supervisor` | Stable operator and automation entry; the executable name is a compatibility ID, not a second control plane. |
+| universal-code CLI | User/control surface | Yes | `active` | `runtime-supervisor` | Stable operator and automation entry; the executable name is a compatibility ID, not a second control plane. |
 | Loopback HTTP and OpenAPI /api/v1 | Control surface and external contract | Yes | `active` | `runtime-supervisor` | Authenticated literal-loopback API used by first-party clients and integrations; never a multi-tenant remote control plane. Conversation web access follows the shared Go Run snapshot contract (ADR 0175), independently of command and sandbox scope. Project preparation (ADR 0176) binds package downloads to the inspected lockfile and exact operator-selected HTTPS origins, then installs offline in the selected sandbox through the existing Command Runtime. |
 | Bubble Tea TUI | User surface | Yes | `maintenance-only` | `desktop-product` | Read/control compatibility and critical fixes remain supported; feature parity is not a beta release gate. |
 | headless event/CI commands | Automation surface | Yes | `maintenance-only` | `runtime-supervisor` | Existing deterministic CI and event automation remains supported; it is not another interactive product or authority path. |
@@ -64,8 +64,8 @@ counted as another product Surface.
 - **Shared Go Application contract:** The Wails shell uses the in-process authenticated Go HTTP handler and the same internal/application services as CLI and loopback Web.
 - **Authority impact:** The renderer is presentation-only; Go retains Scope, policy, approval, credential, process, persistence, and recovery authority.
 - **Release-blocking checks:** `CI / Windows Desktop shell`, `CI / Real Edge UI evidence`
-- **Contract/test checks:** `go test -tags desktop,wv2runtime.error ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui`, `scripts/build-desktop.ps1 -SkipFrontend -VerifyReproducible`
-- **Failure/recovery evidence:** `internal/desktop/lifecycle_test.go`, `cmd/cyberagent-desktop/main_windows_test.go`
+- **Contract/test checks:** `go test -tags desktop,wv2runtime.error ./cmd/universal-code-desktop ./internal/desktop ./internal/webui`, `scripts/build-desktop.ps1 -SkipFrontend -VerifyReproducible`
+- **Failure/recovery evidence:** `internal/desktop/lifecycle_test.go`, `cmd/universal-code-desktop/main_windows_test.go`
 - **Compatibility strategy:** Keep Windows packaged startup, shared store access, and historical executable/data identities compatible; do not create a Desktop-only authority path.
 - **Deprecation window:** Downgrade requires a separate decision and supported replacement; removal follows at least 90 days and two tagged prereleases at maintenance-only.
 - **Removal/rollback plan:** Restore the packaged shell against the same Go handler and retained identities; never roll back by deleting user data or published protocol readers.
@@ -85,16 +85,16 @@ counted as another product Surface.
 - **Removal/rollback plan:** Restore the same renderer bundle and Go projections; preserve exported receipts, API compatibility, and user-data recovery.
 - **Registered by:** docs/adr/0135-pre-1-0-product-convergence.md (initial tier `active`)
 
-### cyberagent CLI
+### universal-code CLI
 
 - **Owner:** `runtime-supervisor`
 - **Supported platforms:** `windows`, `linux`
-- **Shared Go Application contract:** cmd/cyberagent delegates command handling to internal/app and the shared internal/application services and stores. The operator can run cyberagent office install to install the optional document engine from its embedded npm lockfile.
+- **Shared Go Application contract:** cmd/universal-code delegates command handling to internal/app and the shared internal/application services and stores. The operator can run universal-code office install to install the optional document engine from its embedded npm lockfile.
 - **Authority impact:** CLI flags select requests only; Go-owned validation retains Scope, policy, approval, credential, process, persistence, and recovery authority.
 - **Release-blocking checks:** `CI / Go control plane`
 - **Contract/test checks:** `go test ./internal/app`, `go test ./internal/app -run CLI`
 - **Failure/recovery evidence:** `internal/app/surface_contract_test.go`, `internal/app/context_continuity_command_test.go`, `internal/app/workspace_checkpoint_command_test.go`
-- **Compatibility strategy:** The cyberagent executable name and established flags/output contracts remain compatibility identifiers while Thread/Run/Workspace presentation converges.
+- **Compatibility strategy:** The universal-code executable name and established flags/output contracts remain compatibility identifiers while Thread/Run/Workspace presentation converges.
 - **Deprecation window:** A successor must preserve automation and recovery before downgrade; removal follows at least 90 days and two tagged prereleases at maintenance-only.
 - **Removal/rollback plan:** Restore command adapters over the same Application services and durable identities; retain old-client fixtures and machine-readable output compatibility.
 - **Registered by:** docs/adr/0135-pre-1-0-product-convergence.md (initial tier `active`)

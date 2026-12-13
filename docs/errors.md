@@ -1,6 +1,6 @@
 # Stable Error Contract
 
-CyberAgent Workbench preserves human-readable error text while assigning every failure a stable machine code. CLI callers use exit codes; the Go `api.v1` API uses the same code through `apperror.CodeOf` and `apperror.HTTPStatus`.
+Universal-Code preserves human-readable error text while assigning every failure a stable machine code. CLI callers use exit codes; the Go `api.v1` API uses the same code through `apperror.CodeOf` and `apperror.HTTPStatus`.
 
 | Code | CLI exit | HTTP status | Meaning |
 | --- | ---: | ---: | --- |
@@ -23,8 +23,8 @@ Provider failures use a separate `llm.Outcome` classification before mapping int
 
 An HTTP body interrupted before its declared length or final transfer chunk is a retryable network failure. It uses the existing attempt, backoff and Run-budget limits. Malformed complete response data, oversized events and cleanly closed streams missing a provider completion marker remain non-retryable protocol failures.
 
-Run tool-call budget exhaustion also returns `RESOURCE_EXHAUSTED`/CLI exit 8 from direct Gateway-backed commands. The first rejected call beyond the configured limit appends one `tool.budget_exhausted` Run event; repeated attempts remain rejected without duplicating that event. Use `cyberagent run usage <run-id>` to inspect the durable counter and exhaustion timestamp.
+Run tool-call budget exhaustion also returns `RESOURCE_EXHAUSTED`/CLI exit 8 from direct Gateway-backed commands. The first rejected call beyond the configured limit appends one `tool.budget_exhausted` Run event; repeated attempts remain rejected without duplicating that event. Use `universal-code run usage <run-id>` to inspect the durable counter and exhaustion timestamp.
 
-A second worker attempting to execute a Run with an active schema v17 execution lease receives `CONFLICT`/CLI exit 4. The caller should inspect `cyberagent run lease <run-id>` and retry after the current execution finishes or the lease expires. Stale lease generations also return `CONFLICT`; they are never silently accepted and do not consume tool budget.
+A second worker attempting to execute a Run with an active schema v17 execution lease receives `CONFLICT`/CLI exit 4. The caller should inspect `universal-code run lease <run-id>` and retry after the current execution finishes or the lease expires. Stale lease generations also return `CONFLICT`; they are never silently accepted and do not consume tool budget.
 
-`cyberagent headless events` writes a `headless.v1` `stream.end` record before returning a normal outcome code. A completed Run returns 0; a failed Run returns `FAILED_PRECONDITION`/4; a cancelled Run or caller cancellation returns `CANCELLED`/7; an event-bound stop returns `RESOURCE_EXHAUSTED`/8; and a follow timeout returns `DEADLINE_EXCEEDED`/9. A nonterminal one-shot snapshot returns 0. Setup, cursor, Store, and output failures retain the same table above; failures detected before framing write no stdout, while human-readable diagnostics remain on stderr.
+`universal-code headless events` writes a `headless.v1` `stream.end` record before returning a normal outcome code. A completed Run returns 0; a failed Run returns `FAILED_PRECONDITION`/4; a cancelled Run or caller cancellation returns `CANCELLED`/7; an event-bound stop returns `RESOURCE_EXHAUSTED`/8; and a follow timeout returns `DEADLINE_EXCEEDED`/9. A nonterminal one-shot snapshot returns 0. Setup, cursor, Store, and output failures retain the same table above; failures detected before framing write no stdout, while human-readable diagnostics remain on stderr.

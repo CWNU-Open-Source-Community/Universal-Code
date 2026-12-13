@@ -48,25 +48,25 @@ Linux（Bash）：
 
 <!-- dev-backend:bash -->
 ```bash
-export CYBERAGENT_API_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
-export CYBERAGENT_API_CONTROL_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
-export CYBERAGENT_HOME="${CYBERAGENT_HOME:-$PWD/.cyberagent-workbench/dev}"
-node -e "console.log('Read token: ' + process.env.CYBERAGENT_API_TOKEN); console.log('Control token: ' + process.env.CYBERAGENT_API_CONTROL_TOKEN)"
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765
+export UNIVERSAL_CODE_API_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+export UNIVERSAL_CODE_API_CONTROL_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+export UNIVERSAL_CODE_HOME="${UNIVERSAL_CODE_HOME:-$PWD/.universal-code/dev}"
+node -e "console.log('Read token: ' + process.env.UNIVERSAL_CODE_API_TOKEN); console.log('Control token: ' + process.env.UNIVERSAL_CODE_API_CONTROL_TOKEN)"
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765
 ```
 
 Windows（PowerShell）：
 
 <!-- dev-backend:powershell -->
 ```powershell
-$env:CYBERAGENT_API_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-$env:CYBERAGENT_API_CONTROL_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-if (-not $env:CYBERAGENT_HOME) { $env:CYBERAGENT_HOME = Join-Path (Get-Location).Path '.cyberagent-workbench/dev' }
-node -e "console.log('Read token: ' + process.env.CYBERAGENT_API_TOKEN); console.log('Control token: ' + process.env.CYBERAGENT_API_CONTROL_TOKEN)"
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765
+$env:UNIVERSAL_CODE_API_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+if (-not $env:UNIVERSAL_CODE_HOME) { $env:UNIVERSAL_CODE_HOME = Join-Path (Get-Location).Path '.universal-code/dev' }
+node -e "console.log('Read token: ' + process.env.UNIVERSAL_CODE_API_TOKEN); console.log('Control token: ' + process.env.UNIVERSAL_CODE_API_CONTROL_TOKEN)"
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765
 ```
 
-首次编译可能需要数分钟。看到 `api_url: http://127.0.0.1:8765/api/v1` 后保持终端运行。未另设 `CYBERAGENT_HOME` 时，开发数据保存在已被 Git 忽略的 `.cyberagent-workbench/dev`，不使用桌面应用的数据目录。上面打印的令牌仅用于下一步本机连接，请勿提交或粘贴到 Issue、截图、日志附件中。
+首次编译可能需要数分钟。看到 `api_url: http://127.0.0.1:8765/api/v1` 后保持终端运行。未另设 `UNIVERSAL_CODE_HOME` 时，开发数据保存在已被 Git 忽略的 `.universal-code/dev`，不使用桌面应用的数据目录。上面打印的令牌仅用于下一步本机连接，请勿提交或粘贴到 Issue、截图、日志附件中。
 
 ### 3. 在终端 B 启动前端并连接
 
@@ -83,9 +83,9 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 3. 成功后进入工作台；浏览器网络面板中的 `/api/v1/health` 和 `/api/v1/capabilities` 应返回 200。前端通过同源 `/api` 代理到 `http://127.0.0.1:8765`，浏览器无需直接访问后端端口。
 4. 在两个终端分别按 `Ctrl+C` 停止服务。重新生成 Token 后需要重新连接；开发数据会保留。
 
-端口占用时先停止旧的开发进程。`--strictPort` 可防止前端悄悄改用其他端口。若自行更改后端端口，须在启动 Vite 的终端设置 `CYBERAGENT_API_TARGET` 为对应的 loopback URL。
+端口占用时先停止旧的开发进程。`--strictPort` 可防止前端悄悄改用其他端口。若自行更改后端端口，须在启动 Vite 的终端设置 `UNIVERSAL_CODE_API_TARGET` 为对应的 loopback URL。
 
-该命令用于基本界面/API 联调。工作区导入、模型凭据写入、后台执行等功能还需要对应的显式启动开关；控制 Token 本身不会开启全部能力。按需查阅 `go run ./cmd/cyberagent api serve --help` 和[使用指南](docs/usage.md)。
+该命令用于基本界面/API 联调。工作区导入、模型凭据写入、后台执行等功能还需要对应的显式启动开关；控制 Token 本身不会开启全部能力。按需查阅 `go run ./cmd/universal-code api serve --help` 和[使用指南](docs/usage.md)。
 
 CI 会直接提取上述代码块，在 Linux/Bash 与 Windows/PowerShell 上启动真实 Go API、Vite 和 Chromium，验证令牌、代理与连接页。依赖准备完成后，本地可运行 `cd web`、`npx playwright install chromium`，回到根目录运行 `node scripts/check-contributor-startup.mjs`。
 
@@ -113,7 +113,7 @@ python -B scripts/check-download-docs.py
 python -B -m unittest discover -s scripts -p test_download_docs.py -v
 ```
 
-每个入口必须使用同一个明确的 Release tag；`/releases/latest` 不包含预发布，不能作为预览版入口。Windows 链接指向 `TraverseBoard.exe`。
+每个入口必须使用同一个明确的 Release tag；`/releases/latest` 不包含预发布，不能作为预览版入口。Windows 链接指向 `Universal-Code.exe`。
 
 发布 tag 时，Desktop release 工作流要求三份文档的版本与待发布版本一致。上传 Draft 资产后，工作流还会核对 EXE 和校验和文件的名称与大小。
 
@@ -125,7 +125,7 @@ Universal-Code 以 **Go 结构体与路由定义作为 API 的唯一真相来源
 
 ```bash
 # 1. 由 Go 导出最新的 OpenAPI 3.1 规范文档
-go run ./cmd/cyberagent api openapi --output docs/openapi.json
+go run ./cmd/universal-code api openapi --output docs/openapi.json
 
 # 2. 重新生成前端 TypeScript 类型定义
 cd web
@@ -171,7 +171,7 @@ go vet ./...
 go test -count=1 ./...
 
 # 运行桌面端专属集成测试 (Windows)
-go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui
+go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/universal-code-desktop ./internal/desktop ./internal/webui
 ```
 
 ### Rust 分析器测试 (仅涉及 analyzers/ 时)
@@ -189,7 +189,7 @@ cd ..
 ## 敏感数据隔离与测试安全守则
 
 - **严禁提交机密凭据**：绝不要将真实 API Key、Bearer/Control Token、Cookie、`.env` 文件、真实的供应商请求日志或敏感数据提交到 Git 仓库。
-- **本地临时数据隔离**：请勿将本地生成的 `.cyberagent-workbench/`、`cyberagent.db`、SQLite WAL 文件或 `build/`、`dist/` 产物提交到版本库中。
+- **本地临时数据隔离**：请勿将本地生成的 `.universal-code/`、`universal-code.db`、SQLite WAL 文件或 `build/`、`dist/` 产物提交到版本库中。
 - **测试环境纯净**：单元测试与 CI 流程默认使用 Mock Provider，切勿在自动化测试中对公网产生真实计费或未授权的网络流量。
 
 ---

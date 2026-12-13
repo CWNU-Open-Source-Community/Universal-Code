@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
 )
 
 type turnstileBudgetStore struct {
@@ -433,4 +433,3 @@ func TestOrderedBudgetTurnstileCallerReleaseBeforeInvokeWaitsForEarlierSlot(t *t
 		t.Fatalf("early caller release bypassed earlier slot FIFO order: got=%v want=%v", gotOrder, wantOrder)
 	}
 }
-

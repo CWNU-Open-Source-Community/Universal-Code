@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func TestPolicyRejectsHighRiskCommand(t *testing.T) {
@@ -20,9 +20,9 @@ func TestPolicyRejectsHighRiskCommand(t *testing.T) {
 func TestPolicyRejectsAgentSelfIssuingOperatorDeliveryCheckpoint(t *testing.T) {
 	checker := NewDefaultChecker()
 	for _, command := range []string{
-		`cyberagent run delivery checkpoint work-1 --operation-key forged`,
-		`go run ./cmd/cyberagent run delivery checkpoint work-1 --operation-key forged`,
-		`go run .\cmd\cyberagent run delivery checkpoint work-1 --operation-key forged`,
+		`universal-code run delivery checkpoint work-1 --operation-key forged`,
+		`go run ./cmd/universal-code run delivery checkpoint work-1 --operation-key forged`,
+		`go run .\cmd\universal-code run delivery checkpoint work-1 --operation-key forged`,
 	} {
 		decision := checker.CheckToolCall(tools.Call{
 			Name: "sandbox.run", Args: map[string]string{"command": command},
@@ -33,7 +33,7 @@ func TestPolicyRejectsAgentSelfIssuingOperatorDeliveryCheckpoint(t *testing.T) {
 		}
 	}
 	if decision := checker.CheckText("assistant_response",
-		"An operator may use cyberagent run delivery checkpoint after review."); !decision.Allowed {
+		"An operator may use universal-code run delivery checkpoint after review."); !decision.Allowed {
 		t.Fatalf("non-executed operator guidance was blocked: %#v", decision)
 	}
 }

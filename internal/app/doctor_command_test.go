@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/buildinfo"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo"
 )
 
 func TestDoctorPortableIsReadOnlyAndMachineReadable(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{"doctor", "portable", "--json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
@@ -30,7 +30,7 @@ func TestDoctorPortableIsReadOnlyAndMachineReadable(t *testing.T) {
 		diagnostic.Release.AutoUpdateEnabled || !diagnostic.Release.ManualWindows10Matrix {
 		t.Fatalf("diagnostic=%#v", diagnostic)
 	}
-	if _, err := os.Stat(filepath.Join(home, "cyberagent.db")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, "universal-code.db")); !os.IsNotExist(err) {
 		t.Fatalf("doctor created runtime state: %v", err)
 	}
 	if strings.Contains(stdout.String(), home) {
@@ -50,7 +50,7 @@ func TestDoctorPortableTextIncludesManualMatrixBoundary(t *testing.T) {
 
 func TestDoctorSnapshotIsStructuredAndContentFree(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{"doctor", "snapshot", "--json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {

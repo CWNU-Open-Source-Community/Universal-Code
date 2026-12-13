@@ -1,8 +1,8 @@
 package application_test
 
 import (
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 	"strings"
 	"testing"
 )

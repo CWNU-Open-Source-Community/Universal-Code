@@ -20,9 +20,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 const (
@@ -860,7 +860,7 @@ func generatedCapturePath(path string) bool {
 	parts := strings.Split(strings.ToLower(filepath.ToSlash(path)), "/")
 	for _, part := range parts {
 		switch part {
-		case "node_modules", "dist", "build", "target", "coverage", ".cache", ".next", ".traverse-preparation",
+		case "node_modules", "dist", "build", "target", "coverage", ".cache", ".next", ".universal-code-preparation",
 			"bin", "obj", "vendor":
 			return true
 		}

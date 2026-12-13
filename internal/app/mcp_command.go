@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/mcpoauth"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcpoauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 const maxMCPDescriptorFileBytes = 128 * 1024
@@ -26,7 +26,7 @@ const maxMCPDescriptorFileBytes = 128 * 1024
 // accepted only from a named environment variable and is never printed.
 func (a *App) mcpCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent mcp serve|client|credential")
+		return errors.New("usage: universal-code mcp serve|client|credential")
 	}
 	if len(args) > 1 && args[0] == "client" && (args[1] == "inputs" || args[1] == "respond") {
 		return a.mcpInputCommand(ctx, args[1:])
@@ -57,7 +57,7 @@ func (a *App) mcpServeCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" || strings.TrimSpace(*workspaceID) == "" {
-		return errors.New("usage: cyberagent mcp serve --run <run-id> --workspace <workspace-id>")
+		return errors.New("usage: universal-code mcp serve --run <run-id> --workspace <workspace-id>")
 	}
 	gateway := toolgateway.New(a.store, a.checker).
 		WithWorkspaceRootResolver(func(ctx context.Context, workspaceID string) (string, error) {
@@ -78,7 +78,7 @@ func (a *App) mcpClientCommand(ctx context.Context, args []string) error {
 		return a.mcpInputCommand(ctx, args)
 	}
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent mcp client stage|list|show|review|refresh|calls")
+		return errors.New("usage: universal-code mcp client stage|list|show|review|refresh|calls")
 	}
 	manager := a.newMCPClientManager()
 	if manager == nil {
@@ -95,7 +95,7 @@ func (a *App) mcpClientCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 || strings.TrimSpace(*file) == "" {
-			return errors.New("usage: cyberagent mcp client stage --file <descriptor.json>")
+			return errors.New("usage: universal-code mcp client stage --file <descriptor.json>")
 		}
 		var descriptor mcp.ServerDescriptor
 		if err := decodeBoundedJSONFile(*file, maxMCPDescriptorFileBytes, &descriptor); err != nil {
@@ -118,7 +118,7 @@ func (a *App) mcpClientCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 || strings.TrimSpace(*workspaceID) == "" {
-			return errors.New("usage: cyberagent mcp client list --workspace <id> [--run <id>]")
+			return errors.New("usage: universal-code mcp client list --workspace <id> [--run <id>]")
 		}
 		values, err := a.store.ListMCPClientServers(ctx, *runID, *workspaceID, *limit)
 		if err != nil {
@@ -127,7 +127,7 @@ func (a *App) mcpClientCommand(ctx context.Context, args []string) error {
 		return writeExtensionJSON(a.out, values)
 	case "show":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent mcp client show <server-id>")
+			return errors.New("usage: universal-code mcp client show <server-id>")
 		}
 		value, err := a.store.GetMCPClientServer(ctx, args[1])
 		if err != nil {
@@ -138,7 +138,7 @@ func (a *App) mcpClientCommand(ctx context.Context, args []string) error {
 		return a.mcpClientReviewCommand(ctx, manager, args[1:])
 	case "refresh":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent mcp client refresh <server-id>")
+			return errors.New("usage: universal-code mcp client refresh <server-id>")
 		}
 		value, err := manager.Refresh(ctx, args[1])
 		if err != nil {
@@ -153,7 +153,7 @@ func (a *App) mcpClientCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" {
-			return errors.New("usage: cyberagent mcp client calls --run <id> [--limit <n>]")
+			return errors.New("usage: universal-code mcp client calls --run <id> [--limit <n>]")
 		}
 		values, err := a.store.ListMCPClientCalls(ctx, *runID, *limit)
 		if err != nil {
@@ -178,7 +178,7 @@ func (a *App) mcpClientReviewCommand(ctx context.Context, manager *mcp.Manager,
 		return err
 	}
 	if fs.NArg() != 1 || *action == "" || *descriptorFingerprint == "" || *actor == "" {
-		return errors.New("usage: cyberagent mcp client review <server-id> --action <action> --descriptor-fingerprint <sha256> [--capability-fingerprint <sha256>] --by <actor>")
+		return errors.New("usage: universal-code mcp client review <server-id> --action <action> --descriptor-fingerprint <sha256> [--capability-fingerprint <sha256>] --by <actor>")
 	}
 	value, err := manager.Review(ctx, fs.Arg(0), mcp.ReviewRequest{
 		Action: mcp.ReviewAction(*action), ExpectedDescriptorFingerprint: *descriptorFingerprint,
@@ -202,13 +202,13 @@ func (a *App) mcpCredentialCommand(ctx context.Context, args []string) error {
 		return a.mcpOAuthCommand(ctx, args)
 	}
 	if len(args) == 0 || a.credentials == nil {
-		return errors.New("usage: cyberagent mcp credential status|set|delete <name>")
+		return errors.New("usage: universal-code mcp credential status|set|delete <name>")
 	}
 	owned := a.mcpCredentials()
 	switch args[0] {
 	case "status":
 		if len(args) != 2 || !credential.ValidName(args[1]) {
-			return errors.New("usage: cyberagent mcp credential status <name>")
+			return errors.New("usage: universal-code mcp credential status <name>")
 		}
 		configured, err := owned.Configured(ctx, args[1])
 		if err != nil {
@@ -225,7 +225,7 @@ func (a *App) mcpCredentialCommand(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || !credential.ValidName(fs.Arg(0)) || !*confirm ||
 			strings.TrimSpace(*fromEnvironment) == "" || !owned.Available() {
-			return errors.New("usage: cyberagent mcp credential set <name> --from-env <variable> --confirm")
+			return errors.New("usage: universal-code mcp credential set <name> --from-env <variable> --confirm")
 		}
 		secret := os.Getenv(*fromEnvironment)
 		if len([]byte(secret)) < 8 || !credential.ValidSecret(secret) || mcpoauth.IsEnvelope(secret) {
@@ -246,7 +246,7 @@ func (a *App) mcpCredentialCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || !credential.ValidName(fs.Arg(0)) || !*confirm || !owned.Available() {
-			return errors.New("usage: cyberagent mcp credential delete <name> --confirm")
+			return errors.New("usage: universal-code mcp credential delete <name> --confirm")
 		}
 		unlock := mcpoauth.CredentialLock(fs.Arg(0))
 		defer unlock()
@@ -304,7 +304,7 @@ func (a *App) mcpOAuthCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 || (args[0] != "oauth-status" && !*confirm) {
-		return errors.New("usage: cyberagent mcp credential oauth-discover|oauth-login|oauth-status <server-id> --confirm [--issuer <url> --client-id <id>]")
+		return errors.New("usage: universal-code mcp credential oauth-discover|oauth-login|oauth-status <server-id> --confirm [--issuer <url> --client-id <id>]")
 	}
 	record, err := a.store.GetMCPClientServer(ctx, fs.Arg(0))
 	if err != nil {

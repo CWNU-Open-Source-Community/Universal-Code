@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestWorkerCodeIntelRealGopls(t *testing.T) {
-	executable := strings.TrimSpace(os.Getenv("CYBERAGENT_GOPLS_SMOKE_BINARY"))
+	executable := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY"))
 	if executable == "" {
-		t.Skip("CYBERAGENT_GOPLS_SMOKE_BINARY is not set")
+		t.Skip("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY is not set")
 	}
 	f := newWorkerCodeIntelFixture(t, &domain.WorkerProfile{})
 	a := f.actor
@@ -119,9 +119,9 @@ func newWorkerGoplsTestManager(t *testing.T, executable, workspaceID string) *co
 }
 
 func TestWorkerCodeIntelLegacyBatchCleanupPreservesParent(t *testing.T) {
-	executable := strings.TrimSpace(os.Getenv("CYBERAGENT_GOPLS_SMOKE_BINARY"))
+	executable := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY"))
 	if executable == "" {
-		t.Skip("CYBERAGENT_GOPLS_SMOKE_BINARY is not set")
+		t.Skip("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY is not set")
 	}
 	fixture := newBatchDeliveryApplicationFixture(t, false, domain.RunExecutionPermissionAsk)
 	prepared, err := fixture.service.Prepare(t.Context(), PrepareBatchDeliveryRequest{

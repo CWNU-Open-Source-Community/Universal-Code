@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 	"golang.org/x/sys/windows"
 )
 

@@ -4,13 +4,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 )
 
 func TestDataStoreIdentityStableAcrossReopenButIsolatesCopiedAndReplacementDatabases(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "original", "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "original", "universal-code.db")
 	st, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +86,7 @@ func TestDataStoreIdentityStableAcrossReopenButIsolatesCopiedAndReplacementDatab
 }
 
 func TestDataStoreIdentityConcurrentInitializationKeepsOneSeed(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	const count = 4
 	start := make(chan struct{})
 	type result struct {
@@ -126,7 +127,7 @@ func TestDataStoreIdentityConcurrentInitializationKeepsOneSeed(t *testing.T) {
 }
 
 func TestDataStoreIdentityRejectsDamagedSeedWithoutOverwritingIt(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -142,5 +143,29 @@ func TestDataStoreIdentityRejectsDamagedSeedWithoutOverwritingIt(t *testing.T) {
 	value, found, err := st.GetProviderSetting(t.Context(), dataStoreIdentitySeedKey)
 	if err != nil || !found || value != "invalid-fixture-seed" {
 		t.Fatal("rejected initialization changed the old seed")
+	}
+}
+
+func TestStoreOpensMigratedFilenameLiterally(t *testing.T) {
+	name := "数据库 # %2F"
+	if runtime.GOOS != "windows" {
+		name += "?mode=ro"
+	}
+	file := filepath.Join(t.TempDir(), name, "universal-code.db")
+	original, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := original.DataStoreID()
+	if err := original.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if id == "" || reopened.DataStoreID() != id {
+		t.Fatal("opening a literal path lost the existing recovery identity")
 	}
 }

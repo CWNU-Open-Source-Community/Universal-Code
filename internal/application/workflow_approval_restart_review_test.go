@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 type workflowReviewDisconnectStore struct {
@@ -156,7 +156,7 @@ func TestWorkflowReviewDecisionCommitDisconnectBeforeEditStateSurvivesReopen(t *
 			if err = st.Close(); err != nil {
 				t.Fatal(err)
 			}
-			st, err = store.Open(filepath.Join(home, "cyberagent.db"))
+			st, err = store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -160,7 +160,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/artifacts/{artifact_id}": {
@@ -244,7 +244,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/browser/safe-web-readiness": {
@@ -326,7 +326,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/capabilities": {
@@ -393,7 +393,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/code-intel": {
@@ -473,7 +473,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/code-intel/configurations": {
@@ -570,7 +570,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/code-intel/configurations/{server_id}/review": {
@@ -681,7 +681,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/code-intel/configurations/{server_id}/test": {
@@ -792,7 +792,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/continuity-nodes/{node_id}/fork": {
@@ -903,7 +903,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/continuity-nodes/{node_id}/resume": {
@@ -1014,7 +1014,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/debug": {
@@ -1180,7 +1180,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/diagnostic-bundle": {
@@ -1346,7 +1346,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/doctor": {
@@ -1426,7 +1426,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/extensions": {
@@ -1517,7 +1517,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/extensions/hooks": {
@@ -1611,7 +1611,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/extensions/mcp": {
@@ -1708,7 +1708,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/mcp/{server_id}/credential": {
@@ -1850,7 +1850,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "changeMCPCredential",
@@ -1959,7 +1959,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/mcp/{server_id}/refresh": {
@@ -2070,7 +2070,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/mcp/{server_id}/review": {
@@ -2181,7 +2181,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/plugins/import": {
@@ -2278,7 +2278,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/plugins/{installation_id}/history": {
@@ -2362,7 +2362,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/extensions/plugins/{installation_id}/publisher-revocation": {
@@ -2473,7 +2473,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/plugins/{installation_id}/publisher-trust": {
@@ -2584,7 +2584,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/plugins/{installation_id}/review": {
@@ -2695,7 +2695,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/extensions/plugins/{installation_id}/rollback": {
@@ -2806,7 +2806,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/github-review/connections": {
@@ -2887,7 +2887,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "configureGitHubReviewConnection",
@@ -2979,7 +2979,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/github-review/connections/{connection_id}": {
@@ -3063,7 +3063,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/github-review/connections/{connection_id}/device": {
@@ -3174,7 +3174,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/github-review/connections/{connection_id}/device-poll": {
@@ -3285,7 +3285,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/github-review/connections/{connection_id}/disconnect": {
@@ -3396,7 +3396,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/github-review/connections/{connection_id}/fetch": {
@@ -3507,7 +3507,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/github-review/connections/{connection_id}/qualify": {
@@ -3618,7 +3618,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/health": {
@@ -3685,7 +3685,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/memories": {
@@ -3807,7 +3807,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "createContextMemory",
@@ -3899,7 +3899,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/memories/export": {
@@ -3992,7 +3992,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/memories/{memory_id}": {
@@ -4076,7 +4076,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "patch": {
         "operationId": "updateContextMemory",
@@ -4185,7 +4185,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       },
       "delete": {
         "operationId": "deleteContextMemory",
@@ -4294,7 +4294,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/memory-candidates": {
@@ -4396,7 +4396,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/memory-candidates/{candidate_id}": {
@@ -4492,7 +4492,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/memory-candidates/{candidate_id}/confirm": {
@@ -4603,7 +4603,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/memory-candidates/{candidate_id}/reject": {
@@ -4714,7 +4714,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models": {
@@ -4781,7 +4781,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/models/chatgpt": {
@@ -4848,7 +4848,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/models/chatgpt/cancel": {
@@ -4942,7 +4942,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/chatgpt/login": {
@@ -5036,7 +5036,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/chatgpt/logout": {
@@ -5130,7 +5130,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/chatgpt/models": {
@@ -5224,7 +5224,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/chatgpt/usage": {
@@ -5318,7 +5318,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/credentials": {
@@ -5385,7 +5385,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/models/credentials/{provider}": {
@@ -5493,7 +5493,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/diagnostics": {
@@ -5587,7 +5587,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/harness-qualifications": {
@@ -5681,7 +5681,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/model-discovery": {
@@ -5775,7 +5775,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/prices": {
@@ -5842,7 +5842,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "importPriceSnapshot",
@@ -5934,7 +5934,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/provider-definitions": {
@@ -6001,7 +6001,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/models/provider-definitions/{provider}": {
@@ -6109,7 +6109,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/provider-definitions/{provider}/delete": {
@@ -6220,7 +6220,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/models/routes/available": {
@@ -6287,7 +6287,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/models/routes/{route}": {
@@ -6395,7 +6395,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/notes/{note_id}": {
@@ -6479,7 +6479,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/openapi.json": {
@@ -6527,7 +6527,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/operation-receipts": {
@@ -6618,7 +6618,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs": {
@@ -6745,7 +6745,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "createRun",
@@ -6851,7 +6851,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}": {
@@ -6935,7 +6935,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/active-call": {
@@ -7019,7 +7019,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/active-call/cancel": {
@@ -7142,7 +7142,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/active-call/poll": {
@@ -7226,7 +7226,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/activity": {
@@ -7321,7 +7321,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/agent-browser": {
@@ -7405,7 +7405,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/agent-browser/close": {
@@ -7516,7 +7516,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/agent-browser/downloads": {
@@ -7603,7 +7603,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/agent-browser/downloads/{download_guid}/release": {
@@ -7725,7 +7725,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/agent-browser/screencast": {
@@ -7789,8 +7789,8 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true,
-        "x-cyberagent-streaming": true
+        "x-universal-code-read-only": true,
+        "x-universal-code-streaming": true
       }
     },
     "/api/v1/runs/{run_id}/agent-browser/screenshot": {
@@ -7889,7 +7889,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/agent-graph": {
@@ -7973,7 +7973,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/agents/{agent_id}/active-call/cancel": {
@@ -8108,7 +8108,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/agents/{agent_id}/attempts/{attempt_id}/tool-receipts": {
@@ -8216,7 +8216,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/agents/{agent_id}/continue": {
@@ -8339,7 +8339,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/agents/{agent_id}/execute": {
@@ -8462,7 +8462,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/agents/{agent_id}/revoke-read-tools": {
@@ -8585,7 +8585,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/analyzer-executions": {
@@ -8693,7 +8693,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/approvals": {
@@ -8777,7 +8777,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/approvals/{approval_id}/decision": {
@@ -8912,7 +8912,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/approvals/{approval_id}/preview": {
@@ -9008,7 +9008,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/artifacts": {
@@ -9144,7 +9144,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries": {
@@ -9239,7 +9239,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "prepareRunBatchDelivery",
@@ -9360,7 +9360,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/prepare-workbench": {
@@ -9483,7 +9483,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}": {
@@ -9579,7 +9579,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/cancel": {
@@ -9714,7 +9714,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/children/{ordinal}/renew-owner": {
@@ -9848,7 +9848,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/children/{ordinal}/review": {
@@ -9994,7 +9994,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/children/{ordinal}/workbench-execute": {
@@ -10140,7 +10140,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/children/{ordinal}/workbench-owner": {
@@ -10286,7 +10286,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/merge": {
@@ -10421,7 +10421,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/reconcile": {
@@ -10544,7 +10544,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/batch-deliveries/{batch_delivery_id}/workbench": {
@@ -10640,7 +10640,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/browser-cdp-permission": {
@@ -10763,7 +10763,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/browser-network": {
@@ -10847,7 +10847,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "put": {
         "operationId": "changeRunBrowserNetworkAccess",
@@ -10968,7 +10968,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/capability-readiness": {
@@ -11052,7 +11052,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/child-task-proposals": {
@@ -11136,7 +11136,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/child-task-proposals/{proposal_id}/admit": {
@@ -11259,7 +11259,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/child-task-proposals/{proposal_id}/review": {
@@ -11382,7 +11382,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/code-handoff": {
@@ -11466,7 +11466,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/code-handoff/export": {
@@ -11563,7 +11563,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/command-proposals": {
@@ -11661,7 +11661,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/command-proposals/{proposal_id}": {
@@ -11757,7 +11757,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/context-summary": {
@@ -11841,7 +11841,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/continuity-checkpoints": {
@@ -11952,7 +11952,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/delegations": {
@@ -12064,7 +12064,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/events": {
@@ -12176,7 +12176,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/events/poll": {
@@ -12281,7 +12281,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/events/stream": {
@@ -12365,8 +12365,8 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true,
-        "x-cyberagent-streaming": true
+        "x-universal-code-read-only": true,
+        "x-universal-code-streaming": true
       }
     },
     "/api/v1/runs/{run_id}/evidence-attachments": {
@@ -12450,7 +12450,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "attachRunEvidence",
@@ -12571,7 +12571,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/execute": {
@@ -12694,7 +12694,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/execution-interaction": {
@@ -12817,7 +12817,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/execution-permission": {
@@ -12940,7 +12940,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/execution-profile": {
@@ -13063,7 +13063,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/external-skills": {
@@ -13147,7 +13147,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/external-skills/select": {
@@ -13270,7 +13270,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/fanout-executions": {
@@ -13365,7 +13365,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/fanout-executions/{execution_id}/cancel": {
@@ -13488,7 +13488,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/fanout-plans": {
@@ -13600,7 +13600,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/file-edit-change-set": {
@@ -13684,7 +13684,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/file-edit-proposal-recovery/{edit_id}": {
@@ -13780,7 +13780,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/file-edit-proposal-source": {
@@ -13884,7 +13884,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/file-edit-proposals": {
@@ -13995,7 +13995,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/file-edits": {
@@ -14079,7 +14079,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/file-edits/{edit_id}": {
@@ -14175,7 +14175,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/file-edits/{edit_id}/apply": {
@@ -14310,7 +14310,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/file-edits/{edit_id}/review": {
@@ -14433,7 +14433,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/file-edits/{source_edit_id}/revert-proposal": {
@@ -14565,7 +14565,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/full-cdp-session": {
@@ -14649,7 +14649,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "openRunFullCDPSession",
@@ -14770,7 +14770,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/full-cdp-session/close": {
@@ -14893,7 +14893,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/full-cdp-session/preview": {
@@ -15004,7 +15004,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/full-cdp-session/preview-action": {
@@ -15115,14 +15115,14 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/full-cdp-session/preview-image": {
       "get": {
         "operationId": "readRunFullCDPPreviewImage",
         "summary": "Read the exact current preview PNG",
-        "description": "Returns authenticated image/png with exact SHA256 ETag and X-Cyberagent-Content-SHA256. Never captures again. Revalidates the current session and live permission; closed, revoked, or replaced references fail instead of returning another image.",
+        "description": "Returns authenticated image/png with exact SHA256 ETag and X-Universal-Code-Content-SHA256. Never captures again. Revalidates the current session and live permission; closed, revoked, or replaced references fail instead of returning another image.",
         "tags": [
           "Runs"
         ],
@@ -15203,7 +15203,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/git-advanced": {
@@ -15298,7 +15298,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/git-advanced/discover-hunks": {
@@ -15392,7 +15392,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/git-advanced/execute": {
@@ -15503,7 +15503,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/git-advanced/review": {
@@ -15614,7 +15614,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/github-review": {
@@ -15730,7 +15730,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/github-review/evidence": {
@@ -15841,7 +15841,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/github-review/execute": {
@@ -15952,7 +15952,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/github-review/review": {
@@ -16063,7 +16063,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/host-command-proposals": {
@@ -16161,7 +16161,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/host-command-proposals/{proposal_id}": {
@@ -16257,7 +16257,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/host-command-proposals/{proposal_id}/resume": {
@@ -16370,7 +16370,7 @@
             "ControlBearerAuth": []
           }
         ],
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/lifecycle": {
@@ -16493,7 +16493,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/mcp-inputs": {
@@ -16577,7 +16577,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/mcp-inputs/{input_id}": {
@@ -16700,7 +16700,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/network-authority": {
@@ -16823,7 +16823,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/notes": {
@@ -17047,7 +17047,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/operator-actions": {
@@ -17131,7 +17131,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/plan/deliver": {
@@ -17254,7 +17254,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/plan/direction": {
@@ -17377,7 +17377,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/plan/enter": {
@@ -17500,7 +17500,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/plan/work-items/{work_item_id}/checkpoint": {
@@ -17635,7 +17635,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/plan/work-items/{work_item_id}/complete": {
@@ -17770,7 +17770,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/plan/work-items/{work_item_id}/start": {
@@ -17905,7 +17905,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/project-actions": {
@@ -17998,7 +17998,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/project-actions/jobs/{job_id}": {
@@ -18094,7 +18094,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/project-actions/{slot}": {
@@ -18230,7 +18230,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/project-instructions": {
@@ -18323,7 +18323,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/project-instructions/refresh": {
@@ -18434,7 +18434,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/project-preparation": {
@@ -18527,7 +18527,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "prepareProject",
@@ -18648,7 +18648,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/project-preparation/operations/{operation_id}": {
@@ -18744,7 +18744,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/project-preparation/operations/{operation_id}/cancel": {
@@ -18879,7 +18879,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/project-skills/select": {
@@ -19002,7 +19002,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/reports": {
@@ -19114,7 +19114,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/reports/{report_id}": {
@@ -19210,7 +19210,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/scheduled-jobs": {
@@ -19316,7 +19316,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "createRunScheduledJob",
@@ -19437,7 +19437,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/scheduled-jobs/{job_id}/enable-observation": {
@@ -19572,7 +19572,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/scheduled-jobs/{job_id}/{action}": {
@@ -19721,7 +19721,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/standard-code-delivery": {
@@ -19805,7 +19805,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "recordStandardCodeDelivery",
@@ -19914,7 +19914,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/standard-code/pause-and-configure": {
@@ -20037,7 +20037,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/standard-code/preset": {
@@ -20160,7 +20160,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/task-configuration": {
@@ -20244,7 +20244,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/tool-rounds": {
@@ -20356,7 +20356,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/ui-evidence": {
@@ -20472,7 +20472,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "startRunUIEvidence",
@@ -20581,7 +20581,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/verification-evidence": {
@@ -20665,7 +20665,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "recordRunVerificationEvidence",
@@ -20786,7 +20786,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/verification-plan": {
@@ -20870,7 +20870,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "recordRunVerificationPlan",
@@ -20991,7 +20991,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/verification-plan-associations": {
@@ -21114,7 +21114,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/verification-plan-coverage": {
@@ -21198,7 +21198,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/verification-plan-coverage/{plan_id}/items/{ordinal}": {
@@ -21330,7 +21330,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/verification-plan-coverage/{plan_id}/items/{ordinal}/snapshot-export": {
@@ -21450,7 +21450,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/verification-snapshot-receipt-reviews": {
@@ -21534,7 +21534,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "recordRunVerificationSnapshotReceiptReview",
@@ -21655,7 +21655,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/verification-snapshot-receipts": {
@@ -21739,7 +21739,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "recordRunVerificationSnapshotReceipt",
@@ -21860,7 +21860,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/wake-intent": {
@@ -21944,7 +21944,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "scheduleRunWake",
@@ -22065,7 +22065,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/wake-intent/cancel": {
@@ -22188,7 +22188,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/wake-intent/consume": {
@@ -22299,7 +22299,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/web-access": {
@@ -22422,7 +22422,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/web-evidence": {
@@ -22517,7 +22517,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/work-items": {
@@ -22673,7 +22673,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/workflows": {
@@ -22757,7 +22757,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "startRunWorkflow",
@@ -22877,7 +22877,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workflows/{execution_id}": {
@@ -22973,7 +22973,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/runs/{run_id}/workflows/{execution_id}/advance": {
@@ -23107,7 +23107,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workflows/{execution_id}/pause": {
@@ -23241,7 +23241,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workflows/{execution_id}/rerun": {
@@ -23375,7 +23375,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workflows/{execution_id}/resume": {
@@ -23509,7 +23509,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workflows/{execution_id}/retry_failed": {
@@ -23643,7 +23643,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workspace-checkpoints": {
@@ -23748,7 +23748,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "createWorkspaceCheckpoint",
@@ -23857,7 +23857,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workspace-checkpoints/fork": {
@@ -23968,7 +23968,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workspace-checkpoints/preview": {
@@ -24079,7 +24079,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workspace-checkpoints/redo": {
@@ -24190,7 +24190,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workspace-checkpoints/rewind": {
@@ -24301,7 +24301,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/runs/{run_id}/workspace-checkpoints/undo": {
@@ -24412,7 +24412,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sandbox/docker/admissions": {
@@ -24520,7 +24520,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sandbox/docker/cancellations": {
@@ -24628,7 +24628,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sandbox/docker/environment": {
@@ -24698,7 +24698,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sandbox/docker/readiness": {
@@ -24775,7 +24775,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sandbox/docker/starts": {
@@ -24883,7 +24883,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sandbox/docker/status": {
@@ -24966,7 +24966,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sandbox/environment": {
@@ -25036,7 +25036,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "put": {
         "operationId": "saveSandboxEnvironment",
@@ -25131,7 +25131,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/scheduled-jobs": {
@@ -25236,7 +25236,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/scheduled-jobs/{job_id}": {
@@ -25342,7 +25342,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions": {
@@ -25439,7 +25439,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions/{session_id}": {
@@ -25523,7 +25523,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions/{session_id}/archive": {
@@ -25634,7 +25634,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sessions/{session_id}/messages": {
@@ -25754,7 +25754,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "submitSessionMessage",
@@ -25875,7 +25875,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sessions/{session_id}/messages/operations/{operation_key}": {
@@ -25971,7 +25971,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions/{session_id}/messages/{message_id}/cancel": {
@@ -26106,7 +26106,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sessions/{session_id}/messages/{message_id}/cancellations/{operation_key}": {
@@ -26214,7 +26214,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions/{session_id}/messages/{message_id}/promote": {
@@ -26356,7 +26356,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sessions/{session_id}/messages/{message_id}/promotions/{operation_key}": {
@@ -26464,7 +26464,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions/{session_id}/messages/{message_id}/revise": {
@@ -26599,7 +26599,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/sessions/{session_id}/messages/{message_id}/revisions/{operation_key}": {
@@ -26707,7 +26707,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/sessions/{session_id}/tree": {
@@ -26791,7 +26791,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/settings/projectless-directory": {
@@ -26875,7 +26875,7 @@
             "ControlBearerAuth": []
           }
         ],
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       },
       "put": {
         "operationId": "setProjectlessDirectory",
@@ -26967,7 +26967,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/skills/catalog/publishers": {
@@ -27034,7 +27034,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "controlSkillCatalogPublisher",
@@ -27126,7 +27126,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/skills/packages": {
@@ -27230,7 +27230,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/skills/packages/install": {
@@ -27345,7 +27345,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/skills/packages/remove": {
@@ -27453,7 +27453,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/standard-code/preset": {
@@ -27561,14 +27561,14 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/task-configuration/preview": {
       "post": {
         "operationId": "previewTaskConfiguration",
         "summary": "Preview task budget and project narrowing",
-        "description": "Read-only bounded workspace configuration preview using the read bearer. Loads inert .prayu/config.yaml through the same Go resolver as creation. Rejections block the entire creation; no source bytes, host paths or secrets are returned. No command, model, network, Skill or capability is executed or granted. Cost limits require an operator price snapshot at execution and do not represent exact billing.",
+        "description": "Read-only bounded workspace configuration preview using the read bearer. Loads inert .universal-code/config.yaml through the same Go resolver as creation. Rejections block the entire creation; no source bytes, host paths or secrets are returned. No command, model, network, Skill or capability is executed or granted. Cost limits require an operator price snapshot at execution and do not represent exact billing.",
         "tags": [
           "Runs"
         ],
@@ -27641,7 +27641,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/task-configuration/skills": {
@@ -27763,7 +27763,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads": {
@@ -27912,7 +27912,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "createThread",
@@ -28018,7 +28018,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/creation-request": {
@@ -28111,7 +28111,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/reply-updates": {
@@ -28201,7 +28201,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/search": {
@@ -28327,7 +28327,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}": {
@@ -28411,7 +28411,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/activities/{activity_ref}": {
@@ -28507,7 +28507,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/activities/{activity_ref}/artifacts/{artifact_id}": {
@@ -28615,7 +28615,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/application-services": {
@@ -28710,7 +28710,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/application-services/{job_id}": {
@@ -28806,7 +28806,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/application-services/{job_id}/stop": {
@@ -28938,7 +28938,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/archive": {
@@ -29061,7 +29061,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/branches": {
@@ -29184,7 +29184,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/changes": {
@@ -29279,7 +29279,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/changes/undo": {
@@ -29390,7 +29390,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/command-service-policy": {
@@ -29474,7 +29474,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "put": {
         "operationId": "setThreadCommandServicePolicy",
@@ -29583,7 +29583,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/context/compact": {
@@ -29705,7 +29705,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/context/compactions": {
@@ -29789,7 +29789,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/context/compactions/{operation_id}/recover": {
@@ -29912,7 +29912,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/context/pin-proposals/{proposal_id}/resolve": {
@@ -30044,7 +30044,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/context/pins": {
@@ -30128,7 +30128,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "controlThreadContextPin",
@@ -30249,7 +30249,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/delete": {
@@ -30372,7 +30372,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/execution": {
@@ -30456,7 +30456,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/execution-permission": {
@@ -30540,7 +30540,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "selectThreadExecutionPermission",
@@ -30661,7 +30661,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/export": {
@@ -30745,7 +30745,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/git": {
@@ -30829,7 +30829,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/git/execute": {
@@ -30940,7 +30940,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/git/preview": {
@@ -31051,7 +31051,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/git/requests/{operation_key}": {
@@ -31147,7 +31147,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/interrupt": {
@@ -31270,7 +31270,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/messages": {
@@ -31390,7 +31390,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "submitThreadMessage",
@@ -31511,7 +31511,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/messages/{message_id}": {
@@ -31606,7 +31606,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/model-route": {
@@ -31690,7 +31690,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "put": {
         "operationId": "selectThreadModelRoute",
@@ -31799,7 +31799,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/name": {
@@ -31910,7 +31910,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pin": {
@@ -32021,7 +32021,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/plan": {
@@ -32140,7 +32140,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "controlThreadPlan",
@@ -32261,7 +32261,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pr-followups": {
@@ -32345,7 +32345,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "createPRFollowup",
@@ -32466,7 +32466,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pr-followups/{followup_id}/cancel": {
@@ -32589,7 +32589,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pr-followups/{followup_id}/pause": {
@@ -32712,7 +32712,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pr-followups/{followup_id}/resume": {
@@ -32835,7 +32835,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/project": {
@@ -32958,7 +32958,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/project-hooks": {
@@ -33042,7 +33042,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/project-hooks/disable": {
@@ -33153,7 +33153,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/project-hooks/trust": {
@@ -33264,7 +33264,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pull-request": {
@@ -33364,7 +33364,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/pull-request/create": {
@@ -33475,7 +33475,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pull-request/credential": {
@@ -33586,7 +33586,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pull-request/preview": {
@@ -33697,7 +33697,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pull-request/refresh": {
@@ -33808,7 +33808,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/pull-request/request": {
@@ -33901,7 +33901,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/questions": {
@@ -33988,7 +33988,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/questions/{request_id}": {
@@ -34083,7 +34083,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/queued-messages": {
@@ -34167,7 +34167,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/recovery": {
@@ -34290,7 +34290,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/restore": {
@@ -34413,7 +34413,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/review": {
@@ -34497,7 +34497,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/runs": {
@@ -34584,7 +34584,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/search-diagnostics": {
@@ -34695,7 +34695,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/threads/{thread_id}/search-readiness": {
@@ -34779,7 +34779,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/transcript": {
@@ -34900,7 +34900,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/turn-request": {
@@ -34996,7 +34996,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/threads/{thread_id}/turns": {
@@ -35119,7 +35119,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/ui-evidence/{attempt_id}": {
@@ -35203,7 +35203,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/ui-evidence/{attempt_id}/artifacts/{artifact_id}": {
@@ -35292,7 +35292,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/ui-evidence/{attempt_id}/cancel": {
@@ -35403,7 +35403,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/usage": {
@@ -35510,7 +35510,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/work-items/{work_item_id}": {
@@ -35594,7 +35594,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workflows": {
@@ -35664,7 +35664,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "post": {
         "operationId": "saveWorkflowDefinition",
@@ -35772,7 +35772,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workflows/{definition_id}": {
@@ -35856,7 +35856,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces": {
@@ -35953,7 +35953,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/import": {
@@ -36047,7 +36047,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/projectless": {
@@ -36155,7 +36155,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/{workspace_id}/browser-network": {
@@ -36239,7 +36239,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       },
       "put": {
         "operationId": "changeWorkspaceBrowserNetworkAccess",
@@ -36360,7 +36360,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/{workspace_id}/explore": {
@@ -36454,7 +36454,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/file-attachments": {
@@ -36577,7 +36577,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/{workspace_id}/file-attachments/request": {
@@ -36673,7 +36673,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/file-attachments/{attachment_id}": {
@@ -36769,14 +36769,14 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/file-attachments/{attachment_id}/content": {
       "get": {
         "operationId": "readWorkspaceFileAttachmentContent",
         "summary": "Download original authenticated file bytes",
-        "description": "Exact original bytes with application/octet-stream attachment disposition, Content-Length, SHA256 ETag, X-Cyberagent-Content-SHA256, nosniff and no-store. Workspace identity and read bearer are required.",
+        "description": "Exact original bytes with application/octet-stream attachment disposition, Content-Length, SHA256 ETag, X-Universal-Code-Content-SHA256, nosniff and no-store. Workspace identity and read bearer are required.",
         "tags": [
           "Workspaces"
         ],
@@ -36846,7 +36846,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/image-attachments": {
@@ -36969,7 +36969,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/{workspace_id}/image-attachments/request": {
@@ -37065,7 +37065,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/image-attachments/{image_id}": {
@@ -37161,14 +37161,14 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/image-attachments/{image_id}/content": {
       "get": {
         "operationId": "readWorkspaceImageContent",
         "summary": "Read original authenticated image bytes",
-        "description": "Returns exact original bytes with stored MIME type, Content-Length, SHA256 ETag and X-Cyberagent-Content-SHA256. Read bearer required; no-store and nosniff. The image must belong to the exact workspace.",
+        "description": "Returns exact original bytes with stored MIME type, Content-Length, SHA256 ETag and X-Universal-Code-Content-SHA256. Read bearer required; no-store and nosniff. The image must belong to the exact workspace.",
         "tags": [
           "Workspaces"
         ],
@@ -37250,7 +37250,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/name": {
@@ -37361,7 +37361,7 @@
             }
           }
         },
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/{workspace_id}/project": {
@@ -37462,7 +37462,7 @@
             "ControlBearerAuth": []
           }
         ],
-        "x-cyberagent-read-only": false
+        "x-universal-code-read-only": false
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-commit-comparison": {
@@ -37570,7 +37570,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-commits/{object_id}": {
@@ -37666,7 +37666,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-commits/{object_id}/file-preview": {
@@ -37773,7 +37773,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-diff": {
@@ -37867,7 +37867,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-file-history": {
@@ -37962,7 +37962,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-history": {
@@ -38046,7 +38046,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/repository-state": {
@@ -38130,7 +38130,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     },
     "/api/v1/workspaces/{workspace_id}/search": {
@@ -38225,7 +38225,7 @@
             "$ref": "#/components/responses/GatewayTimeout"
           }
         },
-        "x-cyberagent-read-only": true
+        "x-universal-code-read-only": true
       }
     }
   },
@@ -81928,5 +81928,5 @@
       }
     }
   },
-  "x-cyberagent-read-only": false
+  "x-universal-code-read-only": false
 }

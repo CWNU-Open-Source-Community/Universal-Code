@@ -14,16 +14,16 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/dependencycache"
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // This executes a verified native Bun, not a Docker substitute. CI supplies
 // exact public registry archives; the product detector/broker/argv are real.
 func TestBunNativeFrozenOfflineCache(t *testing.T) {
-	bun, archive, scopedArchive := os.Getenv("TRAVERSE_BUN_TEST_BIN"), os.Getenv("TRAVERSE_BUN_TEST_TARBALL"), os.Getenv("TRAVERSE_BUN_TEST_SCOPED_TARBALL")
+	bun, archive, scopedArchive := os.Getenv("UNIVERSAL_CODE_BUN_TEST_BIN"), os.Getenv("UNIVERSAL_CODE_BUN_TEST_TARBALL"), os.Getenv("UNIVERSAL_CODE_BUN_TEST_SCOPED_TARBALL")
 	if bun == "" || archive == "" || scopedArchive == "" {
 		t.Skip("set native Bun 1.4.3 and integrity-pinned registry tarball paths")
 	}

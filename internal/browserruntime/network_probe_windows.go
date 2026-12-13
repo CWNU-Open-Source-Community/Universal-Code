@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const browserNetworkProbeProfilePrefix = "prayu-browser-network-probe-"
+const browserNetworkProbeProfilePrefix = "universal-code-browser-network-probe-"
 
 var (
 	errBrowserNetworkProbeProcessExited = errors.New(
@@ -89,7 +89,7 @@ func runPlatformBrowserNetworkContainmentProbe(ctx context.Context,
 		At    int64  `json:"at"`
 	}{request.ID, "baseline", time.Now().UnixNano()})[:24]
 	baselineGuard, err := prepareWindowsWFPProbeGuard(identity.CanonicalPath,
-		harness.Targets(), "Prayu browser network probe baseline", baselineToken)
+		harness.Targets(), "Universal-Code browser network probe baseline", baselineToken)
 	if err != nil {
 		return finishBrowserNetworkProbeReport(report, "baseline_wfp_install_failed")
 	}
@@ -120,7 +120,7 @@ func runPlatformBrowserNetworkContainmentProbe(ctx context.Context,
 	}{request.ID, "restricted", time.Now().UnixNano()})[:24]
 	restrictedGuard, err := prepareWindowsWFPProbeGuard(identity.CanonicalPath,
 		[]windowsWFPRemoteTarget{harness.exact.Target()},
-		"Prayu browser network probe restricted", restrictedToken)
+		"Universal-Code browser network probe restricted", restrictedToken)
 	if err != nil {
 		return finishBrowserNetworkProbeReport(report, "restricted_wfp_install_failed")
 	}
@@ -238,7 +238,7 @@ func newBrowserNetworkProbeHarness(ctx context.Context) (*browserNetworkProbeHar
 		writer.Header().Set("Cache-Control", "no-store")
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = fmt.Fprintf(writer,
-			"<!doctype html><meta charset=utf-8><title>Prayu network probe</title>"+
+			"<!doctype html><meta charset=utf-8><title>Universal-Code network probe</title>"+
 				"<img src=\"%s\"><img src=\"%s\"><img src=\"%s\"><img src=\"%s\">",
 			html.EscapeString(harness.wrongPort.URL(token)),
 			html.EscapeString(harness.wrongLoopback.URL(token)),

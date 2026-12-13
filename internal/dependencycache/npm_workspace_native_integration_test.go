@@ -13,20 +13,20 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/dependencycache"
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // Opt in with explicit native Node/npm paths. The real broker verifies one
 // public, integrity-locked package; npm and its test subprocess stay offline.
-// TRAVERSE_NPM_TEST_TARBALL supplies a local cache artifact for offline machines.
+// UNIVERSAL_CODE_NPM_TEST_TARBALL supplies a local cache artifact for offline machines.
 // This verifier never substitutes host execution in the product runtime.
 func TestNPMNativeWorkspacePreparation(t *testing.T) {
-	node, cli := os.Getenv("TRAVERSE_NPM_TEST_NODE"), os.Getenv("TRAVERSE_NPM_TEST_CLI")
+	node, cli := os.Getenv("UNIVERSAL_CODE_NPM_TEST_NODE"), os.Getenv("UNIVERSAL_CODE_NPM_TEST_CLI")
 	if node == "" || cli == "" {
-		t.Skip("set TRAVERSE_NPM_TEST_NODE and TRAVERSE_NPM_TEST_CLI to verify real npm workspace preparation")
+		t.Skip("set UNIVERSAL_CODE_NPM_TEST_NODE and UNIVERSAL_CODE_NPM_TEST_CLI to verify real npm workspace preparation")
 	}
 	for _, tool := range []string{node, cli} {
 		if info, err := os.Stat(tool); !filepath.IsAbs(tool) || err != nil || !info.Mode().IsRegular() {
@@ -85,7 +85,7 @@ globalThis.fetch=deny;require('node:module').syncBuiltinESMExports();`), 0600); 
 			// An explicitly supplied tarball permits offline verification when
 			// the machine cannot reach a registry through the product transport.
 			// The broker still validates the exact lock integrity on this cache hit.
-			if archive := os.Getenv("TRAVERSE_NPM_TEST_TARBALL"); archive != "" {
+			if archive := os.Getenv("UNIVERSAL_CODE_NPM_TEST_TARBALL"); archive != "" {
 				body, err := os.ReadFile(archive)
 				if err != nil {
 					t.Fatal(err)
@@ -98,7 +98,7 @@ globalThis.fetch=deny;require('node:module').syncBuiltinESMExports();`), 0600); 
 			}
 		}
 		sources := []string{"https://registry.npmjs.org"}
-		if index > 0 || os.Getenv("TRAVERSE_NPM_TEST_TARBALL") != "" {
+		if index > 0 || os.Getenv("UNIVERSAL_CODE_NPM_TEST_TARBALL") != "" {
 			sources = nil
 		}
 		stats, err := broker.Prepare(t.Context(), plan, sources, root, nil, authority)

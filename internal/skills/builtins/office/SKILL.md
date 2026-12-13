@@ -6,4 +6,4 @@ Use `office_document` for Word documents, presentations, spreadsheets and PDFs. 
 - Use `convert` with a target `format`, for example PDF for distribution or CSV for a spreadsheet. Select the sheet for CSV when needed.
 - Use `recalculate` to refresh spreadsheet formulas and receive a new XLSX or ODS workbook.
 
-The chat displays the saved image or file with the tool result. The source stays available for further operations. The host can install the optional engine with `cyberagent office install`.
+The chat displays the saved image or file with the tool result. The source stays available for further operations. The host can install the optional engine with `universal-code office install`.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/standardcode"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcode"
 )
 
 type DockerEnvironment struct {

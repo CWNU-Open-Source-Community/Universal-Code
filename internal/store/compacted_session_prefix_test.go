@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func TestListCompleteCompactedSessionPrefix(t *testing.T) {

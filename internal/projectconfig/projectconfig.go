@@ -16,15 +16,15 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 const (
 	ProtocolVersion     = "project_config.v1"
 	ConfigFileName      = "config.yaml"
-	ConfigDirName       = ".prayu"
+	ConfigDirName       = ".universal-code"
 	MaxConfigBytes      = 64 * 1024
 	MaxYAMLNodes        = 4096
 	MaxYAMLDepth        = 32
@@ -183,7 +183,7 @@ func Load(ctx context.Context, configPath string) (Config, error) {
 	return config, nil
 }
 
-// LoadWorkspace loads <root>/.prayu/config.yaml when it exists. A missing
+// LoadWorkspace loads <root>/.universal-code/config.yaml when it exists. A missing
 // config is not an error; callers decide whether one is required.
 func LoadWorkspace(ctx context.Context, workspaceRoot string) (Config, bool, error) {
 	root, _, _, _, err := instructionBoundary(workspaceRoot, ".")
@@ -191,6 +191,9 @@ func LoadWorkspace(ctx context.Context, workspaceRoot string) (Config, bool, err
 		return Config{}, false, err
 	}
 	workspaceRoot = root
+	if err := requireCurrentDirectory(root); err != nil {
+		return Config{}, true, err
+	}
 	configDir := filepath.Join(root, ConfigDirName)
 	if _, err := os.Lstat(configDir); errors.Is(err, fs.ErrNotExist) {
 		return Config{}, false, nil

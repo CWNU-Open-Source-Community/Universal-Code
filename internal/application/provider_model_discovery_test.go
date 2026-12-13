@@ -2,9 +2,9 @@ package application
 
 import (
 	"context"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/modelregistry"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"

@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
 )
 
 type Bounds struct {

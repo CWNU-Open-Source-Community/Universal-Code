@@ -1,5 +1,7 @@
 # 刷新、退出和重启后的续接
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_RESTART_CONTINUITY_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-11，Asia/Hong_Kong。实施树：`<workspace>`，分支 `codex/ux-journey-convergence`。本次承接用户截图选择的第2项；前一批上下文摘要接入的结论保持。
@@ -48,7 +50,7 @@ Provider 最终计数为 qualification 2次、workspace_read 请求2次、观察
 
 ## 最终收尾
 
-最终本地试用包：[TraverseBoard-UX-Restart-Continuity.exe]（本地保留证据，未公开：`output/playwright/ux-restart-recovery/final/TraverseBoard-UX-Restart-Continuity.exe`），103966208字节，SHA256 `2828376c8b710a1760cef48642d82c1f4859c4adf7243de81a2ef627643ba361`。构建退出0、19项静态检查通过；构建期间1667个源码/资源输入不变，116个前端资产逐字节嵌入。GUI子系统、DPI manifest和15个图标为静态核验，exe未启动。
+最终本地试用包：[UniversalCode-UX-Restart-Continuity.exe]（本地保留证据，未公开：`output/playwright/ux-restart-recovery/final/UniversalCode-UX-Restart-Continuity.exe`），103966208字节，SHA256 `2828376c8b710a1760cef48642d82c1f4859c4adf7243de81a2ef627643ba361`。构建退出0、19项静态检查通过；构建期间1667个源码/资源输入不变，116个前端资产逐字节嵌入。GUI子系统、DPI manifest和15个图标为静态核验，exe未启动。
 
 最终前端入口 `index-BvSMOUCX.js`，SHA256 `8c5e6b2331c970a8b7a9a8c623c73725b5b3afca668438b633c18dab52c4e97b`。完整丢响应旅程使用前一候选；最后仅增加损坏记录保护后重新构建，浏览器实际加载最终入口并再验草稿/引用、纯GET恢复、无横向溢出及本页无替换字符。最后一次只读数据库核对仍371表323行完全不变，Provider计数不变。不能把前一候选全部旅程说成最终二进制重新逐项演练。
 

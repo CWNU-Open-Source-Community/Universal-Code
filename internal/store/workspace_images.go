@@ -9,11 +9,11 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const workspaceImageSelect = `SELECT id,workspace_id,sha256,mime_type,byte_size,width,height,name,content FROM workspace_image_attachments`

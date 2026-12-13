@@ -14,9 +14,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (
@@ -258,7 +258,7 @@ func NormalizeProviderDefinition(definition ProviderDefinition) (ProviderDefinit
 // providerCompatibilityDefaults keeps an existing saved DeepSeek Responses
 // definition usable with a multi-round tool loop. DeepSeek's Responses API is
 // stateless and enables private reasoning by default; a continuation that omits
-// the private reasoning item is rejected after tool results. Traverse does not
+// the private reasoning item is rejected after tool results. Universal-Code does not
 // persist or expose chain-of-thought, so the safe compatibility default is
 // explicit non-thinking mode. An operator-owned request_body.reasoning value is
 // never overwritten and remains visible/editable in Advanced JSON.

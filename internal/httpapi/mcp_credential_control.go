@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const MCPCredentialPathTemplate = "/api/v1/extensions/mcp/{server_id}/credential"
@@ -52,7 +52,7 @@ func (a *API) serveMCPCredential(writer http.ResponseWriter, request *http.Reque
 		}
 	} else {
 		if !a.authorized(request, a.tokenHash) {
-			writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+			writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 			a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 			return
 		}

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 // Detect reads one explicit directory. It does not scan dependencies or execute

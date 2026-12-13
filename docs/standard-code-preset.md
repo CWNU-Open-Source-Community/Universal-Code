@@ -15,7 +15,7 @@ or grants runtime authority.
 - `--enable-workspace-sandbox` plus a current ready Windows Local backend, or an
   explicitly selected fixed Docker backend started with
   `--enable-docker-execution` and an exact
-  `CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST`.
+  `UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST`.
 - No symlink/reparse entry or submodule gitlink in the source Workspace.
 
 `auto` selects only a ready Local adapter. If Local is unavailable, inspect
@@ -29,7 +29,7 @@ Start with an unconfirmed inspection. This call performs no preset mutation and
 returns `trust_required: true` plus an exact `trust_digest`:
 
 ```powershell
-cyberagent run standard-code preset `
+universal-code run standard-code preset `
   --workspace <registered-workspace-name> `
   --goal "Implement the requested change" `
   --backend auto `
@@ -43,7 +43,7 @@ Review the source state, then confirm it with a new operation key because trust
 confirmation changes the request intent:
 
 ```powershell
-cyberagent run standard-code preset `
+universal-code run standard-code preset `
   --workspace <registered-workspace-name> `
   --goal "Implement the requested change" `
   --backend auto `
@@ -64,7 +64,7 @@ next step. Submit the distinct command and keep the same operation key while it
 reports `waiting_for_pause`:
 
 ```powershell
-cyberagent run standard-code pause-and-configure <run-id> `
+universal-code run standard-code pause-and-configure <run-id> `
   --backend auto `
   --operation-key sc-pause-001 `
   --enable-permission-control `

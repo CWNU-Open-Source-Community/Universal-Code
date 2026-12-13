@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 func TestSchemaV164PreservesLegacyAutomaticSourcesAndAdmitsBoundMove(t *testing.T) {

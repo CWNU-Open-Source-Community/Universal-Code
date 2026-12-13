@@ -145,7 +145,7 @@ export function WorkbenchDock({ children, client, desktop, resourceKind, runID, 
     });
   };
 
-  return <main className="main-workspace prayu-conversation-panel">
+  return <main className="main-workspace universal-code-conversation-panel">
     <header className="workspace-panel-toolbar">
       <div className="workspace-panel-location">
         <FolderOpen aria-hidden="true" size={16} />

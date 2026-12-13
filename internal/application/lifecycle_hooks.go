@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
 )
 
 // executeLifecycleBoundary translates the extension runtime's deliberately

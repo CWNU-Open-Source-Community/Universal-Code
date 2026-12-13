@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 )
 
 // ReadCommandRuntimeActivityTail returns a bounded process-local tail for an

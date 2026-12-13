@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // BisectExecutionReceipt associates a bounded runtime receipt with the exact

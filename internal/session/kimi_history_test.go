@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 type kimiSessionTransport func(*http.Request) (*http.Response, error)

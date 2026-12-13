@@ -5,7 +5,7 @@ import { APIClient, clientCapabilitiesFromRuntime } from "../api/client";
 import { desktopBridgeAvailable, desktopErrorMessage, loadDesktopBootstrap } from "../lib/desktop-bridge";
 import { useConnectionStore } from "../state/connection";
 import { useLocale } from "../lib/locale";
-import { PrayuBrand } from "./prayu-brand";
+import { UniversalCodeBrand } from "./universal-code-brand";
 import "./connection-gate.css";
 
 export function ConnectionGate() {
@@ -133,7 +133,7 @@ export function ConnectionGate() {
     <main className="connection-page">
       <form aria-labelledby="connect-heading" className="connection-panel" onSubmit={submit}>
         <header className="connection-heading">
-          <PrayuBrand variant="icon" />
+          <UniversalCodeBrand variant="icon" />
           <h1 id="connect-heading">{t("连接 Universal-Code", "Connect to Universal-Code")}</h1>
         </header>
         {connecting && desktopBridgeAvailable() &&
@@ -147,7 +147,7 @@ export function ConnectionGate() {
             id="read-token"
             name="read-token"
             onChange={(event) => setToken(event.target.value)}
-            placeholder="CYBERAGENT_API_TOKEN"
+            placeholder="UNIVERSAL_CODE_API_TOKEN"
             spellCheck={false}
             type="password"
             value={token}
@@ -162,7 +162,7 @@ export function ConnectionGate() {
             id="control-token"
             name="control-token"
             onChange={(event) => setControlToken(event.target.value)}
-            placeholder="CYBERAGENT_API_CONTROL_TOKEN"
+            placeholder="UNIVERSAL_CODE_API_CONTROL_TOKEN"
             spellCheck={false}
             type="password"
             value={controlToken}

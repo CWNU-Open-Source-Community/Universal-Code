@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const dockerWriteIntegrationImageEnv = "CYBERAGENT_DOCKER_WRITE_TEST_IMAGE_DIGEST"
+const dockerWriteIntegrationImageEnv = "UNIVERSAL_CODE_DOCKER_WRITE_TEST_IMAGE_DIGEST"
 
 type cancelAfterDockerCreateDoer struct {
 	delegate dockerContainerWriteHTTPDoer

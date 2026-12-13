@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 // RecordMCPAudit appends one bounded, metadata-only MCP audit event to the

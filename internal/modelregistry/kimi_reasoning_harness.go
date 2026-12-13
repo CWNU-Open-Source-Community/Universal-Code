@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func (r *Registry) freezeKimiProbe(provider, endpoint string, models []string, runtime llm.HTTPProviderRuntime) {
@@ -36,10 +36,10 @@ func (r *Registry) probeKimiHarness(ctx context.Context, ref llm.ModelRef, base 
 		return llm.HarnessQualification{}, 0, 0, err
 	}
 	nonces := []string{hex.EncodeToString(random[:16]), hex.EncodeToString(random[16:])}
-	tool := llm.ToolSpec{Name: "prayu_harness_echo", Description: "Return the supplied qualification nonce without side effects.",
+	tool := llm.ToolSpec{Name: "universal_code_harness_echo", Description: "Return the supplied qualification nonce without side effects.",
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["nonce"],"properties":{"nonce":{"type":"string"}}}`)}
 	request := llm.ChatRequest{Messages: []llm.Message{
-		{Role: "system", Content: "Universal Code K3 model Harness qualification. Call only prayu_harness_echo exactly once with nonce " + nonces[0] +
+		{Role: "system", Content: "Universal-Code K3 model Harness qualification. Call only universal_code_harness_echo exactly once with nonce " + nonces[0] +
 			". After its result, call the same tool exactly once with nonce " + nonces[1] +
 			". After that result, return exactly one JSON object with version " + HarnessProbeProtocolVersion + ", status ok, and nonce " + nonces[0] +
 			". When the next user asks for follow-up, return the same strict JSON with the second nonce. Do not call further tools. No external work is performed."},

@@ -10,8 +10,8 @@ import (
 const (
 	FormatAgentPlugin  = "agent-plugins"
 	FormatAgentSkill   = "agent-skills"
-	FormatLegacyPlugin = "traverse-plugin"
-	FormatLegacySkill  = "traverse-skill"
+	FormatLegacyPlugin = "universal-code-plugin"
+	FormatLegacySkill  = "universal-code-skill"
 )
 
 // ErrLegacyFormat tells the existing import service to use its unchanged

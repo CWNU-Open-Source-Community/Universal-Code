@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func newProjectVerificationFixture(t *testing.T, phase domain.ExecutionPhase) *commandApprovalFixture {
@@ -337,8 +337,8 @@ func TestProjectVerificationWorkerPlanStartWaitRetainsActor(t *testing.T) {
 }
 
 func TestProjectVerificationLongNativeJobLive(t *testing.T) {
-	if os.Getenv("PRAYU_PROJECT_TEST_LONG_LIVE") != "1" {
-		t.Skip("set PRAYU_PROJECT_TEST_LONG_LIVE=1 for a real >25 second test")
+	if os.Getenv("UNIVERSAL_CODE_PROJECT_TEST_LONG_LIVE") != "1" {
+		t.Skip("set UNIVERSAL_CODE_PROJECT_TEST_LONG_LIVE=1 for a real >25 second test")
 	}
 	f := newProjectVerificationFixture(t, domain.ExecutionPhaseDeliver)
 	writeVerificationTest(t, f, `const test=require('node:test');test('long native verification',async()=>{await new Promise(r=>setTimeout(r,27000));});`)

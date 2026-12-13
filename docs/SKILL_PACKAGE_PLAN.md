@@ -1,4 +1,4 @@
-# CyberAgent Workbench Custom Skill Package Plan
+# Universal-Code Custom Skill Package Plan
 
 状态：`skill_package.v1` 纯内存校验、schema v69 内容寻址本地 Registry、schema v70 外部 Skill Run 固定选择与最小上下文、schema v71 安全只读来源投影、schema v104 签名/固定来源团队 Catalog、schema v111 外部模式元数据账本，以及 schema v112 不可信生成候选人工审查均已完成。Desktop/Wails 与 HTTP 继续提供显式确认的惰性安装；Marketplace 与安装时执行没有开放。
 
@@ -10,22 +10,22 @@ Profile Skill 中 `code/learn` 仅支持 Code，增强后的 `review@1.5.0` 支�
 
 当前产品入口包括：
 
-- `cyberagent skill list`
-- `cyberagent skill show`
-- `cyberagent skill validate`
-- `cyberagent skill package validate <package.zip>`
-- `cyberagent skill import <package.zip> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill`
-- `cyberagent skill installed [--surface code|cyber] [--profile <profile>] [--include-removed]`
-- `cyberagent skill installed show <name>@<version>`
-- `cyberagent skill remove <name>@<version> --operation-key <stable-key> --confirm-remove`
+- `universal-code skill list`
+- `universal-code skill show`
+- `universal-code skill validate`
+- `universal-code skill package validate <package.zip>`
+- `universal-code skill import <package.zip> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill`
+- `universal-code skill installed [--surface code|cyber] [--profile <profile>] [--include-removed]`
+- `universal-code skill installed show <name>@<version>`
+- `universal-code skill remove <name>@<version> --operation-key <stable-key> --confirm-remove`
 - `GET /api/v1/skills/packages` 与桌面/Web 的“Skill 包”设置页：列出历史登记项，并逐包给出真实的包对象回读结果；`include_removed` 才显示 tombstone
 - `POST /api/v1/skills/packages/remove` 与桌面同一入口：显式确认后为精确 `name@version` 追加不可变 tombstone，复用同一操作键与恢复语义
-- `cyberagent skill select-external <run-id> <name>@<version>... --operation-key <stable-key> --confirm-untrusted-skill-context [--specialist <name>@<version>]`
-- `cyberagent skill external-selection <run-id>`
-- `cyberagent skill select`
-- `cyberagent skill selection`
-- `cyberagent skill candidates [--run <run-id>]`
-- `cyberagent skill candidate show|approve|reject|import ...`
+- `universal-code skill select-external <run-id> <name>@<version>... --operation-key <stable-key> --confirm-untrusted-skill-context [--specialist <name>@<version>]`
+- `universal-code skill external-selection <run-id>`
+- `universal-code skill select`
+- `universal-code skill selection`
+- `universal-code skill candidates [--run <run-id>]`
+- `universal-code skill candidate show|approve|reject|import ...`
 
 其中 `skill package validate` 只通过有界普通文件读取和纯内存 parser 返回 metadata-only 风险预览，不创建数据库、不落盘、不安装、不执行正文，也不访问网络、Provider 或工具。schema v69 的 `skill import` 在显式确认后只增加不可变元数据与原始包对象，仍不执行正文、联网、调用 Provider/工具或授予能力；schema v111 将模式元数据绑定到同一安装意图。schema v70 再要求独立 Run 级确认，固定精确 active 版本，并只把脱敏正文作为用户角色的非可信工作流指导交付；包内工具声明不授权。schema v112 的候选正文是单独的、有界不可信审查数据，只有 `show --show-content` 显式显示；批准与二次确认后的导入仍不自动选择。签名、URL/Git 固定来源和团队 Catalog 见 schema v104，在线 Marketplace 仍未开放。
 
@@ -62,16 +62,16 @@ Profile Skill 中 `code/learn` 仅支持 Code，增强后的 `review@1.5.0` 支�
 CLI 第一阶段：
 
 ```text
-cyberagent skill package validate <package.zip>
-cyberagent skill import <package.zip> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill
-cyberagent skill installed [--surface code|cyber] [--profile <profile>]
-cyberagent skill installed show <name>@<version>
-cyberagent skill select-external <run-id> <name>@<version> --operation-key <stable-key> --confirm-untrusted-skill-context
-cyberagent skill external-selection <run-id>
-cyberagent skill remove <name>@<version> --operation-key <stable-key> --confirm-remove
-cyberagent skill candidates [--run <run-id>]
-cyberagent skill candidate show <candidate-id> --show-content
-cyberagent skill candidate approve|reject|import <candidate-id> ...
+universal-code skill package validate <package.zip>
+universal-code skill import <package.zip> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill
+universal-code skill installed [--surface code|cyber] [--profile <profile>]
+universal-code skill installed show <name>@<version>
+universal-code skill select-external <run-id> <name>@<version> --operation-key <stable-key> --confirm-untrusted-skill-context
+universal-code skill external-selection <run-id>
+universal-code skill remove <name>@<version> --operation-key <stable-key> --confirm-remove
+universal-code skill candidates [--run <run-id>]
+universal-code skill candidate show <candidate-id> --show-content
+universal-code skill candidate approve|reject|import <candidate-id> ...
 ```
 
 HTTP 入口覆盖上面两条 Run 相关命令，并在一次调用里合并它们的准入：

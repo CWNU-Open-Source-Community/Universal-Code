@@ -127,7 +127,7 @@ func NewDockerRuntimeInputResourceDescriptor(application DockerRuntimeInputAppli
 			application.Intent.IntentFingerprint, item.ItemFingerprint)
 		mount := DockerRuntimeInputResourceMount{Ordinal: index + 1, Item: item,
 			Target: target, VolumeName: volumeName,
-			CarrierName: "cyberagent-runtime-carrier-" + seed[:24]}
+			CarrierName: "universal-code-runtime-carrier-" + seed[:24]}
 		if mount.Validate() != nil || mount.Item.Ordinal != mount.Ordinal {
 			return DockerRuntimeInputResourceDescriptor{}, errors.New("docker runtime input resource mount changed")
 		}

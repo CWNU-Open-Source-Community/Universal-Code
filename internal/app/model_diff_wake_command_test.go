@@ -7,21 +7,21 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestModelRouteFileReviewAndWakeCommandsUseDurableBoundaries(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	output, stderr, code := executeTestCommand(t, "model", "set", "code", "mock/mock-code")
 	if code != 0 || stderr != "" || !strings.Contains(output, "available: true") {
 		t.Fatalf("model set output=%q stderr=%q code=%d", output, stderr, code)
 	}
 
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestModelRouteFileReviewAndWakeCommandsUseDurableBoundaries(t *testing.T) {
 	if err != nil || string(written) != "do not write during review\n" {
 		t.Fatalf("CLI apply wrote %q err=%v", written, err)
 	}
-	checkpointStore, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	checkpointStore, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,7 @@
 # 多窗口草稿保护：实现与验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_DRAFT_CONFLICTS_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-12，Asia/Hong_Kong。对应用户在功能优先级建议后说“开始吧”。
@@ -76,9 +78,9 @@
 
 ## 6. 交付包与收尾
 
-最终包为 [TraverseBoard-UX-Draft-Protection.exe]（本地保留证据，未公开：`output/playwright/ux-draft-conflicts/delivery-verified/TraverseBoard-UX-Draft-Protection.exe`），104952832 B，SHA256 `847a2b61fa023a929576f5e720375a7461bdbb5e148373ca8e45b1cd4a7a20c8`。构建 exit 0，20 项静态检查通过；1731 个构建输入不变，116 项前端资产精确内嵌。root 独立读取当前源码、实际二进制和完整资源再次核对一致，见 `delivery-verified/root-artifact-verification.json`。未启动 EXE；工作必读同步此最终身份。
+最终包为 [UniversalCode-UX-Draft-Protection.exe]（本地保留证据，未公开：`output/playwright/ux-draft-conflicts/delivery-verified/UniversalCode-UX-Draft-Protection.exe`），104952832 B，SHA256 `847a2b61fa023a929576f5e720375a7461bdbb5e148373ca8e45b1cd4a7a20c8`。构建 exit 0，20 项静态检查通过；1731 个构建输入不变，116 项前端资产精确内嵌。root 独立读取当前源码、实际二进制和完整资源再次核对一致，见 `delivery-verified/root-artifact-verification.json`。未启动 EXE；工作必读同步此最终身份。
 
-此前 `delivery-final/TraverseBoard-UX-Draft-Protection.exe`（SHA256 `57782e5788a6f864760f6cacc8c7abb4886866a256b6fbddbce57c9b6297e8d3`）不含末轮 Inspector 布局修正，已被替代，保留追溯，不再推荐试用。
+此前 `delivery-final/UniversalCode-UX-Draft-Protection.exe`（SHA256 `57782e5788a6f864760f6cacc8c7abb4886866a256b6fbddbce57c9b6297e8d3`）不含末轮 Inspector 布局修正，已被替代，保留追溯，不再推荐试用。
 
 原独立 API/provider 于 02:51 按归属核对关闭；仅为最终 CSS 目视在同 home 以 `layout-final` 标签重开，未重新 setup、qualification 或业务发送。`acceptance-host/final-after-layout-audit.json` 确认消息、事件、intent 全部零增改缺、模型业务仍为两次、四文件不变且无活动执行。03:01 仅关闭重新确认归属的 API 10860/provider 54760，18894/18895 无监听，见 `shutdown-layout-result.json`。专属浏览器 `uxdraftconflicts` 已关闭，数据、profile、截图和请求身份保留；旧服务及用户窗口未操作。
 

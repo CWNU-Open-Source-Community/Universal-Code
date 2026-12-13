@@ -17,10 +17,10 @@ import (
 // cached pinned template. It creates only a new owned fixture and verifies the
 // real daemon's conditional removal, including a same-name recreation.
 func TestSBXRealConditionalRemovalRejectsReplacedIdentity(t *testing.T) {
-	if os.Getenv("CYBERAGENT_SBX_LIVE_ACCEPTANCE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_SBX_LIVE_ACCEPTANCE") != "1" {
 		t.Skip("set explicit SBX live acceptance paths to exercise the local daemon")
 	}
-	base := os.Getenv("CYBERAGENT_SBX_LIVE_ARTIFACT_ROOT")
+	base := os.Getenv("UNIVERSAL_CODE_SBX_LIVE_ARTIFACT_ROOT")
 	if !filepath.IsAbs(base) {
 		t.Fatal("absolute owned artifact root required")
 	}
@@ -42,8 +42,8 @@ func TestSBXRealConditionalRemovalRejectsReplacedIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, err := NewSBXBackend(SBXBackendConfig{Enabled: true,
-		ExecutablePath: os.Getenv("CYBERAGENT_SBX_LIVE_EXECUTABLE"), HelperExecutable: os.Getenv("CYBERAGENT_SBX_LIVE_HELPER"),
-		TemplateReference: os.Getenv("CYBERAGENT_SBX_LIVE_TEMPLATE"), JournalRoot: journal})
+		ExecutablePath: os.Getenv("UNIVERSAL_CODE_SBX_LIVE_EXECUTABLE"), HelperExecutable: os.Getenv("UNIVERSAL_CODE_SBX_LIVE_HELPER"),
+		TemplateReference: os.Getenv("UNIVERSAL_CODE_SBX_LIVE_TEMPLATE"), JournalRoot: journal})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestSBXRealConditionalRemovalRejectsReplacedIdentity(t *testing.T) {
 	if _, err := rand.Read(nonce[:]); err != nil {
 		t.Fatal(err)
 	}
-	name := "traverse-sbx-" + hex.EncodeToString(nonce[:])
+	name := "universal-code-sbx-" + hex.EncodeToString(nonce[:])
 	create := func(operation string) sbxRecord {
 		record := sbxRecord{AppName: SBXAppName, Version: SBXPolicyVersion, OperationDigest: sbxDigest(operation), RequestFingerprint: strings.Repeat("a", 64), Name: name, Workspace: workspace, Phase: "reserved"}
 		if err := b.save(record); err != nil {
@@ -93,7 +93,7 @@ func TestSBXRealConditionalRemovalRejectsReplacedIdentity(t *testing.T) {
 	for _, credentialMode := range []string{"none", "apikey"} {
 		guarded, err := b.call(ctx, []string{"exec", name, "/usr/bin/env", "SBX_CRED_OPENAI_MODE=" + credentialMode,
 			"/bin/bash", "--noprofile", "--norc", "-p", "-c", sbxGuestEnvironmentGuard,
-			"traverse-sbx-env", "/usr/bin/printf", "guard-dispatched"}, nil, 4096)
+			"universal-code-sbx-env", "/usr/bin/printf", "guard-dispatched"}, nil, 4096)
 		if err != nil {
 			t.Fatal(err)
 		}

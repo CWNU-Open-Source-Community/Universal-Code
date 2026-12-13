@@ -18,7 +18,7 @@ import (
 const (
 	protocol                      = "standard-code-docker-runner.v2"
 	workspaceRoot                 = "/workspace"
-	cacheRoot                     = "/traverse-board/cache"
+	cacheRoot                     = "/universal-code/cache"
 	bindingFieldCount             = 24
 	workspaceGrowthBytes    int64 = 16 * 1024 * 1024
 	workspaceGrowthEntries  int64 = 4_096
@@ -266,7 +266,7 @@ func preparedModuleCache(root, directory string) (string, error) {
 	defer opened.Close()
 	for current := directory; ; current = filepath.ToSlash(filepath.Dir(current)) {
 		sum := sha256.Sum256([]byte(current))
-		relative := filepath.Join(".traverse-preparation", hex.EncodeToString(sum[:]), "go-mod")
+		relative := filepath.Join(".universal-code-preparation", hex.EncodeToString(sum[:]), "go-mod")
 		if info, err := opened.Lstat(relative); err == nil {
 			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 				return "", errors.New("prepared module cache is linked")

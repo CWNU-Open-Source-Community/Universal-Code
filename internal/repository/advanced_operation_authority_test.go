@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestAdvancedDispatchGuardChecksActualFrozenPreviewBeforeGit(t *testing.T) {

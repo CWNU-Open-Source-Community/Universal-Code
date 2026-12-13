@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 type routeSettings map[string]string
@@ -141,8 +141,8 @@ func TestRegistryOllamaEnvironmentIsExplicitAndLoopbackOnly(t *testing.T) {
 	}
 	t.Run("explicit loopback endpoint enables the keyless provider", func(t *testing.T) {
 		registry := newOllamaRegistry(map[string]string{
-			"CYBERAGENT_OLLAMA_BASE_URL": "http://127.0.0.1:11434",
-			"CYBERAGENT_OLLAMA_MODEL":    "llama3.2:3b",
+			"UNIVERSAL_CODE_OLLAMA_BASE_URL": "http://127.0.0.1:11434",
+			"UNIVERSAL_CODE_OLLAMA_MODEL":    "llama3.2:3b",
 		})
 		ollama := ollamaFrom(registry)
 		if ollama.Status != ProviderAvailable || ollama.Kind != ProviderKindOllama ||
@@ -155,8 +155,8 @@ func TestRegistryOllamaEnvironmentIsExplicitAndLoopbackOnly(t *testing.T) {
 	})
 	t.Run("non-loopback endpoint is invalid configuration", func(t *testing.T) {
 		registry := newOllamaRegistry(map[string]string{
-			"CYBERAGENT_OLLAMA_BASE_URL": "http://192.168.1.20:11434",
-			"CYBERAGENT_OLLAMA_MODEL":    "llama3.2:3b",
+			"UNIVERSAL_CODE_OLLAMA_BASE_URL": "http://192.168.1.20:11434",
+			"UNIVERSAL_CODE_OLLAMA_MODEL":    "llama3.2:3b",
 		})
 		ollama := ollamaFrom(registry)
 		if ollama.Status != ProviderInvalidConfiguration || !ollama.ConfigurationError {
@@ -165,7 +165,7 @@ func TestRegistryOllamaEnvironmentIsExplicitAndLoopbackOnly(t *testing.T) {
 	})
 	t.Run("endpoint without model is invalid configuration", func(t *testing.T) {
 		registry := newOllamaRegistry(map[string]string{
-			"CYBERAGENT_OLLAMA_BASE_URL": "http://127.0.0.1:11434",
+			"UNIVERSAL_CODE_OLLAMA_BASE_URL": "http://127.0.0.1:11434",
 		})
 		ollama := ollamaFrom(registry)
 		if ollama.Status != ProviderInvalidConfiguration {
@@ -196,9 +196,9 @@ func TestRegistryOllamaRouteSelectionProbesCapabilities(t *testing.T) {
 	defer server.Close()
 	registry := New(func(name string) (string, bool) {
 		switch name {
-		case "CYBERAGENT_OLLAMA_BASE_URL":
+		case "UNIVERSAL_CODE_OLLAMA_BASE_URL":
 			return server.URL, true
-		case "CYBERAGENT_OLLAMA_MODEL":
+		case "UNIVERSAL_CODE_OLLAMA_MODEL":
 			return "tooler:7b", true
 		default:
 			return "", false
@@ -544,8 +544,8 @@ func TestRegistryDiagnosticReturnsOnlyBoundedConnectivityFacts(t *testing.T) {
 
 func TestRegistryRegistersOpenAIEnvironmentAndSystemCredential(t *testing.T) {
 	values := map[string]string{
-		"CYBERAGENT_OPENAI_API_KEY": "test-openai-key-0123456789",
-		"CYBERAGENT_OPENAI_MODEL":   "openai-test-model",
+		"UNIVERSAL_CODE_OPENAI_API_KEY": "test-openai-key-0123456789",
+		"UNIVERSAL_CODE_OPENAI_MODEL":   "openai-test-model",
 	}
 	registry := New(func(name string) (string, bool) {
 		value, found := values[name]
@@ -563,7 +563,7 @@ func TestRegistryRegistersOpenAIEnvironmentAndSystemCredential(t *testing.T) {
 		openai.Models[0] != "openai-test-model" || len(openai.Harnesses) != 1 ||
 		openai.Harnesses[0].TransportProtocol != llm.HarnessTransportOpenAIChatCompletions ||
 		!contains(registry.Router().ProviderNames(), "openai") ||
-		strings.Contains(snapshotText(snapshot), values["CYBERAGENT_OPENAI_API_KEY"]) {
+		strings.Contains(snapshotText(snapshot), values["UNIVERSAL_CODE_OPENAI_API_KEY"]) {
 		t.Fatalf("unexpected OpenAI registry projection: %#v", openai)
 	}
 
@@ -1001,7 +1001,7 @@ func (p *qualificationProvider) StreamChat(_ context.Context,
 		words := strings.Fields(request.Messages[len(request.Messages)-1].Content)
 		nonce := strings.TrimSuffix(words[len(words)-1], ".")
 		response.ToolCalls = []llm.ToolCall{{
-			ID: "probe-call", Name: "prayu_harness_echo",
+			ID: "probe-call", Name: "universal_code_harness_echo",
 			Arguments: json.RawMessage(`{"nonce":"` + nonce + `"}`),
 		}}
 	case "tool_result_and_json":

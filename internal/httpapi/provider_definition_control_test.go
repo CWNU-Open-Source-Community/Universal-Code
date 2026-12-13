@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 func TestProviderDefinitionHTTPPersistsCredentialReferencesAndDynamicCredentialStatus(t *testing.T) {

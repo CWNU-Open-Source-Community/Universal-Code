@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const FullCDPStartAuthorizationProtocolVersion = "browser_full_cdp_start_authorization.v2"

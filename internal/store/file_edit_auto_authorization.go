@@ -8,9 +8,9 @@ import (
 	"math"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 )
 
 const fileEditAutoAuthorizationSelect = `SELECT operation_key_digest, proposal_fingerprint,

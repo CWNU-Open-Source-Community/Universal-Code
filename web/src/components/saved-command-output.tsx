@@ -3,14 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import type { APIClient } from "../api/client";
 import type { ThreadActivityArtifactReferenceView } from "../api/types";
-import type { PrayuLocale } from "../lib/locale";
+import type { UniversalCodeLocale } from "../lib/locale";
 
 interface SavedCommandOutputProps {
   activityRef: string;
   artifactRef: string;
   client: APIClient;
   label?: string;
-  locale?: PrayuLocale;
+  locale?: UniversalCodeLocale;
   reference?: ThreadActivityArtifactReferenceView;
   threadID: string;
 }

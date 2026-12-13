@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
 )
 
 func TestAPICodeIntelOnboardingUsesManagedModeAndPreservesExplicitConfigPriority(t *testing.T) {
 	for _, mode := range []string{"managed", "flag", "environment"} {
 		t.Run(mode, func(t *testing.T) {
 			home := t.TempDir()
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			t.Setenv(codeIntelConfigEnvironment, "")
 			t.Setenv(apiTokenEnvironment, "onboard-api-read-token-0123456789-abcdefgh")
 			t.Setenv(apiControlTokenEnvironment, "onboard-api-control-token-0123456789-abcdef")

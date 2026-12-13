@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 const (
@@ -480,7 +480,7 @@ func (m *AuthManager) postOAuth(ctx context.Context, path string, form url.Value
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.Header.Set("User-Agent", "Prayu-GitHub-Review/"+ProtocolVersion)
+	request.Header.Set("User-Agent", "Universal-Code-GitHub-Review/"+ProtocolVersion)
 	if err := checkNativeWriteDispatch(ctx); err != nil {
 		return err
 	}

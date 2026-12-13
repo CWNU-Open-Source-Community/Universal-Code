@@ -112,7 +112,7 @@ func (daemon *dockerWriteTestDaemon) Do(request *http.Request) (*http.Response, 
 func (daemon *dockerWriteTestDaemon) inspectPayload() []byte {
 	labels := daemon.payload.Labels
 	if daemon.unsafe {
-		labels = map[string]string{"io.cyberagent.managed": "false"}
+		labels = map[string]string{"io.universal-code.managed": "false"}
 	}
 	mounts := make([]map[string]any, len(daemon.payload.HostConfig.Mounts))
 	for index, mount := range daemon.payload.HostConfig.Mounts {
@@ -517,7 +517,7 @@ func TestDockerContainerWriteRequestRejectsWiderProfilesAndSymlinks(t *testing.T
 }
 
 func TestDockerContainerWriteHTTPAllowlistIsClosed(t *testing.T) {
-	name := "cyberagent-" + strings.Repeat("a", 24)
+	name := "universal-code-" + strings.Repeat("a", 24)
 	id := strings.Repeat("b", 64)
 	digest := "sha256:" + strings.Repeat("c", 64)
 	validBody := []byte(`{"Image":"sha256:` + strings.Repeat("c", 64) + `"}`)

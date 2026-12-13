@@ -47,11 +47,11 @@ func TestPOSIXBashPTYStartsResizesAndExits(t *testing.T) {
 	if err := process.Resize(120, 32); err != nil {
 		t.Fatal(err)
 	}
-	const marker = "__PRAYU_POSIX_PTY_OK__"
+	const marker = "__UNIVERSAL_CODE_POSIX_PTY_OK__"
 	// Split the marker across shell arguments so terminal echo alone cannot
 	// satisfy the assertion; the Bash process must execute printf.
 	if _, err := process.Write([]byte(
-		"printf '__PRAYU_POSIX_%s\\n' 'PTY_OK__'\n")); err != nil {
+		"printf '__UNIVERSAL_CODE_POSIX_%s\\n' 'PTY_OK__'\n")); err != nil {
 		t.Fatal(err)
 	}
 	output := make(chan string, 1)

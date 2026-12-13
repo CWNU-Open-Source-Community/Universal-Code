@@ -81,6 +81,6 @@ it("retains typed MCP selections in the validated draft and rejects a forged exe
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider, ...options });
 }

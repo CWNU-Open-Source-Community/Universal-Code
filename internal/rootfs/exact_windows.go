@@ -21,7 +21,7 @@ func ExactAbsolutePath(path string) (string, error) {
 		if !needsVerbatim(path) {
 			return filepath.Abs(path)
 		}
-		withMarker, err := filepath.Abs(filepath.Join(path, ".cyberagent-exact-path-marker"))
+		withMarker, err := filepath.Abs(filepath.Join(path, ".universal-code-exact-path-marker"))
 		if err != nil {
 			return "", err
 		}

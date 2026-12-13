@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // Workspace authority compares the supplied root with its resolved identity.
@@ -111,7 +111,7 @@ func cloneCLIAgentBrowserMessages(messages []llm.Message) []llm.Message {
 func TestCLIExecutionEntrypointsWireOrdinaryAgentBrowser(t *testing.T) {
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 	t.Setenv("OPENAI_API_KEY", "")
 
 	tests := []struct {
@@ -149,9 +149,9 @@ func TestCLIExecutionEntrypointsWireOrdinaryAgentBrowser(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			runID := createCLIAgentBrowserRun(t, home, test.permission, test.network)
-			state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+			state, err := store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -202,9 +202,9 @@ func TestCLIWakeConsumeWiresOrdinaryAgentBrowser(t *testing.T) {
 	for _, confirmFull := range []bool{false, true} {
 		t.Run(fmt.Sprintf("confirm-full=%t", confirmFull), func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			runID := createCLIAgentBrowserRun(t, home, domain.RunExecutionPermissionFull, domain.BrowserNetworkInternet)
-			state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+			state, err := store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -307,7 +307,7 @@ func TestCLIApprovalExecutionHandoffWiresOrdinaryAgentBrowser(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
 			runID := createCLIAgentBrowserRun(t, home, test.permission, domain.BrowserNetworkInternet)
-			state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+			state, err := store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -400,7 +400,7 @@ func createCLIAgentBrowserRun(t *testing.T, home string,
 	permission domain.RunExecutionPermissionMode, network domain.BrowserNetworkAccess,
 ) string {
 	t.Helper()
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -498,7 +498,7 @@ func assertCLIAgentBrowserRequests(t *testing.T, requests []llm.ChatRequest, wan
 
 func assertCLIAgentBrowserDurableResult(t *testing.T, home, runID string, wantBrowser bool) {
 	t.Helper()
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +534,7 @@ func TestCLIExecutionRuntimeClosesAgentBrowserWithoutGrantingPersistedFullAccess
 	}
 	home := newCanonicalCLIHome(t)
 	runID := createCLIAgentBrowserRun(t, home, domain.RunExecutionPermissionFull, domain.BrowserNetworkInternet)
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,12 +599,12 @@ func TestCLINetworkOffRuntimePreservesOtherManagersPausedApproval(t *testing.T) 
 	home := newCanonicalCLIHome(t)
 	ownerID := createCLIAgentBrowserRun(t, home, domain.RunExecutionPermissionAsk, domain.BrowserNetworkInternet)
 	offID := createCLIAgentBrowserRun(t, home, domain.RunExecutionPermissionAsk, domain.BrowserNetworkOff)
-	ownerStore, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	ownerStore, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ownerStore.Close()
-	cliStore, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	cliStore, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

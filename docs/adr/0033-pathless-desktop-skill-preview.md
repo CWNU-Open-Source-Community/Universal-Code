@@ -1,5 +1,7 @@
 # ADR 0033: Pathless Desktop Skill Package Preview
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0033-pathless-desktop-skill-preview.md)
+
 ## Status
 
 Accepted as non-schema Desktop D1-A groundwork. The Go bridge and its protocol
@@ -92,7 +94,7 @@ JSON/HTTP path parameter. Reflection tests lock that allowlist.
 
 The D1-A decision itself did not add:
 
-- a Wails dependency or `cyberagent-desktop` executable;
+- a Wails dependency or `universal-code-desktop` executable;
 - a browser `<input type=file>`, multipart endpoint, or arbitrary path API;
 - package installation, removal, selection, or persistence;
 - scripts, install hooks, executable assets, URL/Git/Marketplace download;

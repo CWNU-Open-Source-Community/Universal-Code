@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestContextDiagnosticsReadsRealCompactionReceiptsWithoutUnrelatedTraffic(t *testing.T) {

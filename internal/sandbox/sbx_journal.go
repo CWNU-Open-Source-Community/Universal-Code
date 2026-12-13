@@ -64,8 +64,7 @@ type sbxRecord struct {
 
 func (r sbxRecord) valid() bool {
 	return r.AppName == SBXAppName && r.Version == SBXPolicyVersion && sbxSHA(r.OperationDigest) && sbxSHA(r.RequestFingerprint) &&
-		strings.HasPrefix(r.Name, "traverse-sbx-") && len(r.Name) == 45 &&
-		sbxSHA(r.Name[13:]+r.Name[13:]) &&
+		sbxOwnedSandboxName(r.Name) &&
 		(r.ID == "" || sbxIdentifier(r.ID)) && filepath.IsAbs(r.Workspace) && filepath.Clean(r.Workspace) == r.Workspace &&
 		(r.Phase == "reserved" || r.Phase == "unused" || r.Phase == "created" || r.Phase == "dispatching" || r.Phase == "removed") &&
 		(!r.Removed || r.Phase == "removed")

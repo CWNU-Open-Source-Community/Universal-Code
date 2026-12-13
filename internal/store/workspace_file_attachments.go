@@ -7,11 +7,11 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileattachment"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const workspaceFileAttachmentSelect = `SELECT id,workspace_id,name,mime_type,sha256,byte_size,readability,text_sha256,text_bytes,redacted,reason,content,text_content FROM workspace_file_attachments`

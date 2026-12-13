@@ -1,5 +1,7 @@
 # UX 收敛第一批：实现与验证记录
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_A_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-07（Asia/Hong_Kong）。本记录对应用户“开始修复吧”的授权，以及 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)。这是第一批主流程修复的交付记录，不表示 F01—F14 全部完成。
@@ -28,7 +30,7 @@
 
 ## 真实流程证据
 
-证据目录：`<workspace>/output/playwright/ux-validation/`。全部使用隔离的 `CYBERAGENT_HOME`，真实 Go API 和 `web/dist`；模型响应来自本机确定性 OpenAI 兼容夹具，没有调用付费模型。
+证据目录：`<workspace>/output/playwright/ux-validation/`。全部使用隔离的 `UNIVERSAL_CODE_HOME`，真实 Go API 和 `web/dist`；模型响应来自本机确定性 OpenAI 兼容夹具，没有调用付费模型。
 
 1. 空实例先写草稿，进入设置再返回，草稿保留；Web 按界面说明在服务端运行 `workspace init ux-fixture`，刷新后可发送。见 `01-empty-web-guidance.png`。
 2. 默认路由创建并启动首轮，在夹具完成前就进入任务。见 `02-first-turn-before-completion.png`。
@@ -53,7 +55,7 @@
 | 最终 Go 执行回归 | ThreadTurn 全量定向通过；application / httpapi 的 ThreadTurn、ThreadInterrupt、OpenAPI race 回归通过。覆盖旧 handoff 完成崩溃恢复，未删除原测试或弱化原断言 |
 | HTTP 最终复验 | 加入真实 HTTP 服务器的长响应测试，普通写超时 20 ms、执行 100 ms 仍能收到响应；race 定向通过。最后一次整个 httpapi 包通过（47.691 s），见 `go-http-package-final.log` |
 | 协议登记 | 补齐既有协议家族，生成文档；`protocolregistry -check -baseline 15c399c…` 与协议包测试通过。没有放宽登记检查 |
-| Desktop 安全 tag | `go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui` 通过。它不能替代原生安装包人工矩阵 |
+| Desktop 安全 tag | `go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/universal-code-desktop ./internal/desktop ./internal/webui` 通过。它不能替代原生安装包人工矩阵 |
 
 没有重跑整个 Go 全量来覆盖最后的登记/HTTP 小修，而是复验受影响包；也没有把原全量失败归为无关历史问题。没有运行完整跨平台安装包矩阵、全仓 race、真实模型能力对比或完整无障碍审计。
 

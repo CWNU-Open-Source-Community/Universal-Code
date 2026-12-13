@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
 )
 
 func TestBuildEvidenceGraphMapsStableHunkAndMarksHeadDriftStale(t *testing.T) {

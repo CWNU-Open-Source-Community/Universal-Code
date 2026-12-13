@@ -5,7 +5,7 @@
 脚本拒绝从 D 盘以外的仓库运行，并把受控缓存和产物放在当前 worktree：
 
 - `.tmp/ui-test-runtime/`：`TEMP`/`TMP`、npm、Go、Playwright browser、WebView2
-  `APPDATA`/`LOCALAPPDATA` 与 `CYBERAGENT_HOME`；
+  `APPDATA`/`LOCALAPPDATA` 与 `UNIVERSAL_CODE_HOME`；
 - `.tmp/reference-baselines/`：哈希验证后的临时权威截图；
 - `output/playwright/`：actual、diff、metrics 和后续 Playwright artifacts。
 
@@ -55,7 +55,7 @@
   -ArgumentList @("test", "-count=1", "./internal/domain", "./internal/store")
 ```
 
-Playwright 配置应读取 `TRAVERSE_PLAYWRIGHT_OUTPUT_DIR`，不能依赖其默认相对目录。
+Playwright 配置应读取 `UNIVERSAL_CODE_PLAYWRIGHT_OUTPUT_DIR`，不能依赖其默认相对目录。
 浏览器安装位置由 `PLAYWRIGHT_BROWSERS_PATH` 固定在 D 盘。Wails 当前未显式设置
 `WebviewUserDataPath` 时会使用 `%APPDATA%`；本入口为测试子进程把 `APPDATA` 和
 `LOCALAPPDATA` 临时定向到 `.tmp/ui-test-runtime/appdata/`，避免 WebView2 Profile

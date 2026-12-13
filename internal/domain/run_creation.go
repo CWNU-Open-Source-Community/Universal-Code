@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/durableoperation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/durableoperation"
 )
 
 const (

@@ -2,6 +2,6 @@
 
 package application
 
-import "cyberagent-workbench/internal/runner"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 
 func fixedOperatorNativeProcessSample(runner.CommandRuntimeJob) string { return "" }

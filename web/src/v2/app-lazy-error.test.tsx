@@ -75,6 +75,6 @@ it("keeps navigation and the draft available when an advanced module fails to lo
 
 // Retain textarea coverage through the supported plain-text editing mode.
 beforeEach(() => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   localStorage.setItem("universal-code.composer-plain-text", "true");
 });

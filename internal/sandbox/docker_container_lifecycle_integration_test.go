@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const dockerLifecycleIntegrationImageEnv = "CYBERAGENT_DOCKER_LIFECYCLE_TEST_IMAGE_DIGEST"
+const dockerLifecycleIntegrationImageEnv = "UNIVERSAL_CODE_DOCKER_LIFECYCLE_TEST_IMAGE_DIGEST"
 
 // Build the environment-free scratch fixture with:
 //

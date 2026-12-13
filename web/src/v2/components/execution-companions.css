@@ -8,7 +8,7 @@
   isolation: isolate;
 }
 
-[data-prayu-theme="dark"] .v2-execution-office {
+[data-universal-code-theme="dark"] .v2-execution-office {
   --office-art: url("./execution-office-night.webp");
   --office-floor: #664936;
 }
@@ -156,7 +156,7 @@
   border: 1px solid rgb(247 229 186 / 24%);
   border-radius: 4px;
   box-shadow: 0 1px 2px rgb(35 22 20 / 24%);
-  font: 550 12px/1.2 var(--prayu-font-ui, system-ui, sans-serif);
+  font: 550 12px/1.2 var(--universal-code-font-ui, system-ui, sans-serif);
 }
 
 .v2-office-nameplate {

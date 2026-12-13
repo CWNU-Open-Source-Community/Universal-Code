@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (

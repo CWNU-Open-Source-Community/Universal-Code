@@ -29,7 +29,7 @@ backfill existing jobs or change their original specification hashes.
 Create a one-shot read-only monitor:
 
 ```powershell
-cyberagent run schedule create <run-id> `
+universal-code run schedule create <run-id> `
   --at 2026-08-20T12:00:00Z `
   --deadline 2026-08-20T13:00:00Z `
   --max-rounds 1 --max-model-calls 0 --max-elapsed-seconds 3600 `
@@ -43,12 +43,12 @@ catches up one overdue occurrence after restart or sleep; `--misfire skip` recor
 advances past it.
 
 ```powershell
-cyberagent run schedule list <run-id> --limit 50
-cyberagent run schedule show <job-id> --rounds 20 --notifications 20
-cyberagent run schedule pause  <run-id> <job-id> --revision <n> --operation-key <key>
-cyberagent run schedule resume <run-id> <job-id> --revision <n> --operation-key <key>
-cyberagent run schedule cancel <run-id> <job-id> --revision <n> --operation-key <key>
-cyberagent run schedule tick --owner cli_scheduled_worker
+universal-code run schedule list <run-id> --limit 50
+universal-code run schedule show <job-id> --rounds 20 --notifications 20
+universal-code run schedule pause  <run-id> <job-id> --revision <n> --operation-key <key>
+universal-code run schedule resume <run-id> <job-id> --revision <n> --operation-key <key>
+universal-code run schedule cancel <run-id> <job-id> --revision <n> --operation-key <key>
+universal-code run schedule tick --owner cli_scheduled_worker
 ```
 
 `tick` performs one foreground due-job step. It does not start a daemon or an unbounded
@@ -60,9 +60,9 @@ body under an existing key is rejected.
 The API worker runs only when both control auth and the explicit startup flag are present:
 
 ```powershell
-$env:CYBERAGENT_API_TOKEN = "<read-token>"
-$env:CYBERAGENT_API_CONTROL_TOKEN = "<control-token>"
-cyberagent api serve --enable-scheduled-job-worker
+$env:UNIVERSAL_CODE_API_TOKEN = "<read-token>"
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = "<control-token>"
+universal-code api serve --enable-scheduled-job-worker
 ```
 
 Ordinary Desktop startup selects confirmed jobs before reconciliation and claiming:
@@ -110,11 +110,11 @@ PR 的远端文字作为待分析资料传入，不改变任务权限。此功�
 ## Structured diagnostics / 结构化诊断
 
 ```powershell
-cyberagent doctor snapshot --run <run-id> --json
-cyberagent debug query --run <run-id> --after 0 --limit 100 --json
-cyberagent debug query --run <run-id> --from <RFC3339> --to <RFC3339> `
+universal-code doctor snapshot --run <run-id> --json
+universal-code debug query --run <run-id> --after 0 --limit 100 --json
+universal-code debug query --run <run-id> --from <RFC3339> --to <RFC3339> `
   --correlation-kind attempt --correlation-id <attempt-id> --json
-cyberagent doctor bundle --run <run-id> --after 0 --limit 100
+universal-code doctor bundle --run <run-id> --after 0 --limit 100
 ```
 
 `doctor-snapshot.v1` distinguishes `ready`, `degraded`, `not_configured`, and

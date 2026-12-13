@@ -1,6 +1,6 @@
 # build-fixture.ps1
 # Builds the environment-free scratch lifecycle fixture and prints its exact
-# digest for CYBERAGENT_DOCKER_LIFECYCLE_TEST_IMAGE_DIGEST.
+# digest for UNIVERSAL_CODE_DOCKER_LIFECYCLE_TEST_IMAGE_DIGEST.
 #
 # Both BuildKit and the legacy builder inject a default PATH into the image
 # config of FROM scratch builds. The product contract requires images with
@@ -13,7 +13,7 @@
 
 $ErrorActionPreference = "Stop"
 $fixtureDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$tag = "cyberagent-docker-lifecycle-fixture:issue40"
+$tag = "universal-code-docker-lifecycle-fixture:issue40"
 
 function Step($name, [scriptblock]$body) {
   Write-Host ("== " + $name)
@@ -213,7 +213,7 @@ func main() {
     if ($LASTEXITCODE -ne 0 -or $digest -notmatch "@sha256:[0-9a-f]{64}$") {
       throw "fixture image did not bind an exact digest"
     }
-    Write-Host "CYBERAGENT_DOCKER_LIFECYCLE_TEST_IMAGE_DIGEST=$digest"
+    Write-Host "UNIVERSAL_CODE_DOCKER_LIFECYCLE_TEST_IMAGE_DIGEST=$digest"
   } finally {
     Pop-Location
   }

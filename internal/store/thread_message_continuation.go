@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // ThreadMessageContinuation reads the creation receipt for this exact request.

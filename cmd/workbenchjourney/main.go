@@ -25,7 +25,7 @@ import (
 	"syscall"
 	"time"
 
-	"cyberagent-workbench/internal/app"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/app"
 )
 
 const (
@@ -117,14 +117,14 @@ func run() error {
 	}
 	// Explicit empty credentials prevent inheriting a developer's paid providers.
 	for name, value := range map[string]string{
-		"CYBERAGENT_HOME":      filepath.Join(temp, "home"),
-		"CYBERAGENT_API_TOKEN": readToken, "CYBERAGENT_API_CONTROL_TOKEN": controlToken,
-		"MIMO_API_KEY": "", "DEEPSEEK_API_KEY": "", "CYBERAGENT_OPENAI_API_KEY": "",
-		"CYBERAGENT_OLLAMA_BASE_URL": "", "CYBERAGENT_OLLAMA_MODEL": "",
-		"CYBERAGENT_ANTHROPIC_API_KEY":  "offline-journey-provider",
-		"CYBERAGENT_ANTHROPIC_BASE_URL": provider.URL, "CYBERAGENT_ANTHROPIC_MODEL": model,
-		"CYBERAGENT_ANTHROPIC_TIMEOUT_SECONDS": providerTimeout,
-		"CYBERAGENT_CODE_INTEL_CONFIG":         "", "CYBERAGENT_WEB_SEARCH_ENDPOINT": "",
+		"UNIVERSAL_CODE_HOME":      filepath.Join(temp, "home"),
+		"UNIVERSAL_CODE_API_TOKEN": readToken, "UNIVERSAL_CODE_API_CONTROL_TOKEN": controlToken,
+		"MIMO_API_KEY": "", "DEEPSEEK_API_KEY": "", "UNIVERSAL_CODE_OPENAI_API_KEY": "",
+		"UNIVERSAL_CODE_OLLAMA_BASE_URL": "", "UNIVERSAL_CODE_OLLAMA_MODEL": "",
+		"UNIVERSAL_CODE_ANTHROPIC_API_KEY":  "offline-journey-provider",
+		"UNIVERSAL_CODE_ANTHROPIC_BASE_URL": provider.URL, "UNIVERSAL_CODE_ANTHROPIC_MODEL": model,
+		"UNIVERSAL_CODE_ANTHROPIC_TIMEOUT_SECONDS": providerTimeout,
+		"UNIVERSAL_CODE_CODE_INTEL_CONFIG":         "", "UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT": "",
 	} {
 		if err := os.Setenv(name, value); err != nil {
 			return err
@@ -286,7 +286,7 @@ func nextResponse(request modelRequest) (contentBlock, error) {
 	}
 	if nonce := noncePattern.FindStringSubmatch(history); len(nonce) == 2 {
 		if len(results) == 0 {
-			return tool("prayu_harness_echo", map[string]string{"nonce": nonce[1]})
+			return tool("universal_code_harness_echo", map[string]string{"nonce": nonce[1]})
 		}
 		return text(map[string]string{"version": "model_harness_probe.v1", "status": "ok", "nonce": nonce[1]})
 	}

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 type sourceSearchStore interface {

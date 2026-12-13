@@ -1,5 +1,7 @@
 # 图片输入与应用预览验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_IMAGES_PREVIEW_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-11。限定范围：本对话授权的截图输入、真实图像传入与本机应用预览。不是全产品完成度声明，也不是模型视觉能力测评。
@@ -71,7 +73,7 @@
 
 最后缓存回归后再次关闭、收回浏览器权限并暂停任务。最新 Job `command-job-0f975d4a768e4c5f58d690e4` 已回收，动态状态 `killed / exit125`；PowerShell 158876、Node 156836 和 18886 监听均不存在。Run paused，活动 lease、pending/prepared 输入均 0。19 条历史工具调用完成不等于其启动的 Job 仍在运行，两种状态分开记录。证据 `browser/preview-api-api13-final-summary.json`。
 
-最终 Windows 本地预览包：[TraverseBoard-UX-Images-Preview.exe]（本地保留证据，未公开：`output/playwright/ux-images-preview/delivery-final/TraverseBoard-UX-Images-Preview.exe`）。104,329,216 字节，SHA256 `2a08c34fc8de64a19aae0eac6c35ad247af0028b586e7e69c46e066073150ffa`。
+最终 Windows 本地预览包：[UniversalCode-UX-Images-Preview.exe]（本地保留证据，未公开：`output/playwright/ux-images-preview/delivery-final/UniversalCode-UX-Images-Preview.exe`）。104,329,216 字节，SHA256 `2a08c34fc8de64a19aae0eac6c35ad247af0028b586e7e69c46e066073150ffa`。
 
 `delivery-final/native-build-result.json` 构建退出 0；`native-artifact-validation.json` 19 项静态检查通过，1,689 个输入构建前后不变、116 个前端资源完整嵌入，最终入口 `index-C7c50Emn.js`。Windows GUI 子系统、manifest/DPI 声明、图标静态检查通过，**包未启动，不代表 Windows 原生窗口或高 DPI 已验收**。旧 `final/` 和 `delivery/` 是保留的中间候选，不作为本次交付。
 

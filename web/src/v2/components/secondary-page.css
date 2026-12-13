@@ -40,7 +40,7 @@
   align-items: center;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--prayu-radius-inner);
+  border-radius: var(--universal-code-radius-inner);
   color: var(--v2-muted);
   cursor: pointer;
   display: inline-flex;
@@ -64,7 +64,7 @@
 }
 
 :is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) > button[aria-pressed="true"] {
-  background: var(--prayu-surface-solid);
+  background: var(--universal-code-surface-solid);
   border-color: var(--v2-border);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--v2-ink) 8%, transparent);
   color: var(--v2-ink);

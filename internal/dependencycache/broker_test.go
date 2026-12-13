@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 	"golang.org/x/mod/sumdb/dirhash"
 )
 

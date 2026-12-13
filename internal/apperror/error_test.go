@@ -36,7 +36,7 @@ func TestNormalizeClassifiesStandardAndLegacyErrors(t *testing.T) {
 			&os.PathError{Op: "open", Path: "missing.txt", Err: fs.ErrNotExist}), CodeNotFound},
 		{context.Canceled, CodeCancelled},
 		{context.DeadlineExceeded, CodeDeadlineExceeded},
-		{errors.New("usage: cyberagent run show <run-id>"), CodeInvalidArgument},
+		{errors.New("usage: universal-code run show <run-id>"), CodeInvalidArgument},
 		{errors.New("run list limit must be between 1 and 1000"), CodeInvalidArgument},
 		{errors.New("policy denied script run: unsafe"), CodePolicyDenied},
 		{errors.New("selected model is at capacity"), CodeResourceExhausted},

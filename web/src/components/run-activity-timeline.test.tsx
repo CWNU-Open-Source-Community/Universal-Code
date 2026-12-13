@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { PublicModelStreamSnapshot, RunActivityView } from "../api/types";
-import { LocaleProvider, type PrayuLocale } from "../lib/locale";
+import { LocaleProvider, type UniversalCodeLocale } from "../lib/locale";
 import { RunActivityTimeline } from "./run-activity-timeline";
 
 describe("RunActivityTimeline", () => {
@@ -61,7 +61,7 @@ describe("RunActivityTimeline", () => {
     renderTimeline(<RunActivityTimeline activity={value} />);
 
     expect(screen.getByText(/活动投影已拒绝/u)).toBeInTheDocument();
-    expect(screen.queryByText("针路簿更新")).not.toBeInTheDocument();
+    expect(screen.queryByText("Universal-Code 更新")).not.toBeInTheDocument();
   });
 
   it("shows provisional public commentary as live Activity", () => {
@@ -81,7 +81,7 @@ describe("RunActivityTimeline", () => {
       sequence: 13,
       kind: "model_update",
       source: "model",
-      title: "针路簿进度",
+      title: "Universal-Code 进度",
       detail: "持久化后的公开进度。",
       verifiable: false,
       instruction_authorized: false,
@@ -154,8 +154,8 @@ describe("RunActivityTimeline", () => {
   });
 });
 
-function renderTimeline(node: ReactNode, locale: PrayuLocale = "zh-CN") {
-  window.localStorage.setItem("prayu.locale.v1", locale);
+function renderTimeline(node: ReactNode, locale: UniversalCodeLocale = "zh-CN") {
+  window.localStorage.setItem("universal-code.locale.v1", locale);
   return render(<LocaleProvider>{node}</LocaleProvider>);
 }
 
@@ -172,7 +172,7 @@ function activity(): RunActivityView {
         sequence: 11,
         kind: "model_update",
         source: "model",
-        title: "针路簿更新",
+        title: "Universal-Code 更新",
         detail: "我会先核对工作区，再运行测试。",
         verifiable: false,
         instruction_authorized: false,

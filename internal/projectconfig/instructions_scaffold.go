@@ -183,8 +183,8 @@ var scaffoldMarkers = []struct {
 	{"dockerfile", "Docker image"},
 	{"README.md", "README"},
 	{"README", "README"},
-	{".prayu/config.yaml", "Universal-Code project config"},
-	{".prayu/instructions.md", "Universal-Code guidance"},
+	{".universal-code/config.yaml", "Universal-Code project config"},
+	{".universal-code/instructions.md", "Universal-Code guidance"},
 	{"CLAUDE.md", "Claude Code instructions (also discovered)"},
 }
 
@@ -235,10 +235,10 @@ func renderInstructionScaffold(targetRelative string, detected []InstructionScaf
 	var builder strings.Builder
 	builder.WriteString("# AGENTS.md\n\n")
 	builder.WriteString("<!--\n")
-	builder.WriteString("Scaffolded by `cyberagent context instructions scaffold` as a starting draft;\n")
+	builder.WriteString("Scaffolded by `universal-code context instructions scaffold` as a starting draft;\n")
 	builder.WriteString("edit this file to describe the real project. Generated content is deterministic\n")
 	builder.WriteString("and offline: it records only marker paths, never file contents or secrets.\n")
-	builder.WriteString("由 `cyberagent context instructions scaffold` 生成的起始草稿，请按项目实际修改。\n")
+	builder.WriteString("由 `universal-code context instructions scaffold` 生成的起始草稿，请按项目实际修改。\n")
 	builder.WriteString("生成过程离线且确定性，仅记录标识文件路径，不读取内容，也不写入任何秘密。\n")
 	builder.WriteString("-->\n\n")
 	builder.WriteString("## Overview / 项目概览\n\n")

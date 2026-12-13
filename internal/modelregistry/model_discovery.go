@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 const ModelDiscoveryVersion = "provider_model_discovery.v1"

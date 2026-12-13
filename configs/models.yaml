@@ -1,11 +1,11 @@
 models:
   default_provider: mock
-  default_model: mock-cyber-agent
+  default_model: mock-universal-code
 
 routing:
   ctf:
     provider: mock
-    model: mock-cyber-agent
+    model: mock-universal-code
   script:
     provider: mock
     model: mock-code
@@ -17,7 +17,7 @@ routing:
     model: mock-code
   review:
     provider: mock
-    model: mock-cyber-agent
+    model: mock-universal-code
 
 providers:
   mock:
@@ -27,10 +27,10 @@ providers:
 # Documentation-only example. This repository file is not loaded as runtime
 # Provider configuration and must never contain credentials or private headers.
 # Configure the trusted process environment instead:
-#   CYBERAGENT_OPENAI_API_KEY=<secret>
-#   CYBERAGENT_OPENAI_BASE_URL=https://api.openai.com
-#   CYBERAGENT_OPENAI_MODEL=gpt-4.1-mini
-#   CYBERAGENT_OPENAI_TIMEOUT_SECONDS=120  # optional total request limit, 1..1800
+#   UNIVERSAL_CODE_OPENAI_API_KEY=<secret>
+#   UNIVERSAL_CODE_OPENAI_BASE_URL=https://api.openai.com
+#   UNIVERSAL_CODE_OPENAI_MODEL=gpt-4.1-mini
+#   UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS=120  # optional total request limit, 1..1800
 # The API key may alternatively be stored under the `openai` entry in the
 # Go-owned operating-system credential store.
 openai_compatible_example:
@@ -49,9 +49,9 @@ openai_compatible_example:
 # Documentation-only example for the keyless local provider. The registry
 # enables Ollama only when the endpoint and model are configured explicitly
 # in the trusted process environment:
-#   CYBERAGENT_OLLAMA_BASE_URL=http://127.0.0.1:11434
-#   CYBERAGENT_OLLAMA_MODEL=llama3.2:3b
-#   CYBERAGENT_OLLAMA_TIMEOUT_SECONDS=120  # optional total request limit, 1..1800
+#   UNIVERSAL_CODE_OLLAMA_BASE_URL=http://127.0.0.1:11434
+#   UNIVERSAL_CODE_OLLAMA_MODEL=llama3.2:3b
+#   UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS=120  # optional total request limit, 1..1800
 # Only loopback hosts are accepted; the provider never scans the LAN, never
 # follows a redirect or proxy, and never installs or pulls models.
 ollama_example:

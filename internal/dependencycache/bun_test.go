@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 func bunArchive(t *testing.T, entries []tar.Header) []byte {

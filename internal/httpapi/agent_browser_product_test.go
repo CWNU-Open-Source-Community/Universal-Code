@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type agentBrowserHTTPProductProvider struct {
@@ -286,7 +286,7 @@ func TestAgentBrowserHTTPProductApprovalAndScreenshot(t *testing.T) {
 	}
 	imagePath := base + "/agent-browser/screenshot?session_id=" + status.SessionID + "&artifact_locator=" + status.Screenshot.Locator + "&sha256=" + status.Screenshot.SHA256
 	shot := performRequest(t, api, http.MethodGet, imagePath, testAccessToken, "127.0.0.1:8765", "127.0.0.1:45000", nil)
-	if shot.Code != http.StatusOK || shot.Header().Get("X-CyberAgent-Content-SHA256") != status.Screenshot.SHA256 || len(shot.Body.Bytes()) != status.Screenshot.ByteSize {
+	if shot.Code != http.StatusOK || shot.Header().Get("X-Universal-Code-Content-SHA256") != status.Screenshot.SHA256 || len(shot.Body.Bytes()) != status.Screenshot.ByteSize {
 		t.Fatalf("actual screenshot HTTP status=%d %s", shot.Code, shot.Body.String())
 	}
 	body, _ := json.Marshal(AgentBrowserCloseRequestView{Version: "agent_browser_close.v1", SessionID: status.SessionID})

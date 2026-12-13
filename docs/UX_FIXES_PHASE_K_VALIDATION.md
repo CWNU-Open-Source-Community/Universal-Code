@@ -1,5 +1,7 @@
 # 第十一批：人工验收入口、只读观察与 Shell 初始化诊断
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_K_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-09。本批限定的人工验收入口、只读反馈和初始化错误说明已实现并验证；生产Shell启动成功仍未完成。用户明确要求继续剩余修复。产品工作树为 `<workspace>`，分支 `codex/ux-journey-convergence`，基于 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。A–K全部是本地未提交改动，未推送或发布；原工作目录仅同步工作必读。
@@ -47,7 +49,7 @@
 - **仅K数据库副本中的**原I Run开始其待办并保存真实失败说明，项 `work-20260908162651-ea18e0d5473d`保留in_progress v2；检查点 `delivery-checkpoint-20260908204039-5fbed9398592`。没有点击完成。原失败报告实时读取仍failed，Job exit4294901760和收据 `424a84f02f4458dafb29bd6dceca5b6cf9c50d04cda98cfb0763c05134c8fc9a`保持。原I数据库没有被写入。见`record-failed-check-ui.log`、`report-stable-ui.log`、10截图。
 - `verify_persistence.py`以mode=ro/query_only核对14项，全通过：唯一人工记录、原版本、中文Note证据、独立项明确完成、没有额外Job/Report、K中的原I失败Job/Report与I原库逐字段相等、I副本项未完成、两Run仍paused、source用户修改及笔记字节保留。见`verified-persistence.json` / `verify-persistence.log`。
 - 视觉复核发现handoff正文落在历史网格首窄列，已修为跨整行；最终宽1019px、窄345px。旧08窄截图被打开的侧栏遮挡，不能算可视验收；最终11截图先关闭侧栏并验证elementFromPoint命中提示正文，提示宽289px，无遮挡。1440×960/390×480的表单、正文和提示均目视复核；05为表单，11为最终正文/提示。
-- API缓存启动时前端资产，重建UI后必须重启API。最后浏览器实载 `index-CiPUz-SA.js`、CSS `index-hT11lUFT.css`；JS1868.72kB/gzip492.15kB，原有chunk警告保留。API `cyberagent-ux-phase-k-final.exe` SHA256 `BF442DD805C873B96E2D61C1A0B5F7CA5022BD54B2E7FB27F52B908B85AC353E`，其他摘要在`final-build-identities.json`。最后build包含typecheck；无完整Go重跑，前端全量在K中段执行后只对新变更做关联回归，不叠加覆盖数。
+- API缓存启动时前端资产，重建UI后必须重启API。最后浏览器实载 `index-CiPUz-SA.js`、CSS `index-hT11lUFT.css`；JS1868.72kB/gzip492.15kB，原有chunk警告保留。API `universal-code-ux-phase-k-final.exe` SHA256 `BF442DD805C873B96E2D61C1A0B5F7CA5022BD54B2E7FB27F52B908B85AC353E`，其他摘要在`final-build-identities.json`。最后build包含typecheck；无完整Go重跑，前端全量在K中段执行后只对新变更做关联回归，不叠加覆盖数。
 - 最终只读页面实载同一构建，8.6秒无execution请求且报告接口不可用文案正确；前一长观察192秒同样无请求。`final-visual-ui.log`、`report-unavailable-ui.log`保存实际加载身份。
 - 04:49:38 +08 已关闭本批API68680/65960/59624/41540/75184/70076及两个专用Playwright会话，18867/18868无监听、K路径无剩余进程。无独立provider服务启动；Plan准备器使用进程内固定响应。Native探针清理见独立记录，诊断副本保留。`cleanup-final.json`为最终清理证据。
 

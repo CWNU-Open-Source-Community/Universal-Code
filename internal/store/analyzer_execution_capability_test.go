@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/analyzer"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/analyzer"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestAnalyzerExecutionCapabilityIsAtomicAppendOnlyAndAudited(t *testing.T) {
@@ -134,7 +134,7 @@ func analyzerExecutionCandidateFixture(t *testing.T, requestID string) analyzer.
 		ProtocolVersion: analyzer.RequestProtocolVersion, RequestID: requestID,
 		Analyzer: analyzer.FixtureAnalyzerName,
 		Input: analyzer.Input{MediaType: "text/plain",
-			ContentBase64: base64.StdEncoding.EncodeToString([]byte("Prayu analyzer fixture\n"))},
+			ContentBase64: base64.StdEncoding.EncodeToString([]byte("Universal-Code analyzer fixture\n"))},
 		Limits: analyzer.Limits{MaxInputBytes: analyzer.MaxDecodedInputBytes,
 			MaxOutputBytes: 4096, TimeoutMilliseconds: 5000},
 		MetadataOnly: true,

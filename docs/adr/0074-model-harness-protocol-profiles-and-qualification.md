@@ -1,5 +1,7 @@
 # ADR 0074: Model Harness Protocol Profiles And Qualification
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0074-model-harness-protocol-profiles-and-qualification.md)
+
 - Status: Accepted
 - Date: 2026-07-26
 - Scope: protocol-specific model requests, workload minimization, and explicit model qualification
@@ -66,7 +68,7 @@ The operator may request `model_harness_qualification.v1` through the CLI, HTTP,
 or Desktop model dialog. The qualification performs at most two bounded streamed
 model calls:
 
-1. exactly one synthetic in-memory `prayu_harness_echo` tool call with a fresh
+1. exactly one synthetic in-memory `universal_code_harness_echo` tool call with a fresh
    nonce;
 2. a tool-result continuation that must return exact
    `model_harness_probe.v1` JSON and must not call a tool again.
@@ -87,7 +89,7 @@ model output, tool arguments, or raw errors.
 Positive:
 
 - Mimo, DeepSeek, and other Anthropic-compatible endpoints can be tested against
-  the actual Prayu Harness contract instead of being trusted merely because
+  the actual Universal-Code Harness contract instead of being trusted merely because
   they accept an HTTP request.
 - Root, Specialist, and Fan-out receive only the tools and JSON behavior their
   workload requires, reducing prompt/token overhead and accidental tool

@@ -1,5 +1,7 @@
 # 主对话规划、确认执行与上下文查看
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_PLAN_CONTEXT_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-12。本批所列范围已完成，本地未提交实现，实施树 `<workspace>`。真实模型与原生验证边界见末节。
@@ -54,7 +56,7 @@
 
 Plan/Context 两面板 × 浅深色 × 1280/390 共 8 组真实布局检查通过：页面及面板无横向溢出，无 U+FFFD，面板 14px、说明 13px，背景为不透明主题色。已目视代表截图，文字不再透底。主对话窄屏及 Inspector 往返也已实测；原草稿和上下文入口保留，零业务 POST。截图以 `final-plan-*`、`final-context-*`、`final-inspector-*` 命名，完整命令在 `browser-final-light.log`、`browser-final-dark.log`、`browser-inspector-roundtrip.log`。页面标题为实际验收需求，长文本按宽度换行或省略，不以造假短标题代替现场。
 
-最终本地包：[TraverseBoard-UX-Plan-Context.exe]（本地保留证据，未公开：`output/playwright/ux-plan-context/delivery-final/TraverseBoard-UX-Plan-Context.exe`）。105146368 字节，SHA256 `a461b95939c40a4e6d1a2ecac165c1f4d8c5c59ddde283142650d57caf488758`，root 独立核同。构建退出 0，20 项静态检查通过，1752 个源码输入构建期间未变，116 个前端资产精确嵌入。PE AMD64 GUI、PerMonitorV2/asInvoker、图标和本批版本信息静态核验通过；**最终 EXE 未启动**。
+最终本地包：[UniversalCode-UX-Plan-Context.exe]（本地保留证据，未公开：`output/playwright/ux-plan-context/delivery-final/UniversalCode-UX-Plan-Context.exe`）。105146368 字节，SHA256 `a461b95939c40a4e6d1a2ecac165c1f4d8c5c59ddde283142650d57caf488758`，root 独立核同。构建退出 0，20 项静态检查通过，1752 个源码输入构建期间未变，116 个前端资产精确嵌入。PE AMD64 GUI、PerMonitorV2/asInvoker、图标和本批版本信息静态核验通过；**最终 EXE 未启动**。
 
 最后独立审计为 1 Thread / 2 Run / 4 条 committed 输入 / 11 次业务模型请求（另 2 次资格探测）。唯一 Apply 保持，原文件/HEAD/index 不变；新 Run 没有旧批准或运行授权，继承 15 条上下文保留目标和修正。原 Run 的模块状态保持 Pending；idle/live0/FK0。浏览器 `uxplancontext` 已关闭；核对可执行文件、命令行与端口归属后只关闭自有 API48728 / Provider69268，18898/18899 无监听。停前停后 24 张业务表 hash 相同，所有数据与 profile 保留，旧服务未动。证据见 `acceptance-host/final-audit.md` 与 `cleanup-final.json`。
 

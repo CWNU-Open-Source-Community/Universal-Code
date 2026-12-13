@@ -22,19 +22,19 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/pricing"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 // --- Shared Opaque-Box E2E Test Helpers ---
@@ -583,17 +583,17 @@ func runE2ELSPHelper(mode string, input io.Reader, output io.Writer) int {
 			result = map[string]any{
 				"serverInfo": map[string]any{"name": "e2e-lsp", "version": mode},
 				"capabilities": map[string]any{
-					"workspaceSymbolProvider":  true,
-					"documentSymbolProvider":   true,
-					"definitionProvider":       true,
-					"referencesProvider":       true,
-					"implementationProvider":   true,
-					"hoverProvider":            true,
-					"signatureHelpProvider":    map[string]any{"triggerCharacters": []string{"("}},
-					"diagnosticProvider":       map[string]any{"interFileDependencies": true, "workspaceDiagnostics": false},
-					"callHierarchyProvider":    true,
-					"typeHierarchyProvider":    true,
-					"textDocumentSync":         map[string]any{"openClose": true, "change": 1},
+					"workspaceSymbolProvider": true,
+					"documentSymbolProvider":  true,
+					"definitionProvider":      true,
+					"referencesProvider":      true,
+					"implementationProvider":  true,
+					"hoverProvider":           true,
+					"signatureHelpProvider":   map[string]any{"triggerCharacters": []string{"("}},
+					"diagnosticProvider":      map[string]any{"interFileDependencies": true, "workspaceDiagnostics": false},
+					"callHierarchyProvider":   true,
+					"typeHierarchyProvider":   true,
+					"textDocumentSync":        map[string]any{"openClose": true, "change": 1},
 				},
 			}
 		case "shutdown":
@@ -646,12 +646,12 @@ func newE2ECodeIntelManager(t *testing.T, workspaceID string) *codeintel.Manager
 		t.Fatal(err)
 	}
 	mgr, err := codeintel.NewManager([]codeintel.ServerDescriptor{{
-		ProtocolVersion: codeintel.ProtocolVersion,
-		ID:              "e2e-lsp",
-		Name:            "E2E Test LSP",
-		WorkspaceID:     workspaceID,
-		Languages:       []codeintel.Language{{ID: "go", Extensions: []string{".go"}}},
-		Executable:      exe,
+		ProtocolVersion:  codeintel.ProtocolVersion,
+		ID:               "e2e-lsp",
+		Name:             "E2E Test LSP",
+		WorkspaceID:      workspaceID,
+		Languages:        []codeintel.Language{{ID: "go", Extensions: []string{".go"}}},
+		Executable:       exe,
 		ExecutableSHA256: hex.EncodeToString(h.Sum(nil)),
 		Arguments: []string{
 			"-test.run=^TestThroughputE2ELSPHelper$",

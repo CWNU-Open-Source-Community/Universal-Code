@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 func TestCargoPreparationAndPinnedTestUseLockedVendor(t *testing.T) {
@@ -35,7 +35,7 @@ func TestCargoPreparationAndPinnedTestUseLockedVendor(t *testing.T) {
 	}
 	run := domain.Run{Config: pinActionConfig(projectconfig.Effective{Protocol: projectconfig.ProtocolVersion, TestCommandID: "test.rust"})}
 	test, err := PrepareProjectCommandForAdapter(run, "test", ".", adapter, root)
-	if err != nil || test.Arguments[0] != "test" || !slices.Contains(test.Arguments, "--locked") || !slices.Contains(test.Arguments, `source.crates-io.replace-with="traverse-vendor"`) {
+	if err != nil || test.Arguments[0] != "test" || !slices.Contains(test.Arguments, "--locked") || !slices.Contains(test.Arguments, `source.crates-io.replace-with="universal-code-vendor"`) {
 		t.Fatalf("test=%+v %v", test, err)
 	}
 	if _, err := PrepareProjectPreparationCommand(plan, commandruntimeadapter.HostUnsandboxed("fixture"), root, false); err == nil {

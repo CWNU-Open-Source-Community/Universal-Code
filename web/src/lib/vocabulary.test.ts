@@ -31,10 +31,10 @@ describe("canonical presentation vocabulary", () => {
 
   it("records the durable identifiers that presentation copy must not rename", () => {
     expect(compatibilityIdentifiers).toEqual([
-      "cyberagent",
-      "cyberagent-workbench",
-      "CYBERAGENT_*",
-      ".prayu/...",
+      "universal-code",
+      "github.com/CWNU-Open-Source-Community/Universal-Code",
+      "UNIVERSAL_CODE_*",
+      ".universal-code/...",
       "/api/v1/runs",
       "/api/v1/sessions",
       "work_item",

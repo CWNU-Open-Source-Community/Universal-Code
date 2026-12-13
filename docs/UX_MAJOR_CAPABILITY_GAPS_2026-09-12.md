@@ -1,4 +1,6 @@
-# Traverse Board 重大能力差距复核
+# Universal-Code 重大能力差距复核
+
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_MAJOR_CAPABILITY_GAPS_2026-09-12.md)
 
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
@@ -80,7 +82,7 @@ PR 的 CI、日志、评论能带精确证据引用回草稿，由用户发送�
 
 证据：[真实工程干预边界](UX_REAL_AGENT_ACCEPTANCE.md#L76)、[Plan 固定响应](UX_PLAN_CONTEXT_VALIDATION.md#L13)。该真实工程报告中的历史修复待办已有后续批次完成，不能整份重新当成当前缺陷表。
 
-建议先选择 5–10 个代表性真实任务：已有仓库修 Bug、跨文件小重构、带浏览器验收的功能、长任务纠正、PR 反馈修复。固定任务、起始代码、预算和人工干预规则，记录完成情况、误报、成本和中断原因。跨产品比较报告各自实际模型；要归因 harness，则尽可能用相同模型比较 Traverse 与简洁基线。小样本用于找瓶颈，不外推普遍成功率。复用已有黑盒/真实旅程能力，不新建庞大评测平台。
+建议先选择 5–10 个代表性真实任务：已有仓库修 Bug、跨文件小重构、带浏览器验收的功能、长任务纠正、PR 反馈修复。固定任务、起始代码、预算和人工干预规则，记录完成情况、误报、成本和中断原因。跨产品比较报告各自实际模型；要归因 harness，则尽可能用相同模型比较 Universal-Code 与简洁基线。小样本用于找瓶颈，不外推普遍成功率。复用已有黑盒/真实旅程能力，不新建庞大评测平台。
 
 ## 官方资料与论文带来的判断
 

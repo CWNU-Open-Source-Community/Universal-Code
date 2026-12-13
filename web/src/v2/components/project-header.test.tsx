@@ -6,7 +6,7 @@ import { LocaleProvider } from "../../lib/locale";
 import { ProjectHeader } from "./project-header";
 
 afterEach(cleanup);
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "zh-CN"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "zh-CN"));
 const workspace = { id: "design", name: "页面设计", created_at: "2026-10-20T00:00:00Z" };
 it("fetches full project details only when opened and exposes editing to keyboard users", async () => {
   const getWorkspaceProject = vi.fn().mockResolvedValue({ ...workspace, directory_path: "D:\\Projects\\design", thread_count: 140, active_thread_count: 2 });
@@ -52,7 +52,7 @@ it.each([
   ["zh-CN", "复制项目目录", "已复制项目目录", "编辑项目", "页面设计 项目信息"],
   ["en-US", "Copy project directory", "Project directory copied", "Edit project", "页面设计 project details"],
 ])("copies the complete project path from the keyboard in %s", async (locale, copyLabel, copiedLabel, editLabel, detailsLabel) => {
-  localStorage.setItem("prayu.locale.v1", locale);
+  localStorage.setItem("universal-code.locale.v1", locale);
   const user = userEvent.setup();
   const writeText = vi.spyOn(navigator.clipboard, "writeText");
   const path = "D:\\团队 项目\\Release 2026\\完整目录";

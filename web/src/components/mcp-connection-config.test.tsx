@@ -11,7 +11,7 @@ import { MCPEnvironmentCredentialControls } from "./mcp-environment-credentials"
 
 afterEach(() => vi.restoreAllMocks());
 function mount(children: React.ReactNode) {
-  window.localStorage.setItem("prayu.locale.v1", "en-US");
+  window.localStorage.setItem("universal-code.locale.v1", "en-US");
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const view = render(<QueryClientProvider client={queries}><LocaleProvider>{children}</LocaleProvider></QueryClientProvider>);
   return { ...view, queries };

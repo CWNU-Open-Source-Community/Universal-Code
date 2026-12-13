@@ -64,7 +64,7 @@ func detectCargo(plan Plan, reader fileReader, files map[string]sourceFile) Plan
 		if entries > 25000 {
 			return fmt.Errorf("Cargo project discovery exceeds its entry limit")
 		}
-		if entry.IsDir() && current != plan.Target && (entry.Name() == ".git" || entry.Name() == "target" || entry.Name() == "node_modules" || entry.Name() == ".traverse-preparation") {
+		if entry.IsDir() && current != plan.Target && (entry.Name() == ".git" || entry.Name() == "target" || entry.Name() == "node_modules" || entry.Name() == ".universal-code-preparation") {
 			return fs.SkipDir
 		}
 		if entry.Name() == "Cargo.toml" {

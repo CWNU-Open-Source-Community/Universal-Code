@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func TestSandboxManifestLedgerBindsApprovalAndRemainsImmutable(t *testing.T) {
@@ -123,7 +123,7 @@ func TestSandboxManifestLedgerBindsApprovalAndRemainsImmutable(t *testing.T) {
 func TestSandboxManifestConcurrentReplayConvergesAcrossStores(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
-	path := filepath.Join(directory, "cyberagent.db")
+	path := filepath.Join(directory, "universal-code.db")
 	st1, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +214,7 @@ func TestSchemaV47UpgradeAddsSandboxManifestLedgerWithoutLosingRun(t *testing.T)
 func openSandboxManifestStore(t *testing.T, ctx context.Context,
 ) (*SQLiteStore, domain.Run, string) {
 	t.Helper()
-	st, run, root := openSandboxManifestStoreAt(t, ctx, filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, run, root := openSandboxManifestStoreAt(t, ctx, filepath.Join(t.TempDir(), "universal-code.db"))
 	t.Cleanup(func() { _ = st.Close() })
 	return st, run, root
 }
@@ -226,12 +226,12 @@ func openSandboxManifestStoreAt(t *testing.T, ctx context.Context, path string, 
 	var err error
 	if len(historicalVersion) == 0 {
 		st, err = Open(path)
-	} else if len(historicalVersion) == 1 && historicalVersion[0] == 177 {
-		// Historical migration seeds start before the three-mode migration;
-		// current Sandbox tests retain Open and the public Run writer.
+	} else if len(historicalVersion) == 1 && (historicalVersion[0] == 177 || historicalVersion[0] == 241) {
+		// Fixtures cover the three-mode migration and input mount rename.
+		// Other sandbox tests retain Open and the public Run writer.
 		st = openHistoricalTestDatabase(t, path, historicalVersion[0])
 	} else {
-		t.Fatal("sandbox legacy fixture only supports the frozen v177 prefix")
+		t.Fatal("sandbox legacy fixture only supports the frozen v177 and v241 prefixes")
 	}
 	if err != nil {
 		t.Fatal(err)

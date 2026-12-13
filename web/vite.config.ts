@@ -20,11 +20,11 @@ const monacoDOMPurify: Plugin = {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
-  const apiTarget = env.CYBERAGENT_API_TARGET || "http://127.0.0.1:8765";
+  const apiTarget = env.UNIVERSAL_CODE_API_TARGET || "http://127.0.0.1:8765";
   const targetURL = new URL(apiTarget);
   if (!["127.0.0.1", "localhost", "[::1]"].includes(targetURL.hostname) ||
     !["http:", "https:"].includes(targetURL.protocol)) {
-    throw new Error("CYBERAGENT_API_TARGET must be an HTTP(S) loopback URL");
+    throw new Error("UNIVERSAL_CODE_API_TARGET must be an HTTP(S) loopback URL");
   }
   const proxy = {
     "/api": {

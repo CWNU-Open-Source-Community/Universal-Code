@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 type agentBrowserHTTPStub struct {
@@ -74,7 +74,7 @@ func TestAgentBrowserHTTPReadCloseAndExactScreenshot(t *testing.T) {
 	}
 	query := url.Values{"session_id": {stub.view.SessionID}, "artifact_locator": {stub.view.ArtifactLocator}, "sha256": {stub.digest}}
 	imageResponse := performRequest(t, api, http.MethodGet, path+"/screenshot?"+query.Encode(), testAccessToken, "127.0.0.1:8765", "127.0.0.1:45000", nil)
-	if imageResponse.Code != http.StatusOK || !bytes.Equal(imageResponse.Body.Bytes(), stub.png) || imageResponse.Header().Get("X-CyberAgent-Content-SHA256") != stub.digest {
+	if imageResponse.Code != http.StatusOK || !bytes.Equal(imageResponse.Body.Bytes(), stub.png) || imageResponse.Header().Get("X-Universal-Code-Content-SHA256") != stub.digest {
 		t.Fatal("exact screenshot failed", imageResponse.Code, imageResponse.Body.String())
 	}
 	query.Set("session_id", "other-session")
@@ -140,7 +140,7 @@ func (s *agentBrowserScreencastStub) ReleaseBrowserDownload(_ context.Context, r
 	release application.AgentBrowserDownloadRelease,
 ) (string, browserruntime.AgentBrowserDownloadReceipt, application.AgentBrowserDownloadApproval, error) {
 	s.releases = append(s.releases, release)
-	return "workspace:///.cyberagent-workbench/browser-artifacts/downloads/" + runID + "/" + guid,
+	return "workspace:///.universal-code/browser-artifacts/downloads/" + runID + "/" + guid,
 		browserruntime.AgentBrowserDownloadReceipt{GUID: guid, State: browserruntime.AgentBrowserDownloadCompleted},
 		s.recordedApproval, nil
 }
@@ -309,7 +309,7 @@ func TestAgentBrowserDownloadListAndReleaseEndpoint(t *testing.T) {
 	if release.Code != http.StatusOK {
 		t.Fatalf("release status=%d body=%s", release.Code, release.Body.String())
 	}
-	if !strings.Contains(release.Body.String(), `"locator":"workspace:///.cyberagent-workbench/browser-artifacts/downloads/`) {
+	if !strings.Contains(release.Body.String(), `"locator":"workspace:///.universal-code/browser-artifacts/downloads/`) {
 		t.Fatalf("release body: %s", release.Body.String())
 	}
 	if !strings.Contains(release.Body.String(), `"operator":"first-operator"`) ||

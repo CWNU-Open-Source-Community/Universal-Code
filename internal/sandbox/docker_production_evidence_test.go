@@ -319,11 +319,11 @@ func TestDockerProductionEvidenceHarnessRealDaemonOptIn(t *testing.T) {
 		t.Skip("the production-evidence harness uses the fixed Linux local Unix endpoint")
 	}
 	if os.Getenv(DockerProductionEvidenceOptInEnv) != "1" {
-		t.Skip("set CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1 for an opt-in real-daemon probe")
+		t.Skip("set UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1 for an opt-in real-daemon probe")
 	}
-	imageDigest := strings.TrimSpace(os.Getenv("CYBERAGENT_DOCKER_READONLY_IMAGE_DIGEST"))
+	imageDigest := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_DOCKER_READONLY_IMAGE_DIGEST"))
 	if !ValidOCIImageDigest(imageDigest) {
-		t.Fatal("CYBERAGENT_DOCKER_READONLY_IMAGE_DIGEST must be an already-present OCI sha256 digest")
+		t.Fatal("UNIVERSAL_CODE_DOCKER_READONLY_IMAGE_DIGEST must be an already-present OCI sha256 digest")
 	}
 	collector := NewLocalDockerProductionEvidenceCollector()
 	if !collector.HarnessEnabled() {

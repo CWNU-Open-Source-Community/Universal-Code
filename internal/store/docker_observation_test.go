@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type dockerObservationStoreTransport struct {
@@ -163,7 +163,7 @@ func TestDockerObservationLedgerIsImmutablePrivateAndNonAuthorizing(t *testing.T
 
 func TestDockerObservationConcurrentReplayConvergesAcrossStores(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st1, run, _ := openSandboxManifestStoreAt(t, ctx, path)
 	t.Cleanup(func() { _ = st1.Close() })
 	evidence, simulation := createDockerObservationAuthorityFixture(t, ctx, st1, run.ID,

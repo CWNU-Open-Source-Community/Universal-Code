@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const compactedMessageColumns = `SELECT message.id, message.session_id, message.role, message.content,

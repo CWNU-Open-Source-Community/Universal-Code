@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestPortableSnapshotRejectsRealWindowsJunctionAtAcquisitionAndRead(t *testing.T) {

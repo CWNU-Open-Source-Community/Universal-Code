@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/waitgraph"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/waitgraph"
 )
 
 const (
-	conformanceRoleEnv = "CYBERAGENT_RUNNER_CONFORMANCE_ROLE"
-	conformanceDirEnv  = "CYBERAGENT_RUNNER_CONFORMANCE_DIR"
-	conformanceModeEnv = "CYBERAGENT_RUNNER_CONFORMANCE_MODE"
+	conformanceRoleEnv = "UNIVERSAL_CODE_RUNNER_CONFORMANCE_ROLE"
+	conformanceDirEnv  = "UNIVERSAL_CODE_RUNNER_CONFORMANCE_DIR"
+	conformanceModeEnv = "UNIVERSAL_CODE_RUNNER_CONFORMANCE_MODE"
 
 	conformanceRoleParent = "parent"
 	conformanceRoleChild  = "child"

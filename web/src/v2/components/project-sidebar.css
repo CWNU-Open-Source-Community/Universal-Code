@@ -35,7 +35,7 @@
 .v2-project-row-actions button { align-items: center; background: transparent; border: 0; border-radius: 6px; color: var(--v2-muted); display: flex; height: 26px; justify-content: center; padding: 0; width: 26px; }
 .v2-project-row-actions button:hover { background: var(--v2-control); color: var(--v2-ink); }
 .v2-project-row-actions .v2-project-row-pin.is-pinned { color: var(--v2-accent); }
-.v2-project-card { background: var(--prayu-surface-solid); border: 1px solid var(--v2-border-strong); border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / 12%); box-sizing: border-box; color: var(--v2-ink); font: 13px/1.6 var(--prayu-font-ui); max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; position: fixed; width: min(350px, calc(100vw - 24px)); z-index: 200; }
+.v2-project-card { background: var(--universal-code-surface-solid); border: 1px solid var(--v2-border-strong); border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / 12%); box-sizing: border-box; color: var(--v2-ink); font: 13px/1.6 var(--universal-code-font-ui); max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; position: fixed; width: min(350px, calc(100vw - 24px)); z-index: 200; }
 .v2-project-card > strong, .v2-project-card > p { align-items: flex-start; display: flex; gap: 10px; margin: 0; padding: 5px 2px; overflow-wrap: anywhere; }
 .v2-project-card > strong { font-size: 15px; font-weight: 600; }
 .v2-project-card > strong > span { flex: 1; min-width: 0; }
@@ -55,7 +55,7 @@
   min-height: 34px;
   padding: 6px 12px;
   border: 0;
-  border-radius: var(--prayu-radius-control);
+  border-radius: var(--universal-code-radius-control);
   background: var(--v2-control);
   color: var(--v2-ink);
   font: inherit;
@@ -66,11 +66,11 @@
 
 /* Smart Sidebar Grouping, Live Agent Status, Pinned Projects & Customization */
 .v2-sidebar {
-  --v2-status-amber: var(--prayu-task-attention);
+  --v2-status-amber: var(--universal-code-task-attention);
   --v2-status-cyan: var(--v2-ink);
-  --v2-status-indigo: var(--prayu-focus);
-  --v2-status-blue: var(--prayu-focus);
-  --v2-status-danger: var(--prayu-danger);
+  --v2-status-indigo: var(--universal-code-focus);
+  --v2-status-blue: var(--universal-code-focus);
+  --v2-status-danger: var(--universal-code-danger);
   --v2-status-neutral: var(--v2-muted);
 }
 
@@ -509,14 +509,14 @@
 /* Customize sidebar popover */
 .v2-sidebar-customize-popover {
   backdrop-filter: blur(32px) saturate(110%);
-  background: var(--prayu-surface-solid);
+  background: var(--universal-code-surface-solid);
   border: 1px solid var(--v2-border-strong);
   border-radius: 14px;
   box-shadow: 0 14px 36px rgb(0 0 0 / 18%);
   box-sizing: border-box;
   color: var(--v2-ink);
   display: grid;
-  font: 12.5px/1.5 var(--prayu-font-ui);
+  font: 12.5px/1.5 var(--universal-code-font-ui);
   gap: 11px;
   max-height: calc(100dvh - 20px);
   overflow-y: auto;
@@ -527,7 +527,7 @@
 }
 
 .v2-sidebar-customize-popover:focus-visible {
-  outline: 2px solid var(--prayu-focus);
+  outline: 2px solid var(--universal-code-focus);
   outline-offset: 2px;
 }
 
@@ -670,12 +670,12 @@
 .v2-sidebar-customize-popover button:focus-visible,
 .v2-sidebar-customize-popover input:focus-visible,
 .v2-pinned-projects-picker > summary:focus-visible {
-  outline: 2px solid var(--prayu-focus);
+  outline: 2px solid var(--universal-code-focus);
   outline-offset: 2px;
 }
 
-:where([data-prayu-theme="glass"]) .v2-sidebar-customize-popover {
-  background: var(--dsh-glass-popover, var(--prayu-surface-solid));
+:where([data-universal-code-theme="glass"]) .v2-sidebar-customize-popover {
+  background: var(--dsh-glass-popover, var(--universal-code-surface-solid));
   border-color: var(--dsh-glass-rim, var(--v2-border-strong));
 }
 

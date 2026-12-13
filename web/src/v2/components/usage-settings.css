@@ -1,6 +1,6 @@
 .v2-settings-content.v2-usage-content { max-width: 960px; padding-top: 38px; }
 .v2-usage { --usage-chart: #92bce8; font-variant-numeric: tabular-nums; }
-[data-prayu-theme="light"] .v2-usage { --usage-chart: #326ba4; }
+[data-universal-code-theme="light"] .v2-usage { --usage-chart: #326ba4; }
 .v2-usage-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-bottom: 34px; }
 .v2-usage-heading h1 { font-size: 24px; font-weight: 600; line-height: 1.4; margin: 0 0 6px; }
 .v2-usage-heading p { color: var(--v2-muted); font-size: 13px; line-height: 1.6; margin: 0; }
@@ -13,12 +13,12 @@
 .v2-usage-overview { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 24px 40px; }
 .v2-usage-total, .v2-usage-cost { display: grid; gap: 10px; min-width: 0; }
 .v2-usage-total > span, .v2-usage-cost > span { color: var(--v2-muted); font-size: 13px; }
-.v2-usage-total > strong { font-family: var(--prayu-font-mono); font-size: clamp(28px, 4.6vw, 52px); font-weight: 600; line-height: 1.18; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.v2-usage-total > strong { font-family: var(--universal-code-font-mono); font-size: clamp(28px, 4.6vw, 52px); font-weight: 600; line-height: 1.18; letter-spacing: -.055em; overflow-wrap: anywhere; }
 .v2-usage-total p { display: grid; gap: 4px; }
 .v2-usage-total p, .v2-usage-cost p { color: var(--v2-muted); font-size: 12px; line-height: 1.6; margin: 0; }
 .v2-usage-total p > span { font-size: 11px; }
 .v2-usage-cost { gap: 8px; padding-top: 1px; }
-.v2-usage-cost > strong { font-family: var(--prayu-font-mono); font-size: 25px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.v2-usage-cost > strong { font-family: var(--universal-code-font-mono); font-size: 25px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
 .v2-usage-breakdown { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 28px 0 10px; padding-top: 22px; border-top: 1px solid var(--v2-border); }
 .v2-usage-breakdown > div { min-width: 0; }
 .v2-usage-breakdown dt { color: var(--v2-muted); font-size: 12px; margin-bottom: 7px; }
@@ -85,7 +85,7 @@
 .v2-usage-method { color: var(--v2-muted); font-size: 12px; margin-top: 12px; }
 .v2-usage-method p { max-width: 76ch; line-height: 1.8; margin: 10px 0; }
 .v2-usage-message { margin: 36px 0; color: var(--v2-muted); font-size: 14px; line-height: 1.7; }
-.v2-usage button:focus-visible, .v2-usage summary:focus-visible, .v2-usage-daily-details > div:focus-visible { outline: 2px solid var(--prayu-focus); outline-offset: 3px; }
+.v2-usage button:focus-visible, .v2-usage summary:focus-visible, .v2-usage-daily-details > div:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 3px; }
 @container secondary-page (max-width: 800px) {
   .v2-usage-lists { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .v2-usage-lists > section + section { border-top: 1px solid var(--v2-border); padding-top: 24px; }

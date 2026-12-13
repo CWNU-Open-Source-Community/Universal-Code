@@ -1,5 +1,7 @@
 # ADR 0094: Liquid-Glass Workbench Zoning
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0094-liquid-glass-workbench-zoning.md)
+
 Date: 2026-08-13
 
 ## Status
@@ -8,7 +10,7 @@ Accepted.
 
 ## Context
 
-Prayu already had the required Run, workspace, review, terminal, side-task, and
+Universal-Code already had the required Run, workspace, review, terminal, side-task, and
 future-browser surfaces, but their visual grouping was weak. The composer used
 an opaque beige surface that did not match the desktop glass theme, the font
 stack varied by host, and opening the right sidecar at a narrow width could
@@ -25,7 +27,7 @@ These are design references, not dependencies or sources to copy.
    and Files remain workspace surfaces; Terminal and Side Tasks remain Run
    surfaces. Browser is a disabled reserved item until its Go admission gates
    are satisfied.
-2. Implement Prayu's glass material locally with CSS variables, translucent
+2. Implement Universal-Code's glass material locally with CSS variables, translucent
    fills, `backdrop-filter`, inset highlights, and restrained shadows. Apply it
    to the composer, public stream, and related popovers without changing their
    behavior or authority.

@@ -3,10 +3,10 @@ package toolgateway
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func (g *Gateway) projectWorkspaceFS(ctx context.Context, call ToolCall) (tools.WorkspaceFS, error) {

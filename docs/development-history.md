@@ -310,6 +310,7 @@ The complete slice ledger remains in [PROGRESS_BOOK](PROGRESS_BOOK.md), current 
 | v239 | 放宽 Supervisor 单批工具位置与分段轮次上限约束，保留既有调用行身份、重放记录、触发器与外部外键关联 | widen Supervisor tool batch position and round limits while preserving historical call row identities, replay records, triggers and foreign-key bindings |
 | v240 | 登记新的会话工具，保存会话目标、结构化答复、工作项状态更新和定时任务操作，沿用原有调用与重放记录 | register chat tools and store thread goals, structured replies, work item transitions and schedule operations while preserving existing tool calls and replay records |
 | v241 | 将 DeepSeek 编程轮次的原生请求片段绑定到已保存的用户消息和答复，以便原样跨轮回放 | bind native DeepSeek coding input to saved user messages and replies for exact replay |
+| v242 | 将新 Docker 输入挂载和技能回执切换到 Universal-Code，保留已签名的清单和历史投影 | use Universal-Code mount paths and skill receipts without rewriting previously signed manifests or projections |
 
 
 </details>

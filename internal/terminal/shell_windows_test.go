@@ -23,14 +23,14 @@ func TestTerminalShellChoicesRejectArbitraryCommands(t *testing.T) {
 			t.Fatalf("shell %s: %+v %v", id, shell, err)
 		}
 	}
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", `relative\pwsh.exe`)
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", `relative\pwsh.exe`)
 	if _, err := resolveTerminalShell("pwsh"); err == nil {
 		t.Fatal("accepted relative host shell")
 	}
 }
 
 func TestWindowsConPTYCloseInteractiveShellsOptIn(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_WINDOWS_CONPTY") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_WINDOWS_CONPTY") != "1" {
 		t.Skip("real ConPTY opt-in")
 	}
 	for _, id := range []string{"cmd", "powershell", "pwsh"} {
@@ -73,7 +73,7 @@ func TestWindowsConPTYCloseInteractiveShellsOptIn(t *testing.T) {
 }
 
 func TestWindowsTerminalSelectedShellConPTYOptIn(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_WINDOWS_CONPTY") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_WINDOWS_CONPTY") != "1" {
 		t.Skip("real ConPTY opt-in")
 	}
 	for _, id := range []string{"cmd", "powershell", "pwsh"} {

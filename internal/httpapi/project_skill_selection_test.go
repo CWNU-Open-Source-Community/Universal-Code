@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 func TestProjectSkillSelectionExactPinsReplayAndFailurePreserveCreatedRun(t *testing.T) {
@@ -20,7 +20,7 @@ func TestProjectSkillSelectionExactPinsReplayAndFailurePreserveCreatedRun(t *tes
 	}
 	manifest, _ := registry.Get("code")
 	ref := "code@" + manifest.Version
-	filename := filepath.Join(f.workspace.RootPath, ".prayu", "config.yaml")
+	filename := filepath.Join(f.workspace.RootPath, ".universal-code", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 		t.Fatal(err)
 	}

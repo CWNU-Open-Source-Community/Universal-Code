@@ -26,7 +26,7 @@ foreach ($name in @('Wait-CandidateReady', 'Get-SafeFailureCode', 'Get-SafeCandi
     if ($null -eq $definition) { throw "Missing harness function: $name" }
     . ([scriptblock]::Create($definition.Extent.Text))
 }
-$desktopSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../cmd/cyberagent-desktop/main_windows.go') -Raw
+$desktopSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../cmd/universal-code-desktop/main_windows.go') -Raw
 $windowClass = [regex]::Match($desktopSource, 'WindowClassName:\s*"([^"]+)"').Groups[1].Value
 if (-not $windowClass -or -not $native.Extent.Text.Contains('name.ToString() == "' + $windowClass + '"')) {
     throw 'Native readiness class does not match the actual desktop configuration'

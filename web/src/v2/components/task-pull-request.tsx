@@ -245,7 +245,7 @@ function GitHubConnectionSetup({ client, threadID, selectedConnection, connectio
   client: APIClient; threadID: string; selectedConnection: string; connection?: GitHubReviewConnectionView; onConfigured: (id: string) => void;
 }) {
   const { t } = useLocale();
-  const [repository, setRepository] = useState(""), [name, setName] = useState("traverse-github");
+  const [repository, setRepository] = useState(""), [name, setName] = useState("universal-code-github");
   const [token, setToken] = useState(""), [write, setWrite] = useState<boolean | null>(null);
   const writeEnabled = write ?? connection?.network.write_enabled ?? false;
   const secretRef = useRef("");

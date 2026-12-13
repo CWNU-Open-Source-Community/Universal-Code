@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func (a *App) todoCommand(ctx context.Context, args []string) error {
@@ -62,7 +62,7 @@ func (a *App) todoCreate(ctx context.Context, service *application.WorkItemServi
 		return err
 	}
 	if fs.NArg() < 2 {
-		return errors.New(`usage: cyberagent todo create <run-id> "title" [--priority normal] [--depends-on <work-id>]`)
+		return errors.New(`usage: universal-code todo create <run-id> "title" [--priority normal] [--depends-on <work-id>]`)
 	}
 	item, err := service.Create(ctx, application.CreateWorkItemRequest{
 		RunID: fs.Arg(0), Title: strings.Join(fs.Args()[1:], " "), Description: *description,
@@ -88,7 +88,7 @@ func (a *App) todoList(ctx context.Context, service *application.WorkItemService
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent todo list <run-id> [--status pending,blocked] [--owner <owner>] [--limit <n>]")
+		return errors.New("usage: universal-code todo list <run-id> [--status pending,blocked] [--owner <owner>] [--limit <n>]")
 	}
 	if *limit <= 0 || *limit > 500 {
 		return errors.New("plan item list limit must be between 1 and 500")
@@ -127,7 +127,7 @@ func (a *App) todoShow(ctx context.Context, service *application.WorkItemService
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent todo show <work-id>")
+		return errors.New("usage: universal-code todo show <work-id>")
 	}
 	item, err := service.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -170,7 +170,7 @@ func (a *App) todoUpdate(ctx context.Context, service *application.WorkItemServi
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent todo update <work-id> [--title <text>] [--priority <value>] [--version <n>]")
+		return errors.New("usage: universal-code todo update <work-id> [--title <text>] [--priority <value>] [--version <n>]")
 	}
 	visited := visitedFlags(fs)
 	req := application.UpdateWorkItemRequest{ID: fs.Arg(0), ExpectedVersion: *version}
@@ -236,7 +236,7 @@ func (a *App) todoTransition(ctx context.Context, service *application.WorkItemS
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: cyberagent todo %s <work-id> [--version <n>]", name)
+		return fmt.Errorf("usage: universal-code todo %s <work-id> [--version <n>]", name)
 	}
 	if target == domain.WorkItemBlocked && strings.TrimSpace(*reason) == "" {
 		return errors.New("plan item block reason is required")

@@ -2,7 +2,7 @@
 
 - Status: Accepted and implemented
 - Parent decision: [ADR 0135](0135-pre-1-0-product-convergence.md)
-- Issue: [#165](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/165)
+- Issue: [#165](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/165)
 
 ## Context
 

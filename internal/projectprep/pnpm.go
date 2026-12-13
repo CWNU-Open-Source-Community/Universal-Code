@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 	"golang.org/x/mod/semver"
 	"gopkg.in/yaml.v3"
 )
@@ -628,7 +628,7 @@ func workspaceMembers(reader fileReader, root string, patterns []string, manager
 		if current == root {
 			return nil
 		}
-		if entry.Name() == "node_modules" || entry.Name() == ".git" || entry.Name() == ".traverse-preparation" {
+		if entry.Name() == "node_modules" || entry.Name() == ".git" || entry.Name() == ".universal-code-preparation" {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}

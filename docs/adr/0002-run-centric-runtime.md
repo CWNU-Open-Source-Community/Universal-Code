@@ -1,5 +1,7 @@
 # ADR 0002: Run-Centric Resumable Agent Runtime
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0002-run-centric-runtime.md)
+
 Date: 2026-07-10
 
 Status: Accepted
@@ -10,7 +12,7 @@ The current scaffold has useful boundaries for tasks, sessions, tools, file edit
 
 The public [Strix repository](https://github.com/usestrix/strix) demonstrates several useful product ideas: a top-level resumable run, one coordinator for an addressable agent graph, per-agent planning memory, explicit root/child completion, sandbox lifecycle ownership, streamed UI events, and structured findings/reports.
 
-We want the ideas, not a port. CyberAgent Workbench has different constraints: Go is the sole control plane, actions are approval-first, SQLite is authoritative, Rust is a deterministic tool boundary, and CTF behavior is deferred.
+We want the ideas, not a port. Universal-Code has different constraints: Go is the sole control plane, actions are approval-first, SQLite is authoritative, Rust is a deterministic tool boundary, and CTF behavior is deferred.
 
 ## Decision
 

@@ -5,7 +5,7 @@ import { validFileAttachments, type WorkspaceFileAttachment } from "./file-attac
 const bytes = new TextEncoder().encode("中文附件\noriginal bytes\n");
 let receipt: WorkspaceFileAttachment;
 const envelope = (data: unknown) => new Response(JSON.stringify({ version: "api.v1", data, request_id: "attachment-test" }),
-  { headers: { "Content-Type": "application/json", "X-CyberAgent-API-Version": "api.v1" } });
+  { headers: { "Content-Type": "application/json", "X-Universal-Code-API-Version": "api.v1" } });
 beforeEach(async () => {
   vi.stubGlobal("crypto", webcrypto);
   const sha256 = Buffer.from(await webcrypto.subtle.digest("SHA-256", bytes)).toString("hex");
@@ -41,7 +41,7 @@ it("observes the original key using GET without retrying upload and rejects a fo
 });
 it("downloads exact original octet-stream bytes and supports empty files without accepting corruption", async () => {
   const headers = (file: WorkspaceFileAttachment) => ({ "content-type": "application/octet-stream", "content-length": String(file.byte_size),
-    etag: `"${file.sha256}"`, "x-cyberagent-content-sha256": file.sha256 });
+    etag: `"${file.sha256}"`, "x-universal-code-content-sha256": file.sha256 });
   const empty = { ...receipt, byte_size: 0, text_bytes: 0, sha256: Buffer.from(await webcrypto.subtle.digest("SHA-256", new Uint8Array())).toString("hex") };
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(bytes, { headers: headers(receipt) }))
     .mockResolvedValueOnce(new Response(null, { headers: headers(empty) }))

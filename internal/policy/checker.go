@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 type Decision struct {
@@ -53,7 +53,7 @@ type DefaultChecker struct {
 }
 
 var agentDeliveryCheckpointMutation = regexp.MustCompile(
-	`(?i)(?:\bcyberagent(?:\.exe)?\b|go\s+run\s+(?:\.[\\/])?cmd[\\/]cyberagent)\s+run\s+delivery\s+checkpoint\b`)
+	`(?i)(?:\buniversal-code(?:\.exe)?\b|go\s+run\s+(?:\.[\\/])?cmd[\\/]universal-code)\s+run\s+delivery\s+checkpoint\b`)
 
 func NewDefaultChecker() DefaultChecker {
 	phrases := []string{

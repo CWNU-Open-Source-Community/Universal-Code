@@ -9,7 +9,7 @@ import { PluginLifecycleControls, HookDiagnostics } from "./plugin-lifecycle";
 import { ExtensionSettings } from "./shared-settings-panels";
 
 function mount(children: React.ReactNode) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={cache}><LocaleProvider>{children}</LocaleProvider></QueryClientProvider>);
 }

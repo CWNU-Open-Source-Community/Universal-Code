@@ -87,6 +87,6 @@ test("blocks confirmation while a real image upload is pending, stays blocked fo
 beforeEach(() => localStorage.setItem("universal-code.composer-plain-text", "true"));
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider, ...options });
 }

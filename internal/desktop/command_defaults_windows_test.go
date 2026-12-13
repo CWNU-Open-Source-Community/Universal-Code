@@ -12,12 +12,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
@@ -182,9 +182,9 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 				writeAnthropicTextSSE(t, w, model, `{"version":"root_lifecycle.v1","action":"finish","message":"Command receipt observed","summary":"done"}`)
 			}))
 			defer provider.Close()
-			t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "isolated-command-fixture")
-			t.Setenv("CYBERAGENT_ANTHROPIC_BASE_URL", provider.URL)
-			t.Setenv("CYBERAGENT_ANTHROPIC_MODEL", model)
+			t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "isolated-command-fixture")
+			t.Setenv("UNIVERSAL_CODE_ANTHROPIC_BASE_URL", provider.URL)
+			t.Setenv("UNIVERSAL_CODE_ANTHROPIC_MODEL", model)
 			caps := domain.ExecutionPermissionRuntimeCapabilities{OperatorApprovalEnabled: true, DangerFullAccessEnabled: mode != "runtime_missing",
 				RuntimeAuthority: domain.NewExecutionPermissionRuntimeAuthority()}
 			plane, err := OpenControlPlane(ControlPlaneConfig{DatabasePath: filepath.Join(t.TempDir(), "default-command.db"),

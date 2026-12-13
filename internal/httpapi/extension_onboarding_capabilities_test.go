@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 func TestExtensionOnboardingCapabilitiesFollowActualControllerAndGate(t *testing.T) {

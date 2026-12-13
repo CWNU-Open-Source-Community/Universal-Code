@@ -5,15 +5,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestSessionSteeringCancellationIsBoundedAndRestartSafe(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestSessionSteeringCancellationIsBoundedAndRestartSafe(t *testing.T) {
 }
 
 func TestSessionSteeringCancellationRejectsCrossSessionAndNonPendingMessages(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

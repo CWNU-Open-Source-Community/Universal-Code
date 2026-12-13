@@ -34,7 +34,7 @@ const (
 	DefaultDockerRuntimeInputApplicationLeaseTTL        = 10 * time.Minute
 	MinDockerRuntimeInputApplicationLeaseTTL            = time.Minute
 	MaxDockerRuntimeInputApplicationLeaseTTL            = 30 * time.Minute
-	DockerRuntimeInputCarrierDestination                = "/cyberagent-input"
+	DockerRuntimeInputCarrierDestination                = "/universal-code-input"
 )
 
 type DockerRuntimeInputApplicationIntent struct {
@@ -264,7 +264,7 @@ func NewDockerRuntimeInputApplicationRequest(intent DockerRuntimeInputApplicatio
 			intent.IntentFingerprint, item.ItemFingerprint)
 		mounts[index] = DockerRuntimeInputApplicationMount{Ordinal: index + 1, Item: item,
 			Target: archive.Target, VolumeName: archive.VolumeName,
-			CarrierName: "cyberagent-runtime-carrier-" + seed[:24],
+			CarrierName: "universal-code-runtime-carrier-" + seed[:24],
 			Archive:     append([]byte(nil), archive.Data...)}
 	}
 	value := DockerRuntimeInputApplicationRequest{
@@ -704,7 +704,7 @@ func (value UnavailableDockerRuntimeInputApplicationTransport) Apply(ctx context
 }
 
 func validDockerRuntimeInputCarrierName(value string) bool {
-	const prefix = "cyberagent-runtime-carrier-"
+	const prefix = "universal-code-runtime-carrier-"
 	if len(value) != len(prefix)+24 || len(value) > 63 || value[:len(prefix)] != prefix {
 		return false
 	}

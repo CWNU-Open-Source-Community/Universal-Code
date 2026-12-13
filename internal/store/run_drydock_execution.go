@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 func hasRunFileDrydockBindings(ctx context.Context, q drydockQueryer) (bool, error) {

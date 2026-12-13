@@ -4,7 +4,7 @@ interface Point { x: number; y: number; z: number; emphasis: number }
 export interface OrbDot { x: number; y: number; radius: number; opacity: number }
 const tau = Math.PI * 2;
 
-/** Traverse's own four point arrangements, projected into a 40 × 40 SVG. */
+/** Universal-Code's own four point arrangements, projected into a 40 × 40 SVG. */
 export function agentOrbFrame(mode: AgentOrbMode, seconds: number): OrbDot[] {
   const points: Point[] = [];
   const add = (x: number, y: number, z: number, emphasis = 1) => points.push({ x, y, z, emphasis });

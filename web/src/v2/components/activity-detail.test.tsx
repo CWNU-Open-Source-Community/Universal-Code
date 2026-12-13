@@ -117,7 +117,7 @@ describe("V2ActivityGroup", () => {
   });
 
   it("keeps the entire long command and output available when the summary is visually constrained", async () => {
-    const command = `$p=Join-Path $env:TRAVERSE_ATTACHMENTS_DIR '${"attachment-0123456789abcdef/".repeat(24)}content.zip'; Get-FileHash -LiteralPath $p`;
+    const command = `$p=Join-Path $env:UNIVERSAL_CODE_ATTACHMENTS_DIR '${"attachment-0123456789abcdef/".repeat(24)}content.zip'; Get-FileHash -LiteralPath $p`;
     const stdout = `原始输出\n${"0123456789abcdef".repeat(40)}\n中文结果仍完整。`;
     const client = { threadActivityDetail: vi.fn().mockResolvedValue({
       version: "thread_activity_detail.v2", activity_ref: "command-long", run_id: "run-1",
@@ -145,7 +145,7 @@ describe("V2ActivityGroup", () => {
     { status: "failed", duration: 125, exitCode: undefined, label: "失败" },
     { status: "completed", duration: 0, exitCode: 0, label: "Exit 0" },
   ] as const)("renders the structured $status summary without object coercion or an invented pending duration", async ({ status, duration, exitCode, label }) => {
-    localStorage.setItem("prayu.locale.v1", "zh-CN");
+    localStorage.setItem("universal-code.locale.v1", "zh-CN");
     const callID = "toolu_695f966522275d3775352cde";
     const runID = "run-20260912044054-4bd2d4524e1b";
     const activityRef = `command-${callID}`;
@@ -197,7 +197,7 @@ describe("V2ActivityGroup", () => {
   });
 
   it("localizes a failed command status while preserving its actual output and exit code", async () => {
-    localStorage.setItem("prayu.locale.v1", "zh-CN");
+    localStorage.setItem("universal-code.locale.v1", "zh-CN");
     const client = { threadActivityDetail: vi.fn().mockResolvedValue({
       version: "thread_activity_detail.v2", run_id: "run-1", tools: [{
         tool_name: "command_runtime", agent_id: "agent-1", agent_label: "Root Agent", agent_role: "root",
@@ -343,7 +343,7 @@ describe("V2ActivityGroup", () => {
     const view = renderActivity({ threadActivityDetail } as unknown as APIClient,
       activity({ status: "failed", items: [{ ...activity().items[0], status: "failed" }] }));
     await waitFor(() => expect(view.container.querySelector("[aria-label='标准错误'] code")?.textContent).toBe(output));
-    const explanation = screen.queryByText("输出提示 PowerShell 初始化失败，当前检查未完成。若使用 Windows 隔离工作区，请安装 PowerShell 7，并在宿主环境中将 CYBERAGENT_POWERSHELL_PATH 设置为 pwsh.exe 的绝对路径，重启应用后重试。完整错误仍保留在下方。");
+    const explanation = screen.queryByText("输出提示 PowerShell 初始化失败，当前检查未完成。若使用 Windows 隔离工作区，请安装 PowerShell 7，并在宿主环境中将 UNIVERSAL_CODE_POWERSHELL_PATH 设置为 pwsh.exe 的绝对路径，重启应用后重试。完整错误仍保留在下方。");
     if (notice) expect(explanation).toBeInTheDocument();
     else expect(explanation).not.toBeInTheDocument();
     expect(view.container.querySelector(".v2-command-detail header .is-failed")).toHaveTextContent("失败");
@@ -570,7 +570,7 @@ describe("V2ActivityGroup", () => {
     ["en-US", "Read saved stdout", "Saved output could not be loaded.", "Retry output", "Hide stdout", "Showing saved content"],
     ["zh-CN", "查看已保存标准输出", "已保存输出加载失败。", "重试输出", "收起标准输出", "展示已保存内容"],
   ] as const)("uses %s for saved output controls, errors and retry results", async (locale, readLabel, errorLabel, retryLabel, hideLabel, savedLabel) => {
-    localStorage.setItem("prayu.locale.v1", locale);
+    localStorage.setItem("universal-code.locale.v1", locale);
     const threadActivityArtifact = vi.fn().mockRejectedValueOnce(new Error("Temporary read failure"))
       .mockResolvedValueOnce({
         stream: "stdout", content: "Original saved output", size_bytes: 21, redacted: true, truncated: false,
@@ -839,6 +839,6 @@ describe("V2ActivityGroup", () => {
 });
 
 function render(ui: ReactElement) {
- localStorage.setItem("prayu.locale.v1", "zh-CN");
+ localStorage.setItem("universal-code.locale.v1", "zh-CN");
  return renderComponent(<LocaleProvider>{ui}</LocaleProvider>);
 }

@@ -23,7 +23,7 @@ const (
 	MaxAnalyzerEmbeddedWASIStderrBytes           = 4 * 1024
 )
 
-//go:embed embedded/cyberagent-analyzer-fixture.wasm
+//go:embed embedded/universal-code-analyzer-fixture.wasm
 var embeddedAnalyzerFixtureWASM []byte
 
 // AnalyzerEmbeddedWASIExecution is a redacted receipt for one in-process guest
@@ -150,7 +150,7 @@ func executeEmbeddedWASIModule(ctx context.Context, rawRequest, module []byte) (
 	stderr := newBoundedAnalyzerWriter(MaxAnalyzerEmbeddedWASIStderrBytes)
 	config := wazero.NewModuleConfig().
 		WithName("").
-		WithArgs("cyberagent-analyzer-fixture").
+		WithArgs("universal-code-analyzer-fixture").
 		WithStdin(bytes.NewReader(canonicalRequest)).
 		WithStdout(stdout).
 		WithStderr(stderr).

@@ -8,8 +8,8 @@
 .repository-diff-panel .repository-diff-list { gap: 8px; }
 .repository-diff-list > .repository-diff-item {
   position: relative;
-  border: 1px solid var(--prayu-border);
-  border-radius: var(--prayu-radius-control, 10px);
+  border: 1px solid var(--universal-code-border);
+  border-radius: var(--universal-code-radius-control, 10px);
 }
 .repository-diff-panel .repository-diff-file > summary,
 .repository-diff-panel .repository-diff-file-row {
@@ -27,7 +27,7 @@
 }
 .repository-diff-file[open] > summary { border-radius: 9px 9px 0 0; }
 .repository-diff-file > summary:hover,
-.repository-diff-file > summary:focus-visible { background: var(--prayu-control-hover); }
+.repository-diff-file > summary:focus-visible { background: var(--universal-code-control-hover); }
 .repository-diff-file > summary:focus-visible { outline-offset: -2px; }
 .repository-diff-panel .repository-diff-file-row { padding-inline-start: 38px; }
 .repository-diff-item.has-action :is(.repository-diff-file > summary, .repository-diff-file-row) { padding-inline-end: 48px; }
@@ -57,12 +57,12 @@
 
 .repository-diff-file-counts { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .repository-diff-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; font-size: 12px; }
-.repository-diff-pagination .compact-command { justify-content: center; min-height: 32px; padding: 5px 12px; border-radius: var(--prayu-radius-control, 10px); }
+.repository-diff-pagination .compact-command { justify-content: center; min-height: 32px; padding: 5px 12px; border-radius: var(--universal-code-radius-control, 10px); }
 .repository-diff-file-meta { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: 12px; }
 .repository-diff-file-meta:empty { display: none; }
 .repository-diff-file-meta > span { white-space: normal; }
 .repository-diff-quote { position: absolute; top: 5px; right: 8px; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
-.repository-diff-quote:hover { background: var(--prayu-control); color: var(--prayu-text); }
+.repository-diff-quote:hover { background: var(--universal-code-control); color: var(--universal-code-text); }
 .repository-diff-quote:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .repository-diff-file > .repository-diff-hunks,
@@ -75,15 +75,15 @@
 .repository-diff-hunks {
   max-height: 460px;
   overflow: auto;
-  background: var(--prayu-surface-solid);
-  color: var(--prayu-text);
-  font: 12px/1.6 var(--prayu-font-mono, ui-monospace, "SFMono-Regular", Consolas, monospace);
+  background: var(--universal-code-surface-solid);
+  color: var(--universal-code-text);
+  font: 12px/1.6 var(--universal-code-font-mono, ui-monospace, "SFMono-Regular", Consolas, monospace);
 }
 .repository-diff-hunk { min-width: max-content; }
 .repository-diff-hunk + .repository-diff-hunk { border-top: 1px solid var(--border); }
 .repository-diff-preamble { padding: 6px 12px; border-bottom: 1px solid var(--border); color: var(--muted); white-space: pre; }
 .repository-diff-preamble code { font: inherit; }
-.repository-diff-hunk-heading { padding: 4px 12px; border-bottom: 1px solid var(--border); background: var(--prayu-control); color: var(--muted); white-space: pre; }
+.repository-diff-hunk-heading { padding: 4px 12px; border-bottom: 1px solid var(--border); background: var(--universal-code-control); color: var(--muted); white-space: pre; }
 .repository-diff-hunk-heading code { font: inherit; }
 .repository-diff-line {
   display: flex;
@@ -96,9 +96,9 @@
 }
 .repository-diff-marker { flex: none; width: 14px; color: var(--muted); text-align: center; user-select: none; }
 .repository-diff-line code { flex: 1; min-width: 0; color: inherit; font: inherit; white-space: pre; }
-.repository-diff-line.is-add { background: var(--prayu-diff-add-soft); border-left-color: var(--prayu-diff-add); }
-.repository-diff-line.is-remove { background: var(--prayu-diff-delete-soft); border-left-color: var(--prayu-diff-delete); }
-.repository-diff-line.is-add .repository-diff-marker { color: color-mix(in srgb, var(--prayu-diff-add) 72%, var(--prayu-text)); }
-.repository-diff-line.is-remove .repository-diff-marker { color: color-mix(in srgb, var(--prayu-diff-delete) 72%, var(--prayu-text)); }
+.repository-diff-line.is-add { background: var(--universal-code-diff-add-soft); border-left-color: var(--universal-code-diff-add); }
+.repository-diff-line.is-remove { background: var(--universal-code-diff-delete-soft); border-left-color: var(--universal-code-diff-delete); }
+.repository-diff-line.is-add .repository-diff-marker { color: color-mix(in srgb, var(--universal-code-diff-add) 72%, var(--universal-code-text)); }
+.repository-diff-line.is-remove .repository-diff-marker { color: color-mix(in srgb, var(--universal-code-diff-delete) 72%, var(--universal-code-text)); }
 .repository-diff-line.is-meta { color: var(--muted); }
 .workbench-sidecar .repository-diff-hunks { max-height: 260px; }

@@ -12,19 +12,19 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 const (
@@ -2375,7 +2375,7 @@ func defaultWorkspaceForkRoot(sourceRoot, operationDigest string) (string, error
 			"source Workspace root is unavailable")
 	}
 	return filepath.Join(filepath.Dir(filepath.Clean(source)),
-		"prayu-fork-"+operationDigest[:20]), nil
+		"universal-code-fork-"+operationDigest[:20]), nil
 }
 
 func normalizeWorkspaceCheckpointOperator(value string) string {

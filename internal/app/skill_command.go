@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func (a *App) skillCommand(ctx context.Context, args []string) error {
@@ -34,7 +34,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() != 0 {
-			return errors.New("usage: cyberagent skill list [--profile code|review|learn|script]")
+			return errors.New("usage: universal-code skill list [--profile code|review|learn|script]")
 		}
 		var profile domain.Profile
 		if strings.TrimSpace(*profileValue) != "" {
@@ -56,7 +56,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 		return nil
 	case "show":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent skill show <name>")
+			return errors.New("usage: universal-code skill show <name>")
 		}
 		manifest, ok := registry.Get(args[1])
 		if !ok {
@@ -73,7 +73,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 		return nil
 	case "validate":
 		if len(args) != 1 {
-			return errors.New("usage: cyberagent skill validate")
+			return errors.New("usage: universal-code skill validate")
 		}
 		if err := registry.Validate(); err != nil {
 			return err
@@ -83,7 +83,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 		return nil
 	case "package":
 		if len(args) != 3 || args[1] != "validate" {
-			return errors.New("usage: cyberagent skill package validate <package.zip>")
+			return errors.New("usage: universal-code skill package validate <package.zip>")
 		}
 		preview, err := skills.ValidatePackageFile(ctx, args[2])
 		if err != nil {
@@ -104,7 +104,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 		})); err != nil {
 			return err
 		}
-		const usage = "usage: cyberagent skill import <package.zip> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill [--operator cli_operator]"
+		const usage = "usage: universal-code skill import <package.zip> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill [--operator cli_operator]"
 		if flags.NArg() != 1 {
 			return errors.New(usage)
 		}
@@ -141,7 +141,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 	case "installed":
 		if len(args) >= 2 && args[1] == "show" {
 			if len(args) != 3 {
-				return errors.New("usage: cyberagent skill installed show <name>@<version>")
+				return errors.New("usage: universal-code skill installed show <name>@<version>")
 			}
 			name, version, err := skills.ParseInstalledPackageRef(args[2])
 			if err != nil {
@@ -170,7 +170,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() != 0 {
-			return errors.New("usage: cyberagent skill installed [--surface code|cyber] [--profile code|review|learn|script] [--include-removed]")
+			return errors.New("usage: universal-code skill installed [--surface code|cyber] [--profile code|review|learn|script] [--include-removed]")
 		}
 		var surface domain.ExecutionSurface
 		if strings.TrimSpace(*surfaceValue) != "" {
@@ -229,7 +229,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent skill remove <name>@<version> --operation-key <stable-key> --confirm-remove [--operator cli_operator]")
+			return errors.New("usage: universal-code skill remove <name>@<version> --operation-key <stable-key> --confirm-remove [--operator cli_operator]")
 		}
 		name, version, err := skills.ParseInstalledPackageRef(flags.Arg(0))
 		if err != nil {
@@ -276,7 +276,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() < 2 {
-			return errors.New("usage: cyberagent skill select-external <run-id> <name>@<version> [name@version...] --operation-key <stable-key> --confirm-untrusted-skill-context [--specialist name@version] [--token-budget 2048] [--operator cli_operator]")
+			return errors.New("usage: universal-code skill select-external <run-id> <name>@<version> [name@version...] --operation-key <stable-key> --confirm-untrusted-skill-context [--specialist name@version] [--token-budget 2048] [--operator cli_operator]")
 		}
 		if err := a.ensureStore(); err != nil {
 			return err
@@ -296,7 +296,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 		return nil
 	case "external-selection":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent skill external-selection <run-id>")
+			return errors.New("usage: universal-code skill external-selection <run-id>")
 		}
 		if err := a.ensureStore(); err != nil {
 			return err
@@ -320,7 +320,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() < 2 {
-			return errors.New("usage: cyberagent skill select <run-id> <name> [name...] --operation-key <stable-key> [--token-budget 4096] [--operator cli_operator]")
+			return errors.New("usage: universal-code skill select <run-id> <name> [name...] --operation-key <stable-key> [--token-budget 4096] [--operator cli_operator]")
 		}
 		if err := a.ensureStore(); err != nil {
 			return err
@@ -339,7 +339,7 @@ func (a *App) skillCommand(ctx context.Context, args []string) error {
 		return nil
 	case "selection":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent skill selection <run-id>")
+			return errors.New("usage: universal-code skill selection <run-id>")
 		}
 		if err := a.ensureStore(); err != nil {
 			return err
@@ -379,7 +379,7 @@ func (a *App) skillCatalogService(registry *skills.Registry) (*application.Skill
 
 func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *skills.Registry) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent skill catalog list|trust|revoke|pin|enable|disable|audit")
+		return errors.New("usage: universal-code skill catalog list|trust|revoke|pin|enable|disable|audit")
 	}
 	service, _, err := a.skillCatalogService(registry)
 	if err != nil {
@@ -388,7 +388,7 @@ func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *
 	switch args[0] {
 	case "list":
 		if len(args) != 1 {
-			return errors.New("usage: cyberagent skill catalog list")
+			return errors.New("usage: universal-code skill catalog list")
 		}
 		publishers, err := service.ListPublishers(ctx)
 		if err != nil {
@@ -416,7 +416,7 @@ func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *
 			return err
 		}
 		if flags.NArg() != 2 {
-			return errors.New("usage: cyberagent skill catalog trust <publisher-name> <base64-public-key> [--team label] [--operator cli_operator]")
+			return errors.New("usage: universal-code skill catalog trust <publisher-name> <base64-public-key> [--team label] [--operator cli_operator]")
 		}
 		publisher, err := service.TrustPublisher(ctx, application.TrustSkillPublisherRequest{
 			Name: flags.Arg(0), PublicKey: flags.Arg(1), Team: *team, Actor: *operator,
@@ -433,7 +433,7 @@ func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent skill catalog revoke <fingerprint> [--operator cli_operator]")
+			return errors.New("usage: universal-code skill catalog revoke <fingerprint> [--operator cli_operator]")
 		}
 		if err := service.RevokePublisher(ctx, application.RevokeSkillPublisherRequest{
 			Fingerprint: flags.Arg(0), Actor: *operator,
@@ -450,7 +450,7 @@ func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent skill catalog pin <name>@<version> --surface code|cyber [--operator cli_operator]")
+			return errors.New("usage: universal-code skill catalog pin <name>@<version> --surface code|cyber [--operator cli_operator]")
 		}
 		name, version, err := skills.ParseInstalledPackageRef(flags.Arg(0))
 		if err != nil {
@@ -475,7 +475,7 @@ func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *
 			return err
 		}
 		if flags.NArg() != 1 {
-			return fmt.Errorf("usage: cyberagent skill catalog %s <name> --surface code|cyber [--operator cli_operator]", args[0])
+			return fmt.Errorf("usage: universal-code skill catalog %s <name> --surface code|cyber [--operator cli_operator]", args[0])
 		}
 		surface, err := domain.ParseExecutionSurface(*surfaceValue)
 		if err != nil {
@@ -490,7 +490,7 @@ func (a *App) skillCatalogCommand(ctx context.Context, args []string, registry *
 		return nil
 	case "audit":
 		if len(args) != 1 {
-			return errors.New("usage: cyberagent skill catalog audit")
+			return errors.New("usage: universal-code skill catalog audit")
 		}
 		events, err := service.ListAudit(ctx, 100)
 		if err != nil {
@@ -541,7 +541,7 @@ func (a *App) skillImportSourceCommand(ctx context.Context, args []string, kind 
 	})); err != nil {
 		return err
 	}
-	usage := "usage: cyberagent skill import-" + kind + " <source> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill"
+	usage := "usage: universal-code skill import-" + kind + " <source> --surface code|cyber --operation-key <stable-key> --confirm-untrusted-skill"
 	usage += map[string]string{"url": " --sha256 <hex>", "git": " --commit <sha>"}[kind]
 	if flags.NArg() != 1 {
 		return errors.New(usage)
@@ -561,7 +561,7 @@ func (a *App) skillImportSourceCommand(ctx context.Context, args []string, kind 
 		result, err = service.ImportFromGit(ctx, application.ImportSkillFromGitRequest{
 			RepoURL: flags.Arg(0), CommitSHA: *commitValue, Surface: surface,
 			OperationKey: *operationKey, InstalledBy: *operator, ConfirmUntrusted: *confirmed,
-			StagingRoot: filepath.Join(os.TempDir(), "cyberagent-skill-staging"),
+			StagingRoot: filepath.Join(os.TempDir(), "universal-code-skill-staging"),
 		})
 	case "dir":
 		result, err = service.ImportFromDirectory(ctx, application.ImportSkillFromDirectoryRequest{
@@ -574,7 +574,7 @@ func (a *App) skillImportSourceCommand(ctx context.Context, args []string, kind 
 	}
 	if result.Portable != nil {
 		value := result.Portable
-		fmt.Fprintf(a.out, "installation_id: %s\nformat: %s\npackage: %s\nrevision: %s\nstate: %s\nskills: %d\n", value.ID, value.Snapshot.Format, value.DisplayName(), value.Revision(), value.State, len(value.Snapshot.Skills))
+		fmt.Fprintf(a.out, "installation_id: %s\nformat: %s\npackage: %s\nrevision: %s\nstate: %s\nskills: %d\n", value.ID, value.Snapshot.PublicFormat(), value.DisplayName(), value.Revision(), value.State, len(value.Snapshot.Skills))
 		return nil
 	}
 	printInstalledSkillPackage(a, result.Installed)

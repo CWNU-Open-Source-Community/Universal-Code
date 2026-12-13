@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
-import { applyPrayuTheme } from "../lib/appearance";
+import { applyUniversalCodeTheme } from "../lib/appearance";
 import { getThreadWorkspaceState, resetWorkspaceTabsMemoryCache, setWorkspaceTerminalSession,
   useThreadWorkspaceState, workspaceTabsStorageKey } from "../v2/workspace-tabs";
 import { UserTerminalPanel, terminalXtermTheme } from "./user-terminal-panel";
@@ -808,13 +808,13 @@ describe("UserTerminalPanel", () => {
 
   it("updates xterm colors without replacing the terminal, losing selection or replaying output", async () => {
     try {
-      applyPrayuTheme("light", false);
+      applyUniversalCodeTheme("light", false);
       const { view } = await renderClipboardTerminal();
       const terminal = terminalMocks.instances[0];
       expect(terminal.options.theme).toEqual(terminalXtermTheme("light"));
       act(() => terminal.select("selected output"));
       for (const theme of ["glass", "dark", "sketchbook", "light"] as const) {
-        await act(async () => { applyPrayuTheme(theme, false); });
+        await act(async () => { applyUniversalCodeTheme(theme, false); });
         // The workspace passes an inline callback on each render.
         view.rerender(<UserTerminalPanel runID="run-1" sessionID="terminal-clipboard" onSession={vi.fn()} />);
         expect(terminal.options.theme).toEqual(terminalXtermTheme(theme));
@@ -835,7 +835,7 @@ describe("UserTerminalPanel", () => {
       expect(terminalMocks.read).toHaveBeenCalledOnce();
     } finally {
       cleanup();
-      applyPrayuTheme("light", false);
+      applyUniversalCodeTheme("light", false);
     }
   });
 

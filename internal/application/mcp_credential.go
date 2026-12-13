@@ -9,10 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/mcpoauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcpoauth"
 )
 
 const MCPCredentialProtocolVersion = "mcp-credential.v1"

@@ -411,7 +411,7 @@ func newDockerRuntimeInputApplicationTransportFixtureFull(t *testing.T) (
 func wrapRuntimeInputTestReadback(inner []byte) []byte {
 	var output bytes.Buffer
 	writer := tar.NewWriter(&output)
-	_ = writer.WriteHeader(&tar.Header{Name: "cyberagent-input/", Typeflag: tar.TypeDir,
+	_ = writer.WriteHeader(&tar.Header{Name: "universal-code-input/", Typeflag: tar.TypeDir,
 		Mode: 0o555})
 	reader := tar.NewReader(bytes.NewReader(inner))
 	for {
@@ -423,7 +423,7 @@ func wrapRuntimeInputTestReadback(inner []byte) []byte {
 			return nil
 		}
 		copyHeader := *header
-		copyHeader.Name = "cyberagent-input/" + header.Name
+		copyHeader.Name = "universal-code-input/" + header.Name
 		_ = writer.WriteHeader(&copyHeader)
 		if header.Typeflag == tar.TypeReg {
 			_, _ = io.Copy(writer, reader)

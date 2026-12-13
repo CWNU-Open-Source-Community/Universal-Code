@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 func readPreV180CommandRuntimeJob(t testing.TB, state *SQLiteStore, id string) (runner.CommandRuntimeJob, error) {

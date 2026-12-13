@@ -15,7 +15,7 @@ const proposal = {
   executable_path: "C:\\Program Files\\Go\\bin\\go.exe",
   executable_sha256: "a".repeat(64),
   argv: ["test", "./internal/application"],
-  working_directory: "D:\\GitProjects\\Prayu",
+  working_directory: "D:\\GitProjects\\Universal-Code",
   environment_policy: "sanitized_host_environment.v1",
   environment_keys: ["PATH", "SYSTEMROOT"],
   environment_sha256: "b".repeat(64),

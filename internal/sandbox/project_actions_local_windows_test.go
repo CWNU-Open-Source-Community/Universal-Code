@@ -25,10 +25,10 @@ func TestWindowsLocalNodeEnvironmentOwnsLoaderOptions(t *testing.T) {
 }
 
 func TestWindowsLocalSandboxLoadsNPMWithoutDriveMetadataAccess(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_NODE_LPAC_FIXTURE") == "" {
-		t.Skip("set TRAVERSE_BOARD_NODE_LPAC_FIXTURE to an installed Node/npm distribution for real LPAC compatibility validation")
+	if os.Getenv("UNIVERSAL_CODE_NODE_LPAC_FIXTURE") == "" {
+		t.Skip("set UNIVERSAL_CODE_NODE_LPAC_FIXTURE to an installed Node/npm distribution for real LPAC compatibility validation")
 	}
-	source, err := filepath.Abs(os.Getenv("TRAVERSE_BOARD_NODE_LPAC_FIXTURE"))
+	source, err := filepath.Abs(os.Getenv("UNIVERSAL_CODE_NODE_LPAC_FIXTURE"))
 	if err != nil {
 		t.Fatal(err)
 	}

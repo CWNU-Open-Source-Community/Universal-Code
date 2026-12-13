@@ -12,20 +12,20 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/standardcodedelivery"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestStandardCodeDeliveryOutputChild(t *testing.T) {
-	if os.Getenv("TRAVERSE_REPORT_OUTPUT_CHILD") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_REPORT_OUTPUT_CHILD") != "1" {
 		return
 	}
 	fmt.Println("saved-stdout " + os.Getenv("REPORT_PRIVATE_VALUE"))
@@ -83,7 +83,7 @@ func TestStandardCodeDeliveryOutputSourcesUseDurableActivityWithoutReadingBodies
 		Commands: []runner.CommandRuntimeSpec{{Version: runner.CommandRuntimeProtocolVersion,
 			Profile: runner.CommandRuntimeProcess, Executable: executable,
 			Arguments: []string{"-test.run=^TestStandardCodeDeliveryOutputChild$"}, WorkingDirectory: ".",
-			Environment: []runner.CommandRuntimeEnvironment{{Name: "TRAVERSE_REPORT_OUTPUT_CHILD", Value: "1"},
+			Environment: []runner.CommandRuntimeEnvironment{{Name: "UNIVERSAL_CODE_REPORT_OUTPUT_CHILD", Value: "1"},
 				{Name: "REPORT_PRIVATE_VALUE", Value: privateValue}},
 			StdinPolicy: runner.CommandRuntimeStdinClosed, CloseInitialStdin: true,
 			TimeoutMilliseconds: 5000, Output: runner.CommandRuntimeOutputPolicy{

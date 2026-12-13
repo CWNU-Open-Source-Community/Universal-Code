@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 const runProgressGuardSelect = `SELECT run_id, protocol_version, state_fingerprint,

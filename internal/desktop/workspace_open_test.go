@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 type testWorkspaceResolver struct {

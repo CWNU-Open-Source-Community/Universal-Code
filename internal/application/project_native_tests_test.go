@@ -7,17 +7,17 @@ import (
 	"runtime"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestNativeLanguageProjectTestsUseSelectedToolchainAndPinnedConfiguration(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, ".prayu"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(root, ".universal-code"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(filepath.Join(root, "tests"), 0700); err != nil {
@@ -43,7 +43,7 @@ func TestNativeLanguageProjectTestsUseSelectedToolchainAndPinnedConfiguration(t 
 		{"test.rust", "cargo", "/usr/local/cargo/bin/cargo", []string{"test", "--offline"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
-			configPath := filepath.Join(root, ".prayu", "config.yaml")
+			configPath := filepath.Join(root, ".universal-code", "config.yaml")
 			body := "protocol: project_config.v1\ntest_command_id: " + tc.id + "\nexclude_paths: [private/**]\nhooks:\n  before_finish_test: true\n"
 			if err := os.WriteFile(configPath, []byte(body), 0600); err != nil {
 				t.Fatal(err)

@@ -3,8 +3,8 @@ package desktop
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 type projectlessDirectorySetter interface {

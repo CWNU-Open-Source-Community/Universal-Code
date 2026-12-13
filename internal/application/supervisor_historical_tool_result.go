@@ -1,6 +1,6 @@
 package application
 
-import "cyberagent-workbench/internal/domain"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 
 // A historical receipt is not a current snapshot. Keep the exact durable
 // readback in the enclosing receipt without treating old pixels as text.

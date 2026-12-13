@@ -8,14 +8,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/executionauth"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func (e *AgentCodeToolExecutor) authorizeAgentCodeRead(ctx context.Context, scope toolgateway.AgentCodeExecutionScope,
@@ -28,7 +28,7 @@ func (e *AgentCodeToolExecutor) authorizeAgentCodeRead(ctx context.Context, scop
 	mac := hmac.New(sha256.New, key)
 	_, _ = mac.Write(payload)
 	operation := toolcontract.Operation{ID: scope.InvocationID, Kind: toolcontract.OperationFileRead, ToolID: string(name),
-		Component: toolcontract.ComponentRef{PackageID: "traverse-board", ComponentID: "workspace-files"},
+		Component: toolcontract.ComponentRef{PackageID: "universal-code", ComponentID: "workspace-files"},
 		AdapterID: "host-rooted-files", AdapterRevision: "1", InputFingerprint: hex.EncodeToString(mac.Sum(nil)),
 		Targets: []toolcontract.Target{{Kind: "directory", Locator: scope.WorkspaceID + ":" + scope.RootFingerprint}},
 		Effects: []toolcontract.Effect{toolcontract.EffectWorkspaceRead}}

@@ -1,6 +1,6 @@
 package toolgateway
 
-import "cyberagent-workbench/internal/runner"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 
 // CommandReviewScope groups independently reviewed commands by declared risk
 // and purpose. It grants no native authority and is not an isolation boundary.

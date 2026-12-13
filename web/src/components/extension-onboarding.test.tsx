@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 function respond(data: unknown) { return new Response(JSON.stringify({ version: "api.v1", request_id: "onboarding", data }),
   { status: 200, headers: { "Content-Type": "application/json" } }); }
 function mount(children: React.ReactNode) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={queryClient}><LocaleProvider>{children}</LocaleProvider></QueryClientProvider>);
 }

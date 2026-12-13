@@ -48,7 +48,7 @@ func startProbeUI(t *testing.T) *probeUI {
 			return
 		}
 		class := windows.StringToUTF16Ptr("STATIC")
-		title := windows.StringToUTF16Ptr("Universal Code native WebView2 probe")
+		title := windows.StringToUTF16Ptr("Universal-Code native WebView2 probe")
 		style := uintptr(0x00cf0000)
 		if os.Getenv("UC_NATIVE_BROWSER_VISIBLE") == "1" {
 			style |= 0x10000000

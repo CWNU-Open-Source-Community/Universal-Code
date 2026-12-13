@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
 )
 
 const CodeIntelInventoryPath = "/api/v1/code-intel"

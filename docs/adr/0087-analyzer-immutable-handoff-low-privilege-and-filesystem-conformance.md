@@ -1,5 +1,7 @@
 # ADR 0087: Analyzer Immutable Handoff, Low-Privilege Context, And Filesystem Conformance
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0087-analyzer-immutable-handoff-low-privilege-and-filesystem-conformance.md)
+
 - Status: Accepted
 - Date: 2026-08-04
 
@@ -131,7 +133,7 @@ authority remains closed.
 A local Windows host whose security software or system policy rejects the
 verified Low Integrity token before helper initialization can acknowledge
 that exact host limitation explicitly: setting
-`CYBERAGENT_ANALYZER_ISOLATION_CONFORMANCE_ACCEPT_HOST_LIMITATION=1` converts
+`UNIVERSAL_CODE_ANALYZER_ISOLATION_CONFORMANCE_ACCEPT_HOST_LIMITATION=1` converts
 the otherwise-fatal conformance failure into a documented skip with the
 STATUS_DLL_INIT_FAILED reason. The variable is read only from `_test.go`
 files, accepts exactly the value `1`, never widens the skip past the exact

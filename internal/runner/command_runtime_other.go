@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/hostproxy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hostproxy"
 )
 
 func resolveCommandRuntimeShell(profile CommandRuntimeProfile) (string, error) {

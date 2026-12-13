@@ -1,5 +1,7 @@
 # ADR 0197: Operator-owned script hooks
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0197-operator-script-hooks.md)
+
 - Status: Proposed
 - Date: 2026-11-08
 - Scope: restricted lifecycle hooks runtime and operator extension surface
@@ -30,7 +32,7 @@ runtime would not count as support.
 ## Decision (proposed)
 
 1. **Operator-owned only.** Script hooks come from
-   `<CYBERAGENT_HOME>/hooks.d/*.json` and script files inside that tree.
+   `<UNIVERSAL_CODE_HOME>/hooks.d/*.json` and script files inside that tree.
    Plugin packages, skills, project instructions, workspace content, and tool
    output can never contribute a script hook declaration, so prompt injection
    cannot turn repository files into executed commands. Plugin-contributed
@@ -85,7 +87,7 @@ runtime would not count as support.
 - Extending plugin packages to carry scripts was rejected: it would make
   publisher-trusted packages executable, defeating the inert-package model
   (ADR 0024) and duplicating the credential and lifecycle risk surface.
-- Loading script hooks from the workspace (`.prayu/`) was rejected: workspace
+- Loading script hooks from the workspace (`.universal-code/`) was rejected: workspace
   content is untrusted data in this threat model; repo-controlled script
   hooks would turn prompt injection into code execution.
 - Supporting `updateInput`-style payload rewriting from scripts was deferred:

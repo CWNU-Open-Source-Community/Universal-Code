@@ -18,7 +18,7 @@
 | 办公文档 | `office` | 将文档页、幻灯片或表格区域渲染为图片，转换格式、重算工作簿公式，并在对话中交付文件 |
 | 显式工作流 | `plan-delivery`、`loop-monitor`、`run-skill-generator` | 操作者明确选择的交付、监测或候选技能生成流程 |
 
-三项显式工作流由操作者选择。模型可自主读取的十三项按当前 Profile、Surface、Phase 和接收角色过滤。例如，Code/Deliver/root 可发现十项。读取 `office` 后，已安装可选引擎且具备工作区读取权限的主对话可调用 `office_document`。使用 `cyberagent office install` 安装引擎。
+三项显式工作流由操作者选择。模型可自主读取的十三项按当前 Profile、Surface、Phase 和接收角色过滤。例如，Code/Deliver/root 可发现十项。读取 `office` 后，已安装可选引擎且具备工作区读取权限的主对话可调用 `office_document`。使用 `universal-code office install` 安装引擎。
 
 `plan-delivery@1.3.0` 按任务提出一至三个方向，清楚且有界的小任务优先一个，只有实质取舍才增加备选；等待操作者确认实际提出的方向及其人工验收模式。已有 Run 固定的 `1.2.0` 仍从归档按原始版本、哈希和字节恢复。
 

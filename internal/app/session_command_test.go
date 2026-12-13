@@ -6,7 +6,7 @@ import (
 )
 
 func TestSessionHistoryMissingSessionIsNotFound(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "session", "history", "sess-missing")
 	if code != 3 || stderr == "" {
 		t.Fatalf("history of a missing session must fail with not-found exit 3: stderr=%q code=%d", stderr, code)
@@ -14,7 +14,7 @@ func TestSessionHistoryMissingSessionIsNotFound(t *testing.T) {
 }
 
 func TestSessionHistoryExistingEmptySessionStillReportsNoMessages(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "session", "create", "history probe")
 	if code != 0 {
 		t.Fatalf("session create failed: %s", stderr)

@@ -7,12 +7,12 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func TestSandboxBackendEvidenceAndOutputSimulationLedgersAreImmutableAndPrivate(t *testing.T) {
@@ -118,7 +118,7 @@ func TestSandboxBackendEvidenceAndOutputSimulationLedgersAreImmutableAndPrivate(
 
 func TestSandboxBackendEvidenceConcurrentReplayConvergesAcrossStores(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st1, run, _ := openSandboxManifestStoreAt(t, ctx, path)
 	t.Cleanup(func() { _ = st1.Close() })
 	service1, manifest, preflight := createDockerPreflightStoreFixture(t, ctx, st1, run.ID,

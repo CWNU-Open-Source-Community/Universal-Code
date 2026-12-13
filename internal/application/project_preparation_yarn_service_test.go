@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type yarnPreparationReadiness struct{ sandbox.ReadinessProbe }

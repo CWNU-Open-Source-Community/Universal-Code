@@ -6,7 +6,7 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // DraftOperation binds the native, frozen request including exact branch SHAs,
@@ -21,7 +21,7 @@ func DraftOperation(d PullRequestDraft) (toolcontract.Operation, error) {
 		return toolcontract.Operation{}, err
 	}
 	op := toolcontract.Operation{ID: "thread-pr-" + d.Marker, Kind: toolcontract.OperationToolCall,
-		ToolID: "github.pull_request", Component: toolcontract.ComponentRef{PackageID: "traverse-board", ComponentID: "native-github"},
+		ToolID: "github.pull_request", Component: toolcontract.ComponentRef{PackageID: "universal-code", ComponentID: "native-github"},
 		AdapterID: "native-github", AdapterRevision: "1", InputFingerprint: Fingerprint("draft-input", string(raw)),
 		CapabilityFingerprint: Fingerprint("draft-create-only"),
 		Targets:               []toolcontract.Target{{Kind: "endpoint", Locator: "https://api.github.com" + repositoryAPIPath(d.Repository) + "/pulls"}},

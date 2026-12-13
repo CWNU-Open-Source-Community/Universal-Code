@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func newWorkerCodeIntelBatchFixture(t *testing.T) (workerCodeIntelFixture, batchDeliveryApplicationFixture, BatchDeliveryWorkRequest) {
@@ -115,9 +115,9 @@ func TestWorkerCodeIntelBatchPinsRootAndCurrentOwnerGeneration(t *testing.T) {
 }
 
 func TestWorkerCodeIntelBatchRealGoplsKeepsOwnedReadScope(t *testing.T) {
-	executable := strings.TrimSpace(os.Getenv("CYBERAGENT_GOPLS_SMOKE_BINARY"))
+	executable := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY"))
 	if executable == "" {
-		t.Skip("CYBERAGENT_GOPLS_SMOKE_BINARY is not set")
+		t.Skip("UNIVERSAL_CODE_GOPLS_SMOKE_BINARY is not set")
 	}
 	f, base, work := newWorkerCodeIntelBatchFixture(t)
 	for relative, content := range map[string]string{

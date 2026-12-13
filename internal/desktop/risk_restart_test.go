@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 type testRiskProfileRestarter struct {
@@ -114,7 +114,7 @@ func TestDesktopRiskRestartSuccessClosesConcurrentRestartWindow(t *testing.T) {
 }
 
 func TestDesktopRiskRestartNativeFailureIsBoundedAndRetryable(t *testing.T) {
-	restarter := &testRiskProfileRestarter{err: errors.New(`C:\PRIVATE\TraverseBoard.exe`)}
+	restarter := &testRiskProfileRestarter{err: errors.New(`C:\PRIVATE\Universal-Code.exe`)}
 	bridge := newRiskRestartTestBridge(t, restarter)
 	request := DesktopRiskRestartRequest{
 		ProtocolVersion: DesktopRiskRestartProtocolVersion,

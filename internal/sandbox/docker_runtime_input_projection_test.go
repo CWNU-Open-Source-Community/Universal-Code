@@ -136,8 +136,8 @@ func TestCompileDockerRuntimeInputProjectionBundleRejectsUnsafeTarAndFileRoots(t
 
 func TestCompileDockerRuntimeInputProjectionBundleRejectsReservedTargetAndCancellation(t *testing.T) {
 	manifest := dockerContainerCompilerManifest()
-	manifest.Mounts[1].Target = "/cyberagent-input/nested"
-	manifest.Command.WorkingDirectory = "/cyberagent-input/nested"
+	manifest.Mounts[1].Target = "/universal-code-input/nested"
+	manifest.Command.WorkingDirectory = "/universal-code-input/nested"
 	bundle := newRuntimeProjectionTestBundle(t, []runtimeProjectionTestEntry{
 		{name: "mounts/001", kind: tar.TypeDir},
 		{name: "mounts/001/main.go", kind: tar.TypeReg, content: "package main\n"},

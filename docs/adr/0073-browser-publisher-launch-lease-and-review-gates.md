@@ -1,5 +1,7 @@
 # ADR 0073: Browser Publisher, Launch Lease, And Review Gates
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0073-browser-publisher-launch-lease-and-review-gates.md)
+
 - Status: Accepted
 - Date: 2026-07-25
 - Scope: schema v85 non-starting browser acceptance, lifecycle ownership, and independent review
@@ -13,7 +15,7 @@ publisher, could not own a future launch across restart, and could not prove tha
 operator reviewed the exact launch candidate.
 
 Connecting a process starter directly to path-based discovery would leave TOCTOU, replay,
-cross-Run, stale-profile, orphan-process, and self-review gaps. Prayu therefore needs a durable
+cross-Run, stale-profile, orphan-process, and self-review gaps. Universal-Code therefore needs a durable
 non-starting gate before any real adapter is considered.
 
 ## Decision
@@ -23,7 +25,7 @@ non-starting gate before any real adapter is considered.
    bound to the same handle. File identity, size, bytes, SHA-256, and PE architecture are
    revalidated before returning.
 2. `browser_publisher_policy.v1` accepts only exact known publishers for Chrome and Edge.
-   Chromium remains refused because Prayu has no fixed publisher policy for arbitrary Chromium
+   Chromium remains refused because Universal-Code has no fixed publisher policy for arbitrary Chromium
    distributions. Signature success is only `accepted_for_review`; it is not launch trust.
 3. Authenticode revocation and timestamp freshness are not claimed because this gate performs no
    network access. `launch_trust_complete`, process, network, profile-write, termination, cleanup,

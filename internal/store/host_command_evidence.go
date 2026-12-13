@@ -2,8 +2,8 @@ package store
 
 import (
 	"context"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 // GetHostCommandProposalEvidence reads only the exact saved, non-authorizing

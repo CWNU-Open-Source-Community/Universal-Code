@@ -131,8 +131,8 @@ to test files or local testdata stays with its package. Shared fixture paths in
 fixture therefore runs both the agent-package and MCP suites. Upstream skill
 fixtures also select their snapshot, import, CLI or Store consumers.
 
-The two generated Windows resource objects in `cmd/cyberagent-desktop/`
-(`traverse_board_windows_amd64.syso` and `traverse_board_windows_arm64.syso`)
+The two generated Windows resource objects in `cmd/universal-code-desktop/`
+(`universal_code_windows_amd64.syso` and `universal_code_windows_arm64.syso`)
 select the `internal/releasegate` tests and native packaging checks. The
 desktop command requires the `desktop` build tag and is absent from the
 default Linux package graph. Other unowned `.syso` files still select full CI.
@@ -201,7 +201,7 @@ to reuse an existing production renderer build, as CI does. The harness uses a
 separate build tag and does not add test endpoints to the product.
 To use an installed Edge locally, set `WORKBENCH_JOURNEY_BROWSER_CHANNEL=msedge`.
 To include the Office PDF download and page preview journey, run
-`cyberagent office install` and set `CYBERAGENT_TEST_OFFICE=1`.
+`universal-code office install` and set `UNIVERSAL_CODE_TEST_OFFICE=1`.
 The workspace tabs journey opens two windows on the same task and queues both
 updates behind an IndexedDB transaction. It verifies that both tabs remain
 visible in both windows and are restored on reload.

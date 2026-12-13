@@ -5,9 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func fanoutMonetaryEvidenceTx(ctx context.Context, tx *sql.Tx, runID string, number int64,

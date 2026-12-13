@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CircleAlert, LoaderCircle, RefreshCw, Settings, Wifi } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import { APIRequestError } from "../../api/client";
-import { useLocale, type LocaleText, type PrayuLocale } from "../../lib/locale";
+import { useLocale, type LocaleText, type UniversalCodeLocale } from "../../lib/locale";
 import type { ProviderSearchReadinessView, SearchDiagnosticCode,
   SearchDiagnosticsView } from "../../api/types";
 
@@ -46,7 +46,7 @@ function needsModelSettings(code: SearchDiagnosticCode): boolean {
     "invalid_response", "not_configured"].includes(code);
 }
 
-function formatTime(value: string, locale: PrayuLocale): string {
+function formatTime(value: string, locale: UniversalCodeLocale): string {
   const parsed = new Date(value);
   return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString(locale);
 }

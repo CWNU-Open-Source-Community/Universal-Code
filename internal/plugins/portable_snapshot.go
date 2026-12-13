@@ -17,9 +17,9 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 const (
@@ -85,12 +85,26 @@ func snapshotPath(value string) bool {
 	return err == nil
 }
 
+// Installed snapshots predate the format rename. Their original serialized
+// bytes participate in the installation fingerprint and must remain intact.
+func (s PortableSnapshot) isStoredNativeSkill() bool {
+	return s.Format == agentpackages.FormatLegacySkill || s.Format == "traverse-skill"
+}
+
+// PublicFormat keeps the migrated API independent of immutable on-disk receipts.
+func (s PortableSnapshot) PublicFormat() string {
+	if s.isStoredNativeSkill() {
+		return agentpackages.FormatLegacySkill
+	}
+	return s.Format
+}
+
 func (s PortableSnapshot) Validate() error {
 	if s.ProtocolVersion != PortableSnapshotProtocol || !validDigest(s.Revision) ||
 		(toolcontract.ComponentRef{PackageID: s.PackageID, ComponentID: "package"}).Validate() != nil ||
 		!snapshotPath(s.RootName) || strings.Contains(s.RootName, "/") || s.Source.Validate() != nil ||
-		(s.Format != agentpackages.FormatAgentSkill && s.Format != agentpackages.FormatAgentPlugin && s.Format != agentpackages.FormatLegacySkill) ||
-		((s.Format == agentpackages.FormatLegacySkill) != (s.Legacy != nil)) ||
+		(s.Format != agentpackages.FormatAgentSkill && s.Format != agentpackages.FormatAgentPlugin && !s.isStoredNativeSkill()) ||
+		((s.isStoredNativeSkill()) != (s.Legacy != nil)) ||
 		s.Manifest.Validate() != nil || s.Manifest.Component.PackageID != s.PackageID ||
 		len(s.Inventory) < 1 || len(s.Inventory) > MaxSnapshotEntries {
 		return errors.New("portable snapshot identity is invalid")
@@ -386,7 +400,7 @@ func OpenPortableSnapshot(ctx context.Context, snapshot PortableSnapshot, raw []
 	if err := json.Unmarshal(encoded, &frozen); err != nil {
 		return nil, err
 	}
-	if frozen.Format == agentpackages.FormatLegacySkill {
+	if frozen.isStoredNativeSkill() {
 		return openLegacySkillSnapshot(ctx, frozen, raw)
 	}
 	directory, cleanup, err := materializeSnapshot(ctx, frozen, raw, scratchRoot)

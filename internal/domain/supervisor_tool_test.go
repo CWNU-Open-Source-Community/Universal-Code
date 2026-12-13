@@ -242,4 +242,3 @@ func TestSupervisorToolThroughputBoundsAndConstants(t *testing.T) {
 		t.Fatalf("round %d unexpectedly accepted", tooHighRound.Round)
 	}
 }
-

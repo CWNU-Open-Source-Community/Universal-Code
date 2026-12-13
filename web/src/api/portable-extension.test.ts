@@ -32,12 +32,13 @@ it("reads native plugins with absent author/version and uses the existing pinned
   expect(JSON.parse(String(fetchMock.mock.calls[1][1].body))).toMatchObject({ expected_generation: 3, expected_package_fingerprint: plugin.package_fingerprint });
 });
 
-it.each(["missing snapshot", "changed revision", "unknown surface", "unsupported protocol"])(
+it.each(["missing snapshot", "changed revision", "unknown surface", "unsupported protocol", "retired format"])(
   "rejects an invalid native plugin projection: %s", async (failure) => {
     const plugin: Record<string, unknown> = nativePlugin();
     if (failure === "missing snapshot") delete plugin.snapshot;
     if (failure === "changed revision") plugin.snapshot = { ...nativePlugin().snapshot, revision: "c".repeat(64) };
     if (failure === "unknown surface") plugin.snapshot = { ...nativePlugin().snapshot, surface: "any" };
+    if (failure === "retired format") plugin.snapshot = { ...nativePlugin().snapshot, format: "traverse-skill" };
     if (failure === "unsupported protocol") plugin.protocol_version = "unsupported";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(envelope({ protocol_version: "extension-inventory.v1",
       mcp_servers: [], mcp_calls: [], plugins: [plugin] })));
@@ -45,7 +46,7 @@ it.each(["missing snapshot", "changed revision", "unknown surface", "unsupported
   });
 
 
-it.each(["agent-skills", "agent-plugins", "traverse-skill"])("imports %s through the Plugin lifecycle", async (format) => {
+it.each(["agent-skills", "agent-plugins", "universal-code-skill"])("imports %s through the Plugin lifecycle", async (format) => {
   const plugin = { ...nativePlugin(), state: "staged", generation: 1, enabled_capabilities: [],
     snapshot: { ...nativePlugin().snapshot, format } };
   const result = { protocol_version: "plugin-installation.v2", installation: plugin, replayed: false };

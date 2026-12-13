@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func main() {

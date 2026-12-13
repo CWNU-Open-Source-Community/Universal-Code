@@ -14,7 +14,7 @@ import (
 func TestCommandRuntimePowerShellUTF8AndTopLevelExit(t *testing.T) {
 	executable, err := resolveCommandRuntimeShell(CommandRuntimePowerShell)
 	if err != nil || !strings.EqualFold(filepath.Base(executable), "pwsh.exe") {
-		t.Skipf("configure CYBERAGENT_POWERSHELL_PATH with PowerShell 7 for the real Windows test: %v", err)
+		t.Skipf("configure UNIVERSAL_CODE_POWERSHELL_PATH with PowerShell 7 for the real Windows test: %v", err)
 	}
 	nativeFailure := "& '" + strings.ReplaceAll(executable, "'", "''") + "' -NoLogo -NoProfile -NonInteractive -Command 'exit 23'"
 	for _, test := range []struct {

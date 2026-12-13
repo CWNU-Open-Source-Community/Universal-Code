@@ -41,12 +41,12 @@ them before using the MCP server in a task.
 The CLI uses the same service:
 
 ```text
-cyberagent mcp credential oauth-discover <server-id> --confirm
-cyberagent mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id public-client-id --confirm
-cyberagent mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id-mode metadata_url --client-id https://client.example/metadata.json --confirm
-cyberagent mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id-mode auto --callback-port 8766 --confirm
-cyberagent mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id private-client-id --client-secret-env MCP_CLIENT_SECRET --callback-port 8766 --confirm
-cyberagent mcp credential oauth-status <server-id>
+universal-code mcp credential oauth-discover <server-id> --confirm
+universal-code mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id public-client-id --confirm
+universal-code mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id-mode metadata_url --client-id https://client.example/metadata.json --confirm
+universal-code mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id-mode auto --callback-port 8766 --confirm
+universal-code mcp credential oauth-login <server-id> --issuer https://issuer.example --client-id private-client-id --client-secret-env MCP_CLIENT_SECRET --callback-port 8766 --confirm
+universal-code mcp credential oauth-status <server-id>
 ```
 
 `oauth-login` prints the browser handoff and waits for completion; Ctrl+C cancels
@@ -86,6 +86,6 @@ the [bundle-size acceptance record](acceptance/2026-10-18-mcp-oauth-bundles.md).
 The registration choices and fixed-port setup follow the concepts documented by
 [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) and
 [Claude Code](https://code.claude.com/docs/en/mcp#authenticate-with-remote-mcp-servers).
-Universal Code has no hosted CIMD document: use a metadata URL for your own client
+Universal-Code has no hosted CIMD document: use a metadata URL for your own client
 registration, never another product's client identity. Its callback path is
 `/oauth/callback`, with a listener bound only to `127.0.0.1`.

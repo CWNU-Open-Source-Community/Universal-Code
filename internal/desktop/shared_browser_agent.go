@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/desktopbrowser"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/desktopbrowser"
 )
 
 type sharedBrowserLease struct {

@@ -15,7 +15,7 @@ import (
 const (
 	// ProtocolVersion is the historical default for persisted server integrations.
 	ProtocolVersion = "2025-06-18"
-	ServerName      = "cyberagent-mcp"
+	ServerName      = "universal-code-mcp"
 	ServerVersion   = "1.0.0"
 
 	MaxMessageBytes     = 4 * 1024 * 1024

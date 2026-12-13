@@ -2,9 +2,9 @@ package httpapi
 
 import (
 	"context"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 	"net/http"
 	"strings"
 	"time"
@@ -151,7 +151,7 @@ func (a *API) servePluginLifecycle(writer http.ResponseWriter, request *http.Req
 			return
 		}
 		if !a.authorized(request, a.tokenHash) {
-			writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+			writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 			a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 			return
 		}

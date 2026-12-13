@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/executionauth"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // These use C's approved Decision/ExecutionGuards and actual bounded-send guard.

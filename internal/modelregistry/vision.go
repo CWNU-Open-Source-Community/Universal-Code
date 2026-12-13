@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // model_capabilities is exact local model metadata, not request_body. A

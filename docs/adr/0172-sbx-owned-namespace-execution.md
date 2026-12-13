@@ -1,5 +1,7 @@
 # ADR 0172: sbx 本地执行的命名空间所有权与条件删除
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0172-sbx-owned-namespace-execution.md)
+
 Date: 2026-10-10
 
 ## Status
@@ -50,7 +52,7 @@ Docker 的[官方 exec 文档](https://docs.docker.com/reference/cli/sbx/exec/)
 
 ### Exclusive product namespace
 
-正式执行只使用固定 `--app-name traverse-runtime`。所有合作的产品写入者在首次
+正式执行只使用固定 `--app-name universal-code-runtime`。所有合作的产品写入者在首次
 准备、执行或有待清理记录的恢复前获取整个 namespace 的 OS 锁；锁独立于 JournalRoot、安装目录
 与用户可设置的路径环境。锁保持到 Close 完成取消和恢复，不能在 CLI 取消后提前
 释放。只读 readiness 检查不取得写入控制权。恢复先在 backend/journal 锁内严格
@@ -118,7 +120,7 @@ DELETE /sandbox/<owned-random-name>?force=true&expected_id=<recorded-UUID>&delet
 调用方提供的地址、HTTP 参数、认证信息、策略或其他 sbx namespace。
 
 Windows 客户端固定连接
-`\\.\pipe\docker_kaname_sandboxes-traverse-runtime_sandboxd`。连接只授予
+`\\.\pipe\docker_kaname_sandboxes-universal-code-sbx_sandboxd`。连接只授予
 Identification 级别，让 daemon 核对用户身份而不能代入客户端权限进行宿主操作。
 客户端没有网络 proxy 或 redirect，响应、时间和错误输出均有界；不向产品投影原始
 daemon payload。删除前检查实际 daemon 为发行版 `v0.47.0`、API `0.38.0`、

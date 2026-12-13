@@ -7,7 +7,7 @@ it.each([
   { locale: "zh-CN", cancel: "取消", close: "关闭", processing: "正在处理…" },
   { locale: "en-US", cancel: "Cancel", close: "Close", processing: "Processing…" },
 ])("localizes confirmation defaults in $locale while preserving supplied content and busy behavior", async ({ locale, cancel, close, processing }) => {
-  localStorage.setItem("prayu.locale.v1", locale);
+  localStorage.setItem("universal-code.locale.v1", locale);
   const onCancel = vi.fn();
   const onConfirm = vi.fn();
   const props = { open: true, title: "项目：我的新对话", description: "保留这段用户提供的说明", confirmLabel: "用户操作", onCancel, onConfirm };

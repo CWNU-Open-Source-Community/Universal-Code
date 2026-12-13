@@ -1,5 +1,7 @@
 # ADR 0170: Product task budgets and immutable project configuration
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0170-task-budget-and-project-configuration.md)
+
 Date: 2026-10-09
 
 ## Status
@@ -31,7 +33,7 @@ conflict. The existing refusal to replay a creation after its Run has advanced
 remains; original-request observation provides that later recovery path.
 
 Web/Desktop creation and Standard Code's initial Run use the same Go loader and
-resolver as CLI: `.prayu/config.yaml` is bounded, strictly decoded, inert input;
+resolver as CLI: `.universal-code/config.yaml` is bounded, strictly decoded, inert input;
 profiles and read-only selection restrict admission and project budgets must be
 strictly below the operator ceiling. Any rejected field blocks the complete
 creation. No HTTP/Desktop ignore switch is added. The CLI's explicit

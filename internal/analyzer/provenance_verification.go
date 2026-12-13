@@ -15,7 +15,7 @@ const (
 	AnalyzerProvenanceSignatureScheme              = "ed25519.v1"
 	MaxAnalyzerProvenanceStatementEnvelopeBytes    = 8 * 1024
 	MaxAnalyzerProvenanceVerificationEnvelopeBytes = 6 * 1024
-	analyzerProvenanceSigningDomain                = "cyberagent-workbench/analyzer-provenance/v1\x00"
+	analyzerProvenanceSigningDomain                = "github.com/CWNU-Open-Source-Community/Universal-Code/analyzer-provenance/v1\x00"
 )
 
 // AnalyzerProvenanceStatement is the canonical caller-owned byte payload that

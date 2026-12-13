@@ -3,9 +3,9 @@ package toolgateway
 import (
 	"encoding/json"
 
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func NormalizeCommandRuntimePayload(raw json.RawMessage) (CommandRuntimeInput, json.RawMessage, error) {

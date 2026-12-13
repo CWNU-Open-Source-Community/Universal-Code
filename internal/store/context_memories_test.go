@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func TestContextMemoryLifecyclePersistsAndDeletesData(t *testing.T) {

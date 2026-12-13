@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 const applicationAnthropicSearchResponse = `{"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"server_tool_use","id":"srv-search-1","name":"web_search","input":{"query":"release date"}},{"type":"web_search_tool_result","tool_use_id":"srv-search-1","content":[{"type":"web_search_result","url":"https://docs.example.com/report","title":"Original report","encrypted_content":"fixture-opaque"}]},{"type":"text","text":"Report found","citations":[{"type":"web_search_result_location","url":"https://docs.example.com/report","title":"Original report","cited_text":"The original release date"}]}]}`

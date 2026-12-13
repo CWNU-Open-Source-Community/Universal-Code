@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestCapturePreservesTrackedUntrackedBinaryIndexAndLineEndings(t *testing.T) {
@@ -117,7 +117,7 @@ func TestCaptureExcludesLargeAndGeneratedUntrackedContent(t *testing.T) {
 	mustCheckpointWrite(t, filepath.Join(root, "large.bin"),
 		bytes.Repeat([]byte{0x7f}, MaxStoredFileBytes+1))
 	mustCheckpointWrite(t, filepath.Join(root, "build", "result.txt"), []byte("output"))
-	mustCheckpointWrite(t, filepath.Join(root, ".traverse-preparation", "npm-cache", "package.tgz"), []byte("dependency cache"))
+	mustCheckpointWrite(t, filepath.Join(root, ".universal-code-preparation", "npm-cache", "package.tgz"), []byte("dependency cache"))
 
 	snapshot, err := Capture(t.Context(), validCaptureRequest(root, time.Now().UTC()))
 	if err != nil {
@@ -132,7 +132,7 @@ func TestCaptureExcludesLargeAndGeneratedUntrackedContent(t *testing.T) {
 		entry.StoragePolicy != StorageExcludedGenerated || entry.Recoverable {
 		t.Fatalf("unexpected generated entry: %+v", entry)
 	}
-	if entry := entries[".traverse-preparation/npm-cache/package.tgz"]; entry.State != StateGenerated ||
+	if entry := entries[".universal-code-preparation/npm-cache/package.tgz"]; entry.State != StateGenerated ||
 		entry.StoragePolicy != StorageExcludedGenerated || entry.Recoverable {
 		t.Fatalf("dependency cache entered recovery content: %+v", entry)
 	}

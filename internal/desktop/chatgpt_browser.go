@@ -3,8 +3,8 @@ package desktop
 import (
 	"errors"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/chatgptauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/chatgptauth"
 )
 
 func openChatGPTBrowser(target string) error {

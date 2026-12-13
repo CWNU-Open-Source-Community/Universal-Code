@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 func TestSafeSpecialistActionRetainsRedactedCompletionData(t *testing.T) {

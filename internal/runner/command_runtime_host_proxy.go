@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"cyberagent-workbench/internal/hostproxy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hostproxy"
 )
 
 const maxCommandRuntimeHostProxyRoutes = 4
@@ -119,7 +119,7 @@ func (m *CommandRuntimeManager) NormalizeCommandRuntimeSpec(spec CommandRuntimeS
 	resolved.Environment = replaceCommandRuntimeEnvironment(resolved.Environment,
 		"NODE_USE_ENV_PROXY", "1")
 	resolved.Environment = replaceCommandRuntimeEnvironment(resolved.Environment,
-		"CYBERAGENT_HOST_PROXY_ROUTE_SHA256", bridge.Fingerprint())
+		"UNIVERSAL_CODE_HOST_PROXY_ROUTE_SHA256", bridge.Fingerprint())
 	sort.Slice(resolved.Environment, func(left, right int) bool {
 		leftKey, _, _ := strings.Cut(resolved.Environment[left], "=")
 		rightKey, _, _ := strings.Cut(resolved.Environment[right], "=")

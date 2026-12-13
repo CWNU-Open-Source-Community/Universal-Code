@@ -844,7 +844,7 @@ func (transport dockerEngineContainerWriteTransport) do(ctx context.Context, met
 		return dockerContainerWriteHTTPResponse{}, newDockerContainerWriteError(DockerContainerWriteFailureInvalidResponse)
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "cyberagent-workbench/docker-write-rehearsal-v1")
+	request.Header.Set("User-Agent", "github.com/CWNU-Open-Source-Community/Universal-Code/docker-write-rehearsal-v1")
 	if len(body) > 0 {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -965,10 +965,10 @@ func validDockerContainerID(value string) bool {
 }
 
 func validDockerContainerName(value string) bool {
-	if len(value) != len("cyberagent-")+24 || !strings.HasPrefix(value, "cyberagent-") {
+	if len(value) != len("universal-code-")+24 || !strings.HasPrefix(value, "universal-code-") {
 		return false
 	}
-	_, err := hex.DecodeString(strings.TrimPrefix(value, "cyberagent-"))
+	_, err := hex.DecodeString(strings.TrimPrefix(value, "universal-code-"))
 	return err == nil
 }
 

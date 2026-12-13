@@ -1,5 +1,7 @@
 # ADR 0019: Daemon-Owned Host-Input Handoff
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0019-daemon-owned-host-input-handoff.md)
+
 ## Status
 
 Accepted for schema v59.
@@ -39,8 +41,8 @@ fixed local Unix endpoint and Docker API `1.40`. Its operation set is closed to:
 - exact image and container inspection;
 - deterministic local-volume create, inspect, and non-forced delete;
 - deterministic never-started carrier and target create/inspect/delete;
-- archive PUT to `/cyberagent-input` and archive GET for the fixed
-  `/cyberagent-input/bundle.tar` file.
+- archive PUT to `/universal-code-input` and archive GET for the fixed
+  `/universal-code-input/bundle.tar` file.
 
 The transport wraps the exact v57 archive as one read-only `bundle.tar`, uploads
 it through a temporary writable carrier, reads it back through Docker, and
@@ -49,7 +51,7 @@ stopped target, recreates the target with the verified volume mounted read-only,
 verifies the full container configuration, and removes both target and volume.
 No container is started.
 
-`/cyberagent-input` and its ancestor/descendant mount tree are reserved for the
+`/universal-code-input` and its ancestor/descendant mount tree are reserved for the
 Go control plane during this handoff. A Manifest mount that overlaps the reserved
 tree is rejected before daemon mutation. The target read-only root and all
 reviewed Manifest mount permissions remain unchanged.

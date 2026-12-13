@@ -1,5 +1,7 @@
 # ADR 0100: Ollama 本地 Provider 与能力探测
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0100-ollama-loopback-provider-and-capability-probing.md)
+
 Date: 2026-08-15
 
 ## Status
@@ -20,8 +22,8 @@ Ollama 版本和模型族变化。若因为“本地模型存在”就假设其�
 
 ### 1. 显式 loopback 端点；默认关闭
 
-`ollama` 是唯一无凭证 Provider。Registry 只在 `CYBERAGENT_OLLAMA_BASE_URL` 与
-`CYBERAGENT_OLLAMA_MODEL` 同时显式配置时启用它；缺省永不探测、永不扫描局域网。
+`ollama` 是唯一无凭证 Provider。Registry 只在 `UNIVERSAL_CODE_OLLAMA_BASE_URL` 与
+`UNIVERSAL_CODE_OLLAMA_MODEL` 同时显式配置时启用它；缺省永不探测、永不扫描局域网。
 Base URL 只接受 `http` scheme、loopback host（`127.0.0.0/8`、`::1`、`localhost`）、
 无 userinfo/query/fragment/路径前缀；HTTPS、非 loopback、redirect、代理 transport
 一律拒绝。构造出的 HTTP client 强制 `Proxy=nil`，即使进程环境定义了 `HTTP_PROXY`

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
 )
 
 // gitOpCommand is the operator path for typed local Git mutations. The
@@ -15,7 +15,7 @@ import (
 // reviewed repository state and to one Run.
 func (a *App) gitOpCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent git-op stage|unstage|commit|create-branch|switch-branch --run <run-id> [--path p]... [--all] [--message m] [--branch b] --operation-key <key> [--confirm]")
+		return errors.New("usage: universal-code git-op stage|unstage|commit|create-branch|switch-branch --run <run-id> [--path p]... [--all] [--message m] [--branch b] --operation-key <key> [--confirm]")
 	}
 	flags := newFlagSet("git-op", a.errOut)
 	runID := flags.String("run", "", "exact Run identity")
@@ -33,7 +33,7 @@ func (a *App) gitOpCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if strings.TrimSpace(*runID) == "" || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent git-op <operation> --run <run-id> --operation-key <key> [--confirm]")
+		return errors.New("usage: universal-code git-op <operation> --run <run-id> --operation-key <key> [--confirm]")
 	}
 	spec := repository.MutationSpec{
 		ProtocolVersion: repository.MutationProtocolVersion,

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 type fullCDPPreviewStub struct {
@@ -67,7 +67,7 @@ func TestFullCDPPreviewHTTPControlCaptureAuthenticatedExactPNGAndAction(t *testi
 	}
 	imagePath := strings.ReplaceAll(FullCDPPreviewImagePathTemplate, "{run_id}", f.run.ID) + "?session_id=" + view.SessionID + "&sha256=" + digest
 	read := performRequest(t, api, http.MethodGet, imagePath, testAccessToken, "127.0.0.1:8765", "127.0.0.1:45000", nil)
-	if read.Code != http.StatusOK || !bytes.Equal(read.Body.Bytes(), content) || read.Header().Get("ETag") != `"`+digest+`"` || read.Header().Get("X-Cyberagent-Content-SHA256") != digest || read.Header().Get("Content-Type") != "image/png" || read.Header().Get("Cache-Control") != "no-store" || stub.captures != 1 {
+	if read.Code != http.StatusOK || !bytes.Equal(read.Body.Bytes(), content) || read.Header().Get("ETag") != `"`+digest+`"` || read.Header().Get("X-Universal-Code-Content-SHA256") != digest || read.Header().Get("Content-Type") != "image/png" || read.Header().Get("Cache-Control") != "no-store" || stub.captures != 1 {
 		t.Fatalf("read=%d %s", read.Code, read.Body.String())
 	}
 	wrongScope := performRequest(t, api, http.MethodGet, strings.ReplaceAll(imagePath, view.SessionID, "different-session"), testAccessToken, "127.0.0.1:8765", "127.0.0.1:45000", nil)

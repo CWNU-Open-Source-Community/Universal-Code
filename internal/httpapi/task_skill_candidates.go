@@ -3,16 +3,16 @@ package httpapi
 import (
 	"net/http"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const TaskSkillCandidatesPath = "/api/v1/task-configuration/skills"
 
 func (a *API) serveTaskSkillCandidates(w http.ResponseWriter, r *http.Request, requestID string) {
 	if !a.authorized(r, a.tokenHash) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid read bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}

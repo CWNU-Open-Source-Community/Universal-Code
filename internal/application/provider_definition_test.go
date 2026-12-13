@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 type providerDefinitionMemoryStore struct {
@@ -318,8 +318,8 @@ func TestProviderDefinitionMutationProtectsSelectedThreadModelRoutes(t *testing.
 
 func TestCustomProviderCredentialChangeHotReloadsConfiguredProvider(t *testing.T) {
 	for _, name := range []string{
-		"MIMO_API_KEY", "DEEPSEEK_API_KEY", "CYBERAGENT_ANTHROPIC_API_KEY",
-		"CYBERAGENT_OPENAI_API_KEY", "CYBERAGENT_OLLAMA_BASE_URL",
+		"MIMO_API_KEY", "DEEPSEEK_API_KEY", "UNIVERSAL_CODE_ANTHROPIC_API_KEY",
+		"UNIVERSAL_CODE_OPENAI_API_KEY", "UNIVERSAL_CODE_OLLAMA_BASE_URL",
 	} {
 		t.Setenv(name, "")
 	}

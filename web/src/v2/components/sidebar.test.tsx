@@ -11,7 +11,7 @@ function render(ui: ReactElement) {
     <LocaleProvider>{ui}</LocaleProvider></QueryClientProvider>);
 }
 
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "zh-CN"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "zh-CN"));
 
 function LocaleSwitch() {
   const { locale, setLocale } = useLocale();
@@ -19,7 +19,7 @@ function LocaleSwitch() {
 }
 
 const workspace: WorkspaceView = {
-  id: "workspace-1", name: "Traverse Board", created_at: "2026-08-29T00:00:00Z",
+  id: "workspace-1", name: "Universal-Code", created_at: "2026-08-29T00:00:00Z",
 };
 const thread: ThreadView = {
   id: "thread-1", protocol_version: "thread.v1", workspace_id: workspace.id,
@@ -86,14 +86,14 @@ describe("sidebar project moves", () => {
   it("collapses projects without hiding local chats and can expand all projects again", async () => {
     const user = userEvent.setup();
     render(<V2Sidebar {...props} threads={[movable, { ...movable, id: "local", title: "本地草稿", project_workspace_id: "" }]} />);
-    await user.click(screen.getByRole("button", { name: "Traverse Board" }));
+    await user.click(screen.getByRole("button", { name: "Universal-Code" }));
     expect(screen.queryByRole("button", { name: thread.title })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "本地草稿" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("项目选项"));
     await user.click(screen.getByRole("button", { name: "展开所有项目" }));
     expect(screen.getByRole("button", { name: thread.title })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "项目" }));
-    expect(screen.queryByRole("region", { name: "项目 Traverse Board" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "项目 Universal-Code" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "本地草稿" })).toBeInTheDocument();
   });
 
@@ -109,7 +109,7 @@ describe("sidebar project moves", () => {
     expect(target).toHaveClass("is-drop-target");
     fireEvent.drop(target, { dataTransfer });
     expect(onMoveThread).toHaveBeenCalledWith(movable, destination.id);
-    expect(within(screen.getByRole("region", { name: "项目 Traverse Board" })).getByRole("button", { name: thread.title })).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("region", { name: "项目 Universal-Code" })).getByRole("button", { name: thread.title })).toHaveAttribute("aria-current", "page");
     fireEvent.drop(target, { dataTransfer });
     expect(onMoveThread).toHaveBeenCalledOnce();
   });

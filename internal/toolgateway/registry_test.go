@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
 )
 
 func TestToolRegistryKeepsModelCatalogOrderAndPhaseSets(t *testing.T) {

@@ -11,16 +11,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/scriptprocess"
-	"cyberagent-workbench/internal/toolbudget"
-	"cyberagent-workbench/internal/toolrun"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scriptprocess"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 type memoryStore struct {

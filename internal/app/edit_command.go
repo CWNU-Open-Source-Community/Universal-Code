@@ -10,10 +10,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 type fileEditManager interface {
@@ -64,7 +64,7 @@ func (a *App) editApply(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent edit apply <run-id> <edit-id> --operation-key <key> [--operator <id>]")
+		return errors.New("usage: universal-code edit apply <run-id> <edit-id> --operation-key <key> [--operator <id>]")
 	}
 	drydocks, err := a.newRunFileDrydockService(ctx, fs.Arg(0))
 	if err != nil {
@@ -100,7 +100,7 @@ func (a *App) editReview(ctx context.Context, action application.FileEditReviewA
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf("usage: cyberagent %s <run-id> <edit-id> [--confirm-full --enable-permission-control --enable-danger-full-access]", name)
+		return fmt.Errorf("usage: universal-code %s <run-id> <edit-id> [--confirm-full --enable-permission-control --enable-danger-full-access]", name)
 	}
 	drydocks, err := a.newRunFileDrydockService(ctx, fs.Arg(0))
 	if err != nil {
@@ -145,7 +145,7 @@ func (a *App) editPropose(ctx context.Context, manager fileEditManager, args []s
 	contentSet := flagWasSet(fs, "content")
 	contentFileSet := flagWasSet(fs, "content-file")
 	if strings.TrimSpace(*workspaceName) == "" || *path == "" || contentSet == contentFileSet {
-		return errors.New("usage: cyberagent edit propose --workspace <name> --path <path> (--content <text> | --content-file <path>) [--session <id>]")
+		return errors.New("usage: universal-code edit propose --workspace <name> --path <path> (--content <text> | --content-file <path>) [--session <id>]")
 	}
 	replacement := *content
 	if contentFileSet {
@@ -210,7 +210,7 @@ func (a *App) editShow(ctx context.Context, manager fileEditManager, args []stri
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent edit show <edit-id>")
+		return errors.New("usage: universal-code edit show <edit-id>")
 	}
 	edit, err := manager.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -226,7 +226,7 @@ func (a *App) editApprove(ctx context.Context, manager fileEditManager, args []s
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent edit approve <edit-id>")
+		return errors.New("usage: universal-code edit approve <edit-id>")
 	}
 	edit, err := manager.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -236,7 +236,7 @@ func (a *App) editApprove(ctx context.Context, manager fileEditManager, args []s
 		if run, found, lookupErr := a.store.GetRunBySession(ctx, edit.SessionID); lookupErr != nil {
 			return lookupErr
 		} else if found {
-			return fmt.Errorf("run-bound file edit %s cannot use legacy approve; use `cyberagent edit review-approve %s %s`, then `cyberagent edit apply %s %s --operation-key <key>`",
+			return fmt.Errorf("run-bound file edit %s cannot use legacy approve; use `universal-code edit review-approve %s %s`, then `universal-code edit apply %s %s --operation-key <key>`",
 				edit.ID, run.ID, edit.ID, run.ID, edit.ID)
 		}
 	}
@@ -259,7 +259,7 @@ func (a *App) editDeny(ctx context.Context, manager fileEditManager, args []stri
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent edit deny <edit-id> [--reason <reason>]")
+		return errors.New("usage: universal-code edit deny <edit-id> [--reason <reason>]")
 	}
 	edit, err := manager.Deny(ctx, fs.Arg(0), *reason)
 	if err != nil {

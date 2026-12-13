@@ -3,7 +3,7 @@ package application
 import (
 	"testing"
 
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func dockerSandboxProposalTestScope(

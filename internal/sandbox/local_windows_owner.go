@@ -32,8 +32,8 @@ const (
 	localOwnerLockName                = "owner.lock"
 	localOwnerMaximumBytes            = 4 * 1024 * 1024
 	localMaximumTreeEntries           = 250_000
-	localProfilePrefix                = "TraverseBoard.Local."
-	localCapabilityPrefix             = "TraverseBoard.Local.Filesystem."
+	localProfilePrefix                = "UniversalCode.Local."
+	localCapabilityPrefix             = "UniversalCode.Local.Filesystem."
 	localFileDeleteChild              = 0x00000040
 )
 
@@ -51,13 +51,14 @@ var (
 )
 
 type windowsLocalBackend struct {
-	mu         sync.Mutex
-	generation string
-	ownerRoot  string
-	lock       windows.Handle
-	initErr    error
-	closed     bool
-	readiness  LocalReadiness
+	mu           sync.Mutex
+	generation   string
+	ownerRoot    string
+	lock         windows.Handle
+	previousLock windows.Handle
+	initErr      error
+	closed       bool
+	readiness    LocalReadiness
 }
 
 type localAppContainerProfile struct {
@@ -135,6 +136,13 @@ func newPlatformLocalBackend(config localBackendConfig) (LocalBackend, error) {
 		return backend, nil
 	}
 	backend.lock = lock
+	if config.ownerRoot == "" {
+		backend.previousLock, err = lockPreviousLocalOwners(root)
+		if err != nil {
+			// Do not run recovery in either directory until both are safe.
+			return nil, errors.Join(err, windows.CloseHandle(lock))
+		}
+	}
 	if err := backend.recoverOwnersLocked(); err != nil {
 		backend.initErr = fmt.Errorf("recover Local Sandbox owners: %w", err)
 	}
@@ -159,6 +167,10 @@ func (b *windowsLocalBackend) Close() error {
 	}
 	b.closed = true
 	err := b.recoverOwnersLocked()
+	if b.previousLock != 0 {
+		err = errors.Join(err, windows.CloseHandle(b.previousLock))
+		b.previousLock = 0
+	}
 	if b.lock != 0 {
 		err = errors.Join(err, windows.CloseHandle(b.lock))
 		b.lock = 0
@@ -192,7 +204,7 @@ func resolveLocalOwnerRoot(override string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root := filepath.Clean(filepath.Join(base, "TraverseBoard", localOwnerDirectoryName))
+	root := filepath.Clean(filepath.Join(base, "UniversalCode", localOwnerDirectoryName))
 	if !validLocalHostRoot(root) {
 		return "", ErrLocalSandboxBoundary
 	}
@@ -200,19 +212,25 @@ func resolveLocalOwnerRoot(override string) (string, error) {
 }
 
 func acquireLocalOwnerLock(path string) (windows.Handle, error) {
+	return openLocalOwnerLock(path, windows.OPEN_ALWAYS)
+}
+
+func openLocalOwnerLock(path string, disposition uint32) (windows.Handle, error) {
 	pointer, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return 0, err
 	}
 	handle, err := windows.CreateFile(pointer,
 		windows.GENERIC_READ|windows.GENERIC_WRITE,
-		0, nil, windows.OPEN_ALWAYS,
+		0, nil, disposition,
 		windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
 		return 0, err
 	}
-	attributes, err := windows.GetFileAttributes(pointer)
-	if err != nil || attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(handle, &info); err != nil ||
+		info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 ||
+		info.NumberOfLinks != 1 || info.FileSizeHigh != 0 || info.FileSizeLow != 0 {
 		_ = windows.CloseHandle(handle)
 		return 0, ErrLocalSandboxBoundary
 	}
@@ -275,7 +293,7 @@ func materializeLocalProfile(profile localAppContainerProfile) error {
 	}
 	name := profile.name
 	namePointer, _ := windows.UTF16PtrFromString(name)
-	displayPointer, _ := windows.UTF16PtrFromString("Universal Code Local Sandbox")
+	displayPointer, _ := windows.UTF16PtrFromString("Universal-Code Local Sandbox")
 	descriptionPointer, _ := windows.UTF16PtrFromString(
 		"Ephemeral LPAC profile with a run-scoped filesystem capability")
 	capabilities := localProfileCapabilities(profile)

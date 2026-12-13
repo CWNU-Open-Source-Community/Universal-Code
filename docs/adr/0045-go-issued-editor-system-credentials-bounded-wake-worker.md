@@ -1,5 +1,7 @@
 # ADR 0045: Go-Issued Editor, System Credentials, And Bounded Wake Worker
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0045-go-issued-editor-system-credentials-bounded-wake-worker.md)
+
 - Status: Accepted
 - Date: 2026-07-19
 - Scope: non-schema D1-I1, D1-M3, and D1-J1
@@ -48,7 +50,7 @@ renderer attempting readback, cross-capability token reuse, malformed provider n
 oversized secrets, storage failures, and accidental serialization.
 
 Windows stores optional `mimo`, `deepseek`, and `anthropic` keys as generic credentials
-under `CyberAgentWorkbench/provider/<provider>` in Windows Credential Manager. The
+under `UniversalCode/provider/<provider>` in Windows Credential Manager. The
 bound is 2,560 bytes, matching the documented Windows generic credential BLOB limit.
 Non-Windows builds report an unavailable system store and have no plaintext-file
 fallback. Environment variables retain priority during Provider Registry startup.

@@ -1,12 +1,14 @@
 # ADR 0110: Windows MSIX Identity And Install Lifecycle
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0110-windows-msix-identity-and-install-lifecycle.md)
+
 Status: accepted
 
 Date: 2026-08-16
 
 ## Context
 
-Prayu ships an unsigned portable preview but no installer, code signature, or
+Universal-Code ships an unsigned portable preview but no installer, code signature, or
 verifiable upgrade/uninstall flow. A per-user MSIX is the natural Windows
 package for a local-first desktop app: it sandboxes install files under the
 package directory, keeps user data out of the install directory, and gives the
@@ -17,7 +19,7 @@ OS a stable identity for upgrade/downgrade-reject and cleanup.
 The Windows installer is a **per-user MSIX**. Its identity is fixed in a
 versioned `AppxManifest.xml` (`packaging/windows/AppxManifest.xml`):
 
-- Identity `Name` is `PrayuDesktop` and `Publisher` is a stable
+- Identity `Name` is `UniversalCode` and `Publisher` is a stable
   `CN=...` subject that must match the code-signing certificate. A self-signed
   test certificate uses a placeholder publisher and is never a release
   signature.
@@ -31,7 +33,7 @@ versioned `AppxManifest.xml` (`packaging/windows/AppxManifest.xml`):
 
 User data (`Workspace`, provider credentials, SQLite store) lives outside the
 install directory under the package `LocalState`/`LocalCache` data roots,
-surfaced to the app as `CYBERAGENT_HOME`. This is preserved across upgrades and
+surfaced to the app as `UNIVERSAL_CODE_HOME`. This is preserved across upgrades and
 is removed on uninstall only behind an explicit operator confirmation, never as
 a side effect of the default uninstall.
 

@@ -12,26 +12,26 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/scheduler"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/webevidence"
-	"cyberagent-workbench/internal/webui"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scheduler"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webui"
 )
 
-const apiTokenEnvironment = "CYBERAGENT_API_TOKEN"
+const apiTokenEnvironment = "UNIVERSAL_CODE_API_TOKEN"
 
-const apiControlTokenEnvironment = "CYBERAGENT_API_CONTROL_TOKEN"
+const apiControlTokenEnvironment = "UNIVERSAL_CODE_API_CONTROL_TOKEN"
 
 func (a *App) apiCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
@@ -82,9 +82,9 @@ func (a *App) apiServeCommand(ctx context.Context, args []string) (resultErr err
 	githubReviewEnabled := fs.Bool("enable-github-review", false,
 		"enable the approval-gated GitHub Review Provider")
 	gitWorktreeRoot := fs.String("git-worktree-root", "",
-		"product-managed worktree root; defaults below CYBERAGENT_HOME")
+		"product-managed worktree root; defaults below UNIVERSAL_CODE_HOME")
 	browserHeaded := fs.Bool("browser-headed", false,
-		"run the agent browser as a visible takeover window (operator login and manual waiting_user handling; profile stays disposable). CYBERAGENT_BROWSER_HEADED=1|true also enables it")
+		"run the agent browser as a visible takeover window (operator login and manual waiting_user handling; profile stays disposable). UNIVERSAL_CODE_BROWSER_HEADED=1|true also enables it")
 	if err := fs.Parse(reorderFlags(args, map[string]bool{"listen": true, "ui-dir": true,
 		"enable-workspace-import":    false,
 		"code-intel-config":          true,
@@ -99,7 +99,7 @@ func (a *App) apiServeCommand(ctx context.Context, args []string) (resultErr err
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent api serve [--listen <loopback-host:port>] [--ui-dir <built-web-directory>] [explicit capability flags]")
+		return errors.New("usage: universal-code api serve [--listen <loopback-host:port>] [--ui-dir <built-web-directory>] [explicit capability flags]")
 	}
 	if strings.TrimSpace(*codeIntelConfig) != "" {
 		if a.codeIntelConfigLoaded || a.codeIntel != nil {
@@ -117,7 +117,7 @@ func (a *App) apiServeCommand(ctx context.Context, args []string) (resultErr err
 	controlToken := os.Getenv(apiControlTokenEnvironment)
 	if *workspaceImport && controlToken == "" {
 		return apperror.New(apperror.CodeInvalidArgument,
-			"--enable-workspace-import requires CYBERAGENT_API_CONTROL_TOKEN")
+			"--enable-workspace-import requires UNIVERSAL_CODE_API_CONTROL_TOKEN")
 	}
 	permissionCapabilities := newAPIExecutionPermissionCapabilities(
 		*permissionControl, *dangerFullAccess)
@@ -212,7 +212,7 @@ func (a *App) apiServeCommand(ctx context.Context, args []string) (resultErr err
 		*dockerExecution || *batchValidationExecution || *gitAdvancedEnabled ||
 		*githubReviewEnabled) && controlToken == "" {
 		return apperror.New(apperror.CodeInvalidArgument,
-			"interactive proposals, Provider credentials, the wake worker, and execution permission control require CYBERAGENT_API_CONTROL_TOKEN")
+			"interactive proposals, Provider credentials, the wake worker, and execution permission control require UNIVERSAL_CODE_API_CONTROL_TOKEN")
 	}
 	generated := accessToken == ""
 	if generated {
@@ -931,7 +931,7 @@ func (a *App) apiOpenAPICommand(args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent api openapi [--output <path>]")
+		return errors.New("usage: universal-code api openapi [--output <path>]")
 	}
 	document, err := httpapi.GenerateOpenAPI()
 	if err != nil {

@@ -1,5 +1,7 @@
 # ADR 0042: Durable Receipts, Bounded Workspace Evidence, And Portable Builds
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0042-receipts-explorer-portable-build.md)
+
 - Status: Accepted
 - Date: 2026-07-19
 - Scope: non-schema D1-U1, D1-E1, and D1-W1
@@ -53,7 +55,7 @@ or HTML execution. The endpoint is not a model-context injection or file-write r
 ### D1-W1: automated diagnostics are not release approval
 
 Release builds set version, revision, source-date epoch, worktree state, and CGO mode as
-reproducible linker inputs. `cyberagent doctor portable` reports only bounded build
+reproducible linker inputs. `universal-code doctor portable` reports only bounded build
 metadata and a deterministic fingerprint; it neither opens SQLite nor reads Provider
 credentials. The Windows build script requires an in-repository output path without a
 child reparse point and can compile twice to compare SHA-256. The compatibility script

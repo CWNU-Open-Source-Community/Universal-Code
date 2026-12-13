@@ -1,5 +1,7 @@
 # R：UI 显示、字号、乱码与排版检查
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_R_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-10，Asia/Hong_Kong。实施树 `<workspace>`，分支 `codex/ux-journey-convergence`，HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2` 加未提交的 A–R 修改。本报告只覆盖本次检查路径，不表示全产品或 F01–F14 已完成。
@@ -61,7 +63,7 @@ R 没有新增模型请求、用户发送、Host 执行、文件 Apply 或业务
 
 ## 最终现场与菜单复核（22:27 +08）
 
-最后生产包 `index--dYuIVp-.js` 已由浏览器实际载入，最终 Go binary 为 `cyberagent-ux-r-final.exe`，SHA256 `fff5b879d49b83b076b33ee9aee5347d728d1570684aaafbb41e839f5935cecf`。隔离 API PID105128/127.0.0.1:18870，复用 provider PID130732/18871；都无正在执行的模型/工具工作，保留供查看，操作前仍须复核进程身份。主工作树未改产品文件；R 结果位于独立实施树。
+最后生产包 `index--dYuIVp-.js` 已由浏览器实际载入，最终 Go binary 为 `universal-code-ux-r-final.exe`，SHA256 `fff5b879d49b83b076b33ee9aee5347d728d1570684aaafbb41e839f5935cecf`。隔离 API PID105128/127.0.0.1:18870，复用 provider PID130732/18871；都无正在执行的模型/工具工作，保留供查看，操作前仍须复核进程身份。主工作树未改产品文件；R 结果位于独立实施树。
 
 模型菜单在 390 宽的浅色/深色真实重开，两种背景 alpha 均为 1、文字不再与对话重叠。实际 Chromium 支持所用相对 RGB 语法，有限动画禁用后再次截图；菜单矩形均 x50.33–336.33、y591.33–765.67，完整在视口内。见 [浅色最终菜单]（本地保留证据，未公开：`output/playwright/ux-phase-r/model-menu-light-390-fixed.png`）、[深色最终菜单]（本地保留证据，未公开：`output/playwright/ux-phase-r/model-menu-dark-390-fixed.png`）、`menu-final-themes.log`。禁用的模型能力项保持禁用，不把其灰色误判为功能丢失。最终浏览器恢复浅色、1440×960、侧栏显示、原对话，不留菜单或文件选择弹层。
 

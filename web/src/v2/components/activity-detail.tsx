@@ -475,7 +475,7 @@ function CommandDetail({ activityRef, client, command, threadID }: {
     </header>
     <pre className="v2-command-input" aria-label={t("命令", "Command")}><code>{command.display_command}</code></pre>
     {powerShellStartupError && <p className="v2-command-truncated">
-      {t("输出提示 PowerShell 初始化失败，当前检查未完成。若使用 Windows 隔离工作区，请安装 PowerShell 7，并在宿主环境中将 CYBERAGENT_POWERSHELL_PATH 设置为 pwsh.exe 的绝对路径，重启应用后重试。完整错误仍保留在下方。", "The output indicates PowerShell initialization failed, so this check is incomplete. For a Windows isolated workspace, install PowerShell 7 and set CYBERAGENT_POWERSHELL_PATH in the host environment to the absolute path of pwsh.exe. Restart the app and retry. The full error is kept below.")}</p>}
+      {t("输出提示 PowerShell 初始化失败，当前检查未完成。若使用 Windows 隔离工作区，请安装 PowerShell 7，并在宿主环境中将 UNIVERSAL_CODE_POWERSHELL_PATH 设置为 pwsh.exe 的绝对路径，重启应用后重试。完整错误仍保留在下方。", "The output indicates PowerShell initialization failed, so this check is incomplete. For a Windows isolated workspace, install PowerShell 7 and set UNIVERSAL_CODE_POWERSHELL_PATH in the host environment to the absolute path of pwsh.exe. Restart the app and retry. The full error is kept below.")}</p>}
     {command.stdout_preview && <section aria-label={t("标准输出", "Standard output")}>
       <strong>stdout</strong><pre><code>{command.stdout_preview}</code></pre>
     </section>}

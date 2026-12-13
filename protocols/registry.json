@@ -874,7 +874,7 @@
       "class": "external-durable",
       "owner": "CLI and headless surface maintainers",
       "source_of_truth": [
-        "cmd/cyberagent",
+        "cmd/universal-code",
         "internal/headless"
       ],
       "writers": [
@@ -1045,7 +1045,6 @@
         "github-public.v1",
         "hacker-news-public.v1",
         "lexical_window.v1",
-        "msix_manifest.v1",
         "msix_manifest.v2",
         "pe_authenticode_normalized.v1",
         "provider_grounded_citation.v1",
@@ -1142,6 +1141,12 @@
           "decision": "ADR 0213 retires the macOS preview and its platform-specific contracts.",
           "migration_evidence": "This identifier described macOS preview build evidence. Prior release archives and checksums stay with the published revision. Windows artifacts and user databases do not use this format.",
           "rollback": "Restore both archive tooling and matching verification from the last supported revision before producing new artifacts."
+        },
+        {
+          "identifier": "msix_manifest.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "migration_evidence": "Earlier installation packages and verification evidence remain with their tagged source. The current package verifier requires signed identity metadata in v2.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
         },
         {
           "identifier": "workbench.prayu.desktop.credentials.v1",
@@ -1241,13 +1246,13 @@
       "class": "ephemeral",
       "owner": "Desktop shell lifecycle maintainers",
       "source_of_truth": [
-        "cmd/cyberagent-desktop",
+        "cmd/universal-code-desktop",
         "internal/desktop"
       ],
       "writers": [
         {
           "id": "desktop-risk-restart-session-writer",
-          "source": "cmd/cyberagent-desktop",
+          "source": "cmd/universal-code-desktop",
           "versions": [
             1
           ],
@@ -1257,7 +1262,7 @@
       "readers": [
         {
           "id": "desktop-risk-restart-session-reader",
-          "source": "cmd/cyberagent-desktop",
+          "source": "cmd/universal-code-desktop",
           "versions": [
             1
           ],
@@ -1379,7 +1384,7 @@
       },
       "rebuild_source": "Go Application DTOs plus explicitly user-owned local presentation settings.",
       "active_identifiers": [
-          "desktop_chat_resource.v1",
+        "desktop_chat_resource.v1",
         "desktop_clipboard_files.v1",
         "desktop_connection_bootstrap.v1",
         "desktop_debug_terminal_agent_input.v1",
@@ -1395,20 +1400,26 @@
         "desktop_workspace_import.v1",
         "desktop_workspace_launcher_list.v1",
         "desktop_workspace_open.v1",
-        "prayu.run-navigation.v1",
-        "prayu.typography.v1",
         "universal-code.batch-workbench.v1",
         "universal-code.chat-preferences.v1",
         "universal-code.prompt-commands.v1",
+        "universal-code.run-navigation.v1",
         "universal-code.sidebar-width.v1",
         "universal-code.specialist-continuation.v1",
         "universal-code.turn-notifications.v1",
+        "universal-code.typography.v1",
         "universal-code.workspace-tabs.v1",
         "universal-code.workspace-tabs.v2",
         "universal-code.workspace-tabs.v3",
         "v2_file_upload.v1"
       ],
       "retired_identifiers": [
+        {
+          "identifier": "prayu.run-navigation.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "rebuild_evidence": "Application startup verifies the Universal-Code preference before removing its old key. Unwritable storage is retained for retry.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
+        },
         {
           "identifier": "prayu.settings.sidebar.width.v1",
           "decision": "Remove the unreachable legacy SettingsView and its private sidebar-width preference reader/writer.",
@@ -1420,6 +1431,12 @@
           "decision": "The authorized unified-shell replacement removed the legacy App sidebar reader/writer. This is presentation retirement only; existing localStorage values are neither deleted nor migrated.",
           "rebuild_evidence": "docs/UX_SHARED_SHELL_SETTINGS_PROPOSAL.md and web/src/App.tsx select the shared V2 shell; web/src/v2/styles.css supplies --v2-sidebar-width: 299px. The old custom width is not inherited. Current layout rebuilds from this explicit default, not from the retired preference.",
           "rollback": "Restore the legacy App.tsx sidebar reader/writer to read the unchanged localStorage value. No old preference data or protocol history is removed."
+        },
+        {
+          "identifier": "prayu.typography.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "rebuild_evidence": "Application startup verifies the Universal-Code preference before removing its old key. Unwritable storage is retained for retry.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
         },
         {
           "identifier": "universal-code.specialist.v1",
@@ -2432,7 +2449,7 @@
         }
       ],
       "persisted_or_exported": true,
-      "persistence_boundary": ".prayu configuration, instruction precedence, fingerprints and opt-in delivery classifications persist in user projects and immutable Run snapshot revisions; project-rule.v1 identities persist in source-bound model-start audits.",
+      "persistence_boundary": ".universal-code configuration, instruction precedence, fingerprints and opt-in delivery classifications persist in user projects and immutable Run snapshot revisions; project-rule.v1 identities persist in source-bound model-start audits.",
       "compatibility_rule": "Use deterministic dual-read for path/precedence changes, reject conflicts, and keep old-project fixtures. ADR 0162 retains legacy fingerprints and optional selection when delivery is absent; new readers also validate classified snapshots. InstructionDelivery and ProjectInstructionDelivery tests prove classified binding, old-reader rejection and SQLite close/reopen revision retention. Retain the classified snapshot and dispatch readers on writer rollback; never rewrite historical fingerprints or audit identities.",
       "retirement_gate": {
         "mode": "migration-or-retention",
@@ -2444,7 +2461,6 @@
         ]
       },
       "active_identifiers": [
-        "prayu.locale.v1",
         "project-hook-file-version.v1",
         "project-hook-format.v1",
         "project-hook-workspace.v1",
@@ -2454,9 +2470,16 @@
         "project_instruction_delivery.v1",
         "project_instruction_guidance.v1",
         "project_instruction_scaffold.v1",
-        "project_instruction_snapshot.v1"
+        "project_instruction_snapshot.v1",
+        "universal-code.locale.v1"
       ],
       "retired_identifiers": [
+        {
+          "identifier": "prayu.locale.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "migration_evidence": "Application startup verifies the Universal-Code preference before removing its old key. Unwritable storage is retained for retry.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
+        },
         {
           "identifier": "project-hook-test.v1",
           "decision": "Source- and authority-bound project-hook-test.v2 replaces the foreground-only test trigger key; current test Job keys belong to process-runtime-lifecycle.",
@@ -3523,12 +3546,37 @@
       },
       "rebuild_source": "Hash- and dimension-pinned authoritative screenshots plus the committed visual-difference configuration and implementation.",
       "active_identifiers": [
-        "traverse_ui_reference_baselines.v1",
-        "traverse_ui_staged_baselines.v1",
-        "traverse_ui_test_environment.v1",
-        "traverse_visual_diff.v1"
+        "universal_code_ui_reference_baselines.v1",
+        "universal_code_ui_staged_baselines.v1",
+        "universal_code_ui_test_environment.v1",
+        "universal_code_visual_diff.v1"
       ],
-      "retired_identifiers": []
+      "retired_identifiers": [
+        {
+          "identifier": "traverse_ui_reference_baselines.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "rebuild_evidence": "Regenerate test output from the checked-in reference inputs with the Universal-Code UI test and visual comparison tools.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
+        },
+        {
+          "identifier": "traverse_ui_staged_baselines.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "rebuild_evidence": "Regenerate test output from the checked-in reference inputs with the Universal-Code UI test and visual comparison tools.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
+        },
+        {
+          "identifier": "traverse_ui_test_environment.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "rebuild_evidence": "Regenerate test output from the checked-in reference inputs with the Universal-Code UI test and visual comparison tools.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
+        },
+        {
+          "identifier": "traverse_visual_diff.v1",
+          "decision": "ADR 0214 retires the previous product namespace.",
+          "rebuild_evidence": "Regenerate test output from the checked-in reference inputs with the Universal-Code UI test and visual comparison tools.",
+          "rollback": "Restore the previous tagged tools with the matching data backup before reverting the namespace."
+        }
+      ]
     },
     {
       "id": "workspace-repository-ledgers",
@@ -3629,7 +3677,7 @@
   ],
   "test_and_golden_allowlist": [
     {
-      "identifier": "TraverseBoard.LocalSandbox.Test.Host.v1",
+      "identifier": "UniversalCode.LocalSandbox.Test.Host.v1",
       "kind": "test-fixture",
       "sources": [
         "internal/sandbox/sbx_namespace_windows_test.go",
@@ -3909,9 +3957,9 @@
       "identifier": "asm.v3",
       "kind": "conformance-test",
       "sources": [
-        "cmd/cyberagent-desktop/windows_resources_test.go"
+        "cmd/universal-code-desktop/windows_resources_test.go"
       ],
-      "reason": "Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Traverse Board wire or persisted protocol."
+      "reason": "Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Universal-Code wire or persisted protocol."
     },
     {
       "identifier": "batch-mailbox.v1",
@@ -4013,9 +4061,9 @@
       "identifier": "compatibility.v1",
       "kind": "conformance-test",
       "sources": [
-        "cmd/cyberagent-desktop/windows_resources_test.go"
+        "cmd/universal-code-desktop/windows_resources_test.go"
       ],
-      "reason": "Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Traverse Board wire or persisted protocol."
+      "reason": "Microsoft XML namespace suffix used only in Windows manifest conformance assertions; not a Universal-Code wire or persisted protocol."
     },
     {
       "identifier": "desktop_test_matrix.v2",
@@ -4274,7 +4322,7 @@
         "internal/application/testdata/workspace-coverage-phase3.json",
         "internal/application/testdata/workspace-read-pages.json"
       ],
-      "reason": "Application storage key inside captured synthetic workspace content; not a Traverse runtime protocol or authority source."
+      "reason": "Application storage key inside captured synthetic workspace content; not a Universal-Code runtime protocol or authority source."
     },
     {
       "identifier": "plan_delivery.v2",

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/waitgraph"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/waitgraph"
 )
 
 type simulationBackend struct {

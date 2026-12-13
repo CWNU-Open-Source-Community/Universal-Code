@@ -8,9 +8,9 @@ import (
 	"reflect"
 	"sort"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // CaptureLegacySkill uses the existing strict Skill codec, including signature
@@ -64,6 +64,11 @@ func openLegacySkillSnapshot(ctx context.Context, snapshot PortableSnapshot, raw
 	pkg, err := CaptureLegacySkill(ctx, raw, snapshot.PackageID, snapshot.Source)
 	if err != nil {
 		return nil, err
+	}
+	// Archive and manifest bytes are authoritative. The only difference
+	// allowed when rereading a pre-upgrade snapshot is its retired format tag.
+	if snapshot.isStoredNativeSkill() {
+		pkg.Snapshot.Format = snapshot.Format
 	}
 	if !reflect.DeepEqual(pkg.Snapshot, snapshot) {
 		return nil, errors.New("legacy Skill description does not match its acquired archive")

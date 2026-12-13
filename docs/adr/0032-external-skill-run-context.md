@@ -1,5 +1,7 @@
 # ADR 0032: External Skill Run Selection And Minimized Context
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0032-external-skill-run-context.md)
+
 ## Status
 
 Accepted for schema v70. This decision lets an operator pin verified user Skill
@@ -39,10 +41,10 @@ protocol. Installation says only "retain these validated bytes". Selection says
 The CLI exposes:
 
 ```text
-cyberagent skill select-external <run-id> <name>@<version>... \
+universal-code skill select-external <run-id> <name>@<version>... \
   --operation-key <stable-key> --confirm-untrusted-skill-context \
   [--specialist <name>@<version>] [--token-budget <1..4096>]
-cyberagent skill external-selection <run-id>
+universal-code skill external-selection <run-id>
 ```
 
 Selection is accepted only while the Run is `created`. It freezes:

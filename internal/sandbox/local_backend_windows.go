@@ -193,7 +193,7 @@ func (b *windowsLocalBackend) probeReadinessLocked(ctx context.Context) (returnE
 		return err
 	}
 	cmdPath := filepath.Clean(filepath.Join(systemDirectory, "cmd.exe"))
-	environment, err := buildLocalEnvironment(filepath.Join(rootPath, ".traverse-board", "home"), filepath.Join(rootPath, ".traverse-board", "tmp"), []localPinnedRoot{{path: systemDirectory}}, nil)
+	environment, err := buildLocalEnvironment(filepath.Join(rootPath, ".universal-code", "home"), filepath.Join(rootPath, ".universal-code", "tmp"), []localPinnedRoot{{path: systemDirectory}}, nil)
 	if err != nil {
 		return err
 	}
@@ -722,7 +722,7 @@ func localAppContainerDirectory(drydock, profileName string) (string, error) {
 	if !validLocalProfileName(profileName) || !validLocalHostRoot(drydock) {
 		return "", ErrLocalSandboxBoundary
 	}
-	root := filepath.Clean(filepath.Join(drydock, ".traverse-board", "home", "Packages",
+	root := filepath.Clean(filepath.Join(drydock, ".universal-code", "home", "Packages",
 		strings.ToLower(profileName)))
 	if !localHostPathWithin(root, drydock) {
 		return "", ErrLocalSandboxBoundary

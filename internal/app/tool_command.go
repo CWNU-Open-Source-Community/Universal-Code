@@ -12,11 +12,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/scriptprocess"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scriptprocess"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 )
 
 type toolListRow struct {
@@ -58,7 +58,7 @@ func (a *App) toolSchema(args []string) error {
 		return err
 	}
 	if fs.NArg() > 1 {
-		return errors.New("usage: cyberagent tool schema [tool]")
+		return errors.New("usage: universal-code tool schema [tool]")
 	}
 	var value any = toolgateway.AllSupervisorToolDefinitions()
 	if fs.NArg() == 1 {
@@ -89,7 +89,7 @@ func (a *App) toolInvoke(ctx context.Context, args []string) error {
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*runID) == "" || strings.TrimSpace(*operationKey) == "" ||
 		(flagWasSet(fs, "payload") == flagWasSet(fs, "payload-file")) {
-		return errors.New("usage: cyberagent tool invoke <tool> --run <id> --operation-key <key> (--payload <json> | --payload-file <path>)")
+		return errors.New("usage: universal-code tool invoke <tool> --run <id> --operation-key <key> (--payload <json> | --payload-file <path>)")
 	}
 	tool := toolgateway.ToolName(strings.TrimSpace(fs.Arg(0)))
 	if _, found := toolgateway.StructuredMemoryToolDefinition(tool); !found {
@@ -244,7 +244,7 @@ func (a *App) toolShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent tool show <proposal-id>")
+		return errors.New("usage: universal-code tool show <proposal-id>")
 	}
 	tool, err := a.proposalTool(ctx, fs.Arg(0))
 	if err != nil {
@@ -269,7 +269,7 @@ func (a *App) toolShow(ctx context.Context, args []string) error {
 		}
 		return a.printSourceArtifacts(ctx, process.ID)
 	case toolgateway.ReplaceFileTool:
-		return errors.New("file edit proposals are inspected with `cyberagent edit show`")
+		return errors.New("file edit proposals are inspected with `universal-code edit show`")
 	default:
 		return fmt.Errorf("unsupported proposal tool %q", tool)
 	}
@@ -281,7 +281,7 @@ func (a *App) toolApprove(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent tool approve <proposal-id>")
+		return errors.New("usage: universal-code tool approve <proposal-id>")
 	}
 	return a.reviewToolProposal(ctx, toolgateway.ReviewRequest{
 		Action: toolgateway.ReviewApprove, ProposalID: fs.Arg(0), ReviewedBy: "cli",
@@ -295,7 +295,7 @@ func (a *App) toolDeny(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent tool deny <proposal-id> [--reason <reason>]")
+		return errors.New("usage: universal-code tool deny <proposal-id> [--reason <reason>]")
 	}
 	return a.reviewToolProposal(ctx, toolgateway.ReviewRequest{
 		Action: toolgateway.ReviewDeny, ProposalID: fs.Arg(0), ReviewedBy: "cli", Reason: *reason,
@@ -308,7 +308,7 @@ func (a *App) reviewToolProposal(ctx context.Context, request toolgateway.Review
 		return err
 	}
 	if tool == toolgateway.ReplaceFileTool {
-		return errors.New("file edits use `cyberagent edit review-approve|review-deny`; approved Run-bound edits require a separate `cyberagent edit apply`")
+		return errors.New("file edits use `universal-code edit review-approve|review-deny`; approved Run-bound edits require a separate `universal-code edit apply`")
 	}
 	request.Tool = tool
 	outcome, err := a.newToolGateway().Review(ctx, request)

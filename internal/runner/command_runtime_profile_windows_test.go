@@ -21,7 +21,7 @@ func TestCommandRuntimeWindowsPowerShell5BindsWorkspaceProfileBeforeLaunch(t *te
 		t.Fatal(err)
 	}
 	executable := filepath.Join(windowsRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", executable)
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", executable)
 	t.Setenv("USERPROFILE", t.TempDir())
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "work"), 0o700); err != nil {
@@ -89,7 +89,7 @@ func TestCommandRuntimeWindowsPowerShell5ProfileWatchdogReapsProcess(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", filepath.Join(windowsRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"))
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", filepath.Join(windowsRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"))
 	spec := commandRuntimeTestPowerShellSpec()
 	spec.Script = "Start-Sleep -Seconds 30"
 	resolved, err := NormalizeCommandRuntimeSpec(spec, t.TempDir())
@@ -175,7 +175,7 @@ func TestCommandRuntimeWindowsPowerShell7KeepsExistingProfileEnvironment(t *test
 		t.Fatal(err)
 	}
 	executable := commandRuntimeTestPowerShellImage(t, runtimeRoot, "pwsh.exe")
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", executable)
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", executable)
 	resolved, err := NormalizeCommandRuntimeSpec(commandRuntimeTestPowerShellSpec(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)

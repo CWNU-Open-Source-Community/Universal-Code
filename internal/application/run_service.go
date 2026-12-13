@@ -8,16 +8,16 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 type RunStore interface {
@@ -79,7 +79,7 @@ type CreateRunRequest struct {
 	Budget               domain.Budget
 	RequestedBudget      *domain.Budget
 	RequestedBy          string
-	// ProjectConfig is the validated, narrowed .prayu snapshot. It can only
+	// ProjectConfig is the validated, narrowed .universal-code snapshot. It can only
 	// reduce the requested budget and profiles; any widening was already
 	// rejected by the caller, and the Run pins this exact view at creation.
 	ProjectConfig *projectconfig.Effective

@@ -1,6 +1,8 @@
 package store
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,13 +10,29 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/testfixtures/legacyskill"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/testfixtures/legacyskill"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
+
+// This fixture writes the snapshot descriptor and its digest exactly as v196
+// did. The current writer emits a different format, rejected by the v184 guard.
+type v196PluginStore struct{ *SQLiteStore }
+
+func (s v196PluginStore) CreatePluginInstallation(ctx context.Context, value plugins.Installation, archive []byte) (plugins.Installation, bool, error) {
+	snapshot := *value.Snapshot
+	snapshot.Format = "traverse-skill"
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		return plugins.Installation{}, false, err
+	}
+	value.Snapshot = &snapshot
+	value.PackageFingerprint = pluginStoreDigest(append([]byte(plugins.PortableInstallationProtocol+"\x00"), encoded...))
+	return s.SQLiteStore.CreatePluginInstallation(ctx, value, archive)
+}
 
 func TestSchemaV197PreservesV196LegacyAndPluginSelections(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v196-selections.db")
@@ -36,7 +54,7 @@ func TestSchemaV197PreservesV196LegacyAndPluginSelections(t *testing.T) {
 	}
 	builtins, _ := skills.BuiltinRegistry()
 	objects, _ := skills.NewLocalPackageObjectStore(t.TempDir())
-	imported, err := application.NewSkillPackageRegistryService(st, objects, builtins).Import(t.Context(), application.ImportSkillPackageRequest{
+	imported, err := application.NewSkillPackageRegistryService(v196PluginStore{st}, objects, builtins).Import(t.Context(), application.ImportSkillPackageRequest{
 		Raw: raw, Surface: domain.ExecutionSurfaceCode, OperationKey: "v196-plugin-import", InstalledBy: "operator", ConfirmUntrusted: true})
 	if err != nil || imported.Installation == nil {
 		t.Fatalf("import old Plugin selection fixture: %+v %v", imported, err)
@@ -107,6 +125,14 @@ func TestSchemaV197PreservesV196LegacyAndPluginSelections(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	// The old descriptor is still readable but cannot be supplied to a new import.
+	current, err := plugins.NewService(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := current.StageSnapshot(t.Context(), *value.Snapshot, raw, value.Source, "", "operator", ""); err == nil || !strings.Contains(err.Error(), "retired format") {
+		t.Fatalf("accepted retired staging format or failed for an unrelated reason: %v", err)
+	}
 	afterLedger, err := st.loadAppliedMigrations(t.Context())
 	if err != nil {
 		t.Fatal(err)

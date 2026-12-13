@@ -1,12 +1,14 @@
 # 真实联网搜索失败的诊断与修复
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_SEARCH_RELIABILITY_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-13。现场诊断、原因分类和界面反馈修复及本地预览构建已完成；**实际 DeepSeek Flash 原生联网搜索仍失败**。本报告不以定向测试通过替代真实搜索验收，旧长任务验收失败保持原结论。
 
 ## 已确认的现场事实
 
-用户运行的是上一批最终 `delivery-v2/TraverseBoard-UX-Context-Reliability.exe`，SHA `c77125ee53af3d83f055af9708e8e8d8fd1ed0f74bd9749114d152325a89e234`，不是因仍在运行旧包。只读核对真实数据库匹配截图的 Agent、两条中英文查询及 `response_invalid`；路由为 `official-deepseek/deepseek-v4-flash`，官方 `/responses` 端点、provider_native 策略。没有写入或重试用户对话，没有停止用户应用。
+用户运行的是上一批最终 `delivery-v2/UniversalCode-UX-Context-Reliability.exe`，SHA `c77125ee53af3d83f055af9708e8e8d8fd1ed0f74bd9749114d152325a89e234`，不是因仍在运行旧包。只读核对真实数据库匹配截图的 Agent、两条中英文查询及 `response_invalid`；路由为 `official-deepseek/deepseek-v4-flash`，官方 `/responses` 端点、provider_native 策略。没有写入或重试用户对话，没有停止用户应用。
 
 两条工具失败记录不必对应两次实际HTTP请求：适配器对同一配置的失败有短时负缓存。本次不凭工具卡片数量推算实际请求次数。
 
@@ -45,7 +47,7 @@
 - 前端：3个测试文件共62项通过，typecheck及Vite生产构建退出0；包含暂停解除与原请求标识重试不提交新消息、普通发送继续、失败搜索和成功空结果的区分。
 - 12个改动文件已分别冻结，独立源码复核未发现必修问题；定向 `git diff --check` 退出0。以上验证不代表供应商搜索成功。
 - 前端资产：`index-DU5IK5K2.js`、`index-CypxNa1Z.css`，共116项，已逐文件验证嵌入。
-- 新本地反馈预览 [TraverseBoard-UX-Search-Feedback.exe]（本地保留证据，未公开：`output/playwright/ux-search-reliability/delivery/TraverseBoard-UX-Search-Feedback.exe`），版本 `v0.1.0-ux-search-feedback`，105794048字节；SHA256 `bde907d80a267a225b7bb3d1e245cb2b854c87c41f33c978931921eda224b916`，root已独立复核SHA。构建退出0、20/20项静态核对通过，1810项构建源输入及12项本批改动构建前后稳定。详见 `delivery/delivery-result.json`、`native-artifact-validation.json`。
+- 新本地反馈预览 [UniversalCode-UX-Search-Feedback.exe]（本地保留证据，未公开：`output/playwright/ux-search-reliability/delivery/UniversalCode-UX-Search-Feedback.exe`），版本 `v0.1.0-ux-search-feedback`，105794048字节；SHA256 `bde907d80a267a225b7bb3d1e245cb2b854c87c41f33c978931921eda224b916`，root已独立复核SHA。构建退出0、20/20项静态核对通过，1810项构建源输入及12项本批改动构建前后稳定。详见 `delivery/delivery-result.json`、`native-artifact-validation.json`。
 - 新包未启动，不覆盖或重启用户旧包。构包前后PID63676仍为旧路径和原SHA，原生窗口交互尚未实测。此包只修错误分类及反馈，不作为搜索已恢复的交付。
 
 冻结及详细日志：`provider-search-failure-freeze.json`、`typed-failure-freeze.json`、`ui/ui-source-freeze.json`，均位于 `output/playwright/ux-search-reliability`。源工作树开工880项dirty全部保留，不产品commit/push/release。

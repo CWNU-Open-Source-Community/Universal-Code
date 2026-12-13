@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 // The test owns no provider credentials. An external runner can dispatch each
@@ -217,9 +217,9 @@ func qualityExchange(t *testing.T, dir, stage string, req llm.ChatRequest) (*llm
 }
 
 func TestThreadCompactionQualityExchange(t *testing.T) {
-	dir := os.Getenv("TRAVERSE_COMPACTION_QUALITY_DIR")
+	dir := os.Getenv("UNIVERSAL_CODE_COMPACTION_QUALITY_DIR")
 	if dir == "" {
-		t.Skip("set TRAVERSE_COMPACTION_QUALITY_DIR to capture requests and replay real responses")
+		t.Skip("set UNIVERSAL_CODE_COMPACTION_QUALITY_DIR to capture requests and replay real responses")
 	}
 	runThreadCompactionQuality(t, dir, qualityFromFiles)
 }
@@ -240,7 +240,7 @@ func runThreadCompactionQuality(t *testing.T, dir string, mode qualityMode) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
-	route := os.Getenv("TRAVERSE_COMPACTION_QUALITY_ROUTE")
+	route := os.Getenv("UNIVERSAL_CODE_COMPACTION_QUALITY_ROUTE")
 	if route == "" {
 		route = "deepseek/deepseek-v4-flash"
 	}
@@ -250,7 +250,7 @@ func runThreadCompactionQuality(t *testing.T, dir string, mode qualityMode) {
 	}
 	window := llm.DefaultContextWindow()
 	var requestedWindow *int
-	if option := os.Getenv("TRAVERSE_COMPACTION_QUALITY_WINDOW"); option != "" {
+	if option := os.Getenv("UNIVERSAL_CODE_COMPACTION_QUALITY_WINDOW"); option != "" {
 		tokens, err := strconv.Atoi(option)
 		if err != nil {
 			t.Fatal(err)

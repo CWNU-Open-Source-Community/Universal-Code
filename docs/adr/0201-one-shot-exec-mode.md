@@ -1,5 +1,7 @@
 # ADR 0201: One-shot exec mode
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0201-one-shot-exec-mode.md)
+
 - Status: Proposed
 - Date: 2026-11-09
 - Scope: CLI surfaces and non-interactive execution
@@ -24,7 +26,7 @@ one-shot command should.
 
 ## Decision (proposed)
 
-1. **Composition, not a new runtime.** `cyberagent exec` composes existing
+1. **Composition, not a new runtime.** `universal-code exec` composes existing
    primitives: ordinary Run creation (workspace, profile, route, budget,
    project config and instruction discovery — the same fail-closed rules as
    `run create`), then one Thread turn executed synchronously in-process by

@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const (
@@ -101,7 +101,7 @@ func (s *CodeHandoffExportService) Build(ctx context.Context, runID string,
 	digest := sha256.Sum256(content)
 	return CodeHandoffExport{
 		ProtocolVersion: CodeHandoffExportProtocolVersion, Format: format,
-		Filename: "cyberagent-code-handoff-" + safeHandoffFilenameID(handoff.RunID) + "." + extension,
+		Filename: "universal-code-code-handoff-" + safeHandoffFilenameID(handoff.RunID) + "." + extension,
 		MIMEType: mimeType, RunID: handoff.RunID,
 		SourceEventSequence: handoff.SourceEventSequence, GeneratedAt: handoff.GeneratedAt,
 		ContentSHA256: hex.EncodeToString(digest[:]), ContentBytes: len(content),
@@ -111,7 +111,7 @@ func (s *CodeHandoffExportService) Build(ctx context.Context, runID string,
 
 func renderCodeHandoffMarkdown(value CodeHandoff) string {
 	var output strings.Builder
-	output.WriteString("# CyberAgent Code Handoff\n\n")
+	output.WriteString("# Universal-Code Code Handoff\n\n")
 	fmt.Fprintf(&output, "- Run: `%s`\n", markdownCell(value.RunID))
 	fmt.Fprintf(&output, "- Mission: `%s`\n", markdownCell(value.MissionID))
 	fmt.Fprintf(&output, "- Session: `%s`\n", markdownCell(value.SessionID))

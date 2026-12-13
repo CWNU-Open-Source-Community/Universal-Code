@@ -8,7 +8,7 @@ import type { V2SettingsSection } from "./sidebar";
 import { useConnectionStore } from "../../state/connection";
 
 function mount(client: Partial<APIClient>, section: V2SettingsSection, threadID = "", desktop = false) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const view = (currentSection: V2SettingsSection) => <QueryClientProvider client={queryClient}><LocaleProvider>
     <V2Settings client={{ extensionInventory: vi.fn().mockResolvedValue(emptyExtensions), ...client } as APIClient} desktop={desktop} onOpenHistory={vi.fn()}
@@ -196,9 +196,9 @@ describe("shared advanced settings", () => {
     mount({}, "records");
     await user.click(screen.getByRole("button", { name: "紧凑" }));
     await user.click(screen.getByRole("button", { name: "完整诊断" }));
-    expect(window.localStorage.getItem("prayu.ui-density")).toBe("compact");
-    expect(document.documentElement.dataset.prayuDensity).toBe("compact");
-    expect(window.localStorage.getItem("prayu.run-navigation.v1")).toBe("diagnostic");
+    expect(window.localStorage.getItem("universal-code.ui-density")).toBe("compact");
+    expect(document.documentElement.dataset.universalCodeDensity).toBe("compact");
+    expect(window.localStorage.getItem("universal-code.run-navigation.v1")).toBe("diagnostic");
   });
 
   it("reports unknown versions on health failure instead of displaying a fabricated development version", async () => {

@@ -42,7 +42,7 @@ func TestEmbeddedWASIExecutesPinnedFixtureAndValidatesResult(t *testing.T) {
 
 func TestEmbeddedWASIModuleDigestIsPinned(t *testing.T) {
 	digest := sha256.Sum256(embeddedAnalyzerFixtureWASM)
-	const expected = "570a0dec1c6e70ce15ecb82abccf6186c7e6b2f0c319bc75e9876e320fd279ee"
+	const expected = "0dee763c2e82cf101ffa2a742093deefa2405e6979ce7b3161ab1ecf9139ed39"
 	if actual := hex.EncodeToString(digest[:]); actual != expected {
 		t.Fatalf("embedded analyzer fixture changed without provenance review: %s", actual)
 	}

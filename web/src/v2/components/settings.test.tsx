@@ -12,7 +12,7 @@ const render = (ui: ReactNode) => renderComponent(ui, { wrapper: LocaleProvider 
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  window.localStorage.removeItem("prayu.locale.v1");
+  window.localStorage.removeItem("universal-code.locale.v1");
 });
 
 it("mounts real environment settings from the production settings section and reads all backends", async () => {
@@ -221,7 +221,7 @@ describe("V2 general permission summary", () => {
     expect(screen.getByRole("button", { name: "Manage current task permissions" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "View license" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en-US");
-    expect(window.localStorage.getItem("prayu.locale.v1")).toBe("en-US");
+    expect(window.localStorage.getItem("universal-code.locale.v1")).toBe("en-US");
 
     view.rerender(draw("appearance"));
     expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe("V2 general permission summary", () => {
     expect(screen.getByRole("heading", { name: "常规", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "查看许可" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("zh-CN");
-    expect(window.localStorage.getItem("prayu.locale.v1")).toBe("zh-CN");
+    expect(window.localStorage.getItem("universal-code.locale.v1")).toBe("zh-CN");
   });
 
   it("uses neutral management actions instead of hard-coded enabled switches", async () => {
@@ -399,7 +399,7 @@ describe("V2 model provider catalog", () => {
 
 describe("V2 permission settings hierarchy", () => {
   it("keeps daily permissions separate from advanced environment and network settings", async () => {
-    window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+    window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
     const getThreadExecutionPermission = vi.fn();
     const get = vi.fn();
     const changeThreadExecutionPermission = vi.fn();
@@ -445,17 +445,17 @@ describe("V2 permission settings hierarchy", () => {
 
 describe("V2 appearance and mist glass controls", () => {
   afterEach(() => {
-    window.localStorage.removeItem("prayu.theme");
-    window.localStorage.removeItem("prayu.glass");
-    window.localStorage.removeItem("prayu.reviewColors");
-    delete document.documentElement.dataset.prayuTheme;
+    window.localStorage.removeItem("universal-code.theme");
+    window.localStorage.removeItem("universal-code.glass");
+    window.localStorage.removeItem("universal-code.reviewColors");
+    delete document.documentElement.dataset.universalCodeTheme;
     document.documentElement.style.colorScheme = "";
-    document.documentElement.style.removeProperty("--prayu-diff-add");
-    document.documentElement.style.removeProperty("--prayu-diff-delete");
+    document.documentElement.style.removeProperty("--universal-code-diff-add");
+    document.documentElement.style.removeProperty("--universal-code-diff-delete");
   });
 
   it("reveals glass tuning controls when glass theme is selected and syncs CSS variables", async () => {
-    window.localStorage.setItem("prayu.theme", "dark");
+    window.localStorage.setItem("universal-code.theme", "dark");
     const user = userEvent.setup();
     render(<QueryClientProvider client={new QueryClient()}>
       <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
@@ -469,46 +469,46 @@ describe("V2 appearance and mist glass controls", () => {
       .toEqual(["系统", "浅色", "深色", "雾透", "速写本"]);
     await user.click(within(themeGroup).getByRole("button", { name: "系统" }));
     expect(within(themeGroup).getByRole("button", { name: "系统" })).toHaveAttribute("aria-pressed", "true");
-    expect(window.localStorage.getItem("prayu.theme")).toBe("system");
+    expect(window.localStorage.getItem("universal-code.theme")).toBe("system");
     await user.click(within(themeGroup).getByRole("button", { name: "雾透" }));
 
     const glassRegion = screen.getByRole("region", { name: "雾透玻璃参数" });
     expect(glassRegion).toBeVisible();
-    expect(document.documentElement.dataset.prayuTheme).toBe("glass");
-    expect(document.documentElement.dataset.prayuGlassMode).toBe("mica");
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
 
     const resetButton = within(glassRegion).getByRole("button", { name: "还原默认值" });
     expect(resetButton).toBeDisabled();
 
     await user.click(within(glassRegion).getByRole("button", { name: "兼容模式" }));
-    expect(document.documentElement.dataset.prayuGlassMode).toBe("compat");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("compat");
     expect(resetButton).toBeEnabled();
 
     await user.click(within(glassRegion).getByRole("button", { name: "磨砂" }));
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-blur")).toBe("12px");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-frost")).toBe("0.9");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("12px");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.9");
 
     fireEvent.change(within(glassRegion).getByRole("slider", { name: "背景亮度" }), {
       target: { value: "80" },
     });
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-brightness-white")).toBe("0.6");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0.6");
 
     const glowSwitch = within(glassRegion).getByRole("switch", { name: "氛围光斑" });
     await user.click(glowSwitch);
     expect(glowSwitch).toHaveAttribute("aria-checked", "true");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-glow")).toBe("1");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("1");
 
     await user.click(resetButton);
-    expect(document.documentElement.dataset.prayuGlassMode).toBe("mica");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-blur")).toBe("5px");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-frost")).toBe("0.4");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-brightness-white")).toBe("0");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-glow")).toBe("0");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("5px");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.4");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("0");
     expect(resetButton).toBeDisabled();
   });
 
   it("selects Sketchbook by keyboard, hides Mist tuning and restores the saved selection", async () => {
-    window.localStorage.setItem("prayu.locale.v1", "en-US");
+    window.localStorage.setItem("universal-code.locale.v1", "en-US");
     const user = userEvent.setup();
     const appearance = <QueryClientProvider client={new QueryClient()}>
       <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
@@ -524,7 +524,7 @@ describe("V2 appearance and mist glass controls", () => {
     expect(sketchbook).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(sketchbook).toHaveAttribute("aria-pressed", "true");
-    expect(document.documentElement.dataset.prayuTheme).toBe("sketchbook");
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("sketchbook");
     expect(screen.queryByRole("region", { name: "Mist glass tuning" })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Added color")).toHaveValue("#326747"));
 
@@ -534,7 +534,7 @@ describe("V2 appearance and mist glass controls", () => {
   });
 
   it("edits review colors per theme and restores the theme default", async () => {
-    window.localStorage.setItem("prayu.theme", "light");
+    window.localStorage.setItem("universal-code.theme", "light");
     const user = userEvent.setup();
     render(<QueryClientProvider client={new QueryClient()}>
       <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
@@ -547,12 +547,12 @@ describe("V2 appearance and mist glass controls", () => {
     const removed = screen.getByLabelText("删除色");
     await waitFor(() => expect(added).toHaveValue("#7ee787"));
     expect(removed).toHaveValue("#ffa198");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#7ee787");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#7ee787");
 
     fireEvent.change(added, { target: { value: "#66ccff" } });
     expect(added).toHaveValue("#66ccff");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#66ccff");
-    expect(JSON.parse(window.localStorage.getItem("prayu.reviewColors") ?? "{}")).toEqual({
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#66ccff");
+    expect(JSON.parse(window.localStorage.getItem("universal-code.reviewColors") ?? "{}")).toEqual({
       dark: { add: "#66ccff", remove: "#ffa198" },
     });
 
@@ -565,8 +565,8 @@ describe("V2 appearance and mist glass controls", () => {
     expect(reset).toBeEnabled();
     await user.click(reset);
     expect(screen.getByLabelText("新增色")).toHaveValue("#7ee787");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#7ee787");
-    expect(window.localStorage.getItem("prayu.reviewColors")).toBeNull();
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#7ee787");
+    expect(window.localStorage.getItem("universal-code.reviewColors")).toBeNull();
     expect(reset).toBeDisabled();
   });
 });

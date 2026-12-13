@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 )
 
 func autoFileEditFixture(t *testing.T) (*SQLiteStore, domain.Run, WorkspaceRecord, fileedit.AutoAuthorization) {
@@ -272,7 +272,7 @@ func TestAutomaticFileEditPreWriteCheckFencesWorkspacePublish(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("late revocation wrote target: %v", err)
 	}
-	staged, err := filepath.Glob(filepath.Join(workspace.RootPath, ".cyberagent-edit-*"))
+	staged, err := filepath.Glob(filepath.Join(workspace.RootPath, ".universal-code-edit-*"))
 	if err != nil || len(staged) != 0 {
 		t.Fatalf("late revocation left staging files: paths=%v err=%v", staged, err)
 	}

@@ -245,7 +245,7 @@ func sbxNamespaceRecoveryBackend(t *testing.T, config SBXBackendConfig, fake *sb
 func sbxNamespaceRecoveryRecord(request SBXRunRequest, phase string) sbxRecord {
 	return sbxRecord{AppName: SBXAppName, Version: SBXPolicyVersion,
 		OperationDigest: sbxDigest("namespace-recovery"), RequestFingerprint: request.RequestFingerprint,
-		Name: "traverse-sbx-" + strings.Repeat("a", 32), ID: "00000000-0000-0000-0000-000000000001",
+		Name: "universal-code-sbx-" + strings.Repeat("a", 32), ID: "00000000-0000-0000-0000-000000000001",
 		Workspace: request.DrydockRoot, Phase: phase, Removed: phase == "removed"}
 }
 

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // These gates are Go-owned and run before the next model request. Bind their

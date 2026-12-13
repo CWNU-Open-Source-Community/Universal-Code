@@ -16,7 +16,7 @@ func TestListModulesPreservesDependencyDirectoryWithSpaces(t *testing.T) {
 		filepath.Join(dependency, "go.mod"):  "module example.com/spaced\n\ngo 1.26.9\n",
 		filepath.Join(dependency, "dep.go"):  "package spaced\nconst Value = 1\n",
 		filepath.Join(dependency, "LICENSE"): "MIT License\nPermission is hereby granted, free of charge\n",
-		filepath.Join(root, "go.mod"): "module cyberagent-workbench\n\ngo 1.26.9\n" +
+		filepath.Join(root, "go.mod"): "module github.com/CWNU-Open-Source-Community/Universal-Code\n\ngo 1.26.9\n" +
 			"require example.com/spaced v0.0.0\nreplace example.com/spaced => \"" + filepath.ToSlash(dependency) + "\"\n",
 		filepath.Join(root, "main.go"): "package main\nimport _ \"example.com/spaced\"\nfunc main() {}\n",
 	} {

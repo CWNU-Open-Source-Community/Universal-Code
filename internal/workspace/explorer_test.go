@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func TestExplorerReturnsBoundedRedactedEvidenceWithoutRootAuthority(t *testing.T) {
@@ -23,7 +23,7 @@ func TestExplorerReturnsBoundedRedactedEvidenceWithoutRootAuthority(t *testing.T
 	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".cyberagent-edit-hidden"),
+	if err := os.WriteFile(filepath.Join(root, ".universal-code-edit-hidden"),
 		[]byte("staging"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestExplorerReturnsBoundedRedactedEvidenceWithoutRootAuthority(t *testing.T
 		t.Fatal(err)
 	}
 	if strings.Contains(string(encoded), root) ||
-		strings.Contains(string(encoded), ".cyberagent-edit-hidden") {
+		strings.Contains(string(encoded), ".universal-code-edit-hidden") {
 		t.Fatalf("directory exposed a root or staging file: %s", encoded)
 	}
 

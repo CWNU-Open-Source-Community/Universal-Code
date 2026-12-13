@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestSupervisorTruncatedCompactionRetainsFailedUsageOnce(t *testing.T) {

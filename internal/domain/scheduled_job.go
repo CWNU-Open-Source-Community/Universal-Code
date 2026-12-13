@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/durableoperation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/durableoperation"
 )
 
 const (

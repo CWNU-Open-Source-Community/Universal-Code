@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 

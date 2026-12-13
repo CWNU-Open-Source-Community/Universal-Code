@@ -1,5 +1,7 @@
 # ADR 0126: Exact Legacy v97 Docker Trigger Compatibility
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0126-legacy-v97-docker-trigger-compatibility.md)
+
 Date: 2026-08-22
 
 ## Status / 状态
@@ -23,7 +25,7 @@ predicates binding the final transition to the cleanup receipt's lease identity.
 were stricter than the canonical trigger and did not grant additional authority.
 
 The Windows portable ZIP is install-free, but it deliberately uses the shared user data home
-`%USERPROFILE%\.cyberagent-workbench` unless `CYBERAGENT_HOME` is set. Extracting a new ZIP
+`%USERPROFILE%\.universal-code` unless `UNIVERSAL_CODE_HOME` is set. Extracting a new ZIP
 therefore does not create an isolated database and exposed this upgrade gap.
 
 `v0.1.0-rc.2` 在已有用户数据目录中发现 v97 校验和为
@@ -33,8 +35,8 @@ therefore does not create an isolated database and exposed this upgrade gap.
 对象中只有 `trg_sandbox_docker_lifecycle_cleanup_receipt_insert` 不同：旧预览 trigger 多了
 两项 final transition 与 cleanup receipt lease identity 的绑定条件。旧定义更严格，并未扩大权限。
 
-Windows 便携 ZIP 的含义是免安装；除非显式设置 `CYBERAGENT_HOME`，它仍使用共享用户数据目录
-`%USERPROFILE%\.cyberagent-workbench`。因此重新解压不会产生隔离数据库，并暴露了这个升级缺口。
+Windows 便携 ZIP 的含义是免安装；除非显式设置 `UNIVERSAL_CODE_HOME`，它仍使用共享用户数据目录
+`%USERPROFILE%\.universal-code`。因此重新解压不会产生隔离数据库，并暴露了这个升级缺口。
 
 ## Decision / 决策
 
@@ -63,7 +65,7 @@ Windows 便携 ZIP 的含义是免安装；除非显式设置 `CYBERAGENT_HOME`�
 
 ## Rejected alternatives / 拒绝方案
 
-- deleting or silently resetting `cyberagent.db`;
+- deleting or silently resetting `universal-code.db`;
 - changing the recorded v97 checksum in place;
 - accepting every v97 checksum or matching only by migration name;
 - accepting the preview checksum without repairing the trigger;

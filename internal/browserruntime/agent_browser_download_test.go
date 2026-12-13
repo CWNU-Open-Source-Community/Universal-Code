@@ -571,7 +571,7 @@ func TestAgentBrowserDownloadSuggestedFilenameNeverBecomesAPath(t *testing.T) {
 }
 
 // TestAgentBrowserRealDownloadQuarantine requires the opt-in real installed
-// browser (TRAVERSE_TEST_AGENT_BROWSER=1): it captures a real click-initiated
+// browser (UNIVERSAL_CODE_TEST_AGENT_BROWSER=1): it captures a real click-initiated
 // download end to end and verifies the GUID-named quarantine capture.
 func TestAgentBrowserRealDownloadQuarantine(t *testing.T) {
 	r, _ := agentBrowserTestRuntime(t)

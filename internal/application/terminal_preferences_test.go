@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	terminalruntime "cyberagent-workbench/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
 )
 
 func terminalPreferencesFixture(t *testing.T, mode string) (debugTerminalAgentFixture, *TerminalPreferencesController) {

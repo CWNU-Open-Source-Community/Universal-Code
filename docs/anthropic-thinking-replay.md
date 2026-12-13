@@ -1,6 +1,6 @@
 # Anthropic thinking and direct-tool replay
 
-Traverse Board preserves native Anthropic Messages thinking during supported
+Universal-Code preserves native Anthropic Messages thinking during supported
 direct-tool exchanges in both Chat and SSE streaming. This support does not
 enable thinking automatically or grant additional tool permissions.
 

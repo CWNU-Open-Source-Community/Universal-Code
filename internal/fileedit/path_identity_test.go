@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestManagerPreservesWhitespaceInFileOperations(t *testing.T) {

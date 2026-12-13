@@ -1,10 +1,10 @@
 package application
 
 import (
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
 	"encoding/json"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"strings"
 	"testing"
 	"time"

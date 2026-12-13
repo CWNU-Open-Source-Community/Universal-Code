@@ -16,9 +16,9 @@ import (
 	"time"
 	"unsafe"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 	"golang.org/x/sys/windows"
 )
 
@@ -117,7 +117,7 @@ func TestFixedOperatorWindowsNativeDiagnostic(t *testing.T) {
 			_ = command.Wait()
 		}
 	})
-	command.Env = []string{"TRAVERSE_FIXED_DIAGNOSTIC_CHILD=1"}
+	command.Env = []string{"UNIVERSAL_CODE_FIXED_DIAGNOSTIC_CHILD=1"}
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestFixedOperatorWindowsNativeDiagnostic(t *testing.T) {
 }
 
 func TestFixedOperatorWindowsNativeDiagnosticChild(t *testing.T) {
-	if os.Getenv("TRAVERSE_FIXED_DIAGNOSTIC_CHILD") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_FIXED_DIAGNOSTIC_CHILD") != "1" {
 		return
 	}
 	fmt.Println("diagnostic-ready")

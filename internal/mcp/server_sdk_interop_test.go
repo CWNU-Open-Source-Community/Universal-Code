@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -54,7 +54,7 @@ func TestMCPServerStandardSDKStatelessInterop(t *testing.T) {
 	if err != nil || len(templates.ResourceTemplates) != 0 {
 		t.Fatalf("standard resource template catalog: %v %#v", err, templates)
 	}
-	resource, err := session.ReadResource(ctx, &sdk.ReadResourceParams{URI: "cyberagent://run/summary"})
+	resource, err := session.ReadResource(ctx, &sdk.ReadResourceParams{URI: "universal-code://run/summary"})
 	if err != nil || len(resource.Contents) != 1 || !strings.Contains(resource.Contents[0].Text, "run-1") {
 		t.Fatalf("standard resources/read: %v %#v", err, resource)
 	}

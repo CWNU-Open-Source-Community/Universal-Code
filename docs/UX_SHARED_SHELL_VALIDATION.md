@@ -1,5 +1,7 @@
 # 统一应用框架、Inspector 与设置：实施验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_SHARED_SHELL_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-11，Asia/Hong_Kong。用户明确要求“开始重构吧”后的实施记录。实施树为 `<workspace>`，分支 `codex/ux-journey-convergence`，HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2`。包含此前 A–S 的未提交修改，本阶段未提交、推送、合并或发布，也未改后端/API/数据库协议。原工作树只同步工作必读。
@@ -38,7 +40,7 @@
 
 ## Windows 试用包
 
-[下载或打开所在文件：TraverseBoard-UX-Shared-Shell.exe]（本地保留证据，未公开：`output/playwright/ux-shared-shell/TraverseBoard-UX-Shared-Shell.exe`）。普通 GUI 本地预览，版本 `v0.1.0-ux-shared-shell-preview`、Modified=true，大小 103,814,144 B，SHA-256 `defc3aad2909523c4ed7534d445e9ca2f65e880f3381a43d1b56f624a843b03b`。
+[下载或打开所在文件：UniversalCode-UX-Shared-Shell.exe]（本地保留证据，未公开：`output/playwright/ux-shared-shell/UniversalCode-UX-Shared-Shell.exe`）。普通 GUI 本地预览，版本 `v0.1.0-ux-shared-shell-preview`、Modified=true，大小 103,814,144 B，SHA-256 `defc3aad2909523c4ed7534d445e9ca2f65e880f3381a43d1b56f624a843b03b`。
 
 Go production desktop 构建通过；PE 为 Windows amd64 GUI 子系统，PerMonitorV2/asInvoker manifest、15 图标和全部 116 个前端文件名称/正文静态验证通过，包含最终 JS。详情见 [原生产物报告]（本地保留证据，未公开：`output/playwright/ux-shared-shell/native-preview-validation.md`）。未启动该包，未覆盖旧 S 包、未触碰用户原生窗口或安全设置；不是签名发布。
 

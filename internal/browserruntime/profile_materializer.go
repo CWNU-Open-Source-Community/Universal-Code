@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const (
@@ -955,7 +955,7 @@ func writeProfileOwnerMarkerAtomic(directory string, marker ProfileOwnerMarker) 
 	if err != nil || len(raw) == 0 || len(raw) > MaxProfileMarkerBytes {
 		return errors.New("browser Profile owner marker is oversized")
 	}
-	temporary := filepath.Join(directory, ".prayu-owner-"+marker.Fingerprint[:16]+".tmp")
+	temporary := filepath.Join(directory, ".universal-code-owner-"+marker.Fingerprint[:16]+".tmp")
 	final := filepath.Join(directory, ProfileOwnerMarkerName)
 	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {

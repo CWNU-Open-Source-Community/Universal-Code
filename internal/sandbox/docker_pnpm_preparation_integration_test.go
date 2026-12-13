@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // Uses the product's fixed runner, read-only rootfs, scratch HOME, network-none

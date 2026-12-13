@@ -22,7 +22,7 @@ rebase/cherry-pick/bisect 状态机与产品管理的 worktree。它只执行 Go
 Advanced Git is available only when all of these independent gates are true:
 
 - the process starts with `--enable-git-advanced`; the managed worktree root is either an
-  explicit operator-selected path or the product-owned directory below `CYBERAGENT_HOME`;
+  explicit operator-selected path or the product-owned directory below `UNIVERSAL_CODE_HOME`;
 - permission control, operator approval, approval control, and Workspace Checkpoint
   control are enabled in the same process;
 - the Run is active in `Code/Deliver`, uses Local, Docker Engine, or Docker Sandboxes
@@ -32,7 +32,7 @@ Advanced Git is available only when all of these independent gates are true:
   operator approved that exact approval fingerprint once.
 
 高级 Git 只有在以下独立门禁同时成立时才可用：进程显式启用 capability，受管
-worktree 根由操作者指定或使用 `CYBERAGENT_HOME` 下的产品目录；权限控制、操作者审批、
+worktree 根由操作者指定或使用 `UNIVERSAL_CODE_HOME` 下的产品目录；权限控制、操作者审批、
 Approval 控制和 Workspace Checkpoint 控制全部开启；
 Run 处于 `Code/Deliver`，选择 Local、Docker Engine 或 Docker Sandboxes，禁网并持有当前非 conservative 权限和 active lease；
 最后还必须针对当前进程 generation 渲染 preview，并由操作者一次性批准它的精确指纹。
@@ -105,15 +105,15 @@ Any selected hunk disappearance or any reviewed repository drift requires a new 
 
 ```powershell
 # Discover first. This path is read-only and creates no Approval.
-cyberagent git-advanced discover-hunks hunk_stage --run <run-id> `
+universal-code git-advanced discover-hunks hunk_stage --run <run-id> `
   --path internal/example.go --enable-git-advanced --enable-permission-control --json
 
 # Preview only; omit --confirm to avoid creating Approval or mutation state.
-cyberagent git-advanced run hunk_stage --run <run-id> --hunk <sha256> `
+universal-code git-advanced run hunk_stage --run <run-id> --hunk <sha256> `
   --operation-key <stable-key> --enable-git-advanced --enable-permission-control
 
 # Re-render, create/approve the exact proposal, checkpoint, and execute.
-cyberagent git-advanced run hunk_stage --run <run-id> --hunk <sha256> `
+universal-code git-advanced run hunk_stage --run <run-id> --hunk <sha256> `
   --operation-key <stable-key> --enable-git-advanced --enable-permission-control --confirm
 ```
 

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )

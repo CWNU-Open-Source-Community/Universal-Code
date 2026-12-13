@@ -1,5 +1,7 @@
 # ADR 0020: Deterministic Runtime-Input Projection Plan
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0020-deterministic-runtime-input-projection.md)
+
 ## Status
 
 Accepted for schema v60.
@@ -36,7 +38,7 @@ then requires the byte stream to be the canonical v57 PAX tar:
   input;
 - every read-only Manifest source must have a directory root in the first
   profile; single-file mount roots remain unsupported by this projection gate;
-- input Artifacts map to the fixed `/cyberagent-input/artifacts` target.
+- input Artifacts map to the fixed `/universal-code-input/artifacts` target.
 
 Each accepted source root becomes one deterministic relative tar projection.
 Targets and future volume names exist only in transient memory. The volume name

@@ -1,5 +1,7 @@
 # ADR 0079: Review-Gated Fixed Command Proposals
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0079-review-gated-fixed-command-proposals.md)
+
 > Superseded for execution by [ADR 0165](0165-retire-legacy-command-execution.md).
 > Retained proposal and receipt formats remain readable; producer, review, and runner paths are retired.
 
@@ -21,7 +23,7 @@ executable, argv, environment, network request, or persistent process. Model
 compatibility also varies: a provider may understand a structured intent while
 being unreliable with a product-specific patch or Shell protocol.
 
-Prayu therefore needs an intermediate capability that lets the root Agent ask
+Universal-Code therefore needs an intermediate capability that lets the root Agent ask
 for useful diagnostics without granting it command authority.
 
 ## Decision
@@ -133,7 +135,7 @@ contract remains derived from the Go OpenAPI document.
 
 ## 中文结论
 
-Prayu 的 v89 不是给 Agent 一段 Shell，而是给它一张固定格式的命令申请单。
+Universal-Code 的 v89 不是给 Agent 一段 Shell，而是给它一张固定格式的命令申请单。
 Agent 只能从四个 Go 预定义动作中选择，不能提交 executable、argv、环境变量、
 网络或持久进程参数。提案本身不执行；操作者必须独立审批，Go 在启动前重新核对
 当前 Run、Workspace、交互、Profile、权限和计划指纹，再复用 v87 的受限一次性

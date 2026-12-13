@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestModelVisionDeclarationIsExactAndNeverRequestCustomization(t *testing.T) {

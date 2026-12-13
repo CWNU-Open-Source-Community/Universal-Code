@@ -1,5 +1,7 @@
 # 普通对话预算与真实长任务连续性验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_THREAD_BUDGET_AND_REAL_CONTEXT_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-13。状态：预算修复、写前提案冲突修复及V4试用包完成；真实长任务验收未通过，两臂达到预设调用上限后停止。
@@ -34,7 +36,7 @@
 
 ## 本批目标和范围
 
-用户明确“那就开始吧”，承接普通对话预算修复、真实长任务验收的建议。实现树为 Traverse-Board-UX-Fixes，保留开工834项已有dirty；本批不提交、推送或发布产品。允许两份新建隔离验收仓库各有同内容基线commit，这是运行现有Drydock所需的测试前提，不包含产品代码或旧验收工程。
+用户明确“那就开始吧”，承接普通对话预算修复、真实长任务验收的建议。实现树为 Universal-Code-UX-Fixes，保留开工834项已有dirty；本批不提交、推送或发布产品。允许两份新建隔离验收仓库各有同内容基线commit，这是运行现有Drydock所需的测试前提，不包含产品代码或旧验收工程。
 
 先消除源码确认的预算接入/编号缺口，再比较真实模型的规则摘录和生成式摘要。Windows原生物理剪贴板、中文输入法、高DPI与硬退出最新草稿属于后续实机验证，不因本批后端通过而标完成。
 
@@ -73,7 +75,7 @@
 
 ## Windows本地试用包
 
-[TraverseBoard-UX-Thread-Budget-v4.exe]（本地保留证据，未公开：`output/playwright/ux-thread-budget/delivery-v4/TraverseBoard-UX-Thread-Budget-v4.exe`），版本`v0.1.0-ux-thread-budget-v4`，105735680字节，SHA256 `5678145d59d2d4fa2b834130f957187a01f51ee40cf49c335aa39f63b54540e8`。包含普通预算、空账本只读投影及最终写前提案冲突分类。V1/V2留作历史；V3为共享读取错误尚未收窄的候选，已标记不用于交付，未启动。
+[UniversalCode-UX-Thread-Budget-v4.exe]（本地保留证据，未公开：`output/playwright/ux-thread-budget/delivery-v4/UniversalCode-UX-Thread-Budget-v4.exe`），版本`v0.1.0-ux-thread-budget-v4`，105735680字节，SHA256 `5678145d59d2d4fa2b834130f957187a01f51ee40cf49c335aa39f63b54540e8`。包含普通预算、空账本只读投影及最终写前提案冲突分类。V1/V2留作历史；V3为共享读取错误尚未收窄的候选，已标记不用于交付，未启动。
 
 构建退出0；20/20静态检查通过，1806项构建输入前后不变，116项dist资产精确嵌入；25条owner冻结记录构建前后SHA一致。前端460项输入与V2成功构建逐字节一致，沿用index-CgVlbu9A.js/index-CypxNa1Z.css，本批未改UI。root独立读盘核V4包大小/hash，记录`root-package-v4-readback.json`；旧包及核验记录保留。
 

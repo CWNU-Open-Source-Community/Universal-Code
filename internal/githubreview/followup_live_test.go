@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 // This opt-in check uses the production HTTPS client and the active gh login.
 // It only reads existing PRs. No token or remote comment body enters the report.
 func TestLiveFollowupAuthenticatedPagination(t *testing.T) {
-	if os.Getenv("TRAVERSE_GITHUB_LIVE") != "1" {
-		t.Skip("set TRAVERSE_GITHUB_LIVE=1 for authenticated GitHub reads")
+	if os.Getenv("UNIVERSAL_CODE_GITHUB_LIVE") != "1" {
+		t.Skip("set UNIVERSAL_CODE_GITHUB_LIVE=1 for authenticated GitHub reads")
 	}
 	secret, err := exec.CommandContext(t.Context(), "gh", "auth", "token", "--hostname", "github.com").Output()
 	if err != nil {
@@ -63,7 +63,7 @@ func TestLiveFollowupAuthenticatedPagination(t *testing.T) {
 		Authenticated bool           `json:"authenticated"`
 		Stable        bool           `json:"unchanged_fingerprint"`
 	}{"github-followup-live-read.v1", first.PullRequest.URL, first.PullRequest.HeadSHA, first.Fingerprint, first.Pagination, true, true}
-	if path := os.Getenv("TRAVERSE_GITHUB_LIVE_REPORT"); path != "" {
+	if path := os.Getenv("UNIVERSAL_CODE_GITHUB_LIVE_REPORT"); path != "" {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
 		}

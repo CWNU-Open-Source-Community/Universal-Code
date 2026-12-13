@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 const CommandRuntimeSBXBackend = sandbox.SBXBackendName
@@ -130,7 +130,7 @@ func NormalizeSBXCommandRuntimeSpec(spec runner.CommandRuntimeSpec, root, templa
 		"GIT_CONFIG_KEY_1=core.hooksPath", "GIT_CONFIG_VALUE_1=/dev/null", "GIT_CONFIG_KEY_2=core.fsmonitor", "GIT_CONFIG_VALUE_2=false",
 		"GIT_ASKPASS=/bin/false", "SSH_ASKPASS=/bin/false", "GIT_LFS_SKIP_SMUDGE=1", "GIT_ALLOW_PROTOCOL=file",
 		"GOPROXY=off", "GOSUMDB=off", "GOTOOLCHAIN=local", "GOWORK=off", "GOENV=off", "CARGO_NET_OFFLINE=true", "NPM_CONFIG_OFFLINE=true", "PIP_NO_INDEX=1",
-		"NPM_CONFIG_USERCONFIG=/dev/null", "NPM_CONFIG_GLOBALCONFIG=/tmp/traverse-empty-global.npmrc",
+		"NPM_CONFIG_USERCONFIG=/dev/null", "NPM_CONFIG_GLOBALCONFIG=/tmp/universal-code-empty-global.npmrc",
 		sandbox.SBXPreparedGoModuleCacheEnvironment + "="}
 	moduleCache, err := sandbox.PreparedGoModuleCache(root, intent.WorkingDirectory)
 	if err != nil {

@@ -17,7 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (
@@ -195,7 +195,7 @@ func (p *OpenAIResponsesSearchProvider) Endpoint() string {
 
 // ProviderGroundedSearch declares that successful Search results were returned
 // by a completed hosted web-search call for the exact qualified Responses route.
-// It does not claim that Traverse fetched or independently verified the pages.
+// It does not claim that Universal-Code fetched or independently verified the pages.
 func (p *OpenAIResponsesSearchProvider) ProviderGroundedSearch() bool {
 	return p != nil
 }

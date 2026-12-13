@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 // Process at most one notification per tick, then let the interpreter advance.

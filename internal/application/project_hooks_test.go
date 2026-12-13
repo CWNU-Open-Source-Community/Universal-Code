@@ -5,16 +5,16 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestProjectHooksTrustPersistsAcrossTasksAndRejectsChangedDefinition(t *testing.T) {
 	database := filepath.Join(t.TempDir(), "hooks.db")
 	state := openRunCreationStore(t, database)
 	workspace := saveRunCreationWorkspace(t, state)
-	path := filepath.Join(workspace.RootPath, ".prayu", "config.yaml")
+	path := filepath.Join(workspace.RootPath, ".universal-code", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestProjectHooksReviewRejectsReplacedWorkspace(t *testing.T) {
 	workspace := saveRunCreationWorkspace(t, state)
 	writeConfig := func() {
 		t.Helper()
-		dir := filepath.Join(workspace.RootPath, ".prayu")
+		dir := filepath.Join(workspace.RootPath, ".universal-code")
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
 		}

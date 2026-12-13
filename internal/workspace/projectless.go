@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const ProjectlessDirectorySetting = "workspace.projectless_directory.v1"

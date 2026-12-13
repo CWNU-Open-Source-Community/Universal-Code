@@ -31,7 +31,7 @@
   width: 30px;
   height: 30px;
   border: 0;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
 }
 
@@ -40,8 +40,8 @@
   gap: 6px;
   min-height: 32px;
   padding: 5px 12px;
-  border-color: var(--prayu-border);
-  border-radius: var(--prayu-radius-control, 10px);
+  border-color: var(--universal-code-border);
+  border-radius: var(--universal-code-radius-control, 10px);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -54,9 +54,9 @@
   min-width: 0;
   margin: 0;
   padding: 2px 4px 2px 12px;
-  border: 1px solid var(--prayu-border);
-  border-radius: var(--prayu-radius-control, 10px);
-  background: var(--prayu-control);
+  border: 1px solid var(--universal-code-border);
+  border-radius: var(--universal-code-radius-control, 10px);
+  background: var(--universal-code-control);
 }
 
 .workspace-explorer .explorer-search input {
@@ -65,7 +65,7 @@
 }
 
 .workspace-explorer .explorer-search:has(input:focus-visible) {
-  outline: 2px solid var(--prayu-focus);
+  outline: 2px solid var(--universal-code-focus);
   outline-offset: 1px;
 }
 
@@ -81,7 +81,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 12px;
-  color: var(--prayu-muted);
+  color: var(--universal-code-muted);
 }
 .explorer-provenance summary { cursor: pointer; width: fit-content; padding-block: 4px; }
 .file-proposal-tools > .explorer-toolbar { display: contents; }
@@ -157,14 +157,14 @@
 .v2-file-drawer-body .explorer-line-number {
   padding: 0 10px;
   margin-right: 12px;
-  border-right: 1px solid var(--prayu-border);
-  background: var(--prayu-surface-solid);
-  box-shadow: 6px 0 var(--prayu-surface-solid);
+  border-right: 1px solid var(--universal-code-border);
+  background: var(--universal-code-surface-solid);
+  box-shadow: 6px 0 var(--universal-code-surface-solid);
   font-variant-numeric: tabular-nums;
 }
 .v2-file-drawer-body .explorer-file-line.is-highlighted,
 .v2-file-drawer-body .explorer-line-number.is-highlighted {
-  background: color-mix(in srgb, var(--prayu-accent) 10%, var(--prayu-surface-solid));
+  background: color-mix(in srgb, var(--universal-code-accent) 10%, var(--universal-code-surface-solid));
 }
 .v2-file-drawer-body .explorer-line-content { white-space: pre; overflow-wrap: normal; }
 
@@ -178,7 +178,7 @@
   gap: 10px;
   padding: 8px 12px;
   border: 0;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   font-size: 13px;
   line-height: 1.45;
   cursor: pointer;
@@ -194,7 +194,7 @@
 
 .workspace-explorer .explorer-list svg,
 .workspace-explorer .search-result-open > svg {
-  color: var(--prayu-muted);
+  color: var(--universal-code-muted);
 }
 
 .workspace-explorer .explorer-list small {
@@ -223,7 +223,7 @@
 
 :is(.explorer-toolbar, .explorer-search, .explorer-search-results, .explorer-error-actions) button:hover:enabled,
 .explorer-view-switch .compact-command:hover:enabled {
-  background: var(--prayu-control-hover);
+  background: var(--universal-code-control-hover);
 }
 
 .workspace-explorer :is(.explorer-list button, .search-result-open):focus-visible {
@@ -239,34 +239,34 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border-radius: var(--prayu-radius-control, 10px);
-  background: var(--prayu-control);
+  border-radius: var(--universal-code-radius-control, 10px);
+  background: var(--universal-code-control);
 }
 
 .workspace-explorer .explorer-view-switch .compact-command {
   min-height: 28px;
   padding: 4px 10px;
   border: 1px solid transparent;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
-  color: var(--prayu-muted);
+  color: var(--universal-code-muted);
 }
 
 .workspace-explorer .explorer-view-switch .compact-command[aria-pressed="true"] {
-  background: var(--prayu-surface-solid);
-  border-color: var(--prayu-border);
-  color: var(--prayu-text);
+  background: var(--universal-code-surface-solid);
+  border-color: var(--universal-code-border);
+  color: var(--universal-code-text);
   font-weight: 600;
 }
 
 .workspace-explorer .explorer-file-lines,
 .explorer-markdown-preview {
-  border-radius: var(--prayu-radius-control, 10px);
+  border-radius: var(--universal-code-radius-control, 10px);
 }
 
 .workspace-explorer .explorer-file-lines {
-  font-size: var(--prayu-code-size, 15px);
-  line-height: var(--prayu-code-leading, 1.6);
+  font-size: var(--universal-code-code-size, 15px);
+  line-height: var(--universal-code-code-leading, 1.6);
 }
 
 .explorer-markdown-preview {
@@ -275,8 +275,8 @@
   padding: 16px;
   overflow: auto;
   border: 1px solid var(--border);
-  background: var(--prayu-surface-solid);
-  color: var(--prayu-text);
+  background: var(--universal-code-surface-solid);
+  color: var(--universal-code-text);
   font-size: 13px;
   line-height: 1.6;
 }

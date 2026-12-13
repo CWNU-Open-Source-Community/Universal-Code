@@ -41,7 +41,7 @@ Fixture 是对由已审阅 start recipe 提供的数据状态的声明，不是�
 执行面默认关闭。启用 Windows Desktop 控制需要同时满足：
 
 ```powershell
-./build/desktop/TraverseBoard.exe `
+./build/desktop/Universal-Code.exe `
   --enable-permission-control `
   --enable-danger-full-access `
   --enable-run-execution `
@@ -63,7 +63,7 @@ V1 的执行请求必须同时采集 PNG screenshot、DOM、accessibility tree�
 
 文本产物统一做 UTF-8 修复、控制字符移除与 secret redaction。Network 只保留重新通过 exact TargetScope 的脱敏 URL（不含 query/user/fragment）、method、resource type、status、MIME 和失败摘要；`data:`、`file:`、`blob:` 与其他越界 URL 只写入固定 `[blocked-url]`，不读取 header、cookie 或 body。Screenshot 只会遮盖显式 `mask_selectors`；动态或可能含个人/敏感数据的区域必须列出 mask，任一 selector 未匹配即失败。基线差异只能由人工审阅接受，系统不自动更新 baseline。
 
-下载响应带 `Cache-Control: no-store`、ETag、`X-CyberAgent-Content-SHA256` 和 `X-CyberAgent-Evidence-Untrusted: true`。React 在创建 Blob 前复核 MIME、长度与 SHA-256；CLI 也在以 `0600` 独占创建新文件前复核内容。
+下载响应带 `Cache-Control: no-store`、ETag、`X-Universal-Code-Content-SHA256` 和 `X-Universal-Code-Evidence-Untrusted: true`。React 在创建 Blob 前复核 MIME、长度与 SHA-256；CLI 也在以 `0600` 独占创建新文件前复核内容。
 
 ## 产品入口 / Product surfaces
 
@@ -82,9 +82,9 @@ POST /api/v1/ui-evidence/{attempt_id}/cancel    {"confirm":true}
 CLI 是有意设计的只读/导出入口，不复制执行 authority：
 
 ```powershell
-cyberagent ui-evidence list --run <run-id> --status passed --limit 20
-cyberagent ui-evidence show <attempt-id>
-cyberagent ui-evidence artifact <attempt-id> <artifact-id> --output ./evidence.png
+universal-code ui-evidence list --run <run-id> --status passed --limit 20
+universal-code ui-evidence show <attempt-id>
+universal-code ui-evidence artifact <attempt-id> <artifact-id> --output ./evidence.png
 ```
 
 ## Desktop 启动模板 / Desktop launch template

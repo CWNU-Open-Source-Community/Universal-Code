@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func serviceTestDigest(value string) string {
@@ -255,7 +255,7 @@ func serviceTestExportPlan(t *testing.T, attemptID string) sandbox.DockerOutputE
 	t.Helper()
 	plan, err := sandbox.NewDockerOutputExportPlan(attemptID, 1,
 		idgen.New("sandbox-docker-run"), serviceTestDigest("container"),
-		"/run/cyberagent/outputs", sandbox.MaxDockerOutputFiles,
+		"/run/universal-code/outputs", sandbox.MaxDockerOutputFiles,
 		sandbox.MaxDockerOutputFileBytes, sandbox.MaxDockerOutputTotalBytes)
 	if err != nil {
 		t.Fatal(err)

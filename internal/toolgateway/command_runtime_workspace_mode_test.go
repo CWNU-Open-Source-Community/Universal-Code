@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 func TestCommandRuntimeSharedServiceRequiresExplicitStart(t *testing.T) {

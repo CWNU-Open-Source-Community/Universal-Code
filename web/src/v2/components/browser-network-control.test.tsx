@@ -20,10 +20,10 @@ function setup(mode: BrowserNetworkAccess = "off") {
   const client = { baseURL: "/api/v1", hasControl: true, get, putControl } as unknown as APIClient;
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => <LocaleProvider><QueryClientProvider client={queries}>{children}</QueryClientProvider></LocaleProvider>;
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return { client, get, putControl, wrapper };
 }
-afterEach(() => localStorage.removeItem("prayu.locale.v1"));
+afterEach(() => localStorage.removeItem("universal-code.locale.v1"));
 
 it("enables browser internet and remembers the project with one gesture, without a Full confirmation", async () => {
   const { client, putControl, wrapper } = setup();

@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 func TestControlPlaneCompletesARealAnthropicCompatibleDesktopThreadTurn(t *testing.T) {
@@ -68,9 +68,9 @@ func TestControlPlaneCompletesARealAnthropicCompatibleDesktopThreadTurn(t *testi
 	}))
 	defer provider.Close()
 
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "desktop-integration-secret")
-	t.Setenv("CYBERAGENT_ANTHROPIC_BASE_URL", provider.URL)
-	t.Setenv("CYBERAGENT_ANTHROPIC_MODEL", model)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "desktop-integration-secret")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_BASE_URL", provider.URL)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_MODEL", model)
 	plane, err := OpenControlPlane(ControlPlaneConfig{
 		DatabasePath: filepath.Join(t.TempDir(), "real-model-chat.db"),
 		ReadToken:    desktopControlPlaneTestToken, ControlToken: desktopControlPlaneControlToken,
@@ -196,7 +196,7 @@ func writeAnthropicToolSSE(t *testing.T, writer http.ResponseWriter, model strin
 			"model": model, "usage": map[string]any{"input_tokens": 12, "output_tokens": 0}}},
 		map[string]any{"type": "content_block_start", "index": 0,
 			"content_block": map[string]any{"type": "tool_use", "id": "qualification-tool-1",
-				"name": "prayu_harness_echo", "input": map[string]any{}}},
+				"name": "universal_code_harness_echo", "input": map[string]any{}}},
 		map[string]any{"type": "content_block_delta", "index": 0,
 			"delta": map[string]any{"type": "input_json_delta", "partial_json": fmt.Sprintf(`{"nonce":"%s"}`, nonce)}},
 		map[string]any{"type": "content_block_stop", "index": 0},

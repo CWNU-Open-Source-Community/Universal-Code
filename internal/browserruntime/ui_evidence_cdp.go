@@ -19,9 +19,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/outputsafe"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/outputsafe"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
 const (

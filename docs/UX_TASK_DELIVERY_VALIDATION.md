@@ -1,5 +1,7 @@
 # 任务级审阅、Git 与 PR 验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_TASK_DELIVERY_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-11。实现位于 `<workspace>`，分支 `codex/ux-journey-convergence`。本文件对应用户“继续吧，审阅和git，pr流程都搞上”的产品功能授权；实施项目已有改动没有被提交、推送或发布。
@@ -50,7 +52,7 @@
 
 ## 最终本地预览包与收尾
 
-本批使用 [TraverseBoard-UX-Task-Delivery.exe](../output/playwright/ux-task-delivery/delivery-v3/TraverseBoard-UX-Task-Delivery.exe)，是包含当前本地修改的 Windows amd64 桌面预览包，不是已发布版本。用户可在对话右上角「审阅改动」进入「任务总览 / Git / PR 与反馈」。没有自动启动原生窗口或替换用户正在运行的实例。
+本批使用 [UniversalCode-UX-Task-Delivery.exe](../output/playwright/ux-task-delivery/delivery-v3/UniversalCode-UX-Task-Delivery.exe)，是包含当前本地修改的 Windows amd64 桌面预览包，不是已发布版本。用户可在对话右上角「审阅改动」进入「任务总览 / Git / PR 与反馈」。没有自动启动原生窗口或替换用户正在运行的实例。
 
 - 文件大小：104,906,240 字节。SHA256：`6429de5ca4d95a4b3f72d7efaee1d18e5fbf4500e9d43228a52b4721824303c0`。
 - [最终构建及静态核验](../output/playwright/ux-task-delivery/delivery-v3/native-artifact-validation.json)20项通过：Windows GUI 子系统、生产标签、manifest/DPI 声明和全部116项前端资源精确嵌入。入口 `index-BBdqH4nq.js`；1718个构建输入在构建期间未变。
@@ -65,7 +67,7 @@
 - 面向已有普通 Git 仓库与 github.com，不含新建远端仓库、GitLab/Enterprise、自动合并或冲突自动解决。当前推送连接支持明确的 HTTPS GitHub 目标；SSH 等不支持的远端保留名称并说明不可用。
 - 创建 worktree 从已提交版本开始，不迁移当前任务的未提交修改或权限。拥有固定分支的 Drydock 不能在这里切走分支；独立 worktree 创建入口仅适用于直接来源目录。
 - 文件提交走有界文本预览；二进制、过大或不可读的文件不能在无法预览内容时被静默混入。未知结果没有精确完成证据时保持未知，不自动重试。
-- 内置 Git 不运行本地 hooks（含 pre-push），提交不生成 GPG/SSH 签名，界面在确认前明确提示；项目要求的这些流程需另行完成。提交说明附带 Traverse-Operation 追踪 trailer，用于只读辨认未知提交。作者身份应明确读取和预览，不能依靠系统用户名猜邮箱。
+- 内置 Git 不运行本地 hooks（含 pre-push），提交不生成 GPG/SSH 签名，界面在确认前明确提示；项目要求的这些流程需另行完成。提交说明附带 Universal-Code-Operation 追踪 trailer，用于只读辨认未知提交。作者身份应明确读取和预览，不能依靠系统用户名猜邮箱。
 - 推送先验证快进祖先关系，再用精确远端 OID 和固定本地提交执行并发保护。内部使用 `--force-with-lease` 实现条件更新，不提供历史重写/强推操作；不能把实现描述为完全没有 force 旗标。
 - 任务总览依赖已有编辑记录。Shell、用户或其他任务造成的未归属变化在 Git 页面展示，不猜测属于哪个任务。旧 Host exit0 没有 revision 绑定时仍显示未绑定。
 - GitHub 创建接口无法原子指定 expected SHA；实现前置核对并对返回后的提交变化作明确标记，不用再次创建补救。CI 快照仅证明对应提交的远端状态，未提交文件另行提示。

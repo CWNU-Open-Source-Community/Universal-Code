@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestRootPlanCallsWorkspaceGrepWithBodyRegex(t *testing.T) {
@@ -71,7 +71,7 @@ func TestRootPlanCallsWorkspaceGrepWithBodyRegex(t *testing.T) {
 func TestAgentCodeUsesPinnedProjectExclusions(t *testing.T) {
 	f := newAgentCodeReplaceFixtureForPermission(t, domain.RunExecutionPermissionFull,
 		&projectconfig.Effective{Protocol: projectconfig.ProtocolVersion, ExcludePaths: []string{"secrets/**"}})
-	for _, dir := range []string{"secrets", ".prayu"} {
+	for _, dir := range []string{"secrets", ".universal-code"} {
 		if err := os.Mkdir(filepath.Join(f.root, dir), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestAgentCodeUsesPinnedProjectExclusions(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Editing the live config does not widen or replace the active Run snapshot.
-	if err := os.WriteFile(filepath.Join(f.root, ".prayu", "config.yaml"), []byte("protocol: project_config.v1\nexclude_paths: [target.txt]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(f.root, ".universal-code", "config.yaml"), []byte("protocol: project_config.v1\nexclude_paths: [target.txt]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	version := toolgateway.AgentCodeRegistryVersion

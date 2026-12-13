@@ -1,5 +1,5 @@
 .v2-web-access-select {
-  background: var(--prayu-panel-strong);
+  background: var(--universal-code-panel-strong);
   border: 1px solid var(--v2-border);
   border-radius: 9px;
   color: var(--v2-ink);
@@ -21,7 +21,7 @@
 .v2-web-access-target-editor label { display: grid; gap: 7px; }
 .v2-web-access-target-editor label > span { font-size: 12px; }
 .v2-web-access-target-editor textarea {
-  background: var(--prayu-panel-strong); border: 1px solid var(--v2-border); border-radius: 9px;
+  background: var(--universal-code-panel-strong); border: 1px solid var(--v2-border); border-radius: 9px;
   color: var(--v2-ink); font: inherit; box-sizing: border-box; padding: 9px; resize: vertical; width: 100%;
 }
 .v2-web-access-target-editor p { color: var(--v2-muted); font-size: 12px; line-height: 1.5; margin: 0; }

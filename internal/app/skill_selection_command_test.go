@@ -9,7 +9,7 @@ import (
 var skillSelectionIDPattern = regexp.MustCompile(`skill-selection-[0-9]{14}-[a-f0-9]{12}`)
 
 func TestSkillSelectionCLIIsPinnedReplayableAndMetadataOnly(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "Skill CLI", "--profile", "code")
 	if code != 0 || stderr != "" {
 		t.Fatalf("run create failed: code=%d stderr=%q output=%q", code, stderr, created)
@@ -64,7 +64,7 @@ func TestSkillSelectionCLIIsPinnedReplayableAndMetadataOnly(t *testing.T) {
 }
 
 func TestSkillSelectionCLIRejectsProfileBudgetAndMissingSelection(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "Review Skill CLI", "--profile", "review")
 	if code != 0 {
 		t.Fatalf("run create failed: code=%d stderr=%q", code, stderr)

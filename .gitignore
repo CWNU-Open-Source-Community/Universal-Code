@@ -36,7 +36,10 @@ web/.vite/
 output/playwright/
 output/branding/
 
-# CyberAgent runtime data must stay local
+# Universal-Code runtime data must stay local
+.universal-code/
+universal-code.db
+# Pre-upgrade user data must stay out of commits, too.
 .cyberagent-workbench/
 cyberagent.db
 *.db

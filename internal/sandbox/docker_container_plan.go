@@ -23,10 +23,10 @@ const (
 	DockerContainerFixedUser              = "65532:65532"
 	DockerMountPropagationPrivate         = "rprivate"
 	DockerNetworkDriverNone               = "none"
-	DockerNetworkDriverManagedEgress      = "cyberagent_managed_egress"
+	DockerNetworkDriverManagedEgress      = "universal_code_managed_egress"
 	DockerSecretDeliveryEphemeralPrivate  = "ephemeral_private_bind"
-	DockerSecretMountTarget               = "/run/cyberagent/secrets"
-	DockerInputArtifactMountTarget        = "/run/cyberagent/inputs"
+	DockerSecretMountTarget               = "/run/universal-code/secrets"
+	DockerInputArtifactMountTarget        = "/run/universal-code/inputs"
 	DockerTerminationSignalGraceful       = "SIGTERM"
 	DockerTerminationSignalForced         = "SIGKILL"
 	DockerContainerControlStateCompiled   = "compiled_not_applied"
@@ -179,7 +179,7 @@ type DockerContainerLabel struct {
 func (label DockerContainerLabel) Validate() error {
 	if validateBoundedText("Docker label name", label.Name, 128, false) != nil ||
 		validateBoundedText("Docker label value", label.Value, 512, false) != nil ||
-		!strings.HasPrefix(label.Name, "io.cyberagent.") {
+		!strings.HasPrefix(label.Name, "io.universal-code.") {
 		return errors.New("docker container label is invalid")
 	}
 	return nil
@@ -367,14 +367,14 @@ func CompileDockerContainerSpec(ctx context.Context, observation DockerObservati
 		spec.Network.GuardRequired = true
 	}
 
-	spec.ContainerName = "cyberagent-" + spec.AuthorityFingerprint[:24]
+	spec.ContainerName = "universal-code-" + spec.AuthorityFingerprint[:24]
 	spec.Labels = []DockerContainerLabel{
-		{Name: "io.cyberagent.authority", Value: spec.AuthorityFingerprint},
-		{Name: "io.cyberagent.execution", Value: observation.ExecutionID},
-		{Name: "io.cyberagent.managed", Value: "true"},
-		{Name: "io.cyberagent.observation", Value: observation.ID},
-		{Name: "io.cyberagent.protocol", Value: DockerContainerSpecProtocolVersion},
-		{Name: "io.cyberagent.run", Value: observation.RunID},
+		{Name: "io.universal-code.authority", Value: spec.AuthorityFingerprint},
+		{Name: "io.universal-code.execution", Value: observation.ExecutionID},
+		{Name: "io.universal-code.managed", Value: "true"},
+		{Name: "io.universal-code.observation", Value: observation.ID},
+		{Name: "io.universal-code.protocol", Value: DockerContainerSpecProtocolVersion},
+		{Name: "io.universal-code.run", Value: observation.RunID},
 	}
 	sort.Slice(spec.Labels, func(i, j int) bool { return spec.Labels[i].Name < spec.Labels[j].Name })
 	finalizeDockerContainerSpec(&spec)
@@ -473,18 +473,18 @@ func (spec DockerContainerSpec) Validate() error {
 		spec.Network.Validate() != nil || spec.Resources.Validate() != nil ||
 		spec.Termination.Validate() != nil || len(spec.Labels) != 6 ||
 		validateBoundedText("Docker container name", spec.ContainerName, 63, false) != nil ||
-		!strings.HasPrefix(spec.ContainerName, "cyberagent-") {
+		!strings.HasPrefix(spec.ContainerName, "universal-code-") {
 		return errors.New("docker container configuration is invalid")
 	}
 	expectedLabels := map[string]string{
-		"io.cyberagent.authority":   spec.AuthorityFingerprint,
-		"io.cyberagent.execution":   spec.ExecutionID,
-		"io.cyberagent.managed":     "true",
-		"io.cyberagent.observation": spec.ObservationID,
-		"io.cyberagent.protocol":    DockerContainerSpecProtocolVersion,
-		"io.cyberagent.run":         spec.RunID,
+		"io.universal-code.authority":   spec.AuthorityFingerprint,
+		"io.universal-code.execution":   spec.ExecutionID,
+		"io.universal-code.managed":     "true",
+		"io.universal-code.observation": spec.ObservationID,
+		"io.universal-code.protocol":    DockerContainerSpecProtocolVersion,
+		"io.universal-code.run":         spec.RunID,
 	}
-	if spec.ContainerName != "cyberagent-"+spec.AuthorityFingerprint[:24] {
+	if spec.ContainerName != "universal-code-"+spec.AuthorityFingerprint[:24] {
 		return errors.New("docker container name is not authority-derived")
 	}
 	previousName = ""

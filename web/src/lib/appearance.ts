@@ -2,31 +2,31 @@ import { useSyncExternalStore } from "react";
 import { setDesktopWindowTheme } from "./desktop-window";
 import { applyTypography, readTypography } from "./typography";
 
-export const prayuThemes = ["light", "dark", "glass", "sketchbook"] as const;
-export type PrayuTheme = typeof prayuThemes[number];
-export type PrayuThemePreference = PrayuTheme | "system";
+export const universalCodeThemes = ["light", "dark", "glass", "sketchbook"] as const;
+export type UniversalCodeTheme = typeof universalCodeThemes[number];
+export type UniversalCodeThemePreference = UniversalCodeTheme | "system";
 
-export interface PrayuReviewColors {
+export interface UniversalCodeReviewColors {
   add: string;
   remove: string;
 }
-export type PrayuGlassMode = "mica" | "compat";
-export type PrayuGlassPreset = "clear" | "standard" | "frosted";
+export type UniversalCodeGlassMode = "mica" | "compat";
+export type UniversalCodeGlassPreset = "clear" | "standard" | "frosted";
 
-export interface PrayuGlassSettings {
-  mode: PrayuGlassMode;
+export interface UniversalCodeGlassSettings {
+  mode: UniversalCodeGlassMode;
   blur: number;
   frost: number;
   brightness: number;
   glow: boolean;
 }
 
-const themeStorageKey = "prayu.theme";
-const glassStorageKey = "prayu.glass";
-const reviewColorStorageKey = "prayu.reviewColors";
+const themeStorageKey = "universal-code.theme";
+const glassStorageKey = "universal-code.glass";
+const reviewColorStorageKey = "universal-code.reviewColors";
 let stopWatchingSystemTheme: (() => void) | undefined;
 
-export const defaultPrayuGlassSettings: Readonly<PrayuGlassSettings> = Object.freeze({
+export const defaultUniversalCodeGlassSettings: Readonly<UniversalCodeGlassSettings> = Object.freeze({
   mode: "mica",
   blur: 5,
   frost: 20,
@@ -34,15 +34,15 @@ export const defaultPrayuGlassSettings: Readonly<PrayuGlassSettings> = Object.fr
   glow: false,
 });
 
-export const defaultPrayuReviewColors: Readonly<Record<PrayuTheme, Readonly<PrayuReviewColors>>> = Object.freeze({
+export const defaultUniversalCodeReviewColors: Readonly<Record<UniversalCodeTheme, Readonly<UniversalCodeReviewColors>>> = Object.freeze({
   light: Object.freeze({ add: "#1a7f37", remove: "#cf222e" }),
   dark: Object.freeze({ add: "#7ee787", remove: "#ffa198" }),
   glass: Object.freeze({ add: "#3e7659", remove: "#955151" }),
   sketchbook: Object.freeze({ add: "#326747", remove: "#a23d38" }),
 });
 
-export const prayuGlassPresets: Readonly<
-  Record<PrayuGlassPreset, Readonly<Pick<PrayuGlassSettings, "blur" | "frost" | "brightness">>>
+export const universalCodeGlassPresets: Readonly<
+  Record<UniversalCodeGlassPreset, Readonly<Pick<UniversalCodeGlassSettings, "blur" | "frost" | "brightness">>>
 > = Object.freeze({
   clear: Object.freeze({ blur: 0, frost: 8, brightness: 50 }),
   standard: Object.freeze({ blur: 5, frost: 20, brightness: 50 }),
@@ -57,54 +57,54 @@ function clampStep(value: unknown, min: number, max: number, step: number, fallb
   return Number(stepped.toFixed(2));
 }
 
-export function normalizePrayuGlassSettings(
-  input?: Partial<PrayuGlassSettings> | null,
-): PrayuGlassSettings {
-  const mode: PrayuGlassMode = input?.mode === "compat" ? "compat" : "mica";
-  const blur = clampStep(input?.blur, 0, 40, 0.5, defaultPrayuGlassSettings.blur);
-  const frost = clampStep(input?.frost, 0, 100, 1, defaultPrayuGlassSettings.frost);
+export function normalizeUniversalCodeGlassSettings(
+  input?: Partial<UniversalCodeGlassSettings> | null,
+): UniversalCodeGlassSettings {
+  const mode: UniversalCodeGlassMode = input?.mode === "compat" ? "compat" : "mica";
+  const blur = clampStep(input?.blur, 0, 40, 0.5, defaultUniversalCodeGlassSettings.blur);
+  const frost = clampStep(input?.frost, 0, 100, 1, defaultUniversalCodeGlassSettings.frost);
   const brightness = clampStep(
     input?.brightness,
     50,
     100,
     1,
-    defaultPrayuGlassSettings.brightness,
+    defaultUniversalCodeGlassSettings.brightness,
   );
-  const glow = typeof input?.glow === "boolean" ? input.glow : defaultPrayuGlassSettings.glow;
+  const glow = typeof input?.glow === "boolean" ? input.glow : defaultUniversalCodeGlassSettings.glow;
   return { mode, blur, frost, brightness, glow };
 }
 
-export function readPrayuGlassSettings(): PrayuGlassSettings {
-  if (typeof window === "undefined") return { ...defaultPrayuGlassSettings };
+export function readUniversalCodeGlassSettings(): UniversalCodeGlassSettings {
+  if (typeof window === "undefined") return { ...defaultUniversalCodeGlassSettings };
   try {
     const raw = window.localStorage.getItem(glassStorageKey);
-    if (!raw) return { ...defaultPrayuGlassSettings };
-    const parsed = JSON.parse(raw) as Partial<PrayuGlassSettings>;
-    return normalizePrayuGlassSettings(parsed);
+    if (!raw) return { ...defaultUniversalCodeGlassSettings };
+    const parsed = JSON.parse(raw) as Partial<UniversalCodeGlassSettings>;
+    return normalizeUniversalCodeGlassSettings(parsed);
   } catch {
-    return { ...defaultPrayuGlassSettings };
+    return { ...defaultUniversalCodeGlassSettings };
   }
 }
 
-function syncGlassVariables(settings: PrayuGlassSettings): void {
+function syncGlassVariables(settings: UniversalCodeGlassSettings): void {
   const root = document.documentElement;
-  root.dataset.prayuGlassMode = settings.mode;
+  root.dataset.universalCodeGlassMode = settings.mode;
   const frostMultiplier = Number(Math.min(settings.frost / 50, 1.4).toFixed(3));
   const brightnessWhite = Number(
     Math.max(0, Math.min(1, (settings.brightness - 50) / 50)).toFixed(3),
   );
-  root.style.setProperty("--prayu-glass-blur", `${settings.blur}px`);
-  root.style.setProperty("--prayu-glass-frost", String(frostMultiplier));
-  root.style.setProperty("--prayu-glass-brightness-white", String(brightnessWhite));
-  root.style.setProperty("--prayu-glass-glow", settings.glow ? "1" : "0");
+  root.style.setProperty("--universal-code-glass-blur", `${settings.blur}px`);
+  root.style.setProperty("--universal-code-glass-frost", String(frostMultiplier));
+  root.style.setProperty("--universal-code-glass-brightness-white", String(brightnessWhite));
+  root.style.setProperty("--universal-code-glass-glow", settings.glow ? "1" : "0");
 }
 
-export function applyPrayuGlassSettings(
-  next: Partial<PrayuGlassSettings>,
+export function applyUniversalCodeGlassSettings(
+  next: Partial<UniversalCodeGlassSettings>,
   persist = true,
-): PrayuGlassSettings {
-  const current = readPrayuGlassSettings();
-  const normalized = normalizePrayuGlassSettings({ ...current, ...next });
+): UniversalCodeGlassSettings {
+  const current = readUniversalCodeGlassSettings();
+  const normalized = normalizeUniversalCodeGlassSettings({ ...current, ...next });
   syncGlassVariables(normalized);
   if (persist) {
     try {
@@ -116,8 +116,8 @@ export function applyPrayuGlassSettings(
   return normalized;
 }
 
-export function resetPrayuGlassSettings(persist = true): PrayuGlassSettings {
-  const normalized = { ...defaultPrayuGlassSettings };
+export function resetUniversalCodeGlassSettings(persist = true): UniversalCodeGlassSettings {
+  const normalized = { ...defaultUniversalCodeGlassSettings };
   syncGlassVariables(normalized);
   if (persist) {
     try {
@@ -129,39 +129,39 @@ export function resetPrayuGlassSettings(persist = true): PrayuGlassSettings {
   return normalized;
 }
 
-type PrayuReviewColorOverrides = Partial<Record<PrayuTheme, Partial<PrayuReviewColors>>>;
+type UniversalCodeReviewColorOverrides = Partial<Record<UniversalCodeTheme, Partial<UniversalCodeReviewColors>>>;
 
-function normalizePrayuReviewColor(value: unknown, fallback: string): string {
+function normalizeUniversalCodeReviewColor(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const normalized = value.toLowerCase();
   return /^#[0-9a-f]{6}$/u.test(normalized) ? normalized : fallback;
 }
 
-function normalizePrayuReviewColors(
-  input: Partial<PrayuReviewColors> | null | undefined,
-  fallback: Readonly<PrayuReviewColors>,
-): PrayuReviewColors {
+function normalizeUniversalCodeReviewColors(
+  input: Partial<UniversalCodeReviewColors> | null | undefined,
+  fallback: Readonly<UniversalCodeReviewColors>,
+): UniversalCodeReviewColors {
   return {
-    add: normalizePrayuReviewColor(input?.add, fallback.add),
-    remove: normalizePrayuReviewColor(input?.remove, fallback.remove),
+    add: normalizeUniversalCodeReviewColor(input?.add, fallback.add),
+    remove: normalizeUniversalCodeReviewColor(input?.remove, fallback.remove),
   };
 }
 
-function readPrayuReviewColorOverrides(): PrayuReviewColorOverrides {
+function readUniversalCodeReviewColorOverrides(): UniversalCodeReviewColorOverrides {
   if (typeof window === "undefined") return {};
   try {
     const raw = window.localStorage.getItem(reviewColorStorageKey);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed as PrayuReviewColorOverrides
+      ? parsed as UniversalCodeReviewColorOverrides
       : {};
   } catch {
     return {};
   }
 }
 
-function persistPrayuReviewColorOverrides(overrides: PrayuReviewColorOverrides): void {
+function persistUniversalCodeReviewColorOverrides(overrides: UniversalCodeReviewColorOverrides): void {
   try {
     if (Object.keys(overrides).length === 0) window.localStorage.removeItem(reviewColorStorageKey);
     else window.localStorage.setItem(reviewColorStorageKey, JSON.stringify(overrides));
@@ -170,92 +170,92 @@ function persistPrayuReviewColorOverrides(overrides: PrayuReviewColorOverrides):
   }
 }
 
-export function readPrayuReviewColors(): Record<PrayuTheme, PrayuReviewColors> {
-  const overrides = readPrayuReviewColorOverrides();
+export function readUniversalCodeReviewColors(): Record<UniversalCodeTheme, UniversalCodeReviewColors> {
+  const overrides = readUniversalCodeReviewColorOverrides();
   return {
-    light: normalizePrayuReviewColors(overrides.light, defaultPrayuReviewColors.light),
-    dark: normalizePrayuReviewColors(overrides.dark, defaultPrayuReviewColors.dark),
-    glass: normalizePrayuReviewColors(overrides.glass, defaultPrayuReviewColors.glass),
-    sketchbook: normalizePrayuReviewColors(overrides.sketchbook, defaultPrayuReviewColors.sketchbook),
+    light: normalizeUniversalCodeReviewColors(overrides.light, defaultUniversalCodeReviewColors.light),
+    dark: normalizeUniversalCodeReviewColors(overrides.dark, defaultUniversalCodeReviewColors.dark),
+    glass: normalizeUniversalCodeReviewColors(overrides.glass, defaultUniversalCodeReviewColors.glass),
+    sketchbook: normalizeUniversalCodeReviewColors(overrides.sketchbook, defaultUniversalCodeReviewColors.sketchbook),
   };
 }
 
-function isPrayuTheme(value: string | null | undefined): value is PrayuTheme {
-  return prayuThemes.some((theme) => theme === value);
+function isUniversalCodeTheme(value: string | null | undefined): value is UniversalCodeTheme {
+  return universalCodeThemes.some((theme) => theme === value);
 }
 
 function syncReviewColorVariables(
-  theme: PrayuTheme,
-  colors: Readonly<PrayuReviewColors> = readPrayuReviewColors()[theme],
+  theme: UniversalCodeTheme,
+  colors: Readonly<UniversalCodeReviewColors> = readUniversalCodeReviewColors()[theme],
 ): void {
-  document.documentElement.style.setProperty("--prayu-diff-add", colors.add);
-  document.documentElement.style.setProperty("--prayu-diff-delete", colors.remove);
+  document.documentElement.style.setProperty("--universal-code-diff-add", colors.add);
+  document.documentElement.style.setProperty("--universal-code-diff-delete", colors.remove);
 }
 
-export function savePrayuReviewColors(theme: PrayuTheme, input: Partial<PrayuReviewColors>): PrayuReviewColors {
-  const current = readPrayuReviewColors();
-  const next = normalizePrayuReviewColors({ ...current[theme], ...input }, current[theme]);
-  const overrides = readPrayuReviewColorOverrides();
+export function saveUniversalCodeReviewColors(theme: UniversalCodeTheme, input: Partial<UniversalCodeReviewColors>): UniversalCodeReviewColors {
+  const current = readUniversalCodeReviewColors();
+  const next = normalizeUniversalCodeReviewColors({ ...current[theme], ...input }, current[theme]);
+  const overrides = readUniversalCodeReviewColorOverrides();
   overrides[theme] = next;
-  persistPrayuReviewColorOverrides(overrides);
+  persistUniversalCodeReviewColorOverrides(overrides);
   if (readAppliedTheme() === theme) syncReviewColorVariables(theme, next);
   return next;
 }
 
-export function resetPrayuReviewColors(theme: PrayuTheme): PrayuReviewColors {
-  const overrides = readPrayuReviewColorOverrides();
+export function resetUniversalCodeReviewColors(theme: UniversalCodeTheme): UniversalCodeReviewColors {
+  const overrides = readUniversalCodeReviewColorOverrides();
   delete overrides[theme];
-  persistPrayuReviewColorOverrides(overrides);
-  const colors = { ...defaultPrayuReviewColors[theme] };
+  persistUniversalCodeReviewColorOverrides(overrides);
+  const colors = { ...defaultUniversalCodeReviewColors[theme] };
   if (readAppliedTheme() === theme) syncReviewColorVariables(theme, colors);
   return colors;
 }
 
-export function readPrayuThemePreference(): PrayuThemePreference {
+export function readUniversalCodeThemePreference(): UniversalCodeThemePreference {
   if (typeof window === "undefined") return "system";
   try {
     const stored = window.localStorage.getItem(themeStorageKey);
-    if (stored === "system" || isPrayuTheme(stored)) return stored;
+    if (stored === "system" || isUniversalCodeTheme(stored)) return stored;
   } catch {
     // Fall through to the system preference.
   }
   return "system";
 }
 
-export function readPrayuTheme(): PrayuTheme {
-  const preference = readPrayuThemePreference();
+export function readUniversalCodeTheme(): UniversalCodeTheme {
+  const preference = readUniversalCodeThemePreference();
   if (preference !== "system") return preference;
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
 function subscribeToTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-prayu-theme"] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-universal-code-theme"] });
   return () => observer.disconnect();
 }
 
-function readAppliedTheme(): PrayuTheme {
-  const applied = document.documentElement.dataset.prayuTheme;
-  return isPrayuTheme(applied) ? applied : readPrayuTheme();
+function readAppliedTheme(): UniversalCodeTheme {
+  const applied = document.documentElement.dataset.universalCodeTheme;
+  return isUniversalCodeTheme(applied) ? applied : readUniversalCodeTheme();
 }
 
-export function usePrayuTheme(): PrayuTheme {
-  return useSyncExternalStore(subscribeToTheme, readAppliedTheme, readPrayuTheme);
+export function useUniversalCodeTheme(): UniversalCodeTheme {
+  return useSyncExternalStore(subscribeToTheme, readAppliedTheme, readUniversalCodeTheme);
 }
 
-export function applyPrayuTheme(theme: PrayuThemePreference, persist = true): void {
+export function applyUniversalCodeTheme(theme: UniversalCodeThemePreference, persist = true): void {
   stopWatchingSystemTheme?.();
   stopWatchingSystemTheme = undefined;
   const systemTheme = theme === "system" ? window.matchMedia?.("(prefers-color-scheme: light)") : undefined;
   const syncTheme = () => {
     const resolved = theme === "system" ? systemTheme?.matches ? "light" : "dark" : theme;
-    document.documentElement.dataset.prayuTheme = resolved;
+    document.documentElement.dataset.universalCodeTheme = resolved;
     document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
     setDesktopWindowTheme(resolved === "sketchbook" ? "light" : resolved);
     syncReviewColorVariables(resolved);
   };
   syncTheme();
-  syncGlassVariables(readPrayuGlassSettings());
+  syncGlassVariables(readUniversalCodeGlassSettings());
   if (systemTheme) {
     systemTheme.addEventListener("change", syncTheme);
     stopWatchingSystemTheme = () => systemTheme.removeEventListener("change", syncTheme);
@@ -268,8 +268,8 @@ export function applyPrayuTheme(theme: PrayuThemePreference, persist = true): vo
   }
 }
 
-export function initializePrayuAppearance(): void {
-  applyPrayuTheme(readPrayuThemePreference(), false);
+export function initializeUniversalCodeAppearance(): void {
+  applyUniversalCodeTheme(readUniversalCodeThemePreference(), false);
   applyTypography(readTypography());
 }
 

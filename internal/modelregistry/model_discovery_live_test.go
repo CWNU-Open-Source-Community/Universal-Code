@@ -1,7 +1,7 @@
 package modelregistry
 
 import (
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 	"os"
 	"testing"
 )
@@ -9,7 +9,7 @@ import (
 // Opt-in read-only real catalog check. It never logs or writes the OS key and
 // makes no inference about Harness eligibility from catalog membership.
 func TestLiveDeepSeekModelCatalogFromExistingAnthropicEndpoint(t *testing.T) {
-	if os.Getenv("TRAVERSE_MODEL_CATALOG_LIVE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_MODEL_CATALOG_LIVE") != "1" {
 		t.Skip("explicit live catalog check not enabled")
 	}
 	store := credential.NewSystemStore()

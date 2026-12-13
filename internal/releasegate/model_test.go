@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/packagede2e"
-	"cyberagent-workbench/internal/producte2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/producte2e"
 )
 
 func TestAggregateFilesRequiresExactCompleteCandidateBoundEvidence(t *testing.T) {
@@ -167,8 +167,8 @@ func writeValidInputs(t *testing.T) InputPaths {
 	t.Helper()
 	root := t.TempDir()
 	revision := strings.Repeat("b", 40)
-	binary := filepath.Join(root, "TraverseBoard.exe")
-	archive := filepath.Join(root, "Prayu-portable-v0.1.0-test-windows-amd64.zip")
+	binary := filepath.Join(root, "Universal-Code.exe")
+	archive := filepath.Join(root, "Universal-Code-portable-v0.1.0-test-windows-amd64.zip")
 	manifest := filepath.Join(root, "portable-zip-manifest.json")
 	metadata := filepath.Join(root, "release-metadata.json")
 	bootstrapPath := filepath.Join(root, "standard-code-packaged-e2e.json")

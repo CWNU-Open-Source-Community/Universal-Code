@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
 )
 
 const ThreadPullRequestVersion = "thread_pull_request.v1"

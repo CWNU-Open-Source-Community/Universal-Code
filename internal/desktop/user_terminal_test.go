@@ -8,10 +8,10 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
-	terminalruntime "cyberagent-workbench/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
 )
 
 type desktopTerminalBackendStub struct {

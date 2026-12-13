@@ -24,9 +24,9 @@ func writeInstruction(t *testing.T, root, relative, content string) {
 func TestDiscoverInstructionsIsHierarchicalDeterministicAndExplainable(t *testing.T) {
 	root := t.TempDir()
 	writeInstruction(t, root, "AGENTS.md", "root workflow\r\n")
-	writeInstruction(t, root, ".prayu/instructions.md", "root format\n")
-	writeInstruction(t, root, ".prayu/rules/20-tests.md", "run tests\n")
-	writeInstruction(t, root, ".prayu/rules/10-style.md", "use gofmt\n")
+	writeInstruction(t, root, ".universal-code/instructions.md", "root format\n")
+	writeInstruction(t, root, ".universal-code/rules/20-tests.md", "run tests\n")
+	writeInstruction(t, root, ".universal-code/rules/10-style.md", "use gofmt\n")
 	writeInstruction(t, root, "internal/AGENTS.md", "internal workflow\n")
 	writeInstruction(t, root, "internal/parser/CLAUDE.md", "parser validation\n")
 	writeInstruction(t, root, "internal/parser/input.go", "package parser\n")
@@ -42,8 +42,8 @@ func TestDiscoverInstructionsIsHierarchicalDeterministicAndExplainable(t *testin
 	if first.Fingerprint == "" || first.Fingerprint != second.Fingerprint {
 		t.Fatalf("stable fingerprint changed across identical discovery: %q %q", first.Fingerprint, second.Fingerprint)
 	}
-	want := []string{"agents.md", ".prayu/instructions.md", ".prayu/rules/10-style.md",
-		".prayu/rules/20-tests.md", "internal/agents.md", "internal/parser/claude.md"}
+	want := []string{"agents.md", ".universal-code/instructions.md", ".universal-code/rules/10-style.md",
+		".universal-code/rules/20-tests.md", "internal/agents.md", "internal/parser/claude.md"}
 	if runtime.GOOS != "windows" {
 		want[0] = "AGENTS.md"
 		want[4] = "internal/AGENTS.md"
@@ -133,7 +133,7 @@ func TestDiscoverInstructionsFallsBackFromAbsentEmptyOrIgnoredAgentOverride(t *t
 				writeInstruction(t, root, "AGENTS.override.md", test.content)
 			}
 			if test.ignored {
-				writeInstruction(t, root, ".prayu/instructions.ignore", "AGENTS.override.md\n")
+				writeInstruction(t, root, ".universal-code/instructions.ignore", "AGENTS.override.md\n")
 			}
 			snapshot, err := DiscoverInstructions(t.Context(), root, ".")
 			if err != nil || len(snapshot.Sources) != 1 ||
@@ -196,7 +196,7 @@ func TestDiscoverInstructionsNativePathsRetainSourceValidation(t *testing.T) {
 			}
 		})
 	}
-	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".prayu/instructions.md"} {
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", ".universal-code/instructions.md"} {
 		t.Run("empty_"+name, func(t *testing.T) {
 			root := t.TempDir()
 			writeInstruction(t, root, name, "")
@@ -239,7 +239,7 @@ func TestDiscoverInstructionsManyRulesPreserveNestedPrecedence(t *testing.T) {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			root := t.TempDir()
 			for index := 0; index < count; index++ {
-				writeInstruction(t, root, fmt.Sprintf(".prayu/rules/%02d.md", index), "Root guidance.\n")
+				writeInstruction(t, root, fmt.Sprintf(".universal-code/rules/%02d.md", index), "Root guidance.\n")
 			}
 			writeInstruction(t, root, "src/AGENTS.md", "Source guidance.\n")
 			writeInstruction(t, root, "src/nested/AGENTS.md", "Nearest guidance.\n")
@@ -270,9 +270,9 @@ func TestDiscoverInstructionsManyRulesPreserveNestedPrecedence(t *testing.T) {
 func TestDiscoverInstructionsAppliesIgnoreAndRedactsSecrets(t *testing.T) {
 	root := t.TempDir()
 	writeInstruction(t, root, "AGENTS.md", "token=ghp_abcdefghijklmnopqrstuvwxyz1234567890\n")
-	writeInstruction(t, root, ".prayu/rules/private.md", "private workflow\n")
-	writeInstruction(t, root, ".prayu/rules/public.md", "public workflow\n")
-	writeInstruction(t, root, ".prayu/instructions.ignore", ".prayu/rules/private.md\n")
+	writeInstruction(t, root, ".universal-code/rules/private.md", "private workflow\n")
+	writeInstruction(t, root, ".universal-code/rules/public.md", "public workflow\n")
+	writeInstruction(t, root, ".universal-code/instructions.ignore", ".universal-code/rules/private.md\n")
 
 	snapshot, err := DiscoverInstructions(context.Background(), root, ".")
 	if err != nil {
@@ -299,7 +299,7 @@ func TestDiscoverInstructionsFailsClosedOnEscapeSymlinkAndBounds(t *testing.T) {
 	if _, err := DiscoverInstructions(context.Background(), root, "../outside"); err == nil {
 		t.Fatal("path escape was accepted")
 	}
-	writeInstruction(t, root, ".prayu/rules/oversized.md", strings.Repeat("x", MaxInstructionFileBytes+1))
+	writeInstruction(t, root, ".universal-code/rules/oversized.md", strings.Repeat("x", MaxInstructionFileBytes+1))
 	if _, err := DiscoverInstructions(context.Background(), root, "."); err == nil {
 		t.Fatal("oversized instruction was accepted")
 	}
@@ -329,7 +329,7 @@ func TestDiffInstructionSnapshotsRequiresExplicitConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeInstruction(t, root, "AGENTS.md", "second\n")
-	writeInstruction(t, root, ".prayu/rules/test.md", "test\n")
+	writeInstruction(t, root, ".universal-code/rules/test.md", "test\n")
 	after, err := DiscoverInstructions(context.Background(), root, ".")
 	if err != nil {
 		t.Fatal(err)
@@ -376,7 +376,7 @@ func TestDiscoverInstructionsRejectsDeepTargetsAndExcessiveRuleCounts(t *testing
 
 	root = t.TempDir()
 	for index := 0; index <= MaxInstructionFiles; index++ {
-		writeInstruction(t, root, fmt.Sprintf(".prayu/rules/%03d.md", index), "bounded rule\n")
+		writeInstruction(t, root, fmt.Sprintf(".universal-code/rules/%03d.md", index), "bounded rule\n")
 	}
 	if _, err := DiscoverInstructions(context.Background(), root, "."); err == nil {
 		t.Fatal("instruction source count above the bound was accepted")

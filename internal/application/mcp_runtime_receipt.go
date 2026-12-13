@@ -3,8 +3,8 @@ package application
 import (
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func mcpStoppedResult(call domain.SupervisorToolCall, code, message string, receipt *toolcontract.Receipt) domain.SupervisorToolResult {

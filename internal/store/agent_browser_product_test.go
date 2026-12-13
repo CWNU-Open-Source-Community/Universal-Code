@@ -15,14 +15,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type agentBrowserProductProvider struct {
@@ -158,7 +158,7 @@ func runAgentBrowserProductFixture(t *testing.T, scenario string) {
 		fmt.Fprint(w, `<!doctype html><title>Agent browser product fixture</title><h1>Dynamic owned fixture</h1><span id="clock"></span><button onclick="fetch('/publish',{method:'POST'}).then(()=>document.getElementById('result').textContent='Published exactly once')">Publish fixture</button><p id="result">Draft ready</p><script>setInterval(()=>document.getElementById('clock').textContent=Date.now(),25)</script>`)
 	}))
 	defer fixture.Close()
-	home, e := os.MkdirTemp("D:/TraverseAgentTemp", "product-")
+	home, e := os.MkdirTemp("D:/UniversalCodeAgentTemp", "product-")
 	if e != nil {
 		t.Fatal(e)
 	}

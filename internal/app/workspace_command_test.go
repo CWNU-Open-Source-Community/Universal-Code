@@ -6,7 +6,7 @@ import (
 )
 
 func TestMissingWorkspaceEntriesUseRelativePaths(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "files"); code != 0 {
 		t.Fatal(stderr)
 	}

@@ -1,6 +1,6 @@
 .github-review-thread {
   padding: 10px 0;
-  border-top: 1px solid var(--prayu-border);
+  border-top: 1px solid var(--universal-code-border);
   overflow-wrap: anywhere;
 }
 

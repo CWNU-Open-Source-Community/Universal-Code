@@ -26,9 +26,9 @@ import (
 )
 
 const (
-	analyzerConformanceBinaryEnv = "CYBERAGENT_ANALYZER_CONFORMANCE_BINARY"
-	analyzerHelperModeEnv        = "CYBERAGENT_ANALYZER_HELPER_MODE"
-	analyzerHelperDirEnv         = "CYBERAGENT_ANALYZER_HELPER_DIR"
+	analyzerConformanceBinaryEnv = "UNIVERSAL_CODE_ANALYZER_CONFORMANCE_BINARY"
+	analyzerHelperModeEnv        = "UNIVERSAL_CODE_ANALYZER_HELPER_MODE"
+	analyzerHelperDirEnv         = "UNIVERSAL_CODE_ANALYZER_HELPER_DIR"
 
 	analyzerHelperMalformed            = "malformed-output"
 	analyzerHelperFuture               = "future-output"

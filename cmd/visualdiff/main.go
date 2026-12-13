@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	metricsProtocolVersion = "traverse_visual_diff.v1"
+	metricsProtocolVersion = "universal_code_visual_diff.v1"
 	maxImageBytes          = 128 << 20
 	maxImageDimension      = 16384
 	maxImagePixels         = 100_000_000

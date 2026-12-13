@@ -9,7 +9,7 @@ import (
 
 func TestStructuredToolCLIListsSchemasAndCreatesRunMemory(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	createdRun, stderr, code := executeTestCommand(t,
 		"run", "create", "structured tool CLI", "--profile", "code", "--max-tool-calls", "10",
 	)

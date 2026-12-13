@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 )
 
 // CommandRuntimeJobIdentity is a metadata-only, private binding to one owned

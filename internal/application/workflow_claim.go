@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const workflowClaimTTL = 30 * time.Second

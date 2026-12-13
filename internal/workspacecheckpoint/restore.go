@@ -17,8 +17,8 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 type ChangeKind string
@@ -659,7 +659,7 @@ func atomicRootWrite(root *rootfs.ExactRoot, relative string, content []byte, mo
 		if _, err := rand.Read(random); err != nil {
 			return err
 		}
-		temporary := path.Join(parent, ".cyberagent-checkpoint-"+hex.EncodeToString(random))
+		temporary := path.Join(parent, ".universal-code-checkpoint-"+hex.EncodeToString(random))
 		local := filepath.FromSlash(temporary)
 		file, err := root.CreateExclusive(local, 0o600)
 		if errors.Is(err, os.ErrExist) {

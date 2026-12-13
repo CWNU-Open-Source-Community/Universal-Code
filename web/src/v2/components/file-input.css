@@ -20,7 +20,7 @@
 .v2-file-attachment-info small { font-size: 12px; line-height: 1.45; opacity: .75; overflow-wrap: anywhere; }
 .v2-user-bubble .v2-file-attachment-info { gap: 2px; }
 .v2-user-bubble .v2-file-attachment-info :is(strong, .v2-file-attachment-preview) { font-size: inherit; line-height: inherit; }
-.v2-user-bubble .v2-file-attachment-info small { font-size: max(12px, calc(var(--prayu-prose-size) - 2px)); line-height: calc(1em + 4px); }
+.v2-user-bubble .v2-file-attachment-info small { font-size: max(12px, calc(var(--universal-code-prose-size) - 2px)); line-height: calc(1em + 4px); }
 .v2-file-attachment-info .v2-file-attachment-size { white-space: nowrap; overflow-wrap: normal; }
 .v2-file-attachment-info [role="alert"] { color: var(--v2-danger); opacity: 1; }
 .v2-file-attachment .v2-composer-icon { flex: 0 0 auto; }

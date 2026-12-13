@@ -17,12 +17,12 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/executionauth"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/mcpoauth"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcpoauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v5"
 )
@@ -460,7 +460,7 @@ type InvokeRequest struct {
 	OperationID string                          `json:"-"`
 	Subject     executionauth.SubjectRef        `json:"-"`
 	Authorizer  *executionauth.PolicyAuthorizer `json:"-"`
-	Workspace   *InvocationWorkspace          `json:"-"`
+	Workspace   *InvocationWorkspace            `json:"-"`
 }
 
 func (m *Manager) Invoke(ctx context.Context, request InvokeRequest) (result ClientCallResult,

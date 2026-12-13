@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 // Executable discovery belongs to the native process. Settings select only a
@@ -118,22 +118,22 @@ func newDesktopSandboxEnvironmentController(home string, config ControlPlaneConf
 			if proof.Ready {
 				return environmentObservation(true, false, "SBX_ADAPTER_RESTART_REQUIRED", "Docker Sandboxes 已准备好，重新启动应用以接入执行后端。"), nil
 			}
-			message := "安装官方 sbx 0.47.0，在 traverse-runtime 环境完成本地虚拟化准备与登录，然后填写固定模板并重新检测。"
+			message := "安装官方 sbx 0.47.0，在 universal-code-sbx 环境完成本地虚拟化准备与登录，然后填写固定模板并重新检测。"
 			switch proof.ReasonCode {
 			case "cli_version_unsupported":
 				message = "安装已验证的 sbx 0.47.0，然后重启应用并重新检测。"
 			case "daemon_protocol_unavailable", "daemon_unavailable":
-				message = "使用 sbx 0.47.0 启动 traverse-runtime 的 daemon 并完成登录，然后重新检测。"
+				message = "使用 sbx 0.47.0 启动 universal-code-sbx 的 daemon 并完成登录，然后重新检测。"
 			case "disabled":
 				message = "启用 Docker Sandboxes，保存设置并重启应用。"
 			case "template_missing":
 				message = "准备固定 OCI 模板，填写完整 SHA-256 摘要后保存并重启应用。"
 			case "ssh_forwarding_not_disabled":
-				message = "在 traverse-runtime 环境关闭 ssh.agentForwardingEnabled，并重启对应 sandboxd 后重新检测。"
+				message = "在 universal-code-sbx 环境关闭 ssh.agentForwardingEnabled，并重启对应 sandboxd 后重新检测。"
 			case "mcp_helper_unavailable", "backend_closed":
 				message = "重启应用以注册内置的沙箱辅助服务，然后重新检测。"
 			case "mcp_local_gateway_required":
-				message = "在 traverse-runtime 环境启用 mcp.forceLocalGateway，并重启对应 sandboxd 后重新检测。"
+				message = "在 universal-code-sbx 环境启用 mcp.forceLocalGateway，并重启对应 sandboxd 后重新检测。"
 			}
 			return environmentObservation(proof.CLIInstalled, false, proof.ReasonCode, message), nil
 		},

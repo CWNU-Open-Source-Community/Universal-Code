@@ -22,7 +22,7 @@ import (
 //go:embed clean_install_baseline.sql
 var cleanInstallBaselineSQL string
 
-const cleanInstallBaselineStatementSeparator = "\n-- traverse-board-clean-install-object-boundary --\n"
+const cleanInstallBaselineStatementSeparator = "\n-- universal-code-clean-install-object-boundary --\n"
 
 type cleanInstallBaselineArtifact struct {
 	SchemaVersion       int

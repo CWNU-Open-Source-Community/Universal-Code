@@ -1,5 +1,5 @@
 {
-  "protocol_version": "traverse_ui_reference_baselines.v1",
+  "protocol_version": "universal_code_ui_reference_baselines.v1",
   "cases": [
     {
       "name": "main-workbench",

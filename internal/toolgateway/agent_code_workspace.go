@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 // AgentCodeWorkspaceResolver resolves one Run's filesystem target without

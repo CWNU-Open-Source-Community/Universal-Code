@@ -3,7 +3,7 @@ package application_test
 import (
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestThreadPlanFinishEndsTurnWithoutCompletingSelectedWork(t *testing.T) {

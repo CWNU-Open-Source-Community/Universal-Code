@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func TestSessionContextProvenanceRoundTripAndDatabaseGuards(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestSessionContextProvenanceRoundTripAndDatabaseGuards(t *testing.T) {
 }
 
 func TestSchemaV43BackfillsLegacyWorkspaceReadsAsUntrustedEvidence(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st := openHistoricalTestDatabase(t, path, 42)
 
 	ctx := context.Background()

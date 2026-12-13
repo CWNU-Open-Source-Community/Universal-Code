@@ -152,7 +152,7 @@ func main() {
 	if ok, _, err := register.Call(uintptr(unsafe.Pointer(&wc))); ok == 0 {
 		panic(err)
 	}
-	title := wide("Universal Code Computer Use Fixture")
+	title := wide("Universal-Code Computer Use Fixture")
 	hwnd, _, err := create.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), 0x00cf0000, 180, 140, 640, 460, 0, 0, uintptr(instance), 0)
 	if hwnd == 0 {
 		panic(err)

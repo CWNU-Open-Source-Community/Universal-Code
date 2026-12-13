@@ -155,6 +155,6 @@ it.each([false, true])("retains a whitespace-only newer draft after old confirma
 
 // Retain textarea coverage through the supported plain-text editing mode.
 beforeEach(() => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   localStorage.setItem("universal-code.composer-plain-text", "true");
 });

@@ -17,8 +17,8 @@ const (
 	ProfileReconciliationProtocolVersion = "browser_profile_reconciliation.v1"
 	ProfileCleanupProtocolVersion        = "browser_profile_cleanup.v1"
 	ProfileRuntimeRootName               = "browser-profiles"
-	ProfileOwnerMarkerName               = ".prayu-browser-owner.json"
-	ProfileRuntimeRootID                 = "prayu_browser_profiles"
+	ProfileOwnerMarkerName               = ".universal-code-browser-owner.json"
+	ProfileRuntimeRootID                 = "universal_code_browser_profiles"
 	MaxProfileOwnershipGeneration        = 1_000_000
 )
 

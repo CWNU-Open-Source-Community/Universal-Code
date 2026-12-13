@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func (a *App) noteCommand(ctx context.Context, args []string) error {
@@ -66,7 +66,7 @@ func (a *App) noteCreate(ctx context.Context, service *application.NoteService, 
 	contentSet := flagWasSet(fs, "content")
 	contentFileSet := flagWasSet(fs, "content-file")
 	if fs.NArg() < 2 || contentSet == contentFileSet {
-		return errors.New(`usage: cyberagent note create <run-id> "title" (--content <text> | --content-file <path>)`)
+		return errors.New(`usage: universal-code note create <run-id> "title" (--content <text> | --content-file <path>)`)
 	}
 	value := *content
 	if contentFileSet {
@@ -107,7 +107,7 @@ func (a *App) noteList(ctx context.Context, service *application.NoteService, ar
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent note list <run-id> [--status active] [--category decision] [--tag <tag>]")
+		return errors.New("usage: universal-code note list <run-id> [--status active] [--category decision] [--tag <tag>]")
 	}
 	if *limit <= 0 || *limit > 500 {
 		return errors.New("note list limit must be between 1 and 500")
@@ -156,7 +156,7 @@ func (a *App) noteShow(ctx context.Context, service *application.NoteService, ar
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent note show <note-id>")
+		return errors.New("usage: universal-code note show <note-id>")
 	}
 	note, err := service.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -197,7 +197,7 @@ func (a *App) noteUpdate(ctx context.Context, service *application.NoteService, 
 	}
 	if fs.NArg() != 1 || (*pin && *unpin) || (flagWasSet(fs, "content") && flagWasSet(fs, "content-file")) ||
 		(tags.set && *clearTags) || (sources.set && *clearSources) || (evidence.set && *clearEvidence) {
-		return errors.New("usage: cyberagent note update <note-id> [--content <text> | --content-file <path>] [--version <n>]")
+		return errors.New("usage: universal-code note update <note-id> [--content <text> | --content-file <path>] [--version <n>]")
 	}
 	visited := visitedFlags(fs)
 	req := application.UpdateNoteRequest{ID: fs.Arg(0), ExpectedVersion: *version}
@@ -270,7 +270,7 @@ func (a *App) noteTransition(ctx context.Context, service *application.NoteServi
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: cyberagent note %s <note-id> [--version <n>]", name)
+		return fmt.Errorf("usage: universal-code note %s <note-id> [--version <n>]", name)
 	}
 	note, err := service.Transition(ctx, fs.Arg(0), *version, target)
 	if err != nil {

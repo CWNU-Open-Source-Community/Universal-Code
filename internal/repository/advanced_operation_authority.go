@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // AdvancedOperation describes the exact native preview, including its closed
@@ -19,7 +19,7 @@ func AdvancedOperation(preview gitadvanced.Preview) (toolcontract.Operation, err
 	}
 	operation := toolcontract.Operation{
 		ID: preview.ID, Kind: toolcontract.OperationProcess, ToolID: gitadvanced.ApprovalToolName,
-		Component: toolcontract.ComponentRef{PackageID: "traverse-board", ComponentID: "native-git"},
+		Component: toolcontract.ComponentRef{PackageID: "universal-code", ComponentID: "native-git"},
 		AdapterID: "native-git", AdapterRevision: preview.Capability.Generation,
 		InputFingerprint: gitadvanced.Fingerprint("native-git-operation", string(raw)),
 		Targets:          []toolcontract.Target{{Kind: "directory", Locator: "repository:" + preview.Binding.RepositorySHA256}},

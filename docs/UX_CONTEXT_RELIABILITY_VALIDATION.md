@@ -1,5 +1,7 @@
 # 真实长任务失败后的上下文与工具纠错收敛
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_CONTEXT_RELIABILITY_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-13，本批代码修复与有界验收已收尾，真实完整任务链路未通过。最新授权为“那继续吧”。本批证据目录为 `output/playwright/ux-context-reliability`；上一批 `ux-thread-budget` 的失败数据、模型调用和数据库保持原样，不重放。
@@ -10,7 +12,7 @@
 
 真实试验使用的代码清单为 `root-owner-verification-v6.json`：12份清单、55个唯一文件、0 SHA漂移，含普通Thread执行提示澄清。最后一次独立试验复用原Go请求与种子字节，6次正常调用/估算$0.008848；与前两个失败案例合计14次正常调用、估算$0.021177，非供应商账单。只允许src/total.go的改动已实际写入，测试等保护文件未改；没有Job、没有外部oracle、没有新长臂，也没有再发“继续”或手动Execute来修饰结果。新增命令说明已冻结于 command-runtime-timeout-freeze.json；最终预览已按下述v7构建，真实现场已经正式停服并完成审计。
 
-[最新本地预览 EXE](../output/playwright/ux-context-reliability/delivery-v2/TraverseBoard-UX-Context-Reliability.exe) 已于12:16:49 UTC构建完成，105790464字节，SHA256 `c77125ee53af3d83f055af9708e8e8d8fd1ed0f74bd9749114d152325a89e234`，root独立核对一致。它包含真实试验之后补齐的命令timeout契约，最终 `root-owner-verification-v7.json` 为13份清单/56个唯一文件，SHA `089a1fb3aa5596e2d4eff61cf4f175430367c63c38436f37bd28d8034fb53b5c`。20项静态检查通过，116个前端资产精确嵌入，1810个构建输入及56个冻结文件构建前后一致。**未启动EXE，未产品commit/push/release；这版没有再次实测模型编程，不是完整链路已通过的发布包。** 详见 `delivery-v2/README.md` 与 `delivery-v2/delivery-result.json`。原v6首版、原验收binary和所有失败证据保留。
+[最新本地预览 EXE](../output/playwright/ux-context-reliability/delivery-v2/UniversalCode-UX-Context-Reliability.exe) 已于12:16:49 UTC构建完成，105790464字节，SHA256 `c77125ee53af3d83f055af9708e8e8d8fd1ed0f74bd9749114d152325a89e234`，root独立核对一致。它包含真实试验之后补齐的命令timeout契约，最终 `root-owner-verification-v7.json` 为13份清单/56个唯一文件，SHA `089a1fb3aa5596e2d4eff61cf4f175430367c63c38436f37bd28d8034fb53b5c`。20项静态检查通过，116个前端资产精确嵌入，1810个构建输入及56个冻结文件构建前后一致。**未启动EXE，未产品commit/push/release；这版没有再次实测模型编程，不是完整链路已通过的发布包。** 详见 `delivery-v2/README.md` 与 `delivery-v2/delivery-result.json`。原v6首版、原验收binary和所有失败证据保留。
 
 ## 修复目标与实际问题
 

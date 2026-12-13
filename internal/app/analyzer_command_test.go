@@ -9,7 +9,7 @@ import (
 
 func TestEmbeddedAnalyzerCLIExecutesWorkspaceFileAndCommitsArtifact(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -57,7 +57,7 @@ func TestEmbeddedAnalyzerCLIExecutesWorkspaceFileAndCommitsArtifact(t *testing.T
 
 func TestEmbeddedAnalyzerCLIRejectsWorkspaceEscapeAndAmbiguousInput(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}

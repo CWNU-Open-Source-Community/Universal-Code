@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
 )
 
 const defaultArtifactReadBytes = 64 * 1024
@@ -46,7 +46,7 @@ func (a *App) artifactList(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent artifact list [--run <id>] [--source <id>] [--stream stdout|stderr] [--limit <n>]")
+		return errors.New("usage: universal-code artifact list [--run <id>] [--source <id>] [--stream stdout|stderr] [--limit <n>]")
 	}
 	descriptors, err := a.newToolGateway().Artifacts().List(ctx, artifact.ListFilter{
 		RunID: *runID, SourceID: *sourceID, Stream: artifact.Stream(strings.TrimSpace(*stream)), Limit: *limit,
@@ -71,7 +71,7 @@ func (a *App) artifactShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent artifact show <artifact-id>")
+		return errors.New("usage: universal-code artifact show <artifact-id>")
 	}
 	blob, err := a.newToolGateway().Artifacts().Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -88,7 +88,7 @@ func (a *App) artifactRead(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent artifact read <artifact-id> [--max-bytes <n>]")
+		return errors.New("usage: universal-code artifact read <artifact-id> [--max-bytes <n>]")
 	}
 	if *maxBytes <= 0 || *maxBytes > artifact.MaxContentBytes {
 		return fmt.Errorf("artifact read max-bytes must be between 1 and %d", artifact.MaxContentBytes)
@@ -116,7 +116,7 @@ func (a *App) artifactVerify(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent artifact verify <artifact-id>")
+		return errors.New("usage: universal-code artifact verify <artifact-id>")
 	}
 	blob, err := a.newToolGateway().Artifacts().Get(ctx, fs.Arg(0))
 	if err != nil {

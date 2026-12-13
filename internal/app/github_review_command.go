@@ -9,16 +9,16 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/githubreview"
-	"cyberagent-workbench/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
 )
 
-const githubReviewCLIUsage = "usage: cyberagent github-review configure|credential|login|qualify|fetch|evidence|status|write|recover --enable-github-review --enable-permission-control [flags]"
+const githubReviewCLIUsage = "usage: universal-code github-review configure|credential|login|qualify|fetch|evidence|status|write|recover --enable-github-review --enable-permission-control [flags]"
 
 func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
@@ -105,7 +105,7 @@ func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 	case "configure":
 		if !*confirm || strings.TrimSpace(*repositoryName) == "" ||
 			strings.TrimSpace(*credentialName) == "" {
-			return errors.New("usage: cyberagent github-review configure --repository <owner/name> --credential <name> [--auth github_app_device --client-id <id>] --enable-github-review --enable-permission-control --confirm")
+			return errors.New("usage: universal-code github-review configure --repository <owner/name> --credential <name> [--auth github_app_device --client-id <id>] --enable-github-review --enable-permission-control --confirm")
 		}
 		repo, err := githubreview.ParseRepository(*repositoryName)
 		if err != nil {
@@ -126,12 +126,12 @@ func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 	case "login":
 		if strings.TrimSpace(*connectionID) == "" || *loginTimeout < time.Minute ||
 			*loginTimeout > 30*time.Minute {
-			return errors.New("usage: cyberagent github-review login --connection <id> --timeout <1m..30m> --enable-github-review --enable-permission-control")
+			return errors.New("usage: universal-code github-review login --connection <id> --timeout <1m..30m> --enable-github-review --enable-permission-control")
 		}
 		return a.githubReviewDeviceLogin(ctx, service, *connectionID, *loginTimeout)
 	case "qualify":
 		if strings.TrimSpace(*connectionID) == "" || *pullRequest < 0 {
-			return errors.New("usage: cyberagent github-review qualify --connection <id> [--pr <number>] --enable-github-review --enable-permission-control")
+			return errors.New("usage: universal-code github-review qualify --connection <id> [--pr <number>] --enable-github-review --enable-permission-control")
 		}
 		value, err := service.Qualify(ctx, *connectionID, *pullRequest)
 		if err != nil {
@@ -140,7 +140,7 @@ func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 		return writeExtensionJSON(a.out, value)
 	case "fetch":
 		if strings.TrimSpace(*connectionID) == "" || *pullRequest <= 0 {
-			return errors.New("usage: cyberagent github-review fetch --connection <id> --pr <number> --enable-github-review --enable-permission-control")
+			return errors.New("usage: universal-code github-review fetch --connection <id> --pr <number> --enable-github-review --enable-permission-control")
 		}
 		value, err := service.Fetch(ctx, application.GitHubReviewFetchRequest{
 			ProtocolVersion: application.GitHubReviewAPIProtocolVersion,
@@ -151,7 +151,7 @@ func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 		return writeExtensionJSON(a.out, value)
 	case "evidence":
 		if strings.TrimSpace(*runID) == "" || strings.TrimSpace(*snapshotID) == "" {
-			return errors.New("usage: cyberagent github-review evidence --run <id> --snapshot <id> --enable-github-review --enable-permission-control")
+			return errors.New("usage: universal-code github-review evidence --run <id> --snapshot <id> --enable-github-review --enable-permission-control")
 		}
 		value, err := service.BuildEvidence(ctx, application.GitHubReviewEvidenceRequest{
 			ProtocolVersion: application.GitHubReviewAPIProtocolVersion,
@@ -162,7 +162,7 @@ func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 		return writeExtensionJSON(a.out, value)
 	case "status":
 		if strings.TrimSpace(*runID) == "" || strings.TrimSpace(*connectionID) == "" {
-			return errors.New("usage: cyberagent github-review status --run <id> --connection <id> [--pr <number>] --enable-github-review --enable-permission-control")
+			return errors.New("usage: universal-code github-review status --run <id> --connection <id> [--pr <number>] --enable-github-review --enable-permission-control")
 		}
 		value, err := service.Projection(ctx, *runID, *connectionID, *pullRequest, *limit)
 		if err != nil {
@@ -183,7 +183,7 @@ func (a *App) githubReviewCommand(ctx context.Context, args []string) error {
 			confirm: *confirm})
 	case "recover":
 		if !*confirm {
-			return errors.New("usage: cyberagent github-review recover --enable-github-review --enable-permission-control --confirm")
+			return errors.New("usage: universal-code github-review recover --enable-github-review --enable-permission-control --confirm")
 		}
 		value, err := service.ReconcileStartup(ctx, *limit)
 		if err != nil {
@@ -214,12 +214,12 @@ func (a *App) newGitHubReviewService(managedRoot string,
 
 func (a *App) githubReviewCredentialCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 || a.credentials == nil {
-		return errors.New("usage: cyberagent github-review credential status|set|delete <name>")
+		return errors.New("usage: universal-code github-review credential status|set|delete <name>")
 	}
 	switch strings.TrimSpace(args[0]) {
 	case "status":
 		if len(args) != 2 || !credential.ValidName(args[1]) {
-			return errors.New("usage: cyberagent github-review credential status <name>")
+			return errors.New("usage: universal-code github-review credential status <name>")
 		}
 		configured, err := a.credentials.Configured(ctx, args[1])
 		if err != nil {
@@ -238,7 +238,7 @@ func (a *App) githubReviewCredentialCommand(ctx context.Context, args []string) 
 		}
 		if fs.NArg() != 1 || !credential.ValidName(fs.Arg(0)) || !*confirm ||
 			strings.TrimSpace(*fromEnvironment) == "" || !a.credentials.Available() {
-			return errors.New("usage: cyberagent github-review credential set <name> --from-env <variable> --confirm")
+			return errors.New("usage: universal-code github-review credential set <name> --from-env <variable> --confirm")
 		}
 		secret := os.Getenv(*fromEnvironment)
 		if len([]byte(secret)) < 8 || !credential.ValidSecret(secret) {
@@ -259,7 +259,7 @@ func (a *App) githubReviewCredentialCommand(ctx context.Context, args []string) 
 		}
 		if fs.NArg() != 1 || !credential.ValidName(fs.Arg(0)) || !*confirm ||
 			!a.credentials.Available() {
-			return errors.New("usage: cyberagent github-review credential delete <name> --confirm")
+			return errors.New("usage: universal-code github-review credential delete <name> --confirm")
 		}
 		if err := a.credentials.Delete(ctx, fs.Arg(0)); err != nil {
 			return err
@@ -326,7 +326,7 @@ func (a *App) githubReviewWrite(ctx context.Context,
 ) error {
 	if strings.TrimSpace(values.runID) == "" || strings.TrimSpace(values.connectionID) == "" ||
 		strings.TrimSpace(values.snapshotID) == "" || strings.TrimSpace(values.operationKey) == "" {
-		return errors.New("usage: cyberagent github-review write <operation> --run <id> --connection <id> --snapshot <id> --operation-key <key> [typed write flags]")
+		return errors.New("usage: universal-code github-review write <operation> --run <id> --connection <id> --snapshot <id> --operation-key <key> [typed write flags]")
 	}
 	snapshot, found, err := a.store.GetGitHubReviewSnapshot(ctx, values.snapshotID)
 	if err != nil || !found {

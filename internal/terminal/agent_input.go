@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"cyberagent-workbench/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
 )
 
 const AgentInputBridgeProtocolVersion = "terminal_agent_input_bridge.v1"

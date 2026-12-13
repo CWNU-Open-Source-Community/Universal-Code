@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const (
@@ -59,7 +59,7 @@ func (a *API) serveProjectActions(w http.ResponseWriter, r *http.Request, reques
 		method, token = http.MethodPost, a.controlTokenHash
 	}
 	if !a.authorized(r, token) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}

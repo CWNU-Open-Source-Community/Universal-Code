@@ -135,6 +135,6 @@ it("loads each advanced surface on first use while keeping drafts, focus, and la
 
 // Retain textarea coverage through the supported plain-text editing mode.
 beforeEach(() => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   localStorage.setItem("universal-code.composer-plain-text", "true");
 });

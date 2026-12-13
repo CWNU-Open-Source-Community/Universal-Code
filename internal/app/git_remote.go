@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
 )
 
 // gitRemoteCommand is the operator path for network-scoped remote Git and
@@ -17,7 +17,7 @@ import (
 // --confirm executes and prints the redacted receipt.
 func (a *App) gitRemoteCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent git-remote fetch|pull|push-branch|create-pr|update-pr --run <run-id> --remote <https-url> --branch <name> [--base <name>] [--title <t>] [--body <b>] [--pr-number <n>] [--credential <name>] [--ttl 30s] --operation-key <key> [--confirm]")
+		return errors.New("usage: universal-code git-remote fetch|pull|push-branch|create-pr|update-pr --run <run-id> --remote <https-url> --branch <name> [--base <name>] [--title <t>] [--body <b>] [--pr-number <n>] [--credential <name>] [--ttl 30s] --operation-key <key> [--confirm]")
 	}
 	flags := newFlagSet("git-remote", a.errOut)
 	runID := flags.String("run", "", "exact Run identity")
@@ -40,7 +40,7 @@ func (a *App) gitRemoteCommand(ctx context.Context, args []string) error {
 	}
 	if strings.TrimSpace(*runID) == "" || strings.TrimSpace(*remoteURL) == "" ||
 		strings.TrimSpace(*operationKey) == "" || strings.TrimSpace(*branch) == "" {
-		return errors.New("usage: cyberagent git-remote <op> --run <run-id> --remote <https-url> --branch <name> --operation-key <key> [--confirm]")
+		return errors.New("usage: universal-code git-remote <op> --run <run-id> --remote <https-url> --branch <name> --operation-key <key> [--confirm]")
 	}
 	spec := repository.RemoteSpec{
 		ProtocolVersion: repository.RemoteProtocolVersion,

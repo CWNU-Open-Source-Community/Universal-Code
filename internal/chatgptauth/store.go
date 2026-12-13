@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/privatefile"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/privatefile"
 	"github.com/google/uuid"
 )
 
@@ -105,7 +105,18 @@ func (s Store) secure() error {
 	return os.Chmod(s.Dir, 0700)
 }
 func (s Store) load() (*Database, error) {
-	b, err := os.ReadFile(filepath.Join(s.Dir, "accounts.enc"))
+	return s.loadFrom(s.Dir)
+}
+
+// VerifyMigration checks the original ciphertext against the destination key
+// before moving the directory. It never creates or replaces a session key.
+func (s Store) VerifyMigration(sourceDir string) error {
+	_, err := s.loadFrom(sourceDir)
+	return err
+}
+
+func (s Store) loadFrom(dir string) (*Database, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "accounts.enc"))
 	if errors.Is(err, os.ErrNotExist) {
 		return &Database{}, nil
 	}
@@ -233,9 +244,9 @@ func (s Store) Select(ctx context.Context, id string) error {
 	})
 }
 
-// keyName binds the credential-store entry to this feature directory. It fits
+// SessionKeyName binds the credential-store entry to this feature directory. It fits
 // credential.ValidName and never includes account tokens or personal metadata.
-func (s Store) keyName() (string, error) {
+func (s Store) SessionKeyName() (string, error) {
 	path, err := filepath.Abs(s.Dir)
 	if err != nil {
 		return "", err
@@ -248,7 +259,7 @@ func (s Store) encryptionKey(create bool) ([]byte, error) {
 	if s.KeyStore == nil || !s.KeyStore.Available() {
 		return nil, credential.ErrUnavailable
 	}
-	name, err := s.keyName()
+	name, err := s.SessionKeyName()
 	if err != nil {
 		return nil, err
 	}

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 // Called only inside the authorized apply boundary. Mkdir is rooted, each

@@ -10,8 +10,8 @@ import (
 )
 
 func TestWindowsHostBoundaryMonitorOptIn(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_WINDOWS_HOST_BOUNDARY") != "1" {
-		t.Skip("set CYBERAGENT_TEST_WINDOWS_HOST_BOUNDARY=1 for native smoke test")
+	if os.Getenv("UNIVERSAL_CODE_TEST_WINDOWS_HOST_BOUNDARY") != "1" {
+		t.Skip("set UNIVERSAL_CODE_TEST_WINDOWS_HOST_BOUNDARY=1 for native smoke test")
 	}
 	manager, err := NewManager(&terminalBackendStub{}, &hostBoundaryRevokerStub{})
 	if err != nil {

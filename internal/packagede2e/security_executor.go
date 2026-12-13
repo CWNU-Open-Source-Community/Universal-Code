@@ -23,7 +23,7 @@ const (
 )
 
 var securityCandidateArchiveEntries = [...]string{
-	"TraverseBoard.exe",
+	"Universal-Code.exe",
 	"LOCAL-TEST-GUIDE.txt",
 	"LICENSE",
 	"README.md",
@@ -293,7 +293,7 @@ func VerifyStandardCodeSecurityCandidate(executablePath, archivePath string) (
 		}
 		seen[entry.Name] = true
 		switch entry.Name {
-		case "TraverseBoard.exe":
+		case "Universal-Code.exe":
 			digest, err := hashZipEntry(entry, maximumCandidateBinaryBytes)
 			if err != nil || digest != executableSHA {
 				return SecurityCandidateEvidence{}, errors.New("running executable does not match candidate archive")
@@ -330,7 +330,7 @@ func VerifyStandardCodeSecurityCandidate(executablePath, archivePath string) (
 		!lowercaseDigestPattern.MatchString(metadata.EmbeddedAnalyzerSHA256) ||
 		metadata.TargetOS != runtime.GOOS || metadata.TargetArch != runtime.GOARCH ||
 		(metadata.CGOEnabled != "0" && metadata.CGOEnabled != "1") || !metadata.Trimpath ||
-		metadata.BinaryName != "TraverseBoard.exe" || metadata.SHA256 != executableSHA ||
+		metadata.BinaryName != "Universal-Code.exe" || metadata.SHA256 != executableSHA ||
 		metadata.OperatorPreviewIncluded || metadata.OperatorPreviewLauncherName != "" ||
 		metadata.OperatorPreviewLauncherSHA256 != "" ||
 		metadata.LocalTestGuideName != "LOCAL-TEST-GUIDE.txt" ||

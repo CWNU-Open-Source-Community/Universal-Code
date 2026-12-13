@@ -1,4 +1,4 @@
-module cyberagent-workbench
+module github.com/CWNU-Open-Source-Community/Universal-Code
 
 go 1.26.12
 

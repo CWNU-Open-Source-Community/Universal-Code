@@ -1,7 +1,7 @@
 package store
 
 import (
-	"cyberagent-workbench/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
 	"path/filepath"
 	"strings"
 	"testing"

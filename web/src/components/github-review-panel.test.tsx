@@ -15,7 +15,7 @@ function connection(): GitHubReviewConnectionView {
     protocol_version: "github-review-connection.v1", id: "connection-1",
     repository: { host: "github.com", owner: "acme", name: "widget",
       full_name: "acme/widget", private: false },
-    credential: { name: "prayu-github-app", kind: "github_app_device" },
+    credential: { name: "universal-code-github-app", kind: "github_app_device" },
     client_id: "Iv1.client", network: { host: "github.com", api_host: "api.github.com",
       oauth_host: "github.com", allowed_log_hosts: [], read_enabled: true,
       write_enabled: true },
@@ -235,7 +235,7 @@ describe("GitHubReviewPanel", () => {
     renderPanel(mockClient([selected], { configureGitHubReview }));
 
     expect(await screen.findByDisplayValue("acme/widget")).toHaveAttribute("readonly");
-    expect(screen.getByLabelText("Credential reference")).toHaveValue("prayu-github-app");
+    expect(screen.getByLabelText("Credential reference")).toHaveValue("universal-code-github-app");
     expect(screen.getByLabelText("GitHub App Client ID")).toHaveValue("Iv1.client");
     await user.click(screen.getByRole("checkbox", { name: "Allow per-call approved write-back" }));
     await user.click(screen.getByRole("button", { name: "Update connection" }));
@@ -306,7 +306,7 @@ describe("GitHubReviewPanel", () => {
     await user.click(screen.getByRole("button", { name: "Create connection" }));
     await waitFor(() => expect(configureGitHubReview).toHaveBeenCalledWith({
       repository: { host: "github.com", owner: "other", name: "repository", full_name: "other/repository", private: false },
-      credential: { name: "prayu-github-app", kind: "github_app_device" }, client_id: "Iv1.new",
+      credential: { name: "universal-code-github-app", kind: "github_app_device" }, client_id: "Iv1.new",
       allowed_log_hosts: [], write_enabled: false, enabled: true, expected_generation: 0,
     }));
   });

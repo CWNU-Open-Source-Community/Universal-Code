@@ -2,14 +2,14 @@ package httpapi
 
 import (
 	"context"
-	"cyberagent-workbench/internal/application"
 	"encoding/json"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"net/http"
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 // The live-owner state machine is exercised with a real service/provider in

@@ -1,8 +1,10 @@
 # ADR 0034: Embedded Read-First Wails Desktop Shell
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0034-embedded-read-first-wails-shell.md)
+
 ## Status
 
-Accepted as non-schema Desktop D0-A. CyberAgent Workbench now builds a Windows
+Accepted as non-schema Desktop D0-A. Universal-Code now builds a Windows
 development/portable-test desktop executable with Wails v2.13.0, an embedded
 React production bundle, an in-process Go HTTP adapter, and the ADR 0033 native
 Skill package picker. SQLite remains at schema v71. This is not an installer or
@@ -11,7 +13,7 @@ a production distribution channel.
 ## 中文摘要
 
 Desktop D0-A 固定使用已审计的 Wails v2.13.0 稳定版；v3 仍处于 Alpha，暂不进入
-主线。`cyberagent-desktop` 把 Vite production bundle 编译进可执行文件，并把现有
+主线。`universal-code-desktop` 把 Vite production bundle 编译进可执行文件，并把现有
 Go `api.v1` Handler 直接接入 Wails AssetServer，不监听 TCP 端口，也不建立第二套
 业务 API。
 
@@ -43,7 +45,7 @@ bounded cursor pagination to poll the same persisted Run events.
 
 ## Decision
 
-The desktop entry point is `cmd/cyberagent-desktop`, compiled only with the
+The desktop entry point is `cmd/universal-code-desktop`, compiled only with the
 `windows,desktop` build constraints. `web/assets_desktop.go` embeds `web/dist`
 under the `desktop` tag, so a desktop build fails unless the audited Vite
 production build exists. `webui.LoadEmbeddedFS` validates and snapshots the

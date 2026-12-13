@@ -1,7 +1,7 @@
 export type RunNavigationMode = "compact" | "diagnostic";
 
-const storageKey = "prayu.run-navigation.v1";
-const changeEvent = "prayu:run-navigation-change";
+const storageKey = "universal-code.run-navigation.v1";
+const changeEvent = "universal-code:run-navigation-change";
 
 export function readRunNavigationMode(): RunNavigationMode {
   if (typeof window === "undefined") return "compact";

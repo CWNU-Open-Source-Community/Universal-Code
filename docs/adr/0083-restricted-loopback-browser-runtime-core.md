@@ -1,5 +1,7 @@
 # ADR 0083: Restricted Loopback Browser Runtime Core
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0083-restricted-loopback-browser-runtime-core.md)
+
 Status: accepted
 
 Date: 2026-08-02
@@ -60,7 +62,7 @@ local scripted WebSocket; they do not launch an installed browser.
 
 ## Consequences
 
-Prayu now has a concrete but product-inert restricted browser runtime core. Its
+Universal-Code now has a concrete but product-inert restricted browser runtime core. Its
 identity, lifecycle, cleanup, method set, and evidence boundaries can be
 audited before any end-user activation. Windows is the only concrete process
 platform; other platforms fail unavailable.

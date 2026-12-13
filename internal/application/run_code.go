@@ -3,7 +3,7 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func (e *AgentCodeToolExecutor) CheckRunCodeScope(ctx context.Context, scope toolgateway.AgentCodeExecutionScope) error {

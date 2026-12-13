@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"io"
 
-	"cyberagent-workbench/internal/runactivity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
 )
 
 // resourceCatalog is the fixed v1 catalog. Every declared resource is
 // implemented; nothing beyond this list is ever published.
 func (s *Server) resourceCatalog() []Resource {
 	return []Resource{
-		{URI: "cyberagent://run/summary", Name: "Run summary", Description: "Bounded Run/Mission metadata projection", MIMEType: "application/json"},
-		{URI: "cyberagent://run/activity", Name: "Run activity", Description: "Display-only public activity projection; never model private reasoning", MIMEType: "application/json"},
+		{URI: "universal-code://run/summary", Name: "Run summary", Description: "Bounded Run/Mission metadata projection", MIMEType: "application/json"},
+		{URI: "universal-code://run/activity", Name: "Run activity", Description: "Display-only public activity projection; never model private reasoning", MIMEType: "application/json"},
 	}
 }
 
@@ -32,9 +32,9 @@ func (s *Server) serveResourcesRead(ctx context.Context, request Request, output
 		return
 	}
 	switch params.URI {
-	case "cyberagent://run/summary":
+	case "universal-code://run/summary":
 		s.readRunSummary(ctx, request, output)
-	case "cyberagent://run/activity":
+	case "universal-code://run/activity":
 		s.readRunActivity(ctx, request, output)
 	default:
 		_ = s.write(output, Envelope{JSONRPC: "2.0", ID: request.ID,
@@ -52,9 +52,9 @@ func (s *Server) readRunSummary(ctx context.Context, request Request, output io.
 	summary := map[string]any{"run_id": run.ID, "status": run.Status,
 		"profile": run.Config.ModelRoute, "workspace_id": s.workspaceID}
 	_ = s.write(output, Envelope{JSONRPC: "2.0", ID: request.ID,
-		Result: serverResult(request, ReadResourceResult{Contents: []ResourceContent{{URI: "cyberagent://run/summary",
+		Result: serverResult(request, ReadResourceResult{Contents: []ResourceContent{{URI: "universal-code://run/summary",
 			MIMEType: "application/json", Text: string(mustJSON(summary))}}})})
-	_ = s.store.RecordMCPAudit(ctx, s.runID, "mcp.resource_read", map[string]any{"uri": "cyberagent://run/summary"})
+	_ = s.store.RecordMCPAudit(ctx, s.runID, "mcp.resource_read", map[string]any{"uri": "universal-code://run/summary"})
 }
 
 func (s *Server) readRunActivity(ctx context.Context, request Request, output io.Writer) {
@@ -71,9 +71,9 @@ func (s *Server) readRunActivity(ctx context.Context, request Request, output io
 		return
 	}
 	_ = s.write(output, Envelope{JSONRPC: "2.0", ID: request.ID,
-		Result: serverResult(request, ReadResourceResult{Contents: []ResourceContent{{URI: "cyberagent://run/activity",
+		Result: serverResult(request, ReadResourceResult{Contents: []ResourceContent{{URI: "universal-code://run/activity",
 			MIMEType: "application/json", Text: string(raw)}}})})
-	_ = s.store.RecordMCPAudit(ctx, s.runID, "mcp.resource_read", map[string]any{"uri": "cyberagent://run/activity"})
+	_ = s.store.RecordMCPAudit(ctx, s.runID, "mcp.resource_read", map[string]any{"uri": "universal-code://run/activity"})
 }
 
 var _ = runactivity.ProtocolVersion

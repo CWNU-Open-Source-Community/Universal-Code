@@ -1,5 +1,7 @@
 # ADR 0109: 远端 Git、Pull Request 与凭证/网络授权
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0109-remote-git-pr-credential-network.md)
+
 Date: 2026-08-16
 
 ## Status
@@ -9,7 +11,7 @@ Accepted for the network-scoped remote workflow described below. Desktop
 
 ## 背景 / Context
 
-Prayu 没有 fetch/pull/push 与 PR 产品工作流；网络与凭证必须与本地 mutation
+Universal-Code 没有 fetch/pull/push 与 PR 产品工作流；网络与凭证必须与本地 mutation
 分离，经 Go 的 Scope/Credential/Approval/审计执行，网络默认关闭。
 
 ## 决策 / Decision
@@ -37,7 +39,7 @@ protocol.ext.allow=never（禁协议 wrapper）；PR API 仅 github.com，401/40
 
 ## 后果 / Consequences
 
-- 操作者可用 cyberagent git-remote 在 Run 上下文中执行网络作用域远端操作，
+- 操作者可用 universal-code git-remote 在 Run 上下文中执行网络作用域远端操作，
   全程脱敏审计。
 - 非目标：组织级 OAuth/SSO/RBAC、自动合并 PR、模型读取原始 credential、任意
   协议包装器。

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/headless"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/headless"
 )
 
 const maxHeadlessFollowTimeout = 24 * time.Hour
@@ -39,7 +39,7 @@ func (a *App) headlessEvents(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent headless events <run-id> [--after-sequence <n>] [--max-events <n>] [--follow] [--poll-interval <duration>] [--timeout <duration>]")
+		return errors.New("usage: universal-code headless events <run-id> [--after-sequence <n>] [--max-events <n>] [--follow] [--poll-interval <duration>] [--timeout <duration>]")
 	}
 	if *timeout < 0 || *timeout > maxHeadlessFollowTimeout {
 		return apperror.New(apperror.CodeInvalidArgument,

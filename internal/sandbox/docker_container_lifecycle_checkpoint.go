@@ -11,9 +11,9 @@ const (
 	DockerContainerLifecycleOwnershipProtocolVersion   = "sandbox_docker_container_lifecycle_ownership.v1"
 	DockerContainerLifecycleObservationProtocolVersion = "sandbox_docker_container_lifecycle_observation.v1"
 
-	DockerContainerLifecycleLabelAttempt            = "io.cyberagent.lifecycle.attempt"
-	DockerContainerLifecycleLabelResourceGeneration = "io.cyberagent.lifecycle.resource-generation"
-	DockerContainerLifecycleLabelIntent             = "io.cyberagent.lifecycle.intent"
+	DockerContainerLifecycleLabelAttempt            = "io.universal-code.lifecycle.attempt"
+	DockerContainerLifecycleLabelResourceGeneration = "io.universal-code.lifecycle.resource-generation"
+	DockerContainerLifecycleLabelIntent             = "io.universal-code.lifecycle.intent"
 
 	DockerContainerLifecycleStateAbsent  = "absent"
 	DockerContainerLifecycleStateCreated = "created"

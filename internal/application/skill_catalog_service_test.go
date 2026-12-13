@@ -15,16 +15,16 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func newCatalogFixture(t *testing.T) (*SkillCatalogService, *skills.Registry, string) {
 	t.Helper()
 	home := t.TempDir()
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func newCatalogFixture(t *testing.T) (*SkillCatalogService, *skills.Registry, st
 		t.Fatal(err)
 	}
 	registry := NewSkillPackageRegistryService(st, objects, builtins)
-	return NewSkillCatalogService(st, registry), builtins, filepath.Join(home, "cyberagent.db")
+	return NewSkillCatalogService(st, registry), builtins, filepath.Join(home, "universal-code.db")
 }
 
 func TestSkillCatalogServiceLegacyTrustRevokeAndPin(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 var markdownLinkPattern = regexp.MustCompile(`\[([^\]\r\n]{0,512})\]\(([^)\s]{1,1000})\)`)

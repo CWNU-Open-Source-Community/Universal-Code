@@ -1,5 +1,5 @@
 {
-  "_comment": "Operator reference for the team Skill catalog (schema v103). The authoritative catalog lives in SQLite (skill_catalog_publishers / skill_catalog_pins / skill_catalog_imports / skill_catalog_audit); this file documents the shape for review and onboarding. Trust decisions are only ever applied by an operator or admin via `cyberagent skill catalog trust|revoke|pin|enable|disable`.",
+  "_comment": "Operator reference for the team Skill catalog (schema v103). The authoritative catalog lives in SQLite (skill_catalog_publishers / skill_catalog_pins / skill_catalog_imports / skill_catalog_audit); this file documents the shape for review and onboarding. Trust decisions are only ever applied by an operator or admin via `universal-code skill catalog trust|revoke|pin|enable|disable`.",
   "publishers": [
     {
       "name": "ctf-blue-team",

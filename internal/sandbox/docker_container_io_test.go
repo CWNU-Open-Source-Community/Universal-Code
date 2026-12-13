@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 func testDigest(value string) string {
@@ -77,8 +77,8 @@ func TestDockerInputProjectionRejectsEscapeAndTampering(t *testing.T) {
 }
 
 func TestVerifyDockerContainerMountIsolation(t *testing.T) {
-	input := "/run/cyberagent/inputs"
-	output := "/run/cyberagent/outputs"
+	input := "/run/universal-code/inputs"
+	output := "/run/universal-code/outputs"
 	workspace := "/workspace"
 	tests := []struct {
 		name    string
@@ -304,7 +304,7 @@ func testDockerOutputExportPlan(t *testing.T) DockerOutputExportPlan {
 	t.Helper()
 	plan, err := NewDockerOutputExportPlan(idgen.New("sandbox-docker-attempt"), 1,
 		idgen.New("sandbox-docker-run"), testDockerContainerFingerprint(),
-		"/run/cyberagent/outputs", MaxDockerOutputFiles, MaxDockerOutputFileBytes,
+		"/run/universal-code/outputs", MaxDockerOutputFiles, MaxDockerOutputFileBytes,
 		MaxDockerOutputTotalBytes)
 	if err != nil {
 		t.Fatal(err)
@@ -386,7 +386,7 @@ func TestStageDockerOutputArchiveBoundary(t *testing.T) {
 	t.Run("total size truncation", func(t *testing.T) {
 		plan, err := NewDockerOutputExportPlan(idgen.New("sandbox-docker-attempt"), 1,
 			idgen.New("sandbox-docker-run"), testDockerContainerFingerprint(),
-			"/run/cyberagent/outputs", 8, 64, 128)
+			"/run/universal-code/outputs", 8, 64, 128)
 		if err != nil {
 			t.Fatal(err)
 		}

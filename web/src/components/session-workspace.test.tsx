@@ -16,7 +16,7 @@ const session = {
 describe("SessionWorkspace", () => {
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem("prayu.locale.v1", "en-US");
+    localStorage.setItem("universal-code.locale.v1", "en-US");
     sessionStorage.clear();
   });
 

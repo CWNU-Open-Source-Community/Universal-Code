@@ -66,7 +66,7 @@ if ($archive.Count -ne 1 -or $archive[0].sha256 -notmatch '^[0-9a-f]{64}$') {
 if (-not [IO.Path]::IsPathFullyQualified($env:RUNNER_TEMP)) {
     throw 'CI temporary directory must be absolute.'
 }
-$staging = Join-Path ([IO.Path]::GetFullPath($env:RUNNER_TEMP)) ('traverse-fixed-go-' + [guid]::NewGuid())
+$staging = Join-Path ([IO.Path]::GetFullPath($env:RUNNER_TEMP)) ('universal-code-fixed-go-' + [guid]::NewGuid())
 $null = New-Item -ItemType Directory -Path $staging
 $zipPath = Join-Path $staging $archiveName
 $download = "https://go.dev/dl/$archiveName"

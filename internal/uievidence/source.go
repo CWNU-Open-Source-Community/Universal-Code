@@ -12,9 +12,9 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspacecheckpoint"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 const maxGitStatusBytes = 8 * 1024 * 1024

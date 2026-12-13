@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/chatgptauth"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/chatgptauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 type chatGPTFixture struct {
@@ -317,7 +317,7 @@ func TestChatGPTRuntimeCannotSendOAuthToCustomEndpointsOrUnknownModels(t *testin
 
 func TestChatGPTUnreadableStoreKeepsOtherProvidersAvailable(t *testing.T) {
 	lookup := func(name string) (string, bool) {
-		if name == "CYBERAGENT_OPENAI_API_KEY" {
+		if name == "UNIVERSAL_CODE_OPENAI_API_KEY" {
 			return "private-ordinary-api-key", true
 		}
 		return "", false

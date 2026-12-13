@@ -23,7 +23,7 @@ func sbxDaemonTestResponse(status int, body string) *http.Response {
 }
 
 func TestSBXDaemonRemovalAlwaysCarriesImmutableIDCondition(t *testing.T) {
-	name := "traverse-sbx-" + strings.Repeat("a", 32)
+	name := "universal-code-sbx-" + strings.Repeat("a", 32)
 	requests := 0
 	transport := &sbxDaemonHTTPTransport{client: &http.Client{Transport: sbxDaemonRoundTrip(func(request *http.Request) (*http.Response, error) {
 		requests++
@@ -54,7 +54,7 @@ func TestSBXDaemonRejectsIdentityBeforeAnyRequest(t *testing.T) {
 		requests++
 		return sbxDaemonTestResponse(http.StatusNoContent, ""), nil
 	})}}
-	name := "traverse-sbx-" + strings.Repeat("a", 32)
+	name := "universal-code-sbx-" + strings.Repeat("a", 32)
 	for _, value := range [][2]string{{name, ""}, {name, "name-only"}, {"other-sandbox", sbxDaemonTestUUID}, {name + "/child", sbxDaemonTestUUID}} {
 		if err := transport.Remove(context.Background(), value[0], value[1]); !errors.Is(err, ErrSBXOwnership) {
 			t.Fatalf("invalid identity accepted: %v", err)
@@ -83,7 +83,7 @@ func TestSBXDaemonIncompatibleHealthPreventsDeletion(t *testing.T) {
 				}
 				return sbxDaemonTestResponse(http.StatusOK, health), nil
 			})}}
-			if err := transport.Remove(context.Background(), "traverse-sbx-"+strings.Repeat("a", 32), sbxDaemonTestUUID); !errors.Is(err, ErrSBXUnavailable) || requests != 1 {
+			if err := transport.Remove(context.Background(), "universal-code-sbx-"+strings.Repeat("a", 32), sbxDaemonTestUUID); !errors.Is(err, ErrSBXUnavailable) || requests != 1 {
 				t.Fatalf("incompatible daemon accepted: requests=%d error=%v", requests, err)
 			}
 		})
@@ -115,7 +115,7 @@ func TestSBXDaemonRemovalRetainsUncertainAndReplacedResources(t *testing.T) {
 				}
 				return sbxDaemonTestResponse(test.status, test.body), nil
 			})}}
-			err := transport.Remove(context.Background(), "traverse-sbx-"+strings.Repeat("a", 32), sbxDaemonTestUUID)
+			err := transport.Remove(context.Background(), "universal-code-sbx-"+strings.Repeat("a", 32), sbxDaemonTestUUID)
 			if !errors.Is(err, test.want) {
 				t.Fatalf("cleanup result=%v want=%v", err, test.want)
 			}
@@ -138,7 +138,7 @@ func TestSBXDaemonDefaultClientDoesNotFollowRedirects(t *testing.T) {
 		response.Header.Set("Location", "https://unrelated.invalid/sandbox/foreign")
 		return response, nil
 	})
-	if err := transport.Remove(context.Background(), "traverse-sbx-"+strings.Repeat("a", 32), sbxDaemonTestUUID); !errors.Is(err, ErrSBXCleanup) || requests != 2 {
+	if err := transport.Remove(context.Background(), "universal-code-sbx-"+strings.Repeat("a", 32), sbxDaemonTestUUID); !errors.Is(err, ErrSBXCleanup) || requests != 2 {
 		t.Fatalf("local removal followed redirect: requests=%d error=%v", requests, err)
 	}
 }

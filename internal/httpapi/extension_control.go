@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 const (
@@ -490,7 +490,7 @@ func ProjectPluginInstallation(value plugins.Installation) ExtensionPluginInstal
 		UpdatedAt: value.UpdatedAt.UTC().Format(time.RFC3339Nano)}
 	if value.Snapshot != nil {
 		result.Manifest.Version = value.Snapshot.AuthorVersion
-		result.Snapshot = &ExtensionPortableSnapshotView{Format: value.Snapshot.Format, Revision: value.Revision(), Surface: value.Source.Surface}
+		result.Snapshot = &ExtensionPortableSnapshotView{Format: value.Snapshot.PublicFormat(), Revision: value.Revision(), Surface: value.Source.Surface}
 	}
 	if value.ReviewedAt != nil {
 		result.ReviewedAt = value.ReviewedAt.UTC().Format(time.RFC3339Nano)

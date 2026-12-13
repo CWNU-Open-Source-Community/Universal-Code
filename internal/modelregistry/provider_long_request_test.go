@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // This is deliberately a real wall-clock integration test. Run fast checks
@@ -62,8 +62,8 @@ func TestConfiguredProviderStreamCompletesBeyondOneMinute(t *testing.T) {
 				if transport != llm.HarnessTransportOllamaChat {
 					return "", false
 				}
-				values := map[string]string{"CYBERAGENT_OLLAMA_BASE_URL": server.URL,
-					"CYBERAGENT_OLLAMA_MODEL": "acme-code", "CYBERAGENT_OLLAMA_TIMEOUT_SECONDS": "120"}
+				values := map[string]string{"UNIVERSAL_CODE_OLLAMA_BASE_URL": server.URL,
+					"UNIVERSAL_CODE_OLLAMA_MODEL": "acme-code", "UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS": "120"}
 				value, found := values[name]
 				return value, found
 			})
@@ -141,8 +141,8 @@ func TestConfiguredProviderStreamTimeoutIsTotalNotIdle(t *testing.T) {
 				if transport != llm.HarnessTransportOllamaChat {
 					return "", false
 				}
-				values := map[string]string{"CYBERAGENT_OLLAMA_BASE_URL": server.URL,
-					"CYBERAGENT_OLLAMA_MODEL": "acme-code", "CYBERAGENT_OLLAMA_TIMEOUT_SECONDS": "1"}
+				values := map[string]string{"UNIVERSAL_CODE_OLLAMA_BASE_URL": server.URL,
+					"UNIVERSAL_CODE_OLLAMA_MODEL": "acme-code", "UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS": "1"}
 				value, found := values[name]
 				return value, found
 			})

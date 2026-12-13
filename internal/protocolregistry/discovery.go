@@ -17,7 +17,7 @@ import (
 
 const (
 	maxScannedFileBytes = 16 << 20
-	runtimeImportPath   = "cyberagent-workbench/internal/protocolregistry"
+	runtimeImportPath   = "github.com/CWNU-Open-Source-Community/Universal-Code/internal/protocolregistry"
 )
 
 var discoveredProtocolPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9_.-]*\.v[0-9]+`)

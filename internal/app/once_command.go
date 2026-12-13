@@ -8,7 +8,7 @@ import (
 
 func (a *App) onceCommandCommand(ctx context.Context, args []string) error {
 	if len(args) != 2 || args[0] != "proposals" {
-		return fmt.Errorf("usage: cyberagent once-command proposals <run-id>; new commands use run host-execute or command_runtime")
+		return fmt.Errorf("usage: universal-code once-command proposals <run-id>; new commands use run host-execute or command_runtime")
 	}
 	if err := a.ensureStore(); err != nil {
 		return err

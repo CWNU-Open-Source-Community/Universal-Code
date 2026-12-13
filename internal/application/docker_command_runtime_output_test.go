@@ -7,8 +7,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/standardcode"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcode"
 )
 
 func TestDockerCommandRuntimeOutputRequiresDurableOwnedCapture(t *testing.T) {

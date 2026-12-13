@@ -1,5 +1,7 @@
 # ADR 0206: exec --attach files
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0206-exec-attach-files.md)
+
 - Status: Proposed
 - Date: 2026-11-11
 - Scope: CLI surfaces and prompt inputs
@@ -10,7 +12,7 @@
 
 ## Problem
 
-`cyberagent exec` accepts only text: the positional prompt or `--stdin`.
+`universal-code exec` accepts only text: the positional prompt or `--stdin`.
 Both external baselines attach files (logs, data, screenshots) to
 non-interactive prompts, and the single most common automation pattern —
 "here is the failing log, diagnose it" — starts with an attachment.

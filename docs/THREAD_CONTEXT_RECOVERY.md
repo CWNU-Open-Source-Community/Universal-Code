@@ -27,9 +27,9 @@ POST /api/v1/threads/{thread_id}/context/compactions/{operation_id}/recover
 `action` 也可为 `discard`。恢复身份是原 `operation_id` 与 `expected_run_id`，不需要找回浏览器中的原始 Idempotency-Key。不能跨 Thread 或 Run 操作；重复请求返回已有事实。列表不包含原历史、摘要正文或请求 key。
 
 ```powershell
-cyberagent thread compactions <thread-id> --json
-cyberagent thread compactions <thread-id> --operation <operation-id> --action resume --expected-run <run-id> --json
-cyberagent thread compactions <thread-id> --operation <operation-id> --action discard --expected-run <run-id> --json
+universal-code thread compactions <thread-id> --json
+universal-code thread compactions <thread-id> --operation <operation-id> --action resume --expected-run <run-id> --json
+universal-code thread compactions <thread-id> --operation <operation-id> --action discard --expected-run <run-id> --json
 ```
 
 本入口处理手动 Thread 压缩操作；自动 Supervisor 回合的中断继续通过既有任务恢复流程处理。数据库沿用 v208 的压缩操作和金额账本，不增加迁移版本。

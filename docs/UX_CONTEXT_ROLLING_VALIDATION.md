@@ -1,5 +1,7 @@
 # 上下文有界滚动继承验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_CONTEXT_ROLLING_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-12。本批接续“继续补齐”，完成普通 Thread 多后继摘要的容量修复；生成式摘要仍未实现。工作树 `<workspace>`，分支 `codex/ux-journey-convergence`，HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2`。保留此前未提交改动，没有提交、推送或发布。
@@ -49,7 +51,7 @@
 
 ## 本地试用包
 
-[TraverseBoard-UX-Context-Rolling.exe]（本地保留证据，未公开：`output/playwright/ux-context-rolling/delivery-final/TraverseBoard-UX-Context-Rolling.exe`）
+[UniversalCode-UX-Context-Rolling.exe]（本地保留证据，未公开：`output/playwright/ux-context-rolling/delivery-final/UniversalCode-UX-Context-Rolling.exe`）
 
 - 版本 `v0.1.0-ux-context-rolling`，105527808B。
 - SHA256 `fa730993d104337c4d8e028b104aafa4747864ebf36dce55044ad76dd11f4919`。

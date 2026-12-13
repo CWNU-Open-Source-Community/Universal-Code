@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 type compactionQualityCase struct {
@@ -338,9 +338,9 @@ func TestCompactionQualityScorer(t *testing.T) {
 // Supply a JSON object mapping case IDs to verbatim public replies. This same
 // scorer accepts Codex answers and the public message from a product finish.
 func TestObservedCompactionQualityAnswers(t *testing.T) {
-	path := os.Getenv("TRAVERSE_COMPACTION_QUALITY_ANSWERS")
+	path := os.Getenv("UNIVERSAL_CODE_COMPACTION_QUALITY_ANSWERS")
 	if path == "" {
-		t.Skip("set TRAVERSE_COMPACTION_QUALITY_ANSWERS to a file of observed model replies")
+		t.Skip("set UNIVERSAL_CODE_COMPACTION_QUALITY_ANSWERS to a file of observed model replies")
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {

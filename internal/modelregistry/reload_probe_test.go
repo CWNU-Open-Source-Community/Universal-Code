@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestRegistryReloadReplacesQualificationProbePlan(t *testing.T) {
@@ -55,7 +55,7 @@ func TestRegistryReloadReplacesQualificationProbePlan(t *testing.T) {
 					if round == 1 || sequential && round == 2 {
 						args, _ := json.Marshal(map[string]string{"nonce": nonces[round-1]})
 						tool := map[string]any{"index": 0, "id": fmt.Sprintf("reload-tool-%d", round), "type": "function",
-							"function": map[string]string{"name": "prayu_harness_echo", "arguments": string(args)}}
+							"function": map[string]string{"name": "universal_code_harness_echo", "arguments": string(args)}}
 						if family.name == "gemini" {
 							tool["extra_content"] = map[string]any{"google": map[string]string{"thought_signature": "private reload signature"}}
 						}
@@ -137,11 +137,11 @@ func TestRegistryReloadUsesCurrentOllamaForCapabilities(t *testing.T) {
 			defer current.Close()
 			values := map[string]string{}
 			if initialEndpoint {
-				values["CYBERAGENT_OLLAMA_BASE_URL"] = old.URL
-				values["CYBERAGENT_OLLAMA_MODEL"] = "tooler:7b"
+				values["UNIVERSAL_CODE_OLLAMA_BASE_URL"] = old.URL
+				values["UNIVERSAL_CODE_OLLAMA_MODEL"] = "tooler:7b"
 			}
 			registry := New(func(key string) (string, bool) { value, found := values[key]; return value, found })
-			values["CYBERAGENT_OLLAMA_BASE_URL"], values["CYBERAGENT_OLLAMA_MODEL"] = current.URL, "tooler:7b"
+			values["UNIVERSAL_CODE_OLLAMA_BASE_URL"], values["UNIVERSAL_CODE_OLLAMA_MODEL"] = current.URL, "tooler:7b"
 			if _, err := registry.Reload(t.Context(), routeSettings{}); err != nil {
 				t.Fatal(err)
 			}

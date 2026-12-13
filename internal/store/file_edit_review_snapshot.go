@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 func (s *SQLiteStore) GetFileEditReviewSnapshot(ctx context.Context, runID, editID string) (fileedit.Edit, bool, error) {

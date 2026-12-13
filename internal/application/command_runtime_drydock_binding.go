@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
 )
 
 // Physical ownership is historical. Runtime authority additionally requires

@@ -13,5 +13,5 @@
 .batch-workbench-controls p, .batch-workbench-controls > div { flex-basis: 100%; margin-block: 4px; }
 .batch-workbench-recovery { padding: 12px; border: 1px solid var(--border-strong); border-radius: 7px; overflow-wrap: anywhere; }
 .batch-workbench-preparation button, .batch-workbench-controls button { white-space: normal; }
-.batch-workbench-preparation :is(input, select, textarea):focus-visible { outline: 2px solid var(--prayu-focus); outline-offset: 2px; }
+.batch-workbench-preparation :is(input, select, textarea):focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
 @media (max-width: 520px) { .batch-workbench-preparation { padding: 12px; } .batch-workbench-preparation .section-heading { align-items: flex-start; flex-wrap: wrap; gap: 8px; } .batch-workbench-preparation fieldset { padding: 10px; } }

@@ -17,36 +17,36 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 // This test creates real microVMs and registers the production zero-tool MCP
 // helper. It is deliberately absent from ordinary test runs. To opt in, set:
 //
-// CYBERAGENT_SBX_LIVE_ACCEPTANCE=1
-// CYBERAGENT_SBX_LIVE_EXECUTABLE=<absolute sbx executable>
-// CYBERAGENT_SBX_LIVE_HELPER=<absolute built cyberagent executable>
-// CYBERAGENT_SBX_LIVE_TEMPLATE=<already cached immutable OCI template reference>
-// CYBERAGENT_SBX_LIVE_ARTIFACT_ROOT=<existing canonical directory owned by this test>
+// UNIVERSAL_CODE_SBX_LIVE_ACCEPTANCE=1
+// UNIVERSAL_CODE_SBX_LIVE_EXECUTABLE=<absolute sbx executable>
+// UNIVERSAL_CODE_SBX_LIVE_HELPER=<absolute built universal-code executable>
+// UNIVERSAL_CODE_SBX_LIVE_TEMPLATE=<already cached immutable OCI template reference>
+// UNIVERSAL_CODE_SBX_LIVE_ARTIFACT_ROOT=<existing canonical directory owned by this test>
 //
 // Every fixture, database, journal and summary remains beneath a fresh directory
 // in the explicit artifact root. No template is pulled, model is called, or host
 // credential environment is forwarded to the guest. The production backend is
 // responsible for CLI environment filtering, readiness and exact VM removal.
 func TestSBXProductRealDaemonAcceptanceOptIn(t *testing.T) {
-	if value := os.Getenv("CYBERAGENT_SBX_LIVE_ACCEPTANCE"); value != "1" {
+	if value := os.Getenv("UNIVERSAL_CODE_SBX_LIVE_ACCEPTANCE"); value != "1" {
 		if value != "" {
-			t.Fatal("CYBERAGENT_SBX_LIVE_ACCEPTANCE must be exactly 1")
+			t.Fatal("UNIVERSAL_CODE_SBX_LIVE_ACCEPTANCE must be exactly 1")
 		}
 		t.Skip("real SBX product acceptance requires explicit opt-in")
 	}
@@ -56,7 +56,7 @@ func TestSBXProductRealDaemonAcceptanceOptIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("retained real SBX product evidence: %s", artifactRoot)
-	t.Setenv("CYBERAGENT_SBX_LIVE_SECRET_SENTINEL", "owned-test-sentinel-must-not-reach-guest")
+	t.Setenv("UNIVERSAL_CODE_SBX_LIVE_SECRET_SENTINEL", "owned-test-sentinel-must-not-reach-guest")
 	// The backend owns the fixed product namespace until Close. Do not parallelize
 	// these subtests or instantiate a second backend before the first has closed.
 	for _, tc := range []struct {
@@ -202,15 +202,15 @@ func sbxLiveProductInput() toolgateway.CommandRuntimeInput {
 
 func sbxLiveProductConfig(t *testing.T) sbxLiveProductSettings {
 	t.Helper()
-	value := sbxLiveProductSettings{os.Getenv("CYBERAGENT_SBX_LIVE_EXECUTABLE"), os.Getenv("CYBERAGENT_SBX_LIVE_HELPER"),
-		os.Getenv("CYBERAGENT_SBX_LIVE_TEMPLATE"), os.Getenv("CYBERAGENT_SBX_LIVE_ARTIFACT_ROOT")}
+	value := sbxLiveProductSettings{os.Getenv("UNIVERSAL_CODE_SBX_LIVE_EXECUTABLE"), os.Getenv("UNIVERSAL_CODE_SBX_LIVE_HELPER"),
+		os.Getenv("UNIVERSAL_CODE_SBX_LIVE_TEMPLATE"), os.Getenv("UNIVERSAL_CODE_SBX_LIVE_ARTIFACT_ROOT")}
 	if !sandbox.ValidSBXTemplateReference(value.template) {
-		t.Fatal("explicit immutable cached CYBERAGENT_SBX_LIVE_TEMPLATE required")
+		t.Fatal("explicit immutable cached UNIVERSAL_CODE_SBX_LIVE_TEMPLATE required")
 	}
 	for _, entry := range []struct {
 		name, path string
 		directory  bool
-	}{{"CYBERAGENT_SBX_LIVE_EXECUTABLE", value.executable, false}, {"CYBERAGENT_SBX_LIVE_HELPER", value.helper, false}, {"CYBERAGENT_SBX_LIVE_ARTIFACT_ROOT", value.artifactRoot, true}} {
+	}{{"UNIVERSAL_CODE_SBX_LIVE_EXECUTABLE", value.executable, false}, {"UNIVERSAL_CODE_SBX_LIVE_HELPER", value.helper, false}, {"UNIVERSAL_CODE_SBX_LIVE_ARTIFACT_ROOT", value.artifactRoot, true}} {
 		canonical, err := filepath.EvalSymlinks(entry.path)
 		info, statErr := os.Stat(entry.path)
 		if !filepath.IsAbs(entry.path) || filepath.Clean(entry.path) != entry.path || canonical != entry.path || err != nil || statErr != nil ||
@@ -435,7 +435,7 @@ func sbxLiveProductGit(t *testing.T, root, source string, arguments ...string) {
 
 func sbxLiveProductProgram(exit int, cancel bool) string {
 	program := `import os, pathlib, subprocess, sys, time
-for name in ("CYBERAGENT_SBX_LIVE_SECRET_SENTINEL", "SSH_AUTH_SOCK", "DOCKER_HOST", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"):
+for name in ("UNIVERSAL_CODE_SBX_LIVE_SECRET_SENTINEL", "SSH_AUTH_SOCK", "DOCKER_HOST", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"):
     if os.environ.get(name):
         raise RuntimeError("host environment leaked: " + name)
 if os.environ.get("HOME") != "/home/agent" or os.environ.get("GIT_ASKPASS") != "/bin/false":
@@ -558,7 +558,7 @@ func readSBXLiveProductJournal(t *testing.T, root, workspace string) sbxLiveProd
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&value) != nil || value.AppName != sandbox.SBXAppName || value.Version != sandbox.SBXPolicyVersion ||
-		value.Phase != "removed" || !value.Removed || value.ID == "" || !strings.HasPrefix(value.Name, "traverse-sbx-") ||
+		value.Phase != "removed" || !value.Removed || value.ID == "" || !strings.HasPrefix(value.Name, "universal-code-sbx-") ||
 		value.Workspace != workspace || len(value.OperationDigest) != 64 || len(value.RequestFingerprint) != 64 || filepath.Base(paths[0]) != value.OperationDigest+".json" {
 		t.Fatalf("durable exact VM cleanup receipt absent: %+v", value)
 	}

@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func (s *Service) stagePortableMCPServers(ctx context.Context, installation Installation, scope mcp.ScopeKind, runID, workspaceID string, stager MCPStager) ([]mcp.ServerRecord, error) {

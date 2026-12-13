@@ -2,7 +2,7 @@
 param(
     [string]$MsixManifestPath = "build/desktop/msix-manifest.json",
     [string]$DirectSigningEvidencePath = "build/desktop/direct-exe-signing.json",
-    [string]$DirectArtifactPath = "build/desktop/TraverseBoard.direct.exe",
+    [string]$DirectArtifactPath = "build/desktop/Universal-Code.direct.exe",
     [Parameter(Mandatory = $true)]
     [string]$StoreReadbackPath,
     [Parameter(Mandatory = $true)]
@@ -25,7 +25,7 @@ param(
     [string]$ExpectedDirectSignerSubject,
     [Parameter(Mandatory = $true)]
     [string]$ExpectedDirectSignerThumbprint,
-    [string]$GitHubRepository = "CWNU-Open-Source-Community/Traverse-Board",
+    [string]$GitHubRepository = "CWNU-Open-Source-Community/Universal-Code",
     [string]$OutputDirectory = "build/release-completion"
 )
 
@@ -323,7 +323,7 @@ $githubReleaseReadbackFile = Resolve-RepositoryFile $GitHubReleaseReadbackPath `
     "GitHub Release readback"
 $attestationIndexFile = Resolve-RepositoryFile $ArtifactAttestationIndexPath `
     "Artifact attestation index"
-if ($GitHubRepository -cne "CWNU-Open-Source-Community/Traverse-Board") {
+if ($GitHubRepository -cne "CWNU-Open-Source-Community/Universal-Code") {
     throw "Windows release finalization is restricted to the canonical GitHub repository"
 }
 $ghCommand = Get-Command gh -CommandType Application -ErrorAction Stop |
@@ -413,7 +413,7 @@ $manifestDirectoryRelative = if ($manifestDirectory -ieq $repositoryRoot) {
 else {
     $manifestDirectory.Substring($repositoryPrefix.Length).Replace('\', '/')
 }
-if ($directArtifactFile -ine (Join-Path $manifestDirectory "TraverseBoard.direct.exe") -or
+if ($directArtifactFile -ine (Join-Path $manifestDirectory "Universal-Code.direct.exe") -or
     $directEvidenceFile -ine (Join-Path $manifestDirectory "direct-exe-signing.json")) {
     throw "Finalization requires the direct EXE evidence beside msix-manifest.json"
 }
@@ -643,7 +643,7 @@ if ([string]$githubRelease.tagName -cne [string]$manifest.marketing_version -or
     [bool]$githubRelease.isDraft -or [bool]$githubRelease.isPrerelease -or
     $liveReleaseBody -cne $githubReleaseReadback -or
     $liveReleaseBody -notmatch 'windows-two-deliverable-contract\.v1' -or
-    $liveReleaseBody -notmatch 'TraverseBoard\.exe' -or
+    -not $liveReleaseBody.Contains('`Universal-Code.exe`') -or
     $liveReleaseBody -notmatch 'Microsoft Store' -or
     $liveReleaseBody -match '(?i)Start-[^\r\n]*\.cmd') {
     throw "Live GitHub Release does not preserve the exact stable two-product contract"
@@ -676,7 +676,7 @@ if ([string]::IsNullOrWhiteSpace([string]$installedPackage.InstallLocation) -or
         -PathType Container)) {
     throw "Live Store package has no readable install location"
 }
-$installedBinary = Join-Path ([string]$installedPackage.InstallLocation) "TraverseBoard.exe"
+$installedBinary = Join-Path ([string]$installedPackage.InstallLocation) "Universal-Code.exe"
 $installedPayloadHash = if (Test-Path -LiteralPath $installedBinary -PathType Leaf) {
     Get-SHA256 $installedBinary
 }
@@ -863,7 +863,7 @@ foreach ($row in $rows) {
     }
 }
 
-if ($GitHubRepository -cne "CWNU-Open-Source-Community/Traverse-Board" -or
+if ($GitHubRepository -cne "CWNU-Open-Source-Community/Universal-Code" -or
     [string]$attestationIndex.protocol_version -cne
         "windows_artifact_attestations.v1" -or
     [string]$attestationIndex.release_version -cne
@@ -888,14 +888,14 @@ if ($sbomEvidence.Count -ne 1 -or
 $sbomDocument = Get-Content -LiteralPath $sbomFile -Raw | ConvertFrom-Json
 $requiredAttestations = [ordered]@{
     direct_exe_provenance = [ordered]@{
-        subject_name = "TraverseBoard.exe"
+        subject_name = "Universal-Code.exe"
         subject_sha256 = [string]$directEvidence.artifact_sha256
         predicate_type = "https://slsa.dev/provenance/v1"
         artifact_path = $directArtifactFile
         bundle_name = "direct-exe-provenance.bundle.json"
     }
     direct_exe_sbom = [ordered]@{
-        subject_name = "TraverseBoard.exe"
+        subject_name = "Universal-Code.exe"
         subject_sha256 = [string]$directEvidence.artifact_sha256
         predicate_type = "https://cyclonedx.org/bom"
         artifact_path = $directArtifactFile
@@ -990,7 +990,7 @@ if ((Get-SHA256 $releaseMetadataFile) -cne
 }
 $expectedReleaseAssets = [System.Collections.Generic.Dictionary[string, string]]::new(
     [System.StringComparer]::Ordinal)
-$expectedReleaseAssets["TraverseBoard.exe"] = [string]$directEvidence.artifact_sha256
+$expectedReleaseAssets["Universal-Code.exe"] = [string]$directEvidence.artifact_sha256
 $expectedReleaseAssets["direct-exe-signing.json"] = Get-SHA256 $directEvidenceFile
 $expectedReleaseAssets["direct-exe-signing-request.json"] =
     [string]$directEvidence.signing_request_sha256

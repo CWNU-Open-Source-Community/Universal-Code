@@ -52,7 +52,7 @@ var allowedRootAssets = []struct {
 	contentType string
 }{
 	{name: "apple-touch-icon.png", contentType: "image/png"},
-	{name: "traverse-board-favicon-32.png", contentType: "image/png"},
+	{name: "universal-code-favicon-32.png", contentType: "image/png"},
 	{name: "THIRD-PARTY-NOTICES.txt", contentType: "text/plain; charset=utf-8"},
 	{name: "licenses/HarmonyOS-Sans.txt", contentType: "text/plain; charset=utf-8"},
 }

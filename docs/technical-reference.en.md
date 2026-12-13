@@ -4,17 +4,17 @@
 
 Runtime, tool, and extension details moved from the README for developers who need their implementation boundaries. Start with the [quick start](../README.en.md#quick-start) for ordinary use; see the [v1.0.0 release notes](releases/v1.0.0.md) for platform availability and verification status.
 
-Profile, Surface, and Mission include diagnostic and compatibility concepts, not a set of choices required for first use. The `cyberagent` CLI, Go module, `CYBERAGENT_*` environment variables, and data/install identities remain compatible; see [Branding migration](branding/README.md).
+Profile, Surface and Mission are diagnostic and runtime concepts. The CLI, environment variables, data paths and package identity have changed. Read the [upgrade guide](branding/compatibility-matrix.md) before switching builds.
 
 ## Product and runtime
 
-Traverse Board is a local AI agent workbench controlled by Go. It unifies model routing, resumable long-running tasks, workspaces, tool calls, approvals, budgets, memory, and audit events in a Thread/Run runtime shared by Windows Desktop, the React Thread workbench, the CLI, and loopback HTTP/OpenAPI. TUI, headless, and extension entries have explicit maintenance/extension tiers rather than forming another product.
+Universal-Code is a local AI agent workbench controlled by Go. It unifies model routing, resumable long-running tasks, workspaces, tool calls, approvals, budgets, memory, and audit events in a Thread/Run runtime shared by Windows Desktop, the React Thread workbench, the CLI, and loopback HTTP/OpenAPI. TUI, headless, and extension entries have explicit maintenance/extension tiers rather than forming another product.
 
 The canonical user vocabulary is: `Thread` for the stable task and history identity, `Run` for one finite execution attempt, `Step` and `Tool Item` for narrative and structured tool activity within a Run, `Workspace` for operator-selected source scope, and `Plan item` for one bounded Plan/Delivery entry. `Mission` (immutable intent and Scope) and `Session` (a Run-local context and authority boundary) appear only in advanced diagnostics or compatibility contexts. Continuing after a terminal Run atomically creates a fresh Run and its Session in the same Thread without inheriting approvals, leases, processes, network, or credentials. Models may plan and propose actions, but Go owns the state machine, credentials, permissions, persistence, and execution boundaries. Repository files, web pages, model text, and tool output are untrusted evidence rather than instructions or authority. See the [canonical vocabulary](convergence/vocabulary.md) and [ADR 0132](adr/0132-thread-identity-run-succession.md).
 
 The active product focus is the **general-purpose Code Agent workflow**. CTF-specific and offensive-security solving has moved to an optional add-on scope and is not on the active implementation roadmap. Only generic Skill, Tool, Analyzer, Sandbox, Provider, and Report extension seams are retained for a future independent plugin. See [Product Scope](PRODUCT_SCOPE.md) and the [pre-1.0 convergence policy](convergence/README.md).
 
-## Why Traverse Board?
+## Why Universal-Code?
 
 The hard part of a useful agent is not merely allowing a model to call tools. Long tasks must remain recoverable, explainable, and constrained across crashes, restarts, approvals, and collaboration.
 
@@ -54,7 +54,7 @@ The allowed direction is always `TypeScript -> Go -> LLM/Rust/Docker`. TypeScrip
 | Code workflows | Native folder selection and Workspace import, workspace browsing, repository state/history, diff review, file-edit proposals, read-only `code-intel-lsp.v1` semantic tools, transactional Workspace Checkpoints, Run-owned Drydocks, stable hunks, stash/rebase/cherry-pick/bisect, managed worktrees, Undo/Redo/Rewind, independent Forks, verification plans, Code Journey, and Handoff |
 | Observability | Append-only Run events, Live Activity, public model commentary, Harness facts, Artifacts, Findings/Evidence/Reports, and SARIF |
 | Extension seams | Mode-aware inert Skill packages, human-reviewed generated candidates, a two-stage MCP Client, signed `plugin.v1`, restricted lifecycle hooks, Provider and Tool interfaces, an embedded WASI Analyzer, and network-none Docker product execution disabled by default |
-| Clients | `cyberagent` CLI, Bubble Tea TUI, authenticated HTTP/OpenAPI, React/Vite, and Windows Desktop portable preview |
+| Clients | `universal-code` CLI, Bubble Tea TUI, authenticated HTTP/OpenAPI, React/Vite, and Windows Desktop portable preview |
 
 ### Model-callable workspace tools
 
@@ -67,7 +67,7 @@ Schema v115 introduces `agent-code-tools.v1`, allowing the root Supervisor to co
 | Code / Deliver / root with Review or Learn Profile | Read tools only |
 | Cyber Surface or Specialist | No `agent-code-tools.v1` tools are advertised; the capability snapshot records the refusal reason |
 
-Read results are deterministically ordered, paginated, and bounded. Root escape, casing aliases, hidden entries outside the Go allowlist (`.github` is the sole code-evidence exception), ignored entries, links or reparse points, binary/non-UTF-8 data, and oversized files fail closed. `workspace_change` creates replace/create/move proposals only; `workspace_delete` is a separate exactly confirmed deletion proposal; `workspace_apply` can apply only an approved exact revision and rechecks source and destination hashes to detect review-time drift. Calls, results or refusals, authority snapshots, budget charges, and bounded Artifacts enter the resumable Supervisor ledger. `cyberagent run show <run-id>`, the Run Detail API, and the Desktop Run page expose the current generation and per-tool availability. This protocol grants no Shell, Git, network, or Sandbox authority. See the [Usage Guide](usage.md) and [ADR 0116](adr/0116-model-callable-workspace-tools.md).
+Read results are deterministically ordered, paginated, and bounded. Root escape, casing aliases, hidden entries outside the Go allowlist (`.github` is the sole code-evidence exception), ignored entries, links or reparse points, binary/non-UTF-8 data, and oversized files fail closed. `workspace_change` creates replace/create/move proposals only; `workspace_delete` is a separate exactly confirmed deletion proposal; `workspace_apply` can apply only an approved exact revision and rechecks source and destination hashes to detect review-time drift. Calls, results or refusals, authority snapshots, budget charges, and bounded Artifacts enter the resumable Supervisor ledger. `universal-code run show <run-id>`, the Run Detail API, and the Desktop Run page expose the current generation and per-tool availability. This protocol grants no Shell, Git, network, or Sandbox authority. See the [Usage Guide](usage.md) and [ADR 0116](adr/0116-model-callable-workspace-tools.md).
 
 ### Operation approval and workspace isolation
 
@@ -95,7 +95,7 @@ The v1.0.0 automatic strategy prefers Responses native search when the current p
 
 Schema v134 separates public-source discovery, retrieval, and citation into the Go-owned `web_search`, `web_fetch`, and `web_citation` tools. Search produces non-citeable result stubs. Fetch creates an immutable snapshot behind the Run allowlist, HTTPS/443, SSRF, DNS pinning, per-hop redirect revalidation, robots, timeout, size, MIME, and controlled-parser boundaries. Citation can bind only a fetched or partial snapshot from the same Run. Page text, search snippets, and PDF text remain untrusted evidence and can neither authorize tools nor override system instructions.
 
-New Runs remain network-disabled. Search additionally requires an explicit `CYBERAGENT_WEB_SEARCH_ENDPOINT` for a SearXNG JSON API plus `--network allowlist` and exact `--allow-target` values at Run creation. Missing configuration or authority makes the tool unavailable; there is no browser, shell, or alternate-provider fallback. The Thread transcript, `cyberagent web-evidence list`, and authenticated HTTP API share a metadata-only projection of source link, title, status, fetch time, and digest. See [Web Evidence](web-evidence.md) for setup, failures, terms, and copyright guidance, and [ADR 0137](adr/0137-go-owned-web-evidence.md) for the design.
+New Runs remain network-disabled. Search additionally requires an explicit `UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT` for a SearXNG JSON API plus `--network allowlist` and exact `--allow-target` values at Run creation. Missing configuration or authority makes the tool unavailable; there is no browser, shell, or alternate-provider fallback. The Thread transcript, `universal-code web-evidence list`, and authenticated HTTP API share a metadata-only projection of source link, title, status, fetch time, and digest. See [Web Evidence](web-evidence.md) for setup, failures, terms, and copyright guidance, and [ADR 0137](adr/0137-go-owned-web-evidence.md) for the design.
 
 ### Run-owned Drydock workspaces
 
@@ -113,13 +113,13 @@ Every semantic result binds the Workspace/root, commit/branch/dirty digest, docu
 
 Schema v117 `workspace-checkpoint.v1` records immutable checkpoints before and after file tools, Run-owned command batches/background Jobs, typed Git writes, and the agent-merge boundary. Each checkpoint binds the base commit, branch, raw Git index, a deterministic tracked/untracked manifest, content hashes, trigger receipt, attempt/capability generation, and recovery grade. Ordinary file and index bytes are deduplicated by SHA-256; ignored, generated, large, sensitive-looking, linked, and external state is represented explicitly instead of being silently advertised as recoverable. Because no portable filesystem watcher is installed, Shell boundaries are explicitly `partial` and cover only observed Workspace/Git state, not effects outside the root.
 
-The Desktop **Workspace Checkpoints** tab, `cyberagent workspace checkpoint ...`, and authenticated OpenAPI routes call the same Application service. Rewind, Undo, and Redo first perform a live/current/target three-way preview, then require the exact cursor CAS and current authority. A restore is a new append-only write: it does not rewrite history, invoke `git reset --hard`, or blanket-delete untracked files. Fork creates a distinct Git worktree, Workspace, Mission/Run/Session, and does not inherit approval, credential, capability, lease, process, or network authority. HTTP/Desktop neither accept nor return an absolute worktree path; Go derives a deterministic sibling from the trusted source Workspace. See [Workspace Checkpoints](workspace-checkpoints.md) and [ADR 0118](adr/0118-transactional-workspace-checkpoints.md).
+The Desktop **Workspace Checkpoints** tab, `universal-code workspace checkpoint ...`, and authenticated OpenAPI routes call the same Application service. Rewind, Undo, and Redo first perform a live/current/target three-way preview, then require the exact cursor CAS and current authority. A restore is a new append-only write: it does not rewrite history, invoke `git reset --hard`, or blanket-delete untracked files. Fork creates a distinct Git worktree, Workspace, Mission/Run/Session, and does not inherit approval, credential, capability, lease, process, or network authority. HTTP/Desktop neither accept nor return an absolute worktree path; Go derives a deterministic sibling from the trusted source Workspace. See [Workspace Checkpoints](workspace-checkpoints.md) and [ADR 0118](adr/0118-transactional-workspace-checkpoints.md).
 
 ### Approval-gated advanced Git
 
 Schema v123 `git-advanced.v1` is a default-off Go-owned control plane for content-addressed hunk stage/unstage/revert, stash state with explicit base/index/worktree/untracked roles, durable rebase/cherry-pick/bisect state machines, and worktree create/lock/unlock/remove/prune below one product-managed root. Every write binds repository/common-dir, HEAD/branch, index/worktree/stash/sequencer/upstream, permission, capability generation, and Workspace lease; it renders the complete preview before creating a one-time Approval and Checkpoint, then recomputes every fact before execution. Terminal receipts, base/ours/theirs conflicts, sequence generations, and managed-worktree records are durable and immutable.
 
-The protocol accepts no raw argv, shell, host path, arbitrary ref/pathspec, or bisect command. Git runs with hooks, credential helpers, external diff, executable filter/merge drivers, and interactive entry points disabled. Protected branches, shared-upstream rebase, detached history mutation, force push, reset-hard, clean-force, and dirty/external-worktree deletion cannot be expressed. Restart observes and terminalizes a `running` operation without replay; a provably exact worktree created before registry persistence may be conservatively registered, but the old operation remains `interrupted`. Desktop, `cyberagent git-advanced`, and authenticated OpenAPI use the same Application service. See [Advanced Git Workflows](git-advanced.md) and [ADR 0122](adr/0122-go-owned-advanced-git-lifecycle.md).
+The protocol accepts no raw argv, shell, host path, arbitrary ref/pathspec, or bisect command. Git runs with hooks, credential helpers, external diff, executable filter/merge drivers, and interactive entry points disabled. Protected branches, shared-upstream rebase, detached history mutation, force push, reset-hard, clean-force, and dirty/external-worktree deletion cannot be expressed. Restart observes and terminalizes a `running` operation without replay; a provably exact worktree created before registry persistence may be conservatively registered, but the old operation remains `interrupted`. Desktop, `universal-code git-advanced`, and authenticated OpenAPI use the same Application service. See [Advanced Git Workflows](git-advanced.md) and [ADR 0122](adr/0122-go-owned-advanced-git-lifecycle.md).
 
 ### GitHub App review integration
 
@@ -156,7 +156,7 @@ The default is Plan/root `read_only` with a zero model-call budget. A metadata d
 
 ### Real Git, PowerShell, and Bash
 
-Traverse Board invokes real Git and operating-system shells; it is not a command emulator. It deliberately does not give the model a permanent, unreviewed raw terminal. The Code workflow separates execution by risk:
+Universal-Code invokes real Git and operating-system shells; it is not a command emulator. It deliberately does not give the model a permanent, unreviewed raw terminal. The Code workflow separates execution by risk:
 
 | Path | Real execution | Authority and limits |
 |---|---|---|
@@ -193,11 +193,11 @@ endpoint, host binds, environment variables, or network relaxation.
 ```powershell
 # Without the capability this returns the stable disabled readiness and never
 # touches Docker write endpoints.
-cyberagent run sandbox docker-readiness <plan-id> --manifest-file <manifest.json>
+universal-code run sandbox docker-readiness <plan-id> --manifest-file <manifest.json>
 
 # Real admission/start requires Docker and permission capabilities enabled
 # explicitly in the same process.
-cyberagent run sandbox docker-admit <plan-id> --manifest-file <manifest.json> `
+universal-code run sandbox docker-admit <plan-id> --manifest-file <manifest.json> `
   --operation-key <stable-key> --enable-docker-execution --enable-permission-control
 ```
 
@@ -225,11 +225,11 @@ are separate operator actions, import requires a second untrusted-instruction
 confirmation, and an imported package is still not selected.
 
 ```powershell
-cyberagent skill candidates --run <run-id>
-cyberagent skill candidate show <candidate-id> --show-content
-cyberagent skill candidate approve <candidate-id> `
+universal-code skill candidates --run <run-id>
+universal-code skill candidate show <candidate-id> --show-content
+universal-code skill candidate approve <candidate-id> `
   --candidate-fingerprint <sha256> --operation-key <stable-review-key>
-cyberagent skill candidate import <candidate-id> `
+universal-code skill candidate import <candidate-id> `
   --candidate-fingerprint <sha256> --operation-key <stable-import-key> `
   --confirm-untrusted-skill
 ```

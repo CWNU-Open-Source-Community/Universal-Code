@@ -52,7 +52,7 @@ function mount(f: ReturnType<typeof fixture>, threadID = "task-a", draft = false
   return { ...view, queries, getStore: () => store!, onSubmit, onRequestChange, change: (id: string, hasDraft = false) => view.rerender(wrap(id, hasDraft)) };
 }
 afterEach(() => { cleanup(); localStorage.clear(); });
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "zh-CN"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "zh-CN"));
 
 test("confirmation stays in the same task and blocks unsent corrections until the refreshed plan is reviewed", async () => {
   const f = fixture(); const view = mount(f, "task-a", true); const user = userEvent.setup();

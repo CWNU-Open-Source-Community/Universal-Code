@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/url"
 
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 )
 
 // StandardCodeDeliveryOutputSource is a read-time link, never sealed report

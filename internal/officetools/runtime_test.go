@@ -13,12 +13,32 @@ import (
 	"testing"
 )
 
+func TestOfficeDirectoryFollowsApplicationHome(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("USERPROFILE", root)
+	t.Setenv("UNIVERSAL_CODE_HOME", "")
+	t.Setenv("UNIVERSAL_CODE_OFFICE_RUNTIME", "")
+	if got, err := DefaultDirectory(); err != nil || got != filepath.Join(root, ".universal-code", "office", "0.2.4") {
+		t.Fatalf("unexpected default runtime path: %q %v", got, err)
+	}
+	custom := filepath.Join(root, "custom")
+	t.Setenv("UNIVERSAL_CODE_HOME", " "+custom+" ")
+	if got, err := DefaultDirectory(); err != nil || got != filepath.Join(custom, "office", "0.2.4") {
+		t.Fatalf("unexpected custom runtime path: %q %v", got, err)
+	}
+	t.Setenv("UNIVERSAL_CODE_OFFICE_RUNTIME", filepath.Join(custom, "engine"))
+	if got, err := DefaultDirectory(); err != nil || got != filepath.Join(custom, "engine") {
+		t.Fatalf("runtime override ignored: %q %v", got, err)
+	}
+}
+
 func TestInstallPinnedOfficeRuntime(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_OFFICE_INSTALL") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_OFFICE_INSTALL") != "1" {
 		t.Skip("installs the optional Office engine from npm")
 	}
-	t.Setenv("CYBERAGENT_OFFICE_RUNTIME", "")
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_OFFICE_RUNTIME", "")
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	var output bytes.Buffer
 	first, err := Install(t.Context(), &output)
 	if err != nil {
@@ -43,7 +63,7 @@ func TestOfficeNodeEnvironmentWithholdsCredentials(t *testing.T) {
 	t.Setenv("OFFICE_PROXY", "http://127.0.0.1:7890")
 	t.Setenv("HOME", "/home/example")
 	t.Setenv("NODE_OPTIONS", "--require=injected.js")
-	t.Setenv("CYBERAGENT_API_TOKEN", "not shaped like a key")
+	t.Setenv("UNIVERSAL_CODE_API_TOKEN", "not shaped like a key")
 	t.Setenv("THIRD_PARTY_SECRET", "not shaped like a key")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "not shaped like a key")
 	t.Setenv("DATABASE_PASS", "not shaped like a key")
@@ -59,7 +79,7 @@ func TestOfficeNodeEnvironmentWithholdsCredentials(t *testing.T) {
 			t.Errorf("%s is harmless and should reach the engine", name)
 		}
 	}
-	for _, name := range []string{"NODE_OPTIONS", "CYBERAGENT_API_TOKEN", "THIRD_PARTY_SECRET",
+	for _, name := range []string{"NODE_OPTIONS", "UNIVERSAL_CODE_API_TOKEN", "THIRD_PARTY_SECRET",
 		"AWS_SECRET_ACCESS_KEY", "DATABASE_PASS", "HTTP_AUTHORIZATION", "UNRELATED"} {
 		if kept[name] {
 			t.Errorf("%s should not reach the document engine", name)
@@ -84,10 +104,10 @@ func TestOfficeInstallKeepsTheNetworkConfiguration(t *testing.T) {
 	}
 }
 
-// Set CYBERAGENT_TEST_OFFICE=1 after installing the optional engine to run
+// Set UNIVERSAL_CODE_TEST_OFFICE=1 after installing the optional engine to run
 // the document journey. Cached formula values must come from recalculation.
 func TestOfficeEngineDocumentJourney(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_OFFICE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_OFFICE") != "1" {
 		t.Skip("requires the optional Office engine")
 	}
 	rt, err := OpenDefault()

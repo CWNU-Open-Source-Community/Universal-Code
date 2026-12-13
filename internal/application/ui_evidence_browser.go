@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
 type UIEvidenceBrowserSelection struct {

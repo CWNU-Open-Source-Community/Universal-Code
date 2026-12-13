@@ -19,8 +19,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 const (
@@ -208,7 +208,7 @@ func DiscoverInstructions(ctx context.Context, workspaceRoot, targetPath string)
 			}
 			if ignoredInstructionPath(relative, patterns) {
 				snapshot.Ignored = append(snapshot.Ignored, IgnoredInstruction{
-					Path: relative, Reason: "matched .prayu/instructions.ignore",
+					Path: relative, Reason: "matched .universal-code/instructions.ignore",
 				})
 				continue
 			}
@@ -468,6 +468,9 @@ func instructionDirectories(root, targetDir string) ([]string, error) {
 }
 
 func instructionCandidates(directory, root string) ([]instructionCandidate, error) {
+	if err := requireCurrentDirectory(directory); err != nil {
+		return nil, err
+	}
 	candidates := []instructionCandidate{
 		{path: filepath.Join(directory, "AGENTS.override.md"), kind: "agents", agentsOverride: true},
 		{path: filepath.Join(directory, "AGENTS.md"), kind: "agents"},
@@ -488,15 +491,15 @@ func instructionCandidates(directory, root string) ([]instructionCandidate, erro
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	prayuDir := filepath.Join(directory, ConfigDirName)
-	if info, err := os.Lstat(prayuDir); err == nil {
+	configDir := filepath.Join(directory, ConfigDirName)
+	if info, err := os.Lstat(configDir); err == nil {
 		if info.Mode()&fs.ModeSymlink != 0 || !info.IsDir() {
-			return nil, errors.New("project instruction .prayu path must be a real directory")
+			return nil, errors.New("project instruction .universal-code path must be a real directory")
 		}
 		candidates = append(candidates, instructionCandidate{
-			path: filepath.Join(prayuDir, "instructions.md"), kind: "prayu_instructions",
+			path: filepath.Join(configDir, "instructions.md"), kind: "universal_code_instructions",
 		})
-		rulesDir := filepath.Join(prayuDir, "rules")
+		rulesDir := filepath.Join(configDir, "rules")
 		if rulesInfo, rulesErr := os.Lstat(rulesDir); rulesErr == nil {
 			if rulesInfo.Mode()&fs.ModeSymlink != 0 || !rulesInfo.IsDir() {
 				return nil, errors.New("project instruction rules path must be a real directory")
@@ -541,7 +544,7 @@ func instructionCandidates(directory, root string) ([]instructionCandidate, erro
 			})
 			for _, rule := range rules {
 				candidates = append(candidates, instructionCandidate{
-					path: rule, kind: "prayu_rule",
+					path: rule, kind: "universal_code_rule",
 				})
 			}
 		} else if !errors.Is(rulesErr, fs.ErrNotExist) {

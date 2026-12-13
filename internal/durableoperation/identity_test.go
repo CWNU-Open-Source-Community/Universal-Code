@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/durableoperation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/durableoperation"
 )
 
 type fingerprintGoldenFile struct {

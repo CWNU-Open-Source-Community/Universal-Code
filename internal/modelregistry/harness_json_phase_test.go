@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 type jsonPhaseQualificationProvider struct {
@@ -37,7 +37,7 @@ func (p *jsonPhaseQualificationProvider) StreamChat(ctx context.Context, request
 		calls, results := 0, 0
 		for _, message := range request.Messages {
 			for _, call := range message.ToolCalls {
-				if call.ID == "probe-call" && call.Name == "prayu_harness_echo" {
+				if call.ID == "probe-call" && call.Name == "universal_code_harness_echo" {
 					calls++
 				}
 			}

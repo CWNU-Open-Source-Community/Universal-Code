@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestNativeMCPCLIUsesExistingImportReviewAndDiscoveryLifecycle(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

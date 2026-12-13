@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 func (a *App) threadCompact(ctx context.Context, args []string) error {
@@ -21,7 +21,7 @@ func (a *App) threadCompact(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent thread compact <thread-id> [--focus <text>] [--operation-key <key>] [--expected-run <run-id>] [--json]")
+		return errors.New("usage: universal-code thread compact <thread-id> [--focus <text>] [--operation-key <key>] [--expected-run <run-id>] [--json]")
 	}
 	thread, err := a.store.GetThread(ctx, fs.Arg(0))
 	if err != nil {
@@ -56,7 +56,7 @@ func (a *App) threadCompactions(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent thread compactions <thread-id> [--operation <id> --action resume|discard --expected-run <run-id>] [--json]")
+		return errors.New("usage: universal-code thread compactions <thread-id> [--operation <id> --action resume|discard --expected-run <run-id>] [--json]")
 	}
 	svc := application.NewThreadContextCompactionService(a.store, nil)
 	if *operation != "" || *action != "" || *runID != "" {

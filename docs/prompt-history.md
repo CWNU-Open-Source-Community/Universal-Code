@@ -24,7 +24,7 @@
 
 - `npm test -- src/v2/use-prompt-history.test.tsx src/v2/components/composer-history.test.tsx src/v2/components/markdown-input.test.tsx src/v2/components/composer.test.tsx src/v2/components/composer-attachment-settlement.test.tsx`：46 个测试通过。覆盖跨页顺序、长正文、公开消息过滤、分页/正文失败、延迟请求保护、富文本与纯文本、IME、选区、正文光标、手工编辑、附件/引用及现有发送行为。
 - `npm run build`：通过。
-- `go build -o output/playwright/prompt-history/cyberagent-after.exe ./cmd/cyberagent`：通过，用于真实 API 页面验证。
+- `go build -o output/playwright/prompt-history/universal-code-after.exe ./cmd/universal-code`：通过，用于真实 API 页面验证。
 
 ## 与项目路径补全和 Esc 停止的组合验证
 

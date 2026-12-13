@@ -73,7 +73,7 @@ type Plan struct {
 // Cache content remains individually integrity checked across changed plans.
 func StageDirectory(target string) string {
 	sum := sha256.Sum256([]byte(target))
-	return path.Join(".traverse-preparation", hex.EncodeToString(sum[:]))
+	return path.Join(".universal-code-preparation", hex.EncodeToString(sum[:]))
 }
 
 func NPMCacheDirectory(target string) string      { return path.Join(StageDirectory(target), "npm-cache") }

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestGitHubAnnotationsUseTheValidatedGateProjection(t *testing.T) {
@@ -24,7 +24,7 @@ func TestGitHubAnnotationsUseTheValidatedGateProjection(t *testing.T) {
 	if result.MatchedCount != 2 || len(result.Matches) != 2 ||
 		strings.Count(text, "\n") != 2 ||
 		!strings.Contains(text, "::error file=src/validated file#1.go,line=7,endLine=8,") ||
-		!strings.Contains(text, "title=CyberAgent CRITICAL%3A Validated critical") ||
+		!strings.Contains(text, "title=Universal-Code CRITICAL%3A Validated critical") ||
 		!strings.Contains(text, "status=validated; category=security;") ||
 		!strings.Contains(text, "file=src/accepted.go,line=5,endLine=5,") ||
 		!strings.Contains(text, "status=accepted; category=security;") {
@@ -69,7 +69,7 @@ func TestGitHubAnnotationsEscapeWorkflowCommandInjection(t *testing.T) {
 	if strings.Count(text, "\n") != 1 || strings.Contains(text, "\r") ||
 		!strings.HasPrefix(text, "::error file=src/a%2Cb%3A%25%0A%3A%3Aerror.go,") ||
 		!strings.Contains(text,
-			"title=CyberAgent CRITICAL%3A Bad%2Ctitle%3A100%25%0Anext::") ||
+			"title=Universal-Code CRITICAL%3A Bad%2Ctitle%3A100%25%0Anext::") ||
 		!strings.Contains(text,
 			"first%25%0D%0A::warning file=escape.go::injected\\u001B[31m") ||
 		strings.ContainsRune(text, '\x1b') {

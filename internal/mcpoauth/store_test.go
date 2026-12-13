@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 	"golang.org/x/oauth2"
 )
 
@@ -326,8 +326,8 @@ func TestOAuthBundleAndTokenBounds(t *testing.T) {
 // Explicit opt-in writes synthetic credentials to the platform OS store. No
 // user account or external authorization service is involved.
 func TestOAuthSystemStoreLifecycle(t *testing.T) {
-	if os.Getenv("CYBERAGENT_MCP_OS_STORE_TEST") != "1" {
-		t.Skip("set CYBERAGENT_MCP_OS_STORE_TEST=1 for synthetic OS-store acceptance")
+	if os.Getenv("UNIVERSAL_CODE_MCP_OS_STORE_TEST") != "1" {
+		t.Skip("set UNIVERSAL_CODE_MCP_OS_STORE_TEST=1 for synthetic OS-store acceptance")
 	}
 	keys := credential.NewSystemStore()
 	if !keys.Available() {

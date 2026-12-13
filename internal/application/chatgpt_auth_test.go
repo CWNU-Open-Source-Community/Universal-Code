@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/chatgptauth"
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/chatgptauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 const chatGPTTestStart = "http://127.0.0.1:45555/auth/start/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

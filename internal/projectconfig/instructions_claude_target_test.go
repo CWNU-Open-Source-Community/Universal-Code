@@ -59,7 +59,7 @@ func TestDiscoverInstructionsClaudeDirectoryTargetRecordsIgnoreOnce(t *testing.T
 	root := t.TempDir()
 	writeInstruction(t, root, "AGENTS.md", "retained guidance\n")
 	writeInstruction(t, root, ".claude/CLAUDE.md", "ignored guidance\n")
-	writeInstruction(t, root, ".prayu/instructions.ignore", ".claude/CLAUDE.md\n")
+	writeInstruction(t, root, ".universal-code/instructions.ignore", ".claude/CLAUDE.md\n")
 	snapshot, err := DiscoverInstructions(t.Context(), root, ".claude/CLAUDE.md")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestDiscoverInstructionsClaudeDirectoryTargetCountsUniqueFiles(t *testing.T
 	root := t.TempDir()
 	writeInstruction(t, root, ".claude/CLAUDE.md", "hidden guidance\n")
 	for index := 0; index < MaxInstructionFiles-1; index++ {
-		writeInstruction(t, root, fmt.Sprintf(".prayu/rules/%02d.md", index), "root rule\n")
+		writeInstruction(t, root, fmt.Sprintf(".universal-code/rules/%02d.md", index), "root rule\n")
 	}
 	snapshot, err := DiscoverInstructions(t.Context(), root, ".claude/CLAUDE.md")
 	if err != nil || len(snapshot.Sources) != MaxInstructionFiles {

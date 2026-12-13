@@ -1,14 +1,14 @@
 # Standard Code packaged product E2E
 
 本文定义 Issue #182 的 Product/Delivery 验证切片。它从发布 ZIP 中的真实
-`TraverseBoard.exe` 入口执行四语言 Standard Code 闭环，并把候选包、持久化运行事实和
+`Universal-Code.exe` 入口执行四语言 Standard Code 闭环，并把候选包、持久化运行事实和
 人工 Windows UX 证据收敛为 `standard_code_product_e2e.v1`。该报告只证明 #182，不能
 宣布父任务 #140 或 Beta 发布门通过。
 
 ## 证据边界
 
 `cmd/producte2e` 不接受 Agent 最终回复作为事实来源。它重新打开已经停止的候选
-`CYBERAGENT_HOME/cyberagent.db`，并从以下真实记录重建结论：
+`UNIVERSAL_CODE_HOME/universal-code.db`，并从以下真实记录重建结论：
 
 - Run、Mission、Session、Provider `route.code`、Standard Code preset、Workspace Trust；
 - Supervisor snapshot/ledger、两次以上受审 FileEdit、真实 Command Runtime Job；
@@ -40,7 +40,7 @@ SHA-256 绑定每个文件；路径逃逸、reparse point、文件复用、缺�
 1. 复用 portable verifier 校验精确 ZIP、EXE、metadata 和 manifest；
 2. 在包含中文、空格和长路径的新目录生成四个固定仓库并运行真实 oracle；
 3. 在 Go source 中加入一个 tracked 用户修改和一个 untracked binary；
-4. 从 ZIP 解压并以空参数启动可见 Desktop，使用全新的 `CYBERAGENT_HOME`；
+4. 从 ZIP 解压并以空参数启动可见 Desktop，使用全新的 `UNIVERSAL_CODE_HOME`；
 5. 写入 `standard_code_product_launch.v1`，记录 EXE hash、空参数、PID 和启动时间；
 6. 保留 Desktop 和 session，不自动清理、强杀或替操作者完成 UI 步骤。
 

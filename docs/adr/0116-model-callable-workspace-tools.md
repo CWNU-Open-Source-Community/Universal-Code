@@ -1,12 +1,14 @@
 # ADR 0116: Model-Callable Workspace Tools
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0116-model-callable-workspace-tools.md)
+
 - Status: Accepted
 - Date: 2026-08-19
 - Scope: Code Surface root Supervisor; schema v115
 
 ## Context
 
-Prayu already had a resumable multi-round Supervisor, user-facing Workspace
+Universal-Code already had a resumable multi-round Supervisor, user-facing Workspace
 browsing, FileEdit proposals, Policy, approvals, budgets, and durable tool-call
 records. The root model still could not directly inspect a real Workspace during a
 tool round. It therefore had to depend on pre-attached context or user-operated
@@ -76,7 +78,7 @@ conflict, budget exhaustion, and internal failure without exposing roots or priv
 payloads. Secret-shaped mutation text is rejected during normalization, before model
 completion arguments or tool-call records can be persisted.
 
-`cyberagent run show`, the Run Detail HTTP/OpenAPI projection, and the Desktop Run
+`universal-code run show`, the Run Detail HTTP/OpenAPI projection, and the Desktop Run
 overview expose the protocol generation and per-tool availability/refusal reason.
 The process-level capability endpoint only reports that the runtime exists; neither
 projection is an authorization bearer. Legacy Runs without a registered Workspace

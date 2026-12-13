@@ -18,7 +18,7 @@ Prepares and collects the independent issue #182 packaged product slice.
 Prepare verifies the exact portable candidate, materializes and proves the
 fixed four-language oracle under a Unicode/space/long path, seeds owned dirty
 and untracked source work, and starts the extracted EXE with zero arguments and
-an isolated CYBERAGENT_HOME. The Desktop remains open for the real operator
+an isolated UNIVERSAL_CODE_HOME. The Desktop remains open for the real operator
 workflow.
 
 InjectConcurrentEdit is run after Workspace Trust has captured the Go source
@@ -97,7 +97,7 @@ function Write-JSONExclusive {
 
 if ($Mode -eq "Prepare") {
     foreach ($name in @("portable-zip-manifest.json", "release-metadata.json",
-            "TraverseBoard.exe")) {
+            "Universal-Code.exe")) {
         Assert-RegularFile -Path (Join-Path $outputRoot $name) -Label "portable candidate input"
     }
     $manifestPath = Join-Path $outputRoot "portable-zip-manifest.json"
@@ -123,7 +123,7 @@ if ($Mode -eq "Prepare") {
 
     if ([string]::IsNullOrWhiteSpace($SessionDirectory)) {
         $SessionDirectory = Join-Path ([System.IO.Path]::GetTempPath()) `
-            ("Traverse Board 产品证据 " + [guid]::NewGuid().ToString("N"))
+            ("Universal-Code 产品证据 " + [guid]::NewGuid().ToString("N"))
     }
     $sessionRoot = [System.IO.Path]::GetFullPath($SessionDirectory)
     if (Test-Path -LiteralPath $sessionRoot) {
@@ -149,11 +149,11 @@ if ($Mode -eq "Prepare") {
     $packageRoot = Join-Path $sessionRoot "exact portable package"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $packageRoot)
-    $extractedBinary = Join-Path $packageRoot "TraverseBoard.exe"
+    $extractedBinary = Join-Path $packageRoot "Universal-Code.exe"
     Assert-RegularFile -Path $extractedBinary -Label "extracted candidate"
     $candidateSHA = Get-SHA256 $extractedBinary
     if ($candidateSHA -cne [string]$manifest.binary_sha256 -or
-        $candidateSHA -cne (Get-SHA256 (Join-Path $outputRoot "TraverseBoard.exe"))) {
+        $candidateSHA -cne (Get-SHA256 (Join-Path $outputRoot "Universal-Code.exe"))) {
         throw "Extracted EXE does not match the exact portable candidate"
     }
 
@@ -174,17 +174,17 @@ if ($Mode -eq "Prepare") {
         [System.IO.Directory]::CreateDirectory((Join-Path $evidenceRoot $relative)) | Out-Null
     }
 
-    $previousHome = [System.Environment]::GetEnvironmentVariable("CYBERAGENT_HOME", "Process")
+    $previousHome = [System.Environment]::GetEnvironmentVariable("UNIVERSAL_CODE_HOME", "Process")
     try {
-        [System.Environment]::SetEnvironmentVariable("CYBERAGENT_HOME", $isolatedHome, "Process")
+        [System.Environment]::SetEnvironmentVariable("UNIVERSAL_CODE_HOME", $isolatedHome, "Process")
         $process = Start-Process -FilePath $extractedBinary -WorkingDirectory $packageRoot `
             -PassThru
     }
     finally {
-        [System.Environment]::SetEnvironmentVariable("CYBERAGENT_HOME", $previousHome, "Process")
+        [System.Environment]::SetEnvironmentVariable("UNIVERSAL_CODE_HOME", $previousHome, "Process")
     }
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
-    $database = Join-Path $isolatedHome "cyberagent.db"
+    $database = Join-Path $isolatedHome "universal-code.db"
     while ([DateTime]::UtcNow -lt $deadline -and
         -not (Test-Path -LiteralPath $database -PathType Leaf)) {
         $process.Refresh()
@@ -199,7 +199,7 @@ if ($Mode -eq "Prepare") {
     $launchRecord = [pscustomobject][ordered]@{
         protocol_version = "standard_code_product_launch.v1"
         candidate_sha256 = $candidateSHA
-        executable_name = "TraverseBoard.exe"
+        executable_name = "Universal-Code.exe"
         executable_sha256 = $candidateSHA
         arguments = @()
         process_id = [int]$process.Id
@@ -298,7 +298,7 @@ if (-not (Test-Path -LiteralPath ([System.IO.Path]::GetDirectoryName($report)) -
 Push-Location $repositoryRoot
 try {
     & go run ./cmd/producte2e `
-        --binary (Join-Path ([string]$session.output_root) "TraverseBoard.exe") `
+        --binary (Join-Path ([string]$session.output_root) "Universal-Code.exe") `
         --zip ([string]$session.zip_path) `
         --portable-manifest ([string]$session.manifest_path) `
         --release-metadata ([string]$session.metadata_path) `

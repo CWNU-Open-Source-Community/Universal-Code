@@ -26,8 +26,8 @@ RUN mkdir -p /opt/toolchains/node/lib/node_modules/pnpm \
 COPY --from=python_toolchain /usr/local /opt/toolchains/python/usr-local
 COPY --from=bun_toolchain /usr/local/bin/bun /opt/toolchains/bun/bin/bun
 RUN test "$(/opt/toolchains/bun/bin/bun --version)" = "1.4.3"
-COPY standard-code-runner /traverse-board/standard-code-runner
+COPY standard-code-runner /universal-code/standard-code-runner
 
 USER 65532:65532
 WORKDIR /workspace
-ENTRYPOINT ["/traverse-board/standard-code-runner"]
+ENTRYPOINT ["/universal-code/standard-code-runner"]

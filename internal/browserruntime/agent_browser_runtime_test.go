@@ -221,7 +221,7 @@ func agentBrowserTestRuntime(t *testing.T) (*AgentBrowserRuntime, *atomic.Bool) 
 
 func agentBrowserTestRuntimeWithCheck(t *testing.T, extra func(context.Context) error, options ...func(*AgentBrowserStartRequest)) (*AgentBrowserRuntime, *atomic.Bool) {
 	t.Helper()
-	if os.Getenv("TRAVERSE_TEST_AGENT_BROWSER") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER") != "1" {
 		t.Skip("opt-in real installed browser")
 	}
 	if !AgentBrowserPlatformAvailable() {
@@ -242,7 +242,7 @@ func agentBrowserTestRuntimeWithCheck(t *testing.T, extra func(context.Context) 
 		}
 		return ctx.Err()
 	}}
-	if product := os.Getenv("TRAVERSE_TEST_AGENT_BROWSER_PRODUCT"); product != "" {
+	if product := os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER_PRODUCT"); product != "" {
 		request.Product = BrowserProduct(product)
 	}
 	for _, option := range options {
@@ -479,7 +479,7 @@ func TestAgentBrowserRealAuthorityRevocation(t *testing.T) {
 }
 
 func TestAgentBrowserPublicMDN(t *testing.T) {
-	if os.Getenv("TRAVERSE_TEST_AGENT_BROWSER_PUBLIC") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER_PUBLIC") != "1" {
 		t.Skip("separate bounded public read-only acceptance")
 	}
 	r, _ := agentBrowserTestRuntime(t)
@@ -500,7 +500,7 @@ func TestAgentBrowserPublicMDN(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if evidence := os.Getenv("TRAVERSE_TEST_AGENT_BROWSER_EVIDENCE"); evidence != "" {
+	if evidence := os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER_EVIDENCE"); evidence != "" {
 		if !filepath.IsAbs(evidence) {
 			t.Fatal("evidence must be absolute")
 		}
@@ -555,7 +555,7 @@ func TestAgentBrowserLaunchFailurePreservesCleanupEvidence(t *testing.T) {
 }
 
 // TestAgentBrowserRealUploadRequiresFileInputAndDeliversBytes requires the
-// opt-in real installed browser (TRAVERSE_TEST_AGENT_BROWSER=1): it proves the
+// opt-in real installed browser (UNIVERSAL_CODE_TEST_AGENT_BROWSER=1): it proves the
 // upload action only accepts file inputs and that the workspace file the
 // application layer validated actually reaches the form target.
 func TestAgentBrowserRealUploadRequiresFileInputAndDeliversBytes(t *testing.T) {
@@ -632,7 +632,7 @@ func TestAgentBrowserRealUploadRequiresFileInputAndDeliversBytes(t *testing.T) {
 }
 
 func TestAgentBrowserRealScopedSessionEnforcesDeclaredOrigins(t *testing.T) {
-	if os.Getenv("TRAVERSE_TEST_AGENT_BROWSER") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER") != "1" {
 		t.Skip("opt-in real installed browser")
 	}
 	var declared atomic.Value

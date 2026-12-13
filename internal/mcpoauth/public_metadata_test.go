@@ -15,8 +15,8 @@ import (
 // public MCP endpoint and metadata. It does not register a client, open a login
 // or access an account. A proxy is injected for this test only.
 func TestOAuthPublicMetadataInterop(t *testing.T) {
-	if os.Getenv("CYBERAGENT_MCP_PUBLIC_METADATA_TEST") != "1" {
-		t.Skip("set CYBERAGENT_MCP_PUBLIC_METADATA_TEST=1 for anonymous public metadata acceptance")
+	if os.Getenv("UNIVERSAL_CODE_MCP_PUBLIC_METADATA_TEST") != "1" {
+		t.Skip("set UNIVERSAL_CODE_MCP_PUBLIC_METADATA_TEST=1 for anonymous public metadata acceptance")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()

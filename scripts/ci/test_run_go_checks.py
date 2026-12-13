@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, Mock, patch
 import run_go_checks as runner
 
 
-MODULE = "cyberagent-workbench"
+MODULE = "github.com/CWNU-Open-Source-Community/Universal-Code"
 ROOT = Path("fixture-repo").absolute()
 
 
@@ -37,7 +37,7 @@ class GoSelectionTests(unittest.TestCase):
             package("internal/desktop", Imports=[name("internal/app")]),
             package("internal/producte2e", Imports=[name("internal/desktop")]),
             package("internal/packagede2e", Imports=[name("internal/desktop")]),
-            package("cmd/cyberagent-desktop", Imports=[name("internal/desktop")]),
+            package("cmd/universal-code-desktop", Imports=[name("internal/desktop")]),
             package("internal/unrelated"),
         ]
 

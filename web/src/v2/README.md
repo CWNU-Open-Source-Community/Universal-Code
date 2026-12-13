@@ -4,7 +4,7 @@
 
 ## 只读参考边界
 
-- 仓库外的 `codex-ui-extract` 参考根仅作为只读研究库，并由本机 `TRAVERSE_UI_REFERENCE_ROOT` 指定；不得修改、格式化、安装依赖、复制进仓库或提交到 Traverse Board。
+- 仓库外的 `codex-ui-extract` 参考根仅作为只读研究库，并由本机 `UNIVERSAL_CODE_UI_REFERENCE_ROOT` 指定；不得修改、格式化、安装依赖、复制进仓库或提交到 Universal-Code。
 - 参考包中的大段 JS/CSS 是 OpenAI 专有 bundle；其顶层没有可允许再分发的 LICENSE。Tailwind 注释只覆盖 Tailwind 自身。v2 只能提取几何、token、状态与交互证据，并在本目录 clean-room 重写 React 组件。
 - 原项目的任务、Thread、权限、归档、审批、执行、审计和恢复内核是唯一业务真相。Wails 负责桌面壳、透明窗口和可信 bootstrap，业务继续走内嵌 `/api/v1` 控制平面。
 - 原始脏工作区不得用于本轮实现。实现与验证必须在独立 D 盘 worktree 和专用功能分支中完成。
@@ -44,7 +44,7 @@
 
 ## 架构判断（GPT Pro 意见的实施版）
 
-当前 Traverse Board 的主要问题不是“前端有点丑”，而是把内部控制平面、审计账本和运行状态机直接当成了面向用户的产品界面。系统必须明确分为四层：
+当前 Universal-Code 的主要问题不是“前端有点丑”，而是把内部控制平面、审计账本和运行状态机直接当成了面向用户的产品界面。系统必须明确分为四层：
 
 | 层级 | 判断 | 本轮动作 |
 | --- | --- | --- |
@@ -149,8 +149,8 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 
 - 网页证据与 Full CDP 是两条独立能力。`web_search` / `web_fetch` / `web_citation` 用于公网资料检索、受限抓取和可追溯引用；Full CDP 只操作用户已显式打开的任务专属浏览器会话，不得替代搜索授权。
 - 搜索后端按当前模型供应商的显式策略选择：`provider_native` 使用已经通过能力探测的供应商托管搜索，`searxng` 使用用户配置的自托管搜索，`disabled` 不提供搜索；`auto` 只在已验证原生能力可用时选 `provider_native`，否则选择已显式配置的 SearXNG。不得仅凭 URL 含 `/responses` 推断托管工具，也不得在失败后暗中切换到另一个收费服务。
-- 供应商设置页负责选择搜索策略；当前 SearXNG JSON endpoint 仍由 Desktop 启动配置 `CYBERAGENT_WEB_SEARCH_ENDPOINT` 绑定。SearXNG 是通用兜底，不是所有模型的必经代理；没有可用搜索后端时，`web_fetch` 与引用能力仍可用，`web_search` 必须明确报告 provider unavailable。后续若增加页面内 endpoint 编辑，必须使用独立、无凭据的持久配置与热重载契约，不能把 endpoint 塞进未执行的高级 JSON。
-- 供应商原生搜索结果必须归一化为 Traverse 的 Run-local Source/Citation 证据链，并标注 `provider_grounded`、供应商 binding 和来源 URL。由供应商搜索工具返回的来源可直接成为“供应商佐证引用”，无需再次 `web_fetch` 才能回答；正文仍是不可信内容，后续直接抓取、浏览器访问和本地网络权限保持独立。原生搜索不等于任意 URL 抓取，更不等于浏览器控制。
+- 供应商设置页负责选择搜索策略；当前 SearXNG JSON endpoint 仍由 Desktop 启动配置 `UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT` 绑定。SearXNG 是通用兜底，不是所有模型的必经代理；没有可用搜索后端时，`web_fetch` 与引用能力仍可用，`web_search` 必须明确报告 provider unavailable。后续若增加页面内 endpoint 编辑，必须使用独立、无凭据的持久配置与热重载契约，不能把 endpoint 塞进未执行的高级 JSON。
+- 供应商原生搜索结果必须归一化为 Universal-Code 的 Run-local Source/Citation 证据链，并标注 `provider_grounded`、供应商 binding 和来源 URL。由供应商搜索工具返回的来源可直接成为“供应商佐证引用”，无需再次 `web_fetch` 才能回答；正文仍是不可信内容，后续直接抓取、浏览器访问和本地网络权限保持独立。原生搜索不等于任意 URL 抓取，更不等于浏览器控制。
 - Provider API 出站与网页抓取授权必须彻底分离。调用模型/托管搜索只使用当前 Provider endpoint 的私有传输 authority，不得把该 endpoint 写入网页白名单，也不得据此扩大 `web_fetch`。
 - 保守、工作区访问与逐次审批默认不拥有任意公网抓取。`web_fetch` 遇到未授权的新公网 HTTPS 主机时进入就地授权：用户选择“允许一次 / 本对话允许 / 拒绝”后，内核在当前 Turn 自动重试或返回拒绝，不结束 Run、不要求重建 Thread；精确 hostname 白名单保留为高级严格模式。授权必须绑定当前 Thread/Run/工具调用、幂等键和实时 capability fence。
 - Full Access 与 Debug 默认允许匿名访问任意公网 HTTPS；仍硬拒私网、loopback、link-local、云 metadata、DNS rebinding、非 HTTPS、未复核重定向，并继续限制方法、跳转、响应体和超时。UI 必须显示“公网 HTTPS”，不能因 durable exact-host 列表为空而误报“无网络”。
@@ -181,7 +181,7 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 - 功能页面之间使用同一文档内的 History API 导航，保留仅驻留内存的连接凭据，禁止把 bearer 写入 URL、`localStorage` 或 `sessionStorage`。用户主动刷新或从外部深链进入时，由 Wails bootstrap 恢复连接，普通浏览器重新连接。
 - Full Access 是当前 Thread 的权限档位：React 显示 Codex 风格风险清单，确认后通过 Thread permission API 即时生效，不重启应用、不改变其他 Thread；切到低档位必须能够立即撤销后续高风险授权。
 - Debug 继承 Full Access，并额外开放持久终端、后台进程与单独限时授权的 Agent 终端输入。只有这些长生命周期调试能力需要应用级初始化，因此 Debug 保留“确认并重启”入口；该入口不依赖已选 Thread。
-- 完整 CDP 是 Full Access/Debug 下的可选子开关，不是同级权限档。进入 Full Access 或 Debug 时默认开启；权限页可立即关闭，重新开启必须确认 Cookie、请求捕获/修改/重放和任意 CDP 方法风险；保守、工作区访问与逐次审批不得开启。它只约束 Traverse 管理的隔离浏览器，不接管系统浏览器或 Wails WebView，选择本身也不会启动浏览器。
+- 完整 CDP 是 Full Access/Debug 下的可选子开关，不是同级权限档。进入 Full Access 或 Debug 时默认开启；权限页可立即关闭，重新开启必须确认 Cookie、请求捕获/修改/重放和任意 CDP 方法风险；保守、工作区访问与逐次审批不得开启。它只约束 Universal-Code 管理的隔离浏览器，不接管系统浏览器或 Wails WebView，选择本身也不会启动浏览器。
 - `desktop_risk_restart.v1` 仅用于 Debug 调试运行时重启。Renderer 不能提交 executable、argv、PID、cwd、env 或任意启动参数，也不得用重启桥实现 Full Access 切换。
 - 父进程与 helper 使用内部生成的匿名管道和 256-bit READY token；helper 验证真实父 PID、同一 executable 并取得进程 waiter 后才回传 READY，父进程只有收到精确握手才退出。失败、超时或伪造响应会回收 helper，当前安全进程保持运行。
 - Debug 重启不会改写任何 Thread 已保存档位；重启后仍由内核逐任务复核。Debug 运行时只在本次应用会话有效，完整退出后普通启动会恢复标准运行时；Full Access 仍可按 Thread 即时选择。

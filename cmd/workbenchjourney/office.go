@@ -10,10 +10,10 @@ import (
 	"regexp"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/officetools"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/officetools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 var officeJourneyInput = regexp.MustCompile(`attachment-[a-f0-9]{64}`)
@@ -27,7 +27,7 @@ func init() {
 }
 
 func prepareOfficeJourney() error {
-	if os.Getenv("CYBERAGENT_TEST_OFFICE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_OFFICE") != "1" {
 		return nil
 	}
 	// Resolve the installed engine before the journey switches to its disposable home.
@@ -35,7 +35,7 @@ func prepareOfficeJourney() error {
 	if err != nil {
 		return err
 	}
-	return os.Setenv("CYBERAGENT_OFFICE_RUNTIME", dir)
+	return os.Setenv("UNIVERSAL_CODE_OFFICE_RUNTIME", dir)
 }
 
 func officeJourneyResponse(history string, results []contentBlock,

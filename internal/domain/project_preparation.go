@@ -64,7 +64,7 @@ func (o ProjectPreparationOperation) Validate() error {
 		}
 		if o.SeedDirectory != "" {
 			sum := sha256.Sum256([]byte(o.Target))
-			if o.Backend != "docker_standard_code" || o.SeedDirectory != ".traverse-preparation/"+hex.EncodeToString(sum[:])+"/pnpm-seed" {
+			if o.Backend != "docker_standard_code" || o.SeedDirectory != ".universal-code-preparation/"+hex.EncodeToString(sum[:])+"/pnpm-seed" {
 				return errors.New("project preparation seed does not belong to its target")
 			}
 		} else if o.FetchJobID != "" {

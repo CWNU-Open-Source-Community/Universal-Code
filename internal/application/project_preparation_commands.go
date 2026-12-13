@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 // Rebuild is separate from the default script-free installation so its exact
@@ -222,7 +222,7 @@ func prepareCargoPreparationSpec(plan projectprep.Plan, adapter commandruntimead
 		action = "test"
 		actionID = "test.rust"
 	}
-	arguments := []string{action, "--offline", "--locked", "--manifest-path", "Cargo.toml", "--config", `source.crates-io.replace-with="traverse-vendor"`, "--config", "source.traverse-vendor.directory=" + strconv.Quote(vendor), "--config", "net.offline=true"}
+	arguments := []string{action, "--offline", "--locked", "--manifest-path", "Cargo.toml", "--config", `source.crates-io.replace-with="universal-code-vendor"`, "--config", "source.universal-code-vendor.directory=" + strconv.Quote(vendor), "--config", "net.offline=true"}
 	return runner.NormalizeCommandRuntimeIntent(runner.CommandRuntimeSpec{Version: runner.CommandRuntimeProtocolVersion, Profile: runner.CommandRuntimeProcess, Executable: executable, Arguments: arguments, WorkingDirectory: plan.Target, Environment: []runner.CommandRuntimeEnvironment{}, StdinPolicy: runner.CommandRuntimeStdinClosed, CloseInitialStdin: true, TimeoutMilliseconds: 300000, Output: runner.CommandRuntimeOutputPolicy{InlineBytes: 16384, ArtifactBytes: 524288}, Network: runner.CommandRuntimeNetworkDisabled, Credentials: runner.CommandRuntimeCredentialsNone, Purpose: "Project preparation " + actionID + " " + plan.Fingerprint})
 }
 

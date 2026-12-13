@@ -1,12 +1,14 @@
 # ADR 0070: Frameless Workbench, Resizable Sidebar, And Agent Composer
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0070-frameless-workbench-resizable-sidebar-agent-composer.md)
+
 - Status: Accepted
 - Date: 2026-07-22
 - Scope: non-schema Windows Desktop/Web presentation and existing-control composition
 
 ## Context
 
-The Prayu shell had the correct identity and dual backgrounds, but still exposed a native
+The Universal-Code shell had the correct identity and dual backgrounds, but still exposed a native
 Windows title strip, a fixed oversized sidebar, and a minimal prompt box. The selected-row
 prototype also depended on a cropped bitmap from the concept image, which made the result
 look pasted rather than implemented. A richer composer must not turn React into a second
@@ -37,7 +39,7 @@ control plane or claim unsupported Provider settings.
 This decision adds no migration, HTTP route, OpenAPI operation, credential access, Policy
 decision, Tool capability, Shell, LocalRunner, Docker, browser process, filesystem authority,
 network authority, approval, persistence authority, installer, registry write, updater, or
-startup behavior. Window controls affect only the current Prayu Wails window. TypeScript
+startup behavior. Window controls affect only the current Universal-Code Wails window. TypeScript
 continues to consume Go-owned facts and controlled mutations.
 
 Schema/OpenAPI remain v84 and 75 paths / 83 operations / 182 schemas.

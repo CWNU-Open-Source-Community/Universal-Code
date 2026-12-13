@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestProviderRequestTimeoutConfigIsBoundedAndCanonical(t *testing.T) {
@@ -46,9 +46,9 @@ func TestBuiltinProviderTimeoutEnvironmentValidatesEachProvider(t *testing.T) {
 	providers := []struct{ name, key, endpoint, model, timeout string }{
 		{"mimo", "MIMO_API_KEY", "MIMO_BASE_URL", "MIMO_MODEL", "MIMO_TIMEOUT_SECONDS"},
 		{"deepseek", "DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL", "DEEPSEEK_TIMEOUT_SECONDS"},
-		{"anthropic", "CYBERAGENT_ANTHROPIC_API_KEY", "CYBERAGENT_ANTHROPIC_BASE_URL", "CYBERAGENT_ANTHROPIC_MODEL", "CYBERAGENT_ANTHROPIC_TIMEOUT_SECONDS"},
-		{"openai", "CYBERAGENT_OPENAI_API_KEY", "CYBERAGENT_OPENAI_BASE_URL", "CYBERAGENT_OPENAI_MODEL", "CYBERAGENT_OPENAI_TIMEOUT_SECONDS"},
-		{"ollama", "", "CYBERAGENT_OLLAMA_BASE_URL", "CYBERAGENT_OLLAMA_MODEL", "CYBERAGENT_OLLAMA_TIMEOUT_SECONDS"},
+		{"anthropic", "UNIVERSAL_CODE_ANTHROPIC_API_KEY", "UNIVERSAL_CODE_ANTHROPIC_BASE_URL", "UNIVERSAL_CODE_ANTHROPIC_MODEL", "UNIVERSAL_CODE_ANTHROPIC_TIMEOUT_SECONDS"},
+		{"openai", "UNIVERSAL_CODE_OPENAI_API_KEY", "UNIVERSAL_CODE_OPENAI_BASE_URL", "UNIVERSAL_CODE_OPENAI_MODEL", "UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS"},
+		{"ollama", "", "UNIVERSAL_CODE_OLLAMA_BASE_URL", "UNIVERSAL_CODE_OLLAMA_MODEL", "UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS"},
 	}
 	for _, provider := range providers {
 		t.Run(provider.name, func(t *testing.T) {

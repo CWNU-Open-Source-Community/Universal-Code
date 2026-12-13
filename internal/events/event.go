@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 const EnvelopeVersion = "v1"

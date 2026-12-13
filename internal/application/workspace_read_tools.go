@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 // executeWorkspaceReadTool decodes an already authorized read and calls the

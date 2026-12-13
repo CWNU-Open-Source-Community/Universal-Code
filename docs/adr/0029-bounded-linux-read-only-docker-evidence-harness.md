@@ -1,5 +1,7 @@
 # ADR 0029: Bounded Linux Read-Only Docker Evidence Harness
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0029-bounded-linux-read-only-docker-evidence-harness.md)
+
 ## Status
 
 Accepted for schema v67. This decision permits narrowly bounded read-only
@@ -11,7 +13,7 @@ execution, output export, Artifact commit, or evidence acceptance.
 
 schema v67 在 v66 写前 attempt、当前 generation lease 和零读取控制检查点
 全部持久化后，增加独立不可变 harness intent。Linux 操作者还必须显式设置
-`CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1`。Go 先对固定本机 Unix endpoint
+`UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1`。Go 先对固定本机 Unix endpoint
 执行一次按 attempt label 精确过滤的容器清单 GET；只有 owned scope 为空时，
 才持久化 daemon-aware reconciliation。随后依次执行 `_ping`、`version`、
 `info` 和精确已存在 image digest 的 inspect。
@@ -59,7 +61,7 @@ The Application sequence is:
 3. Rebuild the exact v67 intent from the immutable review and container plan,
    then persist or revalidate it.
 4. GET `/containers/json` with `all=1` and an exact
-   `cyberagent.workbench.production-evidence-attempt=<attempt-id>` label
+   `universal-code.workbench.production-evidence-attempt=<attempt-id>` label
    filter.
 5. Require an empty result and persist the daemon-aware reconciliation.
 6. GET `/_ping`, `/version`, `/info`, and

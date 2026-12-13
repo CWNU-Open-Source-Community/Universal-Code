@@ -25,7 +25,8 @@ const SBXReadinessProtocolVersion = "sbx-readiness.v1"
 // A fixed product namespace prevents use of the user's everyday daemon,
 // template cache and credential store. The user installs/logs in themselves.
 // Contract: docker/sbx-kits-contrib/scripts/test-kit-e2e.sh, lines 10-38.
-const SBXAppName = "traverse-runtime"
+const SBXAppName = "universal-code-sbx"
+const sbxSandboxPrefix = SBXAppName + "-"
 
 var (
 	ErrSBXBoundary    = errors.New("Docker Sandboxes boundary is invalid")
@@ -178,7 +179,7 @@ func NewSBXBackend(config SBXBackendConfig, options ...SBXBackendOption) (*SBXBa
 		if err != nil {
 			return nil, ErrSBXBoundary
 		}
-		b.helperName = "traverse-empty-" + sbxDigest(resolved, b.helperSHA)[:32]
+		b.helperName = "universal-code-empty-" + sbxDigest(resolved, b.helperSHA)[:32]
 	}
 	nonce := make([]byte, 32)
 	if _, err := rand.Read(nonce); err != nil {
@@ -355,7 +356,7 @@ func (b *SBXBackend) Run(ctx context.Context, request SBXRunRequest, stdin io.Re
 		return result, err
 	}
 	record := sbxRecord{AppName: SBXAppName, Version: SBXPolicyVersion, OperationDigest: key, RequestFingerprint: request.RequestFingerprint,
-		Name: "traverse-sbx-" + hex.EncodeToString(nonce), Workspace: request.DrydockRoot, Phase: "reserved"}
+		Name: sbxSandboxPrefix + hex.EncodeToString(nonce), Workspace: request.DrydockRoot, Phase: "reserved"}
 	all, err := b.inventory(ctx)
 	if err != nil {
 		return result, err
@@ -441,10 +442,10 @@ func (b *SBXBackend) Run(ctx context.Context, request SBXRunRequest, stdin io.Re
 		args = append(args, "--interactive")
 	}
 	args = append(args, record.Name, "/bin/bash", "--noprofile", "--norc", "-p", "-c",
-		sbxGuestEnvironmentGuard, "traverse-sbx-env")
+		sbxGuestEnvironmentGuard, "universal-code-sbx-env")
 	args = append(args, request.Environment...)
 	args = append(args, "/bin/bash", "--noprofile", "--norc", "-c",
-		sbxGuestWorkspaceCommand, "traverse-sbx", request.WorkingDirectory)
+		sbxGuestWorkspaceCommand, "universal-code-sbx", request.WorkingDirectory)
 	args = append(args, request.Arguments...)
 	record.Phase = "dispatching"
 	if err := b.save(record); err != nil {

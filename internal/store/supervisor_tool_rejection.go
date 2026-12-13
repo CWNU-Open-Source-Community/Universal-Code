@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func insertSupervisorToolRejectionTx(ctx context.Context, tx *sql.Tx, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt, diagnostic *llm.ToolRequestRejection) error {

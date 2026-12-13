@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/session"
-	workspacepolicy "cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	workspacepolicy "github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 const CodeIntelConfigurationProtocol = "code-intel-configuration.v1"

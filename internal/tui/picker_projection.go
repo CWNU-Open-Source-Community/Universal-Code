@@ -1,6 +1,6 @@
 package tui
 
-import "cyberagent-workbench/internal/domain"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 
 // PickerRunProjection is the bounded Run identity shown by the TUI picker.
 type PickerRunProjection struct {

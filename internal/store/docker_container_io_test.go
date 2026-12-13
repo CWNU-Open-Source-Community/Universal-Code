@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func storeTestDigest(value string) string {
@@ -122,7 +122,7 @@ func TestDockerContainerIOStoreLedger(t *testing.T) {
 
 	t.Run("staging and atomic commit", func(t *testing.T) {
 		exportPlan, err := sandbox.NewDockerOutputExportPlan(idgen.New("sandbox-docker-attempt"), 1,
-			run.ID, storeTestDigest("container"), "/run/cyberagent/outputs",
+			run.ID, storeTestDigest("container"), "/run/universal-code/outputs",
 			sandbox.MaxDockerOutputFiles, sandbox.MaxDockerOutputFileBytes,
 			sandbox.MaxDockerOutputTotalBytes)
 		if err != nil {
@@ -260,7 +260,7 @@ func TestDockerOutputStagingGetterFailsClosedWithoutDurableEntries(t *testing.T)
 	t.Cleanup(func() { _ = st.Close() })
 	exportPlan, err := sandbox.NewDockerOutputExportPlan(
 		idgen.New("sandbox-docker-attempt"), 1, run.ID,
-		storeTestDigest("container"), "/run/cyberagent/outputs",
+		storeTestDigest("container"), "/run/universal-code/outputs",
 		sandbox.MaxDockerOutputFiles, sandbox.MaxDockerOutputFileBytes,
 		sandbox.MaxDockerOutputTotalBytes)
 	if err != nil {
@@ -291,7 +291,7 @@ func TestDockerOutputStagingGetterFailsClosedWithoutDurableEntries(t *testing.T)
 
 	emptyPlan, err := sandbox.NewDockerOutputExportPlan(
 		idgen.New("sandbox-docker-attempt"), 1, run.ID,
-		storeTestDigest("empty-container"), "/run/cyberagent/outputs",
+		storeTestDigest("empty-container"), "/run/universal-code/outputs",
 		sandbox.MaxDockerOutputFiles, sandbox.MaxDockerOutputFileBytes,
 		sandbox.MaxDockerOutputTotalBytes)
 	if err != nil {
@@ -378,7 +378,7 @@ func TestDockerContainerIOStoreConcurrentAttemptUniqueness(t *testing.T) {
 
 	exportPlan, err := sandbox.NewDockerOutputExportPlan(
 		idgen.New("sandbox-docker-attempt"), 1, run.ID,
-		storeTestDigest("staging-container"), "/run/cyberagent/outputs",
+		storeTestDigest("staging-container"), "/run/universal-code/outputs",
 		sandbox.MaxDockerOutputFiles, sandbox.MaxDockerOutputFileBytes,
 		sandbox.MaxDockerOutputTotalBytes)
 	if err != nil {
@@ -513,7 +513,7 @@ func TestDockerContainerIOReceiptEventsAreAtomicAndMetadataOnly(t *testing.T) {
 	}
 
 	exportPlan, err := sandbox.NewDockerOutputExportPlan(attemptID, 1, run.ID,
-		containerFingerprint, "/run/cyberagent/outputs", sandbox.MaxDockerOutputFiles,
+		containerFingerprint, "/run/universal-code/outputs", sandbox.MaxDockerOutputFiles,
 		sandbox.MaxDockerOutputFileBytes, sandbox.MaxDockerOutputTotalBytes)
 	if err != nil {
 		t.Fatal(err)

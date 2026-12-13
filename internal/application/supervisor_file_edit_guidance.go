@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"slices"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // Project the same Go-issued snapshot used to advertise tools into actual

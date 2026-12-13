@@ -58,13 +58,13 @@ describe("RepositoryDiffPanel", () => {
     expect(screen.getByText("Computation limited; line counts unavailable")).toBeVisible();
     expect(screen.queryByText("0 added / 0 deleted")).not.toBeInTheDocument();
   });
-  afterEach(() => localStorage.removeItem("prayu.locale.v1"));
+  afterEach(() => localStorage.removeItem("universal-code.locale.v1"));
 
   it.each([
     { locale: "en-US", label: "Sensitive changes hidden" },
     { locale: "zh-CN", label: "敏感变更已隐藏" },
   ])("shows a hidden sensitive change without invented patch lines in $locale", async ({ locale, label }) => {
-    localStorage.setItem("prayu.locale.v1", locale);
+    localStorage.setItem("universal-code.locale.v1", locale);
     const client = { repositoryDiff: vi.fn().mockResolvedValue({ available: true, base_head: "head",
       returned_count: 1, total_patch_bytes: 0, redaction_count: 2, omitted_count: 0,
       items: [{ path: "secret.txt", staging: "unmodified", worktree: "modified", content_state: "text",
@@ -177,7 +177,7 @@ describe("RepositoryDiffPanel", () => {
     { locale: "en-US", modified: "Working tree: modified", deleted: "Working tree: deleted", staged: "Index: added", untracked: "untracked", renamed: "Index: renamed", copied: "Index: copied" },
     { locale: "zh-CN", modified: "工作区：修改", deleted: "工作区：删除", staged: "暂存区：新增", untracked: "未跟踪", renamed: "暂存区：重命名", copied: "暂存区：复制" },
   ])("shows non-text change types without zero line statistics in $locale", async ({ locale, modified, deleted, staged, untracked, renamed, copied }) => {
-    localStorage.setItem("prayu.locale.v1", locale);
+    localStorage.setItem("universal-code.locale.v1", locale);
     const repositoryDiff = vi.fn().mockResolvedValue({
       available: true, base_head: "base-head", returned_count: 7,
       total_patch_bytes: 0, omitted_count: 0, redaction_count: 0,
@@ -211,7 +211,7 @@ describe("RepositoryDiffPanel", () => {
   });
 
   it("preserves text statistics and truncation while showing conflict states", async () => {
-    localStorage.setItem("prayu.locale.v1", "zh-CN");
+    localStorage.setItem("universal-code.locale.v1", "zh-CN");
     const repositoryDiff = vi.fn().mockResolvedValue({
       available: true, base_head: "base-head", returned_count: 1, truncated: true,
       total_patch_bytes: 32, omitted_count: 0, redaction_count: 0,

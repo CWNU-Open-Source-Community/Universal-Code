@@ -1,5 +1,7 @@
 # 交付与 Inspector 信息层级收敛：验收记录
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_DELIVERY_CONVERGENCE_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-11。**本批限定收敛已完成：117 项整合测试、真实浏览器交互/布局、独立数据核对及 Windows 本地包静态验收通过。** 原生窗口与高 DPI 未实测；这不是全部 Inspector 或完整产品成熟度声明。
@@ -78,7 +80,7 @@ Inspector 的任务页直接提供“全部运行与会话”，三项当前资�
 
 ## 7. Windows 本地预览包
 
-[TraverseBoard-UX-Delivery-UI.exe]（本地保留证据，未公开：`output/playwright/ux-delivery-convergence/delivery-final/TraverseBoard-UX-Delivery-UI.exe`），**104,932,864 字节**，SHA256 **`9922f18e8bb573c6b1cae01e6de01d28d8cfc2f16f17afba449cd076ac82fba3`**。v0.1.0-ux-delivery-ui，为本地未提交预览。
+[UniversalCode-UX-Delivery-UI.exe]（本地保留证据，未公开：`output/playwright/ux-delivery-convergence/delivery-final/UniversalCode-UX-Delivery-UI.exe`），**104,932,864 字节**，SHA256 **`9922f18e8bb573c6b1cae01e6de01d28d8cfc2f16f17afba449cd076ac82fba3`**。v0.1.0-ux-delivery-ui，为本地未提交预览。
 
 构建 exit 0；20 项静态核验通过，1722 项构建输入前后不变，116 个前端文件按实际字节内嵌，最终入口正确。amd64 GUI/manifest/PerMonitorV2/asInvoker/图标/生产构建标记通过。[完整证据]（本地保留证据，未公开：`output/playwright/ux-delivery-convergence/delivery-final/native-artifact-validation.json`）及[独立只读核对]（本地保留证据，未公开：`output/playwright/ux-delivery-convergence/delivery-final/independent-validation.md`）一致。没有启动该 EXE；Windows 原生窗口、DPI 和签名发布不由此验收。旧 V3 包保留且不含本批收敛。
 

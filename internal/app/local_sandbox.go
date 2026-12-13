@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func openLocalSandbox(ctx context.Context, enabled bool) (

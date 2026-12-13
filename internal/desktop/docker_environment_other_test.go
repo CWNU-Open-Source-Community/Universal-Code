@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func TestDesktopUnsupportedLocalBackendDoesNotPreventDockerComposition(t *testing.T) {

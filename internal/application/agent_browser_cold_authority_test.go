@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestAgentBrowserUnusedColdSlotRotatesOnlyForFreshAdvertisement(t *testing.T) {

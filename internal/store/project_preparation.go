@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const preparationSelect = `SELECT id,run_id,key_digest,request_fingerprint,target,plan_fingerprint,backend,requested_by,request_json,owner_id,permission_revision,state,completed_packages,total_packages,cache_hits,downloaded_bytes,job_id,script_job_id,error,cancel_requested,revision,created_at,updated_at,workspace_root,seed_directory,fetch_job_id FROM project_preparations`

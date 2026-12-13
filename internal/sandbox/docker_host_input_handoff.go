@@ -17,7 +17,7 @@ const (
 	DockerHostInputHandoffSourceLocal                = "local_docker_volume_carrier"
 	DockerHostInputHandoffTrustClass                 = "daemon_readback_verified_never_started"
 	DockerHostInputHandoffStatusComplete             = "daemon_handoff_cleaned"
-	DockerHostInputCarrierDestination                = "/cyberagent-input"
+	DockerHostInputCarrierDestination                = "/universal-code-input"
 	DockerHostInputCarrierArchiveName                = "bundle.tar"
 	DockerHostInputHandoffErrorDisabled              = "handoff_disabled"
 	DockerHostInputHandoffErrorUnsupported           = "handoff_unsupported"
@@ -247,8 +247,8 @@ func NewDockerHostInputHandoffRequest(intent DockerHostInputHandoffIntent,
 	value := DockerHostInputHandoffRequest{
 		ProtocolVersion:   DockerHostInputHandoffRequestProtocolVersion,
 		IntentFingerprint: intent.IntentFingerprint, WriteRequest: writeRequest, Stage: stage,
-		BundleReport: report, CarrierName: "cyberagent-carrier-" + seed[:20],
-		VolumeName: "cyberagent-input-" + seed[:24],
+		BundleReport: report, CarrierName: "universal-code-carrier-" + seed[:20],
+		VolumeName: "universal-code-input-" + seed[:24],
 	}
 	value.RequestFingerprint = dockerHostInputHandoffRequestFingerprint(value)
 	if intent.Validate() != nil || intent.ContainerIDFingerprint != stage.ContainerIDFingerprint ||
@@ -545,13 +545,13 @@ func (value UnavailableDockerHostInputHandoffTransport) Handoff(ctx context.Cont
 }
 
 func validDockerHostInputCarrierName(value string) bool {
-	const prefix = "cyberagent-carrier-"
+	const prefix = "universal-code-carrier-"
 	return len(value) == len(prefix)+20 && strings.HasPrefix(value, prefix) &&
 		validLowerHex(strings.TrimPrefix(value, prefix), 20)
 }
 
 func validDockerHostInputVolumeName(value string) bool {
-	const prefix = "cyberagent-input-"
+	const prefix = "universal-code-input-"
 	return len(value) == len(prefix)+24 && strings.HasPrefix(value, prefix) &&
 		validLowerHex(strings.TrimPrefix(value, prefix), 24)
 }

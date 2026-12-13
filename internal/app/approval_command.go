@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func (a *App) approvalCommand(ctx context.Context, args []string) error {
@@ -46,7 +46,7 @@ func (a *App) approvalList(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent approval list [--run <id>] [--session <id>] [--status <status>] [--tool <name>] [--limit <n>]")
+		return errors.New("usage: universal-code approval list [--run <id>] [--session <id>] [--status <status>] [--tool <name>] [--limit <n>]")
 	}
 	records, err := a.store.ListApprovals(ctx, approval.ListFilter{
 		RunID: *runID, SessionID: *sessionID, Status: approval.Status(strings.TrimSpace(*status)),
@@ -71,7 +71,7 @@ func (a *App) approvalShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent approval show <approval-id>")
+		return errors.New("usage: universal-code approval show <approval-id>")
 	}
 	record, err := a.store.GetApproval(ctx, fs.Arg(0))
 	if err != nil {
@@ -138,7 +138,7 @@ func (a *App) approvalGrantCreate(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*sessionID) == "" || strings.TrimSpace(*toolName) == "" {
-		return errors.New("usage: cyberagent approval grant create --session <id> --tool shell|replace_file [--reason <text>]")
+		return errors.New("usage: universal-code approval grant create --session <id> --tool shell|replace_file [--reason <text>]")
 	}
 	tool := toolgateway.ToolName(strings.TrimSpace(*toolName))
 	class, ok := toolgateway.ClassForTool(tool)
@@ -178,7 +178,7 @@ func (a *App) approvalGrantList(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent approval grant list [--run <id>] [--session <id>] [--status active|revoked]")
+		return errors.New("usage: universal-code approval grant list [--run <id>] [--session <id>] [--status active|revoked]")
 	}
 	grants, err := a.store.ListSessionGrants(ctx, approval.GrantListFilter{
 		RunID: *runID, SessionID: *sessionID, ToolName: *toolName,
@@ -203,7 +203,7 @@ func (a *App) approvalGrantShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent approval grant show <grant-id>")
+		return errors.New("usage: universal-code approval grant show <grant-id>")
 	}
 	grant, err := a.store.GetSessionGrant(ctx, fs.Arg(0))
 	if err != nil {
@@ -224,7 +224,7 @@ func (a *App) approvalGrantRevoke(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent approval grant revoke <grant-id> [--reason <text>]")
+		return errors.New("usage: universal-code approval grant revoke <grant-id> [--reason <text>]")
 	}
 	key := strings.TrimSpace(*operationKey)
 	if key == "" {

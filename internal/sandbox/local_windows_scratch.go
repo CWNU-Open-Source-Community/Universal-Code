@@ -62,7 +62,7 @@ func prepareLocalScratchDirectories(root, profileName string) error {
 		return ErrLocalSandboxBoundary
 	}
 	// Both environment-based and Windows known-folder AppData layouts live in
-	// this one disposable boundary. No .traverse-board directory is created.
+	// this one disposable boundary. No .universal-code directory is created.
 	for _, relative := range []string{"home", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(root, relative), 0o700); err != nil {
 			return err

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"cyberagent-workbench/internal/outputsafe"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/outputsafe"
 )
 
 func commandRuntimeUTF16TestBytes(value string, order binary.ByteOrder, bom bool) []byte {

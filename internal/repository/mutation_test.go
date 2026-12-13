@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 func fixtureGit(t *testing.T, args ...string) string {

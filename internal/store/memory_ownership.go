@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func requireAssignableAgentOwnerTx(ctx context.Context, tx *sql.Tx, runID string,

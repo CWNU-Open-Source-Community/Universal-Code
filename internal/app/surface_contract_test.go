@@ -14,17 +14,17 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/headless"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tui"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/headless"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tui"
 )
 
 const surfaceContractToken = "surface-contract-read-token-0123456789"
@@ -45,10 +45,10 @@ type httpContractEnvelope[T any] struct {
 
 func TestReadSurfacesAgreeOnRunLifecycleAndPagination(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 
 	cases := []surfaceLifecycleCase{
 		{name: "running", status: domain.RunRunning, headlessReason: "snapshot"},
@@ -64,7 +64,7 @@ func TestReadSurfacesAgreeOnRunLifecycleAndPagination(t *testing.T) {
 		cases[index].runID = createSurfaceLifecycleRun(t, cases[index].name, cases[index].status)
 	}
 
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

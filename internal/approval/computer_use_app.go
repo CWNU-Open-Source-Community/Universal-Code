@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"cyberagent-workbench/internal/computeruse"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/computeruse"
 )
 
 type ComputerUseTarget struct {

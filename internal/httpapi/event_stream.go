@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 const (
@@ -254,7 +254,7 @@ func (a *API) serveRunEventStream(writer http.ResponseWriter, request *http.Requ
 	duration := time.NewTimer(time.Until(streamDeadline))
 	defer duration.Stop()
 	if err := writeEventStreamFrame(writer, boundedStreamWriteTimeout(a.eventStream.WriteTimeout, streamDeadline),
-		[]byte(": cyberagent "+RunEventStreamVersion+"\nretry: 1000\n\n")); err != nil {
+		[]byte(": universal-code "+RunEventStreamVersion+"\nretry: 1000\n\n")); err != nil {
 		return
 	}
 

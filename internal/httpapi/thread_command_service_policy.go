@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const ThreadCommandServicePolicyPathTemplate = "/api/v1/threads/{thread_id}/command-service-policy"
@@ -40,7 +40,7 @@ func (a *API) serveThreadCommandServicePolicy(w http.ResponseWriter, r *http.Req
 		token = a.controlTokenHash
 	}
 	if !a.authorized(r, token) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}

@@ -21,17 +21,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileattachment"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestExecUsageMatchesRegisteredFlags(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "exec")
 	usage, ok := strings.CutPrefix(strings.TrimSpace(stderr), "error: usage: ")
 	if code != 2 || !ok || usage == "" {
@@ -1455,7 +1455,7 @@ func TestExecImageRejectsSurroundingWhitespace(t *testing.T) {
 // surfacing as internal failures (1), matching every other command's
 // classification.
 func TestExecArgumentErrorsAreUsageClassified(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "exec", "--workspace", "exec-ws",
 		"--stream", "--json", "hi")
 	if code != 2 || !strings.Contains(stderr, "--stream and --json cannot be combined") {
@@ -1467,7 +1467,7 @@ func TestExecArgumentErrorsAreUsageClassified(t *testing.T) {
 		t.Fatalf("padded --output-last-message must be a usage error with exit 2: stderr=%q code=%d", stderr, code)
 	}
 	_, stderr, code = executeTestCommand(t, "exec", "prompt without workspace")
-	if code != 2 || !strings.Contains(stderr, "usage: cyberagent exec --workspace") {
+	if code != 2 || !strings.Contains(stderr, "usage: universal-code exec --workspace") {
 		t.Fatalf("missing --workspace must be a usage error with exit 2: stderr=%q code=%d", stderr, code)
 	}
 }
@@ -1476,7 +1476,7 @@ func TestExecArgumentErrorsAreUsageClassified(t *testing.T) {
 // failure: every rejected path surfaces as a usage error (exit 2), while a
 // genuinely missing file keeps its not-found classification (exit 3).
 func TestExecAttachInputValidationExitCodes(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "attach-ws"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}

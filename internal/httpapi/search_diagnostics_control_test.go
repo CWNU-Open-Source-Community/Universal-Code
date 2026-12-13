@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"context"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"net/http"
 	"strings"
 	"testing"

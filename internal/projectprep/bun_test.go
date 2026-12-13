@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 const bunManifestFixture = `{"name":"app","packageManager":"bun@1.4.3","dependencies":{"is-number":"7.0.0"},"scripts":{"test":"bun test"}}`

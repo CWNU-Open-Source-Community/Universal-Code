@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type batchDeliveryApplicationFixture struct {
@@ -356,8 +356,8 @@ func TestBatchDeliveryGitCommitRecoversDurableIntentAfterProcessCrash(t *testing
 	}
 	fixtureGit(t, "-C", child.WorktreeRoot, "add", "--", "internal/one/base.txt")
 	fixtureGit(t, "-C", child.WorktreeRoot,
-		"-c", "user.name=CyberAgent Delivery Child",
-		"-c", "user.email=delivery-child@cyberagent.invalid",
+		"-c", "user.name=Universal-Code Delivery Child",
+		"-c", "user.email=delivery-child@universal-code.invalid",
 		"commit", "--quiet", "--no-gpg-sign", "-m", messageText)
 
 	recovered, err := fixture.service.BatchGitCommit(t.Context(), BatchDeliveryGitRequest{
@@ -423,8 +423,8 @@ func TestBatchDeliveryGitCommitRecoveryRejectsMultipleExternalCommits(t *testing
 		fixtureGit(t, "-C", child.WorktreeRoot, "add", "--",
 			filepath.ToSlash(filepath.Join("internal", "one", filepath.Base(path))))
 		fixtureGit(t, "-C", child.WorktreeRoot,
-			"-c", "user.name=CyberAgent Delivery Child",
-			"-c", "user.email=delivery-child@cyberagent.invalid",
+			"-c", "user.name=Universal-Code Delivery Child",
+			"-c", "user.email=delivery-child@universal-code.invalid",
 			"commit", "--quiet", "--no-gpg-sign", "-m", messageText)
 	}
 	if _, err := fixture.service.BatchGitCommit(t.Context(), BatchDeliveryGitRequest{

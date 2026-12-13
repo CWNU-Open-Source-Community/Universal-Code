@@ -162,7 +162,7 @@ func robotsAllows(content, escapedPath string) bool {
 	return allowed
 }
 
-const robotsProductToken = "traverse-board-webevidence"
+const robotsProductToken = "universal-code-webevidence"
 
 func normalizedRobotsAgent(value string) string {
 	fields := strings.Fields(strings.ToLower(strings.TrimSpace(value)))

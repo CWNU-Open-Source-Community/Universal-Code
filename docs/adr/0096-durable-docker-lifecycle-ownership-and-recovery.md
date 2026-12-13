@@ -1,5 +1,7 @@
 # ADR 0096: Durable Docker Lifecycle Ownership And Recovery
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0096-durable-docker-lifecycle-ownership-and-recovery.md)
+
 Date: 2026-08-14
 
 ## Status
@@ -44,7 +46,7 @@ writes as well as database commits.
    older generation without accepting that older owner.
 4. Lifecycle containers add exact labels for the lifecycle Attempt, immutable
    resource generation, and launch-intent fingerprint to the existing exact
-   Prayu label set. Recovery starts from bounded durable intents, inspects only
+   Universal-Code label set. Recovery starts from bounded durable intents, inspects only
    the deterministic name, and requires the complete label set plus the exact
    image, command, mount, user, security, resource, network, and name
    configuration before mutation. Missing, partial, extra, legacy, foreign, or
@@ -81,7 +83,7 @@ implemented and reviewed.
 
 ## Consequences
 
-Prayu can resume its own exact lifecycle after pre-create, post-create, or
+Universal-Code can resume its own exact lifecycle after pre-create, post-create, or
 post-start worker failure and can reject stale database and Docker writes.
 Unknown containers remain outside its authority. The additional action ledger,
 lease renewal, and strict identity checks add implementation complexity, but

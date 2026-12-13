@@ -78,8 +78,8 @@ export class UIEvidenceClient {
     if (!response.ok) throw await this.transport.responseError(response);
     if (response.headers.get("content-type") !== metadata.mime ||
       response.headers.get("etag") !== `"${metadata.sha256}"` ||
-      response.headers.get("x-cyberagent-content-sha256") !== metadata.sha256 ||
-      response.headers.get("x-cyberagent-evidence-untrusted") !== "true") {
+      response.headers.get("x-universal-code-content-sha256") !== metadata.sha256 ||
+      response.headers.get("x-universal-code-evidence-untrusted") !== "true") {
       throw new APIRequestError("UI evidence artifact headers are invalid", "INVALID_RESPONSE",
         response.status, response.headers.get("x-request-id") || "");
     }

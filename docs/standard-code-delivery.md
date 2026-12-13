@@ -50,14 +50,14 @@ Run event, Drydock and final Checkpoint, and reject update or deletion.
 Inspect the current freshness-aware projection:
 
 ```powershell
-cyberagent run delivery report <run-id>
-cyberagent run delivery report <run-id> --json
+universal-code run delivery report <run-id>
+universal-code run delivery report <run-id> --json
 ```
 
 Record selected terminal Command Runtime Jobs:
 
 ```powershell
-cyberagent run delivery record <run-id> `
+universal-code run delivery record <run-id> `
   --operation-key <stable-key> `
   --verification-jobs <job-id-1>,<job-id-2> `
   --json
@@ -66,7 +66,7 @@ cyberagent run delivery record <run-id> `
 When no test can be run, declare the reason instead of fabricating evidence:
 
 ```powershell
-cyberagent run delivery record <run-id> `
+universal-code run delivery record <run-id> `
   --operation-key <stable-key> `
   --declaration no_applicable_tests
 ```

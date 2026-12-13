@@ -3,7 +3,7 @@ package toolgateway
 import (
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 )
 
 const ProjectVerificationReceiptVersion = "project-verification-receipt.v1"

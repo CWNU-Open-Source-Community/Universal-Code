@@ -1,5 +1,7 @@
 # ADR 0021: Recoverable Runtime-Input Application
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0021-recoverable-runtime-input-application.md)
+
 ## Status
 
 Accepted for schema v61.
@@ -37,7 +39,7 @@ projection compilation must all match durable evidence before transport use.
 The first transport is fixed to the local Unix Docker socket and API `1.40`.
 Its closed allowlist permits only exact image/container/volume inspection,
 deterministic local-volume create/delete, never-started carrier/target
-create/delete, and archive PUT/GET at fixed `/cyberagent-input`. It does not
+create/delete, and archive PUT/GET at fixed `/universal-code-input`. It does not
 read `DOCKER_HOST`, follow redirects, use TCP, pull images, or accept a caller
 selected archive path.
 

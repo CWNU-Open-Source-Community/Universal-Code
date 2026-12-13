@@ -430,7 +430,7 @@ func assertWindowsAnalyzerLowToken(t *testing.T, token windows.Token) {
 // otherwise-fatal conformance failure into a documented skip; the product
 // analyzer authority stays closed either way. It is test-only and never
 // read by production code.
-const analyzerIsolationHostLimitationEnv = "CYBERAGENT_ANALYZER_ISOLATION_CONFORMANCE_ACCEPT_HOST_LIMITATION"
+const analyzerIsolationHostLimitationEnv = "UNIVERSAL_CODE_ANALYZER_ISOLATION_CONFORMANCE_ACCEPT_HOST_LIMITATION"
 
 // analyzerIsolationHostLimitationSkip decides whether an empty-output helper
 // exit of 0xc0000142 is an acknowledged host initialization limitation. It

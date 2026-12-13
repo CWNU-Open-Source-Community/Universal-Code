@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 var threadIDPattern = regexp.MustCompile(`thread-run-[0-9]{14}-[a-f0-9]{12}`)
 
 func TestThreadCLIUsesStableIdentityAcrossRunSuccessionAndLifecycle(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "thread", "create",
 		"stable CLI task", "--profile", "review", "--max-turns", "4")
 	if code != 0 || stderr != "" {
@@ -100,7 +100,7 @@ func TestThreadCLIUsesStableIdentityAcrossRunSuccessionAndLifecycle(t *testing.T
 }
 
 func TestThreadCLIRenameAndTitleSearch(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "thread", "create",
 		"refactor parser module", "--profile", "review", "--max-turns", "4")
 	if code != 0 || stderr != "" {
@@ -142,7 +142,7 @@ func TestThreadCLIRenameAndTitleSearch(t *testing.T) {
 }
 
 func TestThreadCLIPinAndPinnedFilter(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	first, stderr, code := executeTestCommand(t, "thread", "create",
 		"pinned CLI task", "--profile", "review", "--max-turns", "4")
 	if code != 0 || stderr != "" {

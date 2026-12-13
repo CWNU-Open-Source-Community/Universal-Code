@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // FullCDPStore supplies the durable Run, Mission, and browser CDP permission

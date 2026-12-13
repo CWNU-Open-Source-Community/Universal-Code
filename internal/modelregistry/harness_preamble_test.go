@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 const qualificationPreamble = "I will call the synthetic tool."
@@ -57,7 +57,7 @@ func (p *preambleQualificationProvider) StreamChat(ctx context.Context, request 
 			chunk.Text = "The result is " + chunk.Text
 		}
 		if request.Metadata["phase"] == "tool_result_and_json" && chunk.Done && p.failure == "second tool" {
-			chunk.ToolCalls = []llm.ToolCall{{ID: "another-call", Name: "prayu_harness_echo", Arguments: json.RawMessage(`{"nonce":"wrong"}`)}}
+			chunk.ToolCalls = []llm.ToolCall{{ID: "another-call", Name: "universal_code_harness_echo", Arguments: json.RawMessage(`{"nonce":"wrong"}`)}}
 		}
 		chunks <- chunk
 	}

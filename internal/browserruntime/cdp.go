@@ -509,7 +509,7 @@ func validSuccessfulCDPExchange(request CDPRequest, exchange cdpExchange) bool {
 			exchange.capturedRequestCount == 0
 	case CDPActionDOMSnapshot:
 		return len(exchange.payload) > 0 &&
-			exchange.mediaType == "application/vnd.prayu.dom-snapshot+json" &&
+			exchange.mediaType == "application/vnd.universal-code.dom-snapshot+json" &&
 			exchange.capturedRequestCount == 0 && json.Valid(exchange.payload)
 	case CDPActionScreenshot:
 		return len(exchange.payload) > 0 &&
@@ -518,7 +518,7 @@ func validSuccessfulCDPExchange(request CDPRequest, exchange cdpExchange) bool {
 			validScreenshotPayload(exchange.payload, exchange.mediaType)
 	case CDPActionRequestCapture:
 		return len(exchange.payload) > 0 &&
-			exchange.mediaType == "application/vnd.prayu.request-capture+json" &&
+			exchange.mediaType == "application/vnd.universal-code.request-capture+json" &&
 			exchange.capturedRequestCount <= request.MaxCaptureEntries &&
 			validRequestCapturePayload(exchange.payload, exchange.capturedRequestCount)
 	default:
@@ -566,7 +566,7 @@ func validSuccessfulCDPMetadata(request CDPRequest, outcome CDPOutcome) bool {
 			outcome.MediaType == "" && outcome.CapturedRequestCount == 0
 	case CDPActionDOMSnapshot:
 		return outcome.PayloadBytes > 0 && validSHA256(outcome.PayloadSHA256) &&
-			outcome.MediaType == "application/vnd.prayu.dom-snapshot+json" &&
+			outcome.MediaType == "application/vnd.universal-code.dom-snapshot+json" &&
 			outcome.CapturedRequestCount == 0
 	case CDPActionScreenshot:
 		return outcome.PayloadBytes > 0 && validSHA256(outcome.PayloadSHA256) &&
@@ -574,7 +574,7 @@ func validSuccessfulCDPMetadata(request CDPRequest, outcome CDPOutcome) bool {
 			outcome.CapturedRequestCount == 0
 	case CDPActionRequestCapture:
 		return outcome.PayloadBytes > 0 && validSHA256(outcome.PayloadSHA256) &&
-			outcome.MediaType == "application/vnd.prayu.request-capture+json" &&
+			outcome.MediaType == "application/vnd.universal-code.request-capture+json" &&
 			outcome.CapturedRequestCount <= request.MaxCaptureEntries
 	default:
 		return false

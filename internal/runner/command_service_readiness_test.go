@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 )
 
 type readinessTestProcess struct {

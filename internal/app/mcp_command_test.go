@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 func TestMCPServeCLIUsesPersistedWorkspaceForReadTools(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	command := func(args ...string) string {
 		t.Helper()
 		stdout, stderr, code := executeTestCommand(t, args...)
@@ -46,7 +46,7 @@ func TestMCPServeCLIUsesPersistedWorkspaceForReadTools(t *testing.T) {
 	hideSubprocessWindow(process)
 	// The process working directory is deliberately not the Workspace root.
 	process.Dir = t.TempDir()
-	process.Env = append(os.Environ(), "CYBERAGENT_MCP_CLI_HELPER=1")
+	process.Env = append(os.Environ(), "UNIVERSAL_CODE_MCP_CLI_HELPER=1")
 	process.Stdin = strings.NewReader(strings.Join([]string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"cli-test","version":"1"}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"marker.txt"}}}`,
@@ -86,7 +86,7 @@ func TestMCPServeCLIUsesPersistedWorkspaceForReadTools(t *testing.T) {
 }
 
 func TestMCPServeCLIHelper(t *testing.T) {
-	if os.Getenv("CYBERAGENT_MCP_CLI_HELPER") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_MCP_CLI_HELPER") != "1" {
 		t.Skip("MCP CLI subprocess only")
 	}
 	args := os.Args[len(os.Args)-2:]

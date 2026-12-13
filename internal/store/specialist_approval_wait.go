@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // SpecialistToolApprovalState observes an intentional wait without requiring

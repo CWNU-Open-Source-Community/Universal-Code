@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func dynamicMapStep(id, source, path string) domain.WorkflowStep {
@@ -534,7 +534,7 @@ func TestWorkflowMapApprovalCapacityAndSiblingProgressSurviveRestart(t *testing.
 			if err = st.Close(); err != nil {
 				t.Fatal(err)
 			}
-			st, err = store.Open(filepath.Join(home, "cyberagent.db"))
+			st, err = store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	analyzerSandboxHelperModeEnv = "CYBERAGENT_ANALYZER_SANDBOX_HELPER_MODE"
-	analyzerSandboxSentinelEnv   = "CYBERAGENT_ANALYZER_SANDBOX_SECRET_SENTINEL"
-	analyzerSandboxMemoryEnv     = "CYBERAGENT_ANALYZER_SANDBOX_MEMORY_BYTES"
-	analyzerSandboxCPUEnv        = "CYBERAGENT_ANALYZER_SANDBOX_CPU_MS"
+	analyzerSandboxHelperModeEnv = "UNIVERSAL_CODE_ANALYZER_SANDBOX_HELPER_MODE"
+	analyzerSandboxSentinelEnv   = "UNIVERSAL_CODE_ANALYZER_SANDBOX_SECRET_SENTINEL"
+	analyzerSandboxMemoryEnv     = "UNIVERSAL_CODE_ANALYZER_SANDBOX_MEMORY_BYTES"
+	analyzerSandboxCPUEnv        = "UNIVERSAL_CODE_ANALYZER_SANDBOX_CPU_MS"
 )
 
 type analyzerSandboxEnforcementObservation struct {

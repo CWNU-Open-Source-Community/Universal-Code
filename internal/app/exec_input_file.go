@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 func readExecInputFile(path string, maxBytes int64) ([]byte, error) {

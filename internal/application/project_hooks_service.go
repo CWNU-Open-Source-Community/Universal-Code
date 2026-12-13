@@ -4,12 +4,12 @@ import (
 	"context"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 const ProjectHooksVersion = "project-hooks.v1"
@@ -113,7 +113,7 @@ func (b *projectHooksBinding) loadConfiguration(ctx context.Context) error {
 	var err error
 	b.current, rejected, err = projectconfig.ResolveWorkspace(ctx, b.rootPath, b.profile, b.run.Config.CreationBudget(), toolgateway.TypedActionIDs())
 	if err != nil || len(rejected) > 0 {
-		return apperror.New(apperror.CodeFailedPrecondition, "project hook configuration could not be safely loaded; check .prayu/config.yaml")
+		return apperror.New(apperror.CodeFailedPrecondition, "project hook configuration could not be safely loaded; check .universal-code/config.yaml")
 	}
 	return nil
 }

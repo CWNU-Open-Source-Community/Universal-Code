@@ -1,5 +1,7 @@
 # ADR 0014: Deterministic Docker Container Plans and Fake Write Transactions
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0014-deterministic-docker-container-plan.md)
+
 Status: accepted
 
 ## Context
@@ -14,7 +16,7 @@ The next boundary therefore needs to compile one exact, complete v53 authority c
 2. Compilation requires a complete v53 observation and resubmitted full Manifest. Application and SQLite independently revalidate v48-v53 identity, fingerprints, Policy, approval, cumulative budgets, Run and Sandbox leases, input Artifacts, cancellation, and cleanup state.
 3. The compiler fixes user `65532:65532`, a read-only root, no-new-privileges, all capabilities dropped, init enabled, read-only inputs, exactly one writable output mount, and `rprivate` propagation.
 4. Networking is either `none` or a dedicated managed-egress network with default deny, an exact canonical allowlist, and a required enforcement guard. Wildcards and caller-selected daemon endpoints remain invalid.
-5. Secret values never enter the specification. Referenced secrets use a private ephemeral mount under `/run/cyberagent/secrets`, are excluded from Docker metadata, and must be destroyed during cleanup.
+5. Secret values never enter the specification. Referenced secrets use a private ephemeral mount under `/run/universal-code/secrets`, are excluded from Docker metadata, and must be destroyed during cleanup.
 6. CPU, memory, PID, aggregate output, timeout, cancellation grace, SIGTERM, and SIGKILL behavior are fixed by the Manifest and bounded by observed capacity where available.
 7. Container names and labels are derived from bounded authority fingerprints for orphan reconciliation. Reconciliation precedes create, export occurs only after stop, and removal follows export; rollback always removes a staged container identity.
 8. The full container specification remains in memory. SQLite, events, and CLI retain only bounded counts, booleans, and domain-separated fingerprints. They omit commands, arguments, paths, targets, environment values, secret references, labels, and container names.

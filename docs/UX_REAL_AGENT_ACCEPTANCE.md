@@ -1,4 +1,6 @@
-# Traverse Board：真实 Agent 工程验收
+# Universal-Code：真实 Agent 工程验收
+
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_REAL_AGENT_ACCEPTANCE.md)
 
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
@@ -6,11 +8,11 @@
 
 ## 范围与实际版本
 
-用户已批准独立目录 [Traverse-Board-Agent-Acceptance](<isolated-acceptance-workspace>)。目标是在产品中用真实模型创建一个 Node.js JSONL 日志汇总 CLI，使用成熟的 Zod 库，完成检索、受审联网安装、文件提案与应用、失败测试、修复、交付和原对话继续。外层助手及子 Agent 没有代写或复制目标工程，也没有预装项目依赖；独立黑盒输入及结果保存在验收证据目录。
+用户已批准独立目录 [Universal-Code-Agent-Acceptance](<isolated-acceptance-workspace>)。目标是在产品中用真实模型创建一个 Node.js JSONL 日志汇总 CLI，使用成熟的 Zod 库，完成检索、受审联网安装、文件提案与应用、失败测试、修复、交付和原对话继续。外层助手及子 Agent 没有代写或复制目标工程，也没有预装项目依赖；独立黑盒输入及结果保存在验收证据目录。
 
-产品修改位于 `<workspace>`，分支 `codex/ux-journey-convergence`，HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2`，包含未提交的 A–P 和本次修复。原工作树仅同步工作必读，未推送、合并或发布。隔离产品数据库是 `output/playwright/ux-real-journey/home/cyberagent.db`，没有手工改写数据库或触碰用户真实产品数据库。
+产品修改位于 `<workspace>`，分支 `codex/ux-journey-convergence`，HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2`，包含未提交的 A–P 和本次修复。原工作树仅同步工作必读，未推送、合并或发布。隔离产品数据库是 `output/playwright/ux-real-journey/home/universal-code.db`，没有手工改写数据库或触碰用户真实产品数据库。
 
-最终 API 为纯生产 `cyberagent-real-empty-recovery.exe`，SHA-256 `9d7d7efff2419f08998786d8bb5c34db304e00f9917ff70527a14b131f81e602`；Web 主资源 `index-BAaexJ-u.js`。最终核对时 PID 143168、127.0.0.1:18868 保持可查看，没有活跃模型或工具执行。Node 24.14.0、PowerShell 7.6.5 来自只读 Windows 文件版本资源核对，见 `runtime-file-version-evidence.json`。
+最终 API 为纯生产 `universal-code-real-empty-recovery.exe`，SHA-256 `9d7d7efff2419f08998786d8bb5c34db304e00f9917ff70527a14b131f81e602`；Web 主资源 `index-BAaexJ-u.js`。最终核对时 PID 143168、127.0.0.1:18868 保持可查看，没有活跃模型或工具执行。Node 24.14.0、PowerShell 7.6.5 来自只读 Windows 文件版本资源核对，见 `runtime-file-version-evidence.json`。
 
 工程采用普通 Code、Local、逐次审批，直接写入指定源目录，没有用隐藏 Drydock 或 Standard Code 代替。工程 Thread 为 `thread-run-20260910040145-8ee426d316ec`，保留三个 Run 的前后继关系：
 

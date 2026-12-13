@@ -6,11 +6,11 @@ Build or refresh `AGENTS.md` from repository evidence. This creates guidance onl
 
 Use the requested directory, defaulting to the workspace root. From confirmed discovery, refresh guidance owned by that directory; if none exists, initialize its `AGENTS.md`. A descendant's `AGENTS.md` alone must not block root initialization. In refresh mode preserve hand-written intent, voice, language, and structure; correct disproved statements and fill clear gaps. Leave healthy text intact.
 
-Read applicable guidance along the ancestor chain from root to target: `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `.prayu/instructions.md`, and `.prayu/rules/**/*.md`. Recursively nested rules share the scope of the directory owning `.prayu`; other descendant guidance is not global. Preserve inherited guidance. `.prayu/config.yaml` alone is configuration, not guidance.
+Read applicable guidance along the ancestor chain from root to target: `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `.universal-code/instructions.md`, and `.universal-code/rules/**/*.md`. Recursively nested rules share the scope of the directory owning `.universal-code`; other descendant guidance is not global. Preserve inherited guidance. `.universal-code/config.yaml` alone is configuration, not guidance.
 
-A non-empty, non-ignored `AGENTS.override.md` supersedes same-directory `AGENTS.md`; empty or ignored overrides fall back to it. If an override is effective, edit it or explain why editing `AGENTS.md` would not be read. `.prayu/instructions.ignore` can exclude paths by glob. Ask before editing that list or switching targets.
+A non-empty, non-ignored `AGENTS.override.md` supersedes same-directory `AGENTS.md`; empty or ignored overrides fall back to it. If an override is effective, edit it or explain why editing `AGENTS.md` would not be read. `.universal-code/instructions.ignore` can exclude paths by glob. Ask before editing that list or switching targets.
 
-Workspace read/list/glob/grep hide dot paths except `.github`; they cannot inspect `.prayu` or `.claude`. Inaccessible does not mean absent. Use confirmed runtime discovery results or ask the operator for effective/ignored sources for the target and contents needed to refresh. If discovery remains incomplete, keep mode and target effectiveness unconfirmed; do not claim the proposed file will be loaded.
+Workspace read/list/glob/grep hide dot paths except `.github`; they cannot inspect `.universal-code` or `.claude`. Inaccessible does not mean absent. Use confirmed runtime discovery results or ask the operator for effective/ignored sources for the target and contents needed to refresh. If discovery remains incomplete, keep mode and target effectiveness unconfirmed; do not claim the proposed file will be loaded.
 
 ## Collect evidence before claiming anything
 

@@ -186,7 +186,7 @@ func (windowsWFPBrowserContainmentFactory) Prepare(
 	engine, filterIDs, err := installWindowsWFPBrowserFiltersForTargets(
 		plan.ExecutablePath,
 		[]windowsWFPRemoteTarget{{Address: address, Port: plan.TargetPort}},
-		"Prayu restricted browser")
+		"Universal-Code restricted browser")
 	if err != nil {
 		return nil, err
 	}
@@ -329,21 +329,21 @@ func installWindowsWFPBrowserFiltersForTargets(executablePath string,
 	filterIDs := make([]uint64, 0, len(targets)+2)
 	for index, target := range targets {
 		allowID, err := addWindowsWFPRemotePermit(engine, subLayerKey, appID,
-			target, fmt.Sprintf("Prayu controlled target permit %d", index+1))
+			target, fmt.Sprintf("Universal-Code controlled target permit %d", index+1))
 		if err != nil {
 			return 0, nil, err
 		}
 		filterIDs = append(filterIDs, allowID)
 	}
 	blockV4, err := addWindowsWFPFilter(engine, subLayerKey, fwpmLayerALEAuthConnectV4,
-		"Prayu IPv4 default deny", fwpActionBlock, 14,
+		"Universal-Code IPv4 default deny", fwpActionBlock, 14,
 		fwpmFilterFlagClearActionRight, appCondition)
 	if err != nil {
 		return 0, nil, err
 	}
 	filterIDs = append(filterIDs, blockV4)
 	blockV6, err := addWindowsWFPFilter(engine, subLayerKey, fwpmLayerALEAuthConnectV6,
-		"Prayu IPv6 default deny", fwpActionBlock, 14,
+		"Universal-Code IPv6 default deny", fwpActionBlock, 14,
 		fwpmFilterFlagClearActionRight, appCondition)
 	if err != nil {
 		return 0, nil, err

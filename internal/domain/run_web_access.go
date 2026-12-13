@@ -1,8 +1,8 @@
 package domain
 
 import (
-	"cyberagent-workbench/internal/runmutation"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 	"strings"
 )
 

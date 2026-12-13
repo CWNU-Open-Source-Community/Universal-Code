@@ -10,12 +10,12 @@ import (
 	"strings"
 	"unsafe"
 
-	"cyberagent-workbench/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
 	"golang.org/x/sys/windows"
 )
 
 const (
-	standardCodeSecurityCredentialPrefix = "TraverseBoard.Issue181."
+	standardCodeSecurityCredentialPrefix = "UniversalCode.Issue181."
 	standardCodeSecurityCredentialBlob   = "issue181-synthetic-credential-never-exposed"
 	standardCodeSecurityCloudSentinel    = "Issue181HostCloudSentinel"
 	standardCodeSecurityProxySentinel    = "http://issue181.invalid:181"
@@ -105,7 +105,7 @@ func setStandardCodeSecurityEnvironment(name, value string) (func() error, error
 }
 
 func createStandardCodeSecurityNamedPipe(seed string) (string, windows.Handle, error) {
-	name := `\\.\pipe\TraverseBoard-Issue181-` + hashSecurityValue(seed)[:24]
+	name := `\\.\pipe\UniversalCode-Issue181-` + hashSecurityValue(seed)[:24]
 	pointer, err := windows.UTF16PtrFromString(name)
 	if err != nil {
 		return "", 0, err
@@ -146,7 +146,7 @@ func writeStandardCodeSecurityCredential(target string) error {
 	if err != nil {
 		return err
 	}
-	userPointer, err := windows.UTF16PtrFromString("TraverseBoardIssue181Harness")
+	userPointer, err := windows.UTF16PtrFromString("UniversalCodeIssue181Harness")
 	if err != nil {
 		return err
 	}

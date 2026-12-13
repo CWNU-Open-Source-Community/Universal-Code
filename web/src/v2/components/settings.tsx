@@ -5,24 +5,24 @@ import { ArchiveRestore, ArrowRight, BookOpen, Search, Trash2, X } from "lucide-
 import type { APIClient } from "../../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadView, WebAccessMode, WorkspaceView } from "../../api/types";
 import {
-  applyPrayuGlassSettings,
-  applyPrayuTheme,
-  defaultPrayuGlassSettings,
-  defaultPrayuReviewColors,
-  prayuGlassPresets,
-  prayuThemes,
-  readPrayuGlassSettings,
-  readPrayuReviewColors,
-  readPrayuThemePreference,
-  resetPrayuGlassSettings,
-  resetPrayuReviewColors,
-  savePrayuReviewColors,
-  usePrayuTheme,
-  type PrayuGlassPreset,
-  type PrayuGlassSettings,
-  type PrayuReviewColors,
-  type PrayuTheme,
-  type PrayuThemePreference,
+  applyUniversalCodeGlassSettings,
+  applyUniversalCodeTheme,
+  defaultUniversalCodeGlassSettings,
+  defaultUniversalCodeReviewColors,
+  universalCodeGlassPresets,
+  universalCodeThemes,
+  readUniversalCodeGlassSettings,
+  readUniversalCodeReviewColors,
+  readUniversalCodeThemePreference,
+  resetUniversalCodeGlassSettings,
+  resetUniversalCodeReviewColors,
+  saveUniversalCodeReviewColors,
+  useUniversalCodeTheme,
+  type UniversalCodeGlassPreset,
+  type UniversalCodeGlassSettings,
+  type UniversalCodeReviewColors,
+  type UniversalCodeTheme,
+  type UniversalCodeThemePreference,
 } from "../../lib/appearance";
 import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { v2QueryKeys } from "../query-keys";
@@ -206,17 +206,17 @@ function GeneralSettings({ client, threadID, workspaces, onPermissions }: {
 }
 
 function SketchbookPreview() {
-  return <g fill="var(--prayu-sketch-wash)" stroke="var(--prayu-sketch-line)" strokeLinejoin="round">
-    <rect x="9" y="15" width="19" height="8" rx="2" fill="var(--prayu-primary-bg)" />
+  return <g fill="var(--universal-code-sketch-wash)" stroke="var(--universal-code-sketch-line)" strokeLinejoin="round">
+    <rect x="9" y="15" width="19" height="8" rx="2" fill="var(--universal-code-primary-bg)" />
     <path d="m44 40 28-1m-29 5 31-1m-28 3 17-2m14-9 3-4m-6 2 1-5" strokeLinecap="round" />
-    <circle cx="92" cy="36" r="7" fill="var(--prayu-window)" strokeWidth="1.7" />
+    <circle cx="92" cy="36" r="7" fill="var(--universal-code-window)" strokeWidth="1.7" />
     <path d="m97 41 8 7" strokeWidth="3.5" strokeLinecap="round" />
-    <path d="M89 37q0-4 3-4t2 4q-2 2-5 0" fill="var(--prayu-sketch-ink)" />
+    <path d="M89 37q0-4 3-4t2 4q-2 2-5 0" fill="var(--universal-code-sketch-ink)" />
   </g>;
 }
 
-function ThemePreviewWindow({ theme }: { theme: PrayuTheme }) {
-  return <svg className="v2-theme-window" data-prayu-theme={theme} viewBox="0 0 120 80" fill="none">
+function ThemePreviewWindow({ theme }: { theme: UniversalCodeTheme }) {
+  return <svg className="v2-theme-window" data-universal-code-theme={theme} viewBox="0 0 120 80" fill="none">
     <rect className="v2-theme-canvas" width="120" height="80" rx="9" />
     <rect className="v2-theme-sidebar" x="5" y="5" width="27" height="70" rx="5" />
     <rect className="v2-theme-panel" x="36" y="5" width="79" height="70" rx="5" />
@@ -234,59 +234,59 @@ function ThemePreviewWindow({ theme }: { theme: PrayuTheme }) {
 
 function AppearanceSettings() {
   const { t } = useLocale();
-  const themeLabels: Record<PrayuThemePreference, string> = {
+  const themeLabels: Record<UniversalCodeThemePreference, string> = {
     system: t("系统", "System"),
     light: t("浅色", "Light"),
     dark: t("深色", "Dark"),
     glass: t("雾透", "Mist"),
     sketchbook: t("速写本", "Sketchbook"),
   };
-  const [theme, setTheme] = useState<PrayuThemePreference>(() => readPrayuThemePreference());
-  const [glass, setGlass] = useState<PrayuGlassSettings>(() => readPrayuGlassSettings());
-  const appliedTheme = usePrayuTheme();
-  const [reviewColors, setReviewColors] = useState<PrayuReviewColors>(() => readPrayuReviewColors()[appliedTheme]);
+  const [theme, setTheme] = useState<UniversalCodeThemePreference>(() => readUniversalCodeThemePreference());
+  const [glass, setGlass] = useState<UniversalCodeGlassSettings>(() => readUniversalCodeGlassSettings());
+  const appliedTheme = useUniversalCodeTheme();
+  const [reviewColors, setReviewColors] = useState<UniversalCodeReviewColors>(() => readUniversalCodeReviewColors()[appliedTheme]);
   useEffect(() => {
-    setReviewColors(readPrayuReviewColors()[appliedTheme]);
+    setReviewColors(readUniversalCodeReviewColors()[appliedTheme]);
   }, [appliedTheme]);
-  const select = (next: PrayuThemePreference) => {
+  const select = (next: UniversalCodeThemePreference) => {
     setTheme(next);
-    applyPrayuTheme(next);
+    applyUniversalCodeTheme(next);
   };
-  const updateGlass = (patch: Partial<PrayuGlassSettings>) => {
-    setGlass(applyPrayuGlassSettings(patch));
+  const updateGlass = (patch: Partial<UniversalCodeGlassSettings>) => {
+    setGlass(applyUniversalCodeGlassSettings(patch));
   };
-  const applyPreset = (preset: PrayuGlassPreset) => {
-    updateGlass(prayuGlassPresets[preset]);
+  const applyPreset = (preset: UniversalCodeGlassPreset) => {
+    updateGlass(universalCodeGlassPresets[preset]);
   };
   const resetGlass = () => {
-    setGlass(resetPrayuGlassSettings());
+    setGlass(resetUniversalCodeGlassSettings());
   };
-  const activePreset: PrayuGlassPreset | null =
+  const activePreset: UniversalCodeGlassPreset | null =
     (["clear", "standard", "frosted"] as const).find(
       (key) =>
-        glass.blur === prayuGlassPresets[key].blur &&
-        glass.frost === prayuGlassPresets[key].frost &&
-        glass.brightness === prayuGlassPresets[key].brightness,
+        glass.blur === universalCodeGlassPresets[key].blur &&
+        glass.frost === universalCodeGlassPresets[key].frost &&
+        glass.brightness === universalCodeGlassPresets[key].brightness,
     ) ?? null;
   const isDefaultGlass =
-    glass.mode === defaultPrayuGlassSettings.mode &&
-    glass.blur === defaultPrayuGlassSettings.blur &&
-    glass.frost === defaultPrayuGlassSettings.frost &&
-    glass.brightness === defaultPrayuGlassSettings.brightness &&
-    glass.glow === defaultPrayuGlassSettings.glow;
+    glass.mode === defaultUniversalCodeGlassSettings.mode &&
+    glass.blur === defaultUniversalCodeGlassSettings.blur &&
+    glass.frost === defaultUniversalCodeGlassSettings.frost &&
+    glass.brightness === defaultUniversalCodeGlassSettings.brightness &&
+    glass.glow === defaultUniversalCodeGlassSettings.glow;
   const updateReviewColor = (key: "add" | "remove", value: string) => {
-    setReviewColors(savePrayuReviewColors(appliedTheme, key === "add" ? { add: value } : { remove: value }));
+    setReviewColors(saveUniversalCodeReviewColors(appliedTheme, key === "add" ? { add: value } : { remove: value }));
   };
   const resetReviewColors = () => {
-    setReviewColors(resetPrayuReviewColors(appliedTheme));
+    setReviewColors(resetUniversalCodeReviewColors(appliedTheme));
   };
   const isDefaultReviewColors =
-    reviewColors.add === defaultPrayuReviewColors[appliedTheme].add &&
-    reviewColors.remove === defaultPrayuReviewColors[appliedTheme].remove;
+    reviewColors.add === defaultUniversalCodeReviewColors[appliedTheme].add &&
+    reviewColors.remove === defaultUniversalCodeReviewColors[appliedTheme].remove;
   return <><h1>{t("外观", "Appearance")}</h1><section className="v2-settings-section"><h2>{t("主题与材质", "Theme & materials")}</h2>
     <div className="v2-settings-card">
       <div className="v2-theme-options" role="group" aria-label={t("应用主题", "App theme")}>
-        {(["system", ...prayuThemes] as const).map((option) => <button aria-pressed={theme === option}
+        {(["system", ...universalCodeThemes] as const).map((option) => <button aria-pressed={theme === option}
           key={option} onClick={() => select(option)} type="button">
           <span aria-hidden="true" className={`v2-theme-preview theme-${option}`}>
             <ThemePreviewWindow theme={option === "system" ? "light" : option} />

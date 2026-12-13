@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type downloadReleaseTestStore struct {
@@ -141,7 +141,7 @@ func TestAgentBrowserDownloadReleasePersistsCaptureAndProvenance(t *testing.T) {
 		t.Fatalf("locator/receipt/approval mismatch: %q %+v %+v", locator, receipt, reported)
 	}
 	root := filepath.Join(service.store.(*downloadReleaseTestStore).workspace.RootPath,
-		".cyberagent-workbench", "browser-artifacts", "downloads", "run-download-release")
+		".universal-code", "browser-artifacts", "downloads", "run-download-release")
 	captured, err := os.ReadFile(filepath.Join(root, runtime.receipt.GUID))
 	if err != nil || string(captured) != string(data) {
 		t.Fatalf("capture mismatch: %v", err)
@@ -240,7 +240,7 @@ func TestAgentBrowserDownloadReleaseReportsTheRecordedApproval(t *testing.T) {
 		t.Fatalf("replay reported the replaying caller: first=%+v replay=%+v", first, replay)
 	}
 	directory := filepath.Join(service.store.(*downloadReleaseTestStore).workspace.RootPath,
-		".cyberagent-workbench", "browser-artifacts", "downloads", "run-download-release")
+		".universal-code", "browser-artifacts", "downloads", "run-download-release")
 	raw, err := os.ReadFile(filepath.Join(directory, runtime.receipt.GUID+".approval.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -267,7 +267,7 @@ func TestAgentBrowserDownloadReleaseRollsBackFailedArtifactWrite(t *testing.T) {
 			runtime := &downloadReleaseTestRuntime{receipt: completedDownloadReceipt(t, data), data: data}
 			service := newDownloadReleaseTestService(t, runtime)
 			directory := filepath.Join(service.store.(*downloadReleaseTestStore).workspace.RootPath,
-				".cyberagent-workbench", "browser-artifacts", "downloads", "run-download-release")
+				".universal-code", "browser-artifacts", "downloads", "run-download-release")
 			guid := runtime.receipt.GUID
 			names := []string{guid, guid + ".json", guid + ".approval.json"}
 
@@ -328,7 +328,7 @@ func TestAgentBrowserDownloadReleaseRejectsConflictingApprovalEvent(t *testing.T
 	runtime := &downloadReleaseTestRuntime{receipt: receipt, data: data}
 	service := newDownloadReleaseTestService(t, runtime)
 	directory := filepath.Join(service.store.(*downloadReleaseTestStore).workspace.RootPath,
-		".cyberagent-workbench", "browser-artifacts", "downloads", "run-download-release")
+		".universal-code", "browser-artifacts", "downloads", "run-download-release")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -401,18 +401,18 @@ func TestAgentBrowserDownloadListWithoutLiveSessionIsEmpty(t *testing.T) {
 }
 
 func TestBrowserHeadedFromEnvironment(t *testing.T) {
-	t.Setenv("CYBERAGENT_BROWSER_HEADED", "")
+	t.Setenv("UNIVERSAL_CODE_BROWSER_HEADED", "")
 	if BrowserHeadedFromEnvironment() {
 		t.Fatal("empty environment must stay headless")
 	}
 	for _, value := range []string{"1", "true", "TRUE", " true "} {
-		t.Setenv("CYBERAGENT_BROWSER_HEADED", value)
+		t.Setenv("UNIVERSAL_CODE_BROWSER_HEADED", value)
 		if !BrowserHeadedFromEnvironment() {
 			t.Fatalf("headed value %q not honored", value)
 		}
 	}
 	for _, value := range []string{"0", "false", "yes", "on"} {
-		t.Setenv("CYBERAGENT_BROWSER_HEADED", value)
+		t.Setenv("UNIVERSAL_CODE_BROWSER_HEADED", value)
 		if BrowserHeadedFromEnvironment() {
 			t.Fatalf("non-opt-in value %q enabled headed mode", value)
 		}
@@ -420,16 +420,16 @@ func TestBrowserHeadedFromEnvironment(t *testing.T) {
 }
 
 func TestBrowserSessionLifetimeFromEnvironment(t *testing.T) {
-	t.Setenv("CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES", "")
+	t.Setenv("UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES", "")
 	if got := BrowserSessionLifetimeFromEnvironment(); got != 0 {
 		t.Fatalf("unset environment must keep the default: %v", got)
 	}
-	t.Setenv("CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES", " 90 ")
+	t.Setenv("UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES", " 90 ")
 	if got := BrowserSessionLifetimeFromEnvironment(); got != 90*time.Minute {
 		t.Fatalf("90 minutes not honored: %v", got)
 	}
 	for _, value := range []string{"abc", "4", "1441", "-10"} {
-		t.Setenv("CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES", value)
+		t.Setenv("UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES", value)
 		if got := BrowserSessionLifetimeFromEnvironment(); got != 0 {
 			t.Fatalf("out-of-range value %q must fall back to the default: %v", value, got)
 		}

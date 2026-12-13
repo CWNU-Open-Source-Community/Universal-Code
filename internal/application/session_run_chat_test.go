@@ -8,17 +8,17 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestSessionRunChatQueuesConcurrentOperatorInputAtSafeBoundary(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestSessionRunChatQueuesConcurrentOperatorInputAtSafeBoundary(t *testing.T)
 }
 
 func TestSessionRunChatKeepsCommittedQueueFactWhenPausedRunAlreadyHasGuidance(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestSessionRunChatKeepsCommittedQueueFactWhenPausedRunAlreadyHasGuidance(t 
 }
 
 func TestSessionRunChatAutoStartsAndCommitsOneMessagePair(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestSessionRunChatAutoStartsAndCommitsOneMessagePair(t *testing.T) {
 }
 
 func TestSessionRunChatKeepsLegacyUnboundSessionCompatible(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestSessionRunChatKeepsLegacyUnboundSessionCompatible(t *testing.T) {
 }
 
 func TestSessionRunChatWaitResumesWithNewInputAcrossRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestSessionRunChatWaitResumesWithNewInputAcrossRestart(t *testing.T) {
 }
 
 func TestSessionRunChatTreatsPlainRepliesAndFinishAsNonTerminal(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func (p *extractiveSessionProvider) Chat(ctx context.Context, request llm.ChatRe
 }
 
 func TestSessionRunChatFeedsCompactedSummaryBackToSupervisor(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

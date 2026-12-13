@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
 )
 
 func markSupervisorContextMessagesCompacted(ctx context.Context, tx *sql.Tx, sessionID string,

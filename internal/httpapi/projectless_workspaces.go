@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 const ProjectlessWorkspacePath = "/api/v1/workspaces/projectless"

@@ -18,7 +18,7 @@ import (
 // build. It deliberately constructs the source database through every legacy
 // migration instead of calling Open, so generation can never validate itself.
 func GenerateCleanInstallBaselineArtifacts(ctx context.Context, sqlPath, metadataPath string) error {
-	directory, err := os.MkdirTemp("", "traverse-board-clean-install-baseline-")
+	directory, err := os.MkdirTemp("", "universal-code-clean-install-baseline-")
 	if err != nil {
 		return err
 	}

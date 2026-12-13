@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
 )
 
 // CaptureLinkedWorktreeBinding reads an exact linked worktree through the same

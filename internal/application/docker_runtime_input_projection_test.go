@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type canonicalRuntimeInputStager struct {
@@ -811,7 +811,7 @@ func TestDockerRuntimeInputProjectionPlansPersistsReplaysAndDoesNotWidenAuthorit
 	for _, event := range events {
 		if strings.Contains(event.PayloadJSON, root) ||
 			strings.Contains(event.PayloadJSON, "/workspace") ||
-			strings.Contains(event.PayloadJSON, "cyberagent-runtime-") {
+			strings.Contains(event.PayloadJSON, "universal-code-runtime-") {
 			t.Fatalf("runtime projection event leaked transient input data: %#v", event)
 		}
 	}

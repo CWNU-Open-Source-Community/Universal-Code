@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
 )
 
 const maximumCandidateFileBytes int64 = 2 << 30
@@ -226,7 +226,7 @@ func validatePortableArchive(path string, manifest portableManifest, metadataByt
 		}
 		seen[name] = true
 	}
-	if len(seen) != len(expected) || expected["TraverseBoard.exe"].SHA256 != binaryHash ||
+	if len(seen) != len(expected) || expected["Universal-Code.exe"].SHA256 != binaryHash ||
 		expected["release-metadata.json"].SHA256 != digestBytes(metadataBytes) {
 		return errors.New("portable ZIP is not bound to the extracted executable and metadata")
 	}
@@ -238,7 +238,7 @@ func validateCandidateMetadata(manifest portableManifest, metadata releaseMetada
 ) error {
 	if manifest.ProtocolVersion != "portable_zip_manifest.v1" ||
 		metadata.ProtocolVersion != "portable_release_metadata.v1" ||
-		manifest.ZipName != zipName || binaryName != "TraverseBoard.exe" ||
+		manifest.ZipName != zipName || binaryName != "Universal-Code.exe" ||
 		manifest.ZipSHA256 != zipHash || manifest.BinarySHA256 != binaryHash ||
 		metadata.SHA256 != binaryHash || manifest.Version != metadata.AppVersion ||
 		manifest.Revision != metadata.Revision || !validGitObject(manifest.Revision) ||
@@ -246,7 +246,7 @@ func validateCandidateMetadata(manifest portableManifest, metadata releaseMetada
 		metadata.Modified || !manifest.ZipReproducibilityChecked ||
 		!manifest.ZipTimestampsReproducible || !metadata.ReproducibilityChecked ||
 		!metadata.Reproducible || !metadata.Trimpath || metadata.TargetOS != "windows" ||
-		metadata.TargetArch != "amd64" || metadata.BinaryName != "TraverseBoard.exe" ||
+		metadata.TargetArch != "amd64" || metadata.BinaryName != "Universal-Code.exe" ||
 		metadata.OperatorPreviewIncluded || metadata.OperatorPreviewLauncherName != "" ||
 		metadata.OperatorPreviewLauncherSHA256 != "" ||
 		metadata.DefaultUILanguage != "zh-CN" ||
@@ -269,7 +269,7 @@ func validateCandidateMetadata(manifest portableManifest, metadata releaseMetada
 			return errors.New("candidate toolchain or companion identity is invalid")
 		}
 	}
-	expectedContents := []string{"TraverseBoard.exe", "LOCAL-TEST-GUIDE.txt",
+	expectedContents := []string{"Universal-Code.exe", "LOCAL-TEST-GUIDE.txt",
 		"LICENSE", "README.md", "NOTICE", "sbom.json",
 		"release-metadata.json"}
 	if !sameOrderedStrings(manifest.Contents, expectedContents) ||
@@ -284,7 +284,7 @@ func validateCandidateMetadata(manifest portableManifest, metadata releaseMetada
 		}
 		entries[entry.Name] = entry
 	}
-	if entries["TraverseBoard.exe"].SHA256 != binaryHash ||
+	if entries["Universal-Code.exe"].SHA256 != binaryHash ||
 		entries["release-metadata.json"].SHA256 != digestBytes(metadataBytes) ||
 		entries["sbom.json"].SHA256 != manifest.SBOMSHA256 ||
 		entries["NOTICE"].SHA256 != manifest.NoticeSHA256 ||

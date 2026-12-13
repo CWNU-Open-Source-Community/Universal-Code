@@ -107,7 +107,7 @@ describe("CodeHandoffPanel", () => {
       "text/markdown; charset=utf-8", "handoff");
     expect(screen.queryByText(/proposal body|verification summary|secret-command/i))
       .not.toBeInTheDocument();
-    localStorage.setItem("prayu.locale.v1", "zh-CN");
+    localStorage.setItem("universal-code.locale.v1", "zh-CN");
     view.rerender(<LocaleProvider><QueryClientProvider client={queryClient}>
       <CodeHandoffPanel client={client} runID="run-1" />
     </QueryClientProvider></LocaleProvider>);

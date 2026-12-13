@@ -139,7 +139,7 @@ func TestManifestValidatorsRemainFailClosed(t *testing.T) {
 		!strings.Contains(err.Error(), "disabled") {
 		t.Fatalf("Local validator did not fail closed: %v", err)
 	}
-	if _, err := NewDockerRunnerWithBinary("definitely-missing-cyberagent-docker").
+	if _, err := NewDockerRunnerWithBinary("definitely-missing-universal-code-docker").
 		ValidateManifest(context.Background(), manifest); err == nil ||
 		!strings.Contains(err.Error(), "unavailable") {
 		t.Fatalf("Docker validator did not fail closed: %v", err)

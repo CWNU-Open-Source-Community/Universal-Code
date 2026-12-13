@@ -3,8 +3,8 @@
 package providerhistory
 
 import (
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // Assistant is a model-history projection. Its tools are recorded historical

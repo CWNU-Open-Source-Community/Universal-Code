@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { applyPrayuLocale, LocaleProvider } from "../lib/locale";
+import { LocaleProvider } from "../lib/locale";
 import { AppErrorBoundary } from "./app-error-boundary";
 
 function Throws(): React.ReactElement {
@@ -12,14 +12,14 @@ function ThrowsValue({ value }: { value: unknown }): React.ReactElement {
 
 afterEach(() => {
   cleanup();
-  localStorage.removeItem("prayu.locale.v1");
+  localStorage.removeItem("universal-code.locale.v1");
 });
 
 it.each([
   { locale: "zh-CN", summary: "页面出现异常。", guidance: "未保存的输入可能丢失", reload: "重新加载" },
   { locale: "en-US", summary: "Something went wrong.", guidance: "Unsaved input may be lost", reload: "Reload" },
 ] as const)("renders localized recovery controls and logs render crashes in $locale", ({ locale, summary, guidance, reload }) => {
-  applyPrayuLocale(locale);
+  localStorage.setItem("universal-code.locale.v1", locale);
   const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
   render(
     <LocaleProvider>

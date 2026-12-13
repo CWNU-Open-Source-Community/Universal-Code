@@ -139,8 +139,8 @@ func (transport *sbxDaemonHTTPTransport) requestBounded(ctx context.Context, met
 }
 
 func sbxOwnedSandboxName(name string) bool {
-	return strings.HasPrefix(name, "traverse-sbx-") && len(name) == 45 &&
-		sbxSHA(name[13:]+name[13:])
+	suffix, ok := strings.CutPrefix(name, sbxSandboxPrefix)
+	return ok && len(suffix) == 32 && sbxSHA(suffix+suffix)
 }
 
 func sbxUUID(value string) bool {

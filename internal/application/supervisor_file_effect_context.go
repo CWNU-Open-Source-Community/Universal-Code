@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // Independent small effect ledger: no file bodies or apply contracts.

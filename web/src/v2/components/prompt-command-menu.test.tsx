@@ -8,7 +8,7 @@ import { createPromptCommand, promptCommandsStorageKey } from "../../lib/prompt-
 let backing: Record<string, string>;
 
 function renderMenu(props: Parameters<typeof V2PromptCommandMenu>[0]) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return render(<LocaleProvider><V2PromptCommandMenu {...props} /></LocaleProvider>);
 }
 

@@ -57,13 +57,13 @@ generation；两版 provenance 分别保留实际 generation。历史缓存不�
 先取得注册 Workspace 的稳定 ID，再计算 Server executable 的 SHA-256：
 
 ```powershell
-cyberagent workspace show demo
+universal-code workspace show demo
 Get-FileHash -Algorithm SHA256 C:\Tools\gopls.exe
 ```
 
 ```bash
-cyberagent workspace show demo
-sha256sum /opt/prayu-tools/gopls
+universal-code workspace show demo
+sha256sum /opt/universal-code-tools/gopls
 ```
 
 配置文件必须是显式选择的绝对、规范、非链接普通文件。`source` 不能由配置提供；Go 根据实际配置文件名和内容摘要生成该字段。以下是 gopls 示例，所有占位值都必须替换：
@@ -107,13 +107,13 @@ TypeScript Language Server 使用 Node 时，Node 是受 SHA-256 约束的 execu
       ],
       "executable": "C:\\Program Files\\nodejs\\node.exe",
       "arguments": [
-        "C:\\PrayuTools\\typescript-language-server\\lib\\cli.mjs",
+        "C:\\Universal-CodeTools\\typescript-language-server\\lib\\cli.mjs",
         "--stdio"
       ],
       "executable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "initialization_options": {
         "tsserver": {
-          "path": "C:\\PrayuTools\\typescript\\lib\\tsserver.js"
+          "path": "C:\\Universal-CodeTools\\typescript\\lib\\tsserver.js"
         }
       },
       "request_timeout_ms": 15000,
@@ -132,22 +132,22 @@ TypeScript Language Server 使用 Node 时，Node 是受 SHA-256 约束的 execu
 
 ```powershell
 # 只加载配置并显示 metadata；不启动 Server。
-cyberagent code-intel status --config C:\TraverseBoard\code-intel.json
+universal-code code-intel status --config C:\UniversalCode\code-intel.json
 
 # 只做 Workspace、审查和 executable hash 资格检查。
-cyberagent code-intel qualify --config C:\TraverseBoard\code-intel.json `
+universal-code code-intel qualify --config C:\UniversalCode\code-intel.json `
   --workspace demo --start=false --json
 
 # 资格检查后真实 initialize，并显示协商后的 capability/generation。
-cyberagent code-intel qualify --config C:\TraverseBoard\code-intel.json `
+universal-code code-intel qualify --config C:\UniversalCode\code-intel.json `
   --workspace demo --json
 
 # 普通 CLI/API 进程也可预先选择同一配置。
-$env:CYBERAGENT_CODE_INTEL_CONFIG = "C:\TraverseBoard\code-intel.json"
-cyberagent api serve --code-intel-config C:\TraverseBoard\code-intel.json
+$env:UNIVERSAL_CODE_CODE_INTEL_CONFIG = "C:\UniversalCode\code-intel.json"
+universal-code api serve --code-intel-config C:\UniversalCode\code-intel.json
 
 # Desktop 使用独立启动参数。
-cyberagent-desktop --code-intel-config C:\TraverseBoard\code-intel.json
+universal-code-desktop --code-intel-config C:\UniversalCode\code-intel.json
 ```
 
 认证只读 API 提供：
@@ -198,7 +198,7 @@ POST /api/v1/code-intel/configurations/{server_id}/test
 - Server 返回的每个 file URI 都重新通过 Workspace 路径策略；外部路径、链接/reparse point、大小写混淆、远程 URI 和非法转义被拒绝或降级为 partial。
 - Markdown/link、控制字符和 secret-shaped 文本会被清洗；远程 link 不进入证据。
 
-显式审查的 LSP Server 仍是本地用户权限下的真实进程。`network_access_granted=false`、去凭证环境和 `GOPROXY=off`/npm offline 是针路簿不授予网络意图的事实，不是 OS 防火墙或文件系统 Sandbox 的证明。不要把未知仓库提供的二进制、脚本或配置写入本配置；需要更强隔离时使用独立低权限账户、容器或其他 OS 级 Sandbox。
+显式审查的 LSP Server 仍是本地用户权限下的真实进程。`network_access_granted=false`、去凭证环境和 `GOPROXY=off`/npm offline 是Universal-Code不授予网络意图的事实，不是 OS 防火墙或文件系统 Sandbox 的证明。不要把未知仓库提供的二进制、脚本或配置写入本配置；需要更强隔离时使用独立低权限账户、容器或其他 OS 级 Sandbox。
 
 Git 来源绑定复用仓库的 exact-root 检查；带重定向 `.git` 文件的 linked worktree 当前会明确失败关闭，而不会悄悄省略 commit/branch 证明。脏状态摘要包含有界 Git index 与脏文件内容哈希；路径被清洗、状态被截断或内容超过绑定上限时，同样拒绝生成可能误标为 current 的语义证据。
 
@@ -213,7 +213,7 @@ Git 来源绑定复用仓库的 exact-root 检查；带重定向 `.git` 文件�
 预算。设置本地二进制路径后运行（PowerShell）：
 
 ```powershell
-$env:CYBERAGENT_GOPLS_SMOKE_BINARY = 'C:\Tools\gopls.exe'
+$env:UNIVERSAL_CODE_GOPLS_SMOKE_BINARY = 'C:\Tools\gopls.exe'
 go test ./internal/application -run '^TestRealGoplsAppliedDiagnosticDelta$' -count=1 -v
 ```
 

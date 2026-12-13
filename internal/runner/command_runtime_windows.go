@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unsafe"
 
-	"cyberagent-workbench/internal/hostproxy"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hostproxy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 
 	"golang.org/x/sys/windows"
 )
@@ -38,7 +38,7 @@ func resolveCommandRuntimeShell(profile CommandRuntimeProfile) (string, error) {
 	case CommandRuntimePowerShell:
 		// Runtime selection belongs to the trusted host process, never the
 		// per-command environment supplied by a model or project.
-		if configured := os.Getenv("CYBERAGENT_POWERSHELL_PATH"); configured != "" {
+		if configured := os.Getenv("UNIVERSAL_CODE_POWERSHELL_PATH"); configured != "" {
 			return resolveCommandRuntimeConfiguredPowerShell(configured)
 		}
 		if executable, err := os.Executable(); err == nil {
@@ -97,14 +97,14 @@ func resolveCommandRuntimeConfiguredPowerShell(value string) (string, error) {
 	if !validCommandRuntimeText(value, false) || len(value) > MaxCommandRuntimePathBytes ||
 		!filepath.IsAbs(value) || len(volume) != 2 || volume[1] != ':' ||
 		(!strings.EqualFold(name, "pwsh.exe") && !strings.EqualFold(name, "powershell.exe")) {
-		return "", fmt.Errorf("%w: CYBERAGENT_POWERSHELL_PATH must name an absolute local pwsh.exe or powershell.exe", ErrCommandRuntimeBoundary)
+		return "", fmt.Errorf("%w: UNIVERSAL_CODE_POWERSHELL_PATH must name an absolute local pwsh.exe or powershell.exe", ErrCommandRuntimeBoundary)
 	}
 	path, err := resolveCommandRuntimeProcess(value)
 	if err != nil {
-		return "", fmt.Errorf("CYBERAGENT_POWERSHELL_PATH: %w", err)
+		return "", fmt.Errorf("UNIVERSAL_CODE_POWERSHELL_PATH: %w", err)
 	}
 	if !commandRuntimePathEqual(value, path) {
-		return "", fmt.Errorf("%w: CYBERAGENT_POWERSHELL_PATH cannot use a filesystem alias", ErrCommandRuntimeBoundary)
+		return "", fmt.Errorf("%w: UNIVERSAL_CODE_POWERSHELL_PATH cannot use a filesystem alias", ErrCommandRuntimeBoundary)
 	}
 	// NormalizeCommandRuntimeSpec performs the shared native-image, bounded
 	// regular-file, Workspace exclusion, and SHA-256 checks on this exact path.

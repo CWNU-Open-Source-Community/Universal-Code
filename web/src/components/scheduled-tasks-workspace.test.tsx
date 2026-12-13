@@ -88,7 +88,7 @@ describe("ScheduledTasksWorkspace", () => {
     await user.click(await screen.findByRole("button", { name: "Export diagnostics" }));
     await waitFor(() => expect(diagnosticBundle).toHaveBeenCalledWith("run-1"));
     expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
-      "cyberagent-diagnostics-run-1.json", "application/json",
+      "universal-code-diagnostics-run-1.json", "application/json",
       JSON.stringify({ protocol_version: "diagnostic-bundle.v1" }, null, 2));
   });
 

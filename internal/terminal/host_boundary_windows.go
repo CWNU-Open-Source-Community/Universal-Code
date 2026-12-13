@@ -101,7 +101,7 @@ func (windowsHostBoundarySource) Run(ctx context.Context,
 	defer runtime.UnlockOSThread()
 
 	className, err := windows.UTF16PtrFromString(fmt.Sprintf(
-		"PrayuHostBoundary_%d_%d", windows.GetCurrentProcessId(),
+		"Universal-CodeHostBoundary_%d_%d", windows.GetCurrentProcessId(),
 		time.Now().UnixNano()))
 	if err != nil {
 		return errors.Join(ErrHostBoundaryMonitor, err)
