@@ -3,6 +3,7 @@ package projectconfig
 import (
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -136,5 +137,44 @@ func TestMigrationKeepsIgnoreAcrossMultipleRenamedDirectories(t *testing.T) {
 	snapshot, err := DiscoverInstructions(t.Context(), root, ".")
 	if err != nil || len(snapshot.Sources) != 1 || snapshot.Sources[0].Path != ".universal-code/rules/.universal-code/rules/public.md" {
 		t.Fatalf("expected only public guidance, got %d sources: %v", len(snapshot.Sources), err)
+	}
+}
+
+func TestMigratedInstructionPatternsMatchOriginalPaths(t *testing.T) {
+	const filename = "目录/.universal-code/rules/.universal-code/notes.md"
+	for _, pattern := range []string{
+		"??/.prayu/rules/.prayu/*.md",
+		"目*/.pr[ae]yu[/]r*es/[.]universal-*/notes.md",
+		"目录/.universal-code/rules/.p**?yu/n*.md",
+		"目录/.prayu[^x]rules/.universal-code/notes.md",
+		"目录/.prayu[/x]rules/.prayu/notes.md",
+		"目录/.*[p/]*ules/.prayu/notes.md",
+		"目录/.*[p/]r*les/.prayu/notes.md",
+		"目录/.prayu/rules/.universal-cod*[^x]*notes.md",
+		"目录/.prayu?rules/.prayu/notes.md",
+		"目录/.prayu*rules/.prayu/notes.md",
+		"目录/.prayu/rules/.prayu-copy/notes.md",
+		"目录/[.prayu/rules/.prayu/notes.md",
+		"目录/.prayu/rules/.prayu/private.md",
+	} {
+		var want bool
+		for _, first := range []string{ConfigDirName, previousConfigDir} {
+			for _, second := range []string{ConfigDirName, previousConfigDir} {
+				matched, _ := path.Match(pattern, path.Join("目录", first, "rules", second, "notes.md"))
+				want = want || matched
+			}
+		}
+		if got := matchesMigratedInstruction(pattern, filename); got != want {
+			t.Errorf("pattern %q matched=%v want=%v", pattern, got, want)
+		}
+	}
+}
+
+func BenchmarkMigratedInstructionIgnore(b *testing.B) {
+	patterns := []string{strings.Repeat("[x/]", (MaxInstructionIgnoreBytes-4)/4) + "z.md"}
+	for b.Loop() {
+		if ignoredInstructionPath(".universal-code/rules/t.md", patterns) {
+			b.Fatal("unrelated rule matched")
+		}
 	}
 }

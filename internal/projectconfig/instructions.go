@@ -681,46 +681,80 @@ func ignoredInstructionPath(value string, patterns []string) bool {
 	return false
 }
 
-// Match each directory independently so mixed, nested migrations never need
-// an exponential list of former paths. Only an ignore rule gets this alias.
+// Check both names independently at each directory. Cache the remaining
+// match so mixed, nested migrations don't enumerate every former path.
 func matchesMigratedInstruction(pattern, value string) bool {
-	// A slash can be matched literally or by a class such as [/]. Keep each
-	// possible remaining pattern once. Ignore files disallow backslash escapes.
-	patterns := map[string]bool{pattern: true}
-	for {
+	type state struct{ pattern, value string }
+	memo := make(map[state]string)
+	var match func(string, string) string
+	match = func(pattern, value string) string {
+		key := state{pattern, value}
+		if result, ok := memo[key]; ok {
+			return result
+		}
 		name, rest, isDir := strings.Cut(value, "/")
-		next := make(map[string]bool)
-		for pattern := range patterns {
-			if !isDir {
-				if ok, _ := path.Match(pattern, name); ok {
-					return true
-				}
-				continue
+		if !isDir {
+			if ok, _ := path.Match(pattern, name); ok {
+				return name
 			}
-			for i, ch := range pattern {
-				if ch != '/' && ch != ']' {
-					continue
-				}
-				// Let path.Match decide whether this token can consume the
-				// separator, including a slash inside a character class.
-				prefix := pattern[:i+1]
-				ok, err := path.Match(prefix, name+"/")
-				if !ok && name == ConfigDirName {
-					ok, _ = path.Match(prefix, previousConfigDir+"/")
-				}
-				if ok {
-					next[pattern[i+1:]] = true
-				}
-				if ch == '/' && err == nil {
-					break // a complete, literal separator cannot be skipped
+			return ""
+		}
+		try := func(dir string) string {
+			for _, end := range ignoreDirectoryEnds(pattern, dir) {
+				if tail := match(pattern[end:], rest); tail != "" {
+					// Confirm the whole candidate using the original glob semantics.
+					candidate := dir + "/" + tail
+					if ok, _ := path.Match(pattern, candidate); ok {
+						return candidate
+					}
 				}
 			}
+			return ""
 		}
-		if len(next) == 0 {
-			return false
+		result := try(name)
+		if result == "" && name == ConfigDirName {
+			result = try(previousConfigDir)
 		}
-		patterns, value = next, rest
+		memo[key] = result
+		return result
 	}
+	return match(pattern, value) != ""
+}
+
+// Only test reachable separators. Each non-star token consumes a character,
+// so even a long series of [/] classes stops at the directory's length.
+// Ignore files disallow escapes. A class can consume a separator, unlike * or ?.
+func ignoreDirectoryEnds(pattern, name string) []int {
+	var ends []int
+	minimum := utf8.RuneCountInString(name)
+	maximum := minimum
+	for pos, count := 0, 0; pos < len(pattern) && count <= maximum; {
+		if pattern[pos] == '*' {
+			// path.Match can advance a star one byte at a time.
+			minimum, maximum = 0, len(name)
+			pos++
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(pattern[pos:])
+		if pattern[pos] == '[' {
+			size = strings.IndexByte(pattern[pos:], ']') + 1
+			if size == 0 {
+				break
+			}
+		}
+		end := pos + size
+		if count >= minimum && (pattern[pos] == '/' || pattern[pos] == '[') {
+			if ok, _ := path.Match(pattern[:end], name+"/"); ok {
+				ends = append(ends, end)
+			}
+		}
+		if pattern[pos] == '/' {
+			break
+		}
+		pos = end
+		count++
+	}
+	return ends
 }
 
 func instructionConflicts(sources []InstructionSource) []InstructionConflict {
