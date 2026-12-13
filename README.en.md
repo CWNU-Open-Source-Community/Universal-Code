@@ -34,7 +34,7 @@ Set-Location Universal-Code
 .\scripts\build-desktop.ps1 -Version v1.0.0-dev
 ```
 
-**Before your first launch after upgrading**, close older versions and back up the entire data directory and project settings. The app migrates the default data directory automatically. If you use a custom data directory or your existing data directory contains managed Git worktrees, set `UNIVERSAL_CODE_HOME` to its absolute path before launching the app to upgrade in place.
+**Before your first launch after upgrading**, close older versions and back up the entire data directory and project settings. The app migrates the default data directory automatically. If you use a custom data directory or your existing data directory contains managed Git worktrees or workspaces with saved checkpoints, set `UNIVERSAL_CODE_HOME` to its absolute path before launching the app to upgrade in place.
 
 - Run `.\build\desktop\Universal-Code.exe` to start the desktop app.
 - To install the CLI, run `go install ./cmd/universal-code` at the repository root and put Go's binary output directory (usually `$HOME\go\bin`) on `PATH`. Before opening an existing project, run `universal-code project-config migrate .` in each directory with previous project settings. See the [upgrade guide](docs/branding/compatibility-matrix.md) for permissions, credentials and API changes.

@@ -860,8 +860,8 @@ func generatedCapturePath(path string) bool {
 	parts := strings.Split(strings.ToLower(filepath.ToSlash(path)), "/")
 	for _, part := range parts {
 		switch part {
-		case "node_modules", "dist", "build", "target", "coverage", ".cache", ".next", ".universal-code-preparation",
-			"bin", "obj", "vendor":
+		case "node_modules", "dist", "build", "target", "coverage", ".cache", ".next",
+			".universal-code-preparation", ".traverse-preparation", "bin", "obj", "vendor":
 			return true
 		}
 	}

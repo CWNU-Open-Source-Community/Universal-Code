@@ -674,8 +674,87 @@ func ignoredInstructionPath(value string, patterns []string) bool {
 		if strings.HasSuffix(pattern, "/") && strings.HasPrefix(value, strings.TrimSuffix(pattern, "/")+"/") {
 			return true
 		}
+		if strings.Contains(value, ConfigDirName+"/") && matchesMigratedInstruction(pattern, value) {
+			return true
+		}
 	}
 	return false
+}
+
+// Check both names independently at each directory. Cache the remaining
+// match so mixed, nested migrations don't enumerate every former path.
+func matchesMigratedInstruction(pattern, value string) bool {
+	type state struct{ pattern, value string }
+	memo := make(map[state]string)
+	var match func(string, string) string
+	match = func(pattern, value string) string {
+		key := state{pattern, value}
+		if result, ok := memo[key]; ok {
+			return result
+		}
+		name, rest, isDir := strings.Cut(value, "/")
+		if !isDir {
+			if ok, _ := path.Match(pattern, name); ok {
+				return name
+			}
+			return ""
+		}
+		try := func(dir string) string {
+			for _, end := range ignoreDirectoryEnds(pattern, dir) {
+				if tail := match(pattern[end:], rest); tail != "" {
+					// Confirm the whole candidate using the original glob semantics.
+					candidate := dir + "/" + tail
+					if ok, _ := path.Match(pattern, candidate); ok {
+						return candidate
+					}
+				}
+			}
+			return ""
+		}
+		result := try(name)
+		if result == "" && name == ConfigDirName {
+			result = try(previousConfigDir)
+		}
+		memo[key] = result
+		return result
+	}
+	return match(pattern, value) != ""
+}
+
+// Only test reachable separators. Each non-star token consumes a character,
+// so even a long series of [/] classes stops at the directory's length.
+// Ignore files disallow escapes. A class can consume a separator, unlike * or ?.
+func ignoreDirectoryEnds(pattern, name string) []int {
+	var ends []int
+	minimum := utf8.RuneCountInString(name)
+	maximum := minimum
+	for pos, count := 0, 0; pos < len(pattern) && count <= maximum; {
+		if pattern[pos] == '*' {
+			// path.Match can advance a star one byte at a time.
+			minimum, maximum = 0, len(name)
+			pos++
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(pattern[pos:])
+		if pattern[pos] == '[' {
+			size = strings.IndexByte(pattern[pos:], ']') + 1
+			if size == 0 {
+				break
+			}
+		}
+		end := pos + size
+		if count >= minimum && (pattern[pos] == '/' || pattern[pos] == '[') {
+			if ok, _ := path.Match(pattern[:end], name+"/"); ok {
+				ends = append(ends, end)
+			}
+		}
+		if pattern[pos] == '/' {
+			break
+		}
+		pos = end
+		count++
+	}
+	return ends
 }
 
 func instructionConflicts(sources []InstructionSource) []InstructionConflict {

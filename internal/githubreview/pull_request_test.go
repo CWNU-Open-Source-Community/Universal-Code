@@ -2,6 +2,7 @@ package githubreview
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -83,7 +84,7 @@ func TestDraftCreateLostReplyObservedWithoutAnotherPost(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if posts != 1 || body != d.Body+"\n\n"+draftMarker(d) {
+	if posts != 1 || body != d.Body+"\n\n<!-- universal-code-pr:"+d.Marker+" -->" {
 		t.Fatalf("posts=%d marker=%v", posts, strings.Contains(body, draftMarker(d)))
 	}
 }
@@ -136,21 +137,30 @@ func TestDraftPreflightRejectsExistingOrChangedRemoteBeforePost(t *testing.T) {
 	}
 }
 
-func TestDraftRecoveryMissingOrDuplicateMarkerDoesNotCreate(t *testing.T) {
-	for _, duplicate := range []bool{false, true} {
-		t.Run(map[bool]string{false: "missing", true: "duplicate"}[duplicate], func(t *testing.T) {
-			posts := 0
-			marker := Fingerprint("original")
+func TestDraftRecoveryRequiresOneExactMarker(t *testing.T) {
+	marker := Fingerprint("original")
+	current := "<!-- universal-code-pr:" + marker + " -->"
+	legacy := "<!-- traverse-board-pr:" + marker + " -->"
+	for _, tc := range []struct {
+		name            string
+		bodies          []string
+		found, conflict bool
+	}{
+		{"missing", nil, false, false},
+		{"duplicate", []string{current, current}, false, true},
+		{"legacy", []string{"draft text\n\n" + legacy}, true, false},
+		{"different operation", []string{"<!-- traverse-board-pr:" + Fingerprint("other") + " -->"}, false, false},
+		{"mixed duplicate", []string{legacy, current}, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if r.Method != "GET" {
-					posts++
 					t.Error("recovery wrote remote")
 				}
 				items := []any{}
-				if duplicate {
-					body := pullRequestMarkerPrefix + marker + " -->"
-					items = []any{draftFixtureResponse(body, strings.Repeat("2", 40)), draftFixtureResponse(body, strings.Repeat("2", 40))}
+				for _, body := range tc.bodies {
+					items = append(items, draftFixtureResponse(body, strings.Repeat("2", 40)))
 				}
 				writeFixtureJSON(t, w, items)
 			}))
@@ -158,10 +168,27 @@ func TestDraftRecoveryMissingOrDuplicateMarkerDoesNotCreate(t *testing.T) {
 			client, ref := newPATTestClient(t, server)
 			repo, _ := ParseRepository("acme/widget")
 			d := PullRequestDraft{Repository: repo, Credential: ref, HeadBranch: "feature/pr", HeadSHA: strings.Repeat("2", 40), BaseBranch: "main", BaseSHA: strings.Repeat("1", 40), Title: "draft", Marker: marker}
-			_, found, err := client.ObserveDraft(t.Context(), d)
-			if found || duplicate != (err != nil) || posts != 0 {
-				t.Fatalf("found=%v err=%v posts=%d", found, err, posts)
+			// Older drafts could quote either marker prefix in their own text.
+			d.Body = "Example: <!-- universal-code-pr:example -->"
+			pr, found, err := client.ObserveDraft(t.Context(), d)
+			var typed *Error
+			if found != tc.found || found && pr.Number != 17 || tc.conflict != (err != nil) ||
+				err != nil && (!errors.As(err, &typed) || typed.Code != FailureConflict) {
+				t.Fatalf("found=%v err=%v pr=%#v", found, err, pr)
 			}
 		})
+	}
+}
+
+func TestDraftRejectsReservedMarkers(t *testing.T) {
+	repo, _ := ParseRepository("acme/widget")
+	d := PullRequestDraft{Repository: repo, Credential: CredentialReference{Name: "github", Kind: AuthFineGrainedPAT},
+		HeadBranch: "feature/pr", HeadSHA: strings.Repeat("2", 40), BaseBranch: "main", BaseSHA: strings.Repeat("1", 40),
+		Title: "draft", Marker: Fingerprint("original")}
+	for _, body := range []string{"<!-- universal-code-pr:forged -->", "<!-- traverse-board-pr:forged -->"} {
+		d.Body = body
+		if d.Validate() == nil {
+			t.Fatalf("reserved marker in draft text was accepted: %q", body)
+		}
 	}
 }

@@ -62,12 +62,42 @@ type sbxRecord struct {
 	Removed            bool   `json:"removed"`
 }
 
+func (r sbxRecord) validFields() bool {
+	return r.Version == SBXPolicyVersion && sbxSHA(r.OperationDigest) && sbxSHA(r.RequestFingerprint) &&
+		filepath.IsAbs(r.Workspace) && filepath.Clean(r.Workspace) == r.Workspace && !strings.ContainsRune(r.Workspace, 0)
+}
+
 func (r sbxRecord) valid() bool {
-	return r.AppName == SBXAppName && r.Version == SBXPolicyVersion && sbxSHA(r.OperationDigest) && sbxSHA(r.RequestFingerprint) &&
-		sbxOwnedSandboxName(r.Name) &&
-		(r.ID == "" || sbxIdentifier(r.ID)) && filepath.IsAbs(r.Workspace) && filepath.Clean(r.Workspace) == r.Workspace &&
+	return r.AppName == SBXAppName && sbxOwnedSandboxName(r.Name) && r.validFields() && (r.ID == "" || sbxIdentifier(r.ID)) &&
 		(r.Phase == "reserved" || r.Phase == "unused" || r.Phase == "created" || r.Phase == "dispatching" || r.Phase == "removed") &&
 		(!r.Removed || r.Phase == "removed")
+}
+
+// The previous namespace can supply completed receipts only. Its writer
+// marked unused before create and removed only after deleting an exact UUID.
+func (r sbxRecord) completedLegacy() bool {
+	nonce, ok := strings.CutPrefix(r.Name, "traverse-sbx-")
+	if r.AppName != "traverse-runtime" || !ok || len(nonce) != 32 || !sbxSHA(nonce+nonce) || !r.validFields() {
+		return false
+	}
+	return r.Phase == "unused" && !r.Removed && r.ID == "" ||
+		r.Phase == "removed" && r.Removed && sbxUUID(r.ID)
+}
+
+// Both writers emit every field. Reject case aliases and missing or null
+// fields before encoding/json can turn them into a valid-looking receipt.
+func sbxDecodeRecord(data []byte, record *sbxRecord) bool {
+	keys := [...]string{"app_name", "version", "operation_digest", "request_fingerprint", "name", "id", "workspace", "phase", "removed"}
+	var fields map[string]any
+	if sbxUniqueJSON(data) != nil || json.Unmarshal(data, &fields) != nil || len(fields) != len(keys) {
+		return false
+	}
+	for _, key := range keys {
+		if fields[key] == nil {
+			return false
+		}
+	}
+	return json.Unmarshal(data, record) == nil
 }
 
 func sbxIdentifier(value string) bool {
@@ -215,14 +245,15 @@ func (b *SBXBackend) recoverLocked(ctx context.Context) error {
 			continue
 		}
 		data, err := sbxReadRecord(file)
-		if err != nil || len(data) > 64*1024 || sbxUniqueJSON(data) != nil {
+		var record sbxRecord
+		if err != nil || len(data) > 64*1024 || !sbxDecodeRecord(data, &record) || entry.Name() != record.OperationDigest+".json" {
 			failures = append(failures, ErrSBXOwnership)
 			continue
 		}
-		var record sbxRecord
-		decoder := json.NewDecoder(bytes.NewReader(data))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&record) != nil || !record.valid() || entry.Name() != record.OperationDigest+".json" {
+		if record.completedLegacy() {
+			continue
+		}
+		if !record.valid() {
 			failures = append(failures, ErrSBXOwnership)
 			continue
 		}

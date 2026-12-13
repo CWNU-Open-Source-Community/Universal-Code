@@ -9,6 +9,11 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
+const (
+	ProjectConfigDirectory         = ".universal-code"
+	PreviousProjectConfigDirectory = ".prayu"
+)
+
 // PathPolicy narrows agent file access using the Run's pinned project
 // configuration. Patterns are root-relative; matching a directory excludes all
 // descendants. Neither include_hidden nor .gitignore negation overrides it.
@@ -72,7 +77,7 @@ func (p PathPolicy) Check(requested string) error {
 func (p PathPolicy) Excludes(relative string) bool {
 	for candidate := relative; candidate != "."; candidate = path.Dir(candidate) {
 		for _, pattern := range p.ExcludePaths {
-			if MatchPath(pattern, candidate) {
+			if matchPath(pattern, candidate, true) {
 				return true
 			}
 		}
@@ -82,6 +87,10 @@ func (p PathPolicy) Excludes(relative string) bool {
 
 // MatchPath matches a root-relative glob with ** directory segments.
 func MatchPath(pattern, candidate string) bool {
+	return matchPath(pattern, candidate, false)
+}
+
+func matchPath(pattern, candidate string, exclusion bool) bool {
 	patternParts := strings.Split(pattern, "/")
 	candidateParts := strings.Split(candidate, "/")
 	type state struct{ pattern, candidate int }
@@ -102,7 +111,13 @@ func MatchPath(pattern, candidate string) bool {
 			matched = match(patternIndex+1, candidateIndex) ||
 				(candidateIndex < len(candidateParts) && match(patternIndex, candidateIndex+1))
 		case candidateIndex < len(candidateParts):
-			segment, _ := path.Match(patternParts[patternIndex], candidateParts[candidateIndex])
+			patternPart, candidatePart := patternParts[patternIndex], candidateParts[candidateIndex]
+			segment, _ := path.Match(patternPart, candidatePart)
+			// A migrated folder still inherits denials from its former name,
+			// including globs in pinned runs. Never alias search or allow rules.
+			if !segment && exclusion && candidatePart == ProjectConfigDirectory {
+				segment, _ = path.Match(patternPart, PreviousProjectConfigDirectory)
+			}
 			matched = segment && match(patternIndex+1, candidateIndex+1)
 		}
 		memo[current] = matched

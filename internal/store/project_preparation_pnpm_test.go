@@ -11,6 +11,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
@@ -186,6 +187,67 @@ func TestProjectPreparationV214MigrationKeepsLegacyTargetAndReceipt(t *testing.T
 	}
 }
 
+func TestPNPMPreparationRecoversLegacyReceiptWithoutRestarting(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "legacy-pnpm.db")
+	previous, run := createRunControlTestRun(t, ctx, path, false)
+	request := application.PrepareProjectRequest{RunID: run.ID, RequestedBy: "operator", OperationKey: "legacy-pnpm-preparation",
+		Target: "apps/web", ExpectedFingerprint: strings.Repeat("c", 64), AllowedSources: []string{}, ConfirmExecution: true}
+	raw, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := runmutation.Fingerprint("project_preparation_key.v1", run.ID, request.OperationKey)
+	intent := runmutation.Fingerprint("project_preparation_request.v1", run.ID, request.RequestedBy, string(raw))
+	seed := ".traverse-preparation/" + storeTestDigest(request.Target) + "/pnpm-seed"
+	at := ts(time.Now().UTC().Add(-time.Minute))
+	// Seed the pre-rename row directly. New admissions must never use this path.
+	_, err = previous.db.ExecContext(ctx, `INSERT INTO project_preparations
+		(id,run_id,key_digest,request_fingerprint,target,plan_fingerprint,backend,requested_by,request_json,owner_id,
+		 permission_revision,state,completed_packages,total_packages,cache_hits,downloaded_bytes,error,cancel_requested,
+		 revision,created_at,updated_at,workspace_root,seed_directory)
+		VALUES (?,?,?,?,?,?,'docker_standard_code','operator',?,'previous-process',1,'pending',0,1,0,0,'',0,1,?,?,'apps',?)`,
+		"prep-"+key, run.ID, key, intent, request.Target, request.ExpectedFingerprint, string(raw), at, at, seed)
+	if closeErr := previous.Close(); err != nil || closeErr != nil {
+		t.Fatal(err, closeErr)
+	}
+	state, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	service, err := application.NewProjectPreparationService(state, nil, nil, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer service.Close()
+	view, err := service.Prepare(ctx, request)
+	if err != nil || view.Latest == nil || view.Latest.ID != "prep-"+key || view.Latest.State != "interrupted" {
+		t.Fatalf("legacy receipt replay: %+v %v", view.Latest, err)
+	}
+	old, found, err := state.ActiveProjectPreparation(ctx, run.ID)
+	if err != nil || !found || old.Revision != 1 || old.State != "pending" || old.SeedDirectory != seed {
+		t.Fatalf("replay changed the old receipt: %+v %v", old, err)
+	}
+	if _, err := service.Cancel(ctx, run.ID, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := state.LatestProjectPreparation(ctx, run.ID, old.Target)
+	if err != nil || !found || got.State != "interrupted" || got.Revision != 2 || got.SeedDirectory != seed ||
+		got.RequestFingerprint != intent || got.PlanFingerprint != request.ExpectedFingerprint || got.FetchJobID != "" || got.JobID != "" {
+		t.Fatalf("recovered receipt: %+v %v", got, err)
+	}
+	next := old
+	next.ID, next.KeyDigest = "prep-new", strings.Repeat("a", 64)
+	if _, _, err := state.BeginProjectPreparation(ctx, next); err == nil {
+		t.Fatal("new preparation accepted a legacy seed")
+	}
+	next.SeedDirectory = projectprep.PNPMSeedDirectory(next.Target)
+	if _, replayed, err := state.BeginProjectPreparation(ctx, next); err != nil || replayed {
+		t.Fatalf("fresh admission after recovery: replayed=%t err=%v", replayed, err)
+	}
+}
+
 func TestPNPMPreparationDomainRejectsAnotherTargetsSeed(t *testing.T) {
 	at := time.Now().UTC()
 	op := domain.ProjectPreparationOperation{ID: "prep-domain", RunID: "run-domain", KeyDigest: strings.Repeat("a", 64), RequestFingerprint: strings.Repeat("b", 64), PlanFingerprint: strings.Repeat("c", 64), Target: "apps/web", WorkspaceRoot: ".", SeedDirectory: projectprep.PNPMSeedDirectory("apps/web"), Backend: application.CommandRuntimeDockerSandboxBackend, RequestedBy: "operator", OwnerID: "owner", RequestJSON: `{}`, PermissionRevision: 1, State: "pending", Revision: 1, CreatedAt: at, UpdatedAt: at}
@@ -195,5 +257,21 @@ func TestPNPMPreparationDomainRejectsAnotherTargetsSeed(t *testing.T) {
 	op.SeedDirectory = projectprep.PNPMSeedDirectory("another-target")
 	if err := op.Validate(); err == nil {
 		t.Fatal("seed for another target was accepted")
+	}
+	seed := ".traverse-preparation/" + storeTestDigest(op.Target) + "/pnpm-seed"
+	for _, invalid := range []string{".traverse-preparation/" + storeTestDigest("another-target") + "/pnpm-seed", seed + "/..", "./" + seed} {
+		op.SeedDirectory = invalid
+		if err := op.Validate(); err == nil {
+			t.Fatalf("invalid legacy seed accepted: %q", invalid)
+		}
+	}
+	op.SeedDirectory, op.Backend = seed, application.CommandRuntimeSBXBackend
+	if err := op.Validate(); err == nil {
+		t.Fatal("legacy seed accepted on another backend")
+	}
+	op.Backend, op.Target = application.CommandRuntimeDockerSandboxBackend, "apps/../web"
+	op.SeedDirectory = ".traverse-preparation/" + storeTestDigest(op.Target) + "/pnpm-seed"
+	if err := op.Validate(); err == nil {
+		t.Fatal("legacy seed accepted a noncanonical target")
 	}
 }

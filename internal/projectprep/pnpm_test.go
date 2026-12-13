@@ -82,8 +82,25 @@ func TestPNPMWorkspaceSelectedMemberAndSeed(t *testing.T) {
 	if changed.Fingerprint == plan.Fingerprint {
 		t.Fatal("member change retained review fingerprint")
 	}
-	if projectprep.PNPMSeedDirectory(plan.Target) != projectprep.StageDirectory(plan.Target)+"/pnpm-seed" || projectprep.PNPMStoreDirectory(plan.Target) != projectprep.StageDirectory(plan.Target)+"/pnpm-store" {
+	if !strings.HasPrefix(projectprep.StageDirectory(plan.Target), ".universal-code-preparation/") ||
+		projectprep.PNPMSeedDirectory(plan.Target) != projectprep.StageDirectory(plan.Target)+"/pnpm-seed" || projectprep.PNPMStoreDirectory(plan.Target) != projectprep.StageDirectory(plan.Target)+"/pnpm-store" {
 		t.Fatal("stage paths changed")
+	}
+}
+
+func TestPNPMWorkspaceIgnoresPreparationCaches(t *testing.T) {
+	files := pnpmFiles()
+	files["pnpm-workspace.yaml"] = "packages: ['**', '!packages/excluded']\n"
+	plan, err := projectprep.Detect(t.Context(), fixture(t, files), "apps/web")
+	if err != nil || !plan.Ready {
+		t.Fatalf("workspace: %+v %v", plan.Issues, err)
+	}
+	for _, directory := range []string{".traverse-preparation", ".universal-code-preparation"} {
+		files[directory+"/target/pnpm-seed/package.json"] = `{"name":"cached"}`
+	}
+	cached, err := projectprep.Detect(t.Context(), fixture(t, files), "apps/web")
+	if err != nil || cached.Fingerprint != plan.Fingerprint {
+		t.Fatalf("cache changed workspace review: %+v %v", cached.Issues, err)
 	}
 }
 

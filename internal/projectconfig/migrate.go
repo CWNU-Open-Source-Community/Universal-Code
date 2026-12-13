@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 )
 
-const previousConfigDir = ".prayu"
-
 // A read-only preview must never rename files or treat an older restriction
 // as a missing configuration. Require a separate, explicit workspace write.
 func requireCurrentDirectory(directory string) error {
@@ -24,6 +22,9 @@ func requireCurrentDirectory(directory string) error {
 
 // MigrateDirectory moves one explicitly selected project's settings and
 // instructions together. It never merges directories or follows a link.
+// Keep the move atomic. Exclusion readers also check the former path, so
+// pinned snapshots, existing migrations and parent rules stay effective
+// without rewriting user-authored YAML or ignore files.
 func MigrateDirectory(ctx context.Context, directory string) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err

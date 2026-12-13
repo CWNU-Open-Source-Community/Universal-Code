@@ -248,7 +248,7 @@ func (s *ThreadPullRequestService) previewResult(ctx context.Context, p ThreadPu
 
 func (s *ThreadPullRequestService) intent(ctx context.Context, threadID string, row gitmutation.RemoteRecord) (ThreadPullRequestPreview, error) {
 	p, authorityFingerprint, decodeErr := decodeThreadPRIntent(row.SpecJSON)
-	if decodeErr != nil || p.Version != ThreadPullRequestVersion || !p.DraftOnly || p.ThreadID != threadID || p.OperationID != row.ID || p.RunID != row.RunID || p.WorkspaceID != row.WorkspaceID || row.Operation != gitmutation.RemoteCreatePR || p.Draft.Validate() != nil || p.ApprovalFingerprint != row.RequestFingerprint || threadPRFingerprint(p, authorityFingerprint) != row.RequestFingerprint {
+	if decodeErr != nil || p.Version != ThreadPullRequestVersion || !p.DraftOnly || p.ThreadID != threadID || p.OperationID != row.ID || p.RunID != row.RunID || p.WorkspaceID != row.WorkspaceID || row.Operation != gitmutation.RemoteCreatePR || p.Draft.ValidateForObservation() != nil || p.ApprovalFingerprint != row.RequestFingerprint || threadPRFingerprint(p, authorityFingerprint) != row.RequestFingerprint {
 		return p, apperror.New(apperror.CodeConflict, "stored draft intent does not match this task and original operation")
 	}
 	t, err := s.store.GetThreadByRun(ctx, row.RunID)
@@ -278,6 +278,9 @@ func (s *ThreadPullRequestService) Create(ctx context.Context, threadID string, 
 	}
 	if row.StartedAt != nil || row.CompletedAt != nil {
 		return s.observeRecord(ctx, p, row, true)
+	}
+	if err := p.Draft.Validate(); err != nil {
+		return ThreadPullRequestResult{}, apperror.New(apperror.CodeInvalidArgument, err.Error())
 	}
 	var result ThreadPullRequestResult
 	err = withRunExecutionLease(ctx, s.store, p.RunID, "thread-pr:"+row.OperationKeyDigest, RunExecutionLeasePolicy{TTL: time.Minute, RenewInterval: 10 * time.Second}, func(ctx context.Context, lease domain.RunExecutionLease) error {

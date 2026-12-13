@@ -17,6 +17,7 @@ import (
 type reviewDispatchCounts struct {
 	requests, observations, mutations, redirects atomic.Int64
 	revoked                                      atomic.Bool
+	existingBody                                 atomic.Pointer[string]
 }
 
 func reviewWriteDispatchFixture(t *testing.T, operation WriteOperation, scenario string) (*Client, WriteSpec, WritePreview, *reviewDispatchCounts) {
@@ -52,9 +53,13 @@ func reviewWriteDispatchFixture(t *testing.T, operation WriteOperation, scenario
 					writeFixtureJSON(t, w, map[string]any{"data": nil})
 					return
 				}
+				comments := []any{}
+				if body := counts.existingBody.Load(); body != nil {
+					comments = append(comments, map[string]any{"id": "existing_reply", "body": *body})
+				}
 				writeFixtureJSON(t, w, map[string]any{"data": map[string]any{"node": map[string]any{
 					"id": "thread_node", "isResolved": operation == WriteUnresolve,
-					"comments": map[string]any{"nodes": []any{}}}}})
+					"comments": map[string]any{"nodes": comments}}}})
 				return
 			}
 			counts.mutations.Add(1)
@@ -80,7 +85,11 @@ func reviewWriteDispatchFixture(t *testing.T, operation WriteOperation, scenario
 			}
 		case strings.HasSuffix(r.URL.Path, "/reviews"):
 			if r.Method == http.MethodGet {
-				writeFixtureJSON(t, w, []any{})
+				reviews := []any{}
+				if body := counts.existingBody.Load(); body != nil {
+					reviews = append(reviews, map[string]any{"node_id": "existing_review", "body": *body})
+				}
+				writeFixtureJSON(t, w, reviews)
 			} else {
 				counts.mutations.Add(1)
 				writeFixtureJSON(t, w, map[string]any{"id": 1, "node_id": "review_node"})

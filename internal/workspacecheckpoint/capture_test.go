@@ -117,7 +117,10 @@ func TestCaptureExcludesLargeAndGeneratedUntrackedContent(t *testing.T) {
 	mustCheckpointWrite(t, filepath.Join(root, "large.bin"),
 		bytes.Repeat([]byte{0x7f}, MaxStoredFileBytes+1))
 	mustCheckpointWrite(t, filepath.Join(root, "build", "result.txt"), []byte("output"))
-	mustCheckpointWrite(t, filepath.Join(root, ".universal-code-preparation", "npm-cache", "package.tgz"), []byte("dependency cache"))
+	caches := []string{".universal-code-preparation/npm-cache/package.tgz", ".traverse-preparation/fixture/pnpm-seed/package.json"}
+	for _, cache := range caches {
+		mustCheckpointWrite(t, filepath.Join(root, cache), []byte("dependency cache"))
+	}
 
 	snapshot, err := Capture(t.Context(), validCaptureRequest(root, time.Now().UTC()))
 	if err != nil {
@@ -132,9 +135,11 @@ func TestCaptureExcludesLargeAndGeneratedUntrackedContent(t *testing.T) {
 		entry.StoragePolicy != StorageExcludedGenerated || entry.Recoverable {
 		t.Fatalf("unexpected generated entry: %+v", entry)
 	}
-	if entry := entries[".universal-code-preparation/npm-cache/package.tgz"]; entry.State != StateGenerated ||
-		entry.StoragePolicy != StorageExcludedGenerated || entry.Recoverable {
-		t.Fatalf("dependency cache entered recovery content: %+v", entry)
+	for _, cache := range caches {
+		if entry := entries[cache]; entry.State != StateGenerated ||
+			entry.StoragePolicy != StorageExcludedGenerated || entry.Recoverable {
+			t.Fatalf("dependency cache entered recovery content: %+v", entry)
+		}
 	}
 }
 

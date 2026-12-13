@@ -8,6 +8,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 // ProjectPreparationOperation is private durable control-plane state. Public
@@ -31,7 +33,18 @@ func (o ProjectPreparationOperation) Terminal() bool {
 	return o.State == "ready" || o.State == "failed" || o.State == "cancelled" || o.State == "interrupted"
 }
 
+// Validate accepts the original seed binding of a saved preparation so its
+// receipt can be read and interrupted without changing the fetch Job's path.
 func (o ProjectPreparationOperation) Validate() error {
+	return o.validate(true)
+}
+
+// ValidateForAdmission requires the current staging directory for new work.
+func (o ProjectPreparationOperation) ValidateForAdmission() error {
+	return o.validate(false)
+}
+
+func (o ProjectPreparationOperation) validate(allowLegacySeed bool) error {
 	for _, value := range []string{o.ID, o.RunID, o.RequestedBy, o.OwnerID} {
 		if !ValidAgentID(value) {
 			return errors.New("project preparation identity is invalid")
@@ -64,7 +77,10 @@ func (o ProjectPreparationOperation) Validate() error {
 		}
 		if o.SeedDirectory != "" {
 			sum := sha256.Sum256([]byte(o.Target))
-			if o.Backend != "docker_standard_code" || o.SeedDirectory != ".universal-code-preparation/"+hex.EncodeToString(sum[:])+"/pnpm-seed" {
+			suffix := hex.EncodeToString(sum[:]) + "/pnpm-seed"
+			validSeed := o.SeedDirectory == ".universal-code-preparation/"+suffix ||
+				allowLegacySeed && o.SeedDirectory == ".traverse-preparation/"+suffix
+			if o.Backend != "docker_standard_code" || (workspaceidentity.PathPolicy{}).Check(o.Target) != nil || !validSeed {
 				return errors.New("project preparation seed does not belong to its target")
 			}
 		} else if o.FetchJobID != "" {

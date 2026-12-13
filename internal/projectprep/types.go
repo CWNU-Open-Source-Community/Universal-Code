@@ -23,6 +23,7 @@ const (
 	KindGoMod            = "go_mod"
 	KindGoZip            = "go_zip"
 	KindPythonWheel      = "python_wheel"
+	stageRoot            = ".universal-code-preparation"
 )
 
 type File struct {
@@ -69,11 +70,15 @@ type Plan struct {
 	CacheKey          string            `json:"cache_key"`
 }
 
+func isStageRoot(name string) bool {
+	return name == stageRoot || name == ".traverse-preparation"
+}
+
 // StageDirectory is relative to the Run workspace and stable for one target.
 // Cache content remains individually integrity checked across changed plans.
 func StageDirectory(target string) string {
 	sum := sha256.Sum256([]byte(target))
-	return path.Join(".universal-code-preparation", hex.EncodeToString(sum[:]))
+	return path.Join(stageRoot, hex.EncodeToString(sum[:]))
 }
 
 func NPMCacheDirectory(target string) string      { return path.Join(StageDirectory(target), "npm-cache") }

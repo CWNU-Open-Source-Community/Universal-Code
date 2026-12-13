@@ -751,7 +751,10 @@ func (e *MutationExecutor) ObserveSelectedCommit(ctx context.Context, root strin
 		}
 	}
 	parentOK := len(parents) == 0 && p.ParentOID == "unborn" || len(parents) == 1 && parents[0] == p.ParentOID
-	return tree == p.TreeOID && parentOK && strings.HasSuffix(parts[1], "Universal-Code-Operation: "+p.Marker), nil
+	// Pre-rename commits carry the same digest on a different final line.
+	trailer := parts[1][strings.LastIndexByte(parts[1], '\n')+1:]
+	markerOK := trailer == "Universal-Code-Operation: "+p.Marker || trailer == "Traverse-Operation: "+p.Marker
+	return tree == p.TreeOID && parentOK && markerOK, nil
 }
 
 func validGitOID(value string) bool {
