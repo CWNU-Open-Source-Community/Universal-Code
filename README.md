@@ -62,5 +62,5 @@ Set-Location Universal-Code
 ## 许可证与第三方素材
 
 - 代码采用 [Apache License 2.0](LICENSE)。
-- 中文界面随附华为终端有限公司的 HarmonyOS Sans Fonts。详见[字体许可](web/public/licenses/HarmonyOS-Sans.txt)与[来源和校验值](web/src/assets/fonts/PROVENANCE.md)。
+- **第三方字体声明**　中文界面使用 Huawei Device Co., Ltd. 的 HarmonyOS Sans Fonts。完整[字体许可](web/public/licenses/HarmonyOS-Sans.txt)随软件分发，另见[字体来源和校验值](web/src/assets/fonts/PROVENANCE.md)。
 - 模型办公室的角色动画仅供非商业使用，取自 [hunmer/aboutme-pets](https://github.com/hunmer/aboutme-pets)。其中 DeepSeek 蓝毛女仆动画由 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 创作。请遵守[署名与相同方式共享条款](web/src/v2/components/execution-companion-art/PROVENANCE.md)。

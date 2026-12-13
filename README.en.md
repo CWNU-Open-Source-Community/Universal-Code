@@ -62,5 +62,5 @@ Open **Execution records** to inspect tool calls, approvals and errors. After an
 ## License and third-party assets
 
 - The code is available under the [Apache License 2.0](LICENSE).
-- The Chinese interface includes HarmonyOS Sans Fonts from Huawei Device Co., Ltd. See the [font license](web/public/licenses/HarmonyOS-Sans.txt) and [source and checksums](web/src/assets/fonts/PROVENANCE.md).
+- **Third-party Font Notice** · The Chinese interface includes HarmonyOS Sans Fonts from Huawei Device Co., Ltd. The app ships with the full [font license](web/public/licenses/HarmonyOS-Sans.txt). See [font sources and checksums](web/src/assets/fonts/PROVENANCE.md).
 - Model Office character animations are for noncommercial use only. They come from [hunmer/aboutme-pets](https://github.com/hunmer/aboutme-pets), including the DeepSeek blue maid animations by [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet). See the [attribution and share-alike terms](web/src/v2/components/execution-companion-art/PROVENANCE.md).
