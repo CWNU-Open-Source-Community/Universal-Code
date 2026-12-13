@@ -6,13 +6,13 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 type agentCodeWorkerStore interface {

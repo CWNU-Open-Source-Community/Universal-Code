@@ -3,12 +3,12 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func pendingToolApprovalUnavailable(message string) error {

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func nativeThreadGitOperation(kind string, input any, root, target string, remote bool) (toolcontract.Operation, error) {
@@ -19,7 +19,7 @@ func nativeThreadGitOperation(kind string, input any, root, target string, remot
 	}
 	fingerprint := gitadvanced.Fingerprint("native-thread-git-input", kind, string(raw))
 	operation := toolcontract.Operation{ID: "thread-git-" + fingerprint, Kind: toolcontract.OperationProcess,
-		ToolID: "thread.git", Component: toolcontract.ComponentRef{PackageID: "traverse-board", ComponentID: "native-git"},
+		ToolID: "thread.git", Component: toolcontract.ComponentRef{PackageID: "universal-code", ComponentID: "native-git"},
 		AdapterID: "native-thread-git", AdapterRevision: "1", InputFingerprint: fingerprint,
 		Targets: []toolcontract.Target{{Kind: "directory", Locator: target}},
 		Effects: []toolcontract.Effect{toolcontract.EffectProcess, toolcontract.EffectUnknown}}

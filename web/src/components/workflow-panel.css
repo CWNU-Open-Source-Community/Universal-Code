@@ -7,7 +7,7 @@
 .workflow-form textarea { resize: vertical; }
 .workflow-form .workflow-checkbox { display: flex; align-items: center; gap: 8px; }
 .workflow-form button { justify-self: start; }
-.workflow-panel pre, .workflow-form .workflow-json { font-family: var(--prayu-font-mono); font-size: 12px; line-height: 1.5; }
+.workflow-panel pre, .workflow-form .workflow-json { font-family: var(--universal-code-font-mono); font-size: 12px; line-height: 1.5; }
 .workflow-panel pre { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .workflow-panel code { overflow-wrap: anywhere; }
 .workflow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }

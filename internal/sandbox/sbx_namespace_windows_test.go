@@ -17,7 +17,7 @@ func TestSBXNamespaceWindowsCIHelpersDoNotPrepareHostACLs(t *testing.T) {
 	// temporary ACL changes are active. Keep the object present without making
 	// any ACL changes here, so a child that re-enters PrepareHost fails before
 	// it can touch the host. Open an existing object when TestMain owns it.
-	name, err := windows.UTF16PtrFromString(`Local\TraverseBoard.LocalSandbox.Test.Host.v1`)
+	name, err := windows.UTF16PtrFromString(`Local\UniversalCode.LocalSandbox.Test.Host.v1`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSBXNamespaceWindowsCIHelpersDoNotPrepareHostACLs(t *testing.T) {
 			cmd.Dir, cmd.Env, cmd.WaitDelay = helper.Dir, helper.Env, 2*time.Second
 			for key, value := range map[string]string{
 				"CI": "true", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted",
-				"TRAVERSE_BOARD_LOCAL_SANDBOX_TEST_HOST_PREP": "1",
+				"UNIVERSAL_CODE_LOCAL_SANDBOX_TEST_HOST_PREP": "1",
 			} {
 				cmd.Env = sbxNamespaceSetEnv(cmd.Env, key, value)
 			}

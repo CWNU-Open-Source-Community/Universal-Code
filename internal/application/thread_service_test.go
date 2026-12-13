@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/scriptprocess"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scriptprocess"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestThreadTerminalComposerCreatesFreshAuthorityFreeSuccessor(t *testing.T) {
@@ -24,7 +24,7 @@ func TestThreadTerminalComposerCreatesFreshAuthorityFreeSuccessor(t *testing.T) 
 	} {
 		t.Run(string(terminalStatus), func(t *testing.T) {
 			ctx := context.Background()
-			st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+			st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -119,7 +119,7 @@ func TestThreadTerminalComposerCreatesFreshAuthorityFreeSuccessor(t *testing.T) 
 
 func TestThreadContinuityChainsAcrossMultipleSuccessorRuns(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestThreadContinuityChainsAcrossMultipleSuccessorRuns(t *testing.T) {
 
 func TestThreadWaitingApprovalKeepsSameRunAndAcceptsComposerInput(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestThreadWaitingApprovalKeepsSameRunAndAcceptsComposerInput(t *testing.T) 
 
 func TestConcurrentThreadContinuationCreatesExactlyOneSuccessor(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	firstStore, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -299,7 +299,7 @@ func TestConcurrentThreadContinuationCreatesExactlyOneSuccessor(t *testing.T) {
 
 func TestThreadContinuationSurvivesStoreRestart(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	first, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -366,7 +366,7 @@ func transitionRunForThreadTest(ctx context.Context, st *store.SQLiteStore,
 
 func TestThreadSuccessorInheritsBrowserOrigins(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

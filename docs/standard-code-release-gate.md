@@ -40,7 +40,7 @@ portable manifest、release metadata 和三份报告的 SHA-256，然后要求�
    $revision = (git rev-parse HEAD).Trim()
    $version = "v0.1.0-beta.1"
    gh release create $version --draft --target $revision --generate-notes `
-     --title "Traverse Board Desktop $version"
+     --title "Universal-Code Desktop $version"
    gh release upload $version `
      build/desktop/standard-code-product-e2e.json `
      build/desktop/standard-code-security-evidence.json --clobber
@@ -48,7 +48,7 @@ portable manifest、release metadata 和三份报告的 SHA-256，然后要求�
 
 4. 稳定版先从该候选 ref 手动运行 `Desktop release` 的 `phase=prepare`，下载隔离的 signing
    request artifact，再由受保护外部签名者对精确 payload 签名。将未改动的
-   `direct-exe-signing-request.json`、返回的 `TraverseBoard-signed.exe` 和
+   `direct-exe-signing-request.json`、返回的 `UniversalCode-signed.exe` 和
    `direct-exe-signing-handoff.json` 上传到同名 Draft。预发布不执行这一步。
 5. 等待该 revision 在 `main` 的中央 `CI` push run 成功；随后手动运行 `phase=finalize`，
    或在 exact tag push 前准备好同名 Draft Release。workflow 的 Draft allowlist 按 channel
@@ -56,8 +56,8 @@ portable manifest、release metadata 和三份报告的 SHA-256，然后要求�
    缺失、重名或超限文件都会失败关闭。
 6. workflow 重新构建候选、运行 bootstrap、生成 aggregate，并在独立权限 job 中为最终
    EXE 与 Store upload 生成 GitHub attestation。publish job 再次验证内部 ZIP、aggregate、
-   签名和 attestation，仅公开唯一的 `TraverseBoard.exe` 入口及验证 sidecar；
-   `TraverseBoard-signed.exe` 在发布前移除，内部 ZIP 不进入公开 Release。任一步失败都会
+   签名和 attestation，仅公开唯一的 `Universal-Code.exe` 入口及验证 sidecar；
+   `UniversalCode-signed.exe` 在发布前移除，内部 ZIP 不进入公开 Release。任一步失败都会
    保留 Draft，不会发布。
 
 Pull Request 事件没有发布候选身份，也没有人工产品证据，因此只运行 producer/aggregate 合同
@@ -70,8 +70,8 @@ Pull Request 事件没有发布候选身份，也没有人工产品证据，因�
 
 ```powershell
 go run ./cmd/releasegate `
-  --binary build/desktop/TraverseBoard.exe `
-  --archive build/desktop/Prayu-portable-v0.1.0-beta.1-windows-amd64.zip `
+  --binary build/desktop/Universal-Code.exe `
+  --archive build/desktop/Universal-Code-portable-v0.1.0-beta.1-windows-amd64.zip `
   --portable-manifest build/desktop/portable-zip-manifest.json `
   --release-metadata build/desktop/release-metadata.json `
   --bootstrap build/desktop/standard-code-packaged-e2e.json `

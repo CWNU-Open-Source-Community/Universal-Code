@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestBrowserLaunchPreparationAndReviewAreDurableImmutableAndNonAuthorizing(t *testing.T) {

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/sandboxtest"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandboxtest"
 )
 
 func TestMain(m *testing.M) {
@@ -37,7 +37,7 @@ func setCanonicalLocalSandboxTestHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 }
 
 func TestWindowsLocalSandboxCLIProbeOpensOnlyWorkspaceGate(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
 )
 
 const (

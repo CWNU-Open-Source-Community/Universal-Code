@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const (
-	FanoutExecutionsPathTemplate      = "/api/v1/runs/{run_id}/fanout-executions"
-	FanoutExecutionCancelPathTemplate = "/api/v1/runs/{run_id}/fanout-executions/{execution_id}/cancel"
+	FanoutExecutionsPathTemplate        = "/api/v1/runs/{run_id}/fanout-executions"
+	FanoutExecutionCancelPathTemplate   = "/api/v1/runs/{run_id}/fanout-executions/{execution_id}/cancel"
 	FanoutExecutionsListProtocolVersion = "readonly_fanout_executions.v1"
 )
 
@@ -108,7 +108,7 @@ func (a *API) serveFanoutExecutionCancel(writer http.ResponseWriter, request *ht
 		return
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(writer, requestID,
 			apperror.New(apperror.CodePolicyDenied, "valid control bearer authorization is required"),
 			http.StatusUnauthorized)
@@ -186,4 +186,3 @@ func fanoutExecutionFullView(value domain.ReadOnlyFanoutExecution) FanoutExecuti
 	}
 	return view
 }
-

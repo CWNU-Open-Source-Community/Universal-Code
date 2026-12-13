@@ -2,7 +2,7 @@ package projectconfig
 
 import (
 	"context"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // ResolveWorkspace is shared by operator entries. It never executes command

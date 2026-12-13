@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
 )
 
 func TestAgentOutputRedactsBeforePaging(t *testing.T) {

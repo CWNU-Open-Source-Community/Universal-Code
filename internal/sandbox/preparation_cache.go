@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // PreparedGoModuleCache selects only a cache beneath the already granted

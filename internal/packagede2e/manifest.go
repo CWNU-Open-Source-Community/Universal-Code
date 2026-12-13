@@ -162,8 +162,8 @@ func (d Definition) Validate() error {
 func validateFixtureManifest(manifest FixtureManifest) error {
 	if manifest.ProtocolVersion != FixtureManifestProtocol || manifest.Issue != 140 ||
 		manifest.SourceDateEpoch != 946684800 ||
-		manifest.Commit != (FixtureCommit{AuthorName: "Traverse Board E2E",
-			AuthorEmail: "e2e@traverse-board.invalid",
+		manifest.Commit != (FixtureCommit{AuthorName: "Universal-Code E2E",
+			AuthorEmail: "e2e@universal-code.invalid",
 			Message:     "fixture: packaged standard code baseline"}) {
 		return errors.New("identity is not the frozen issue #140 fixture identity")
 	}

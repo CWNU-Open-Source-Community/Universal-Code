@@ -1,6 +1,6 @@
 # Universal-Code Brand Mark
 
-`traverse-board-mark.png` is the canonical Universal-Code icon. The illustration
+`universal-code-mark.png` is the canonical Universal-Code icon. The illustration
 shows a girl looking through a magnifying glass at a ladybug on her laptop.
 
 - The supplied 427×420 RGBA PNG is fully opaque and stored byte for byte.

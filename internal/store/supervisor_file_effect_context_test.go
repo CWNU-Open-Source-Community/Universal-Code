@@ -1,9 +1,9 @@
 package store
 
 import (
-	"cyberagent-workbench/internal/domain"
 	"database/sql"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"testing"
 	"time"
 )

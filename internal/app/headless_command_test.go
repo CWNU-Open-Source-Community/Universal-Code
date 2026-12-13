@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/headless"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/headless"
 )
 
 func TestHeadlessEventsCLIEmitsResumableNDJSON(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	created, stderr, code := executeTestCommand(t, "run", "create", "headless export")
 	if code != 0 {
 		t.Fatalf("run create failed: stderr=%s", stderr)
@@ -62,7 +62,7 @@ func TestHeadlessEventsCLIEmitsResumableNDJSON(t *testing.T) {
 
 func TestHeadlessEventsCLIUsesStableBoundaryAndTerminalExitCodes(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	created, stderr, code := executeTestCommand(t, "run", "create", "headless bounds")
 	if code != 0 {
 		t.Fatal(stderr)
@@ -106,13 +106,13 @@ func TestHeadlessEventsCLIUsesStableBoundaryAndTerminalExitCodes(t *testing.T) {
 
 func TestHeadlessEventsCLIFollowTimeoutAndFailFastValidation(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	_, stderr, code := executeTestCommand(t, "headless", "events", "run-any",
 		"--timeout", "1s")
 	if code != 2 || !strings.Contains(stderr, "timeout requires --follow") {
 		t.Fatalf("timeout validation drifted: code=%d stderr=%s", code, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(home, "cyberagent.db")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(home, "universal-code.db")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("invalid headless flags opened runtime state: %v", err)
 	}
 

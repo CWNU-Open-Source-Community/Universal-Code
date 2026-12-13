@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 type ContextMemoryStore interface {

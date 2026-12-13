@@ -3,6 +3,7 @@ package releasegate
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -71,6 +72,8 @@ func TestWindowsCompletionConsumesExternalFactsWithoutRewritingCandidate(t *test
 	}
 	text := string(content)
 	for _, required := range []string{
+		`$GitHubRepository = "CWNU-Open-Source-Community/Universal-Code"`,
+		`$GitHubRepository -cne "CWNU-Open-Source-Community/Universal-Code"`,
 		"windows_release_completion.v1",
 		"windows_store_readback.v1",
 		"windows_store_lifecycle.v1",
@@ -129,5 +132,18 @@ func TestWindowsCompletionConsumesExternalFactsWithoutRewritingCandidate(t *test
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("Windows completion finalizer contains obsolete or overwrite-prone construct %q", forbidden)
 		}
+	}
+}
+
+func TestReleaseNotesMatchWindowsLaunchContract(t *testing.T) {
+	root := filepath.Join("..", "..")
+	notes := string(readTestFile(t, filepath.Join(root, "packaging", "windows", "RELEASE-NOTES.md")))
+	for _, marker := range []string{"windows-two-deliverable-contract.v1", "`Universal-Code.exe`", "Microsoft Store"} {
+		if !strings.Contains(notes, marker) {
+			t.Fatalf("Windows release notes are missing %q", marker)
+		}
+	}
+	if regexp.MustCompile(`(?i)Start-[^\r\n]*\.cmd`).MatchString(notes) {
+		t.Fatal("Windows release notes mention a launcher rejected by the completion check")
 	}
 }

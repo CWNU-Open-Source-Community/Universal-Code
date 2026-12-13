@@ -22,30 +22,30 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/coordinator"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/githubreview"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/pricing"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/standardcodedelivery"
-	"cyberagent-workbench/internal/testfixtures/legacyskill"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/uievidence"
-	"cyberagent-workbench/internal/verification"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/coordinator"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/testfixtures/legacyskill"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
@@ -326,7 +326,7 @@ func TestOpenAPIGoldenDocumentMatchesGoDTOs(t *testing.T) {
 		t.Fatalf("read committed OpenAPI document: %v", err)
 	}
 	if !bytes.Equal(committed, generated) {
-		t.Fatalf("%s is stale; regenerate it with `cyberagent api openapi --output docs/openapi.json`", path)
+		t.Fatalf("%s is stale; regenerate it with `universal-code api openapi --output docs/openapi.json`", path)
 	}
 }
 
@@ -1652,7 +1652,7 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 						`"lease_generation":1}}`
 				} else if spec.OperationID == "configureGitHubReviewConnection" {
 					body = `{"repository":{"host":"github.com","owner":"openai",` +
-						`"name":"prayu","full_name":"openai/prayu","private":false},` +
+						`"name":"universal-code","full_name":"openai/universal-code","private":false},` +
 						`"credential":{"name":"github-review-openapi",` +
 						`"kind":"fine_grained_pat"},"allowed_log_hosts":[],` +
 						`"write_enabled":false,"enabled":true,"expected_generation":0}`
@@ -1672,7 +1672,7 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 						`"operation_key":"github-write-openapi",` +
 						`"spec":{"protocol_version":"github-review-write.v1",` +
 						`"operation":"reply","identity":{"repository":{"host":"github.com",` +
-						`"owner":"openai","name":"prayu","full_name":"openai/prayu",` +
+						`"owner":"openai","name":"universal-code","full_name":"openai/universal-code",` +
 						`"private":false},"number":118,"node_id":"PR_openapi",` +
 						`"state":"open","draft":false,"merged":false,"fork":false,` +
 						`"base_ref":"main","base_sha":"` + strings.Repeat("a", 40) + `",` +
@@ -2308,11 +2308,11 @@ func TestOpenAPIRoutesMatchAuthenticatedLiveHandlers(t *testing.T) {
 					t.Fatalf("raw OpenAPI response is invalid: content-type=%q body=%s", contentType, response.Body.String())
 				}
 			} else if spec.OperationID == "readWorkspaceImageContent" || spec.OperationID == "readRunFullCDPPreviewImage" || spec.OperationID == "readRunAgentBrowserScreenshot" {
-				if contentType != "image/png" || !bytes.Equal(response.Body.Bytes(), imageBytes) || response.Header().Get("ETag") != `"`+imageReceipt.SHA256+`"` || response.Header().Get("X-Cyberagent-Content-SHA256") != imageReceipt.SHA256 {
+				if contentType != "image/png" || !bytes.Equal(response.Body.Bytes(), imageBytes) || response.Header().Get("ETag") != `"`+imageReceipt.SHA256+`"` || response.Header().Get("X-Universal-Code-Content-SHA256") != imageReceipt.SHA256 {
 					t.Fatalf("raw image did not match saved identity: content-type=%q", contentType)
 				}
 			} else if spec.OperationID == "readWorkspaceFileAttachmentContent" {
-				if contentType != "application/octet-stream" || !bytes.Equal(response.Body.Bytes(), fileBytes) || response.Header().Get("ETag") != `"`+fileReceipt.SHA256+`"` || response.Header().Get("X-Cyberagent-Content-SHA256") != fileReceipt.SHA256 {
+				if contentType != "application/octet-stream" || !bytes.Equal(response.Body.Bytes(), fileBytes) || response.Header().Get("ETag") != `"`+fileReceipt.SHA256+`"` || response.Header().Get("X-Universal-Code-Content-SHA256") != fileReceipt.SHA256 {
 					t.Fatal("raw attachment did not match saved identity")
 				}
 			} else if spec.RawArtifact {

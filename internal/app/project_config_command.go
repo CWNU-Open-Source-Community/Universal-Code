@@ -6,20 +6,29 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
-// projectConfigCommand inspects the narrowing-only .prayu/config.yaml. It
-// never writes, executes, or grants anything.
+// Only the explicit migrate subcommand can move project settings.
 func (a *App) projectConfigCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent project-config show|validate <path> [--profile <p> --max-turns <n> --max-tool-calls <n>]")
+		return errors.New("usage: universal-code project-config show|validate <config-path> or migrate <directory>")
 	}
 	switch args[0] {
+	case "migrate":
+		if len(args) != 2 {
+			return errors.New("usage: universal-code project-config migrate <directory>")
+		}
+		moved, err := projectconfig.MigrateDirectory(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(a.out, "migrated: %t\n", moved)
+		return nil
 	case "validate":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent project-config validate <config-path>")
+			return errors.New("usage: universal-code project-config validate <config-path>")
 		}
 		config, err := projectconfig.Load(ctx, args[1])
 		if err != nil {
@@ -47,7 +56,7 @@ func (a *App) projectConfigCommand(ctx context.Context, args []string) error {
 
 		if flags.NArg() != 1 {
 
-			return errors.New("usage: cyberagent project-config show <config-path> [--profile <p> --max-turns <n> --max-tool-calls <n>]")
+			return errors.New("usage: universal-code project-config show <config-path> [--profile <p> --max-turns <n> --max-tool-calls <n>]")
 		}
 
 		config, err := projectconfig.Load(ctx, flags.Arg(0))

@@ -1,4 +1,4 @@
-# Prayu V2 任务书
+# Universal-Code V2 任务书
 
 更新时间：2026-08-26
 
@@ -104,7 +104,7 @@ Docker Sandbox 产品准入（Issue #40）已随 schema v99 落地（ADR 0099）
 
 前一检查点是 schema v98 的 Docker 容器 I/O 合同（Issue #39，ADR 0098）：只读输入投影、有界日志回执、严格输出暂存与原子 Artifact 提交已作为非授权内部边界完成；schema v99 不改写其历史 authority，而是以独立产品账本组合其 exact subset。
 
-D0-Mac 已把 Desktop 构建扩展到 macOS（ADR 0097）：darwin 构建标签复用同一 Go 控制平面与 WKWebView，产出未签名/未公证的本地 Prayu.app；Windows 专属的凭证库、ConPTY 终端、Safe Web/WFP 与受控宿主执行在 macOS 失败关闭。macOS 签名、公证与人工矩阵仍未排入当前切片。
+D0-Mac 已把 Desktop 构建扩展到 macOS（ADR 0097）：darwin 构建标签复用同一 Go 控制平面与 WKWebView，产出未签名/未公证的本地 Universal-Code.app；Windows 专属的凭证库、ConPTY 终端、Safe Web/WFP 与受控宿主执行在 macOS 失败关闭。macOS 签名、公证与人工矩阵仍未排入当前切片。
 
 - 架构完成度：约 99%；其中 V2 Run-centric 控制平面约 99%。
 - 产品可用度：通用 Code Agent 操作者预览约 98%。
@@ -322,7 +322,7 @@ schema v65 已增加不可变 `sandbox_docker_production_evidence.v1`：Go 固�
 - [x] v58 设计审计确认 Docker archive 写入与只读目标不兼容，因此没有通过放宽 `ReadonlyRootfs` 或输入可写性来“解决”交接；本切片不新增 archive、volume、start、exec、pull、build、export 或 Artifact 权限，v57 事实继续固定 `daemon_consumed=false`、`execution_evidence=false`。决策记录见 ADR 0018。
 - [x] v58 发布门禁通过全仓普通/race（158.1 秒/168.4 秒）、vet/staticcheck/module/govulncheck、严格 TypeScript、17 项前端测试、OpenAPI/构建/npm audit、仓库隐私/产物/进程/编码/链接扫描、Linux 交叉编译与隔离真实二进制 smoke。高频 domain/Store/Application/race 回归通过；审计修复 pending operation-key 恢复候选错误、不成对 flags、迁移后 direct-SQL 缺失 requirement 和 false requirement 零输入兼容性，未发现未解决高/中风险。
 - [x] v58 GitHub Actions run `29400696276` 已通过功能提交 `4b570f7`，Go/Linux 2 分 39 秒、TypeScript 23 秒。
-- [x] schema v59 单独实现 daemon-owned local-volume carrier：四重显式确认、不可变 requirement、写前 intent、固定 `/cyberagent-input/bundle.tar`、精确 daemon 回读长度/摘要、删除可写 carrier、只读 volume 目标复核和全部资源删除。Manifest mount 保留区、exact crash residue、foreign collision、early-failure cleanup、第二代 lease 恢复、迁移/不可变/隐私与 Go/SQL completion gate 已覆盖；start/exec/export 权限仍为 false，决策见 ADR 0019。
+- [x] schema v59 单独实现 daemon-owned local-volume carrier：四重显式确认、不可变 requirement、写前 intent、固定 `/universal-code-input/bundle.tar`、精确 daemon 回读长度/摘要、删除可写 carrier、只读 volume 目标复核和全部资源删除。Manifest mount 保留区、exact crash residue、foreign collision、early-failure cleanup、第二代 lease 恢复、迁移/不可变/隐私与 Go/SQL completion gate 已覆盖；start/exec/export 权限仍为 false，决策见 ADR 0019。
 - [x] v59 增加 Linux opt-in real-daemon handoff harness；只接受已存在且满足 v55 profile 的精确 digest，不 pull、不 start，并断言 target/carrier/volume 最终全部不存在。本机 Windows 只完成 Linux test binary 交叉编译，真实运行仍待 Linux 环境。
 - [x] v59 发布门禁通过全仓普通/race、vet/staticcheck/module/govulncheck、严格 TypeScript、17 项前端测试、OpenAPI/构建/npm audit、仓库扫描、Linux 交叉编译与隔离二进制 smoke；GitHub Actions run `29406403201` 已通过功能提交 `fb1daca`，Go/Linux 2 分 37 秒、TypeScript 28 秒。
 - [x] schema v60 单独实现并审计 verified bundle 到 Manifest target 的 runtime input projection plan：显式确认、完整 v48-v59 复核、精确 bundle recapture、逐字节 canonical PAX tar、目录 root/fixed Artifact 映射、handoff-bound 跨 Run 隔离、不可变 aggregate completion、幂等 CLI plan/list/show 与 metadata-only 隐私均已覆盖；状态固定 `compiled_not_applied`，没有 daemon/start/exec/export 权限。
@@ -442,7 +442,7 @@ schema v65 已增加不可变 `sandbox_docker_production_evidence.v1`：Go 固�
 - [x] 扩展 CLI/TUI/HTTP/Web/Headless 跨入口契约矩阵：固定 `running/paused/completed/failed/cancelled`、终态退出码与事件尾；以 53 条真实 Run/Session 验证 TUI 50 条截断和 HTTP 20/20/13 opaque-cursor 分页，并固定空集合及 Headless 从尾序号零事件续传。
 - [x] schema v64 在 Run detail、OpenAPI 与 React 增加 `preview|docker|local` 分段控件；control token 只驻留内存，TypeScript 只提交 profile ID，Go/SQLite 固定 backend/scope/gate 与全部 false authority，活动 lease 和非 created/paused 状态均拒绝。
 - [x] Desktop D1-A Go 边界：原生 selector 与 renderer bridge 分离，后者没有接受路径/文件字节的方法；D0-A 已通过原生 `.zip` 对话框和一次性句柄接入 React/桌面可执行文件。该里程碑当时不提供安装 mutation，后续 D1-B1 已以独立能力补齐惰性安装。
-- [x] Desktop D0-A：固定 Wails v2.13.0，建立 `cmd/cyberagent-desktop` Windows build-tag 边界，嵌入 React production bundle，并以无 TCP listener 的进程内 Handler 复用 Go HTTP/OpenAPI；默认只读，显式 flag 也只开放 v64 非授权档位。
+- [x] Desktop D0-A：固定 Wails v2.13.0，建立 `cmd/universal-code-desktop` Windows build-tag 边界，嵌入 React production bundle，并以无 TCP listener 的进程内 Handler 复用 Go HTTP/OpenAPI；默认只读，显式 flag 也只开放 v64 非授权档位。
 - [x] Desktop D0-A 原生安全门：完整 renderer binding 只有 bootstrap/选择/预览三项，TS 不能提交路径或 bytes；内存 token、单实例、CSP、renderer code integrity、WebView file/drop 与 context-menu denial、path-free startup error 和原生 `.zip` 预览通过测试/实机复核，边界见 ADR 0034。
 - [x] Desktop D0-A 发布门：全仓普通/race 205.1 秒/293.9 秒，ordinary/desktop-tag vet、staticcheck、零漏洞 govulncheck，31 项前端测试、build/npm audit、61 份 Markdown/82 条链接及隐私扫描通过；Desktop 聚焦 50 轮普通/10 轮 race，最终未签名 GUI SHA-256 为 `6b355cfa72b41d225e62ed58ac24cb9493bbf2a71f4d45120e6f0dbf5308ad0c`。GitHub Actions run `29602281365` 已通过实现提交 `2c0b81c`，Go/Linux、TypeScript、Windows Desktop 分别用时 4 分 57 秒、26 秒、4 分 27 秒。
 - [x] Desktop D0-B：完成 CLI/Desktop 同库并发、关闭/崩溃重开、六路并发打开、单实例恢复、poll/SSE 高水位 cursor 互续、WebView2 缺失/过旧/探测失败诊断、secure build tags 和 production navigation/binding-origin 自动化；Windows 11 实机强制结束/重开与第二实例通过，继续只读且不做安装器、注册表、自启动、更新或后台服务。边界见 ADR 0035。
@@ -562,8 +562,8 @@ schema v65 已增加不可变 `sandbox_docker_production_evidence.v1`：Go 固�
 - [x] P10-A1/A2/A3 三切片功能门：394.6 秒 uncached Go、vet、百万级 analyzer fuzz、Rust fmt/test/clippy、fixture smoke、134 Web、strict TypeScript、确定性 API、Vite/npm/RustSec、secure Desktop 与 Windows 可复现双构建全绿；GUI SHA-256 `69ed40aede0cfc23e075df824fecf6c1ef7b4b0586a8f4b685b7d8aa95dde3b4`，五项低风险修复后无已知未解决高/中风险。
 - [x] P10-B1/B2/B3：完成无 executable path/starter 的惰性 analyzer descriptor Registry、memory-only/no-extraction `archive.inventory.v1` 协议、Rust ZIP inventory 与五组共享对抗向量；产品调用继续关闭，边界见 ADR 0063。
 - [x] P10-B1/B2/B3 后累计六切片健壮性门：380.2/401.5 秒全仓普通/race Go、额外 20 轮 analyzer race、约 1299 万次 fuzz、vet/staticcheck/govulncheck/module、7+2 Rust、134 Web、strict TypeScript、确定性 75/83/182 OpenAPI、Vite/npm、secure Desktop 与 Windows 可复现双构建通过；GUI SHA-256 `871c6270de44f3d6aecd31064127cdbfb400c5d6e6936e44698bcc30b0c611db`。RustSec 加载 1,166 条官方 advisory 并扫描 42 个锁定 crate 依赖，检出零已知漏洞。
-- [x] Desktop D1-UX1：用户可见产品名统一为 Prayu；`cyberagent` CLI、Go module、数据目录、环境变量、HTTP 兼容头、凭证目标、OpenAPI/SARIF 身份和 Windows class name 保持兼容，不迁移 schema。
-- [x] Desktop D1-UX2：接入用户提供的工作台背景、Prayu 艺术字和独立设置背景；选中项固定暖黑底、橙色图标、米黄色文字和 CSS 橙色笔刷，正文为米黄色半透明表面。
+- [x] Desktop D1-UX1：用户可见产品名统一为 Universal-Code；`universal-code` CLI、Go module、数据目录、环境变量、HTTP 兼容头、凭证目标、OpenAPI/SARIF 身份和 Windows class name 保持兼容，不迁移 schema。
+- [x] Desktop D1-UX2：接入用户提供的工作台背景、Universal-Code 艺术字和独立设置背景；选中项固定暖黑底、橙色图标、米黄色文字和 CSS 橙色笔刷，正文为米黄色半透明表面。
 - [x] Desktop D1-UX3：设置导航、真实只读运行时事实、显示密度偏好、侧栏控制及 1440x900/390x844 响应式布局完成；TypeScript 无新增凭证/Policy/模型/工具/文件/进程权限，边界见 ADR 0064。
 - [x] P10-C1/C2/C3：完成无启动 invocation candidate、密封 Disabled/Fake Transport Go 桥接与八类失败/重放向量；没有真实 subprocess、Run/Event/SQLite/Artifact 或产品调用，边界见 ADR 0065。
 - [x] P10-C1/C2/C3 后累计六切片健壮性门：最终 418.5/459.2 秒普通/race Go、20 轮 analyzer race、约 465 万次本批 fuzz、vet/staticcheck/双 govulncheck/module、7+2 Rust、137 Web、strict TypeScript、确定性 OpenAPI、Vite/npm、secure Desktop 与 Windows 可复现双构建通过；GUI SHA-256 `82a5f7b4f012c0bc39da13d3b00cc98831e8002653a4a59f54d58f63e7126b50`，四项验证/完整性修复（含 ZIP 跨输入成功/拒绝结果重放拒绝）后无已知未解决高/中风险。
@@ -611,7 +611,7 @@ schema v65 已增加不可变 `sandbox_docker_production_evidence.v1`：Go 固�
 - [x] P10-K 三切片功能门：Analyzer 全包、聚焦 race、vet/staticcheck、module verify/tidy、Rust fmt/7+2 tests/clippy、真实 WASI release build/assessment 全绿；审计拆分 import 名称库存与签名校验，并精确限制函数导出。`InstantiateModule`、guest execution、WASI host registration、capability、Artifact 和产品路由均不存在；schema 保持 v93。本批是新六片周期前三片，未重复整仓健壮性门。
 - [x] P10-L1/L2/L3 / schema v94-v95：真实内嵌 WASI fixture 已证明有界内存 stdin/stdout、deadline/cancel/runtime close 和确定性结果校验；随后新增最长五分钟、精确绑定 Run/Workspace/请求/模块、只保存摘要的一次性 capability 与原子 consume 防重放，最后把 consumption、脱敏 execution、metadata-only Artifact 和 Run events 在 schema v95 中原子提交。原定 L3 整仓门按操作者扩批要求移动到 M3 之后，L3 只运行定向功能门。
 - [x] P10-M1/M2：固定 Analyzer 经 control-token HTTP/OpenAPI、Desktop capability 和 React 面板开放，仍不接受模块/命令/argv/env/mount/network/process；桌面新增默认中文、可持久化中英文切换与现存界面文案本地化。真实模型聊天链已通过 Anthropic-compatible SSE 集成测试，覆盖 Windows 系统凭证 Registry、Harness 资格、模型路由、Run/Session、持久用户消息、Supervisor step 和 SQLite 助手消息回读。
-- [x] P10-M3：生成只启用安全操作者能力的便携启动器和中英试用说明，完成干净 `CYBERAGENT_HOME` Desktop 启动/恢复冒烟、Windows 便携包校验与操作者人工试用准备；启动器只传入 `--operator-preview`，不开放完全访问、最大 Debug、完整 CDP、Agent 持久终端或 Wake Worker。
+- [x] P10-M3：生成只启用安全操作者能力的便携启动器和中英试用说明，完成干净 `UNIVERSAL_CODE_HOME` Desktop 启动/恢复冒烟、Windows 便携包校验与操作者人工试用准备；启动器只传入 `--operator-preview`，不开放完全访问、最大 Debug、完整 CDP、Agent 持久终端或 Wake Worker。
 - [x] P10-L1 至 P10-M3 发布前累计六切片健壮性门：全仓普通 Go（显式 20 分钟包上限）610.6 秒、全仓 race 503.5 秒且零竞态，vet/staticcheck/govulncheck/module、50 文件 182 项 React、TypeScript/OpenAPI/Vite/npm、Rust fmt/7+2 tests/clippy/RustSec/WASI release、真实 Anthropic-compatible 桌面对话链连续三次、Windows 可复现构建和隔离 Desktop smoke 全绿。审计修复 Store 并发迁移账本竞态与 Analyzer 工作区文件读取 TOCTOU；当前没有已知未解决高/中风险。GitHub 托管 CI 在提交推送后独立验收。
 - [x] 2026-08-08 桌面人工验收修复：空 Workspace 注册表首次启动自动注册 Go-owned `default`；首屏与 Session 输入框支持 Enter 发送、Shift+Enter 换行和 IME 防误发并移除蓝色文本框轮廓；Provider 状态区分未配置与失败；DeepSeek 关闭默认 thinking，并按 Anthropic 规范把 `tool_result` 置于同消息文本前。真实单轮诊断、两调用 Harness 资格与隔离 Session 对话均通过，MiMo 本机未配置且未伪造网络测试。
 - [x] 2026-08-08 托管 CI 安全公告收口：不关闭 `npm audit` 门，仅将传递依赖 `js-yaml 4.3.0` 与 `nanoid 3.3.16` 精确升级到修复版 `4.3.1` 与 `3.3.17`；184 项 React、TypeScript、OpenAPI、Vite build 与 high-level npm audit 全绿。
@@ -655,8 +655,8 @@ schema v65 已增加不可变 `sandbox_docker_production_evidence.v1`：Go 固�
 - [x] P12-C2：CLI、HTTP/OpenAPI、Desktop bootstrap 和 React 工作台接入 `conservative|approval|full_access|debug` 选择；高权限模式要求自己的精确确认，模型/Agent/Skill/仓库内容不可切档，HTTP capability 默认关闭。
 - [x] P12-C3：新增 Go `executionauth` 统一判定，并在现有固定模板执行入口重新检查当前 Run 权限；permission-control、danger-full-access、debug-maximum-access 启动闸门单调依赖，Debug Desktop 还必须显式开启用户终端。持久化选择不随重启恢复权限。
 - [x] Desktop D1-UX10：新增独立“权限”设置页，将 Run-scoped 权限与执行控制集中展示；无 Run 时失败关闭。设置侧栏复用 232/286/420 px 有界拖拽，Windows 改用原生 Acrylic、透明 WebView、浅/深色令牌和 CSS 圆角白色选中态，不再使用整页背景图或截图选中素材；边界见 ADR 0078。
-- [x] P12-C1/C2/C3 + D1-UX10 功能门：全仓 Go、vet、零告警 staticcheck、零可达漏洞 govulncheck、五个高风险包 race、Desktop secure tags、module verify、OpenAPI 78/86/192 精确再生、45 文件 156 React、strict TypeScript、Vite production build 与 npm audit 零漏洞全绿；最终便携 GUI SHA-256 `5e0840207e83b986350001473caf4b40322031c3339565c7b6b7e4a9204043b4`，自动兼容门通过且 `release_ready=false`。真实 Windows 窗口复核覆盖壁纸随位置变化的 Acrylic、浅/深色、权限空状态和设置侧栏 286→350 px 拖拽；验收后只关闭临时 Prayu 进程。审计修复保守档 CLI 错误显示 runtime gate 不可用、启动闸门参数错误退出语义不稳定、OpenAPI 快照漂移、跨 Run 选择后可能残留的提权确认界面状态和一处 Go 错误文本规范问题，启用路径无已知未解决高/中风险。
-- [x] Desktop D1-UX11-A：新增 CSS/React `PrayuBrand` 圆角应用标识，替换连接页和工作台的 2.09 MiB 艺术字图片，并复用到个人资料与关于页。
+- [x] P12-C1/C2/C3 + D1-UX10 功能门：全仓 Go、vet、零告警 staticcheck、零可达漏洞 govulncheck、五个高风险包 race、Desktop secure tags、module verify、OpenAPI 78/86/192 精确再生、45 文件 156 React、strict TypeScript、Vite production build 与 npm audit 零漏洞全绿；最终便携 GUI SHA-256 `5e0840207e83b986350001473caf4b40322031c3339565c7b6b7e4a9204043b4`，自动兼容门通过且 `release_ready=false`。真实 Windows 窗口复核覆盖壁纸随位置变化的 Acrylic、浅/深色、权限空状态和设置侧栏 286→350 px 拖拽；验收后只关闭临时 Universal-Code 进程。审计修复保守档 CLI 错误显示 runtime gate 不可用、启动闸门参数错误退出语义不稳定、OpenAPI 快照漂移、跨 Run 选择后可能残留的提权确认界面状态和一处 Go 错误文本规范问题，启用路径无已知未解决高/中风险。
+- [x] Desktop D1-UX11-A：新增 CSS/React `Universal-CodeBrand` 圆角应用标识，替换连接页和工作台的 2.09 MiB 艺术字图片，并复用到个人资料与关于页。
 - [x] Desktop D1-UX11-B：统一导航、历史会话、资源列表和分段控制的液态玻璃状态；空闲透明、悬停半透明、选中纯白不透明。物理删除旧橙色笔刷的渐变、裁切、伪元素和隐藏覆盖规则。
 - [x] Desktop D1-UX11-C：新增持久化 `浅色|深色|透明玻璃` 外观档位；Desktop 透明档复用原生 Acrylic，普通浏览器失败可读回退，390 px 视口无横向溢出。
 - [x] Desktop D1-UX11 三切片功能门：46 文件 158 项 React、strict TypeScript、Vite production build、npm audit 零漏洞和桌面/移动无头视觉复核通过；选中态计算值为纯白且无伪元素内容，隔离验收进程与端口已清理。本批不修改 schema、OpenAPI 或运行权限。
@@ -761,7 +761,7 @@ schema v65 已增加不可变 `sandbox_docker_production_evidence.v1`：Go 固�
 - [x] React 使用导入结果复用既有幂等 Run 创建接口；普通 Web UI 保留工作区下拉框兼容路径。
 - [x] 单切片功能门：Workspace/Desktop Go、真实 SQLite 导入、24 项定向 React、strict TypeScript、
   Vite、Desktop/WebUI 与 Windows Desktop 打包通过；schema v96 与全部执行 authority 不变。
-- [x] 产物：`build/desktop/cyberagent-desktop.exe`，SHA-256
+- [x] 产物：`build/desktop/universal-code-desktop.exe`，SHA-256
   `42e3019559dbeafef83a0868ab6700a424718da5c207f720a836c3505b0811be`。
 - [x] 按单切片边界停止，不推断或启动 P13-G2。
 

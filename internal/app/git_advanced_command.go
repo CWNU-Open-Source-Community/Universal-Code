@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
 )
 
-const gitAdvancedCLIUsage = "usage: cyberagent git-advanced status|discover-hunks|preview|run [operation] --run <run-id> --enable-git-advanced --enable-permission-control [typed operation flags]"
+const gitAdvancedCLIUsage = "usage: universal-code git-advanced status|discover-hunks|preview|run [operation] --run <run-id> --enable-git-advanced --enable-permission-control [typed operation flags]"
 
 func (a *App) gitAdvancedCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 type Store interface {

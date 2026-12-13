@@ -18,8 +18,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 const (
@@ -608,7 +608,7 @@ func validCommandRuntimeEnvironmentName(value string,
 		"node_options", "pythonstartup", "git_config_global",
 		"git_config_system", "git_config_count", "git_ssh", "git_ssh_command",
 		"ssh_command", "cargo_home", "uv_config_file", "poetry_config_dir",
-		"cyberagent_powershell_path", "traverse_attachments_dir":
+		"universal_code_powershell_path", "universal_code_attachments_dir":
 		return false
 	case "aws_access_key_id", "aws_profile", "aws_default_profile", "azure_config_dir",
 		"cloudsdk_config", "docker_config", "gh_config_dir", "kubeconfig",

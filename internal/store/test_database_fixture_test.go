@@ -47,7 +47,7 @@ func (cache *testDatabaseFixtures) snapshot(ctx context.Context, version int) ([
 			previous = candidate
 		}
 	}
-	directory, err := os.MkdirTemp("", "traverse-test-schema-")
+	directory, err := os.MkdirTemp("", "universal-code-test-schema-")
 	if err != nil {
 		return nil, err
 	}

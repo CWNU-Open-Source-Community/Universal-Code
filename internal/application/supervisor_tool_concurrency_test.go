@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 type concTestProvider struct {
@@ -62,9 +62,9 @@ func (p *concTestProvider) StreamChat(ctx context.Context, request llm.ChatReque
 	return ch, nil
 }
 
-func (*concTestProvider) SupportsTools(string) bool                  { return true }
-func (*concTestProvider) SupportsVision(string) bool                 { return false }
-func (*concTestProvider) SupportsJSONMode(string) bool               { return true }
+func (*concTestProvider) SupportsTools(string) bool                   { return true }
+func (*concTestProvider) SupportsVision(string) bool                  { return false }
+func (*concTestProvider) SupportsJSONMode(string) bool                { return true }
 func (*concTestProvider) RequiresPrivateAssistantHistory(string) bool { return false }
 
 type concTestChecker struct {
@@ -287,13 +287,13 @@ func TestSupervisorToolConcurrencyClassification(t *testing.T) {
 		t.Fatalf("expected SupervisorReadOnlyPoolSize=8, got %d", SupervisorReadOnlyPoolSize)
 	}
 	expectedReadOnly := map[toolgateway.ToolName]bool{
-		toolgateway.WorkspaceListTool:      true,
-		toolgateway.WorkspaceReadTool:      true,
-		toolgateway.WorkspaceGlobTool:      true,
-		toolgateway.WorkspaceGrepTool:      true,
-		toolgateway.WorkspaceViewImageTool: true,
-		toolgateway.GitHubEvidenceListTool: true,
-		toolgateway.GitHubEvidenceReadTool: true,
+		toolgateway.WorkspaceListTool:        true,
+		toolgateway.WorkspaceReadTool:        true,
+		toolgateway.WorkspaceGlobTool:        true,
+		toolgateway.WorkspaceGrepTool:        true,
+		toolgateway.WorkspaceViewImageTool:   true,
+		toolgateway.GitHubEvidenceListTool:   true,
+		toolgateway.GitHubEvidenceReadTool:   true,
 		toolgateway.CodeWorkspaceSymbolsTool: true,
 		toolgateway.CodeDocumentSymbolsTool:  true,
 		toolgateway.CodeDefinitionTool:       true,

@@ -48,7 +48,7 @@ beforeAll(() => Object.defineProperties(Range.prototype, {
   getClientRects: { configurable: true, value: () => [] },
   getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
 }));
-beforeEach(() => { localStorage.clear(); localStorage.setItem("prayu.locale.v1", "zh-CN"); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem("universal-code.locale.v1", "zh-CN"); });
 afterEach(cleanup);
 
 it.each([true, false])("browses directories and attaches the real snapshot with Enter/Tab in plain mode %s", async (plain) => {

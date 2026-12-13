@@ -1,5 +1,7 @@
 # ADR 0078: Desktop Permission Center And Native Acrylic
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0078-desktop-permission-center-and-native-acrylic.md)
+
 - Status: Accepted
 - Date: 2026-07-28
 - Scope: Desktop D1-UX10 and the schema-v88 operator surface
@@ -21,7 +23,7 @@ native glass.
 
 ## Decision
 
-Prayu Desktop adds a dedicated `权限` Settings page. It is the single operator
+Universal-Code Desktop adds a dedicated `权限` Settings page. It is the single operator
 surface for all three Run-scoped execution dimensions. The page consumes the
 existing Go-owned HTTP/OpenAPI controls; it does not introduce a renderer-only
 permission state or a second authorization path.
@@ -53,7 +55,7 @@ updates the native Wails window theme.
 
 The native compositor remains authoritative. Acrylic may become more opaque
 when Windows disables transparency, under remote/low-power conditions, or
-while a window is maximized. Prayu accepts that platform fallback rather than
+while a window is maximized. Universal-Code accepts that platform fallback rather than
 imitating wallpaper blur with a screenshot.
 
 Renderer integrity, asset restrictions, navigation blocking, and the
@@ -88,11 +90,11 @@ The Windows executable was also exercised as a real non-maximized desktop
 window. The verification confirmed wallpaper-dependent Acrylic, light/dark
 switching, the dedicated permission page, rounded selected states, and a
 Settings sidebar drag from 286 px to 350 px. This manual check controlled only
-the temporary Prayu process and did not interact with or terminate Codex.
+the temporary Universal-Code process and did not interact with or terminate Codex.
 
 ## 中文结论
 
-Prayu 桌面端把权限上限、交互方式和执行环境统一放进独立的“权限”设置页，
+Universal-Code 桌面端把权限上限、交互方式和执行环境统一放进独立的“权限”设置页，
 但它们仍是三个由 Go 共同校验的维度。页面必须绑定当前 Run；没有选中 Run
 时只显示空状态。切换按钮只表达操作者意图，不能直接授予进程、终端、网络或
 文件权限。
@@ -100,4 +102,4 @@ Prayu 桌面端把权限上限、交互方式和执行环境统一放进独立�
 设置侧栏复用工作台的 232-420 px 有界拖拽。Windows 窗口改用原生 Acrylic
 和透明 WebView，浅色、深色以及圆角白色选中态由 CSS 令牌提供，不再把背景图
 伪装成毛玻璃。透明度关闭、远程会话或最大化时，Windows 可以回退为更不透明的
-表面；Prayu 保持可读性，不用桌面截图模拟模糊。
+表面；Universal-Code 保持可读性，不用桌面截图模拟模糊。

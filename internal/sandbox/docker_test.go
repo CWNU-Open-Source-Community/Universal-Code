@@ -7,7 +7,7 @@ import (
 )
 
 func TestDockerRunnerUnavailableError(t *testing.T) {
-	runner := NewDockerRunnerWithBinary("definitely-not-installed-docker-cyberagent")
+	runner := NewDockerRunnerWithBinary("definitely-not-installed-docker-universal-code")
 	if runner.Available(context.Background()) {
 		t.Fatal("test docker binary should not be available")
 	}

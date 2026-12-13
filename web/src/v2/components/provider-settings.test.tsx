@@ -1455,7 +1455,7 @@ describe("V2 custom Provider settings", () => {
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const Wrapper = options?.wrapper;
   return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }
@@ -1466,7 +1466,7 @@ function SwitchSettingsLocale() {
 }
 
 it("keeps the provider draft when language changes and validates duplicate keys in English", async () => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const user = userEvent.setup(); const controls = createClient();
   renderComponent(<LocaleProvider><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <SwitchSettingsLocale /><V2ProviderSettings client={controls.client} />

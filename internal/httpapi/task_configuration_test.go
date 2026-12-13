@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func previewConfigurationRequest(api *API, token, body string) *httptest.ResponseRecorder {
@@ -24,7 +24,7 @@ func previewConfigurationRequest(api *API, token, body string) *httptest.Respons
 
 func TestTaskConfigurationHTTPReadOnlyPreviewAndPinnedCreation(t *testing.T) {
 	fixture := newAPIFixture(t)
-	filename := filepath.Join(fixture.workspace.RootPath, ".prayu", "config.yaml")
+	filename := filepath.Join(fixture.workspace.RootPath, ".universal-code", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 		t.Fatal(err)
 	}

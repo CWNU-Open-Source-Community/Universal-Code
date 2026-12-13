@@ -7,7 +7,7 @@
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: var(--prayu-radius-control);
+  border-radius: var(--universal-code-radius-control);
   color: var(--v2-ink);
   cursor: pointer;
   display: grid;
@@ -19,16 +19,16 @@
 .v2-history-collections svg { color: var(--v2-muted); }
 :is(.v2-history-collections, .v2-record-list) button:hover { background: var(--v2-control-hover); }
 
-.v2-record-search { align-items: center; background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: var(--prayu-radius-control); color: var(--v2-muted); display: flex; gap: 8px; margin-top: 6px; min-height: 38px; padding-inline: 12px; }
+.v2-record-search { align-items: center; background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: var(--universal-code-radius-control); color: var(--v2-muted); display: flex; gap: 8px; margin-top: 6px; min-height: 38px; padding-inline: 12px; }
 .v2-record-search svg { flex: none; }
 .v2-record-search input { background: transparent; border: 0; color: var(--v2-ink); flex: 1; min-width: 0; padding-block: 8px; }
-.v2-record-search:focus-within { outline: 2px solid var(--prayu-focus); outline-offset: 2px; }
+.v2-record-search:focus-within { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
 .v2-shell .v2-record-search input:focus-visible { outline: 0; }
 .v2-record-browser p { color: var(--v2-muted); font-size: 13px; line-height: 1.6; margin: 0; }
 .v2-record-browser p[role="status"] { padding-block: 20px; }
 .v2-record-browser p[role="alert"] { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .v2-record-browser p[role="alert"] button,
-.v2-record-load-more { background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: var(--prayu-radius-control); color: var(--v2-ink); cursor: pointer; line-height: 1.4; min-height: 32px; padding: 5px 12px; text-align: center; }
+.v2-record-load-more { background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: var(--universal-code-radius-control); color: var(--v2-ink); cursor: pointer; line-height: 1.4; min-height: 32px; padding: 5px 12px; text-align: center; }
 .v2-record-browser p[role="alert"] button:hover, .v2-record-load-more:hover:not(:disabled) { background: var(--v2-control-hover); }
 .v2-record-load-more { justify-self: center; }
 
@@ -41,7 +41,7 @@
 .v2-record-list time { font-variant-numeric: tabular-nums; text-align: end; }
 .v2-record-status.is-failed { color: var(--v2-danger); }
 .v2-record-status.is-pending { color: var(--v2-accent); }
-[data-prayu-density="compact"] .v2-record-list button { min-height: 40px; padding-block: 6px; }
+[data-universal-code-density="compact"] .v2-record-list button { min-height: 40px; padding-block: 6px; }
 
 @container secondary-page (max-width: 600px) {
   .v2-record-list button { grid-template-columns: minmax(0, 1fr) auto; }

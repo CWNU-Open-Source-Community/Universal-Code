@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 type bisectRegressionExecutor struct{}

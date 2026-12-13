@@ -12,14 +12,14 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 	"golang.org/x/mod/sumdb/dirhash"
 )
 
 func TestPreparedLocalCacheRealGoKeepsVetAtLongWorkspace(t *testing.T) {
-	source := os.Getenv("TRAVERSE_BOARD_GO_LPAC_FIXTURE")
+	source := os.Getenv("UNIVERSAL_CODE_GO_LPAC_FIXTURE")
 	if source == "" {
-		t.Skip("set TRAVERSE_BOARD_GO_LPAC_FIXTURE to an installed Go distribution for real LPAC module/vet validation")
+		t.Skip("set UNIVERSAL_CODE_GO_LPAC_FIXTURE to an installed Go distribution for real LPAC module/vet validation")
 	}
 	base := windowsTestTempDir(t)
 	toolchain, drydock := filepath.Join(base, "go"), filepath.Join(base, "workspace 项目,cache-"+strings.Repeat("long-", 12))

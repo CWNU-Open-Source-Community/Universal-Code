@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type cliWorkerRuntimeProvider struct {
@@ -104,9 +104,9 @@ func testCLISpecialistWorkerRuntime(t *testing.T, largeResult bool) {
 		}
 		t.Run(name, func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			runID := createCLIAgentBrowserRun(t, home, domain.RunExecutionPermissionFull, domain.BrowserNetworkOff)
-			st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+			st, err := store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

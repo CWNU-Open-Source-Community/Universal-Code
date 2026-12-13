@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 func (a *API) usageStatistics(request *http.Request) (any, *Page, error) {

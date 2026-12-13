@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // supervisorAcceptedToolExecutionPayload is only for an already persisted call,

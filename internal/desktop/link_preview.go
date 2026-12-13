@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 	_ "golang.org/x/image/webp"
 	"golang.org/x/net/html"
 )

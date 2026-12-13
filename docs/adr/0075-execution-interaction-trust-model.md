@@ -1,12 +1,14 @@
 # ADR 0075: Execution Interaction Trust Model
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0075-execution-interaction-trust-model.md)
+
 - Status: Accepted
 - Date: 2026-07-26
 - Scope: P12-A1, P12-A2, and P12-A3 on schema v86
 
 ## Context
 
-Prayu needs both useful code execution and long-lived debugging or cyber
+Universal-Code needs both useful code execution and long-lived debugging or cyber
 terminals. Treating all three as one permission level would make native Windows
 PowerShell the weakest boundary. Codex, Claude Code, and Strix use materially
 different execution models:
@@ -36,7 +38,7 @@ Official references used for this decision:
 
 ## Decision
 
-Prayu uses different trust models for different work surfaces:
+Universal-Code uses different trust models for different work surfaces:
 
 ```text
 Code:  Codex-style workspace sandbox + Claude-style stateless commands
@@ -141,7 +143,7 @@ and path-free CLI output. The integrated three-slice gate is recorded in
 
 ## 中文结论
 
-Prayu 不使用一个“完全访问”开关覆盖所有工作。Code 模式采用工作区受控的
+Universal-Code 不使用一个“完全访问”开关覆盖所有工作。Code 模式采用工作区受控的
 无状态命令；Debug 模式首先是用户终端，Agent 输入必须另行获得短期授权；
 Cyber 模式只有在隔离容器内才允许持久终端。原生 Windows 不会默认把完整
 PowerShell 交给模型。

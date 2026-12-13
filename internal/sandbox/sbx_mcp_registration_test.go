@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/sbxmcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sbxmcp"
 )
 
-const sbxTestMCPHelperName = "traverse-empty-0123456789abcdef0123456789abcdef"
+const sbxTestMCPHelperName = "universal-code-empty-0123456789abcdef0123456789abcdef"
 
 func sbxTestMCPMetadata(executable string) map[string]map[string]any {
 	request := map[string]any{
@@ -234,7 +234,7 @@ func TestSBXMCPStoredMetadataReaderNeverTreatsDanglingLinksAsMissing(t *testing.
 }
 
 func TestSBXMCPStoredRegistrationNameAndArgumentAreFixed(t *testing.T) {
-	for _, name := range []string{"", "unrelated", "traverse-empty-../secret", "traverse-empty-" + strings.Repeat("a", 31), "traverse-empty-" + strings.Repeat("G", 32)} {
+	for _, name := range []string{"", "unrelated", "universal-code-empty-../secret", "universal-code-empty-" + strings.Repeat("a", 31), "universal-code-empty-" + strings.Repeat("G", 32)} {
 		if sbxMCPHelperName(name) {
 			t.Fatal("non-product registration path was accepted")
 		}

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 type modelRouteSettings map[string]string

@@ -6,7 +6,7 @@ import (
 )
 
 func TestTUICommandOpensExactRunSnapshot(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "tui-run"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}

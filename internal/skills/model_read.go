@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 // ReadForModel resolves an exact embedded version. Both the current policy and

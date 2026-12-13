@@ -244,7 +244,7 @@ func (transport dockerEngineReadOnlyTransport) getExact(ctx context.Context, pat
 		return nil, newDockerObservationError(DockerObservationFailureInvalidResponse)
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "cyberagent-workbench/docker-observer-v1")
+	request.Header.Set("User-Agent", "github.com/CWNU-Open-Source-Community/Universal-Code/docker-observer-v1")
 	response, err := transport.doer.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {

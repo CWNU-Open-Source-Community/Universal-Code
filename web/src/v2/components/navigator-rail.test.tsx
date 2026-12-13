@@ -353,7 +353,7 @@ describe("V2NavigatorRail", () => {
   });
 
   it("supports keyboard focus preview, roving arrow keys on rail ticks, English localization, and modal-dialog shortcut guard", async () => {
-    window.localStorage.setItem("prayu.locale.v1", "en-US");
+    window.localStorage.setItem("universal-code.locale.v1", "en-US");
     const onJump = vi.fn();
     const user = userEvent.setup();
 

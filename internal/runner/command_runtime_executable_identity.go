@@ -1,6 +1,6 @@
 package runner
 
-import "cyberagent-workbench/internal/commandruntimeadapter"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 
 // The immutable adapter family distinguishes a native binary digest from a
 // pinned guest-template/path binding. Historical jobs retain the empty kind.

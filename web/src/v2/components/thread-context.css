@@ -1,12 +1,12 @@
-.v2-context-overlay { position:fixed; inset:0; z-index:950; display:flex; justify-content:flex-end; background:color-mix(in srgb, var(--prayu-primary-fg) 34%, transparent); }
-.v2-thread-context { box-sizing:border-box; width:min(760px, 94vw); height:100dvh; padding:20px 24px 36px; overflow:auto; background:var(--prayu-surface-solid); color:var(--v2-ink); box-shadow:-4px 0 30px var(--prayu-glass-shadow); font-size:14px; line-height:1.65; overflow-wrap:anywhere; }
+.v2-context-overlay { position:fixed; inset:0; z-index:950; display:flex; justify-content:flex-end; background:color-mix(in srgb, var(--universal-code-primary-fg) 34%, transparent); }
+.v2-thread-context { box-sizing:border-box; width:min(760px, 94vw); height:100dvh; padding:20px 24px 36px; overflow:auto; background:var(--universal-code-surface-solid); color:var(--v2-ink); box-shadow:-4px 0 30px var(--universal-code-glass-shadow); font-size:14px; line-height:1.65; overflow-wrap:anywhere; }
 .v2-thread-context > header { position:sticky; top:-20px; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; background:inherit; }
 .v2-thread-context h2 { margin:0; font-size:19px; font-weight:600; }
 .v2-thread-context h3 { margin:0 0 10px; font-size:16px; font-weight:600; }
 .v2-thread-context h4 { margin:0 0 8px; font-size:14px; font-weight:600; }
 .v2-thread-context strong { font-weight:600; }
 .v2-thread-context > section { padding:20px 0; border-top:1px solid var(--v2-border); }
-.v2-thread-context button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 11px; border:1px solid var(--v2-border); border-radius:8px; color:inherit; background:var(--prayu-panel-strong); font:inherit; cursor:pointer; }
+.v2-thread-context button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 11px; border:1px solid var(--v2-border); border-radius:8px; color:inherit; background:var(--universal-code-panel-strong); font:inherit; cursor:pointer; }
 .v2-thread-context button:disabled { opacity:.5; cursor:default; }
 .v2-thread-context button:hover:not(:disabled) { background:var(--v2-control-hover); color:var(--v2-ink); }
 .v2-thread-context button:focus-visible, .v2-thread-context summary:focus-visible, .v2-thread-context textarea:focus-visible { outline:2px solid var(--v2-accent); outline-offset:3px; }
@@ -33,5 +33,5 @@
 .v2-context-diagnostics-list time { display:block; color:var(--v2-muted); font-size:12px; }
 .v2-context-diagnostics-list p, .v2-context-notice p { margin:8px 0 0; }
 .v2-context-correction label { display:block; margin-bottom:7px; }
-.v2-context-correction textarea { box-sizing:border-box; width:100%; resize:vertical; min-height:110px; padding:10px 12px; border:1px solid var(--v2-border); border-radius:8px; background:var(--prayu-panel-strong); color:inherit; font:inherit; }
+.v2-context-correction textarea { box-sizing:border-box; width:100%; resize:vertical; min-height:110px; padding:10px 12px; border:1px solid var(--v2-border); border-radius:8px; background:var(--universal-code-panel-strong); color:inherit; font:inherit; }
 @media (max-width:600px) { .v2-thread-context { box-sizing:border-box; width:100%; max-width:100vw; padding:14px 16px 28px; } .v2-thread-context > header { top:-14px; } .v2-thread-context dl { grid-template-columns:1fr; gap:2px; } .v2-thread-context dd { margin-bottom:8px; } }

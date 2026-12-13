@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )

@@ -16,7 +16,7 @@ function selectedFile(path: string, content: string) {
 }
 
 it("uploads selected bytes only after confirmation and preserves the operation on response loss", async () => {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const installSkillPackage = vi.fn().mockRejectedValueOnce(new Error("response lost"))
     .mockResolvedValueOnce({ installation: { state: "staged", manifest: { name: "review" } } });
   const user = userEvent.setup();
@@ -46,7 +46,7 @@ it("uploads selected bytes only after confirmation and preserves the operation o
 });
 
 it("keeps directory uploads closed when an older service only supports ZIP installation", async () => {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   render(<QueryClientProvider client={new QueryClient()}><LocaleProvider><NativeSkillImport
     client={{ hasSkillInstallation: true, extensionInventory: vi.fn().mockResolvedValue({ onboarding: { plugin_import: true } }) } as unknown as APIClient}
   /></LocaleProvider></QueryClientProvider>);

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 func TestBindSourceIgnoresBuildOutputsButDetectsSourceChanges(t *testing.T) {

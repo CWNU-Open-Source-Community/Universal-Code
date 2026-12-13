@@ -1,5 +1,7 @@
 # ADR 0069: Go-Owned Browser Profiles, Target Scope, and Session Plan
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0069-go-owned-browser-profiles-target-scope-and-session-plan.md)
+
 ## Status
 
 Accepted for P11-A1/A2/A3 on 2026-07-22. This is a non-schema browser-control
@@ -7,7 +9,7 @@ foundation; SQLite remains at v84 and OpenAPI remains unchanged.
 
 ## Context
 
-Prayu needs a browser tool for Code-mode Web QA and authorized CTF Web analysis. The
+Universal-Code needs a browser tool for Code-mode Web QA and authorized CTF Web analysis. The
 Desktop currently embeds WebView2 only to render the React console. Loading adversarial
 pages into that renderer would mix the trusted UI with target content, cookies, navigation,
 and process lifetime. A second unsafe option would be to reuse a user's personal Chrome

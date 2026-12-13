@@ -9,7 +9,7 @@ import (
 
 func TestArtifactCLIListsReadsAndVerifiesCapturedScriptOutput(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -70,7 +70,7 @@ func TestArtifactCLIListsReadsAndVerifiesCapturedScriptOutput(t *testing.T) {
 }
 
 func TestArtifactCLIRejectsInvalidFiltersAndBounds(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "artifact", "list", "--stream", "combined"); code != 2 || !strings.Contains(stderr, "invalid artifact stream") {
 		t.Fatalf("invalid artifact stream was not rejected: code=%d stderr=%s", code, stderr)
 	}

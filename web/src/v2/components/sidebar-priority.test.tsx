@@ -35,7 +35,7 @@ async function enablePriority(user: ReturnType<typeof userEvent.setup>) {
 
 function group(name: string) { return within(screen.getByRole("region", { name })); }
 
-beforeEach(() => { localStorage.clear(); localStorage.setItem("prayu.locale.v1", "zh-CN"); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem("universal-code.locale.v1", "zh-CN"); });
 
 it("groups list rows in priority order, keeps pins first and restores the selected view", async () => {
   const waiting = { ...chat("approval", "running"), composer_state: "waiting_approval" as const };

@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const (

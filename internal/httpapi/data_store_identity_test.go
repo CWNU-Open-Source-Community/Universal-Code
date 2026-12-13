@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 // Embedding the public Store interface deliberately hides optional capabilities.

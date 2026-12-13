@@ -7,11 +7,11 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/gitmutation"
-	"cyberagent-workbench/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 )
 
 const threadGitPreparedEvent = "git.mutation_prepared"

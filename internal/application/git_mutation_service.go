@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 // GitMutationStore is the bounded store surface for the typed Git workflow.

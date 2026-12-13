@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // AgentRunnerMCPClient is the narrow application boundary around the Go-owned
@@ -78,7 +78,7 @@ func (e *MCPClientToolExecutor) ExecuteMCP(ctx context.Context,
 		CapabilityFingerprint: payload.CapabilityFingerprint,
 		Arguments:             payload.Arguments,
 		OperationID:           scope.InvocationID, Subject: subject, Authorizer: authorizer,
-		Workspace:             owned,
+		Workspace: owned,
 	})
 	if err != nil {
 		return toolgateway.MCPExecutionResult{}, err

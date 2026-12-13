@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 func TestPromotionReachesProviderOnceAndPreservesPairedHistory(t *testing.T) {

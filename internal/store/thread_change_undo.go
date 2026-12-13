@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 func (s *SQLiteStore) ClaimThreadChangeUndo(ctx context.Context, t workspacecheckpoint.Transaction) (workspacecheckpoint.Transaction, bool, error) {

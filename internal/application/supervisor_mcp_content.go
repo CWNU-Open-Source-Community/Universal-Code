@@ -11,13 +11,13 @@ import (
 	"image/png"
 	"strconv"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // MCP content remains an untrusted tool result, including prompt messages whose

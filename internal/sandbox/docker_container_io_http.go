@@ -185,7 +185,7 @@ func (transport dockerEngineContainerIOTransport) AttachOwnedStdin(ctx context.C
 		dockerContainerStdinAttachQuery) {
 		return newDockerContainerIOError(DockerContainerIOFailureInvalidResponse)
 	}
-	httpRequest.Header.Set("User-Agent", "cyberagent-workbench/docker-container-stdin-v1")
+	httpRequest.Header.Set("User-Agent", "github.com/CWNU-Open-Source-Community/Universal-Code/docker-container-stdin-v1")
 	httpRequest.Header.Set("Connection", "Upgrade")
 	httpRequest.Header.Set("Upgrade", "tcp")
 	response, err := transport.doer.Do(httpRequest)
@@ -369,7 +369,7 @@ func (transport dockerEngineContainerIOTransport) doStream(ctx context.Context,
 	if err != nil {
 		return nil, newDockerContainerIOError(DockerContainerIOFailureInvalidResponse)
 	}
-	request.Header.Set("User-Agent", "cyberagent-workbench/docker-container-io-v1")
+	request.Header.Set("User-Agent", "github.com/CWNU-Open-Source-Community/Universal-Code/docker-container-io-v1")
 	if method == http.MethodGet {
 		request.Header.Set("Accept", "application/x-tar")
 	}

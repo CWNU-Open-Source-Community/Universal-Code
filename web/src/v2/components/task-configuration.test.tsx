@@ -7,7 +7,7 @@ import { TaskConfiguration } from "./task-configuration";
 import { LocaleProvider } from "../../lib/locale";
 
 function render(ui: ReactElement) { return renderComponent(ui, { wrapper: LocaleProvider }); }
-beforeEach(() => { localStorage.removeItem("prayu.locale.v1"); });
+beforeEach(() => { localStorage.removeItem("universal-code.locale.v1"); });
 
 const view = (workspaceID = "workspace-1"): TaskConfigurationView => ({ version: "task_configuration.v1", workspace_id: workspaceID, profile: "code", requested_budget: { max_turns: 30, max_tool_calls: 40 }, budget: { max_turns: 12, max_tool_calls: 8 }, sources: [{ field: "budget.max_turns", source: "project" }, { field: "budget.max_tool_calls", source: "project" }], project_disposition: "applied", project: { protocol: "project_config.v1", read_only: false, allowed_profiles: [], excluded_path_count: 2, skill_suggestion_count: 1 }, project_fingerprint: "a".repeat(64), fingerprint: "b".repeat(64), rejections: [], capability_grant: false });
 const clientFixture = () => ({ previewTaskConfiguration: vi.fn().mockResolvedValue(view()), getRunTaskConfiguration: vi.fn().mockResolvedValue(view()), createThread: vi.fn() });
@@ -235,7 +235,7 @@ describe("TaskConfiguration presentation fixtures", () => {
   });
 
   it("localizes draft fields, help, saved legacy limits and errors in English", async () => {
-    localStorage.setItem("prayu.locale.v1", "en-US");
+    localStorage.setItem("universal-code.locale.v1", "en-US");
     const client = clientFixture();
     const { rerender, container } = render(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" onBudgetChange={vi.fn()} />);
     await screen.findByText("Effective execution limits");

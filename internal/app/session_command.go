@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func (a *App) sessionCommand(ctx context.Context, args []string) error {
@@ -48,7 +48,7 @@ func (a *App) sessionTree(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent session tree <session-id> [--json]")
+		return errors.New("usage: universal-code session tree <session-id> [--json]")
 	}
 	tree, err := application.NewContextContinuityService(a.store).
 		WithLifecycleHooks(a.newLifecycleHookEngine()).Tree(ctx, fs.Arg(0))
@@ -88,7 +88,7 @@ func (a *App) sessionContinuityCheckpoint(ctx context.Context, args []string) er
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent session checkpoint <run-id> [--title <text>] [--summary <text>] [--operator <id>] [--json]")
+		return errors.New("usage: universal-code session checkpoint <run-id> [--title <text>] [--summary <text>] [--operator <id>] [--json]")
 	}
 	node, err := application.NewContextContinuityService(a.store).
 		WithLifecycleHooks(a.newLifecycleHookEngine()).Checkpoint(ctx,
@@ -117,7 +117,7 @@ func (a *App) sessionContinuityBranch(ctx context.Context, action string, args [
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: cyberagent session %s <continuity-node-id> [--goal <text>] [--operator <id>] [--json]", action)
+		return fmt.Errorf("usage: universal-code session %s <continuity-node-id> [--goal <text>] [--operator <id>] [--json]", action)
 	}
 	kind := contextmgr.ContinuityNodeFork
 	if action == "resume" {
@@ -203,7 +203,7 @@ func (a *App) sessionSend(ctx context.Context, manager *session.Manager, args []
 		return apperror.New(apperror.CodeInvalidArgument, "session operation key cannot be blank")
 	}
 	if fs.NArg() < 2 {
-		return errors.New(`usage: cyberagent session send <session-id> "message" [--operation-key <key>]`)
+		return errors.New(`usage: universal-code session send <session-id> "message" [--operation-key <key>]`)
 	}
 	result, err := manager.SendWithOptions(ctx, fs.Arg(0), strings.Join(fs.Args()[1:], " "),
 		session.SendOptions{OperationKey: *operationKey})
@@ -232,7 +232,7 @@ func (a *App) sessionHistory(ctx context.Context, manager *session.Manager, args
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent session history <session-id> [--all]")
+		return errors.New("usage: universal-code session history <session-id> [--all]")
 	}
 	// An absent session must not read as an empty transcript: verify the
 	// session exists before reporting "no messages".

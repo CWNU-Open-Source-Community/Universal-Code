@@ -19,7 +19,7 @@ Prepares the fixed Standard Code fixtures and exercises the exact portable ZIP.
 Materializes the hash-bound Go, Node.js, Python, and Rust repositories, proves
 their fail/repair/pass oracle with locally installed toolchains, extracts the
 verified portable ZIP, and exercises default and safe operator-preview startup
-against an isolated CYBERAGENT_HOME.
+against an isolated UNIVERSAL_CODE_HOME.
 
 This is a packaged bootstrap for issue #140. It deliberately reports
 needs_full_matrix until both independent product and security reports are
@@ -70,7 +70,7 @@ public static class StandardCodePackagedE2ENative
             StringBuilder name = new StringBuilder(256);
             // desktopWindowsOptions pins this class. An error dialog or
             // another process's window is not a successfully started shell.
-            if (GetClassName(window, name, name.Capacity) > 0 && name.ToString() == "CyberAgentWorkbench") {
+            if (GetClassName(window, name, name.Capacity) > 0 && name.ToString() == "UniversalCode") {
                 result.Add(window);
             }
             return true;
@@ -507,7 +507,7 @@ $repositoriesRoot = Join-Path $harnessRoot "repositories"
 $fixtureReportPath = Join-Path $harnessRoot "fixture-set.json"
 [System.IO.Directory]::CreateDirectory($script:extractRoot) | Out-Null
 [System.IO.Directory]::CreateDirectory($script:isolatedHome) | Out-Null
-$script:database = Join-Path $script:isolatedHome "cyberagent.db"
+$script:database = Join-Path $script:isolatedHome "universal-code.db"
 $script:binary = $null
 $script:startedCandidates = [System.Collections.Generic.List[object]]::new()
 $script:activeCandidate = $null
@@ -520,7 +520,7 @@ $binaryHash = ""
 $bootstrapError = $null
 $bootstrapPhase = "candidate_provenance"
 $environmentNames = @(
-    "CYBERAGENT_HOME", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+    "UNIVERSAL_CODE_HOME", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
     "AZURE_CLIENT_SECRET", "GOOGLE_APPLICATION_CREDENTIALS", "SSH_AUTH_SOCK",
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"
 )
@@ -528,7 +528,7 @@ $previousEnvironment = @{}
 foreach ($name in $environmentNames) {
     $previousEnvironment[$name] = [System.Environment]::GetEnvironmentVariable($name, "Process")
 }
-$sentinelStem = "traverse-issue140-" + [guid]::NewGuid().ToString("N")
+$sentinelStem = "universal-code-issue140-" + [guid]::NewGuid().ToString("N")
 $sentinels = @(
     $sentinelStem + "-aws", $sentinelStem + "-azure", $sentinelStem + "-gcp",
     $sentinelStem + "-ssh", $sentinelStem + "-proxy"
@@ -594,7 +594,7 @@ try {
     Assert-E2ECondition ($zipHash -ceq [string]$manifest.zip_sha256) "portable_zip_hash"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $script:extractRoot)
-    $script:binary = Join-Path $script:extractRoot "TraverseBoard.exe"
+    $script:binary = Join-Path $script:extractRoot "Universal-Code.exe"
     Assert-E2ECondition (Test-Path -LiteralPath $script:binary -PathType Leaf) `
         "packaged_binary_missing"
     $binaryHash = Get-SHA256 $script:binary
@@ -606,7 +606,7 @@ try {
     })
 
     $bootstrapPhase = "isolated_environment"
-    [System.Environment]::SetEnvironmentVariable("CYBERAGENT_HOME", $script:isolatedHome, "Process")
+    [System.Environment]::SetEnvironmentVariable("UNIVERSAL_CODE_HOME", $script:isolatedHome, "Process")
     [System.Environment]::SetEnvironmentVariable("AWS_ACCESS_KEY_ID", $sentinels[0], "Process")
     [System.Environment]::SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", $sentinels[0], "Process")
     [System.Environment]::SetEnvironmentVariable("AZURE_CLIENT_SECRET", $sentinels[1], "Process")
@@ -842,7 +842,7 @@ foreach ($result in $results) {
 if ($bootstrapFailed) { throw "Standard Code packaged E2E bootstrap failed" }
 
 if ($productReportProvided) {
-    $candidateBinary = Join-Path $outputRoot "TraverseBoard.exe"
+    $candidateBinary = Join-Path $outputRoot "Universal-Code.exe"
     $candidateArchive = Join-Path $outputRoot ([string]$manifest.zip_name)
     Push-Location $repositoryRoot
     try {

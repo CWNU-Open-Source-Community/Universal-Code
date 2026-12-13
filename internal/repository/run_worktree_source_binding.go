@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"cyberagent-workbench/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
 )
 
 // CaptureSourceRepositoryBinding observes identity even while a native Git

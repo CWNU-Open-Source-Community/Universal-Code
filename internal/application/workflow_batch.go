@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 )
 
 // WithBatchDelivery shares the operator workbench's current owner tokens and

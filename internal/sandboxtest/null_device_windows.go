@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	localSandboxHostMutexName = `Local\TraverseBoard.LocalSandbox.Test.Host.v1`
-	prepareSystemDriveEnv     = "TRAVERSE_BOARD_LOCAL_SANDBOX_TEST_HOST_PREP"
+	localSandboxHostMutexName = `Local\UniversalCode.LocalSandbox.Test.Host.v1`
+	prepareSystemDriveEnv     = "UNIVERSAL_CODE_LOCAL_SANDBOX_TEST_HOST_PREP"
 	systemDriveMetadataAccess = windows.ACCESS_MASK(windows.FILE_READ_ATTRIBUTES |
 		windows.FILE_READ_EA | windows.READ_CONTROL | windows.SYNCHRONIZE)
 	systemMandatoryLabelACEType   = 0x11

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 func validateBunPlan(plan projectprep.Plan) error {
@@ -39,7 +39,7 @@ func resetBunCache(ctx context.Context, root *os.Root, plan projectprep.Plan, ch
 	if err := root.RemoveAll(directory); err != nil {
 		return err
 	}
-	return writeAtomic(root, path.Join(directory, ".traverse-bun-cache"), []byte("Bun 1.4.3 verified registry cache\n"), 0600)
+	return writeAtomic(root, path.Join(directory, ".universal-code-bun-cache"), []byte("Bun 1.4.3 verified registry cache\n"), 0600)
 }
 
 // Bun's fixed-version cache consumes extracted package/ tarballs. Shared

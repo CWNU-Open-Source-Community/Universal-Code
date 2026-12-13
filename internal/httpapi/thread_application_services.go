@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const (
@@ -60,7 +60,7 @@ func (a *API) serveThreadApplicationServices(w http.ResponseWriter, r *http.Requ
 		token, method = a.controlTokenHash, http.MethodPost
 	}
 	if !a.authorized(r, token) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}

@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestRunCapabilityReadinessProjectsStableFailureReasons(t *testing.T) {

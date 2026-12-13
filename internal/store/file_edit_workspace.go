@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 // FileEditWorkspaceBelongsToRun checks durable ownership, including historical

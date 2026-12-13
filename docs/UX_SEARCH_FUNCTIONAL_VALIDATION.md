@@ -1,5 +1,7 @@
 # 联网搜索功能修复与真实验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_SEARCH_FUNCTIONAL_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-13–14。工作树：`<workspace>`，分支 `codex/ux-journey-convergence`。本批未提交、推送或发布；既有用户软件和数据库保持原状。
@@ -8,7 +10,7 @@
 
 **本批历史应用已构建并交用户自行验收；后续交付状态见公开审阅说明。** 用户最新明确“不真实验收了，给我最新的应用我自己来验收”，因此停止新的真实验收，不再以完整模型答复通过作为构包前提。最终修复已定向通过，60源码/116资产无漂移；EXE仅以本地未提交预览交付，不伪造actual-pass收据。第十次普通Thread已有20来源、6快照和8真实引用，但最终答复前超窗；该问题随后完成旧段token预算修复和真实封存数据离线拟合。Case11自然finish但0citation，也未标完整验收通过。用户撤销后0新请求，等待用户试用反馈。
 
-[本批历史应用]（本地保留证据，未公开：`output/playwright/ux-search-functional/delivery-final/TraverseBoard-UX-Web-Search.exe`）：105903616字节，SHA256 `92234bb44ba0ca2a1148d7fadec562c810a09a1b49d4aef39dcec64420c653bc`，版本v0.1.0-ux-web-search/Modified=true。Go build退出0、20静态检查通过，60owner/116资产/1820实际构建输入前后一致；root独立文件大小与SHA核对一致。最终combined-v5 SHA `5b5d7d57eb36038b668d8194a84aaf326c76948c250b4b6d635734c6f545c00b`。EXE未启动、原软件和数据库未修改，本批不提交/推送/发布；旧delivery候选不可交付。v4构包脚本依据显式用户自行验收指令，不要求或伪造真实pass收据；旧v1–v3门槛与失败证据保留。
+[本批历史应用]（本地保留证据，未公开：`output/playwright/ux-search-functional/delivery-final/UniversalCode-UX-Web-Search.exe`）：105903616字节，SHA256 `92234bb44ba0ca2a1148d7fadec562c810a09a1b49d4aef39dcec64420c653bc`，版本v0.1.0-ux-web-search/Modified=true。Go build退出0、20静态检查通过，60owner/116资产/1820实际构建输入前后一致；root独立文件大小与SHA核对一致。最终combined-v5 SHA `5b5d7d57eb36038b668d8194a84aaf326c76948c250b4b6d635734c6f545c00b`。EXE未启动、原软件和数据库未修改，本批不提交/推送/发布；旧delivery候选不可交付。v4构包脚本依据显式用户自行验收指令，不要求或伪造真实pass收据；旧v1–v3门槛与失败证据保留。
 
 ## 修复内容与原因
 

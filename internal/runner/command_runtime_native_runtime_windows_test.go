@@ -15,8 +15,8 @@ import (
 
 func TestCommandRuntimeNativeDevelopmentRuntimeRetainsLaunchBindings(t *testing.T) {
 	for _, fixture := range []struct{ name, variable string }{
-		{"node", "TRAVERSE_TEST_NODE_PATH"},
-		{"python", "TRAVERSE_TEST_PYTHON_PATH"},
+		{"node", "UNIVERSAL_CODE_TEST_NODE_PATH"},
+		{"python", "UNIVERSAL_CODE_TEST_PYTHON_PATH"},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			executable := os.Getenv(fixture.variable)

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 func taskCandidatesURL(workspaceID, profile string) string {

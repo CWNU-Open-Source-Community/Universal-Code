@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestPortableSnapshotExcludesGitAdministrationBeforeAcquisition(t *testing.T) {

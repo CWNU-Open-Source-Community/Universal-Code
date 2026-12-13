@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type readinessTransport struct {

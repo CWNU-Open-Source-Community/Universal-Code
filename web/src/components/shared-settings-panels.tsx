@@ -6,7 +6,7 @@ import type { CodeIntelQualificationView, CodeIntelServerView, ExtensionMCPServe
   ExtensionPluginInstallationView, HealthView } from "../api/types";
 import { useLocale } from "../lib/locale";
 import { HookDiagnostics, PluginLifecycleControls } from "./plugin-lifecycle";
-import { PrayuBrand } from "./prayu-brand";
+import { UniversalCodeBrand } from "./universal-code-brand";
 import { MCPRegistrationForm, MCPReviewControls, PluginImportForm, PluginReviewControls } from "./extension-onboarding";
 import { LSPConfigurationCard, LSPConfigurationForm } from "./lsp-onboarding";
 import { NativeSkillImport } from "./native-skill-import";
@@ -86,8 +86,8 @@ export function ShortcutSettings() {
 
 export function AboutSettings({ desktop, health }: { desktop: boolean; health: HealthView | null }) {
   const { t } = useLocale();
-  return <section className="settings-page-section about-prayu">
-    <PrayuBrand className="about-mark" variant="icon" />
+  return <section className="settings-page-section about-universal-code">
+    <UniversalCodeBrand className="about-mark" variant="icon" />
     <h1>Universal-Code</h1>
     <dl className="settings-row-list">
       <div><dt>{t("应用版本", "Application version")}</dt><dd>{health?.app_version ?? "dev"}</dd></div>
@@ -312,7 +312,7 @@ function MCPServerCard({ action, client, server, onOpenTask, credentialCapabilit
     "quarantined"].includes(server.state);
   const disableable = !["disabled", "revoked"].includes(server.state);
   const builtin = isBuiltinComputerUseServer(server);
-  const target = builtin ? t("由 Universal Code 宿主提供的 Windows 应用操作", "Windows app control provided by the Universal Code host") : server.native_source
+  const target = builtin ? t("由 Universal-Code 宿主提供的 Windows 应用操作", "Windows app control provided by the Universal-Code host") : server.native_source
     ? `${t("插件组件", "Plugin component")}: ${server.native_source.component_id}` : server.target;
   return <article className="extension-card">
     <header><div><PlugZap aria-hidden="true" size={17} />

@@ -5,17 +5,17 @@ import (
 	"strconv"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/operationreceipt"
-	"cyberagent-workbench/internal/operatoraction"
-	"cyberagent-workbench/internal/runactivity"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/threadtranscript"
-	"cyberagent-workbench/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operationreceipt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operatoraction"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
 )
 
 type IndexView struct {

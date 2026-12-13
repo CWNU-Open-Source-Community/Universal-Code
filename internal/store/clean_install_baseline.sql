@@ -7,7 +7,7 @@ CREATE TABLE agent_admission_operations (
 		CHECK(length(operation_key_digest) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_attempt_mutations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE agent_attempt_mutations (
 		CHECK(length(request_fingerprint) = 64),
 		CHECK(kind IN ('start', 'usage', 'continue', 'crash'))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_attempts (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE agent_attempts (
 			OR (status = 'interrupted' AND finished_at IS NOT NULL AND length(trim(failure_code)) > 0
 				AND length(trim(failure_reason)) > 0 AND notification_message_id = ''))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_completion_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE agent_completion_operations (
 		CHECK(length(operation_key_digest) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_completion_reports (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -104,7 +104,7 @@ CREATE TABLE agent_completion_reports (
 		CHECK(length(CAST(work_item_ids_json AS BLOB)) <= 8192),
 		CHECK(length(CAST(note_ids_json AS BLOB)) <= 8192)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_dependency_edge_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -114,7 +114,7 @@ CREATE TABLE agent_dependency_edge_operations (
 		CHECK(length(operation_key_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_dependency_edges (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -146,7 +146,7 @@ CREATE TABLE agent_dependency_edges (
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL),
 		CHECK(resolved_at IS NULL OR (julianday(resolved_at) IS NOT NULL AND julianday(resolved_at) >= julianday(created_at)))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_dependency_wakes (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -162,9 +162,9 @@ CREATE TABLE agent_dependency_wakes (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 2048 AND instr(reason, char(0)) = 0),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "agent_graph_snapshots" (id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,version INTEGER NOT NULL CHECK(version>0),protocol_version TEXT NOT NULL CHECK(protocol_version='agent_graph.v1'),root_agent_id TEXT NOT NULL,node_count INTEGER NOT NULL CHECK(node_count BETWEEN 1 AND 257),pending_message_count INTEGER NOT NULL CHECK(pending_message_count BETWEEN 0 AND 32896),state_json TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(run_id,root_agent_id) REFERENCES agent_nodes(run_id,id) ON DELETE CASCADE,UNIQUE(run_id,version));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_message_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -174,7 +174,7 @@ CREATE TABLE agent_message_operations (
 		CHECK(length(operation_key_digest) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_messages (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -198,7 +198,7 @@ CREATE TABLE agent_messages (
 		CHECK((status = 'pending' AND consumed_at IS NULL)
 			OR (status = 'consumed' AND consumed_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE agent_nodes (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -239,7 +239,7 @@ CREATE TABLE agent_nodes (
 		CHECK((status IN ('completed', 'failed', 'cancelled') AND finished_at IS NOT NULL)
 			OR (status NOT IN ('completed', 'failed', 'cancelled') AND finished_at IS NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE analyzer_execution_capabilities (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -291,7 +291,7 @@ CREATE TABLE analyzer_execution_capabilities (
 		CHECK(COALESCE(json_extract(payload_json, '$.subprocess_authorized'), 1) = 0),
 		CHECK(COALESCE(json_extract(payload_json, '$.host_process_authorized'), 1) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE analyzer_execution_consumptions (
 		id TEXT PRIMARY KEY,
 		capability_id TEXT NOT NULL UNIQUE,
@@ -325,7 +325,7 @@ CREATE TABLE analyzer_execution_consumptions (
 		CHECK(COALESCE(json_extract(payload_json, '$.raw_request_included'), 1) = 0),
 		CHECK(COALESCE(json_extract(payload_json, '$.raw_result_included'), 1) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE analyzer_executions (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -390,7 +390,7 @@ CREATE TABLE analyzer_executions (
 		CHECK(COALESCE(json_extract(payload_json, '$.subprocess_enabled'), 1) = 0),
 		CHECK(COALESCE(json_extract(payload_json, '$.host_process_authorized'), 1) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE analyzer_start_intents (
 		id TEXT PRIMARY KEY,
 		request_id TEXT NOT NULL,
@@ -438,7 +438,7 @@ CREATE TABLE analyzer_start_intents (
 		CHECK(COALESCE(json_extract(payload_json, '$.raw_output_included'), 1) = 0),
 		CHECK(json_type(payload_json, '$.authority') = 'object')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE analyzer_start_lifecycle_receipts (
 		id TEXT PRIMARY KEY,
 		request_id TEXT NOT NULL,
@@ -487,7 +487,7 @@ CREATE TABLE analyzer_start_lifecycle_receipts (
 		CHECK(COALESCE(json_extract(payload_json, '$.artifact_committed'), 1) = 0),
 		CHECK(json_type(payload_json, '$.authority') = 'object')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE analyzer_start_requests (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -538,7 +538,7 @@ CREATE TABLE analyzer_start_requests (
 		CHECK(COALESCE(json_extract(payload_json, '$.process_starter_present'), 1) = 0),
 		CHECK(json_type(payload_json, '$.authority') = 'object')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE approval_computer_use_app_grant_scopes (
 		grant_id TEXT PRIMARY KEY,
 		source_approval_id TEXT NOT NULL,
@@ -549,7 +549,7 @@ CREATE TABLE approval_computer_use_app_grant_scopes (
 		CHECK(length(app_id) BETWEEN 1 AND 65536 AND instr(app_id, char(0)) = 0),
 		CHECK(length(scope_fingerprint) = 64 AND scope_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE approval_grant_consumptions (
 		id TEXT PRIMARY KEY,
 		grant_id TEXT NOT NULL,
@@ -571,7 +571,7 @@ CREATE TABLE approval_grant_consumptions (
 			AND consumption_fingerprint = lower(consumption_fingerprint)
 			AND consumption_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE approval_grant_operations (
 		operation_key TEXT PRIMARY KEY,
 		grant_id TEXT NOT NULL,
@@ -585,7 +585,7 @@ CREATE TABLE approval_grant_operations (
 		CHECK(length(operation_key) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE approval_operations (
 		idempotency_key TEXT PRIMARY KEY,
 		approval_id TEXT NOT NULL,
@@ -599,7 +599,7 @@ CREATE TABLE approval_operations (
 		CHECK(length(idempotency_key) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE approval_session_grants (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -625,7 +625,7 @@ CREATE TABLE approval_session_grants (
 		CHECK((status = 'active' AND revoked_at IS NULL AND revoked_by = '' AND revocation_reason = '') OR
 			(status = 'revoked' AND revoked_at IS NOT NULL AND length(trim(revoked_by)) > 0))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE artifacts (
 			id TEXT PRIMARY KEY,
 			workspace_id TEXT NOT NULL,
@@ -634,7 +634,7 @@ CREATE TABLE artifacts (
 			kind TEXT NOT NULL,
 			created_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_mailbox (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL,
@@ -661,7 +661,7 @@ CREATE TABLE batch_delivery_mailbox (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_merge_queues (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL,
@@ -692,7 +692,7 @@ CREATE TABLE batch_delivery_merge_queues (
 		CHECK(length(created_by) BETWEEN 1 AND 256),
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_merge_steps (
 		queue_id TEXT NOT NULL,
 		step_index INTEGER NOT NULL,
@@ -716,7 +716,7 @@ CREATE TABLE batch_delivery_merge_steps (
 		CHECK(julianday(created_at) IS NOT NULL),
 		CHECK(completed_at IS NULL OR julianday(completed_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_plans (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -748,7 +748,7 @@ CREATE TABLE batch_delivery_plans (
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL
 			AND julianday(updated_at) >= julianday(created_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_receipts (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL,
@@ -784,7 +784,7 @@ CREATE TABLE batch_delivery_receipts (
 		CHECK(length(operation_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_reviews (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL,
@@ -817,7 +817,7 @@ CREATE TABLE batch_delivery_reviews (
 		CHECK(length(operation_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE batch_delivery_workspaces (
 		plan_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -858,7 +858,7 @@ CREATE TABLE batch_delivery_workspaces (
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL
 			AND julianday(updated_at) >= julianday(created_at))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_launch_attempts (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -894,7 +894,7 @@ CREATE TABLE browser_launch_attempts (
 		CHECK(json_extract(payload_json, '$.authority.request_replay') = 0),
 		CHECK(json_extract(payload_json, '$.authority.artifact_commit') = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_launch_leases (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -924,7 +924,7 @@ CREATE TABLE browser_launch_leases (
 		CHECK(json_extract(payload_json, '$.authority.request_replay') = 0),
 		CHECK(json_extract(payload_json, '$.authority.artifact_commit') = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_launch_preparation_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -936,7 +936,7 @@ CREATE TABLE browser_launch_preparation_operations (
 		CHECK(length(key_digest) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_launch_review_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -946,7 +946,7 @@ CREATE TABLE browser_launch_review_operations (
 		CHECK(length(key_digest) = 64),
 		CHECK(length(request_fingerprint) = 64)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_launch_reviews (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -994,12 +994,12 @@ CREATE TABLE browser_launch_reviews (
 		CHECK(json_extract(payload_json, '$.authority.request_replay') = 0),
 		CHECK(json_extract(payload_json, '$.authority.artifact_commit') = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_network_access_operations (
  key_digest TEXT PRIMARY KEY CHECK(length(key_digest)=64), fingerprint TEXT NOT NULL CHECK(length(fingerprint)=64),
  result_json TEXT NOT NULL CHECK(json_valid(result_json)), requested_by TEXT NOT NULL, created_at TEXT NOT NULL
  );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_network_evidence_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -1011,7 +1011,7 @@ CREATE TABLE browser_network_evidence_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_network_evidences (
 		id TEXT PRIMARY KEY,
 		fingerprint TEXT NOT NULL UNIQUE,
@@ -1053,7 +1053,7 @@ CREATE TABLE browser_network_evidences (
 			AND julianday(expires_at) IS NOT NULL
 			AND julianday(expires_at) > julianday(completed_at))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_network_requests (
  id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id),
  session_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
@@ -1063,7 +1063,7 @@ CREATE TABLE browser_network_requests (
  body_sha256 TEXT NOT NULL CHECK(length(body_sha256)=64), body_bytes INTEGER NOT NULL CHECK(body_bytes BETWEEN 0 AND 1048576),
  expires_at TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('paused','consumed','dispatched','failed','invalidated'))
  );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_network_review_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -1075,7 +1075,7 @@ CREATE TABLE browser_network_review_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_network_reviews (
 		id TEXT PRIMARY KEY,
 		fingerprint TEXT NOT NULL UNIQUE,
@@ -1107,7 +1107,7 @@ CREATE TABLE browser_network_reviews (
 			AND length(reviewer_identity) BETWEEN 1 AND 256 AND instr(reviewer_identity, char(0)) = 0),
 		CHECK(julianday(reviewed_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_runtime_checkpoints (
 		id TEXT PRIMARY KEY,
 		runtime_id TEXT NOT NULL,
@@ -1178,7 +1178,7 @@ CREATE TABLE browser_runtime_checkpoints (
 		CHECK(json_extract(payload_json, '$.personal_profile_used') = 0),
 		CHECK(json_extract(payload_json, '$.full_cdp_used') = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE browser_runtime_receipts (
 		id TEXT PRIMARY KEY,
 		runtime_id TEXT NOT NULL UNIQUE,
@@ -1240,12 +1240,12 @@ CREATE TABLE browser_runtime_receipts (
 		CHECK(json_extract(payload_json, '$.personal_profile_used') = 0),
 		CHECK(json_extract(payload_json, '$.full_cdp_used') = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE chat_schedule_operations (
 	operation_key_digest TEXT PRIMARY KEY, invocation_id TEXT NOT NULL UNIQUE REFERENCES run_tool_calls(id) ON DELETE CASCADE,
 	request_fingerprint TEXT NOT NULL, result_json TEXT NOT NULL CHECK(json_valid(result_json))
 );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE child_task_assignments (
 		proposal_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -1272,7 +1272,7 @@ CREATE TABLE child_task_assignments (
 		CHECK(json_valid(dependency_ordinals_json)),
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE child_task_proposal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -1282,7 +1282,7 @@ CREATE TABLE child_task_proposal_operations (
 		CHECK(length(operation_key_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE child_task_proposals (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -1313,7 +1313,7 @@ CREATE TABLE child_task_proposals (
 		CHECK(version >= 1),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE child_task_review_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -1324,7 +1324,7 @@ CREATE TABLE child_task_review_operations (
 		CHECK(length(operation_key_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE command_runtime_job_agents (
 		job_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -1344,7 +1344,7 @@ CREATE TABLE command_runtime_job_agents (
 			OR (attribution_source IN ('recorded', 'supervisor_root')
 				AND agent_id IS NOT NULL AND agent_attempt_id IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "command_runtime_jobs" (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1534,7 +1534,7 @@ CREATE TABLE "command_runtime_jobs" (
 		CHECK(stderr_sha256 = '' OR (stderr_sha256 = lower(stderr_sha256)
 			AND stderr_sha256 NOT GLOB '*[^0-9a-f]*'))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE context_memories (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1579,7 +1579,7 @@ CREATE TABLE context_memories (
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL
 			AND julianday(updated_at) >= julianday(created_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE context_memory_candidates (
 		id TEXT PRIMARY KEY,
 		workspace_id TEXT NOT NULL,
@@ -1609,7 +1609,7 @@ CREATE TABLE context_memory_candidates (
 			AND COALESCE(json_array_length(payload_json,'$.source.evidence_ids'),0)=0)),
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at)>=julianday(created_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE context_summaries (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			task_id TEXT NOT NULL,
@@ -1620,7 +1620,7 @@ CREATE TABLE context_summaries (
 			token_estimate INTEGER NOT NULL,
 			created_at TEXT NOT NULL
 		, protocol_version TEXT NOT NULL DEFAULT 'handoff_memory.v0', previous_summary_id INTEGER REFERENCES context_summaries(id), content_sha256 TEXT NOT NULL DEFAULT '', compacted_message_count INTEGER NOT NULL DEFAULT 0);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE controlled_command_execution_intents (
 		request_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1646,7 +1646,7 @@ CREATE TABLE controlled_command_execution_intents (
 		CHECK(kind IN ('git-status', 'git-diff-check', 'go-version',
 			'powershell-workspace-list'))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE controlled_command_execution_receipts (
 		request_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1716,7 +1716,7 @@ CREATE TABLE controlled_command_execution_receipts (
 			AND network_requested = 0 AND persistent_process = 0
 			AND product_execution_enabled = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE controlled_command_proposal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -1743,7 +1743,7 @@ CREATE TABLE controlled_command_proposal_operations (
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(requested_by = 'run_supervisor')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE controlled_command_proposal_results (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1793,7 +1793,7 @@ CREATE TABLE controlled_command_proposal_results (
 		CHECK(instruction_authorized = 0 AND raw_output_persisted = 0
 			AND automatic_retry_allowed = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE controlled_command_proposal_reviews (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1842,7 +1842,7 @@ CREATE TABLE controlled_command_proposal_reviews (
 			AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE controlled_command_proposals (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -1900,7 +1900,7 @@ CREATE TABLE controlled_command_proposals (
 			AND proposal_fingerprint = lower(proposal_fingerprint)
 			AND proposal_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE delivery_checkpoint_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -1920,7 +1920,7 @@ CREATE TABLE delivery_checkpoint_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE delivery_checkpoints (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -1993,7 +1993,7 @@ CREATE TABLE delivery_checkpoints (
 			AND instr(requested_by, char(0)) = 0),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE delivery_gate_enrollments (
 		run_id TEXT PRIMARY KEY,
 		selection_id TEXT NOT NULL UNIQUE,
@@ -2001,7 +2001,7 @@ CREATE TABLE delivery_gate_enrollments (
 		FOREIGN KEY(run_id) REFERENCES runs(id) ON DELETE RESTRICT,
 		FOREIGN KEY(selection_id) REFERENCES plan_delivery_selections(id) ON DELETE RESTRICT
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE drydock_cleanup_operations (
  operation_key_sha256 TEXT PRIMARY KEY CHECK(length(operation_key_sha256)=64),
  request_fingerprint TEXT NOT NULL CHECK(length(request_fingerprint)=64),
@@ -2015,7 +2015,7 @@ CREATE TABLE drydock_cleanup_operations (
  CHECK((status='prepared' AND receipt_id IS NULL AND completed_at IS NULL) OR
  (status='completed' AND receipt_id IS NOT NULL AND julianday(completed_at) IS NOT NULL))
 );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE drydock_delivery_proposals (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2062,7 +2062,7 @@ CREATE TABLE drydock_delivery_proposals (
 			AND source_overwrite_allowed = 0),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE drydock_lifecycle_receipts (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2104,7 +2104,7 @@ CREATE TABLE drydock_lifecycle_receipts (
 		CHECK((outcome = 'succeeded' AND reason_code = '') OR (outcome <> 'succeeded' AND length(reason_code) > 0)),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE drydock_workspace_trust (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2152,7 +2152,7 @@ CREATE TABLE drydock_workspace_trust (
 		CHECK(grants_process_authority = 0),
 		CHECK(julianday(confirmed_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE drydock_workspaces (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2235,7 +2235,7 @@ CREATE TABLE drydock_workspaces (
 				AND julianday(cleaned_at) >= julianday(updated_at))
 			OR (state <> 'cleaned' AND cleaned_at IS NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			task_id TEXT,
@@ -2245,7 +2245,7 @@ CREATE TABLE events (
 			payload_json TEXT,
 			created_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE file_edit_apply_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -2295,7 +2295,7 @@ CREATE TABLE file_edit_apply_operations (
 		CHECK(applied_by = trim(applied_by) AND length(applied_by) BETWEEN 1 AND 256
 			AND instr(applied_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE file_edit_apply_results (
 		operation_key_digest TEXT PRIMARY KEY,
 		status TEXT NOT NULL,
@@ -2310,7 +2310,7 @@ CREATE TABLE file_edit_apply_results (
 		CHECK(reason_code = trim(reason_code) AND instr(reason_code, char(0)) = 0),
 		CHECK(event_sequence > 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "file_edit_auto_authorizations" (
 		edit_id TEXT PRIMARY KEY REFERENCES file_edits(id) ON DELETE RESTRICT,
 		operation_key_digest TEXT NOT NULL UNIQUE CHECK(length(operation_key_digest)=64),
@@ -2343,7 +2343,7 @@ CREATE TABLE "file_edit_auto_authorizations" (
 			OR (operation_kind IN ('create','replace','delete') AND destination_path=''
 				AND destination_original_hash='' AND destination_proposed_hash=''))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE file_edits (
 			id TEXT PRIMARY KEY,
 			session_id TEXT,
@@ -2361,7 +2361,7 @@ CREATE TABLE file_edits (
 			updated_at TEXT NOT NULL
 		, operation_kind TEXT NOT NULL DEFAULT 'replace'
 		CHECK(operation_kind IN ('replace', 'create', 'move', 'delete')), destination_path TEXT NOT NULL DEFAULT '', destination_original_hash TEXT NOT NULL DEFAULT '', destination_proposed_hash TEXT NOT NULL DEFAULT '');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_acceptance_decisions (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2392,7 +2392,7 @@ CREATE TABLE finding_acceptance_decisions (
 			AND length(CAST(reason AS BLOB)) <= 8192 AND instr(reason, char(0)) = 0),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_acceptance_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -2415,7 +2415,7 @@ CREATE TABLE finding_acceptance_operations (
 		CHECK(decided_by = trim(decided_by) AND length(decided_by) BETWEEN 1 AND 256
 			AND instr(decided_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_artifact_evidence (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2460,7 +2460,7 @@ CREATE TABLE finding_artifact_evidence (
 		CHECK(note = trim(note) AND length(note) BETWEEN 1 AND 2048
 			AND length(CAST(note AS BLOB)) <= 8192 AND instr(note, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_artifact_evidence_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -2483,7 +2483,7 @@ CREATE TABLE finding_artifact_evidence_operations (
 		CHECK(attached_by = trim(attached_by) AND length(attached_by) BETWEEN 1 AND 256
 			AND instr(attached_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_evidence (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2526,7 +2526,7 @@ CREATE TABLE finding_evidence (
 			AND instr('/' || relative_path || '/', '/../') = 0),
 		CHECK(line_start >= 0 AND line_end >= line_start AND confidence BETWEEN 0 AND 100)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_fix_decisions (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2557,7 +2557,7 @@ CREATE TABLE finding_fix_decisions (
 			AND length(CAST(reason AS BLOB)) <= 8192 AND instr(reason, char(0)) = 0),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_fix_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -2580,7 +2580,7 @@ CREATE TABLE finding_fix_operations (
 		CHECK(decided_by = trim(decided_by) AND length(decided_by) BETWEEN 1 AND 256
 			AND instr(decided_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_remediation_evidence (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2627,7 +2627,7 @@ CREATE TABLE finding_remediation_evidence (
 		CHECK(note = trim(note) AND length(note) BETWEEN 1 AND 2048
 			AND length(CAST(note AS BLOB)) <= 8192 AND instr(note, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_remediation_evidence_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -2652,7 +2652,7 @@ CREATE TABLE finding_remediation_evidence_operations (
 		CHECK(attached_by = trim(attached_by) AND length(attached_by) BETWEEN 1 AND 256
 			AND instr(attached_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_reports (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -2690,7 +2690,7 @@ CREATE TABLE finding_reports (
 			AND evidence_count = 0 AND version = 1) OR
 			(status = 'generated' AND length(projection_digest) = 64 AND version = 2))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_validation_decisions (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2720,7 +2720,7 @@ CREATE TABLE finding_validation_decisions (
 		CHECK(status != 'validated' OR artifact_evidence_count > 0),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE finding_validation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -2743,7 +2743,7 @@ CREATE TABLE finding_validation_operations (
 		CHECK(decided_by = trim(decided_by) AND length(decided_by) BETWEEN 1 AND 256
 			AND instr(decided_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE findings (
 		id TEXT PRIMARY KEY,
 		report_id TEXT NOT NULL,
@@ -2784,7 +2784,7 @@ CREATE TABLE findings (
 		CHECK(line_start >= 0 AND line_end >= line_start AND confidence BETWEEN 0 AND 100),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE git_advanced_operations (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2845,7 +2845,7 @@ CREATE TABLE git_advanced_operations (
 				AND julianday(started_at) IS NOT NULL AND julianday(completed_at) IS NOT NULL
 				AND julianday(completed_at) >= julianday(started_at)))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE git_advanced_sequences (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2883,7 +2883,7 @@ CREATE TABLE git_advanced_sequences (
 		CHECK((status IN ('active','conflicted') AND completed_at IS NULL)
 			OR (status IN ('completed','aborted','failed') AND julianday(completed_at) IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE git_managed_worktrees (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2924,7 +2924,7 @@ CREATE TABLE git_managed_worktrees (
 		CHECK((present = 1 AND removed_at IS NULL)
 			OR (present = 0 AND locked = 0 AND julianday(removed_at) IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE git_mutation_operations (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2951,7 +2951,7 @@ CREATE TABLE git_mutation_operations (
 		CHECK(json_valid(spec_json) AND length(spec_json) BETWEEN 1 AND 32768),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE git_remote_operations (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -2983,7 +2983,7 @@ CREATE TABLE git_remote_operations (
 		CHECK(length(operation_key_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE github_review_connections (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3011,7 +3011,7 @@ CREATE TABLE github_review_connections (
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL
 			AND julianday(updated_at) >= julianday(created_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE github_review_evidence_graphs (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3031,7 +3031,7 @@ CREATE TABLE github_review_evidence_graphs (
 		CHECK(json_valid(graph_json) AND length(graph_json) BETWEEN 2 AND 16777216),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE github_review_snapshots (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3056,7 +3056,7 @@ CREATE TABLE github_review_snapshots (
 		CHECK(json_valid(snapshot_json) AND length(snapshot_json) BETWEEN 2 AND 16777216),
 		CHECK(julianday(fetched_at) IS NOT NULL AND julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE github_review_write_operations (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3106,7 +3106,7 @@ CREATE TABLE github_review_write_operations (
 				AND julianday(started_at) IS NOT NULL AND julianday(completed_at) IS NOT NULL
 				AND julianday(completed_at) >= julianday(started_at)))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "host_command_execution_intents" (
 		request_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3182,7 +3182,7 @@ CREATE TABLE "host_command_execution_intents" (
 			AND instr(purpose, char(0)) = 0),
 		CHECK(non_sandboxed = 1 AND automatic_retry_allowed = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_execution_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -3201,7 +3201,7 @@ CREATE TABLE host_command_execution_operations (
 			AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_execution_receipts (
 		request_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3261,7 +3261,7 @@ CREATE TABLE host_command_execution_receipts (
 			AND network_requested = 1 AND persistent_process = 0
 			AND product_execution_enabled = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_proposal_execution_intents (
 		request_id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -3292,7 +3292,7 @@ CREATE TABLE host_command_proposal_execution_intents (
 			AND intent_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(payload_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_proposal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -3318,7 +3318,7 @@ CREATE TABLE host_command_proposal_operations (
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(requested_by = 'run_supervisor')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_proposal_results (
 		id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -3346,7 +3346,7 @@ CREATE TABLE host_command_proposal_results (
 			AND receipt_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(result_json) AND json_valid(receipt_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_proposal_reviews (
 		id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -3383,7 +3383,7 @@ CREATE TABLE host_command_proposal_reviews (
 			AND review_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(payload_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE host_command_proposals (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -3428,7 +3428,7 @@ CREATE TABLE host_command_proposals (
 			AND proposal_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(payload_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE legacy_task_runs (
 		task_id TEXT PRIMARY KEY,
 		mission_id TEXT NOT NULL UNIQUE,
@@ -3438,7 +3438,7 @@ CREATE TABLE legacy_task_runs (
 		FOREIGN KEY(mission_id) REFERENCES missions(id),
 		FOREIGN KEY(run_id) REFERENCES runs(id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE mcp_client_calls (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3468,7 +3468,7 @@ CREATE TABLE mcp_client_calls (
 		CHECK(julianday(started_at) IS NOT NULL AND julianday(completed_at) IS NOT NULL
 			AND julianday(completed_at) >= julianday(started_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "mcp_client_servers" (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3527,7 +3527,7 @@ CREATE TABLE "mcp_client_servers" (
 			AND julianday(updated_at) >= julianday(created_at)),
 		CHECK(reviewed_at IS NULL OR julianday(reviewed_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE missions (
 		id TEXT PRIMARY KEY,
 		goal TEXT NOT NULL,
@@ -3537,7 +3537,7 @@ CREATE TABLE missions (
 		created_at TEXT NOT NULL,
 		updated_at TEXT NOT NULL
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE note_evidence (
 		run_id TEXT NOT NULL,
 		note_id TEXT NOT NULL,
@@ -3546,7 +3546,7 @@ CREATE TABLE note_evidence (
 		PRIMARY KEY(run_id, note_id, evidence_id),
 		FOREIGN KEY(run_id, note_id) REFERENCES notes(run_id, id) ON DELETE CASCADE
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE note_sources (
 		run_id TEXT NOT NULL,
 		note_id TEXT NOT NULL,
@@ -3555,7 +3555,7 @@ CREATE TABLE note_sources (
 		PRIMARY KEY(run_id, note_id, source_ref),
 		FOREIGN KEY(run_id, note_id) REFERENCES notes(run_id, id) ON DELETE CASCADE
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE note_tags (
 		run_id TEXT NOT NULL,
 		note_id TEXT NOT NULL,
@@ -3564,7 +3564,7 @@ CREATE TABLE note_tags (
 		PRIMARY KEY(run_id, note_id, tag),
 		FOREIGN KEY(run_id, note_id) REFERENCES notes(run_id, id) ON DELETE CASCADE
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE notes (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -3591,7 +3591,7 @@ CREATE TABLE notes (
 		CHECK((visibility = 'owner' AND length(trim(owner)) > 0) OR (visibility <> 'owner' AND owner = '')),
 		CHECK((status = 'archived' AND archived_at IS NOT NULL) OR (status = 'active' AND archived_at IS NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE once_command_proposal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -3599,7 +3599,7 @@ CREATE TABLE once_command_proposal_operations (
 		FOREIGN KEY(proposal_id) REFERENCES once_command_proposals(id) ON DELETE RESTRICT,
 		CHECK(length(operation_key_digest) = 64 AND length(request_fingerprint) = 64)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE once_command_proposals (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3638,7 +3638,7 @@ CREATE TABLE once_command_proposals (
 		CHECK(timeout_milliseconds BETWEEN 1 AND 600000),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_message_attachment_evidence (
 		message_id TEXT NOT NULL,
 		kind TEXT NOT NULL,
@@ -3649,7 +3649,7 @@ CREATE TABLE operator_message_attachment_evidence (
 		FOREIGN KEY(session_message_id) REFERENCES session_messages(id) ON DELETE RESTRICT,
 		CHECK(kind IN ('image','file'))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_cancellation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -3670,7 +3670,7 @@ CREATE TABLE operator_steering_cancellation_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_cancellations (
 		id TEXT PRIMARY KEY,
 		message_id TEXT NOT NULL UNIQUE,
@@ -3690,7 +3690,7 @@ CREATE TABLE operator_steering_cancellations (
 		CHECK(length(reason_sha256) = 64 AND reason_sha256 = lower(reason_sha256)
 			AND reason_sha256 NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_deliveries (
 		id TEXT PRIMARY KEY,
 		message_id TEXT NOT NULL,
@@ -3707,7 +3707,7 @@ CREATE TABLE operator_steering_deliveries (
 		CHECK((status = 'prepared' AND terminal_at IS NULL)
 			OR (status != 'prepared' AND terminal_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_messages (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -3741,7 +3741,7 @@ CREATE TABLE operator_steering_messages (
 			OR (status = 'cancelled' AND session_message_id IS NULL
 				AND committed_at IS NULL AND cancelled_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_midturn_claims (
 		message_id TEXT PRIMARY KEY REFERENCES operator_steering_messages(id) ON DELETE RESTRICT,
 		run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE RESTRICT,
@@ -3749,7 +3749,7 @@ CREATE TABLE operator_steering_midturn_claims (
 		claimed_at TEXT NOT NULL,
 		CHECK(length(attempt_id) BETWEEN 1 AND 256 AND attempt_id=trim(attempt_id))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -3768,7 +3768,7 @@ CREATE TABLE operator_steering_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_promotion_rejections (
 		id TEXT PRIMARY KEY,
 		message_id TEXT NOT NULL REFERENCES operator_steering_messages(id) ON DELETE RESTRICT,
@@ -3783,7 +3783,7 @@ CREATE TABLE operator_steering_promotion_rejections (
 		operation_key_digest TEXT NOT NULL UNIQUE CHECK(length(operation_key_digest)=64),
 		request_fingerprint TEXT NOT NULL CHECK(length(request_fingerprint)=64)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_promotions (
 		id TEXT PRIMARY KEY,
 		message_id TEXT NOT NULL UNIQUE REFERENCES operator_steering_messages(id) ON DELETE RESTRICT,
@@ -3801,7 +3801,7 @@ CREATE TABLE operator_steering_promotions (
 		request_fingerprint TEXT NOT NULL CHECK(length(request_fingerprint)=64),
 		CHECK(message_id!=replacement_message_id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_steering_revisions (
 		id TEXT PRIMARY KEY,
 		message_id TEXT NOT NULL,
@@ -3826,7 +3826,7 @@ CREATE TABLE operator_steering_revisions (
 		CHECK(length(operation_key_digest)=64 AND length(request_fingerprint)=64),
 		CHECK(requested_by=trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_verification_evidence (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3861,7 +3861,7 @@ CREATE TABLE operator_verification_evidence (
 			AND instr(recorded_by, char(0)) = 0),
 		CHECK(event_sequence > 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_verification_plan_evidence_associations (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3902,7 +3902,7 @@ CREATE TABLE operator_verification_plan_evidence_associations (
 		CHECK(associated_by = trim(associated_by) AND length(associated_by) BETWEEN 1 AND 256
 			AND instr(associated_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_verification_plan_items (
 		plan_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -3921,7 +3921,7 @@ CREATE TABLE operator_verification_plan_items (
 			AND item_sha256 NOT GLOB '*[^0-9a-f]*'),
 		CHECK(redacted IN (0, 1))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_verification_plans (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3956,7 +3956,7 @@ CREATE TABLE operator_verification_plans (
 		CHECK(item_count BETWEEN 1 AND 32),
 		CHECK(event_sequence > 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_verification_snapshot_receipt_reviews (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -3992,7 +3992,7 @@ CREATE TABLE operator_verification_snapshot_receipt_reviews (
 			AND instr(reviewed_by, char(0)) = 0),
 		CHECK(event_sequence > receipt_event_sequence)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE operator_verification_snapshot_receipts (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -4049,7 +4049,7 @@ CREATE TABLE operator_verification_snapshot_receipts (
 			AND instr(recorded_by, char(0)) = 0),
 		CHECK(event_sequence > snapshot_high_water_event_sequence)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plan_delivery_directions (
 		proposal_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -4068,7 +4068,7 @@ CREATE TABLE plan_delivery_directions (
 			AND json_array_length(tradeoffs_json) BETWEEN 1 AND 8),
 		CHECK(module_count BETWEEN 1 AND 8)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plan_delivery_modules (
 		proposal_id TEXT NOT NULL,
 		direction_ordinal INTEGER NOT NULL,
@@ -4091,7 +4091,7 @@ CREATE TABLE plan_delivery_modules (
 		CHECK(json_valid(dependencies_json) AND json_type(dependencies_json) = 'array'
 			AND json_array_length(dependencies_json) BETWEEN 0 AND 7)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plan_delivery_proposal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -4114,7 +4114,7 @@ CREATE TABLE plan_delivery_proposal_operations (
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(requested_by = 'run_supervisor')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "plan_delivery_proposals" (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -4143,7 +4143,7 @@ CREATE TABLE "plan_delivery_proposals" (
 		CHECK(requested_by = 'run_supervisor'),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plan_delivery_selection_items (
 		selection_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -4155,7 +4155,7 @@ CREATE TABLE plan_delivery_selection_items (
 		CHECK(ordinal BETWEEN 1 AND 8),
 		CHECK(module_ordinal = ordinal)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plan_delivery_selection_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -4176,7 +4176,7 @@ CREATE TABLE plan_delivery_selection_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plan_delivery_selections (
 		id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -4199,7 +4199,7 @@ CREATE TABLE plan_delivery_selections (
 			AND instr(requested_by, char(0)) = 0),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "plugin_hook_audits" (
 		id TEXT PRIMARY KEY,
 		plugin_id TEXT NOT NULL,
@@ -4222,7 +4222,7 @@ CREATE TABLE "plugin_hook_audits" (
 			AND length(tool_name) <= 256),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plugin_installation_transitions (
 		id TEXT PRIMARY KEY,
 		installation_id TEXT NOT NULL,
@@ -4240,7 +4240,7 @@ CREATE TABLE plugin_installation_transitions (
 		CHECK(length(actor) BETWEEN 1 AND 256),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "plugin_installations" (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -4306,7 +4306,7 @@ CREATE TABLE "plugin_installations" (
 			AND julianday(updated_at) >= julianday(created_at)),
 		CHECK(reviewed_at IS NULL OR julianday(reviewed_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plugin_objects (
 		package_fingerprint TEXT PRIMARY KEY,
 		archive_sha256 TEXT NOT NULL UNIQUE,
@@ -4319,7 +4319,7 @@ CREATE TABLE plugin_objects (
 		CHECK(archive_bytes BETWEEN 1 AND 4194304 AND length(archive) = archive_bytes),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plugin_publisher_reviews (
 		id TEXT PRIMARY KEY,
 		fingerprint TEXT NOT NULL,
@@ -4332,7 +4332,7 @@ CREATE TABLE plugin_publisher_reviews (
 		CHECK(length(reviewed_by) BETWEEN 1 AND 256 AND julianday(reviewed_at) IS NOT NULL),
 		UNIQUE(fingerprint, generation)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE plugin_publishers (
 		fingerprint TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -4348,7 +4348,7 @@ CREATE TABLE plugin_publishers (
 		CHECK(length(publisher) BETWEEN 1 AND 256 AND length(public_key) BETWEEN 1 AND 256),
 		CHECK(length(reviewed_by) BETWEEN 1 AND 256 AND julianday(reviewed_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE pr_followups (
 		id TEXT PRIMARY KEY,
 		thread_id TEXT NOT NULL,
@@ -4370,7 +4370,7 @@ CREATE TABLE pr_followups (
 		CHECK((lease_owner = '' AND lease_token = '' AND lease_until = 0)
 			OR (lease_owner <> '' AND lease_token <> '' AND lease_until > 0))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE project_hook_calls (
 		run_id TEXT NOT NULL,
 		turn INTEGER NOT NULL,
@@ -4385,7 +4385,7 @@ CREATE TABLE project_hook_calls (
 		UNIQUE(run_id,trigger_key),
 		FOREIGN KEY(run_id,turn,attempt_id,call_id) REFERENCES run_supervisor_tool_calls(run_id,turn,attempt_id,call_id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE project_hook_trust (
 		workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id),
 		root_fingerprint TEXT NOT NULL CHECK(length(root_fingerprint)=64),
@@ -4394,7 +4394,7 @@ CREATE TABLE project_hook_trust (
 		revision INTEGER NOT NULL CHECK(revision>0),
 		updated_at TEXT NOT NULL
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE project_preparations (
 		id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 1 AND 128),
 		run_id TEXT NOT NULL REFERENCES runs(id),
@@ -4418,14 +4418,14 @@ CREATE TABLE project_preparations (
 		revision INTEGER NOT NULL CHECK(revision>0),
 		created_at TEXT NOT NULL, updated_at TEXT NOT NULL CHECK(updated_at>=created_at)
 	, workspace_root TEXT NOT NULL DEFAULT '' CHECK(length(workspace_root)<=4096), seed_directory TEXT NOT NULL DEFAULT '' CHECK(length(seed_directory)<=4096), fetch_job_id TEXT NOT NULL DEFAULT '' CHECK(length(fetch_job_id)<=128));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE projectless_workspace_allocations (
 		operation_key_digest TEXT PRIMARY KEY,
 		workspace_id TEXT NOT NULL UNIQUE,
 		root_path TEXT NOT NULL,
 		created_at TEXT NOT NULL
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE provider_price_snapshots (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -4451,13 +4451,13 @@ CREATE TABLE provider_price_snapshots (
 		CHECK(julianday(valid_from) IS NOT NULL AND julianday(valid_until) IS NOT NULL
 			AND julianday(valid_until) > julianday(valid_from))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE provider_setting (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_execution_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -4478,7 +4478,7 @@ CREATE TABLE readonly_fanout_execution_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_execution_shards (
 		execution_id TEXT NOT NULL,
 		plan_id TEXT NOT NULL,
@@ -4553,7 +4553,7 @@ CREATE TABLE readonly_fanout_execution_shards (
 					AND output_tokens = 0 AND total_tokens = 0 AND elapsed_millis = 0
 					AND started_at IS NULL))))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_executions (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL UNIQUE,
@@ -4591,7 +4591,7 @@ CREATE TABLE readonly_fanout_executions (
 			(status IN ('failed', 'cancelled') AND finished_at IS NOT NULL
 				AND length(stop_code) > 0 AND updated_at = finished_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_files (
 		plan_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -4613,7 +4613,7 @@ CREATE TABLE readonly_fanout_files (
 			AND relative_path NOT LIKE '../%'
 			AND instr('/' || relative_path || '/', '/../') = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_findings (
 		execution_id TEXT NOT NULL,
 		shard_ordinal INTEGER NOT NULL,
@@ -4646,7 +4646,7 @@ CREATE TABLE readonly_fanout_findings (
 			AND instr('/' || relative_path || '/', '/../') = 0),
 		CHECK(line_start >= 0 AND line_end >= line_start AND confidence BETWEEN 0 AND 100)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_model_calls (
 		execution_id TEXT NOT NULL,
 		plan_id TEXT NOT NULL,
@@ -4714,7 +4714,7 @@ CREATE TABLE readonly_fanout_model_calls (
 				AND response_digest = '' AND length(error_code) > 0
 				AND length(error_reason) > 0 AND finished_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -4735,7 +4735,7 @@ CREATE TABLE readonly_fanout_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_plans (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -4782,7 +4782,7 @@ CREATE TABLE readonly_fanout_plans (
 			AND instr(requested_by, char(0)) = 0),
 		CHECK(version = 1 AND updated_at = created_at)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE readonly_fanout_shards (
 		plan_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -4803,7 +4803,7 @@ CREATE TABLE readonly_fanout_shards (
 			AND input_digest NOT GLOB '*[^0-9a-f]*'),
 		CHECK(version = 1 AND updated_at = created_at)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE risk_escalation_execution_intents (
 		request_id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -4825,7 +4825,7 @@ CREATE TABLE risk_escalation_execution_intents (
 		CHECK(length(intent_fingerprint) = 64 AND intent_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(payload_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE risk_escalation_invalidations (
 		id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -4844,7 +4844,7 @@ CREATE TABLE risk_escalation_invalidations (
 			AND invalidation_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(event_sequence > 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE risk_escalation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -4864,7 +4864,7 @@ CREATE TABLE risk_escalation_operations (
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(supervisor_turn > 0 AND requested_by = 'run_supervisor')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE risk_escalation_proposals (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -4918,7 +4918,7 @@ CREATE TABLE risk_escalation_proposals (
 			AND proposal_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(payload_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE risk_escalation_results (
 		id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -4949,7 +4949,7 @@ CREATE TABLE risk_escalation_results (
 			AND receipt_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(json_valid(result_json) AND json_valid(receipt_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_external_skill_context_commits (
 		preparation_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -4960,7 +4960,7 @@ CREATE TABLE root_external_skill_context_commits (
 		FOREIGN KEY(run_id) REFERENCES runs(id) ON DELETE RESTRICT,
 		CHECK(model_attempt > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_external_skill_context_preparations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -4994,7 +4994,7 @@ CREATE TABLE root_external_skill_context_preparations (
 		CHECK(length(context_fingerprint) = 64
 			AND context_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_inbox_deliveries (
 		run_id TEXT NOT NULL,
 		root_agent_id TEXT NOT NULL,
@@ -5016,7 +5016,7 @@ CREATE TABLE root_inbox_deliveries (
 		CHECK((status = 'prepared' AND resolved_at IS NULL)
 			OR (status IN ('committed', 'superseded') AND resolved_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_mode_skill_context_commits (
 		preparation_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5031,7 +5031,7 @@ CREATE TABLE root_mode_skill_context_commits (
 			AND length(supervisor_attempt_id) BETWEEN 1 AND 256
 			AND instr(supervisor_attempt_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_mode_skill_context_preparations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5093,7 +5093,7 @@ CREATE TABLE root_mode_skill_context_preparations (
 			AND length(mode_snapshot_id) BETWEEN 1 AND 256
 			AND instr(mode_snapshot_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_skill_context_commits (
 		preparation_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5108,7 +5108,7 @@ CREATE TABLE root_skill_context_commits (
 			AND length(supervisor_attempt_id) BETWEEN 1 AND 256
 			AND instr(supervisor_attempt_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE root_skill_context_preparations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5155,7 +5155,7 @@ CREATE TABLE root_skill_context_preparations (
 		CHECK(selection_id = trim(selection_id) AND length(selection_id) BETWEEN 1 AND 256
 			AND instr(selection_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_artifacts (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5182,7 +5182,7 @@ CREATE TABLE run_artifacts (
 		CHECK(size_bytes > 0 AND size_bytes <= 4194304),
 		CHECK(redacted IN (0, 1))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_browser_cdp_permission_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5202,7 +5202,7 @@ CREATE TABLE run_browser_cdp_permission_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_browser_cdp_permission_snapshots (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5262,13 +5262,13 @@ CREATE TABLE run_browser_cdp_permission_snapshots (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 1024
 			AND instr(reason, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_browser_network_preferences (
  run_id TEXT PRIMARY KEY REFERENCES runs(id), revision INTEGER NOT NULL CHECK(revision>0),
  mode TEXT NOT NULL CHECK(mode IN ('off','internet','restricted')),
  origins_json TEXT NOT NULL CHECK(json_valid(origins_json)), requested_by TEXT NOT NULL, updated_at TEXT NOT NULL
  );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_creation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5301,7 +5301,7 @@ CREATE TABLE run_creation_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_events (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		event_id TEXT NOT NULL UNIQUE,
@@ -5318,7 +5318,7 @@ CREATE TABLE run_events (
 		FOREIGN KEY(mission_id) REFERENCES missions(id),
 		UNIQUE(run_id, sequence)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_execution_handoff_items (
 		operation_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -5330,7 +5330,7 @@ CREATE TABLE run_execution_handoff_items (
 		FOREIGN KEY(message_id) REFERENCES operator_steering_messages(id) ON DELETE RESTRICT,
 		CHECK(ordinal > 0 AND message_sequence > 0 AND prepared IN (0, 1))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_execution_handoff_operations (
 		id TEXT PRIMARY KEY,
 		operation_key_digest TEXT NOT NULL UNIQUE,
@@ -5359,7 +5359,7 @@ CREATE TABLE run_execution_handoff_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_execution_handoff_results (
 		operation_id TEXT PRIMARY KEY,
 		status TEXT NOT NULL,
@@ -5393,7 +5393,7 @@ CREATE TABLE run_execution_handoff_results (
 			(lease_id = trim(lease_id) AND length(lease_id) BETWEEN 1 AND 256
 				AND instr(lease_id, char(0)) = 0 AND lease_generation > 0))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_execution_interaction_operations" (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5413,7 +5413,7 @@ CREATE TABLE "run_execution_interaction_operations" (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_execution_interaction_snapshots" (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5479,7 +5479,7 @@ CREATE TABLE "run_execution_interaction_snapshots" (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 1024
 			AND instr(reason, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_execution_leases (
 		run_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL UNIQUE,
@@ -5496,7 +5496,7 @@ CREATE TABLE run_execution_leases (
 		CHECK((status = 'active' AND released_at IS NULL)
 			OR (status = 'released' AND released_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_execution_permission_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5516,7 +5516,7 @@ CREATE TABLE run_execution_permission_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_execution_permission_snapshots" (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5595,7 +5595,7 @@ CREATE TABLE "run_execution_permission_snapshots" (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 1024
 			AND instr(reason, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_execution_profile_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5614,7 +5614,7 @@ CREATE TABLE run_execution_profile_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_execution_profile_snapshots" (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5666,7 +5666,7 @@ CREATE TABLE "run_execution_profile_snapshots" (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 1024
 			AND instr(reason, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_external_skill_selection_items" (
 		selection_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -5733,7 +5733,7 @@ CREATE TABLE "run_external_skill_selection_items" (
 		CHECK(installation_id = trim(installation_id)
 			AND length(installation_id) BETWEEN 1 AND 256 AND instr(installation_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_external_skill_selection_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL UNIQUE,
@@ -5750,7 +5750,7 @@ CREATE TABLE run_external_skill_selection_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_external_skill_selections" (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL UNIQUE,
@@ -5794,7 +5794,7 @@ CREATE TABLE "run_external_skill_selections" (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_instruction_snapshots (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5821,7 +5821,7 @@ CREATE TABLE run_instruction_snapshots (
 				'repo', 'tool', 'supervisor', 'run_supervisor', 'automatic', 'auto', 'system')),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_lifecycle_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5851,7 +5851,7 @@ CREATE TABLE run_lifecycle_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_mode_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5870,7 +5870,7 @@ CREATE TABLE run_mode_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_mode_snapshots (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5904,7 +5904,7 @@ CREATE TABLE run_mode_snapshots (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 1024
 			AND instr(reason, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_model_cancellation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -5912,7 +5912,7 @@ CREATE TABLE run_model_cancellation_operations (
 		created_at TEXT NOT NULL,
 		FOREIGN KEY(cancellation_id) REFERENCES run_model_cancellations(id) ON DELETE CASCADE
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_model_cancellations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -5933,7 +5933,7 @@ CREATE TABLE run_model_cancellations (
 			OR (status = 'observed' AND observed_at IS NOT NULL AND resolved_at IS NULL AND resolution = '')
 			OR (status = 'resolved' AND resolved_at IS NOT NULL AND length(resolution) > 0))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_monetary_reservations" (
 		id TEXT PRIMARY KEY, agent_id TEXT NOT NULL DEFAULT '',
 		run_id TEXT NOT NULL,
@@ -5973,7 +5973,7 @@ CREATE TABLE "run_monetary_reservations" (
 			AND price_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_monetary_usage (
 		run_id TEXT PRIMARY KEY,
 		reserved_micros INTEGER NOT NULL DEFAULT 0,
@@ -5986,7 +5986,7 @@ CREATE TABLE run_monetary_usage (
 		CHECK(reserved_micros >= settled_micros + released_micros),
 		CHECK(julianday(updated_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_network_authority_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -6008,7 +6008,7 @@ CREATE TABLE run_network_authority_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_progress_guards (
 		run_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -6043,7 +6043,7 @@ CREATE TABLE run_progress_guards (
 				AND ((reason_code = 'repeated_action' AND repeated_action_count >= repeat_threshold)
 					OR (reason_code = 'no_observable_progress' AND stagnant_turn_count >= stagnant_threshold))))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_skill_selection_items (
 		selection_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -6066,7 +6066,7 @@ CREATE TABLE run_skill_selection_items (
 		CHECK(token_upper_bound BETWEEN 1 AND 4096),
 		CHECK(token_upper_bound = content_bytes)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_skill_selection_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -6085,7 +6085,7 @@ CREATE TABLE run_skill_selection_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_skill_selections (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL UNIQUE,
@@ -6114,7 +6114,7 @@ CREATE TABLE run_skill_selections (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_assistant_replay (
 		run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
 		turn INTEGER NOT NULL CHECK(turn > 0), attempt_id TEXT NOT NULL CHECK(length(attempt_id) > 0),
@@ -6126,7 +6126,7 @@ CREATE TABLE run_supervisor_assistant_replay (
 		created_at TEXT NOT NULL,
 		PRIMARY KEY(run_id,turn,attempt_id,model_attempt)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_assistant_replay_bindings (
 		session_message_id INTEGER PRIMARY KEY REFERENCES session_messages(id),
 		run_id TEXT NOT NULL, turn INTEGER NOT NULL CHECK(turn > 0), attempt_id TEXT NOT NULL,
@@ -6137,7 +6137,7 @@ CREATE TABLE run_supervisor_assistant_replay_bindings (
 		FOREIGN KEY(run_id,turn,attempt_id,model_attempt)
 			REFERENCES run_supervisor_assistant_replay(run_id,turn,attempt_id,model_attempt) ON DELETE CASCADE
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_checkpoints (
 		run_id TEXT PRIMARY KEY,
 		next_turn INTEGER NOT NULL,
@@ -6150,7 +6150,7 @@ CREATE TABLE run_supervisor_checkpoints (
 		FOREIGN KEY(run_id) REFERENCES runs(id),
 		CHECK(next_turn > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_coding_replay (
 		assistant_message_id INTEGER PRIMARY KEY REFERENCES session_messages(id) ON DELETE CASCADE,
 		user_message_id INTEGER NOT NULL REFERENCES session_messages(id) ON DELETE CASCADE,
@@ -6160,7 +6160,7 @@ CREATE TABLE run_supervisor_coding_replay (
 		replay_json TEXT NOT NULL,
 		replay_sha256 TEXT NOT NULL
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_context_recoveries (
 		run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
 		turn INTEGER NOT NULL CHECK(turn > 0), attempt_id TEXT NOT NULL,
@@ -6172,7 +6172,7 @@ CREATE TABLE run_supervisor_context_recoveries (
 		model TEXT NOT NULL CHECK(length(model) > 0), created_at TEXT NOT NULL,
 		PRIMARY KEY(run_id, turn, attempt_id, tool_round, protocol_repair)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_provider_replay (
 		run_id TEXT NOT NULL, turn INTEGER NOT NULL CHECK(turn > 0),
 		attempt_id TEXT NOT NULL, round INTEGER NOT NULL CHECK(round BETWEEN 1 AND 217),
@@ -6187,7 +6187,7 @@ CREATE TABLE run_supervisor_provider_replay (
 		FOREIGN KEY(run_id, turn, attempt_id, round)
 			REFERENCES run_supervisor_tool_rounds(run_id, turn, attempt_id, round) ON DELETE CASCADE
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_tool_call_agents (
 		run_id TEXT NOT NULL,
 		turn INTEGER NOT NULL,
@@ -6210,7 +6210,7 @@ CREATE TABLE run_supervisor_tool_call_agents (
 			OR (attribution_source IN ('recorded', 'supervisor_root')
 				AND agent_id IS NOT NULL AND agent_attempt_id IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "run_supervisor_tool_calls" (
 		run_id TEXT NOT NULL,
 		turn INTEGER NOT NULL,
@@ -6276,7 +6276,7 @@ CREATE TABLE "run_supervisor_tool_calls" (
 			OR (status IN ('denied', 'failed') AND length(result_json) > 0 AND length(error_code) > 0
 				AND completed_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_tool_rejections (
 		run_id TEXT NOT NULL,
 		turn INTEGER NOT NULL CHECK(turn > 0),
@@ -6288,7 +6288,7 @@ CREATE TABLE run_supervisor_tool_rejections (
 		PRIMARY KEY(run_id, turn, attempt_id, model_attempt),
 		FOREIGN KEY(run_id) REFERENCES runs(id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_supervisor_tool_rounds (
 		run_id TEXT NOT NULL,
 		turn INTEGER NOT NULL,
@@ -6304,7 +6304,7 @@ CREATE TABLE run_supervisor_tool_rounds (
 		CHECK(round BETWEEN 1 AND 217),
 		CHECK(model_attempt > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_tool_calls (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -6318,7 +6318,7 @@ CREATE TABLE run_tool_calls (
 		UNIQUE(run_id, sequence),
 		CHECK(sequence > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_tool_usage (
 		run_id TEXT PRIMARY KEY,
 		consumed INTEGER NOT NULL DEFAULT 0,
@@ -6327,7 +6327,7 @@ CREATE TABLE run_tool_usage (
 		FOREIGN KEY(run_id) REFERENCES runs(id) ON DELETE CASCADE,
 		CHECK(consumed >= 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_wake_consumptions (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -6376,7 +6376,7 @@ CREATE TABLE run_wake_consumptions (
 		CHECK(stop_reason = trim(stop_reason) AND instr(stop_reason, char(0)) = 0),
 		CHECK(error_code = trim(error_code) AND instr(error_code, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_wake_intents (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -6419,7 +6419,7 @@ CREATE TABLE run_wake_intents (
 		CHECK(session_id = trim(session_id) AND length(session_id) BETWEEN 1 AND 256
 			AND instr(session_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_wake_leases (
 		id TEXT PRIMARY KEY,
 		intent_id TEXT NOT NULL,
@@ -6440,7 +6440,7 @@ CREATE TABLE run_wake_leases (
 		CHECK(owner_id = trim(owner_id) AND length(owner_id) BETWEEN 1 AND 256
 			AND instr(owner_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_wake_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -6463,7 +6463,7 @@ CREATE TABLE run_wake_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE run_web_access_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -6485,7 +6485,7 @@ CREATE TABLE run_web_access_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE runs (
 		id TEXT PRIMARY KEY,
 		mission_id TEXT NOT NULL,
@@ -6499,7 +6499,7 @@ CREATE TABLE runs (
 		updated_at TEXT NOT NULL,
 		FOREIGN KEY(mission_id) REFERENCES missions(id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_backend_evidence (
 		id TEXT PRIMARY KEY,
 		preflight_id TEXT NOT NULL UNIQUE,
@@ -6607,7 +6607,7 @@ CREATE TABLE sandbox_backend_evidence (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_backend_evidence_items (
 		evidence_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -6640,7 +6640,7 @@ CREATE TABLE sandbox_backend_evidence_items (
 		CHECK(length(evidence_digest) = 64 AND evidence_digest = lower(evidence_digest)
 			AND evidence_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_backend_evidence_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -6657,7 +6657,7 @@ CREATE TABLE sandbox_backend_evidence_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_backend_preflight_checks (
 		preflight_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -6687,7 +6687,7 @@ CREATE TABLE sandbox_backend_preflight_checks (
 			OR (ordinal = 16 AND name = 'atomic_output_artifact_commit')),
 		CHECK(required = 1 AND verified = 0 AND evidence_state = 'not_probed')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_cleanup_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -6704,7 +6704,7 @@ CREATE TABLE sandbox_cleanup_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_cleanup_results (
 		id TEXT PRIMARY KEY,
 		execution_id TEXT NOT NULL UNIQUE,
@@ -6735,7 +6735,7 @@ CREATE TABLE sandbox_cleanup_results (
 		CHECK(reconciled_by = trim(reconciled_by) AND length(reconciled_by) BETWEEN 1 AND 256
 			AND instr(reconciled_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_disabled_executions (
 		id TEXT PRIMARY KEY,
 		candidate_id TEXT NOT NULL UNIQUE,
@@ -6808,7 +6808,7 @@ CREATE TABLE sandbox_disabled_executions (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_disabled_preflights (
 		id TEXT PRIMARY KEY,
 		execution_id TEXT NOT NULL UNIQUE,
@@ -6907,7 +6907,7 @@ CREATE TABLE sandbox_disabled_preflights (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_attempt_cleanups (
 		attempt_id TEXT PRIMARY KEY,
 		lease_generation INTEGER NOT NULL,
@@ -6947,7 +6947,7 @@ CREATE TABLE sandbox_docker_container_attempt_cleanups (
 		CHECK(length(cleanup_fingerprint) = 64 AND cleanup_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(checkpoint_fingerprint) = 64 AND checkpoint_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_attempt_completions (
 		attempt_id TEXT PRIMARY KEY,
 		rehearsal_id TEXT NOT NULL UNIQUE,
@@ -6959,7 +6959,7 @@ CREATE TABLE sandbox_docker_container_attempt_completions (
 		CHECK(lease_generation >= 1),
 		CHECK(length(completion_fingerprint) = 64 AND completion_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_attempt_controls (
 		attempt_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -6995,7 +6995,7 @@ CREATE TABLE sandbox_docker_container_attempt_controls (
 		CHECK(state = 'verified' AND observed = 1 AND verified = 1 AND execution_evidence = 0),
 		CHECK(length(control_digest) = 64 AND control_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_attempt_failures (
 		attempt_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -7016,7 +7016,7 @@ CREATE TABLE sandbox_docker_container_attempt_failures (
 			'context_canceled', 'deadline_exceeded', 'checkpoint_failure')),
 		CHECK(length(failure_fingerprint) = 64 AND failure_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_attempt_leases (
 		attempt_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL UNIQUE,
@@ -7034,7 +7034,7 @@ CREATE TABLE sandbox_docker_container_attempt_leases (
 		CHECK(lease_id = trim(lease_id) AND length(lease_id) BETWEEN 1 AND 256 AND instr(lease_id, char(0)) = 0),
 		CHECK(owner_id = trim(owner_id) AND length(owner_id) BETWEEN 1 AND 256 AND instr(owner_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_attempt_stages (
 		attempt_id TEXT PRIMARY KEY,
 		lease_generation INTEGER NOT NULL,
@@ -7086,7 +7086,7 @@ CREATE TABLE sandbox_docker_container_attempt_stages (
 		CHECK(length(stage_fingerprint) = 64 AND stage_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(checkpoint_fingerprint) = 64 AND checkpoint_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_plan_controls (
 		plan_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -7120,7 +7120,7 @@ CREATE TABLE sandbox_docker_container_plan_controls (
 		CHECK(length(control_digest) = 64 AND control_digest = lower(control_digest)
 			AND control_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_plan_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -7143,7 +7143,7 @@ CREATE TABLE sandbox_docker_container_plan_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_plan_steps (
 		plan_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -7167,7 +7167,7 @@ CREATE TABLE sandbox_docker_container_plan_steps (
 		CHECK(length(step_digest) = 64 AND step_digest = lower(step_digest)
 			AND step_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_plans (
 		id TEXT PRIMARY KEY,
 		observation_id TEXT NOT NULL UNIQUE,
@@ -7374,7 +7374,7 @@ CREATE TABLE sandbox_docker_container_plans (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_rehearsal_attempts (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL UNIQUE,
@@ -7449,7 +7449,7 @@ CREATE TABLE sandbox_docker_container_rehearsal_attempts (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_rehearsal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -7472,7 +7472,7 @@ CREATE TABLE sandbox_docker_container_rehearsal_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_rehearsal_steps (
 		rehearsal_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -7497,7 +7497,7 @@ CREATE TABLE sandbox_docker_container_rehearsal_steps (
 		CHECK(length(step_digest) = 64 AND step_digest = lower(step_digest)
 			AND step_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_container_rehearsals (
 		id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL UNIQUE,
@@ -7652,7 +7652,7 @@ CREATE TABLE sandbox_docker_container_rehearsals (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_handoff_intents (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -7706,12 +7706,12 @@ CREATE TABLE sandbox_docker_host_input_handoff_intents (
 		CHECK(workspace_id = trim(workspace_id) AND length(workspace_id) BETWEEN 1 AND 256 AND instr(workspace_id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_handoff_legacy_attempts (
 		attempt_id TEXT PRIMARY KEY,
 		FOREIGN KEY(attempt_id) REFERENCES sandbox_docker_container_rehearsal_attempts(id) ON DELETE RESTRICT
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_handoff_requirements (
 		attempt_id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL UNIQUE,
@@ -7758,7 +7758,7 @@ CREATE TABLE sandbox_docker_host_input_handoff_requirements (
 		CHECK(workspace_id = trim(workspace_id) AND length(workspace_id) BETWEEN 1 AND 256 AND instr(workspace_id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_handoffs (
 		id TEXT PRIMARY KEY,
 		intent_id TEXT NOT NULL UNIQUE,
@@ -7836,14 +7836,14 @@ CREATE TABLE sandbox_docker_host_input_handoffs (
 		CHECK(plan_id = trim(plan_id) AND length(plan_id) BETWEEN 1 AND 256 AND instr(plan_id, char(0)) = 0),
 		CHECK(run_id = trim(run_id) AND length(run_id) BETWEEN 1 AND 256 AND instr(run_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_requirement_legacy_attempts (
 		attempt_id TEXT PRIMARY KEY,
 		FOREIGN KEY(attempt_id) REFERENCES sandbox_docker_container_rehearsal_attempts(id) ON DELETE RESTRICT,
 		CHECK(attempt_id = trim(attempt_id) AND length(attempt_id) BETWEEN 1 AND 256
 			AND instr(attempt_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_requirements (
 		attempt_id TEXT PRIMARY KEY,
 		plan_id TEXT NOT NULL UNIQUE,
@@ -7898,7 +7898,7 @@ CREATE TABLE sandbox_docker_host_input_requirements (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_staging_intents (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -7950,7 +7950,7 @@ CREATE TABLE sandbox_docker_host_input_staging_intents (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_host_input_stagings (
 		id TEXT PRIMARY KEY,
 		intent_id TEXT NOT NULL UNIQUE,
@@ -8031,7 +8031,7 @@ CREATE TABLE sandbox_docker_host_input_stagings (
 		CHECK(length(report_fingerprint) = 64 AND report_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(staging_fingerprint) = 64 AND staging_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_input_projections (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -8057,7 +8057,7 @@ CREATE TABLE sandbox_docker_input_projections (
 		FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE RESTRICT,
 		CHECK(protocol_version = 'sandbox_docker_input_projection.v1'),
 		CHECK(generation = 1),
-		CHECK(mount_target = '/run/cyberagent/inputs'),
+		CHECK(mount_target IN ('/run/cyberagent/inputs', '/run/universal-code/inputs')),
 		CHECK(mount_read_only = 1),
 		CHECK(entry_count BETWEEN 1 AND 16),
 		CHECK(total_bytes BETWEEN 1 AND 16777216),
@@ -8074,7 +8074,7 @@ CREATE TABLE sandbox_docker_input_projections (
 			AND projection_fingerprint = lower(projection_fingerprint)
 			AND projection_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "sandbox_docker_lifecycle_actions" (
 		intent_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -8100,7 +8100,7 @@ CREATE TABLE "sandbox_docker_lifecycle_actions" (
 			AND instr(owner_id, char(0)) = 0),
 		CHECK(julianday(prepared_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_lifecycle_cleanup_receipts (
 		intent_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL,
@@ -8141,7 +8141,7 @@ CREATE TABLE sandbox_docker_lifecycle_cleanup_receipts (
 			AND instr(owner_id, char(0)) = 0),
 		CHECK(julianday(completed_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_lifecycle_intents (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -8225,7 +8225,7 @@ CREATE TABLE sandbox_docker_lifecycle_intents (
 			AND instr(requested_by, char(0)) = 0),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_lifecycle_leases (
 		intent_id TEXT PRIMARY KEY,
 		resource_generation INTEGER NOT NULL,
@@ -8253,7 +8253,7 @@ CREATE TABLE sandbox_docker_lifecycle_leases (
 		CHECK(owner_id = trim(owner_id) AND length(owner_id) BETWEEN 1 AND 256
 			AND instr(owner_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_lifecycle_transitions (
 		intent_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -8312,7 +8312,7 @@ CREATE TABLE sandbox_docker_lifecycle_transitions (
 			AND instr(owner_id, char(0)) = 0),
 		CHECK(julianday(recorded_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_log_capture_receipts (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL,
@@ -8375,7 +8375,7 @@ CREATE TABLE sandbox_docker_log_capture_receipts (
 			AND receipt_fingerprint = lower(receipt_fingerprint)
 			AND receipt_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_observation_items (
 		observation_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -8400,7 +8400,7 @@ CREATE TABLE sandbox_docker_observation_items (
 		CHECK(length(evidence_digest) = 64 AND evidence_digest = lower(evidence_digest)
 			AND evidence_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_observation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -8431,7 +8431,7 @@ CREATE TABLE sandbox_docker_observation_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_observations (
 		id TEXT PRIMARY KEY,
 		evidence_id TEXT NOT NULL,
@@ -8619,7 +8619,7 @@ CREATE TABLE sandbox_docker_observations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_output_commit_entries (
 		receipt_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -8639,7 +8639,7 @@ CREATE TABLE sandbox_docker_output_commit_entries (
 			AND sha256 NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(media_type) BETWEEN 1 AND 256)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_output_commit_receipts (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL,
@@ -8673,7 +8673,7 @@ CREATE TABLE sandbox_docker_output_commit_receipts (
 			AND receipt_fingerprint = lower(receipt_fingerprint)
 			AND receipt_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_output_staging_entries (
 		receipt_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -8699,7 +8699,7 @@ CREATE TABLE sandbox_docker_output_staging_entries (
 			AND instr(media_type, char(0)) = 0),
 		CHECK(redacted IN (0, 1))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_output_staging_receipts (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL UNIQUE,
@@ -8736,7 +8736,7 @@ CREATE TABLE sandbox_docker_output_staging_receipts (
 			AND receipt_fingerprint = lower(receipt_fingerprint)
 			AND receipt_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_process_lifecycle_blueprints (
 		review_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -8766,7 +8766,7 @@ CREATE TABLE sandbox_docker_process_lifecycle_blueprints (
 			AND output_commit_authorized = 0),
 		CHECK(length(blueprint_fingerprint) = 64 AND blueprint_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_process_lifecycle_transitions (
 		review_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -8809,7 +8809,7 @@ CREATE TABLE sandbox_docker_process_lifecycle_transitions (
 		CHECK(implemented = 0 AND authorized = 0),
 		CHECK(length(transition_fingerprint) = 64 AND transition_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "sandbox_docker_product_admissions" (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -8905,7 +8905,7 @@ CREATE TABLE "sandbox_docker_product_admissions" (
 		CHECK(length(policy_fingerprint) = 64 AND policy_fingerprint = lower(policy_fingerprint) AND policy_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(admission_fingerprint) = 64 AND admission_fingerprint = lower(admission_fingerprint) AND admission_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_product_cancellations (
 		id TEXT PRIMARY KEY,
 		admission_id TEXT NOT NULL UNIQUE,
@@ -8933,7 +8933,7 @@ CREATE TABLE sandbox_docker_product_cancellations (
 			AND cancellation_fingerprint = lower(cancellation_fingerprint)
 			AND cancellation_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_product_launches (
 		admission_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -8965,7 +8965,7 @@ CREATE TABLE sandbox_docker_product_launches (
 			AND lifecycle_request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(launch_fingerprint) = 64 AND launch_fingerprint = lower(launch_fingerprint) AND launch_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_product_receipts (
 		id TEXT PRIMARY KEY,
 		admission_id TEXT NOT NULL UNIQUE,
@@ -9013,7 +9013,7 @@ CREATE TABLE sandbox_docker_product_receipts (
 		CHECK(workspace_id = trim(workspace_id) AND length(workspace_id) BETWEEN 1 AND 256 AND instr(workspace_id, char(0)) = 0),
 		CHECK(length(receipt_fingerprint) = 64 AND receipt_fingerprint = lower(receipt_fingerprint) AND receipt_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_product_start_requests (
 		admission_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -9049,7 +9049,7 @@ CREATE TABLE sandbox_docker_product_start_requests (
 			AND start_fingerprint = lower(start_fingerprint)
 			AND start_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence (
 		id TEXT PRIMARY KEY,
 		review_id TEXT NOT NULL,
@@ -9123,7 +9123,7 @@ CREATE TABLE sandbox_docker_production_evidence (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_attempt_failures (
 		attempt_id TEXT NOT NULL,
 		sequence INTEGER NOT NULL,
@@ -9140,7 +9140,7 @@ CREATE TABLE sandbox_docker_production_evidence_attempt_failures (
 			'context_canceled', 'deadline_exceeded', 'persistence_failed')),
 		CHECK(length(failure_fingerprint) = 64 AND failure_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_attempt_leases (
 		attempt_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL UNIQUE,
@@ -9162,7 +9162,7 @@ CREATE TABLE sandbox_docker_production_evidence_attempt_leases (
 		CHECK(owner_id = trim(owner_id) AND length(owner_id) BETWEEN 1 AND 256
 			AND instr(owner_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_attempt_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -9179,7 +9179,7 @@ CREATE TABLE sandbox_docker_production_evidence_attempt_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_attempt_results (
 		attempt_id TEXT PRIMARY KEY,
 		evidence_id TEXT NOT NULL UNIQUE,
@@ -9208,7 +9208,7 @@ CREATE TABLE sandbox_docker_production_evidence_attempt_results (
 			AND evidence_capture_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(result_fingerprint) = 64 AND result_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_attempts (
 		id TEXT PRIMARY KEY,
 		review_id TEXT NOT NULL,
@@ -9258,7 +9258,7 @@ CREATE TABLE sandbox_docker_production_evidence_attempts (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_harness_intents (
 		attempt_id TEXT PRIMARY KEY,
 		review_id TEXT NOT NULL,
@@ -9299,7 +9299,7 @@ CREATE TABLE sandbox_docker_production_evidence_harness_intents (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_harness_reconciliations (
 		attempt_id TEXT NOT NULL,
 		generation INTEGER NOT NULL,
@@ -9330,7 +9330,7 @@ CREATE TABLE sandbox_docker_production_evidence_harness_reconciliations (
 		CHECK(length(reconciliation_fingerprint) = 64
 			AND reconciliation_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_harness_results (
 		attempt_id TEXT PRIMARY KEY,
 		evidence_id TEXT NOT NULL UNIQUE,
@@ -9368,7 +9368,7 @@ CREATE TABLE sandbox_docker_production_evidence_harness_results (
 			AND evidence_capture_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(result_fingerprint) = 64 AND result_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_items (
 		evidence_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -9440,7 +9440,7 @@ CREATE TABLE sandbox_docker_production_evidence_items (
 			WHEN 16 THEN 'atomic_artifact_commit_unimplemented' END),
 		CHECK(length(evidence_digest) = 64 AND evidence_digest NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -9457,7 +9457,7 @@ CREATE TABLE sandbox_docker_production_evidence_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_reconciliations (
 		attempt_id TEXT NOT NULL,
 		generation INTEGER NOT NULL,
@@ -9486,7 +9486,7 @@ CREATE TABLE sandbox_docker_production_evidence_reconciliations (
 		CHECK(length(reconciliation_fingerprint) = 64
 			AND reconciliation_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_review_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -9506,7 +9506,7 @@ CREATE TABLE sandbox_docker_production_evidence_review_operations (
 		CHECK(reviewed_by = trim(reviewed_by) AND length(reviewed_by) BETWEEN 1 AND 256
 			AND instr(reviewed_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_production_evidence_reviews (
 		id TEXT PRIMARY KEY,
 		evidence_id TEXT NOT NULL UNIQUE,
@@ -9584,7 +9584,7 @@ CREATE TABLE sandbox_docker_production_evidence_reviews (
 		CHECK(reviewed_by = trim(reviewed_by) AND length(reviewed_by) BETWEEN 1 AND 256
 			AND instr(reviewed_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_application_failures (
 		intent_id TEXT NOT NULL,
 		sequence INTEGER NOT NULL,
@@ -9603,7 +9603,7 @@ CREATE TABLE sandbox_docker_runtime_input_application_failures (
 			'context_canceled', 'deadline_exceeded')),
 		CHECK(length(failure_fingerprint) = 64 AND failure_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_application_intents (
 		id TEXT PRIMARY KEY,
 		projection_id TEXT NOT NULL UNIQUE,
@@ -9677,7 +9677,7 @@ CREATE TABLE sandbox_docker_runtime_input_application_intents (
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256 AND instr(id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_application_leases (
 		intent_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL UNIQUE,
@@ -9696,7 +9696,7 @@ CREATE TABLE sandbox_docker_runtime_input_application_leases (
 		CHECK(lease_id = trim(lease_id) AND length(lease_id) BETWEEN 1 AND 256 AND instr(lease_id, char(0)) = 0),
 		CHECK(owner_id = trim(owner_id) AND length(owner_id) BETWEEN 1 AND 256 AND instr(owner_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_application_results (
 		id TEXT PRIMARY KEY,
 		intent_id TEXT NOT NULL UNIQUE,
@@ -9769,7 +9769,7 @@ CREATE TABLE sandbox_docker_runtime_input_application_results (
 		CHECK(length(transport_fingerprint) = 64 AND transport_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(result_fingerprint) = 64 AND result_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_projection_completions (
 		projection_id TEXT PRIMARY KEY,
 		projection_fingerprint TEXT NOT NULL,
@@ -9785,7 +9785,7 @@ CREATE TABLE sandbox_docker_runtime_input_projection_completions (
 		CHECK(total_projection_bytes BETWEEN 1 AND 1384120320),
 		CHECK(length(projection_fingerprint) = 64 AND projection_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_projection_items (
 		projection_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -9839,7 +9839,7 @@ CREATE TABLE sandbox_docker_runtime_input_projection_items (
 		CHECK(length(projection_archive_digest) = 64 AND projection_archive_digest NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(item_fingerprint) = 64 AND item_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_projection_operations (
 		key_digest TEXT PRIMARY KEY,
 		projection_id TEXT NOT NULL UNIQUE,
@@ -9860,7 +9860,7 @@ CREATE TABLE sandbox_docker_runtime_input_projection_operations (
 		CHECK(run_id = trim(run_id) AND length(run_id) BETWEEN 1 AND 256 AND instr(run_id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_projection_plans (
 		id TEXT PRIMARY KEY,
 		handoff_id TEXT NOT NULL UNIQUE,
@@ -9965,7 +9965,7 @@ CREATE TABLE sandbox_docker_runtime_input_projection_plans (
 		CHECK(workspace_id = trim(workspace_id) AND length(workspace_id) BETWEEN 1 AND 256 AND instr(workspace_id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_failures (
 		intent_id TEXT NOT NULL,
 		sequence INTEGER NOT NULL,
@@ -9983,7 +9983,7 @@ CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_failures (
 			'resource_cleanup_failed', 'context_canceled', 'deadline_exceeded')),
 		CHECK(length(failure_fingerprint) = 64 AND failure_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_intents (
 		id TEXT PRIMARY KEY,
 		inspection_id TEXT NOT NULL UNIQUE,
@@ -10033,7 +10033,7 @@ CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_intents (
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256 AND instr(id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_leases (
 		intent_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL UNIQUE,
@@ -10053,7 +10053,7 @@ CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_leases (
 		CHECK(lease_id = trim(lease_id) AND length(lease_id) BETWEEN 1 AND 256 AND instr(lease_id, char(0)) = 0),
 		CHECK(owner_id = trim(owner_id) AND length(owner_id) BETWEEN 1 AND 256 AND instr(owner_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_results (
 		id TEXT PRIMARY KEY,
 		intent_id TEXT NOT NULL UNIQUE,
@@ -10112,7 +10112,7 @@ CREATE TABLE sandbox_docker_runtime_input_resource_cleanup_results (
 		CHECK(length(application_result_fingerprint) = 64 AND application_result_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(length(result_fingerprint) = 64 AND result_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_runtime_input_resource_inspections (
 		id TEXT PRIMARY KEY,
 		application_intent_id TEXT NOT NULL,
@@ -10192,7 +10192,7 @@ CREATE TABLE sandbox_docker_runtime_input_resource_inspections (
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256 AND instr(id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_start_gate_review_checks (
 		review_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -10271,7 +10271,7 @@ CREATE TABLE sandbox_docker_start_gate_review_checks (
 			WHEN ordinal IN (5, 14, 15, 16) THEN 'output_export_gate' END),
 		CHECK(length(review_fingerprint) = 64 AND review_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_start_gate_review_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10287,7 +10287,7 @@ CREATE TABLE sandbox_docker_start_gate_review_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_docker_start_gate_reviews (
 		id TEXT PRIMARY KEY,
 		cleanup_intent_id TEXT NOT NULL UNIQUE,
@@ -10359,7 +10359,7 @@ CREATE TABLE sandbox_docker_start_gate_reviews (
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256 AND instr(id, char(0)) = 0),
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256 AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_execution_cancellation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10376,7 +10376,7 @@ CREATE TABLE sandbox_execution_cancellation_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_execution_cancellations (
 		id TEXT PRIMARY KEY,
 		execution_id TEXT NOT NULL UNIQUE,
@@ -10394,7 +10394,7 @@ CREATE TABLE sandbox_execution_cancellations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_execution_candidate_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10414,7 +10414,7 @@ CREATE TABLE sandbox_execution_candidate_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "sandbox_execution_candidates" (
 		id TEXT PRIMARY KEY,
 		preparation_id TEXT NOT NULL,
@@ -10495,7 +10495,7 @@ CREATE TABLE "sandbox_execution_candidates" (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_execution_inputs (
 		execution_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -10521,7 +10521,7 @@ CREATE TABLE sandbox_execution_inputs (
 		CHECK(source_id = trim(source_id) AND length(source_id) BETWEEN 1 AND 256
 			AND instr(source_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_execution_leases (
 		execution_id TEXT PRIMARY KEY,
 		lease_id TEXT NOT NULL UNIQUE,
@@ -10543,7 +10543,7 @@ CREATE TABLE sandbox_execution_leases (
 		CHECK(julianday(expires_at) > julianday(renewed_at)),
 		CHECK(released_at IS NULL OR julianday(released_at) >= julianday(acquired_at))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_execution_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10562,7 +10562,7 @@ CREATE TABLE sandbox_execution_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_manifest_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10580,7 +10580,7 @@ CREATE TABLE sandbox_manifest_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_manifest_preparations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -10648,7 +10648,7 @@ CREATE TABLE sandbox_manifest_preparations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_manifest_validations (
 		preparation_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -10681,7 +10681,7 @@ CREATE TABLE sandbox_manifest_validations (
 		CHECK(run_id = trim(run_id) AND length(run_id) BETWEEN 1 AND 256 AND instr(run_id, char(0)) = 0),
 		CHECK(approval_id = trim(approval_id) AND instr(approval_id, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_output_export_slots (
 		preflight_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -10707,7 +10707,7 @@ CREATE TABLE sandbox_output_export_slots (
 		CHECK(mime_detection_required = 1 AND redaction_required = 1
 			AND artifact_commit_authorized = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_output_simulation_items (
 		simulation_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -10731,7 +10731,7 @@ CREATE TABLE sandbox_output_simulation_items (
 			AND fake_artifact_fingerprint = lower(fake_artifact_fingerprint)
 			AND fake_artifact_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_output_simulation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10748,7 +10748,7 @@ CREATE TABLE sandbox_output_simulation_operations (
 		CHECK(length(request_fingerprint) = 64 AND request_fingerprint = lower(request_fingerprint)
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_output_simulations (
 		id TEXT PRIMARY KEY,
 		evidence_id TEXT NOT NULL,
@@ -10810,7 +10810,7 @@ CREATE TABLE sandbox_output_simulations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sandbox_preflight_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10829,7 +10829,7 @@ CREATE TABLE sandbox_preflight_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_authorizations (
 		job_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -10852,13 +10852,13 @@ CREATE TABLE scheduled_job_authorizations (
 		CHECK(julianday(authorized_at) IS NOT NULL AND julianday(expires_at) IS NOT NULL
 			AND julianday(expires_at) > julianday(authorized_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_execution_consents (
    job_id TEXT PRIMARY KEY REFERENCES scheduled_jobs(id) ON DELETE RESTRICT,
    version INTEGER NOT NULL CHECK(version=1),
    consent_json TEXT NOT NULL CHECK(json_valid(consent_json))
   );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_executions (
    job_id TEXT NOT NULL REFERENCES scheduled_job_execution_consents(job_id) ON DELETE RESTRICT,
    occurrence_at TEXT NOT NULL,
@@ -10867,7 +10867,7 @@ CREATE TABLE scheduled_job_executions (
    PRIMARY KEY(job_id,occurrence_at),
    FOREIGN KEY(job_id,occurrence_at) REFERENCES scheduled_job_rounds(job_id,occurrence_at) ON DELETE RESTRICT
   ) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_notifications (
 		id TEXT PRIMARY KEY,
 		job_id TEXT NOT NULL,
@@ -10882,7 +10882,7 @@ CREATE TABLE scheduled_job_notifications (
 		CHECK(length(summary) BETWEEN 1 AND 4096),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_observation_consents (
 		job_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -10899,7 +10899,7 @@ CREATE TABLE scheduled_job_observation_consents (
 		CHECK(length(request_fingerprint) = 64
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_operations (
 		operation_key_sha256 TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -10922,7 +10922,7 @@ CREATE TABLE scheduled_job_operations (
 		CHECK(length(requested_by) BETWEEN 1 AND 256),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE scheduled_job_rounds (
 		job_id TEXT NOT NULL,
 		occurrence_at TEXT NOT NULL,
@@ -10961,7 +10961,7 @@ CREATE TABLE scheduled_job_rounds (
 			OR (status IN ('unchanged', 'completed', 'failed', 'skipped')
 				AND julianday(completed_at) IS NOT NULL))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "scheduled_jobs" (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11024,14 +11024,14 @@ CREATE TABLE "scheduled_jobs" (
 			AND julianday(updated_at) >= julianday(created_at)),
 		CHECK(length(created_by) BETWEEN 1 AND 256)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE schema_migrations (
 		version INTEGER PRIMARY KEY,
 		name TEXT NOT NULL,
 		checksum TEXT NOT NULL,
 		applied_at TEXT NOT NULL
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE script_process_proposals (
 		id TEXT PRIMARY KEY,
 		operation_key_digest TEXT NOT NULL UNIQUE,
@@ -11068,7 +11068,7 @@ CREATE TABLE script_process_proposals (
 		CHECK(json_valid(arguments_json)),
 		CHECK(version > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE session_continuity_nodes (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11117,7 +11117,7 @@ CREATE TABLE session_continuity_nodes (
 			OR (kind = 'checkpoint' AND parent_id IS NOT NULL AND source_node_id IS NULL)
 			OR (kind IN ('fork', 'resume') AND parent_id IS NULL AND source_node_id IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "session_evidence_attachments" (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11157,14 +11157,14 @@ CREATE TABLE "session_evidence_attachments" (
 			AND instr(attached_by, char(0)) = 0),
 		CHECK(event_sequence > 0)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE session_goal_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		invocation_id TEXT NOT NULL UNIQUE REFERENCES run_tool_calls(id) ON DELETE CASCADE,
 		request_fingerprint TEXT NOT NULL,
 		result_json TEXT NOT NULL CHECK(json_valid(result_json))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE session_goals (
 		thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
 		workspace_id TEXT NOT NULL,
@@ -11174,7 +11174,7 @@ CREATE TABLE session_goals (
 		version INTEGER NOT NULL CHECK(version>0),
 		PRIMARY KEY(thread_id,workspace_id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE session_messages (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			session_id TEXT NOT NULL,
@@ -11184,7 +11184,7 @@ CREATE TABLE session_messages (
 			compacted INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL
 		, provenance_version TEXT NOT NULL DEFAULT '', source_kind TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '', content_sha256 TEXT NOT NULL DEFAULT '', instruction_authorized INTEGER NOT NULL DEFAULT 0);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
 			workspace_id TEXT,
@@ -11194,7 +11194,7 @@ CREATE TABLE sessions (
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_candidate_imports (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11225,7 +11225,7 @@ CREATE TABLE skill_candidate_imports (
 				'skill', 'supervisor', 'run_supervisor')),
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_candidate_plugin_imports (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11259,7 +11259,7 @@ CREATE TABLE skill_candidate_plugin_imports (
 				'skill', 'supervisor', 'run_supervisor')),
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_candidate_reviews (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11289,7 +11289,7 @@ CREATE TABLE skill_candidate_reviews (
 				'skill', 'supervisor', 'run_supervisor')),
 		CHECK(id = trim(id) AND length(id) BETWEEN 1 AND 256)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_candidates (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11331,7 +11331,7 @@ CREATE TABLE skill_candidates (
 		CHECK(invocation_id = trim(invocation_id) AND length(invocation_id) BETWEEN 1 AND 256
 			AND instr(invocation_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_catalog_audit (
 		sequence INTEGER PRIMARY KEY AUTOINCREMENT,
 		event_type TEXT NOT NULL,
@@ -11344,7 +11344,7 @@ CREATE TABLE skill_catalog_audit (
 		CHECK(length(subject) <= 256 AND instr(subject, char(0)) = 0),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_catalog_imports (
 		id TEXT PRIMARY KEY,
 		source_kind TEXT NOT NULL,
@@ -11362,7 +11362,7 @@ CREATE TABLE skill_catalog_imports (
 		CHECK(length(id) BETWEEN 1 AND 256 AND instr(id, char(0)) = 0),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_catalog_pins (
 		skill_name TEXT NOT NULL,
 		surface TEXT NOT NULL,
@@ -11377,7 +11377,7 @@ CREATE TABLE skill_catalog_pins (
 		CHECK(length(version) BETWEEN 1 AND 64 AND instr(version, char(0)) = 0),
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_catalog_publishers (
 		fingerprint TEXT PRIMARY KEY,
 		name TEXT NOT NULL,
@@ -11398,7 +11398,7 @@ CREATE TABLE skill_catalog_publishers (
 		CHECK((trust_class = 'trusted') = (trusted_at IS NOT NULL AND revoked_at IS NULL)),
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(updated_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_package_install_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL UNIQUE,
@@ -11422,7 +11422,7 @@ CREATE TABLE skill_package_install_operations (
 		CHECK(installed_by = trim(installed_by) AND length(installed_by) BETWEEN 1 AND 256
 			AND instr(installed_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_package_install_results (
 		installation_id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11451,7 +11451,7 @@ CREATE TABLE skill_package_install_results (
 		CHECK(length(result_fingerprint) = 64
 			AND result_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_package_installations (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11538,7 +11538,7 @@ CREATE TABLE skill_package_installations (
 		CHECK(installed_by = trim(installed_by) AND length(installed_by) BETWEEN 1 AND 256
 			AND instr(installed_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_package_removals (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -11585,7 +11585,7 @@ CREATE TABLE skill_package_removals (
 		CHECK(removed_by = trim(removed_by) AND length(removed_by) BETWEEN 1 AND 256
 			AND instr(removed_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE skill_package_remove_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL UNIQUE,
@@ -11606,7 +11606,7 @@ CREATE TABLE skill_package_remove_operations (
 		CHECK(removed_by = trim(removed_by) AND length(removed_by) BETWEEN 1 AND 256
 			AND instr(removed_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_context_deliveries (
 		run_id TEXT NOT NULL,
 		agent_id TEXT NOT NULL,
@@ -11631,7 +11631,7 @@ CREATE TABLE specialist_context_deliveries (
 		CHECK((status = 'prepared' AND resolved_at IS NULL)
 			OR (status IN ('committed', 'superseded') AND resolved_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_context_projections (
  agent_attempt_id TEXT PRIMARY KEY REFERENCES agent_attempts(id),
  through_round INTEGER NOT NULL DEFAULT 0 CHECK(through_round BETWEEN 0 AND 16),
@@ -11641,7 +11641,7 @@ CREATE TABLE specialist_context_projections (
  CHECK((through_round=0 AND source_sha256='') OR (through_round>0 AND length(source_sha256)=64)),
  CHECK((rejected_model=0 AND recovery_input_limit=0) OR (rejected_model>0 AND recovery_input_limit>0))
 );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_application_assignments (
 		application_id TEXT NOT NULL,
 		proposal_id TEXT NOT NULL,
@@ -11672,7 +11672,7 @@ CREATE TABLE specialist_delegation_application_assignments (
 			OR (status = 'instructed' AND agent_id IS NOT NULL AND message_id IS NOT NULL AND version = 3)),
 		CHECK(julianday(updated_at) >= julianday(created_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_application_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -11693,7 +11693,7 @@ CREATE TABLE specialist_delegation_application_operations (
 		CHECK(requested_by = trim(requested_by) AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_applications (
 		id TEXT PRIMARY KEY,
 		review_id TEXT NOT NULL UNIQUE,
@@ -11730,7 +11730,7 @@ CREATE TABLE specialist_delegation_applications (
 		CHECK(julianday(updated_at) >= julianday(created_at)),
 		CHECK(completed_at IS NULL OR julianday(completed_at) = julianday(updated_at))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_assignments (
 		proposal_id TEXT NOT NULL,
 		ordinal INTEGER NOT NULL,
@@ -11751,7 +11751,7 @@ CREATE TABLE specialist_delegation_assignments (
 		CHECK(turn_limit > 0),
 		CHECK(token_limit > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -11772,7 +11772,7 @@ CREATE TABLE specialist_delegation_operations (
 			AND request_fingerprint NOT GLOB '*[^0-9a-f]*'),
 		CHECK(requested_by = 'run_supervisor')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_proposals (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -11794,7 +11794,7 @@ CREATE TABLE specialist_delegation_proposals (
 		CHECK(length(trim(requested_by)) BETWEEN 1 AND 256),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_review_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -11813,7 +11813,7 @@ CREATE TABLE specialist_delegation_review_operations (
 		CHECK(reviewed_by = trim(reviewed_by) AND length(reviewed_by) BETWEEN 1 AND 256
 			AND instr(reviewed_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_delegation_reviews (
 		id TEXT PRIMARY KEY,
 		proposal_id TEXT NOT NULL UNIQUE,
@@ -11834,7 +11834,7 @@ CREATE TABLE specialist_delegation_reviews (
 			AND instr(reviewed_by, char(0)) = 0),
 		CHECK(version = 1)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_external_skill_context_commits (
 		preparation_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -11846,7 +11846,7 @@ CREATE TABLE specialist_external_skill_context_commits (
 		FOREIGN KEY(agent_attempt_id) REFERENCES agent_attempts(id) ON DELETE RESTRICT,
 		CHECK(model_attempt > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_external_skill_context_preparations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -11889,7 +11889,7 @@ CREATE TABLE specialist_external_skill_context_preparations (
 		CHECK(length(context_fingerprint) = 64
 			AND context_fingerprint NOT GLOB '*[^0-9a-f]*')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "specialist_model_calls" (
 		agent_attempt_id TEXT NOT NULL,
 		run_id TEXT NOT NULL,
@@ -11975,7 +11975,7 @@ CREATE TABLE "specialist_model_calls" (
 				AND transport_attempt < max_attempts))
 			AND finished_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_model_cancellation_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -11983,7 +11983,7 @@ CREATE TABLE specialist_model_cancellation_operations (
 		created_at TEXT NOT NULL,
 		FOREIGN KEY(cancellation_id) REFERENCES specialist_model_cancellations(id) ON DELETE CASCADE
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_model_cancellations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -12012,7 +12012,7 @@ CREATE TABLE specialist_model_cancellations (
 			OR (status = 'resolved' AND resolved_at IS NOT NULL
 				AND length(trim(resolution)) BETWEEN 1 AND 64))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_operator_schedule_attempts (
 		request_id TEXT NOT NULL,
 		schedule_id TEXT NOT NULL UNIQUE,
@@ -12023,7 +12023,7 @@ CREATE TABLE specialist_operator_schedule_attempts (
 		FOREIGN KEY(schedule_id) REFERENCES specialist_schedules(id) ON DELETE RESTRICT,
 		CHECK(ordinal > 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_operator_schedule_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -12047,7 +12047,7 @@ CREATE TABLE specialist_operator_schedule_operations (
 			AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_operator_schedule_request_agents (
 		request_id TEXT NOT NULL,
 		run_id TEXT NOT NULL,
@@ -12060,7 +12060,7 @@ CREATE TABLE specialist_operator_schedule_request_agents (
 		FOREIGN KEY(agent_id) REFERENCES agent_nodes(id) ON DELETE RESTRICT,
 		CHECK(ordinal BETWEEN 1 AND 2)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_operator_schedule_requests (
 		id TEXT PRIMARY KEY,
 		application_id TEXT NOT NULL,
@@ -12085,7 +12085,7 @@ CREATE TABLE specialist_operator_schedule_requests (
 			AND length(requested_by) BETWEEN 1 AND 256
 			AND instr(requested_by, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_protocol_repairs (
 		agent_attempt_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -12111,7 +12111,7 @@ CREATE TABLE specialist_protocol_repairs (
 				AND resolved_model_attempt > requested_model_attempt AND resolved_at IS NOT NULL)
 			OR (status = 'aborted' AND resolved_model_attempt IS NULL AND resolved_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_schedule_agents (
 		schedule_id TEXT NOT NULL,
 		run_id TEXT NOT NULL,
@@ -12123,7 +12123,7 @@ CREATE TABLE specialist_schedule_agents (
 		FOREIGN KEY(run_id, agent_id) REFERENCES agent_nodes(run_id, id) ON DELETE CASCADE,
 		CHECK(ordinal BETWEEN 1 AND 2)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_schedules (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -12181,7 +12181,7 @@ CREATE TABLE specialist_schedules (
 			OR (status <> 'running' AND length(trim(stop_reason)) BETWEEN 1 AND 64
 				AND finished_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_skill_context_commits (
 		preparation_id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -12196,7 +12196,7 @@ CREATE TABLE specialist_skill_context_commits (
 		CHECK(agent_attempt_id = trim(agent_attempt_id)
 			AND length(agent_attempt_id) BETWEEN 1 AND 256 AND instr(agent_attempt_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_skill_context_preparations (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -12260,7 +12260,7 @@ CREATE TABLE specialist_skill_context_preparations (
 		CHECK(mode_snapshot_id = trim(mode_snapshot_id)
 			AND length(mode_snapshot_id) BETWEEN 1 AND 256 AND instr(mode_snapshot_id, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_task_briefs (
    agent_attempt_id TEXT PRIMARY KEY REFERENCES agent_attempts(id) ON DELETE CASCADE,
    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -12278,7 +12278,7 @@ CREATE TABLE specialist_task_briefs (
    CHECK(json_extract(brief_json,'$.parent_agent_id')=parent_agent_id),
    CHECK(json_extract(brief_json,'$.fingerprint')=fingerprint)
   );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "specialist_tool_bindings" (
    agent_attempt_id TEXT PRIMARY KEY REFERENCES agent_attempts(id) ON DELETE CASCADE,
    run_id TEXT NOT NULL,agent_id TEXT NOT NULL,session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -12290,7 +12290,7 @@ CREATE TABLE "specialist_tool_bindings" (
    CHECK((mode='read' AND batch_plan_id='' AND batch_ordinal=0 AND batch_generation=0)
     OR (mode='batch' AND length(batch_plan_id)>0 AND batch_ordinal>0 AND batch_generation>0) OR (mode='worker' AND ((batch_plan_id='' AND batch_ordinal=0 AND batch_generation=0) OR (length(batch_plan_id)>0 AND batch_ordinal>0 AND batch_generation>0))))
   );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_tool_calls (
    agent_attempt_id TEXT NOT NULL,round INTEGER NOT NULL,position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4),
    call_id TEXT NOT NULL,name TEXT NOT NULL,payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
@@ -12303,7 +12303,7 @@ CREATE TABLE specialist_tool_calls (
     OR (status='completed' AND json_valid(result_json) AND error_code='' AND completed_at IS NOT NULL)
     OR (status IN ('denied','failed') AND json_valid(result_json) AND length(error_code)>0 AND completed_at IS NOT NULL))
   );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE specialist_tool_rounds (
    agent_attempt_id TEXT NOT NULL REFERENCES specialist_tool_bindings(agent_attempt_id) ON DELETE CASCADE,
    round INTEGER NOT NULL CHECK(round BETWEEN 1 AND 16),model_attempt INTEGER NOT NULL,
@@ -12311,7 +12311,7 @@ CREATE TABLE specialist_tool_rounds (
    PRIMARY KEY(agent_attempt_id,round),UNIQUE(agent_attempt_id,model_attempt),
    FOREIGN KEY(agent_attempt_id,model_attempt) REFERENCES specialist_model_calls(agent_attempt_id,model_attempt_number)
   );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE standard_code_deliveries (
 		id TEXT PRIMARY KEY,
 		operation_key_digest TEXT NOT NULL UNIQUE,
@@ -12352,7 +12352,7 @@ CREATE TABLE standard_code_deliveries (
 		CHECK(length(CAST(payload_json AS BLOB)) <= 2097152),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "standard_code_preset_operations" (
 			operation_key_digest TEXT PRIMARY KEY,
 			request_fingerprint TEXT NOT NULL,
@@ -12422,7 +12422,7 @@ CREATE TABLE "standard_code_preset_operations" (
 					AND profile_snapshot_id IS NOT NULL AND interaction_snapshot_id IS NOT NULL
 					AND permission_snapshot_id IS NOT NULL AND browser_cdp_snapshot_id IS NOT NULL))
 		) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE standard_code_supervisor_ledger (
 		id TEXT PRIMARY KEY,
 		operation_key_digest TEXT NOT NULL UNIQUE,
@@ -12508,7 +12508,7 @@ CREATE TABLE standard_code_supervisor_ledger (
 		CHECK((kind = 'call_observed' AND result_status <> '')
 			OR (kind <> 'call_observed' AND result_status = ''))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE structured_tool_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -12532,7 +12532,7 @@ CREATE TABLE structured_tool_operations (
 		CHECK((target_kind = 'work_item' AND tool_name = 'work_item_create')
 			OR (target_kind = 'note' AND tool_name = 'note_create'))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE tasks (
 			id TEXT PRIMARY KEY,
 			kind TEXT NOT NULL,
@@ -12542,7 +12542,7 @@ CREATE TABLE tasks (
 			status TEXT NOT NULL,
 			created_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE terminal_sessions (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -12565,14 +12565,14 @@ CREATE TABLE terminal_sessions (
 		CHECK(length(cwd) <= 4096 AND instr(cwd, char(0)) = 0),
 		CHECK(julianday(created_at) IS NOT NULL AND julianday(last_activity_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_command_service_policies (
       thread_id TEXT PRIMARY KEY REFERENCES threads(id) ON DELETE RESTRICT,
       policy TEXT NOT NULL CHECK(policy IN ('auto','exclusive')),
       revision INTEGER NOT NULL CHECK(revision >= 2),
       updated_at TEXT NOT NULL
     );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_context_compactions (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			operation_id TEXT NOT NULL UNIQUE,
@@ -12594,17 +12594,17 @@ CREATE TABLE thread_context_compactions (
 			error_code TEXT NOT NULL DEFAULT '', error_message TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL, started_at TEXT, terminal_at TEXT,
 			UNIQUE(thread_id,key_digest));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_context_pin_operations (thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,operation_key_digest TEXT NOT NULL,request_fingerprint TEXT NOT NULL,result_json TEXT NOT NULL CHECK(json_valid(result_json)),PRIMARY KEY(thread_id,operation_key_digest));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_context_pin_proposals (id TEXT PRIMARY KEY,thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,version INTEGER NOT NULL CHECK(version>0),status TEXT NOT NULL CHECK(status IN ('pending','resolved','dismissed')),operation_key_digest TEXT NOT NULL UNIQUE,request_fingerprint TEXT NOT NULL,invocation_id TEXT NOT NULL UNIQUE REFERENCES run_tool_calls(id),payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),created_at TEXT NOT NULL);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_context_pin_revisions (pin_id TEXT NOT NULL REFERENCES thread_context_pins(id) ON DELETE CASCADE,version INTEGER NOT NULL CHECK(version>0),payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),PRIMARY KEY(pin_id,version));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_context_pin_sets (thread_id TEXT PRIMARY KEY REFERENCES threads(id) ON DELETE CASCADE,revision INTEGER NOT NULL CHECK(revision>=0));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_context_pins (id TEXT PRIMARY KEY,thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,version INTEGER NOT NULL CHECK(version>0),status TEXT NOT NULL CHECK(status IN ('active','removed')),payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),UNIQUE(thread_id,id));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_drydock_bindings (
   run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE RESTRICT,
   thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE RESTRICT,
@@ -12612,7 +12612,7 @@ CREATE TABLE thread_drydock_bindings (
   predecessor_run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE RESTRICT,
   created_at TEXT NOT NULL CHECK(julianday(created_at) IS NOT NULL)
  );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_events (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		thread_id TEXT NOT NULL,
@@ -12626,7 +12626,7 @@ CREATE TABLE thread_events (
 		CHECK(json_valid(payload_json)),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_execution_permission_operations (
 		operation_key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -12659,7 +12659,7 @@ CREATE TABLE thread_execution_permission_operations (
 				AND current_run_permission_snapshot_id IS NOT NULL)
 		)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "thread_execution_permission_snapshots" (
 		id TEXT PRIMARY KEY,
 		thread_id TEXT NOT NULL,
@@ -12738,7 +12738,7 @@ CREATE TABLE "thread_execution_permission_snapshots" (
 		CHECK(reason = trim(reason) AND length(reason) BETWEEN 1 AND 1024
 			AND instr(reason, char(0)) = 0)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_lifecycle_operations (
 		key_digest TEXT PRIMARY KEY,
 		request_fingerprint TEXT NOT NULL,
@@ -12753,7 +12753,7 @@ CREATE TABLE thread_lifecycle_operations (
 		CHECK(json_valid(result_json)),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_mcp_references (
 		intent_digest TEXT NOT NULL REFERENCES thread_message_intents(operation_key_digest) ON DELETE RESTRICT,
 		position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4),
@@ -12768,21 +12768,21 @@ CREATE TABLE thread_mcp_references (
 		CHECK((state IN ('pending','started') AND receipt='' AND result_json='' AND evidence_message_id IS NULL)
 		 OR (state='completed' AND receipt!='' AND result_json!='' AND evidence_message_id IS NOT NULL))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_message_attachments (
 		message_id TEXT NOT NULL REFERENCES operator_steering_messages(id),
 		ordinal INTEGER NOT NULL CHECK(ordinal BETWEEN 0 AND 3),
 		attachment_id TEXT NOT NULL REFERENCES workspace_file_attachments(id),
 		PRIMARY KEY(message_id,ordinal),UNIQUE(message_id,attachment_id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_message_images (
 		message_id TEXT NOT NULL REFERENCES operator_steering_messages(id),
 		ordinal INTEGER NOT NULL CHECK(ordinal BETWEEN 0 AND 3),
 		image_id TEXT NOT NULL REFERENCES workspace_image_attachments(id),
 		PRIMARY KEY(message_id,ordinal), UNIQUE(message_id,image_id)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_message_intents (
 		operation_key_digest TEXT PRIMARY KEY,
 		thread_id TEXT NOT NULL REFERENCES threads(id),
@@ -12795,7 +12795,7 @@ CREATE TABLE thread_message_intents (
 		CHECK(length(operation_key_digest) = 64 AND length(request_fingerprint) = 64),
 		CHECK(message_id IS NULL OR (run_id IS NOT NULL AND rejected = 0))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_peer_messages (
 		 id TEXT PRIMARY KEY, source_thread_id TEXT NOT NULL REFERENCES threads(id),
 		 target_thread_id TEXT NOT NULL REFERENCES threads(id),
@@ -12805,11 +12805,11 @@ CREATE TABLE thread_peer_messages (
 		 reply_to TEXT NOT NULL DEFAULT '', depth INTEGER NOT NULL CHECK(depth BETWEEN 0 AND 8),
 		 delivered_at TEXT, error TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
 		 CHECK(source_thread_id<>target_thread_id));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_project_assignments (thread_id TEXT PRIMARY KEY REFERENCES threads(id), project_workspace_id TEXT NOT NULL, version INTEGER NOT NULL CHECK(version>0));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_project_moves (operation_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, thread_id TEXT NOT NULL REFERENCES threads(id), predecessor_run_id TEXT NOT NULL REFERENCES runs(id), successor_run_id TEXT REFERENCES runs(id), project_workspace_id TEXT NOT NULL, assignment_version INTEGER NOT NULL, created_at TEXT NOT NULL);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_question_replies (
 		run_id TEXT NOT NULL, turn INTEGER NOT NULL, attempt_id TEXT NOT NULL, round INTEGER NOT NULL,
 		message_id TEXT NOT NULL UNIQUE REFERENCES operator_steering_messages(id),
@@ -12817,7 +12817,7 @@ CREATE TABLE thread_question_replies (
 		PRIMARY KEY(run_id, turn, attempt_id, round),
 		FOREIGN KEY(run_id,turn,attempt_id,round) REFERENCES run_supervisor_tool_rounds(run_id,turn,attempt_id,round)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE thread_runs (
 		thread_id TEXT NOT NULL,
 		run_id TEXT NOT NULL UNIQUE,
@@ -12835,7 +12835,7 @@ CREATE TABLE thread_runs (
 			(ordinal > 1 AND predecessor_run_id IS NOT NULL)),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE threads (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -12864,7 +12864,7 @@ CREATE TABLE threads (
 		CHECK(status <> 'archived' OR archived_at IS NOT NULL),
 		CHECK(status <> 'deleted' OR deleted_at IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE tool_approvals (
 		id TEXT PRIMARY KEY,
 		idempotency_key TEXT NOT NULL UNIQUE,
@@ -12892,7 +12892,7 @@ CREATE TABLE tool_approvals (
 		CHECK((status = 'pending' AND decided_at IS NULL AND reviewed_by = '') OR
 			(status <> 'pending' AND decided_at IS NOT NULL AND length(trim(reviewed_by)) > 0))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE tool_runs (
 			id TEXT PRIMARY KEY,
 			session_id TEXT,
@@ -12908,7 +12908,7 @@ CREATE TABLE tool_runs (
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE ui_evidence_artifacts (
 		id TEXT PRIMARY KEY,
 		attempt_id TEXT NOT NULL,
@@ -12959,7 +12959,7 @@ CREATE TABLE ui_evidence_artifacts (
 		CHECK(json_extract(metadata_json, '$.created_at') IS created_at),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE ui_evidence_attempts (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -13076,7 +13076,7 @@ CREATE TABLE ui_evidence_attempts (
 		CHECK(status NOT IN ('failed', 'cancelled', 'timed_out', 'interrupted')
 			OR failure_stage != 'none')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE ui_evidence_steps (
 		attempt_id TEXT NOT NULL,
 		step_id TEXT NOT NULL,
@@ -13113,7 +13113,7 @@ CREATE TABLE ui_evidence_steps (
 		CHECK(julianday(started_at) IS NOT NULL AND julianday(completed_at) IS NOT NULL
 			AND julianday(completed_at) >= julianday(started_at))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE web_evidence_citations (
 			id TEXT PRIMARY KEY,
 			protocol_version TEXT NOT NULL,
@@ -13130,7 +13130,7 @@ CREATE TABLE web_evidence_citations (
 			CHECK(length(fingerprint) = 64),
 			CHECK(json_valid(citation_json) = 1)
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE "web_evidence_operations" (
 			key_digest TEXT PRIMARY KEY,
 			protocol_version TEXT NOT NULL,
@@ -13145,7 +13145,7 @@ CREATE TABLE "web_evidence_operations" (
 			CHECK(tool_name IN ('web_search', 'source_search', 'web_fetch', 'web_citation')),
 			CHECK(json_valid(response_json) = 1)
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE web_evidence_snapshots (
 			id TEXT PRIMARY KEY,
 			protocol_version TEXT NOT NULL,
@@ -13167,7 +13167,7 @@ CREATE TABLE web_evidence_snapshots (
 			CHECK(state IN ('fetched', 'partial', 'blocked', 'failed')),
 			CHECK(json_valid(snapshot_json) = 1)
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE web_evidence_sources (
 			id TEXT PRIMARY KEY,
 			protocol_version TEXT NOT NULL,
@@ -13185,7 +13185,7 @@ CREATE TABLE web_evidence_sources (
 			CHECK(length(fingerprint) = 64),
 			CHECK(json_valid(source_json) = 1)
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE web_fetch_authorizations (
 		id TEXT PRIMARY KEY,
 		approval_id TEXT NOT NULL UNIQUE,
@@ -13224,7 +13224,7 @@ CREATE TABLE web_fetch_authorizations (
 			(status <> 'pending' AND reviewed_by <> '' AND decided_at IS NOT NULL)),
 		CHECK(status <> 'consumed' OR authorization_scope = 'once')
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE work_item_dependencies (
 		run_id TEXT NOT NULL,
 		work_item_id TEXT NOT NULL,
@@ -13235,7 +13235,7 @@ CREATE TABLE work_item_dependencies (
 		FOREIGN KEY(run_id, depends_on_id) REFERENCES work_items(run_id, id) ON DELETE RESTRICT,
 		CHECK(work_item_id <> depends_on_id)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE work_item_transition_operations (
 	operation_key_digest TEXT PRIMARY KEY,
 	request_fingerprint TEXT NOT NULL,
@@ -13244,7 +13244,7 @@ CREATE TABLE work_item_transition_operations (
 	status TEXT NOT NULL CHECK(status IN ('pending','in_progress','blocked','completed','cancelled')),
 	version INTEGER NOT NULL CHECK(version > 0)
 );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE work_items (
 		id TEXT PRIMARY KEY,
 		run_id TEXT NOT NULL,
@@ -13269,7 +13269,7 @@ CREATE TABLE work_items (
 		CHECK((status = 'blocked' AND length(trim(blocked_reason)) > 0) OR (status <> 'blocked' AND blocked_reason = '')),
 		CHECK((status = 'completed' AND completed_at IS NOT NULL) OR (status <> 'completed' AND completed_at IS NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE worker_parent_history_snapshots (
  agent_id TEXT PRIMARY KEY REFERENCES agent_nodes(id),
  run_id TEXT NOT NULL REFERENCES runs(id),
@@ -13278,26 +13278,26 @@ CREATE TABLE worker_parent_history_snapshots (
  content_sha256 TEXT NOT NULL CHECK(length(content_sha256)=64),
  created_at TEXT NOT NULL
 );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workflow_completion_notifications (
      execution_id TEXT PRIMARY KEY REFERENCES workflow_executions(id),
      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','delivered','cancelled')),
      reason TEXT NOT NULL DEFAULT '', next_attempt_at TEXT NOT NULL,
      wake_generation INTEGER NOT NULL DEFAULT 0 CHECK(wake_generation>=0),
      claim_owner TEXT NOT NULL DEFAULT '', claim_until TEXT NOT NULL DEFAULT '');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workflow_definitions (id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE, spec_json TEXT NOT NULL CHECK(json_valid(spec_json)), created_at TEXT NOT NULL);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workflow_executions (id TEXT PRIMARY KEY, definition_id TEXT NOT NULL REFERENCES workflow_definitions(id), run_id TEXT NOT NULL REFERENCES runs(id), inputs_json TEXT NOT NULL CHECK(json_valid(inputs_json)), status TEXT NOT NULL CHECK(status IN ('running','waiting','waiting_approval','paused','completed','failed')), reason TEXT NOT NULL DEFAULT '', state_json TEXT NOT NULL CHECK(json_valid(state_json)), usage_before_json TEXT NOT NULL CHECK(json_valid(usage_before_json)), version INTEGER NOT NULL DEFAULT 1, claim_owner TEXT NOT NULL DEFAULT '', claim_until TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, turns_before INTEGER NOT NULL DEFAULT 0);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workflow_steps (id TEXT PRIMARY KEY, execution_id TEXT NOT NULL REFERENCES workflow_executions(id), step_id TEXT NOT NULL, agent_id TEXT NOT NULL, session_id TEXT NOT NULL, inputs_json TEXT NOT NULL CHECK(json_valid(inputs_json)), status TEXT NOT NULL CHECK(status IN ('pending','completed','failed')), output_json TEXT NOT NULL DEFAULT 'null' CHECK(json_valid(output_json)), reason TEXT NOT NULL DEFAULT '');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_browser_network_preferences (
  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id), revision INTEGER NOT NULL CHECK(revision>0),
  mode TEXT NOT NULL CHECK(mode IN ('off','internet','restricted')),
  origins_json TEXT NOT NULL CHECK(json_valid(origins_json)), requested_by TEXT NOT NULL, updated_at TEXT NOT NULL
  );
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_checkpoint_blobs (
 		sha256 TEXT PRIMARY KEY,
 		size_bytes INTEGER NOT NULL,
@@ -13311,7 +13311,7 @@ CREATE TABLE workspace_checkpoint_blobs (
 		CHECK(reference_count >= 0),
 		CHECK(julianday(created_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_checkpoint_entries (
 		checkpoint_id TEXT NOT NULL,
 		path TEXT NOT NULL,
@@ -13360,7 +13360,7 @@ CREATE TABLE workspace_checkpoint_entries (
 			OR (storage_policy NOT IN ('stored', 'missing')
 				AND recoverable = 0 AND blob_sha256 = ''))
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_checkpoint_run_state (
 		run_id TEXT PRIMARY KEY,
 		workspace_id TEXT NOT NULL,
@@ -13373,7 +13373,7 @@ CREATE TABLE workspace_checkpoint_run_state (
 		CHECK(length(last_transaction_id) <= 256),
 		CHECK(julianday(updated_at) IS NOT NULL)
 	) WITHOUT ROWID;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_checkpoint_transactions (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -13440,7 +13440,7 @@ CREATE TABLE workspace_checkpoint_transactions (
 			OR (status IN ('failed', 'interrupted') AND error_code != ''
 				AND completed_at IS NOT NULL))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_checkpoints (
 		id TEXT PRIMARY KEY,
 		protocol_version TEXT NOT NULL,
@@ -13521,7 +13521,7 @@ CREATE TABLE workspace_checkpoints (
 			AND manifest_sha256 NOT GLOB '*[^0-9a-f]*'),
 		CHECK(julianday(created_at) IS NOT NULL)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_file_attachments (
 		id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
 		operation_digest TEXT NOT NULL UNIQUE, request_fingerprint TEXT NOT NULL,
@@ -13533,7 +13533,7 @@ CREATE TABLE workspace_file_attachments (
 		CHECK(length(content)=byte_size AND length(CAST(text_content AS BLOB))=text_bytes),
 		CHECK((readability='stored_only' AND text_bytes=0 AND text_sha256='') OR (readability<>'stored_only' AND length(text_sha256)=64))
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspace_image_attachments (
 		id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
 		operation_digest TEXT NOT NULL UNIQUE, request_fingerprint TEXT NOT NULL,
@@ -13543,14 +13543,14 @@ CREATE TABLE workspace_image_attachments (
 		name TEXT NOT NULL, content BLOB NOT NULL, created_at TEXT NOT NULL,
 		CHECK(length(content)=byte_size AND width*height<=16777216)
 	);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TABLE workspaces (
 			id TEXT PRIMARY KEY,
 			name TEXT NOT NULL UNIQUE,
 			root_path TEXT NOT NULL,
 			created_at TEXT NOT NULL
 		);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW plan_on_demand_completion_events AS
  SELECT work.run_id, selection.id AS selection_id, work.id AS work_item_id,
    event.event_id AS completion_event_id, work.completed_at AS origin_completed_at,
@@ -13590,7 +13590,7 @@ CREATE VIEW plan_on_demand_completion_events AS
        AND NOT EXISTS (SELECT 1 FROM plan_delivery_selection_items dependency
          JOIN json_each(module.dependencies_json) expected ON expected.value=dependency.module_ordinal
          WHERE dependency.selection_id=selection.id AND dependency.work_item_id=edge.depends_on_id));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW run_external_skill_projection_items AS
 		SELECT selection.run_id AS run_id,
 			item.ordinal AS ordinal,
@@ -13602,7 +13602,7 @@ CREATE VIEW run_external_skill_projection_items AS
 			item.specialist_eligible AS specialist_eligible
 		FROM run_external_skill_selection_items item
 		JOIN run_external_skill_selections selection ON selection.id = item.selection_id;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW run_external_skill_projections AS
 		SELECT 'external_skill_projection.v1' AS protocol_version,
 			selection.run_id AS run_id,
@@ -13633,7 +13633,7 @@ CREATE VIEW run_external_skill_projections AS
 					AND preparation.parent_selection_id = selection.id) AS specialist_committed_count,
 			selection.created_at AS created_at
 		FROM run_external_skill_selections selection;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW run_file_drydock_bindings AS
   SELECT d.run_id,r.mission_id,r.session_id,d.source_workspace_id,d.workspace_id,d.id AS drydock_id,
    COALESCE(tr.thread_id,'') AS thread_id
@@ -13642,7 +13642,7 @@ CREATE VIEW run_file_drydock_bindings AS
   UNION ALL
   SELECT b.run_id,r.mission_id,r.session_id,d.source_workspace_id,d.workspace_id,d.id AS drydock_id,b.thread_id
   FROM thread_drydock_bindings b JOIN runs r ON r.id=b.run_id JOIN drydock_workspaces d ON d.id=b.drydock_id;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW skill_candidate_all_imports AS
 		SELECT id, protocol_version, operation_key_digest, request_fingerprint,
 			candidate_id, candidate_fingerprint, review_fingerprint, installation_id,
@@ -13655,7 +13655,7 @@ CREATE VIEW skill_candidate_all_imports AS
 			installation_fingerprint, imported_by, import_fingerprint, created_at,
 			installation_generation, package_fingerprint, archive_sha256
 		FROM skill_candidate_plugin_imports;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW thread_plan_completed_sources AS
  SELECT source.*, checkpoint.run_id AS origin_run_id,
    checkpoint.work_item_id AS origin_work_item_id, checkpoint.handoff_note_id,
@@ -13723,7 +13723,7 @@ CREATE VIEW thread_plan_completed_sources AS
        AND previous_source.selection_id=prior_selection.id
        AND previous_source.work_item_id=prior_work.id
        AND previous_source.checkpoint_id=checkpoint.id));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW thread_plan_continuation_sources AS
  SELECT event.run_id, event.subject_id AS proposal_id,
    json_extract(event.payload_json,'$.selection_id') AS selection_id,
@@ -13738,7 +13738,7 @@ CREATE VIEW thread_plan_continuation_sources AS
    event.created_at
  FROM run_events event, json_each(event.payload_json,'$.items') item
  WHERE event.type = 'thread.plan_continued' AND event.source = 'thread_plan_continuation';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE VIEW thread_plan_on_demand_completed_sources AS
  SELECT source.*, completion.run_id AS origin_run_id,
    completion.work_item_id AS origin_work_item_id, completion.origin_completed_at
@@ -13800,842 +13800,842 @@ CREATE VIEW thread_plan_on_demand_completed_sources AS
        AND previous_source.selection_id=prior_selection.id
        AND previous_source.work_item_id=prior_work.id
        AND previous_source.completion_event_id=completion.completion_event_id AND previous_source.checkpoint_id=''));
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX browser_network_requests_live ON browser_network_requests(status,manager_boot_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_agent_attempts_one_running
 		ON agent_attempts(agent_id) WHERE status = 'running';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_agent_attempts_run_status
 		ON agent_attempts(run_id, status, lease_generation, started_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_agent_completion_reports_run_created
 		ON agent_completion_reports(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_agent_dependency_edges_open
 		ON agent_dependency_edges(run_id, source_kind, source_id, target_kind, target_id, generation)
 		WHERE state = 'wait';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_agent_dependency_edges_target
 		ON agent_dependency_edges(run_id, target_kind, target_id) WHERE state = 'wait';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_agent_graph_snapshots_latest ON agent_graph_snapshots(run_id,version DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_agent_messages_inbox
 		ON agent_messages(recipient_agent_id, status, sequence);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_agent_nodes_one_root
 		ON agent_nodes(run_id) WHERE parent_id IS NULL;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_agent_nodes_run_status
 		ON agent_nodes(run_id, status, depth, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_analyzer_execution_capabilities_run_issued
 		ON analyzer_execution_capabilities(run_id, issued_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_analyzer_executions_run_created
 		ON analyzer_executions(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_analyzer_start_intents_recovery
 		ON analyzer_start_intents(state, transitioned_at, request_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_analyzer_start_intents_request_generation
 		ON analyzer_start_intents(request_id, generation DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_analyzer_start_receipts_request_generation
 		ON analyzer_start_lifecycle_receipts(request_id, generation);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_analyzer_start_requests_run_registered
 		ON analyzer_start_requests(run_id, registered_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_approval_grant_consumptions_grant_created
 		ON approval_grant_consumptions(grant_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_approval_grant_operations_grant_created_at
 		ON approval_grant_operations(grant_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_approval_operations_approval_created_at
 		ON approval_operations(approval_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_approval_session_grants_active_scope
 		ON approval_session_grants(run_id, session_id, workspace_id, tool_name,
 			action_class, scope_fingerprint) WHERE status = 'active';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_approval_session_grants_expiry
 		ON approval_session_grants(status, expires_at) WHERE expires_at IS NOT NULL;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_approval_session_grants_run_status_updated_at
 		ON approval_session_grants(run_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_batch_delivery_mailbox_plan_sequence
 		ON batch_delivery_mailbox(plan_id, ordinal, generation, sequence);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_batch_delivery_merge_queues_plan_created
 		ON batch_delivery_merge_queues(plan_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_batch_delivery_plans_run_created
 		ON batch_delivery_plans(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_batch_delivery_workspaces_lease
 		ON batch_delivery_workspaces(status, lease_expires_at, plan_id, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_launch_attempts_run_created
 		ON browser_launch_attempts(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_launch_reviews_run_event
 		ON browser_launch_reviews(run_id, event_sequence, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_network_evidences_identity_completed
 		ON browser_network_evidences(executable_identity_fingerprint, completed_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_network_reviews_evidence
 		ON browser_network_reviews(evidence_fingerprint, reviewed_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_runtime_checkpoints_run_recorded
 		ON browser_runtime_checkpoints(run_id, recorded_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_runtime_checkpoints_runtime_generation
 		ON browser_runtime_checkpoints(runtime_id, generation DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_browser_runtime_receipts_run_completed
 		ON browser_runtime_receipts(run_id, completed_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_command_runtime_job_agents_actor
 		ON command_runtime_job_agents(run_id, agent_id, created_at, job_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_command_runtime_jobs_active
 		ON command_runtime_jobs(state, run_id, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_command_runtime_jobs_run_created
 		ON command_runtime_jobs(run_id, created_at DESC, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_computer_use_app_grant_scope ON approval_computer_use_app_grant_scopes(scope_fingerprint);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_context_memories_scope_status_updated
 		ON context_memories(scope, scope_id, status, updated_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_context_summaries_previous_v1
 		ON context_summaries(previous_summary_id)
 		WHERE protocol_version = 'handoff_memory.v1' AND previous_summary_id IS NOT NULL;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_context_summaries_task_id_created_at
 			ON context_summaries(task_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_controlled_command_proposals_run_created
 		ON controlled_command_proposals(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_controlled_command_reviews_run_created
 		ON controlled_command_proposal_reviews(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_controlled_execution_intents_run_created
 		ON controlled_command_execution_intents(run_id, created_at, request_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_delivery_checkpoints_run_module
 		ON delivery_checkpoints(run_id, module_ordinal, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_drydock_cleanup_pending ON drydock_cleanup_operations(drydock_id) WHERE status='prepared';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_drydock_delivery_run
 		ON drydock_delivery_proposals(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_drydock_receipts_timeline
 		ON drydock_lifecycle_receipts(drydock_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_drydock_trust_run_identity
 		ON drydock_workspace_trust(run_id, source_identity_sha256);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_drydock_workspaces_active_repository
 		ON drydock_workspaces(common_dir_sha256, state, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_drydock_workspaces_expiry
 		ON drydock_workspaces(state, expires_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_external_skill_legacy_installation ON run_external_skill_selection_items(selection_id, installation_id)
    WHERE COALESCE(json_extract(plugin_binding_json, '$.native'), 0) = 0;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_external_skill_legacy_ref ON run_external_skill_selection_items(selection_id, name, version)
    WHERE COALESCE(json_extract(plugin_binding_json, '$.native'), 0) = 0;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_external_skill_native_component ON run_external_skill_selection_items(selection_id, installation_id, json_extract(plugin_binding_json, '$.component_id'))
    WHERE json_extract(plugin_binding_json, '$.native') = 1;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_file_edit_apply_operations_run_created
 		ON file_edit_apply_operations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_file_edit_auto_authorizations_run_created ON file_edit_auto_authorizations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_file_edits_session_status_updated_at
 			ON file_edits(session_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_file_edits_workspace_status_updated_at
 			ON file_edits(workspace_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_acceptance_run_created
 		ON finding_acceptance_decisions(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_artifact_evidence_report_finding
 		ON finding_artifact_evidence(report_id, finding_id, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_evidence_report_finding
 		ON finding_evidence(report_id, finding_id, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_fix_run_created
 		ON finding_fix_decisions(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_remediation_evidence_report_finding
 		ON finding_remediation_evidence(report_id, finding_id, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_reports_run_created
 		ON finding_reports(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_finding_validation_run_created
 		ON finding_validation_decisions(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_findings_report_severity
 		ON findings(report_id, severity, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_git_advanced_operations_run
 		ON git_advanced_operations(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_git_advanced_operations_running_common_dir
 		ON git_advanced_operations(common_dir_sha256) WHERE status = 'running';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_git_advanced_operations_sequence_recovery
 		ON git_advanced_operations(repository_sha256, status, created_at DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_git_advanced_sequence_active_repo
 		ON git_advanced_sequences(repository_sha256) WHERE status IN ('active','conflicted');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_git_advanced_sequences_run
 		ON git_advanced_sequences(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_git_managed_worktrees_repo
 		ON git_managed_worktrees(repository_sha256, present, created_at DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_git_managed_worktrees_run
 		ON git_managed_worktrees(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_github_review_connections_enabled
 		ON github_review_connections(enabled, full_name);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_github_review_evidence_fingerprint
 		ON github_review_evidence_graphs(fingerprint);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_github_review_evidence_run
 		ON github_review_evidence_graphs(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_github_review_snapshots_pr
 		ON github_review_snapshots(connection_id, pr_number, fetched_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_github_review_write_recovery
 		ON github_review_write_operations(status, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_github_review_write_run
 		ON github_review_write_operations(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_host_command_execution_intents_run_created
 		ON host_command_execution_intents(run_id, created_at DESC, request_id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_host_command_proposals_run_created
 		ON host_command_proposals(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_host_command_reviews_run_created
 		ON host_command_proposal_reviews(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_legacy_task_runs_run_id
 		ON legacy_task_runs(run_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_mcp_client_calls_run_completed
 		ON mcp_client_calls(run_id, completed_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_mcp_client_servers_scope_state
 		ON mcp_client_servers(workspace_id, run_id, state, updated_at DESC, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_memory_candidates_workspace_status_created
 		ON context_memory_candidates(workspace_id,status,created_at DESC,id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_missions_updated_at
 		ON missions(updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_note_evidence_lookup ON note_evidence(run_id, evidence_id, note_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_note_tags_lookup ON note_tags(run_id, tag, note_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_notes_owner_agent
 		ON notes(run_id, owner_agent_id)
 		WHERE owner_agent_id IS NOT NULL;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_notes_run_category_visibility
 		ON notes(run_id, category, visibility, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_notes_run_status_pinned
 		ON notes(run_id, status, pinned, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_steering_cancellations_run_created
 		ON operator_steering_cancellations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_steering_deliveries_run_turn
 		ON operator_steering_deliveries(run_id, turn, prepared_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_steering_midturn_claims_attempt
 		ON operator_steering_midturn_claims(run_id,attempt_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_operator_steering_one_committed
 		ON operator_steering_deliveries(message_id) WHERE status = 'committed';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_operator_steering_one_prepared
 		ON operator_steering_deliveries(message_id) WHERE status = 'prepared';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_steering_revisions_message ON operator_steering_revisions(message_id,to_revision);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_steering_run_status_sequence
 		ON operator_steering_messages(run_id, status, sequence);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_associations_plan_item
 		ON operator_verification_plan_evidence_associations(
 			plan_id, plan_item_ordinal, event_sequence);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_associations_run_created
 		ON operator_verification_plan_evidence_associations(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_evidence_run_created
 		ON operator_verification_evidence(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_plans_run_created
 		ON operator_verification_plans(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_snapshot_receipt_reviews_run_event
 		ON operator_verification_snapshot_receipt_reviews(run_id, event_sequence DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_snapshot_receipts_plan_item
 		ON operator_verification_snapshot_receipts(plan_id, plan_item_ordinal, event_sequence DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_operator_verification_snapshot_receipts_run_event
 		ON operator_verification_snapshot_receipts(run_id, event_sequence DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_plan_delivery_proposals_run_created
 		ON plan_delivery_proposals(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_plugin_hook_audits_run_created
 		ON plugin_hook_audits(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_plugin_hook_audits_workspace_created
 		ON plugin_hook_audits(workspace_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_plugin_installations_one_enabled_version
 		ON plugin_installations(plugin_id) WHERE state = 'enabled';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_plugin_installations_plugin_created
 		ON plugin_installations(plugin_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_plugin_installations_state_updated
 		ON plugin_installations(state, updated_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_plugin_transitions_installation
 		ON plugin_installation_transitions(installation_id, to_generation);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_pr_followups_due ON pr_followups(status,next_check_at,lease_until);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_pr_followups_open_thread ON pr_followups(thread_id)
 		WHERE status IN ('active','paused','blocked','ready');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_project_preparation_active ON project_preparations(run_id) WHERE state IN ('pending','downloading','installing');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_project_preparations_run ON project_preparations(run_id,target,created_at DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_provider_price_snapshots_active
 		ON provider_price_snapshots(active) WHERE active = 1;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_readonly_fanout_execution_shards_status
 		ON readonly_fanout_execution_shards(execution_id, status, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_readonly_fanout_executions_run_started
 		ON readonly_fanout_executions(run_id, started_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_readonly_fanout_files_shard
 		ON readonly_fanout_files(plan_id, shard_ordinal, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_readonly_fanout_findings_severity
 		ON readonly_fanout_findings(execution_id, severity, shard_ordinal, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_readonly_fanout_model_calls_run_status
 		ON readonly_fanout_model_calls(run_id, status, execution_id, shard_ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_readonly_fanout_plans_run_created
 		ON readonly_fanout_plans(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_risk_escalation_proposals_run_created
 		ON risk_escalation_proposals(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_root_external_skill_context_run_turn
 		ON root_external_skill_context_preparations(run_id, turn_number, prepared_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_root_inbox_one_committed_message
 		ON root_inbox_deliveries(message_id) WHERE status = 'committed';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_root_inbox_one_prepared_message
 		ON root_inbox_deliveries(message_id) WHERE status = 'prepared';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_root_inbox_run_status
 		ON root_inbox_deliveries(run_id, status, prepared_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_root_mode_skill_context_run_turn
 		ON root_mode_skill_context_preparations(run_id, turn_number, prepared_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_root_skill_context_run_turn
 		ON root_skill_context_preparations(run_id, turn_number, prepared_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_artifacts_run_created_at
 		ON run_artifacts(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_artifacts_source_stream
 		ON run_artifacts(source_id, stream, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_browser_cdp_permission_snapshots_run_revision
 		ON run_browser_cdp_permission_snapshots(run_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_events_run_sequence
 		ON run_events(run_id, sequence);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_execution_handoff_operations_run_created
 		ON run_execution_handoff_operations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_execution_interaction_snapshots_run_revision
 		ON run_execution_interaction_snapshots(run_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_execution_leases_status_expires
 		ON run_execution_leases(status, expires_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_execution_permission_snapshots_run_revision
 		ON run_execution_permission_snapshots(run_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_execution_profile_snapshots_run_revision
 		ON run_execution_profile_snapshots(run_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_external_skill_selections_mission
 		ON run_external_skill_selections(mission_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_instruction_snapshots_run_revision
 		ON run_instruction_snapshots(run_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_lifecycle_operations_run_created
 		ON run_lifecycle_operations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_mode_snapshots_run_revision
 		ON run_mode_snapshots(run_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_model_cancellations_pending
 		ON run_model_cancellations(run_id, attempt_id, model_attempt, status);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_network_authority_operations_run_created
 		ON run_network_authority_operations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_progress_guards_status_updated
 		ON run_progress_guards(status, updated_at DESC, run_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_skill_selections_mission
 		ON run_skill_selections(mission_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_supervisor_tool_calls_pending
 		ON run_supervisor_tool_calls(run_id, turn, attempt_id, status, round, position);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_tool_calls_run_created_at
 		ON run_tool_calls(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_wake_consumptions_intent_created
 		ON run_wake_consumptions(intent_id, generation DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_run_wake_intents_active_run
 		ON run_wake_intents(run_id) WHERE status IN ('queued', 'leased');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_wake_intents_due
 		ON run_wake_intents(status, next_wake_at, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_run_wake_leases_active_intent
 		ON run_wake_leases(intent_id) WHERE status = 'active';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_wake_operations_run_created
 		ON run_wake_operations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_runs_mission_created_at
 		ON runs(mission_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_runs_session_id_unique
 		ON runs(session_id)
 		WHERE session_id IS NOT NULL AND session_id <> '';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_runs_status_updated_at
 		ON runs(status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_backend_evidence_run_created
 		ON sandbox_backend_evidence(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_disabled_executions_run_created
 		ON sandbox_disabled_executions(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_disabled_preflights_run_created
 		ON sandbox_disabled_preflights(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_container_attempts_run_created
 		ON sandbox_docker_container_rehearsal_attempts(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_container_plans_run_created
 		ON sandbox_docker_container_plans(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_container_rehearsals_run_created
 		ON sandbox_docker_container_rehearsals(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_host_input_handoff_intents_run_created
 		ON sandbox_docker_host_input_handoff_intents(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_host_input_handoff_requirements_run_created
 		ON sandbox_docker_host_input_handoff_requirements(run_id, created_at, attempt_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_host_input_handoffs_run_created
 		ON sandbox_docker_host_input_handoffs(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_host_input_requirements_run_created
 		ON sandbox_docker_host_input_requirements(run_id, created_at, attempt_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_host_input_staging_intents_run_created
 		ON sandbox_docker_host_input_staging_intents(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_host_input_stagings_run_created
 		ON sandbox_docker_host_input_stagings(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_lifecycle_intents_run_created
 		ON sandbox_docker_lifecycle_intents(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_lifecycle_leases_status_expiry
 		ON sandbox_docker_lifecycle_leases(status, expires_at, intent_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_lifecycle_transitions_latest
 		ON sandbox_docker_lifecycle_transitions(intent_id, ordinal DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_sandbox_docker_lifecycle_transitions_single_checkpoint
 		ON sandbox_docker_lifecycle_transitions(intent_id, state)
 		WHERE state IN ('created', 'started', 'exited', 'cleaning', 'cleaned');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_sandbox_docker_log_capture_receipts_attempt_v99
 		ON sandbox_docker_log_capture_receipts(attempt_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_observations_run_created
 		ON sandbox_docker_observations(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_sandbox_docker_output_commit_receipts_attempt_v99
 		ON sandbox_docker_output_commit_receipts(attempt_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_sandbox_docker_output_staging_receipts_attempt_v99
 		ON sandbox_docker_output_staging_receipts(attempt_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_product_admissions_run_created
 		ON sandbox_docker_product_admissions(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_production_evidence_attempts_review_created
 		ON sandbox_docker_production_evidence_attempts(review_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_production_evidence_attempts_run_created
 		ON sandbox_docker_production_evidence_attempts(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_production_evidence_review_created
 		ON sandbox_docker_production_evidence(review_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_production_evidence_reviews_run_created
 		ON sandbox_docker_production_evidence_reviews(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_production_evidence_run_created
 		ON sandbox_docker_production_evidence(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_runtime_input_application_intents_run_created
 		ON sandbox_docker_runtime_input_application_intents(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_runtime_input_projection_plans_run_created
 		ON sandbox_docker_runtime_input_projection_plans(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_runtime_input_resource_cleanup_intents_run_created
 		ON sandbox_docker_runtime_input_resource_cleanup_intents(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_runtime_input_resource_inspections_run_created
 		ON sandbox_docker_runtime_input_resource_inspections(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_docker_start_gate_reviews_run_created
 		ON sandbox_docker_start_gate_reviews(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_execution_candidates_run_validated
 		ON sandbox_execution_candidates(run_id, validated_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_execution_leases_status_expires
 		ON sandbox_execution_leases(status, expires_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_manifest_preparations_run_prepared
 		ON sandbox_manifest_preparations(run_id, prepared_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_sandbox_output_export_stream_unique
 		ON sandbox_output_export_slots(preflight_id, kind) WHERE kind IN ('stdout', 'stderr');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sandbox_output_simulations_run_created
 		ON sandbox_output_simulations(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_job_notifications_recent
 		ON scheduled_job_notifications(job_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_job_observation_consents_run
 		ON scheduled_job_observation_consents(run_id, confirmed_at, job_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_job_operations_job
 		ON scheduled_job_operations(job_id, created_at, operation_key_sha256);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_job_rounds_recent
 		ON scheduled_job_rounds(job_id, ordinal DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_jobs_due
 		ON scheduled_jobs(status, next_wake_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_jobs_owner
 		ON scheduled_jobs(owner_run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_script_process_run_status_updated_at
 		ON script_process_proposals(run_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_script_process_session_status_updated_at
 		ON script_process_proposals(session_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_script_process_workspace_status_updated_at
 		ON script_process_proposals(workspace_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_session_continuity_nodes_run_created
 		ON session_continuity_nodes(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_session_continuity_nodes_session_created
 		ON session_continuity_nodes(session_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_session_evidence_attachments_run_created
 		ON session_evidence_attachments(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_session_messages_session_id_id
 			ON session_messages(session_id, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_session_messages_source_kind
 		ON session_messages(session_id, source_kind, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_sessions_updated_at
 			ON sessions(updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_skill_candidates_run_created
 		ON skill_candidates(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_skill_package_install_results_completed
 		ON skill_package_install_results(completed_at, installation_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_skill_package_installations_surface_name
 		ON skill_package_installations(surface, name, version);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_skill_package_removals_created
 		ON skill_package_removals(created_at, installation_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_specialist_context_one_committed_message
 		ON specialist_context_deliveries(message_id) WHERE status = 'committed';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_specialist_context_one_prepared_message
 		ON specialist_context_deliveries(message_id) WHERE status = 'prepared';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_context_run_status
 		ON specialist_context_deliveries(run_id, status, prepared_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_delegation_applications_run_created
 		ON specialist_delegation_applications(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_specialist_delegation_applications_running
 		ON specialist_delegation_applications(run_id) WHERE status = 'applying';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_delegation_proposals_run_created
 		ON specialist_delegation_proposals(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_delegation_reviews_run_created
 		ON specialist_delegation_reviews(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_external_skill_context_run_agent_turn
 		ON specialist_external_skill_context_preparations(run_id, agent_id, turn_number, prepared_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_model_agent_started
 		ON specialist_model_calls(agent_id, started_at, model_attempt_number);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_model_cancellations_pending
 		ON specialist_model_cancellations(run_id, agent_id, agent_attempt_id,
 			model_attempt, status);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_specialist_model_one_started
 		ON specialist_model_calls(agent_attempt_id) WHERE status = 'started';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_operator_schedule_request_agent
 		ON specialist_operator_schedule_request_agents(run_id, agent_id, request_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_operator_schedule_request_application
 		ON specialist_operator_schedule_requests(application_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_operator_schedule_request_run
 		ON specialist_operator_schedule_requests(run_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_repair_run_status
 		ON specialist_protocol_repairs(run_id, status, requested_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_specialist_schedule_one_running
 		ON specialist_schedules(run_id) WHERE status = 'running';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_schedule_run_started
 		ON specialist_schedules(run_id, started_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_skill_context_run_agent_turn
 		ON specialist_skill_context_preparations(run_id, agent_id, turn_number, prepared_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_specialist_task_brief_child ON specialist_task_briefs(run_id,agent_id,turn_number);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_standard_code_deliveries_run_event
 		ON standard_code_deliveries(run_id, event_sequence DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_standard_code_preset_operations_run_created
 			ON standard_code_preset_operations(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_standard_code_supervisor_ledger_call
 		ON standard_code_supervisor_ledger(run_id, tool_call_id, event_sequence);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_standard_code_supervisor_ledger_intent
 		ON standard_code_supervisor_ledger(run_id, intent_fingerprint, kind, event_sequence DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_standard_code_supervisor_ledger_run_event
 		ON standard_code_supervisor_ledger(run_id, event_sequence DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_structured_tool_operations_run_created_at
 		ON structured_tool_operations(run_id, created_at, operation_key_digest);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_supervisor_native_model_round ON run_supervisor_tool_rounds(run_id,turn,attempt_id,model_attempt) WHERE origin='model';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_supervisor_tool_call_agents_actor
 		ON run_supervisor_tool_call_agents(run_id, agent_id, created_at, call_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_supervisor_tool_stream_call_identity
 		ON run_supervisor_tool_calls(stream_response_id, stream_call_id)
 		WHERE stream_response_id <> '' AND stream_call_id <> '';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_supervisor_tool_stream_item_identity
 		ON run_supervisor_tool_calls(stream_response_id, stream_item_id)
 		WHERE stream_response_id <> '' AND stream_item_id <> '';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_drydock_bindings_physical ON thread_drydock_bindings(drydock_id,created_at,run_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_events_thread_id ON thread_events(thread_id, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_execution_permission_snapshots_thread_revision
 		ON thread_execution_permission_snapshots(thread_id, revision DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_message_intents_thread ON thread_message_intents(thread_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_peer_source ON thread_peer_messages(source_thread_id,created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_peer_target ON thread_peer_messages(target_thread_id,created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_thread_runs_thread_run ON thread_runs(thread_id, ordinal);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_threads_active_run_unique ON threads(active_run_id)
 		WHERE active_run_id IS NOT NULL AND active_run_id <> '';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_threads_created_at ON threads(created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_threads_status_pinned_created ON threads(status,pinned,created_at DESC,id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_threads_status_updated_at ON threads(status, updated_at DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_tool_approvals_grant_id ON tool_approvals(grant_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_tool_approvals_run_status_updated_at
 		ON tool_approvals(run_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_tool_approvals_session_status_updated_at
 		ON tool_approvals(session_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_tool_runs_session_status_updated_at
 			ON tool_runs(session_id, status, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_ui_evidence_artifacts_attempt_created
 		ON ui_evidence_artifacts(attempt_id, created_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_ui_evidence_attempts_run_created
 		ON ui_evidence_attempts(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_ui_evidence_attempts_status_updated
 		ON ui_evidence_attempts(status, updated_at, id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_web_evidence_citations_run
 			ON web_evidence_citations(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_web_evidence_operations_run
 			ON web_evidence_operations(run_id, created_at DESC, key_digest);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_web_evidence_snapshots_run
 			ON web_evidence_snapshots(run_id, fetched_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_web_evidence_snapshots_source
 			ON web_evidence_snapshots(source_id, fetched_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_web_evidence_sources_run
 			ON web_evidence_sources(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_web_fetch_authorizations_thread_target
 		ON web_fetch_authorizations(thread_id, exact_target, status, authorization_scope);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_work_item_dependencies_target
 		ON work_item_dependencies(run_id, depends_on_id, work_item_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_work_items_owner_agent
 		ON work_items(run_id, owner_agent_id)
 		WHERE owner_agent_id IS NOT NULL;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_work_items_run_status_priority
 		ON work_items(run_id, status, priority, updated_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_workspace_checkpoint_entries_blob
 		ON workspace_checkpoint_entries(blob_sha256) WHERE blob_sha256 != '';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_workspace_checkpoint_transactions_open
 		ON workspace_checkpoint_transactions(status, updated_at)
 		WHERE status IN ('prepared', 'applying');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_workspace_checkpoint_transactions_run_created
 		ON workspace_checkpoint_transactions(run_id, created_at DESC, id DESC);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_workspace_checkpoints_receipt
 		ON workspace_checkpoints(run_id, trigger_kind, trigger_receipt_id, phase);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_workspace_checkpoints_run_created
 		ON workspace_checkpoints(run_id, created_at DESC, id DESC) WHERE sealed = 1;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_workspace_checkpoints_workspace_created
 		ON workspace_checkpoints(workspace_id, created_at DESC, id DESC) WHERE sealed = 1;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX monetary_reservations_child ON run_monetary_reservations(run_id,agent_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX specialist_schedule_continuation ON specialist_schedules(continuation_digest, started_at DESC, id DESC)
 		WHERE continuation_digest <> '';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX specialist_tool_approval_source ON specialist_tool_calls(approval_source_id) WHERE approval_source_id<>'';
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX thread_context_compaction_active ON thread_context_compactions(thread_id)
 			WHERE status IN ('prepared','started','generated');
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX thread_context_pin_proposals_pending ON thread_context_pin_proposals(thread_id,status,created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX thread_context_pins_active ON thread_context_pins(thread_id,status,id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX workflow_completion_notification_due ON workflow_completion_notifications(status,next_attempt_at,execution_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX workflow_run ON workflow_executions(run_id, created_at);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX workflow_step_execution ON workflow_steps(execution_id);
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER browser_network_access_operations_no_delete BEFORE DELETE ON browser_network_access_operations BEGIN SELECT RAISE(ABORT,'browser network operations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER browser_network_access_operations_no_update BEFORE UPDATE ON browser_network_access_operations BEGIN SELECT RAISE(ABORT,'browser network operations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_import_insert_guard
 		BEFORE INSERT ON skill_candidate_imports
 		BEGIN
@@ -14661,13 +14661,13 @@ CREATE TRIGGER skill_candidate_import_insert_guard
 					AND installation.surface = 'code' AND installation.operator_confirmed = 1
 					AND result.completed_at <= NEW.created_at);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_imports_no_delete BEFORE DELETE ON skill_candidate_imports
 		BEGIN SELECT RAISE(ABORT, 'Skill candidate imports are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_imports_no_update BEFORE UPDATE ON skill_candidate_imports
 		BEGIN SELECT RAISE(ABORT, 'Skill candidate imports are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_insert_guard
 		BEFORE INSERT ON skill_candidates
 		BEGIN
@@ -14696,7 +14696,7 @@ CREATE TRIGGER skill_candidate_insert_guard
 			SELECT RAISE(ABORT, 'Skill candidate Run capacity exceeded')
 			WHERE (SELECT COUNT(*) FROM skill_candidates WHERE run_id = NEW.run_id) >= 4;
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_legacy_import_no_plugin_duplicate
 		BEFORE INSERT ON skill_candidate_imports
 		BEGIN
@@ -14704,7 +14704,7 @@ CREATE TRIGGER skill_candidate_legacy_import_no_plugin_duplicate
 			WHERE EXISTS (SELECT 1 FROM skill_candidate_plugin_imports portable
 				WHERE portable.candidate_id = NEW.candidate_id OR portable.operation_key_digest = NEW.operation_key_digest);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_plugin_import_insert_guard
 		BEFORE INSERT ON skill_candidate_plugin_imports
 		BEGIN
@@ -14732,18 +14732,18 @@ CREATE TRIGGER skill_candidate_plugin_import_insert_guard
 					AND json_extract(installation.source_json, '$.kind') = 'catalog'
 					AND json_extract(installation.source_json, '$.uri') = candidate.id
 					AND json_extract(installation.source_json, '$.surface') = 'code'
-					AND json_extract(installation.manifest_json, '$.format') = 'traverse-skill'
+					AND json_extract(installation.manifest_json, '$.format') IN ('traverse-skill', 'universal-code-skill')
 					AND json_extract(installation.manifest_json, '$.legacy.PackageFingerprint') = candidate.package_fingerprint
 					AND json_extract(installation.manifest_json, '$.legacy.ArchiveSHA256') = candidate.archive_sha256
 					AND installation.created_at <= NEW.created_at);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_plugin_imports_no_delete BEFORE DELETE ON skill_candidate_plugin_imports
 		BEGIN SELECT RAISE(ABORT, 'Skill candidate Plugin imports are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_plugin_imports_no_update BEFORE UPDATE ON skill_candidate_plugin_imports
 		BEGIN SELECT RAISE(ABORT, 'Skill candidate Plugin imports are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_review_insert_guard
 		BEFORE INSERT ON skill_candidate_reviews
 		BEGIN
@@ -14754,27 +14754,27 @@ CREATE TRIGGER skill_candidate_review_insert_guard
 					AND candidate.candidate_fingerprint = NEW.candidate_fingerprint
 					AND candidate.created_at <= NEW.created_at);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_reviews_no_delete BEFORE DELETE ON skill_candidate_reviews
 		BEGIN SELECT RAISE(ABORT, 'Skill candidate reviews are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidate_reviews_no_update BEFORE UPDATE ON skill_candidate_reviews
 		BEGIN SELECT RAISE(ABORT, 'Skill candidate reviews are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidates_no_delete BEFORE DELETE ON skill_candidates
 		BEGIN SELECT RAISE(ABORT, 'Skill candidates are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_candidates_no_update BEFORE UPDATE ON skill_candidates
 		BEGIN SELECT RAISE(ABORT, 'Skill candidates are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_install_operations_no_delete
 		BEFORE DELETE ON skill_package_install_operations
 		BEGIN SELECT RAISE(ABORT, 'Skill package installation operations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_install_operations_no_update
 		BEFORE UPDATE ON skill_package_install_operations
 		BEGIN SELECT RAISE(ABORT, 'Skill package installation operations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_install_result_insert_guard
 		BEFORE INSERT ON skill_package_install_results
 		BEGIN
@@ -14788,15 +14788,15 @@ CREATE TRIGGER skill_package_install_result_insert_guard
 					AND installation.archive_bytes = NEW.object_bytes
 					AND installation.created_at <= NEW.completed_at);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_install_results_no_delete
 		BEFORE DELETE ON skill_package_install_results
 		BEGIN SELECT RAISE(ABORT, 'Skill package installation results are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_install_results_no_update
 		BEFORE UPDATE ON skill_package_install_results
 		BEGIN SELECT RAISE(ABORT, 'Skill package installation results are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_installation_insert_guard
 		BEFORE INSERT ON skill_package_installations
 		BEGIN
@@ -14840,15 +14840,15 @@ CREATE TRIGGER skill_package_installation_insert_guard
 			WHERE (SELECT COUNT(*) FROM skill_package_installations
 				WHERE name = NEW.name) >= 8;
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_installations_no_delete
 		BEFORE DELETE ON skill_package_installations
 		BEGIN SELECT RAISE(ABORT, 'Skill package installations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_installations_no_update
 		BEFORE UPDATE ON skill_package_installations
 		BEGIN SELECT RAISE(ABORT, 'Skill package installations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_removal_insert_guard
 		BEFORE INSERT ON skill_package_removals
 		BEGIN
@@ -14882,29 +14882,29 @@ CREATE TRIGGER skill_package_removal_insert_guard
 				WHERE item.name = NEW.name AND item.version = NEW.version
 					AND item.content_sha256 = NEW.content_sha256);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_removals_no_delete
 		BEFORE DELETE ON skill_package_removals
 		BEGIN SELECT RAISE(ABORT, 'Skill package removals are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_removals_no_update
 		BEFORE UPDATE ON skill_package_removals
 		BEGIN SELECT RAISE(ABORT, 'Skill package removals are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_remove_operations_no_delete
 		BEFORE DELETE ON skill_package_remove_operations
 		BEGIN SELECT RAISE(ABORT, 'Skill package removal operations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER skill_package_remove_operations_no_update
 		BEFORE UPDATE ON skill_package_remove_operations
 		BEGIN SELECT RAISE(ABORT, 'Skill package removal operations are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER specialist_schedule_continuation_immutable
 		BEFORE UPDATE OF continuation_digest ON specialist_schedules
 		BEGIN SELECT RAISE(ABORT, 'Specialist continuation identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER thread_context_pin_revision_immutable BEFORE UPDATE ON thread_context_pin_revisions BEGIN SELECT RAISE(ABORT,'context pin revisions are immutable');END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_identity_immutable BEFORE UPDATE OF id,run_id,agent_id,parent_agent_id,lease_id,lease_generation,turn_number,started_at ON agent_attempts
  WHEN NEW.id<>OLD.id OR NEW.run_id<>OLD.run_id OR NEW.agent_id<>OLD.agent_id OR NEW.parent_agent_id<>OLD.parent_agent_id OR NEW.turn_number<>OLD.turn_number OR NEW.started_at<>OLD.started_at
  OR ((NEW.lease_id<>OLD.lease_id OR NEW.lease_generation<>OLD.lease_generation) AND NOT
@@ -14913,7 +14913,7 @@ CREATE TRIGGER trg_agent_attempt_identity_immutable BEFORE UPDATE OF id,run_id,a
     WHERE c.agent_attempt_id=OLD.id AND c.status='pending' AND c.started_at IS NULL AND p.status IN ('approved','denied') AND (p.proposal_id=c.approval_source_id OR (c.name IN ('workspace_apply','workspace_delete') AND p.proposal_id=json_extract(c.payload_json,'$.edit_id') AND p.action_class='workspace_write')))
    AND EXISTS(SELECT 1 FROM run_execution_leases l WHERE l.run_id=NEW.run_id AND l.lease_id=NEW.lease_id AND l.generation=NEW.lease_generation AND l.status='active' AND julianday(l.expires_at)>julianday('now'))))
  BEGIN SELECT RAISE(ABORT,'Agent attempt identity is immutable outside approval resume');END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_notification_matches
 		BEFORE UPDATE OF status, notification_message_id ON agent_attempts
 		WHEN NEW.status IN ('finished', 'crashed') AND NOT EXISTS (
@@ -14928,7 +14928,7 @@ CREATE TRIGGER trg_agent_attempt_notification_matches
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Agent attempt notification does not match its parent message');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_repair_resolution
 		BEFORE UPDATE OF status ON agent_attempts
 		WHEN OLD.status = 'running' AND NEW.status <> 'running' AND (
@@ -14941,7 +14941,7 @@ CREATE TRIGGER trg_agent_attempt_repair_resolution
 		BEGIN
 			SELECT RAISE(ABORT, 'Agent attempt requires a resolved Specialist repair');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_running_child
 		BEFORE INSERT ON agent_attempts
 		WHEN NOT EXISTS (
@@ -14963,7 +14963,7 @@ CREATE TRIGGER trg_agent_attempt_running_child
 		BEGIN
 			SELECT RAISE(ABORT, 'Agent attempt requires a ready Specialist in a running Run');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_terminal_child
 		BEFORE UPDATE OF status ON agent_attempts
 		WHEN OLD.status = 'running' AND NEW.status <> 'running' AND NOT EXISTS (
@@ -14974,14 +14974,14 @@ CREATE TRIGGER trg_agent_attempt_terminal_child
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Agent attempt requires its running Specialist');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_terminal_immutable
 		BEFORE UPDATE ON agent_attempts
 		WHEN OLD.status <> 'running'
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Agent attempt is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_usage_monotonic
 		BEFORE UPDATE OF input_tokens, output_tokens, total_tokens, execution_millis,
 			usage_recorded_at ON agent_attempts
@@ -14992,7 +14992,7 @@ CREATE TRIGGER trg_agent_attempt_usage_monotonic
 		BEGIN
 			SELECT RAISE(ABORT, 'Agent attempt usage must grow monotonically');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_attempt_usage_requires_lease
 		BEFORE UPDATE OF input_tokens, output_tokens, total_tokens, execution_millis,
 			usage_recorded_at ON agent_attempts
@@ -15005,9 +15005,9 @@ CREATE TRIGGER trg_agent_attempt_usage_requires_lease
 		BEGIN
 			SELECT RAISE(ABORT, 'Agent attempt usage requires its active Run lease');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_child_depth BEFORE INSERT ON agent_nodes WHEN NEW.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM agent_nodes parent WHERE parent.run_id=NEW.run_id AND parent.id=NEW.parent_id AND NEW.depth=parent.depth+1 AND parent.child_limit>(SELECT COUNT(*) FROM agent_nodes child WHERE child.run_id=NEW.run_id AND child.parent_id=parent.id AND child.status NOT IN ('completed','failed','cancelled'))) BEGIN SELECT RAISE(ABORT, 'agent child depth or active limit is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_completed_requires_report
 		BEFORE UPDATE OF status ON agent_nodes
 		WHEN OLD.role = 'specialist' AND NEW.status = 'completed' AND OLD.status <> 'completed'
@@ -15019,13 +15019,13 @@ CREATE TRIGGER trg_agent_completed_requires_report
 		BEGIN
 			SELECT RAISE(ABORT, 'completed Specialist requires a completion report');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_completion_immutable
 		BEFORE UPDATE ON agent_completion_reports
 		BEGIN
 			SELECT RAISE(ABORT, 'completion report is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_completion_message_matches
 		BEFORE INSERT ON agent_completion_reports
 		WHEN NOT EXISTS (
@@ -15039,7 +15039,7 @@ CREATE TRIGGER trg_agent_completion_message_matches
 		BEGIN
 			SELECT RAISE(ABORT, 'completion report message does not match its Agent relationship');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_completion_running_child
 		BEFORE INSERT ON agent_completion_reports
 		WHEN NOT EXISTS (
@@ -15054,7 +15054,7 @@ CREATE TRIGGER trg_agent_completion_running_child
 		BEGIN
 			SELECT RAISE(ABORT, 'completion report requires the active Specialist attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_inbox_limit
 		BEFORE INSERT ON agent_messages
 		WHEN (SELECT COUNT(*) FROM agent_messages
@@ -15062,7 +15062,7 @@ CREATE TRIGGER trg_agent_inbox_limit
 		BEGIN
 			SELECT RAISE(ABORT, 'agent inbox limit reached');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_message_history_limit
 		BEFORE INSERT ON agent_messages
 		WHEN (SELECT COUNT(*) FROM agent_messages
@@ -15070,7 +15070,7 @@ CREATE TRIGGER trg_agent_message_history_limit
 		BEGIN
 			SELECT RAISE(ABORT, 'agent message history limit reached');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_message_prepared_delivery
 		BEFORE UPDATE OF status, consumed_at ON agent_messages
 		WHEN OLD.status = 'pending' AND NEW.status = 'consumed' AND EXISTS (
@@ -15080,7 +15080,7 @@ CREATE TRIGGER trg_agent_message_prepared_delivery
 		BEGIN
 			SELECT RAISE(ABORT, 'prepared root inbox message must commit through its Supervisor turn');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_message_prepared_specialist_delivery
 		BEFORE UPDATE OF status, consumed_at ON agent_messages
 		WHEN OLD.status = 'pending' AND NEW.status = 'consumed' AND EXISTS (
@@ -15090,9 +15090,9 @@ CREATE TRIGGER trg_agent_message_prepared_specialist_delivery
 		BEGIN
 			SELECT RAISE(ABORT, 'prepared Specialist instruction must commit through its Agent attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_node_limit BEFORE INSERT ON agent_nodes WHEN (SELECT COUNT(*) FROM agent_nodes WHERE run_id=NEW.run_id)>=257 BEGIN SELECT RAISE(ABORT, 'agent history limit reached'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_agent_root_session_matches_run
 		BEFORE INSERT ON agent_nodes
 		WHEN NEW.role = 'root' AND NOT EXISTS (
@@ -15101,12 +15101,12 @@ CREATE TRIGGER trg_agent_root_session_matches_run
 		BEGIN
 			SELECT RAISE(ABORT, 'root agent session does not match run');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_capability_delete_immutable
 		BEFORE DELETE ON analyzer_execution_capabilities BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution capability cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_capability_insert
 		BEFORE INSERT ON analyzer_execution_capabilities
 		WHEN NOT EXISTS (
@@ -15126,17 +15126,17 @@ CREATE TRIGGER trg_analyzer_execution_capability_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution capability binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_capability_update_immutable
 		BEFORE UPDATE ON analyzer_execution_capabilities BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution capability cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_consumption_delete_immutable
 		BEFORE DELETE ON analyzer_execution_consumptions BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution consumption cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_consumption_insert
 		BEFORE INSERT ON analyzer_execution_consumptions
 		WHEN NOT EXISTS (
@@ -15159,17 +15159,17 @@ CREATE TRIGGER trg_analyzer_execution_consumption_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution consumption binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_consumption_update_immutable
 		BEFORE UPDATE ON analyzer_execution_consumptions BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution consumption cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_delete_immutable
 		BEFORE DELETE ON analyzer_executions BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_insert
 		BEFORE INSERT ON analyzer_executions
 		WHEN NOT EXISTS (
@@ -15212,17 +15212,17 @@ CREATE TRIGGER trg_analyzer_execution_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_execution_update_immutable
 		BEFORE UPDATE ON analyzer_executions BEGIN
 			SELECT RAISE(ABORT, 'Analyzer execution cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_intent_delete_immutable
 		BEFORE DELETE ON analyzer_start_intents BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_intent_insert
 		BEFORE INSERT ON analyzer_start_intents
 		WHEN NOT EXISTS (
@@ -15277,17 +15277,17 @@ CREATE TRIGGER trg_analyzer_start_intent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start intent binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_intent_update_immutable
 		BEFORE UPDATE ON analyzer_start_intents BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_receipt_delete_immutable
 		BEFORE DELETE ON analyzer_start_lifecycle_receipts BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start lifecycle receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_receipt_insert
 		BEFORE INSERT ON analyzer_start_lifecycle_receipts
 		WHEN NOT EXISTS (
@@ -15321,17 +15321,17 @@ CREATE TRIGGER trg_analyzer_start_receipt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start lifecycle receipt binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_receipt_update_immutable
 		BEFORE UPDATE ON analyzer_start_lifecycle_receipts BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start lifecycle receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_request_delete_immutable
 		BEFORE DELETE ON analyzer_start_requests BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start request cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_request_insert
 		BEFORE INSERT ON analyzer_start_requests
 		WHEN NOT EXISTS (
@@ -15360,57 +15360,57 @@ CREATE TRIGGER trg_analyzer_start_request_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start request binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_analyzer_start_request_update_immutable
 		BEFORE UPDATE ON analyzer_start_requests BEGIN
 			SELECT RAISE(ABORT, 'Analyzer start request cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_approval_grant_consumption_delete_immutable
 		BEFORE DELETE ON approval_grant_consumptions BEGIN
 			SELECT RAISE(ABORT, 'approval grant consumption cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_approval_grant_consumption_update_immutable
 		BEFORE UPDATE ON approval_grant_consumptions BEGIN
 			SELECT RAISE(ABORT, 'approval grant consumption cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_batch_delivery_mailbox_delete_immutable
 		BEFORE DELETE ON batch_delivery_mailbox BEGIN
 			SELECT RAISE(ABORT, 'batch delivery mailbox messages are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_batch_delivery_mailbox_update_immutable
 		BEFORE UPDATE ON batch_delivery_mailbox BEGIN
 			SELECT RAISE(ABORT, 'batch delivery mailbox messages are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_batch_delivery_receipts_delete_immutable
 		BEFORE DELETE ON batch_delivery_receipts BEGIN
 			SELECT RAISE(ABORT, 'batch delivery receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_batch_delivery_receipts_update_immutable
 		BEFORE UPDATE ON batch_delivery_receipts BEGIN
 			SELECT RAISE(ABORT, 'batch delivery receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_batch_delivery_reviews_delete_immutable
 		BEFORE DELETE ON batch_delivery_reviews BEGIN
 			SELECT RAISE(ABORT, 'batch delivery reviews are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_batch_delivery_reviews_update_immutable
 		BEFORE UPDATE ON batch_delivery_reviews BEGIN
 			SELECT RAISE(ABORT, 'batch delivery reviews are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_attempt_delete_immutable
 		BEFORE DELETE ON browser_launch_attempts BEGIN
 			SELECT RAISE(ABORT, 'Browser launch attempt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_attempt_insert
 		BEFORE INSERT ON browser_launch_attempts
 		WHEN NOT EXISTS (
@@ -15426,17 +15426,17 @@ CREATE TRIGGER trg_browser_launch_attempt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser launch attempt Run binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_attempt_update_immutable
 		BEFORE UPDATE ON browser_launch_attempts BEGIN
 			SELECT RAISE(ABORT, 'Browser launch attempt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_lease_delete_immutable
 		BEFORE DELETE ON browser_launch_leases BEGIN
 			SELECT RAISE(ABORT, 'Browser launch lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_lease_insert
 		BEFORE INSERT ON browser_launch_leases
 		WHEN NOT EXISTS (
@@ -15448,17 +15448,17 @@ CREATE TRIGGER trg_browser_launch_lease_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser launch lease attempt binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_lease_update_immutable
 		BEFORE UPDATE ON browser_launch_leases BEGIN
 			SELECT RAISE(ABORT, 'Browser launch lease cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_preparation_operation_delete_immutable
 		BEFORE DELETE ON browser_launch_preparation_operations BEGIN
 			SELECT RAISE(ABORT, 'Browser launch preparation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_preparation_operation_insert
 		BEFORE INSERT ON browser_launch_preparation_operations
 		WHEN NOT EXISTS (
@@ -15470,17 +15470,17 @@ CREATE TRIGGER trg_browser_launch_preparation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser launch preparation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_preparation_operation_update_immutable
 		BEFORE UPDATE ON browser_launch_preparation_operations BEGIN
 			SELECT RAISE(ABORT, 'Browser launch preparation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_review_delete_immutable
 		BEFORE DELETE ON browser_launch_reviews BEGIN
 			SELECT RAISE(ABORT, 'Browser launch review cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_review_insert
 		BEFORE INSERT ON browser_launch_reviews
 		WHEN NOT EXISTS (
@@ -15503,12 +15503,12 @@ CREATE TRIGGER trg_browser_launch_review_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser launch review binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_review_operation_delete_immutable
 		BEFORE DELETE ON browser_launch_review_operations BEGIN
 			SELECT RAISE(ABORT, 'Browser launch review operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_review_operation_insert
 		BEFORE INSERT ON browser_launch_review_operations
 		WHEN NOT EXISTS (
@@ -15518,22 +15518,22 @@ CREATE TRIGGER trg_browser_launch_review_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser launch review operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_review_operation_update_immutable
 		BEFORE UPDATE ON browser_launch_review_operations BEGIN
 			SELECT RAISE(ABORT, 'Browser launch review operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_launch_review_update_immutable
 		BEFORE UPDATE ON browser_launch_reviews BEGIN
 			SELECT RAISE(ABORT, 'Browser launch review cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_runtime_checkpoint_delete_immutable
 		BEFORE DELETE ON browser_runtime_checkpoints BEGIN
 			SELECT RAISE(ABORT, 'Browser runtime checkpoint cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_runtime_checkpoint_insert
 		BEFORE INSERT ON browser_runtime_checkpoints
 		WHEN NOT EXISTS (
@@ -15582,17 +15582,17 @@ CREATE TRIGGER trg_browser_runtime_checkpoint_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser runtime checkpoint binding or ancestry is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_runtime_checkpoint_update_immutable
 		BEFORE UPDATE ON browser_runtime_checkpoints BEGIN
 			SELECT RAISE(ABORT, 'Browser runtime checkpoint cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_runtime_receipt_delete_immutable
 		BEFORE DELETE ON browser_runtime_receipts BEGIN
 			SELECT RAISE(ABORT, 'Browser runtime receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_runtime_receipt_insert
 		BEFORE INSERT ON browser_runtime_receipts
 		WHEN NOT EXISTS (
@@ -15620,23 +15620,23 @@ CREATE TRIGGER trg_browser_runtime_receipt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Browser runtime receipt binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_browser_runtime_receipt_update_immutable
 		BEFORE UPDATE ON browser_runtime_receipts BEGIN
 			SELECT RAISE(ABORT, 'Browser runtime receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_job_agent_immutable
 		BEFORE UPDATE ON command_runtime_job_agents
 		BEGIN
 			SELECT RAISE(ABORT, 'Command Runtime Agent attribution is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_job_delete_immutable
 		BEFORE DELETE ON command_runtime_jobs BEGIN
 			SELECT RAISE(ABORT, 'command runtime jobs are immutable audit records');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_job_insert_limit
 		BEFORE INSERT ON command_runtime_jobs
 		WHEN (SELECT COUNT(*) FROM command_runtime_jobs
@@ -15645,7 +15645,7 @@ CREATE TRIGGER trg_command_runtime_job_insert_limit
 		BEGIN
 			SELECT RAISE(ABORT, 'command runtime active job limit exceeded');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_job_insert_scope
 		BEFORE INSERT ON command_runtime_jobs
 		WHEN NOT EXISTS (
@@ -15782,7 +15782,7 @@ CREATE TRIGGER trg_command_runtime_job_insert_scope
 		BEGIN
 			SELECT RAISE(ABORT, 'command runtime scope is stale or unauthorized');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_job_update_transition
 		BEFORE UPDATE ON command_runtime_jobs
 		WHEN NEW.version != OLD.version + 1
@@ -15833,18 +15833,18 @@ CREATE TRIGGER trg_command_runtime_job_update_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'command runtime transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_operator_actor_binding
 		 BEFORE INSERT ON command_runtime_job_agents
 		 WHEN (NEW.attribution_source = 'operator_root') !=
 		  (SELECT operator_invocation FROM command_runtime_jobs WHERE id = NEW.job_id)
 		 BEGIN SELECT RAISE(ABORT, 'Command Runtime invocation source differs from its actor'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_operator_invocation_immutable
 		 BEFORE UPDATE OF operator_invocation ON command_runtime_jobs
 		 WHEN NEW.operator_invocation != OLD.operator_invocation
 		 BEGIN SELECT RAISE(ABORT, 'Command Runtime invocation source is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_command_runtime_shared_service_policy
       BEFORE INSERT ON command_runtime_jobs
       WHEN json_extract(NEW.intent_json,'$.workspace_mode')='shared_service'
@@ -15852,7 +15852,7 @@ CREATE TRIGGER trg_command_runtime_shared_service_policy
          JOIN thread_command_service_policies preference ON preference.thread_id=binding.thread_id
          WHERE binding.run_id=NEW.run_id AND preference.policy='exclusive')
       BEGIN SELECT RAISE(ABORT,'Thread requires exclusive command execution'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_completion_requires_agent_attempt
 		BEFORE INSERT ON agent_completion_reports
 		WHEN NOT EXISTS (
@@ -15869,11 +15869,11 @@ CREATE TRIGGER trg_completion_requires_agent_attempt
 		BEGIN
 			SELECT RAISE(ABORT, 'completion report requires a usage-recorded Agent attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_computer_use_app_grant_scope_immutable
 		BEFORE UPDATE ON approval_computer_use_app_grant_scopes BEGIN
 		SELECT RAISE(ABORT, 'Computer Use app grant scope is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_context_memories_identity_immutable
 		BEFORE UPDATE ON context_memories
 		WHEN NEW.id != OLD.id OR NEW.protocol_version != OLD.protocol_version
@@ -15881,17 +15881,17 @@ CREATE TRIGGER trg_context_memories_identity_immutable
 			OR NEW.source_kind != OLD.source_kind OR NEW.created_by != OLD.created_by
 			OR NEW.created_at != OLD.created_at
 		BEGIN SELECT RAISE(ABORT, 'long-term memory identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_context_summaries_delete_immutable
 		BEFORE DELETE ON context_summaries BEGIN
 			SELECT RAISE(ABORT, 'context handoff summary cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_context_summaries_update_immutable
 		BEFORE UPDATE ON context_summaries BEGIN
 			SELECT RAISE(ABORT, 'context handoff summary cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_context_summaries_v1_insert
 		BEFORE INSERT ON context_summaries
 		WHEN NEW.protocol_version != 'handoff_memory.v1'
@@ -15912,12 +15912,12 @@ CREATE TRIGGER trg_context_summaries_v1_insert
 					AND (previous.protocol_version != 'handoff_memory.v1'
 						OR previous.compacted_message_count < NEW.compacted_message_count)))
 		BEGIN SELECT RAISE(ABORT, 'context handoff summary binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_proposal_delete_immutable
 		BEFORE DELETE ON controlled_command_proposals BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_proposal_insert_binding
 		BEFORE INSERT ON controlled_command_proposals
 		WHEN NOT EXISTS (
@@ -15947,12 +15947,12 @@ CREATE TRIGGER trg_controlled_command_proposal_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_proposal_operation_delete_immutable
 		BEFORE DELETE ON controlled_command_proposal_operations BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_proposal_operation_insert_binding
 		BEFORE INSERT ON controlled_command_proposal_operations
 		WHEN NOT EXISTS (
@@ -15974,22 +15974,22 @@ CREATE TRIGGER trg_controlled_command_proposal_operation_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_proposal_operation_update_immutable
 		BEFORE UPDATE ON controlled_command_proposal_operations BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_proposal_update_immutable
 		BEFORE UPDATE ON controlled_command_proposals BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_result_delete_immutable
 		BEFORE DELETE ON controlled_command_proposal_results BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_result_insert_binding
 		BEFORE INSERT ON controlled_command_proposal_results
 		WHEN NOT EXISTS (
@@ -16019,17 +16019,17 @@ CREATE TRIGGER trg_controlled_command_result_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal result binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_result_update_immutable
 		BEFORE UPDATE ON controlled_command_proposal_results BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_review_delete_immutable
 		BEFORE DELETE ON controlled_command_proposal_reviews BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal review cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_review_insert_binding
 		BEFORE INSERT ON controlled_command_proposal_reviews
 		WHEN NOT EXISTS (
@@ -16052,37 +16052,37 @@ CREATE TRIGGER trg_controlled_command_review_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal review binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_command_review_update_immutable
 		BEFORE UPDATE ON controlled_command_proposal_reviews BEGIN
 			SELECT RAISE(ABORT, 'controlled command proposal review cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_execution_intent_delete_immutable
 		BEFORE DELETE ON controlled_command_execution_intents BEGIN
 			SELECT RAISE(ABORT, 'controlled command execution intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_execution_intent_update_immutable
 		BEFORE UPDATE ON controlled_command_execution_intents BEGIN
 			SELECT RAISE(ABORT, 'controlled command execution intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_execution_receipt_delete_immutable
 		BEFORE DELETE ON controlled_command_execution_receipts BEGIN
 			SELECT RAISE(ABORT, 'controlled command execution receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_controlled_execution_receipt_update_immutable
 		BEFORE UPDATE ON controlled_command_execution_receipts BEGIN
 			SELECT RAISE(ABORT, 'controlled command execution receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_checkpoint_delete_immutable
 		BEFORE DELETE ON delivery_checkpoints BEGIN
 			SELECT RAISE(ABORT, 'Delivery checkpoint cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_checkpoint_insert
 		BEFORE INSERT ON delivery_checkpoints
 		WHEN NOT EXISTS (
@@ -16116,12 +16116,12 @@ CREATE TRIGGER trg_delivery_checkpoint_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery checkpoint binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_checkpoint_operation_delete_immutable
 		BEFORE DELETE ON delivery_checkpoint_operations BEGIN
 			SELECT RAISE(ABORT, 'Delivery checkpoint operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_checkpoint_operation_insert
 		BEFORE INSERT ON delivery_checkpoint_operations
 		WHEN NOT EXISTS (
@@ -16134,22 +16134,22 @@ CREATE TRIGGER trg_delivery_checkpoint_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery checkpoint operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_checkpoint_operation_update_immutable
 		BEFORE UPDATE ON delivery_checkpoint_operations BEGIN
 			SELECT RAISE(ABORT, 'Delivery checkpoint operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_checkpoint_update_immutable
 		BEFORE UPDATE ON delivery_checkpoints BEGIN
 			SELECT RAISE(ABORT, 'Delivery checkpoint cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_gate_enrollment_delete_immutable
 		BEFORE DELETE ON delivery_gate_enrollments BEGIN
 			SELECT RAISE(ABORT, 'Delivery gate enrollment cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_gate_enrollment_insert
 		BEFORE INSERT ON delivery_gate_enrollments
 		WHEN NOT EXISTS (
@@ -16165,18 +16165,18 @@ CREATE TRIGGER trg_delivery_gate_enrollment_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery gate enrollment is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_gate_enrollment_update_immutable
 		BEFORE UPDATE ON delivery_gate_enrollments BEGIN
 			SELECT RAISE(ABORT, 'Delivery gate enrollment cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_gate_selection_enroll
 		AFTER INSERT ON plan_delivery_selections BEGIN
 			INSERT INTO delivery_gate_enrollments (run_id, selection_id, enrolled_at)
 			VALUES (NEW.run_id, NEW.id, NEW.created_at);
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_delete_immutable
 		BEFORE DELETE ON notes
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16184,7 +16184,7 @@ CREATE TRIGGER trg_delivery_handoff_note_delete_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_evidence_delete_immutable
 		BEFORE DELETE ON note_evidence
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16192,7 +16192,7 @@ CREATE TRIGGER trg_delivery_handoff_note_evidence_delete_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_evidence_insert_immutable
 		BEFORE INSERT ON note_evidence
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16200,7 +16200,7 @@ CREATE TRIGGER trg_delivery_handoff_note_evidence_insert_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note evidence cannot be inserted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_evidence_update_immutable
 		BEFORE UPDATE ON note_evidence
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16208,7 +16208,7 @@ CREATE TRIGGER trg_delivery_handoff_note_evidence_update_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_source_delete_immutable
 		BEFORE DELETE ON note_sources
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16216,7 +16216,7 @@ CREATE TRIGGER trg_delivery_handoff_note_source_delete_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note sources cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_source_insert_immutable
 		BEFORE INSERT ON note_sources
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16224,7 +16224,7 @@ CREATE TRIGGER trg_delivery_handoff_note_source_insert_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note sources cannot be inserted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_source_update_immutable
 		BEFORE UPDATE ON note_sources
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16232,7 +16232,7 @@ CREATE TRIGGER trg_delivery_handoff_note_source_update_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note sources cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_tag_delete_immutable
 		BEFORE DELETE ON note_tags
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16240,7 +16240,7 @@ CREATE TRIGGER trg_delivery_handoff_note_tag_delete_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note tags cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_tag_insert_immutable
 		BEFORE INSERT ON note_tags
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16248,7 +16248,7 @@ CREATE TRIGGER trg_delivery_handoff_note_tag_insert_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note tags cannot be inserted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_tag_update_immutable
 		BEFORE UPDATE ON note_tags
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16256,7 +16256,7 @@ CREATE TRIGGER trg_delivery_handoff_note_tag_update_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note tags cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_handoff_note_update_immutable
 		BEFORE UPDATE ON notes
 		WHEN EXISTS (SELECT 1 FROM delivery_checkpoints checkpoint
@@ -16264,7 +16264,7 @@ CREATE TRIGGER trg_delivery_handoff_note_update_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Delivery handoff Note cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_run_completion_guard
 		BEFORE UPDATE OF status ON runs
 		WHEN NEW.status = 'completed' AND OLD.status != 'completed'
@@ -16288,7 +16288,7 @@ CREATE TRIGGER trg_delivery_run_completion_guard
 				))
 			)
 		BEGIN SELECT RAISE(ABORT, 'Run has incomplete Delivery acceptance gates'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_delivery_work_item_completion_guard
 		BEFORE UPDATE OF status ON work_items
 		WHEN NEW.status = 'completed' AND OLD.status != 'completed'
@@ -16340,10 +16340,10 @@ CREATE TRIGGER trg_delivery_work_item_completion_guard
 						WHERE later.run_id = OLD.run_id AND later.revision > mode.revision)
 			)))
 		BEGIN SELECT RAISE(ABORT, 'selected WorkItem requires Deliver phase and its manual acceptance policy'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_cleanup_delete BEFORE DELETE ON drydock_cleanup_operations
  BEGIN SELECT RAISE(ABORT,'Drydock cleanup history is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_cleanup_update BEFORE UPDATE ON drydock_cleanup_operations
  WHEN OLD.status!='prepared' OR NEW.status!='completed' OR
  NEW.operation_key_sha256!=OLD.operation_key_sha256 OR NEW.request_fingerprint!=OLD.request_fingerprint OR
@@ -16353,12 +16353,12 @@ CREATE TRIGGER trg_drydock_cleanup_update BEFORE UPDATE ON drydock_cleanup_opera
  AND r.operation_key_sha256=NEW.operation_key_sha256 AND r.request_fingerprint=NEW.request_fingerprint
  AND r.drydock_id=NEW.drydock_id AND r.run_id=NEW.run_id AND r.generation_before=NEW.expected_generation)
  BEGIN SELECT RAISE(ABORT,'Drydock cleanup requires its exact final receipt'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_delivery_delete_immutable
 		BEFORE DELETE ON drydock_delivery_proposals BEGIN
 			SELECT RAISE(ABORT, 'Drydock delivery proposals are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_delivery_insert_scope
 		BEFORE INSERT ON drydock_delivery_proposals
 		WHEN NOT EXISTS (
@@ -16381,29 +16381,29 @@ CREATE TRIGGER trg_drydock_delivery_insert_scope
 				AND checkpoint.workspace_id = drydock.workspace_id
 		)
 		BEGIN SELECT RAISE(ABORT, 'Drydock delivery scope is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_delivery_update_immutable
 		BEFORE UPDATE ON drydock_delivery_proposals BEGIN
 			SELECT RAISE(ABORT, 'Drydock delivery proposals are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_mission_insert_scope
 		BEFORE INSERT ON missions
 		WHEN NEW.workspace_id IS NOT NULL AND EXISTS (
 			SELECT 1 FROM drydock_workspaces WHERE workspace_id = NEW.workspace_id)
 		BEGIN SELECT RAISE(ABORT, 'Drydock Workspace cannot be bound to another Mission'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_mission_update_scope
 		BEFORE UPDATE OF workspace_id ON missions
 		WHEN NEW.workspace_id IS NOT NULL AND EXISTS (
 			SELECT 1 FROM drydock_workspaces WHERE workspace_id = NEW.workspace_id)
 		BEGIN SELECT RAISE(ABORT, 'Drydock Workspace cannot be rebound to a Mission'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_receipt_delete_immutable
 		BEFORE DELETE ON drydock_lifecycle_receipts BEGIN
 			SELECT RAISE(ABORT, 'Drydock lifecycle receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_receipt_insert_scope
 		BEFORE INSERT ON drydock_lifecycle_receipts
 		WHEN NOT EXISTS (
@@ -16433,33 +16433,33 @@ CREATE TRIGGER trg_drydock_receipt_insert_scope
 				AND proposal.run_id = NEW.run_id
 		))
 		BEGIN SELECT RAISE(ABORT, 'Drydock lifecycle receipt scope is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_receipt_update_immutable
 		BEFORE UPDATE ON drydock_lifecycle_receipts BEGIN
 			SELECT RAISE(ABORT, 'Drydock lifecycle receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_session_insert_scope
 		BEFORE INSERT ON sessions
 		WHEN EXISTS (SELECT 1 FROM drydock_workspaces WHERE workspace_id = NEW.workspace_id)
 		BEGIN SELECT RAISE(ABORT, 'Drydock Workspace cannot be bound to another Session'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_session_update_scope
 		BEFORE UPDATE OF workspace_id ON sessions
 		WHEN EXISTS (SELECT 1 FROM drydock_workspaces WHERE workspace_id = NEW.workspace_id)
 		BEGIN SELECT RAISE(ABORT, 'Drydock Workspace cannot be rebound to a Session'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_synthetic_workspace_update_immutable
 		BEFORE UPDATE ON workspaces
 		WHEN EXISTS (SELECT 1 FROM drydock_workspaces WHERE workspace_id = OLD.id)
 			AND (NEW.id <> OLD.id OR NEW.name <> OLD.name OR NEW.root_path <> OLD.root_path)
 		BEGIN SELECT RAISE(ABORT, 'Drydock synthetic Workspace identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_trust_delete_immutable
 		BEFORE DELETE ON drydock_workspace_trust BEGIN
 			SELECT RAISE(ABORT, 'Drydock Workspace Trust receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_trust_insert_scope
 		BEFORE INSERT ON drydock_workspace_trust
 		WHEN NOT EXISTS (
@@ -16471,26 +16471,26 @@ CREATE TRIGGER trg_drydock_trust_insert_scope
 				AND session_record.workspace_id = NEW.workspace_id
 		)
 		BEGIN SELECT RAISE(ABORT, 'Drydock Trust Run scope is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_trust_update_immutable
 		BEFORE UPDATE ON drydock_workspace_trust BEGIN
 			SELECT RAISE(ABORT, 'Drydock Workspace Trust receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_cleaned_immutable
 		BEFORE UPDATE ON drydock_workspaces WHEN OLD.state = 'cleaned'
 		BEGIN SELECT RAISE(ABORT, 'cleaned Drydock is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_delete_immutable
 		BEFORE DELETE ON drydock_workspaces
 		BEGIN SELECT RAISE(ABORT, 'Drydock audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_generation
 		BEFORE UPDATE ON drydock_workspaces
 		WHEN NEW.generation <> OLD.generation + 1
 			OR julianday(NEW.updated_at) < julianday(OLD.updated_at)
 		BEGIN SELECT RAISE(ABORT, 'Drydock update requires the next ownership generation'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_identity_immutable
 		BEFORE UPDATE ON drydock_workspaces
 		WHEN OLD.id <> NEW.id OR OLD.protocol_version <> NEW.protocol_version
@@ -16509,14 +16509,14 @@ CREATE TRIGGER trg_drydock_workspace_identity_immutable
 			OR OLD.branch <> NEW.branch OR OLD.create_preview_id <> NEW.create_preview_id
 			OR OLD.expires_at <> NEW.expires_at OR OLD.created_at <> NEW.created_at
 		BEGIN SELECT RAISE(ABORT, 'Drydock identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_insert_capacity
 		BEFORE INSERT ON drydock_workspaces
 		WHEN (SELECT COUNT(*) FROM drydock_workspaces WHERE state <> 'cleaned') >= 64
 			OR (SELECT COUNT(*) FROM drydock_workspaces
 				WHERE common_dir_sha256 = NEW.common_dir_sha256 AND state <> 'cleaned') >= 8
 		BEGIN SELECT RAISE(ABORT, 'Drydock active capacity is exhausted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_insert_scope
 		BEFORE INSERT ON drydock_workspaces
 		WHEN NOT EXISTS (
@@ -16548,7 +16548,7 @@ CREATE TRIGGER trg_drydock_workspace_insert_scope
 					WHERE workspace_id = NEW.workspace_id)
 		)
 		BEGIN SELECT RAISE(ABORT, 'Drydock Run, Trust, or Workspace scope is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_drydock_workspace_transition
 		BEFORE UPDATE ON drydock_workspaces
 		WHEN NOT (
@@ -16558,12 +16558,12 @@ CREATE TRIGGER trg_drydock_workspace_transition
 			OR (OLD.state = 'recovery_required' AND NEW.state IN ('recovery_required','ready','cleaned'))
 		)
 		BEGIN SELECT RAISE(ABORT, 'invalid Drydock state transition'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_apply_operation_delete_immutable
 		BEFORE DELETE ON file_edit_apply_operations BEGIN
 			SELECT RAISE(ABORT, 'FileEdit apply operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_apply_operation_insert
 		BEFORE INSERT ON file_edit_apply_operations
 		WHEN NOT EXISTS (
@@ -16626,17 +16626,17 @@ CREATE TRIGGER trg_file_edit_apply_operation_insert
 				AND json_extract(event.payload_json, '$.policy_rechecked') = 1
 		)
 		BEGIN SELECT RAISE(ABORT, 'FileEdit apply operation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_apply_operation_update_immutable
 		BEFORE UPDATE ON file_edit_apply_operations BEGIN
 			SELECT RAISE(ABORT, 'FileEdit apply operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_apply_result_delete_immutable
 		BEFORE DELETE ON file_edit_apply_results BEGIN
 			SELECT RAISE(ABORT, 'FileEdit apply result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_apply_result_insert
 		BEFORE INSERT ON file_edit_apply_results
 		WHEN NOT EXISTS (
@@ -16658,12 +16658,12 @@ CREATE TRIGGER trg_file_edit_apply_result_insert
 				AND json_extract(event.payload_json, '$.reason_code') = NEW.reason_code
 		)
 		BEGIN SELECT RAISE(ABORT, 'FileEdit apply result binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_apply_result_update_immutable
 		BEFORE UPDATE ON file_edit_apply_results BEGIN
 			SELECT RAISE(ABORT, 'FileEdit apply result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_apply_insert
 		BEFORE INSERT ON file_edit_apply_operations
 		WHEN (EXISTS (SELECT 1 FROM file_edit_auto_authorizations source
@@ -16707,7 +16707,7 @@ CREATE TRIGGER trg_file_edit_auto_apply_insert
 					AND lease.status='active' AND julianday(lease.expires_at)>julianday('now')
 			)
 		BEGIN SELECT RAISE(ABORT, 'automatic FileEdit apply authority is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_approval_insert
 		BEFORE INSERT ON tool_approvals
 		WHEN ((NEW.mode='automatic' AND NEW.tool_name IN
@@ -16724,7 +16724,7 @@ CREATE TRIGGER trg_file_edit_auto_approval_insert
 						WHEN 'create' THEN 'create_file'
 						WHEN 'move' THEN 'move_file' WHEN 'delete' THEN 'delete_file' ELSE 'replace_file' END)
 		BEGIN SELECT RAISE(ABORT, 'automatic FileEdit approval source is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_approval_update
 		BEFORE UPDATE ON tool_approvals
 		WHEN EXISTS (SELECT 1 FROM file_edit_auto_authorizations source WHERE source.edit_id=OLD.proposal_id)
@@ -16735,11 +16735,11 @@ CREATE TRIGGER trg_file_edit_auto_approval_update
 			OR NEW.action_class<>OLD.action_class
 			OR NEW.request_fingerprint<>OLD.request_fingerprint)
 		BEGIN SELECT RAISE(ABORT, 'automatic FileEdit approval source is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_authorization_delete
 		BEFORE DELETE ON file_edit_auto_authorizations BEGIN
 			SELECT RAISE(ABORT, 'automatic FileEdit source is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_authorization_insert
 		BEFORE INSERT ON file_edit_auto_authorizations
 		WHEN NOT EXISTS (
@@ -16808,11 +16808,11 @@ CREATE TRIGGER trg_file_edit_auto_authorization_insert
 				AND NEW.created_at=edit.created_at
 		)
 		BEGIN SELECT RAISE(ABORT, 'automatic FileEdit source binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_authorization_update
 		BEFORE UPDATE ON file_edit_auto_authorizations BEGIN
 			SELECT RAISE(ABORT, 'automatic FileEdit source is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_file_edit_auto_content_update
 		BEFORE UPDATE ON file_edits
 		WHEN EXISTS (SELECT 1 FROM file_edit_auto_authorizations source WHERE source.edit_id=OLD.id)
@@ -16829,12 +16829,12 @@ CREATE TRIGGER trg_file_edit_auto_content_update
 			OR (OLD.status='applied' AND NEW.status<>'applied')
 			OR (OLD.status='failed' AND NEW.status<>'failed'))
 		BEGIN SELECT RAISE(ABORT, 'automatic FileEdit proposal is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_acceptance_delete_immutable
 		BEFORE DELETE ON finding_acceptance_decisions BEGIN
 			SELECT RAISE(ABORT, 'finding acceptance cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_acceptance_insert
 		BEFORE INSERT ON finding_acceptance_decisions
 		WHEN NOT EXISTS (
@@ -16855,12 +16855,12 @@ CREATE TRIGGER trg_finding_acceptance_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding acceptance binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_acceptance_operation_delete_immutable
 		BEFORE DELETE ON finding_acceptance_operations BEGIN
 			SELECT RAISE(ABORT, 'finding acceptance operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_acceptance_operation_insert
 		BEFORE INSERT ON finding_acceptance_operations
 		WHEN NOT EXISTS (
@@ -16875,22 +16875,22 @@ CREATE TRIGGER trg_finding_acceptance_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding acceptance operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_acceptance_operation_update_immutable
 		BEFORE UPDATE ON finding_acceptance_operations BEGIN
 			SELECT RAISE(ABORT, 'finding acceptance operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_acceptance_update_immutable
 		BEFORE UPDATE ON finding_acceptance_decisions BEGIN
 			SELECT RAISE(ABORT, 'finding acceptance cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_artifact_evidence_delete_immutable
 		BEFORE DELETE ON finding_artifact_evidence BEGIN
 			SELECT RAISE(ABORT, 'finding Artifact Evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_artifact_evidence_insert
 		BEFORE INSERT ON finding_artifact_evidence
 		WHEN NOT EXISTS (
@@ -16918,12 +16918,12 @@ CREATE TRIGGER trg_finding_artifact_evidence_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding Artifact Evidence binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_artifact_evidence_operation_delete_immutable
 		BEFORE DELETE ON finding_artifact_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'finding Artifact Evidence operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_artifact_evidence_operation_insert
 		BEFORE INSERT ON finding_artifact_evidence_operations
 		WHEN NOT EXISTS (
@@ -16938,27 +16938,27 @@ CREATE TRIGGER trg_finding_artifact_evidence_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding Artifact Evidence operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_artifact_evidence_operation_update_immutable
 		BEFORE UPDATE ON finding_artifact_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'finding Artifact Evidence operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_artifact_evidence_update_immutable
 		BEFORE UPDATE ON finding_artifact_evidence BEGIN
 			SELECT RAISE(ABORT, 'finding Artifact Evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_delete_immutable
 		BEFORE DELETE ON findings BEGIN
 			SELECT RAISE(ABORT, 'finding cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_evidence_delete_immutable
 		BEFORE DELETE ON finding_evidence BEGIN
 			SELECT RAISE(ABORT, 'finding evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_evidence_insert
 		BEFORE INSERT ON finding_evidence
 		WHEN NOT EXISTS (
@@ -16990,17 +16990,17 @@ CREATE TRIGGER trg_finding_evidence_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding evidence source binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_evidence_update_immutable
 		BEFORE UPDATE ON finding_evidence BEGIN
 			SELECT RAISE(ABORT, 'finding evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_fix_delete_immutable
 		BEFORE DELETE ON finding_fix_decisions BEGIN
 			SELECT RAISE(ABORT, 'finding fix cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_fix_insert
 		BEFORE INSERT ON finding_fix_decisions
 		WHEN NOT EXISTS (
@@ -17024,12 +17024,12 @@ CREATE TRIGGER trg_finding_fix_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding fix binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_fix_operation_delete_immutable
 		BEFORE DELETE ON finding_fix_operations BEGIN
 			SELECT RAISE(ABORT, 'finding fix operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_fix_operation_insert
 		BEFORE INSERT ON finding_fix_operations
 		WHEN NOT EXISTS (
@@ -17044,17 +17044,17 @@ CREATE TRIGGER trg_finding_fix_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding fix operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_fix_operation_update_immutable
 		BEFORE UPDATE ON finding_fix_operations BEGIN
 			SELECT RAISE(ABORT, 'finding fix operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_fix_update_immutable
 		BEFORE UPDATE ON finding_fix_decisions BEGIN
 			SELECT RAISE(ABORT, 'finding fix cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_insert
 		BEFORE INSERT ON findings
 		WHEN NOT EXISTS (
@@ -17081,12 +17081,12 @@ CREATE TRIGGER trg_finding_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding source projection is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_remediation_evidence_delete_immutable
 		BEFORE DELETE ON finding_remediation_evidence BEGIN
 			SELECT RAISE(ABORT, 'finding remediation Evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_remediation_evidence_insert
 		BEFORE INSERT ON finding_remediation_evidence
 		WHEN NOT EXISTS (
@@ -17129,12 +17129,12 @@ CREATE TRIGGER trg_finding_remediation_evidence_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding remediation Evidence binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_remediation_evidence_operation_delete_immutable
 		BEFORE DELETE ON finding_remediation_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'finding remediation Evidence operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_remediation_evidence_operation_insert
 		BEFORE INSERT ON finding_remediation_evidence_operations
 		WHEN NOT EXISTS (
@@ -17150,22 +17150,22 @@ CREATE TRIGGER trg_finding_remediation_evidence_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding remediation Evidence operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_remediation_evidence_operation_update_immutable
 		BEFORE UPDATE ON finding_remediation_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'finding remediation Evidence operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_remediation_evidence_update_immutable
 		BEFORE UPDATE ON finding_remediation_evidence BEGIN
 			SELECT RAISE(ABORT, 'finding remediation Evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_report_delete_immutable
 		BEFORE DELETE ON finding_reports BEGIN
 			SELECT RAISE(ABORT, 'finding report cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_report_generate
 		BEFORE UPDATE ON finding_reports
 		WHEN OLD.status != 'building' OR NEW.status != 'generated'
@@ -17215,7 +17215,7 @@ CREATE TRIGGER trg_finding_report_generate
 		BEGIN
 			SELECT RAISE(ABORT, 'finding report generation is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_report_insert
 		BEFORE INSERT ON finding_reports
 		WHEN NOT EXISTS (
@@ -17227,17 +17227,17 @@ CREATE TRIGGER trg_finding_report_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding report source binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_update_immutable
 		BEFORE UPDATE ON findings BEGIN
 			SELECT RAISE(ABORT, 'finding cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_validation_delete_immutable
 		BEFORE DELETE ON finding_validation_decisions BEGIN
 			SELECT RAISE(ABORT, 'finding validation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_validation_insert
 		BEFORE INSERT ON finding_validation_decisions
 		WHEN NOT EXISTS (
@@ -17253,12 +17253,12 @@ CREATE TRIGGER trg_finding_validation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding validation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_validation_operation_delete_immutable
 		BEFORE DELETE ON finding_validation_operations BEGIN
 			SELECT RAISE(ABORT, 'finding validation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_validation_operation_insert
 		BEFORE INSERT ON finding_validation_operations
 		WHEN NOT EXISTS (
@@ -17273,21 +17273,21 @@ CREATE TRIGGER trg_finding_validation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'finding validation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_validation_operation_update_immutable
 		BEFORE UPDATE ON finding_validation_operations BEGIN
 			SELECT RAISE(ABORT, 'finding validation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_finding_validation_update_immutable
 		BEFORE UPDATE ON finding_validation_decisions BEGIN
 			SELECT RAISE(ABORT, 'finding validation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_advanced_operation_delete_immutable
 		BEFORE DELETE ON git_advanced_operations
 		BEGIN SELECT RAISE(ABORT, 'Git advanced audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_advanced_operation_identity_immutable
 		BEFORE UPDATE ON git_advanced_operations
 		WHEN OLD.id <> NEW.id OR OLD.protocol_version <> NEW.protocol_version
@@ -17306,16 +17306,16 @@ CREATE TRIGGER trg_git_advanced_operation_identity_immutable
 			OR OLD.lease_id <> NEW.lease_id OR OLD.lease_generation <> NEW.lease_generation
 			OR OLD.created_at <> NEW.created_at
 		BEGIN SELECT RAISE(ABORT, 'Git advanced operation identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_advanced_operation_terminal_immutable
 		BEFORE UPDATE ON git_advanced_operations
 		WHEN OLD.status IN ('succeeded','conflicted','failed')
 		BEGIN SELECT RAISE(ABORT, 'terminal Git advanced operation is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_advanced_sequence_delete_immutable
 		BEFORE DELETE ON git_advanced_sequences
 		BEGIN SELECT RAISE(ABORT, 'Git advanced sequence audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_advanced_sequence_identity_immutable
 		BEFORE UPDATE ON git_advanced_sequences
 		WHEN OLD.id <> NEW.id OR OLD.protocol_version <> NEW.protocol_version
@@ -17325,16 +17325,16 @@ CREATE TRIGGER trg_git_advanced_sequence_identity_immutable
 			OR OLD.target_json <> NEW.target_json OR OLD.started_operation_id <> NEW.started_operation_id
 			OR OLD.created_at <> NEW.created_at
 		BEGIN SELECT RAISE(ABORT, 'Git advanced sequence identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_advanced_sequence_terminal_immutable
 		BEFORE UPDATE ON git_advanced_sequences
 		WHEN OLD.status IN ('completed','aborted','failed')
 		BEGIN SELECT RAISE(ABORT, 'terminal Git advanced sequence is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_managed_worktree_delete_immutable
 		BEFORE DELETE ON git_managed_worktrees
 		BEGIN SELECT RAISE(ABORT, 'managed Git worktree audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_managed_worktree_identity_immutable
 		BEFORE UPDATE ON git_managed_worktrees
 		WHEN OLD.id <> NEW.id OR OLD.protocol_version <> NEW.protocol_version
@@ -17345,20 +17345,20 @@ CREATE TRIGGER trg_git_managed_worktree_identity_immutable
 			OR OLD.branch <> NEW.branch OR OLD.created_operation_id <> NEW.created_operation_id
 			OR OLD.created_at <> NEW.created_at
 		BEGIN SELECT RAISE(ABORT, 'managed Git worktree identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_managed_worktree_removed_immutable
 		BEFORE UPDATE ON git_managed_worktrees WHEN OLD.present = 0
 		BEGIN SELECT RAISE(ABORT, 'removed managed Git worktree is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_mutation_started_once BEFORE UPDATE OF started_at ON git_mutation_operations WHEN OLD.started_at IS NOT NULL AND (NEW.started_at IS NULL OR NEW.started_at <> OLD.started_at) BEGIN SELECT RAISE(ABORT, 'Git execution start is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_git_remote_started_once BEFORE UPDATE OF started_at ON git_remote_operations WHEN OLD.started_at IS NOT NULL AND (NEW.started_at IS NULL OR NEW.started_at <> OLD.started_at) BEGIN SELECT RAISE(ABORT, 'Remote Git execution start is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_connection_generation
 		BEFORE UPDATE ON github_review_connections
 		WHEN NEW.generation <> OLD.generation + 1 OR julianday(NEW.updated_at) < julianday(OLD.updated_at)
 		BEGIN SELECT RAISE(ABORT, 'GitHub review connection update requires next generation'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_connection_identity_immutable
 		BEFORE UPDATE ON github_review_connections
 		WHEN OLD.id <> NEW.id OR OLD.protocol_version <> NEW.protocol_version
@@ -17366,27 +17366,27 @@ CREATE TRIGGER trg_github_review_connection_identity_immutable
 			OR OLD.repository <> NEW.repository OR OLD.full_name <> NEW.full_name
 			OR OLD.created_at <> NEW.created_at
 		BEGIN SELECT RAISE(ABORT, 'GitHub review connection identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_evidence_delete_immutable
 		BEFORE DELETE ON github_review_evidence_graphs
 		BEGIN SELECT RAISE(ABORT, 'GitHub review evidence audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_evidence_immutable
 		BEFORE UPDATE ON github_review_evidence_graphs
 		BEGIN SELECT RAISE(ABORT, 'GitHub review evidence graph is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_snapshot_delete_immutable
 		BEFORE DELETE ON github_review_snapshots
 		BEGIN SELECT RAISE(ABORT, 'GitHub review snapshot audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_snapshot_immutable
 		BEFORE UPDATE ON github_review_snapshots
 		BEGIN SELECT RAISE(ABORT, 'GitHub review snapshot is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_write_delete_immutable
 		BEFORE DELETE ON github_review_write_operations
 		BEGIN SELECT RAISE(ABORT, 'GitHub review write audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_write_identity_immutable
 		BEFORE UPDATE ON github_review_write_operations
 		WHEN OLD.id <> NEW.id OR OLD.protocol_version <> NEW.protocol_version
@@ -17401,17 +17401,17 @@ CREATE TRIGGER trg_github_review_write_identity_immutable
 			OR OLD.base_sha <> NEW.base_sha OR OLD.head_sha <> NEW.head_sha
 			OR OLD.merge_base_sha <> NEW.merge_base_sha OR OLD.created_at <> NEW.created_at
 		BEGIN SELECT RAISE(ABORT, 'GitHub review write identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_github_review_write_terminal_immutable
 		BEFORE UPDATE ON github_review_write_operations
 		WHEN OLD.status IN ('succeeded','recovered','failed')
 		BEGIN SELECT RAISE(ABORT, 'terminal GitHub review write is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_intent_delete_immutable
 		BEFORE DELETE ON host_command_execution_intents BEGIN
 			SELECT RAISE(ABORT, 'host command execution intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_intent_insert_binding
 		BEFORE INSERT ON host_command_execution_intents
 		WHEN NOT EXISTS (
@@ -17453,17 +17453,17 @@ CREATE TRIGGER trg_host_command_execution_intent_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'host command execution intent binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_intent_update_immutable
 		BEFORE UPDATE ON host_command_execution_intents BEGIN
 			SELECT RAISE(ABORT, 'host command execution intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_operation_delete_immutable
 		BEFORE DELETE ON host_command_execution_operations BEGIN
 			SELECT RAISE(ABORT, 'host command execution operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_operation_insert_binding
 		BEFORE INSERT ON host_command_execution_operations
 		WHEN NOT EXISTS (
@@ -17476,17 +17476,17 @@ CREATE TRIGGER trg_host_command_execution_operation_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'host command operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_operation_update_immutable
 		BEFORE UPDATE ON host_command_execution_operations BEGIN
 			SELECT RAISE(ABORT, 'host command execution operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_receipt_delete_immutable
 		BEFORE DELETE ON host_command_execution_receipts BEGIN
 			SELECT RAISE(ABORT, 'host command execution receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_receipt_insert_binding
 		BEFORE INSERT ON host_command_execution_receipts
 		WHEN NOT EXISTS (
@@ -17498,14 +17498,14 @@ CREATE TRIGGER trg_host_command_execution_receipt_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'host command receipt binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_execution_receipt_update_immutable
 		BEFORE UPDATE ON host_command_execution_receipts BEGIN
 			SELECT RAISE(ABORT, 'host command execution receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_intent_delete_immutable BEFORE DELETE ON host_command_proposal_execution_intents BEGIN SELECT RAISE(ABORT, 'host command execution intent cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_intent_insert_binding
 		BEFORE INSERT ON host_command_proposal_execution_intents
 		WHEN NOT EXISTS (
@@ -17521,11 +17521,11 @@ CREATE TRIGGER trg_host_command_intent_insert_binding
 				AND review.single_use_execution_authorized = 1
 		)
 		BEGIN SELECT RAISE(ABORT, 'host command execution intent binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_intent_update_immutable BEFORE UPDATE ON host_command_proposal_execution_intents BEGIN SELECT RAISE(ABORT, 'host command execution intent cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_proposal_delete_immutable BEFORE DELETE ON host_command_proposals BEGIN SELECT RAISE(ABORT, 'host command proposal cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_proposal_insert_binding
 		BEFORE INSERT ON host_command_proposals
 		WHEN NOT EXISTS (
@@ -17550,9 +17550,9 @@ CREATE TRIGGER trg_host_command_proposal_insert_binding
 				AND permission.mode = 'approval'
 		)
 		BEGIN SELECT RAISE(ABORT, 'host command proposal binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_proposal_operation_delete_immutable BEFORE DELETE ON host_command_proposal_operations BEGIN SELECT RAISE(ABORT, 'host command proposal operation cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_proposal_operation_insert_binding
 		BEFORE INSERT ON host_command_proposal_operations
 		WHEN NOT EXISTS (
@@ -17569,13 +17569,13 @@ CREATE TRIGGER trg_host_command_proposal_operation_insert_binding
 				AND invocation.action_class = 'agent_proposal'
 		)
 		BEGIN SELECT RAISE(ABORT, 'host command proposal operation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_proposal_operation_update_immutable BEFORE UPDATE ON host_command_proposal_operations BEGIN SELECT RAISE(ABORT, 'host command proposal operation cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_proposal_update_immutable BEFORE UPDATE ON host_command_proposals BEGIN SELECT RAISE(ABORT, 'host command proposal cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_result_delete_immutable BEFORE DELETE ON host_command_proposal_results BEGIN SELECT RAISE(ABORT, 'host command result cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_result_insert_binding
 		BEFORE INSERT ON host_command_proposal_results
 		WHEN NOT EXISTS (
@@ -17593,11 +17593,11 @@ CREATE TRIGGER trg_host_command_result_insert_binding
 				AND message.instruction_authorized = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'host command result binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_result_update_immutable BEFORE UPDATE ON host_command_proposal_results BEGIN SELECT RAISE(ABORT, 'host command result cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_review_delete_immutable BEFORE DELETE ON host_command_proposal_reviews BEGIN SELECT RAISE(ABORT, 'host command review cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_review_insert_binding
 		BEFORE INSERT ON host_command_proposal_reviews
 		WHEN NOT EXISTS (
@@ -17613,9 +17613,9 @@ CREATE TRIGGER trg_host_command_review_insert_binding
 						AND julianday(lease.expires_at) > julianday('now'))
 		)
 		BEGIN SELECT RAISE(ABORT, 'host command review binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_review_update_immutable BEFORE UPDATE ON host_command_proposal_reviews BEGIN SELECT RAISE(ABORT, 'host command review cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_host_command_supervisor_envelope_immutable
 		BEFORE UPDATE OF payload_json, authority_json ON run_supervisor_tool_calls
 		WHEN NEW.tool_name = 'host_command_propose' AND
@@ -17623,15 +17623,15 @@ CREATE TRIGGER trg_host_command_supervisor_envelope_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'host command Supervisor envelope is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_mcp_client_calls_delete_immutable
 		BEFORE DELETE ON mcp_client_calls
 		BEGIN SELECT RAISE(ABORT, 'MCP client call audit is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_mcp_client_calls_update_immutable
 		BEFORE UPDATE ON mcp_client_calls
 		BEGIN SELECT RAISE(ABORT, 'MCP client call audit is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_mcp_client_server_descriptor_immutable
 		BEFORE UPDATE ON mcp_client_servers
 		WHEN NEW.descriptor_fingerprint != OLD.descriptor_fingerprint
@@ -17641,30 +17641,30 @@ CREATE TRIGGER trg_mcp_client_server_descriptor_immutable
 			OR NEW.protocol_version != OLD.protocol_version OR NEW.name != OLD.name
 			OR NEW.transport != OLD.transport OR NEW.target != OLD.target
 		BEGIN SELECT RAISE(ABORT, 'MCP client descriptor is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_mcp_client_server_generation
 		BEFORE UPDATE ON mcp_client_servers
 		WHEN NEW.generation != OLD.generation + 1
 		BEGIN SELECT RAISE(ABORT, 'MCP client server generation must advance exactly once'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_mcp_client_server_limit
 		BEFORE INSERT ON mcp_client_servers
 		WHEN (SELECT COUNT(*) FROM mcp_client_servers) >= 64
 		BEGIN SELECT RAISE(ABORT, 'MCP client server limit exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_mcp_client_servers_delete_immutable
 		BEFORE DELETE ON mcp_client_servers
 		BEGIN SELECT RAISE(ABORT, 'MCP client servers are retained for audit'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_memory_candidates_no_delete BEFORE DELETE ON context_memory_candidates
 		BEGIN SELECT RAISE(ABORT,'memory candidate resolution tombstones cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_memory_candidates_resolve_only BEFORE UPDATE ON context_memory_candidates
 		WHEN OLD.status<>'pending' OR NEW.status='pending' OR NEW.version<>OLD.version+1
 			OR NEW.id<>OLD.id OR NEW.workspace_id<>OLD.workspace_id OR NEW.note_id<>OLD.note_id
 			OR NEW.fingerprint<>OLD.fingerprint OR NEW.created_at<>OLD.created_at
 		BEGIN SELECT RAISE(ABORT,'memory candidate identity and resolution are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_note_owner_agent_insert
 		BEFORE INSERT ON notes
 		WHEN NEW.owner_agent_id IS NOT NULL AND NOT EXISTS (
@@ -17675,7 +17675,7 @@ CREATE TRIGGER trg_note_owner_agent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'note owner Agent does not belong to Run');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_note_owner_agent_update
 		BEFORE UPDATE OF owner_agent_id, run_id ON notes
 		WHEN NEW.owner_agent_id IS NOT NULL AND (
@@ -17693,10 +17693,10 @@ CREATE TRIGGER trg_note_owner_agent_update
 		BEGIN
 			SELECT RAISE(ABORT, 'note owner Agent does not belong to Run');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_message_attachment_evidence_delete_immutable BEFORE DELETE ON operator_message_attachment_evidence
 		BEGIN SELECT RAISE(ABORT,'operator message attachment evidence cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_message_attachment_evidence_insert
 		BEFORE INSERT ON operator_message_attachment_evidence
 		WHEN NOT EXISTS (
@@ -17709,15 +17709,15 @@ CREATE TRIGGER trg_operator_message_attachment_evidence_insert
 				OR (NEW.kind='file' AND evidence.source_kind='uploaded_file'
 					AND evidence.source_ref=NEW.attachment_id AND EXISTS(SELECT 1 FROM thread_message_attachments b WHERE b.message_id=message.id AND b.attachment_id=NEW.attachment_id))))
 		BEGIN SELECT RAISE(ABORT,'operator message attachment evidence binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_message_attachment_evidence_update_immutable BEFORE UPDATE ON operator_message_attachment_evidence
 		BEGIN SELECT RAISE(ABORT,'operator message attachment evidence cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_cancellation_delete_immutable
 		BEFORE DELETE ON operator_steering_cancellations BEGIN
 			SELECT RAISE(ABORT, 'operator steering cancellations cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_cancellation_insert
 		BEFORE INSERT ON operator_steering_cancellations
 		WHEN NOT EXISTS (
@@ -17733,12 +17733,12 @@ CREATE TRIGGER trg_operator_steering_cancellation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'operator steering cancellation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_cancellation_operation_delete_immutable
 		BEFORE DELETE ON operator_steering_cancellation_operations BEGIN
 			SELECT RAISE(ABORT, 'operator steering cancellation operations cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_cancellation_operation_insert
 		BEFORE INSERT ON operator_steering_cancellation_operations
 		WHEN NOT EXISTS (
@@ -17752,17 +17752,17 @@ CREATE TRIGGER trg_operator_steering_cancellation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'operator steering cancellation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_cancellation_operation_update_immutable
 		BEFORE UPDATE ON operator_steering_cancellation_operations BEGIN
 			SELECT RAISE(ABORT, 'operator steering cancellation operations cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_cancellation_update_immutable
 		BEFORE UPDATE ON operator_steering_cancellations BEGIN
 			SELECT RAISE(ABORT, 'operator steering cancellations cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_commit_binding BEFORE UPDATE ON operator_steering_messages
 		 WHEN NEW.status='committed' AND NOT EXISTS (SELECT 1 FROM session_messages message
 		 WHERE message.id=NEW.session_message_id AND message.session_id=NEW.session_id
@@ -17773,17 +17773,17 @@ CREATE TRIGGER trg_operator_steering_commit_binding BEFORE UPDATE ON operator_st
 		 AND EXISTS(SELECT 1 FROM thread_peer_messages peer WHERE peer.steering_message_id=NEW.id
 		 AND message.source_ref='thread:'||peer.source_thread_id||'/peer-message:'||peer.id))))
 		 BEGIN SELECT RAISE(ABORT,'operator steering Session message binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_delete_immutable
 		BEFORE DELETE ON operator_steering_messages BEGIN
 			SELECT RAISE(ABORT, 'operator steering messages cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_delivery_delete_immutable
 		BEFORE DELETE ON operator_steering_deliveries BEGIN
 			SELECT RAISE(ABORT, 'operator steering deliveries cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_delivery_insert
 		BEFORE INSERT ON operator_steering_deliveries
 		WHEN NOT EXISTS (SELECT 1 FROM operator_steering_messages message
@@ -17795,7 +17795,7 @@ CREATE TRIGGER trg_operator_steering_delivery_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'operator steering delivery binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_delivery_update_monotonic
 		BEFORE UPDATE ON operator_steering_deliveries
 		WHEN NEW.id IS NOT OLD.id OR NEW.message_id IS NOT OLD.message_id
@@ -17807,7 +17807,7 @@ CREATE TRIGGER trg_operator_steering_delivery_update_monotonic
 		BEGIN
 			SELECT RAISE(ABORT, 'operator steering delivery identity is immutable and status is monotonic');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_insert_binding
 		BEFORE INSERT ON operator_steering_messages
 		WHEN NOT EXISTS (SELECT 1 FROM runs run
@@ -17816,7 +17816,7 @@ CREATE TRIGGER trg_operator_steering_insert_binding
 		BEGIN
 			SELECT RAISE(ABORT, 'operator steering Run binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_midturn_binding
 		BEFORE INSERT ON operator_steering_messages
 		WHEN NEW.delivery_mode='steer' AND (NEW.target_attempt_id='' OR NOT EXISTS (
@@ -17826,15 +17826,15 @@ CREATE TRIGGER trg_operator_steering_midturn_binding
 			AND run.status='running' AND checkpoint.phase='turn_started'
 			AND checkpoint.attempt_id=NEW.target_attempt_id))
 		BEGIN SELECT RAISE(ABORT,'midturn steering admission binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_midturn_claim_delete
 		BEFORE DELETE ON operator_steering_midturn_claims
 		BEGIN SELECT RAISE(ABORT,'midturn steering claim cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_midturn_claim_immutable
 		BEFORE UPDATE ON operator_steering_midturn_claims
 		BEGIN SELECT RAISE(ABORT,'midturn steering claim is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_midturn_claim_insert
 		BEFORE INSERT ON operator_steering_midturn_claims
 		WHEN NOT EXISTS (SELECT 1 FROM operator_steering_messages message
@@ -17844,17 +17844,17 @@ CREATE TRIGGER trg_operator_steering_midturn_claim_insert
 			AND message.status='pending' AND checkpoint.phase='turn_started'
 			AND checkpoint.attempt_id=NEW.attempt_id)
 		BEGIN SELECT RAISE(ABORT,'midturn steering claim binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_nextturn_binding
 		BEFORE INSERT ON operator_steering_messages
 		WHEN NEW.delivery_mode='next_turn' AND NEW.target_attempt_id!=''
 		BEGIN SELECT RAISE(ABORT,'next-turn message cannot target a Supervisor attempt'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_operation_delete_immutable
 		BEFORE DELETE ON operator_steering_operations BEGIN
 			SELECT RAISE(ABORT, 'operator steering operations cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_operation_insert
 		BEFORE INSERT ON operator_steering_operations
 		WHEN NOT EXISTS (SELECT 1 FROM operator_steering_messages message
@@ -17864,12 +17864,12 @@ CREATE TRIGGER trg_operator_steering_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'operator steering operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_operation_update_immutable
 		BEFORE UPDATE ON operator_steering_operations BEGIN
 			SELECT RAISE(ABORT, 'operator steering operations cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_promotion_binding BEFORE INSERT ON operator_steering_promotions
 		WHEN EXISTS (SELECT 1 FROM operator_steering_promotion_rejections WHERE operation_key_digest=NEW.operation_key_digest)
 		OR NOT EXISTS (SELECT 1 FROM operator_steering_messages old
@@ -17886,27 +17886,27 @@ CREATE TRIGGER trg_operator_steering_promotion_binding BEFORE INSERT ON operator
 			AND cancellation.message_id=old.id AND cancellation.run_id=old.run_id
 			AND cancellation.kind='operator' AND cancellation.requested_by=NEW.requested_by)
 		BEGIN SELECT RAISE(ABORT,'operator steering promotion binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_promotion_delete BEFORE DELETE ON operator_steering_promotions
 		BEGIN SELECT RAISE(ABORT,'operator steering promotion cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_promotion_immutable BEFORE UPDATE ON operator_steering_promotions
 		BEGIN SELECT RAISE(ABORT,'operator steering promotion is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_promotion_rejection_binding BEFORE INSERT ON operator_steering_promotion_rejections
 		WHEN EXISTS (SELECT 1 FROM operator_steering_promotions WHERE operation_key_digest=NEW.operation_key_digest)
 		OR NOT EXISTS (SELECT 1 FROM operator_steering_messages WHERE id=NEW.message_id AND run_id=NEW.run_id AND session_id=NEW.session_id)
 		BEGIN SELECT RAISE(ABORT,'operator steering promotion rejection binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_promotion_rejection_delete BEFORE DELETE ON operator_steering_promotion_rejections
 		BEGIN SELECT RAISE(ABORT,'operator steering promotion rejection cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_promotion_rejection_immutable BEFORE UPDATE ON operator_steering_promotion_rejections
 		BEGIN SELECT RAISE(ABORT,'operator steering promotion rejection is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_revision_delete_immutable BEFORE DELETE ON operator_steering_revisions
 		BEGIN SELECT RAISE(ABORT,'operator steering revisions cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_revision_insert
 		BEFORE INSERT ON operator_steering_revisions
 		WHEN NOT EXISTS (
@@ -17919,10 +17919,10 @@ CREATE TRIGGER trg_operator_steering_revision_insert
 				AND NOT EXISTS (SELECT 1 FROM operator_steering_deliveries delivery
 					WHERE delivery.message_id=message.id AND delivery.status='prepared'))
 		BEGIN SELECT RAISE(ABORT,'operator steering revision source is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_revision_update_immutable BEFORE UPDATE ON operator_steering_revisions
 		BEGIN SELECT RAISE(ABORT,'operator steering revisions cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_run_completion_guard
 		BEFORE UPDATE OF status ON runs
 		WHEN NEW.status = 'completed' AND OLD.status != 'completed'
@@ -17931,7 +17931,7 @@ CREATE TRIGGER trg_operator_steering_run_completion_guard
 		BEGIN
 			SELECT RAISE(ABORT, 'Run has pending operator steering');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_steering_update_monotonic
 		BEFORE UPDATE ON operator_steering_messages
 		WHEN NOT (
@@ -17971,12 +17971,12 @@ CREATE TRIGGER trg_operator_steering_update_monotonic
 						AND revision.new_content=NEW.content AND revision.new_content_sha256=NEW.content_sha256
 						AND revision.created_at=NEW.edited_at)))
 		BEGIN SELECT RAISE(ABORT,'operator steering transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_association_delete_immutable
 		BEFORE DELETE ON operator_verification_plan_evidence_associations BEGIN
 			SELECT RAISE(ABORT, 'verification association cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_association_insert
 		BEFORE INSERT ON operator_verification_plan_evidence_associations
 		WHEN NOT EXISTS (
@@ -18023,17 +18023,17 @@ CREATE TRIGGER trg_operator_verification_association_insert
 				AND json_extract(event.payload_json, '$.authority_granted') = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'verification association binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_association_update_immutable
 		BEFORE UPDATE ON operator_verification_plan_evidence_associations BEGIN
 			SELECT RAISE(ABORT, 'verification association cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_evidence_delete_immutable
 		BEFORE DELETE ON operator_verification_evidence BEGIN
 			SELECT RAISE(ABORT, 'operator verification evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_evidence_insert
 		BEFORE INSERT ON operator_verification_evidence
 		WHEN NOT EXISTS (
@@ -18058,17 +18058,17 @@ CREATE TRIGGER trg_operator_verification_evidence_insert
 				AND json_extract(event.payload_json, '$.authority_granted') = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'operator verification evidence binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_evidence_update_immutable
 		BEFORE UPDATE ON operator_verification_evidence BEGIN
 			SELECT RAISE(ABORT, 'operator verification evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_plan_delete_immutable
 		BEFORE DELETE ON operator_verification_plans BEGIN
 			SELECT RAISE(ABORT, 'operator verification plan cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_plan_insert
 		BEFORE INSERT ON operator_verification_plans
 		WHEN NOT EXISTS (
@@ -18098,12 +18098,12 @@ CREATE TRIGGER trg_operator_verification_plan_insert
 				AND json_extract(event.payload_json, '$.authority_granted') = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'operator verification plan binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_plan_item_delete_immutable
 		BEFORE DELETE ON operator_verification_plan_items BEGIN
 			SELECT RAISE(ABORT, 'operator verification plan item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_plan_item_insert
 		BEFORE INSERT ON operator_verification_plan_items
 		WHEN NOT EXISTS (
@@ -18111,22 +18111,22 @@ CREATE TRIGGER trg_operator_verification_plan_item_insert
 			WHERE plan.id = NEW.plan_id AND NEW.ordinal <= plan.item_count
 		)
 		BEGIN SELECT RAISE(ABORT, 'operator verification plan item binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_plan_item_update_immutable
 		BEFORE UPDATE ON operator_verification_plan_items BEGIN
 			SELECT RAISE(ABORT, 'operator verification plan item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_plan_update_immutable
 		BEFORE UPDATE ON operator_verification_plans BEGIN
 			SELECT RAISE(ABORT, 'operator verification plan cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_snapshot_receipt_delete_immutable
 		BEFORE DELETE ON operator_verification_snapshot_receipts BEGIN
 			SELECT RAISE(ABORT, 'verification snapshot receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_snapshot_receipt_insert
 		BEFORE INSERT ON operator_verification_snapshot_receipts
 		WHEN NOT EXISTS (
@@ -18202,12 +18202,12 @@ CREATE TRIGGER trg_operator_verification_snapshot_receipt_insert
 				AND json_extract(event.payload_json, '$.execution_started') = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'verification snapshot receipt binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_snapshot_receipt_review_delete_immutable
 		BEFORE DELETE ON operator_verification_snapshot_receipt_reviews BEGIN
 			SELECT RAISE(ABORT, 'verification snapshot receipt review cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_snapshot_receipt_review_insert
 		BEFORE INSERT ON operator_verification_snapshot_receipt_reviews
 		WHEN NOT EXISTS (
@@ -18251,22 +18251,22 @@ CREATE TRIGGER trg_operator_verification_snapshot_receipt_review_insert
 				AND json_extract(event.payload_json, '$.execution_started') = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'verification snapshot receipt review binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_snapshot_receipt_review_update_immutable
 		BEFORE UPDATE ON operator_verification_snapshot_receipt_reviews BEGIN
 			SELECT RAISE(ABORT, 'verification snapshot receipt review cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_operator_verification_snapshot_receipt_update_immutable
 		BEFORE UPDATE ON operator_verification_snapshot_receipts BEGIN
 			SELECT RAISE(ABORT, 'verification snapshot receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_direction_delete_immutable
 		BEFORE DELETE ON plan_delivery_directions BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery direction cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_direction_insert
 		BEFORE INSERT ON plan_delivery_directions
 		WHEN NOT EXISTS (
@@ -18285,17 +18285,17 @@ CREATE TRIGGER trg_plan_delivery_direction_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery direction is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_direction_update_immutable
 		BEFORE UPDATE ON plan_delivery_directions BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery direction cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_module_delete_immutable
 		BEFORE DELETE ON plan_delivery_modules BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery module cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_module_insert
 		BEFORE INSERT ON plan_delivery_modules
 		WHEN NOT EXISTS (
@@ -18321,17 +18321,17 @@ CREATE TRIGGER trg_plan_delivery_module_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery module is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_module_update_immutable
 		BEFORE UPDATE ON plan_delivery_modules BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery module cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_proposal_delete_immutable
 		BEFORE DELETE ON plan_delivery_proposals BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery proposal cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_proposal_insert
 		BEFORE INSERT ON plan_delivery_proposals
 		WHEN NOT EXISTS (
@@ -18369,12 +18369,12 @@ CREATE TRIGGER trg_plan_delivery_proposal_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery proposal binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_proposal_operation_delete_immutable
 		BEFORE DELETE ON plan_delivery_proposal_operations BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery proposal operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_proposal_operation_insert
 		BEFORE INSERT ON plan_delivery_proposal_operations
 		WHEN NOT EXISTS (
@@ -18409,22 +18409,22 @@ CREATE TRIGGER trg_plan_delivery_proposal_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery proposal operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_proposal_operation_update_immutable
 		BEFORE UPDATE ON plan_delivery_proposal_operations BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery proposal operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_proposal_update_immutable
 		BEFORE UPDATE ON plan_delivery_proposals BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery proposal cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_delete_immutable
 		BEFORE DELETE ON plan_delivery_selections BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_insert
 		BEFORE INSERT ON plan_delivery_selections
 		WHEN NOT EXISTS (
@@ -18489,12 +18489,12 @@ CREATE TRIGGER trg_plan_delivery_selection_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_item_delete_immutable
 		BEFORE DELETE ON plan_delivery_selection_items BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_item_insert
 		BEFORE INSERT ON plan_delivery_selection_items
 		WHEN NOT EXISTS (
@@ -18524,17 +18524,17 @@ CREATE TRIGGER trg_plan_delivery_selection_item_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection item is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_item_update_immutable
 		BEFORE UPDATE ON plan_delivery_selection_items BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_operation_delete_immutable
 		BEFORE DELETE ON plan_delivery_selection_operations BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_operation_insert
 		BEFORE INSERT ON plan_delivery_selection_operations
 		WHEN NOT EXISTS (
@@ -18591,25 +18591,25 @@ CREATE TRIGGER trg_plan_delivery_selection_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_operation_update_immutable
 		BEFORE UPDATE ON plan_delivery_selection_operations BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plan_delivery_selection_update_immutable
 		BEFORE UPDATE ON plan_delivery_selections BEGIN
 			SELECT RAISE(ABORT, 'Plan/Delivery selection cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_hook_audits_delete_immutable
 		BEFORE DELETE ON plugin_hook_audits
 		BEGIN SELECT RAISE(ABORT, 'plugin hook audit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_hook_audits_update_immutable
 		BEFORE UPDATE ON plugin_hook_audits
 		BEGIN SELECT RAISE(ABORT, 'plugin hook audit is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_hook_diagnostics_bound BEFORE INSERT ON plugin_hook_audits
 	 WHEN (NEW.plugin_fingerprint != '' OR NEW.declared_action != '' OR NEW.rejected IS NOT NULL)
 	 AND (NEW.plugin_fingerprint = '' OR NEW.declared_action = '' OR NEW.rejected IS NULL
@@ -18620,12 +18620,12 @@ CREATE TRIGGER trg_plugin_hook_diagnostics_bound BEFORE INSERT ON plugin_hook_au
 		WHEN NEW.outcome = 'completed' AND NEW.declared_action = 'script' THEN NEW.rejected
 		ELSE 0 END)
 	 BEGIN SELECT RAISE(ABORT, 'Hook decision metadata must bind one observed outcome'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_installation_generation
 		BEFORE UPDATE ON plugin_installations
 		WHEN NEW.generation != OLD.generation + 1
 		BEGIN SELECT RAISE(ABORT, 'plugin generation must advance exactly once'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_installation_immutable_identity
 		BEFORE UPDATE ON plugin_installations WHEN
 			NEW.id != OLD.id OR NEW.plugin_id != OLD.plugin_id
@@ -18641,46 +18641,46 @@ CREATE TRIGGER trg_plugin_installation_immutable_identity
 			OR NEW.signature_valid != OLD.signature_valid
 			OR NEW.protocol_version != OLD.protocol_version
 		BEGIN SELECT RAISE(ABORT, 'plugin installation identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_installations_delete_immutable
 		BEFORE DELETE ON plugin_installations
 		BEGIN SELECT RAISE(ABORT, 'plugin installations are retained for audit'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_object_quota BEFORE INSERT ON plugin_objects
 		WHEN (SELECT COALESCE(SUM(archive_bytes), 0) FROM plugin_objects)
 			+ NEW.archive_bytes > 268435456
 		BEGIN SELECT RAISE(ABORT, 'plugin object store quota exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_objects_delete_immutable BEFORE DELETE ON plugin_objects
 		BEGIN SELECT RAISE(ABORT, 'plugin objects are retained for rollback'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_objects_update_immutable BEFORE UPDATE ON plugin_objects
 		BEGIN SELECT RAISE(ABORT, 'plugin objects are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_publisher_identity_immutable
 		BEFORE UPDATE ON plugin_publishers WHEN NEW.fingerprint != OLD.fingerprint
 			OR NEW.publisher != OLD.publisher OR NEW.public_key != OLD.public_key
 			OR NEW.generation != OLD.generation + 1
 		BEGIN SELECT RAISE(ABORT, 'plugin publisher identity or generation is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_publisher_reviews_delete_immutable
 		BEFORE DELETE ON plugin_publisher_reviews
 		BEGIN SELECT RAISE(ABORT, 'plugin publisher reviews are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_publisher_reviews_update_immutable
 		BEFORE UPDATE ON plugin_publisher_reviews
 		BEGIN SELECT RAISE(ABORT, 'plugin publisher reviews are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_transitions_delete_immutable
 		BEFORE DELETE ON plugin_installation_transitions
 		BEGIN SELECT RAISE(ABORT, 'plugin transition audit is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_plugin_transitions_update_immutable
 		BEFORE UPDATE ON plugin_installation_transitions
 		BEGIN SELECT RAISE(ABORT, 'plugin transition audit is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_project_preparation_delete BEFORE DELETE ON project_preparations BEGIN SELECT RAISE(ABORT,'preparation receipts are retained'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_project_preparation_insert BEFORE INSERT ON project_preparations
 	 WHEN NEW.fetch_job_id!=''
 	 OR (NEW.seed_directory!='' AND NEW.workspace_root='')
@@ -18691,7 +18691,7 @@ CREATE TRIGGER trg_project_preparation_insert BEFORE INSERT ON project_preparati
 	 OR NEW.downloaded_bytes!=0 OR NEW.job_id!='' OR NEW.script_job_id!='' OR NEW.cancel_requested!=0 OR NEW.error!=''
 	 OR NEW.created_at!=NEW.updated_at OR NOT EXISTS (SELECT 1 FROM runs WHERE id=NEW.run_id AND status IN ('created','paused','running'))
 	 BEGIN SELECT RAISE(ABORT,'invalid preparation admission'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_project_preparation_update BEFORE UPDATE ON project_preparations
 	 WHEN NEW.workspace_root!=OLD.workspace_root OR NEW.seed_directory!=OLD.seed_directory
 	 OR (OLD.fetch_job_id!='' AND NEW.fetch_job_id!=OLD.fetch_job_id)
@@ -18731,12 +18731,12 @@ CREATE TRIGGER trg_project_preparation_update BEFORE UPDATE ON project_preparati
 	  NEW.state=OLD.state OR (OLD.state='pending' AND NEW.state='downloading')
 	  OR (OLD.state='downloading' AND NEW.state='installing') OR (OLD.state='installing' AND NEW.state='ready')))
 	 BEGIN SELECT RAISE(ABORT,'invalid preparation transition'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_delete_immutable
 		BEFORE DELETE ON readonly_fanout_executions BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_insert
 		BEFORE INSERT ON readonly_fanout_executions
 		WHEN NOT EXISTS (
@@ -18755,17 +18755,17 @@ CREATE TRIGGER trg_readonly_fanout_execution_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_operation_delete_immutable
 		BEFORE DELETE ON readonly_fanout_execution_operations BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_operation_immutable
 		BEFORE UPDATE ON readonly_fanout_execution_operations BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution operation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_operation_insert
 		BEFORE INSERT ON readonly_fanout_execution_operations
 		WHEN NOT EXISTS (
@@ -18779,12 +18779,12 @@ CREATE TRIGGER trg_readonly_fanout_execution_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_shard_delete_immutable
 		BEFORE DELETE ON readonly_fanout_execution_shards BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution shard cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_shard_insert
 		BEFORE INSERT ON readonly_fanout_execution_shards
 		WHEN NOT EXISTS (
@@ -18798,7 +18798,7 @@ CREATE TRIGGER trg_readonly_fanout_execution_shard_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution shard binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_shard_transition
 		BEFORE UPDATE ON readonly_fanout_execution_shards
 		WHEN OLD.status IN ('completed', 'failed', 'cancelled')
@@ -18812,7 +18812,7 @@ CREATE TRIGGER trg_readonly_fanout_execution_shard_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution shard transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_execution_transition
 		BEFORE UPDATE ON readonly_fanout_executions
 		WHEN OLD.status != 'running'
@@ -18832,19 +18832,19 @@ CREATE TRIGGER trg_readonly_fanout_execution_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out execution transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_file_delete_immutable
 		BEFORE DELETE ON readonly_fanout_files
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out file cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_file_immutable
 		BEFORE UPDATE ON readonly_fanout_files
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out file is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_file_insert
 		BEFORE INSERT ON readonly_fanout_files
 		WHEN NOT EXISTS (
@@ -18856,17 +18856,17 @@ CREATE TRIGGER trg_readonly_fanout_file_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out file binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_finding_delete_immutable
 		BEFORE DELETE ON readonly_fanout_findings BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out finding cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_finding_immutable
 		BEFORE UPDATE ON readonly_fanout_findings BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out finding is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_finding_insert
 		BEFORE INSERT ON readonly_fanout_findings
 		WHEN NOT EXISTS (
@@ -18880,12 +18880,12 @@ CREATE TRIGGER trg_readonly_fanout_finding_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out finding binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_model_call_delete_immutable
 		BEFORE DELETE ON readonly_fanout_model_calls BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out model call cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_model_call_insert
 		BEFORE INSERT ON readonly_fanout_model_calls
 		WHEN NOT EXISTS (
@@ -18904,7 +18904,7 @@ CREATE TRIGGER trg_readonly_fanout_model_call_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out model call binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_model_call_transition
 		BEFORE UPDATE ON readonly_fanout_model_calls
 		WHEN OLD.status != 'started' OR NEW.status = 'started'
@@ -18921,19 +18921,19 @@ CREATE TRIGGER trg_readonly_fanout_model_call_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out model call transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_operation_delete_immutable
 		BEFORE DELETE ON readonly_fanout_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_operation_immutable
 		BEFORE UPDATE ON readonly_fanout_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out operation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_operation_insert
 		BEFORE INSERT ON readonly_fanout_operations
 		WHEN NOT EXISTS (
@@ -18960,19 +18960,19 @@ CREATE TRIGGER trg_readonly_fanout_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_plan_delete_immutable
 		BEFORE DELETE ON readonly_fanout_plans
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out plan cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_plan_immutable
 		BEFORE UPDATE ON readonly_fanout_plans
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out plan is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_plan_insert
 		BEFORE INSERT ON readonly_fanout_plans
 		WHEN NOT EXISTS (
@@ -18992,19 +18992,19 @@ CREATE TRIGGER trg_readonly_fanout_plan_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out plan binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_shard_delete_immutable
 		BEFORE DELETE ON readonly_fanout_shards
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out shard cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_shard_immutable
 		BEFORE UPDATE ON readonly_fanout_shards
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out shard is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_readonly_fanout_shard_insert
 		BEFORE INSERT ON readonly_fanout_shards
 		WHEN NOT EXISTS (
@@ -19016,57 +19016,57 @@ CREATE TRIGGER trg_readonly_fanout_shard_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'read-only fan-out shard binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_intent_delete_immutable
 		BEFORE DELETE ON risk_escalation_execution_intents BEGIN
 			SELECT RAISE(ABORT, 'risk escalation execution intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_intent_update_immutable
 		BEFORE UPDATE ON risk_escalation_execution_intents BEGIN
 			SELECT RAISE(ABORT, 'risk escalation execution intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_invalidation_delete_immutable
 		BEFORE DELETE ON risk_escalation_invalidations BEGIN
 			SELECT RAISE(ABORT, 'risk escalation invalidation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_invalidation_update_immutable
 		BEFORE UPDATE ON risk_escalation_invalidations BEGIN
 			SELECT RAISE(ABORT, 'risk escalation invalidation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_operation_delete_immutable
 		BEFORE DELETE ON risk_escalation_operations BEGIN
 			SELECT RAISE(ABORT, 'risk escalation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_operation_update_immutable
 		BEFORE UPDATE ON risk_escalation_operations BEGIN
 			SELECT RAISE(ABORT, 'risk escalation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_proposal_delete_immutable
 		BEFORE DELETE ON risk_escalation_proposals BEGIN
 			SELECT RAISE(ABORT, 'risk escalation proposal cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_proposal_update_immutable
 		BEFORE UPDATE ON risk_escalation_proposals BEGIN
 			SELECT RAISE(ABORT, 'risk escalation proposal cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_result_delete_immutable
 		BEFORE DELETE ON risk_escalation_results BEGIN
 			SELECT RAISE(ABORT, 'risk escalation result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_result_update_immutable
 		BEFORE UPDATE ON risk_escalation_results BEGIN
 			SELECT RAISE(ABORT, 'risk escalation result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_risk_escalation_supervisor_authority_insert
 		BEFORE INSERT ON run_supervisor_tool_calls
 		WHEN NEW.tool_name = 'host_command_propose' AND (
@@ -19077,10 +19077,10 @@ CREATE TRIGGER trg_risk_escalation_supervisor_authority_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'risk escalation Supervisor authority does not match its protocol');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_external_skill_context_commit_delete_immutable BEFORE DELETE ON root_external_skill_context_commits
 		BEGIN SELECT RAISE(ABORT, 'external root Skill context commit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_external_skill_context_commit_insert
 		BEFORE INSERT ON root_external_skill_context_commits
 		WHEN NOT EXISTS (
@@ -19097,13 +19097,13 @@ CREATE TRIGGER trg_root_external_skill_context_commit_insert
 				AND root.active_attempt_id = NEW.supervisor_attempt_id
 				AND julianday(NEW.committed_at) >= julianday(preparation.prepared_at))
 		BEGIN SELECT RAISE(ABORT, 'external root Skill context commit binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_external_skill_context_commit_update_immutable BEFORE UPDATE ON root_external_skill_context_commits
 		BEGIN SELECT RAISE(ABORT, 'external root Skill context commit cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_external_skill_context_preparation_delete_immutable BEFORE DELETE ON root_external_skill_context_preparations
 		BEGIN SELECT RAISE(ABORT, 'external root Skill context preparation cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_external_skill_context_preparation_insert
 		BEFORE INSERT ON root_external_skill_context_preparations
 		WHEN NOT EXISTS (
@@ -19126,10 +19126,10 @@ CREATE TRIGGER trg_root_external_skill_context_preparation_insert
 				AND selection.token_budget = NEW.token_budget
 				AND NEW.token_upper_bound <= selection.token_upper_bound)
 		BEGIN SELECT RAISE(ABORT, 'external root Skill context preparation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_external_skill_context_preparation_update_immutable BEFORE UPDATE ON root_external_skill_context_preparations
 		BEGIN SELECT RAISE(ABORT, 'external root Skill context preparation cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_inbox_delivery_active_supersede
 		BEFORE UPDATE OF status ON root_inbox_deliveries
 		WHEN OLD.status = 'prepared' AND NEW.status = 'superseded' AND EXISTS (
@@ -19145,7 +19145,7 @@ CREATE TRIGGER trg_root_inbox_delivery_active_supersede
 		BEGIN
 			SELECT RAISE(ABORT, 'active root inbox delivery cannot be superseded');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_inbox_delivery_commit
 		BEFORE UPDATE OF status, resolved_at ON root_inbox_deliveries
 		WHEN OLD.status = 'prepared' AND NEW.status = 'committed' AND NOT EXISTS (
@@ -19171,14 +19171,14 @@ CREATE TRIGGER trg_root_inbox_delivery_commit
 		BEGIN
 			SELECT RAISE(ABORT, 'root inbox delivery commit requires its active Supervisor attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_inbox_delivery_identity_immutable
 		BEFORE UPDATE OF run_id, root_agent_id, supervisor_attempt_id, turn_number,
 			message_id, ordinal, prepared_at ON root_inbox_deliveries
 		BEGIN
 			SELECT RAISE(ABORT, 'root inbox delivery identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_inbox_delivery_insert
 		BEFORE INSERT ON root_inbox_deliveries
 		WHEN NOT EXISTS (
@@ -19221,26 +19221,26 @@ CREATE TRIGGER trg_root_inbox_delivery_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'root inbox delivery requires an eligible pending child message');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_inbox_delivery_prepared_delete
 		BEFORE DELETE ON root_inbox_deliveries
 		WHEN OLD.status = 'prepared'
 		BEGIN
 			SELECT RAISE(ABORT, 'prepared root inbox delivery cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_inbox_delivery_terminal_immutable
 		BEFORE UPDATE ON root_inbox_deliveries
 		WHEN OLD.status <> 'prepared'
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal root inbox delivery is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_mode_skill_context_commit_delete_immutable
 		BEFORE DELETE ON root_mode_skill_context_commits BEGIN
 			SELECT RAISE(ABORT, 'mode-bound root Skill context commit cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_mode_skill_context_commit_insert
 		BEFORE INSERT ON root_mode_skill_context_commits
 		WHEN NOT EXISTS (
@@ -19262,17 +19262,17 @@ CREATE TRIGGER trg_root_mode_skill_context_commit_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'mode-bound root Skill context commit binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_mode_skill_context_commit_update_immutable
 		BEFORE UPDATE ON root_mode_skill_context_commits BEGIN
 			SELECT RAISE(ABORT, 'mode-bound root Skill context commit cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_mode_skill_context_preparation_delete_immutable
 		BEFORE DELETE ON root_mode_skill_context_preparations BEGIN
 			SELECT RAISE(ABORT, 'mode-bound root Skill context preparation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_mode_skill_context_preparation_insert
 		BEFORE INSERT ON root_mode_skill_context_preparations
 		WHEN EXISTS (
@@ -19311,17 +19311,17 @@ CREATE TRIGGER trg_root_mode_skill_context_preparation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'mode-bound root Skill context preparation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_mode_skill_context_preparation_update_immutable
 		BEFORE UPDATE ON root_mode_skill_context_preparations BEGIN
 			SELECT RAISE(ABORT, 'mode-bound root Skill context preparation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_skill_context_commit_delete_immutable
 		BEFORE DELETE ON root_skill_context_commits BEGIN
 			SELECT RAISE(ABORT, 'root Skill context commit cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_skill_context_commit_insert
 		BEFORE INSERT ON root_skill_context_commits
 		WHEN NOT EXISTS (
@@ -19343,17 +19343,17 @@ CREATE TRIGGER trg_root_skill_context_commit_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'root Skill context commit binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_skill_context_commit_update_immutable
 		BEFORE UPDATE ON root_skill_context_commits BEGIN
 			SELECT RAISE(ABORT, 'root Skill context commit cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_skill_context_preparation_delete_immutable
 		BEFORE DELETE ON root_skill_context_preparations BEGIN
 			SELECT RAISE(ABORT, 'root Skill context preparation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_skill_context_preparation_insert
 		BEFORE INSERT ON root_skill_context_preparations
 		WHEN NOT EXISTS (
@@ -19379,27 +19379,27 @@ CREATE TRIGGER trg_root_skill_context_preparation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'root Skill context preparation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_root_skill_context_preparation_update_immutable
 		BEFORE UPDATE ON root_skill_context_preparations BEGIN
 			SELECT RAISE(ABORT, 'root Skill context preparation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_artifact_delete_immutable
 		BEFORE DELETE ON run_artifacts BEGIN
 			SELECT RAISE(ABORT, 'run Artifact cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_artifact_update_immutable
 		BEFORE UPDATE ON run_artifacts BEGIN
 			SELECT RAISE(ABORT, 'run Artifact cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_browser_cdp_permission_operation_delete_immutable
 		BEFORE DELETE ON run_browser_cdp_permission_operations BEGIN
 			SELECT RAISE(ABORT, 'Run browser CDP permission operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_browser_cdp_permission_operation_insert
 		BEFORE INSERT ON run_browser_cdp_permission_operations
 		WHEN NOT EXISTS (
@@ -19411,17 +19411,17 @@ CREATE TRIGGER trg_run_browser_cdp_permission_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run browser CDP permission operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_browser_cdp_permission_operation_update_immutable
 		BEFORE UPDATE ON run_browser_cdp_permission_operations BEGIN
 			SELECT RAISE(ABORT, 'Run browser CDP permission operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_browser_cdp_permission_snapshot_delete_immutable
 		BEFORE DELETE ON run_browser_cdp_permission_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run browser CDP permission snapshot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_browser_cdp_permission_snapshot_insert
 		BEFORE INSERT ON run_browser_cdp_permission_snapshots
 		WHEN NOT EXISTS (
@@ -19463,17 +19463,17 @@ CREATE TRIGGER trg_run_browser_cdp_permission_snapshot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run browser CDP permission binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_browser_cdp_permission_snapshot_update_immutable
 		BEFORE UPDATE ON run_browser_cdp_permission_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run browser CDP permission snapshot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_creation_operation_delete_immutable
 		BEFORE DELETE ON run_creation_operations BEGIN
 			SELECT RAISE(ABORT, 'Run creation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_creation_operation_insert
 		BEFORE INSERT ON run_creation_operations
 		WHEN NOT EXISTS (
@@ -19603,17 +19603,17 @@ CREATE TRIGGER trg_run_creation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run creation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_creation_operation_update_immutable
 		BEFORE UPDATE ON run_creation_operations BEGIN
 			SELECT RAISE(ABORT, 'Run creation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_item_delete_immutable
 		BEFORE DELETE ON run_execution_handoff_items BEGIN
 			SELECT RAISE(ABORT, 'Run execution handoff item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_item_insert
 	BEFORE INSERT ON run_execution_handoff_items
 	WHEN NOT EXISTS (
@@ -19643,17 +19643,17 @@ CREATE TRIGGER trg_run_execution_handoff_item_insert
 	     AND NOT EXISTS (SELECT 1 FROM operator_steering_messages newer WHERE newer.run_id=message.run_id AND newer.sequence>message.sequence))))
 	)
 	BEGIN SELECT RAISE(ABORT, 'Run execution handoff item binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_item_update_immutable
 		BEFORE UPDATE ON run_execution_handoff_items BEGIN
 			SELECT RAISE(ABORT, 'Run execution handoff item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_operation_delete_immutable
 		BEFORE DELETE ON run_execution_handoff_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution handoff operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_operation_insert
 		BEFORE INSERT ON run_execution_handoff_operations
 		WHEN NOT EXISTS (
@@ -19708,17 +19708,17 @@ CREATE TRIGGER trg_run_execution_handoff_operation_insert
 						AND julianday(lease.expires_at) > julianday(NEW.created_at))
 		)
 		BEGIN SELECT RAISE(ABORT, 'Run execution handoff operation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_operation_update_immutable
 		BEFORE UPDATE ON run_execution_handoff_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution handoff operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_result_delete_immutable
 		BEFORE DELETE ON run_execution_handoff_results BEGIN
 			SELECT RAISE(ABORT, 'Run execution handoff result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_result_insert
 		BEFORE INSERT ON run_execution_handoff_results
 		WHEN NOT EXISTS (
@@ -19770,17 +19770,17 @@ CREATE TRIGGER trg_run_execution_handoff_result_insert
 							AND julianday(lease.expires_at) > julianday(NEW.completed_at))))
 		)
 		BEGIN SELECT RAISE(ABORT, 'Run execution handoff result binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_handoff_result_update_immutable
 		BEFORE UPDATE ON run_execution_handoff_results BEGIN
 			SELECT RAISE(ABORT, 'Run execution handoff result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_interaction_operation_delete_immutable
 		BEFORE DELETE ON run_execution_interaction_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution interaction operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_interaction_operation_insert
 		BEFORE INSERT ON run_execution_interaction_operations
 		WHEN NOT EXISTS (
@@ -19792,17 +19792,17 @@ CREATE TRIGGER trg_run_execution_interaction_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run execution interaction operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_interaction_operation_update_immutable
 		BEFORE UPDATE ON run_execution_interaction_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution interaction operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_interaction_snapshot_delete_immutable
 		BEFORE DELETE ON run_execution_interaction_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run execution interaction snapshot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_interaction_snapshot_insert
 		BEFORE INSERT ON run_execution_interaction_snapshots
 		WHEN NOT EXISTS (
@@ -19854,17 +19854,17 @@ CREATE TRIGGER trg_run_execution_interaction_snapshot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run execution interaction binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_interaction_snapshot_update_immutable
 		BEFORE UPDATE ON run_execution_interaction_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run execution interaction snapshot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_permission_operation_delete_immutable
 		BEFORE DELETE ON run_execution_permission_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution permission operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_permission_operation_insert
 		BEFORE INSERT ON run_execution_permission_operations
 		WHEN NOT EXISTS (
@@ -19876,17 +19876,17 @@ CREATE TRIGGER trg_run_execution_permission_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run execution permission operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_permission_operation_update_immutable
 		BEFORE UPDATE ON run_execution_permission_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution permission operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_permission_snapshot_delete_immutable
 		BEFORE DELETE ON run_execution_permission_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run execution permission snapshot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_permission_snapshot_insert
 		BEFORE INSERT ON run_execution_permission_snapshots
 		WHEN NEW.protocol_version <> 'run_execution_permission.v2' OR NOT EXISTS (
@@ -19948,17 +19948,17 @@ CREATE TRIGGER trg_run_execution_permission_snapshot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run execution permission binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_permission_snapshot_update_immutable
 		BEFORE UPDATE ON run_execution_permission_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run execution permission snapshot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_profile_operation_delete_immutable
 		BEFORE DELETE ON run_execution_profile_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution profile operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_profile_operation_insert
 		BEFORE INSERT ON run_execution_profile_operations
 		WHEN NOT EXISTS (
@@ -19970,17 +19970,17 @@ CREATE TRIGGER trg_run_execution_profile_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run execution profile operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_profile_operation_update_immutable
 		BEFORE UPDATE ON run_execution_profile_operations BEGIN
 			SELECT RAISE(ABORT, 'Run execution profile operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_profile_snapshot_delete_immutable
 		BEFORE DELETE ON run_execution_profile_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run execution profile snapshot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_profile_snapshot_insert
 		BEFORE INSERT ON run_execution_profile_snapshots
 		WHEN NOT EXISTS (
@@ -20012,15 +20012,15 @@ CREATE TRIGGER trg_run_execution_profile_snapshot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run execution profile binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_execution_profile_snapshot_update_immutable
 		BEFORE UPDATE ON run_execution_profile_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run execution profile snapshot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_delete_immutable BEFORE DELETE ON run_external_skill_selections
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_insert
 		BEFORE INSERT ON run_external_skill_selections
 		WHEN NOT EXISTS (
@@ -20036,10 +20036,10 @@ CREATE TRIGGER trg_run_external_skill_selection_insert
 					WHERE later.run_id = run.id AND later.revision > mode.revision)
 				AND julianday(NEW.created_at) >= julianday(run.created_at))
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection Run binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_item_delete_immutable BEFORE DELETE ON run_external_skill_selection_items
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection item cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_item_insert
 		BEFORE INSERT ON run_external_skill_selection_items
 		WHEN NEW.plugin_binding_json = '{}' AND NOT EXISTS (
@@ -20075,10 +20075,10 @@ CREATE TRIGGER trg_run_external_skill_selection_item_insert
 				AND NOT EXISTS (SELECT 1 FROM skill_package_removals removal
 					WHERE removal.installation_id = installation.id))
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection item binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_item_update_immutable BEFORE UPDATE ON run_external_skill_selection_items
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection item cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_native_item_insert
  BEFORE INSERT ON run_external_skill_selection_items
  WHEN json_extract(NEW.plugin_binding_json, '$.native') = 1 AND NOT EXISTS (
@@ -20110,10 +20110,10 @@ CREATE TRIGGER trg_run_external_skill_selection_native_item_insert
    AND json_extract(entry.value, '$.bytes') = NEW.content_bytes
    AND NEW.content_bytes = NEW.token_upper_bound AND NEW.tool_dependency_count = 0)
  BEGIN SELECT RAISE(ABORT, 'external native Skill selection component binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_operation_delete_immutable BEFORE DELETE ON run_external_skill_selection_operations
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection operation cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_operation_insert
 		BEFORE INSERT ON run_external_skill_selection_operations
 		WHEN NOT EXISTS (
@@ -20131,13 +20131,13 @@ CREATE TRIGGER trg_run_external_skill_selection_operation_insert
 				AND (SELECT COUNT(*) FROM run_external_skill_selection_items item
 					WHERE item.selection_id = selection.id AND item.specialist_eligible = 1) <= 1)
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection operation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_operation_update_immutable BEFORE UPDATE ON run_external_skill_selection_operations
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection operation cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_plugin_item_insert
  BEFORE INSERT ON run_external_skill_selection_items
- WHEN NEW.plugin_binding_json != '{}' AND COALESCE(json_extract(NEW.plugin_binding_json, '$.native'), 0) = 0 AND NOT EXISTS (
+ WHEN NEW.plugin_binding_json != '{}' AND NOT EXISTS (
   SELECT 1 FROM run_external_skill_selections selection
   JOIN plugin_installations installation ON installation.id = NEW.plugin_installation_id
   JOIN plugin_objects object ON object.archive_sha256 = installation.archive_sha256
@@ -20151,7 +20151,7 @@ CREATE TRIGGER trg_run_external_skill_selection_plugin_item_insert
    AND installation.generation = json_extract(NEW.plugin_binding_json, '$.generation')
    AND installation.archive_sha256 = NEW.archive_sha256 AND installation.archive_bytes = NEW.archive_bytes
    AND installation.package_fingerprint = NEW.package_fingerprint
-   AND json_extract(installation.manifest_json, '$.format') = 'traverse-skill'
+   AND json_extract(installation.manifest_json, '$.format') IN ('traverse-skill', 'universal-code-skill')
    AND json_array_length(installation.manifest_json, '$.skills') = 1
    AND json_extract(installation.manifest_json, '$.skills[0].instructions.Component.PackageID') = installation.plugin_id
    AND json_extract(installation.manifest_json, '$.skills[0].instructions.Component.ComponentID') = json_extract(NEW.plugin_binding_json, '$.component_id')
@@ -20163,23 +20163,23 @@ CREATE TRIGGER trg_run_external_skill_selection_plugin_item_insert
    AND json_extract(installation.manifest_json, '$.legacy.Manifest.content_token_upper_bound') = NEW.token_upper_bound
    AND json_array_length(installation.manifest_json, '$.legacy.Manifest.tool_dependencies') = NEW.tool_dependency_count)
  BEGIN SELECT RAISE(ABORT, 'external Skill selection Plugin binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_external_skill_selection_update_immutable BEFORE UPDATE ON run_external_skill_selections
 		BEGIN SELECT RAISE(ABORT, 'external Skill selection cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_instruction_snapshots_no_delete
 		BEFORE DELETE ON run_instruction_snapshots
 		BEGIN SELECT RAISE(ABORT, 'Run instruction snapshots are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_instruction_snapshots_no_update
 		BEFORE UPDATE ON run_instruction_snapshots
 		BEGIN SELECT RAISE(ABORT, 'Run instruction snapshots are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_lifecycle_operation_delete_immutable
 		BEFORE DELETE ON run_lifecycle_operations BEGIN
 			SELECT RAISE(ABORT, 'Run lifecycle operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_lifecycle_operation_insert
 		BEFORE INSERT ON run_lifecycle_operations
 		WHEN NOT EXISTS (
@@ -20216,17 +20216,17 @@ CREATE TRIGGER trg_run_lifecycle_operation_insert
 							AND event.created_at = NEW.created_at)))
 		)
 		BEGIN SELECT RAISE(ABORT, 'Run lifecycle operation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_lifecycle_operation_update_immutable
 		BEFORE UPDATE ON run_lifecycle_operations BEGIN
 			SELECT RAISE(ABORT, 'Run lifecycle operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_operation_delete_immutable
 		BEFORE DELETE ON run_mode_operations BEGIN
 			SELECT RAISE(ABORT, 'Run mode operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_operation_insert
 		BEFORE INSERT ON run_mode_operations
 		WHEN NOT EXISTS (
@@ -20238,12 +20238,12 @@ CREATE TRIGGER trg_run_mode_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run mode operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_operation_update_immutable
 		BEFORE UPDATE ON run_mode_operations BEGIN
 			SELECT RAISE(ABORT, 'Run mode operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_plan_completion_guard
 		BEFORE UPDATE OF status ON runs
 		WHEN NEW.status = 'completed' AND OLD.status != 'completed'
@@ -20255,12 +20255,12 @@ CREATE TRIGGER trg_run_mode_plan_completion_guard
 		BEGIN
 			SELECT RAISE(ABORT, 'Plan-phase Run cannot be completed');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_snapshot_delete_immutable
 		BEFORE DELETE ON run_mode_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run mode snapshot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_snapshot_insert
 		BEFORE INSERT ON run_mode_snapshots
 		WHEN NOT EXISTS (
@@ -20430,22 +20430,22 @@ CREATE TRIGGER trg_run_mode_snapshot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Run mode snapshot binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_mode_snapshot_update_immutable
 		BEFORE UPDATE ON run_mode_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Run mode snapshot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_network_authority_operation_delete_immutable
 		BEFORE DELETE ON run_network_authority_operations BEGIN
 			SELECT RAISE(ABORT, 'Run network authority operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_network_authority_operation_update_immutable
 		BEFORE UPDATE ON run_network_authority_operations BEGIN
 			SELECT RAISE(ABORT, 'Run network authority operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_progress_guard_insert
 		BEFORE INSERT ON run_progress_guards
 		WHEN NOT EXISTS (
@@ -20455,7 +20455,7 @@ CREATE TRIGGER trg_run_progress_guard_insert
 				AND checkpoint.phase = 'turn_started' AND checkpoint.next_turn = NEW.last_turn
 		)
 		BEGIN SELECT RAISE(ABORT, 'Run progress guard insert binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_progress_guard_update
 		BEFORE UPDATE ON run_progress_guards
 		WHEN OLD.run_id != NEW.run_id OR NOT EXISTS (
@@ -20472,12 +20472,12 @@ CREATE TRIGGER trg_run_progress_guard_update
 					AND julianday(event.created_at) >= julianday(OLD.detected_at)
 			))
 		BEGIN SELECT RAISE(ABORT, 'Run progress guard update binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_delete_immutable
 		BEFORE DELETE ON run_skill_selections BEGIN
 			SELECT RAISE(ABORT, 'Skill selection cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_insert
 		BEFORE INSERT ON run_skill_selections
 		WHEN NOT EXISTS (
@@ -20490,12 +20490,12 @@ CREATE TRIGGER trg_run_skill_selection_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Skill selection Run binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_item_delete_immutable
 		BEFORE DELETE ON run_skill_selection_items BEGIN
 			SELECT RAISE(ABORT, 'Skill selection item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_item_insert
 		BEFORE INSERT ON run_skill_selection_items
 		WHEN NOT EXISTS (
@@ -20507,17 +20507,17 @@ CREATE TRIGGER trg_run_skill_selection_item_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Skill selection item binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_item_update_immutable
 		BEFORE UPDATE ON run_skill_selection_items BEGIN
 			SELECT RAISE(ABORT, 'Skill selection item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_operation_delete_immutable
 		BEFORE DELETE ON run_skill_selection_operations BEGIN
 			SELECT RAISE(ABORT, 'Skill selection operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_operation_insert
 		BEFORE INSERT ON run_skill_selection_operations
 		WHEN NOT EXISTS (
@@ -20533,17 +20533,17 @@ CREATE TRIGGER trg_run_skill_selection_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Skill selection operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_operation_update_immutable
 		BEFORE UPDATE ON run_skill_selection_operations BEGIN
 			SELECT RAISE(ABORT, 'Skill selection operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_skill_selection_update_immutable
 		BEFORE UPDATE ON run_skill_selections BEGIN
 			SELECT RAISE(ABORT, 'Skill selection cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_task_configuration_immutable BEFORE UPDATE OF config_json, budget_json ON runs
 		 WHEN json_type(OLD.config_json, '$.requested_budget') = 'object' AND (
 		  NEW.budget_json != OLD.budget_json
@@ -20551,12 +20551,12 @@ CREATE TRIGGER trg_run_task_configuration_immutable BEFORE UPDATE OF config_json
 		  OR COALESCE(json_extract(NEW.config_json, '$.project_config'), '') != COALESCE(json_extract(OLD.config_json, '$.project_config'), '')
 		  OR COALESCE(json_extract(NEW.config_json, '$.project_config_fingerprint'), '') != COALESCE(json_extract(OLD.config_json, '$.project_config_fingerprint'), ''))
 		 BEGIN SELECT RAISE(ABORT, 'Run task configuration is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_consumption_delete_immutable
 		BEFORE DELETE ON run_wake_consumptions BEGIN
 			SELECT RAISE(ABORT, 'Run wake consumption cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_consumption_insert
 		BEFORE INSERT ON run_wake_consumptions
 		WHEN NEW.status <> 'prepared' OR NEW.handoff_operation_id IS NOT NULL
@@ -20582,7 +20582,7 @@ CREATE TRIGGER trg_run_wake_consumption_insert
 						NEW.handoff_operation_key_digest
 			)
 		BEGIN SELECT RAISE(ABORT, 'Run wake consumption preparation is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_consumption_update
 		BEFORE UPDATE ON run_wake_consumptions
 		WHEN NEW.id <> OLD.id OR NEW.protocol_version <> OLD.protocol_version
@@ -20658,12 +20658,12 @@ CREATE TRIGGER trg_run_wake_consumption_update
 						AND result.error_code = NEW.error_code
 				))))
 		BEGIN SELECT RAISE(ABORT, 'Run wake consumption result is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_intent_delete_immutable
 		BEFORE DELETE ON run_wake_intents BEGIN
 			SELECT RAISE(ABORT, 'Run wake intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_intent_insert
 		BEFORE INSERT ON run_wake_intents
 		WHEN NEW.status <> 'queued' OR NEW.attempt_count <> 0 OR NEW.active_lease_id IS NOT NULL
@@ -20693,7 +20693,7 @@ CREATE TRIGGER trg_run_wake_intent_insert
 							AND julianday(execution_lease.expires_at) > julianday(NEW.created_at))
 			)
 		BEGIN SELECT RAISE(ABORT, 'Run wake intent initial binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_intent_update
 		BEFORE UPDATE ON run_wake_intents
 		WHEN NEW.id <> OLD.id OR NEW.protocol_version <> OLD.protocol_version
@@ -20760,12 +20760,12 @@ CREATE TRIGGER trg_run_wake_intent_update
 							AND event.created_at = NEW.updated_at))
 			)
 		BEGIN SELECT RAISE(ABORT, 'Run wake intent transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_lease_delete_immutable
 		BEFORE DELETE ON run_wake_leases BEGIN
 			SELECT RAISE(ABORT, 'Run wake lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_lease_insert
 		BEFORE INSERT ON run_wake_leases
 		WHEN NEW.status <> 'active' OR NEW.ended_at IS NOT NULL OR NOT EXISTS (
@@ -20776,7 +20776,7 @@ CREATE TRIGGER trg_run_wake_lease_insert
 				AND julianday(NEW.expires_at) <= julianday(intent.deadline_at)
 		)
 		BEGIN SELECT RAISE(ABORT, 'Run wake lease binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_lease_update
 		BEFORE UPDATE ON run_wake_leases
 		WHEN NEW.id <> OLD.id OR NEW.intent_id <> OLD.intent_id
@@ -20805,12 +20805,12 @@ CREATE TRIGGER trg_run_wake_lease_update
 							AND event.source = 'run_wake_coordinator' AND event.subject_id = intent.id))
 			)
 		BEGIN SELECT RAISE(ABORT, 'Run wake lease transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_operation_delete_immutable
 		BEFORE DELETE ON run_wake_operations BEGIN
 			SELECT RAISE(ABORT, 'Run wake operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_operation_insert
 		BEFORE INSERT ON run_wake_operations
 		WHEN NOT EXISTS (
@@ -20826,22 +20826,22 @@ CREATE TRIGGER trg_run_wake_operation_insert
 						AND intent.status = 'cancelled' AND intent.cancelled_at = NEW.created_at))
 		)
 		BEGIN SELECT RAISE(ABORT, 'Run wake operation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_wake_operation_update_immutable
 		BEFORE UPDATE ON run_wake_operations BEGIN
 			SELECT RAISE(ABORT, 'Run wake operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_web_access_operation_delete_immutable
 		BEFORE DELETE ON run_web_access_operations BEGIN
 			SELECT RAISE(ABORT, 'Run network authority operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_web_access_operation_update_immutable
 		BEFORE UPDATE ON run_web_access_operations BEGIN
 			SELECT RAISE(ABORT, 'Run network authority operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_run_web_access_scope_insert
 		BEFORE INSERT ON run_mode_snapshots WHEN COALESCE((
 		 (json_type(NEW.scope_json, '$.web_access_mode') IS NULL AND COALESCE(json_array_length(NEW.scope_json, '$.web_allowed_targets'),0)=0)
@@ -20878,7 +20878,7 @@ CREATE TRIGGER trg_run_web_access_scope_insert
 		 OR COALESCE(json_extract(previous.scope_json,'$.web_allowed_targets'),'[]') != COALESCE(json_extract(NEW.scope_json,'$.web_allowed_targets'),'[]')))
 		 AND NOT EXISTS (SELECT 1 FROM run_web_access_operations operation WHERE operation.snapshot_id=NEW.id AND operation.run_id=NEW.run_id AND operation.expected_mode_revision=NEW.revision-1))
 		BEGIN SELECT RAISE(ABORT,'Run web access scope or transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_runs_session_insert
 		BEFORE INSERT ON runs
 		WHEN NEW.session_id IS NOT NULL AND NEW.session_id <> ''
@@ -20886,7 +20886,7 @@ CREATE TRIGGER trg_runs_session_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'run session does not exist');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_runs_session_update
 		BEFORE UPDATE OF session_id ON runs
 		WHEN NEW.session_id IS NOT NULL AND NEW.session_id <> ''
@@ -20894,7 +20894,7 @@ CREATE TRIGGER trg_runs_session_update
 		BEGIN
 			SELECT RAISE(ABORT, 'run session does not exist');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_runs_thread_terminal_projection
 		AFTER UPDATE OF status ON runs
 		WHEN NEW.status IN ('completed','failed','cancelled')
@@ -20908,12 +20908,12 @@ CREATE TRIGGER trg_runs_thread_terminal_projection
 				json_object('run_id', NEW.id, 'status', NEW.status), NEW.updated_at
 			FROM thread_runs binding WHERE binding.run_id = NEW.id;
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_delete_immutable
 		BEFORE DELETE ON sandbox_backend_evidence BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_insert
 		BEFORE INSERT ON sandbox_backend_evidence
 		WHEN NOT EXISTS (
@@ -21005,12 +21005,12 @@ CREATE TRIGGER trg_sandbox_backend_evidence_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_item_delete_immutable
 		BEFORE DELETE ON sandbox_backend_evidence_items BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_item_insert
 		BEFORE INSERT ON sandbox_backend_evidence_items
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_backend_evidence evidence
@@ -21019,17 +21019,17 @@ CREATE TRIGGER trg_sandbox_backend_evidence_item_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence item binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_item_update_immutable
 		BEFORE UPDATE ON sandbox_backend_evidence_items BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_operation_delete_immutable
 		BEFORE DELETE ON sandbox_backend_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_operation_insert
 		BEFORE INSERT ON sandbox_backend_evidence_operations
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_backend_evidence evidence
@@ -21042,22 +21042,22 @@ CREATE TRIGGER trg_sandbox_backend_evidence_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_operation_update_immutable
 		BEFORE UPDATE ON sandbox_backend_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_evidence_update_immutable
 		BEFORE UPDATE ON sandbox_backend_evidence BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_preflight_check_delete_immutable
 		BEFORE DELETE ON sandbox_backend_preflight_checks BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend preflight check cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_preflight_check_insert
 		BEFORE INSERT ON sandbox_backend_preflight_checks
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_disabled_preflights preflight
@@ -21065,17 +21065,17 @@ CREATE TRIGGER trg_sandbox_backend_preflight_check_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend preflight check binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_backend_preflight_check_update_immutable
 		BEFORE UPDATE ON sandbox_backend_preflight_checks BEGIN
 			SELECT RAISE(ABORT, 'sandbox backend preflight check cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_cleanup_operation_delete_immutable
 		BEFORE DELETE ON sandbox_cleanup_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox cleanup operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_cleanup_operation_insert
 		BEFORE INSERT ON sandbox_cleanup_operations
 		WHEN NOT EXISTS (
@@ -21087,17 +21087,17 @@ CREATE TRIGGER trg_sandbox_cleanup_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox cleanup operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_cleanup_operation_update_immutable
 		BEFORE UPDATE ON sandbox_cleanup_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox cleanup operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_cleanup_result_delete_immutable
 		BEFORE DELETE ON sandbox_cleanup_results BEGIN
 			SELECT RAISE(ABORT, 'sandbox cleanup result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_cleanup_result_insert
 		BEFORE INSERT ON sandbox_cleanup_results
 		WHEN NOT EXISTS (
@@ -21121,17 +21121,17 @@ CREATE TRIGGER trg_sandbox_cleanup_result_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox cleanup result binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_cleanup_result_update_immutable
 		BEFORE UPDATE ON sandbox_cleanup_results BEGIN
 			SELECT RAISE(ABORT, 'sandbox cleanup result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_disabled_execution_delete_immutable
 		BEFORE DELETE ON sandbox_disabled_executions BEGIN
 			SELECT RAISE(ABORT, 'sandbox disabled execution cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_disabled_execution_insert
 		BEFORE INSERT ON sandbox_disabled_executions
 		WHEN NOT EXISTS (
@@ -21201,17 +21201,17 @@ CREATE TRIGGER trg_sandbox_disabled_execution_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox disabled execution binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_disabled_execution_update_immutable
 		BEFORE UPDATE ON sandbox_disabled_executions BEGIN
 			SELECT RAISE(ABORT, 'sandbox disabled execution cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_disabled_preflight_delete_immutable
 		BEFORE DELETE ON sandbox_disabled_preflights BEGIN
 			SELECT RAISE(ABORT, 'sandbox disabled preflight cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_disabled_preflight_insert
 		BEFORE INSERT ON sandbox_disabled_preflights
 		WHEN NOT EXISTS (
@@ -21302,12 +21302,12 @@ CREATE TRIGGER trg_sandbox_disabled_preflight_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox disabled preflight binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_disabled_preflight_update_immutable
 		BEFORE UPDATE ON sandbox_disabled_preflights BEGIN
 			SELECT RAISE(ABORT, 'sandbox disabled preflight cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_attempt_cleanup_requires_host_input_handoff
 		BEFORE INSERT ON sandbox_docker_container_attempt_cleanups
 		WHEN EXISTS (SELECT 1 FROM sandbox_docker_host_input_handoff_requirements requirement
@@ -21316,7 +21316,7 @@ CREATE TRIGGER trg_sandbox_docker_attempt_cleanup_requires_host_input_handoff
 				WHERE handoff.attempt_id = NEW.attempt_id) BEGIN
 			SELECT RAISE(ABORT, 'Required Docker host input handoff is incomplete before cleanup');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_attempt_completion_requires_host_input_handoff
 		BEFORE INSERT ON sandbox_docker_container_attempt_completions
 		WHEN (NOT EXISTS (SELECT 1 FROM sandbox_docker_host_input_handoff_requirements requirement
@@ -21329,7 +21329,7 @@ CREATE TRIGGER trg_sandbox_docker_attempt_completion_requires_host_input_handoff
 				WHERE handoff.attempt_id = NEW.attempt_id)) BEGIN
 			SELECT RAISE(ABORT, 'Required Docker host input handoff is incomplete');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_attempt_completion_requires_host_input_requirement
 		BEFORE INSERT ON sandbox_docker_container_attempt_completions
 		WHEN (NOT EXISTS (SELECT 1 FROM sandbox_docker_host_input_requirements requirement
@@ -21343,7 +21343,7 @@ CREATE TRIGGER trg_sandbox_docker_attempt_completion_requires_host_input_require
 				WHERE staging.attempt_id = NEW.attempt_id)) BEGIN
 			SELECT RAISE(ABORT, 'Required Docker host input staging is incomplete');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_attempt_completion_requires_host_input_staging
 		BEFORE INSERT ON sandbox_docker_container_attempt_completions
 		WHEN EXISTS (SELECT 1 FROM sandbox_docker_host_input_staging_intents intent
@@ -21352,7 +21352,7 @@ CREATE TRIGGER trg_sandbox_docker_attempt_completion_requires_host_input_staging
 				WHERE staging.attempt_id = NEW.attempt_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging is incomplete');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_attempt_stage_requires_handoff_requirement
 		BEFORE INSERT ON sandbox_docker_container_attempt_stages
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_host_input_handoff_requirements requirement
@@ -21361,7 +21361,7 @@ CREATE TRIGGER trg_sandbox_docker_attempt_stage_requires_handoff_requirement
 				WHERE legacy.attempt_id = NEW.attempt_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff requirement is not durable before stage');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_attempt_stage_requires_host_input_requirement
 		BEFORE INSERT ON sandbox_docker_container_attempt_stages
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_host_input_requirements requirement
@@ -21371,12 +21371,12 @@ CREATE TRIGGER trg_sandbox_docker_attempt_stage_requires_host_input_requirement
 				WHERE legacy.attempt_id = NEW.attempt_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input requirement is not durable before stage');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_cleanup_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_attempt_cleanups BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt cleanup cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_cleanup_insert
 		BEFORE INSERT ON sandbox_docker_container_attempt_cleanups
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_attempt_stages stage
@@ -21391,17 +21391,17 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_cleanup_insert
 				AND julianday(NEW.recorded_at) >= julianday(stage.recorded_at)) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt cleanup lease mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_cleanup_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_attempt_cleanups BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt cleanup cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_completion_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_attempt_completions BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt completion cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_completion_insert
 		BEFORE INSERT ON sandbox_docker_container_attempt_completions
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_rehearsal_attempts attempt
@@ -21420,39 +21420,39 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_completion_insert
 					WHERE control.attempt_id = attempt.id) = stage.control_count) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt completion mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_completion_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_attempt_completions BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt completion cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_control_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_attempt_controls BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt control cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_control_insert
 		BEFORE INSERT ON sandbox_docker_container_attempt_controls
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_attempt_stages stage
 			WHERE stage.attempt_id = NEW.attempt_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt control mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_control_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_attempt_controls BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt control cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_rehearsal_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_failure_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_attempt_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt failure cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_failure_insert
 		BEFORE INSERT ON sandbox_docker_container_attempt_failures
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_attempt_leases lease
@@ -21468,12 +21468,12 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_failure_insert
 						AND julianday(prior.created_at) > julianday(NEW.created_at))) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt failure lease mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_failure_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_attempt_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt failure cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_insert
 		BEFORE INSERT ON sandbox_docker_container_rehearsal_attempts
 		WHEN NOT EXISTS (
@@ -21527,12 +21527,12 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_lease_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_attempt_leases BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_lease_insert
 		BEFORE INSERT ON sandbox_docker_container_attempt_leases
 		WHEN NEW.generation != 1 OR NEW.status != 'active' OR NEW.released_at IS NOT NULL
@@ -21540,7 +21540,7 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_lease_insert
 				WHERE attempt.id = NEW.attempt_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt initial lease mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_lease_update
 		BEFORE UPDATE ON sandbox_docker_container_attempt_leases
 		WHEN NOT (
@@ -21562,12 +21562,12 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_lease_update
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt lease transition mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_stage_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_attempt_stages BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt stage cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_stage_insert
 		BEFORE INSERT ON sandbox_docker_container_attempt_stages
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_rehearsal_attempts attempt
@@ -21582,22 +21582,22 @@ CREATE TRIGGER trg_sandbox_docker_container_attempt_stage_insert
 				AND julianday(NEW.recorded_at) >= julianday(attempt.created_at)) BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt stage lease mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_stage_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_attempt_stages BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt stage cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_attempt_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_rehearsal_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker container attempt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_control_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_plan_controls BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan control cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_control_insert
 		BEFORE INSERT ON sandbox_docker_container_plan_controls
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_plans plan
@@ -21605,17 +21605,17 @@ CREATE TRIGGER trg_sandbox_docker_container_plan_control_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan control binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_control_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_plan_controls BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan control cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_plans BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_insert
 		BEFORE INSERT ON sandbox_docker_container_plans
 		WHEN NOT EXISTS (
@@ -21779,12 +21779,12 @@ CREATE TRIGGER trg_sandbox_docker_container_plan_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan authority binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_plan_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_operation_insert
 		BEFORE INSERT ON sandbox_docker_container_plan_operations
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_plans plan
@@ -21810,17 +21810,17 @@ CREATE TRIGGER trg_sandbox_docker_container_plan_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_plan_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_step_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_plan_steps BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan step cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_step_insert
 		BEFORE INSERT ON sandbox_docker_container_plan_steps
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_plans plan
@@ -21828,22 +21828,22 @@ CREATE TRIGGER trg_sandbox_docker_container_plan_step_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan step binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_step_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_plan_steps BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan step cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_plan_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_plans BEGIN
 			SELECT RAISE(ABORT, 'Docker container plan cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_rehearsals BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_insert
 		BEFORE INSERT ON sandbox_docker_container_rehearsals
 		WHEN NOT EXISTS (
@@ -21898,12 +21898,12 @@ CREATE TRIGGER trg_sandbox_docker_container_rehearsal_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_rehearsal_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_operation_insert
 		BEFORE INSERT ON sandbox_docker_container_rehearsal_operations
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_rehearsals rehearsal
@@ -21921,39 +21921,39 @@ CREATE TRIGGER trg_sandbox_docker_container_rehearsal_operation_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal operation mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_rehearsal_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_step_delete_immutable
 		BEFORE DELETE ON sandbox_docker_container_rehearsal_steps BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal step cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_step_insert
 		BEFORE INSERT ON sandbox_docker_container_rehearsal_steps
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_container_rehearsals rehearsal
 			WHERE rehearsal.id = NEW.rehearsal_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal step mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_step_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_rehearsal_steps BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal step cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_container_rehearsal_update_immutable
 		BEFORE UPDATE ON sandbox_docker_container_rehearsals BEGIN
 			SELECT RAISE(ABORT, 'Docker container rehearsal cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_handoffs BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_insert
 		BEFORE INSERT ON sandbox_docker_host_input_handoffs
 		WHEN NOT EXISTS (
@@ -21974,12 +21974,12 @@ CREATE TRIGGER trg_sandbox_docker_host_input_handoff_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff lease mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_intent_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_handoff_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_intent_insert
 		BEFORE INSERT ON sandbox_docker_host_input_handoff_intents
 		WHEN NOT EXISTS (
@@ -22015,32 +22015,32 @@ CREATE TRIGGER trg_sandbox_docker_host_input_handoff_intent_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff intent authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_intent_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_handoff_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_legacy_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_handoff_legacy_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff legacy marker cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_legacy_insert_immutable
 		BEFORE INSERT ON sandbox_docker_host_input_handoff_legacy_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff legacy marker cannot be inserted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_legacy_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_handoff_legacy_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff legacy marker cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_requirement_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_handoff_requirements BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff requirement cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_requirement_insert
 		BEFORE INSERT ON sandbox_docker_host_input_handoff_requirements
 		WHEN EXISTS (SELECT 1 FROM sandbox_docker_host_input_handoff_legacy_attempts legacy
@@ -22068,22 +22068,22 @@ CREATE TRIGGER trg_sandbox_docker_host_input_handoff_requirement_insert
 			) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff requirement authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_requirement_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_handoff_requirements BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff requirement cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_handoff_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_handoffs BEGIN
 			SELECT RAISE(ABORT, 'Docker host input handoff cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_requirements BEGIN
 			SELECT RAISE(ABORT, 'Docker host input requirement cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_insert
 		BEFORE INSERT ON sandbox_docker_host_input_requirements
 		WHEN EXISTS (SELECT 1 FROM sandbox_docker_host_input_requirement_legacy_attempts legacy
@@ -22115,22 +22115,22 @@ CREATE TRIGGER trg_sandbox_docker_host_input_requirement_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input requirement authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_legacy_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_requirement_legacy_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker host input legacy marker cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_legacy_insert_immutable
 		BEFORE INSERT ON sandbox_docker_host_input_requirement_legacy_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker host input legacy marker cannot be inserted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_legacy_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_requirement_legacy_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker host input legacy marker cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_staging_compatibility
 		BEFORE INSERT ON sandbox_docker_host_input_staging_intents
 		WHEN (NOT EXISTS (SELECT 1 FROM sandbox_docker_host_input_requirements requirement
@@ -22156,17 +22156,17 @@ CREATE TRIGGER trg_sandbox_docker_host_input_requirement_staging_compatibility
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging conflicts with the durable requirement');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_requirement_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_requirements BEGIN
 			SELECT RAISE(ABORT, 'Docker host input requirement cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_staging_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_stagings BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_staging_insert
 		BEFORE INSERT ON sandbox_docker_host_input_stagings
 		WHEN NOT EXISTS (
@@ -22193,12 +22193,12 @@ CREATE TRIGGER trg_sandbox_docker_host_input_staging_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging lease mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_staging_intent_delete_immutable
 		BEFORE DELETE ON sandbox_docker_host_input_staging_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_staging_intent_insert
 		BEFORE INSERT ON sandbox_docker_host_input_staging_intents
 		WHEN NOT EXISTS (
@@ -22232,22 +22232,22 @@ CREATE TRIGGER trg_sandbox_docker_host_input_staging_intent_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging intent authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_staging_intent_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_staging_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_host_input_staging_update_immutable
 		BEFORE UPDATE ON sandbox_docker_host_input_stagings BEGIN
 			SELECT RAISE(ABORT, 'Docker host input staging cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_action_delete_immutable
 		BEFORE DELETE ON sandbox_docker_lifecycle_actions BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle action cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_action_insert
 		BEFORE INSERT ON sandbox_docker_lifecycle_actions
 		WHEN NOT (
@@ -22335,17 +22335,17 @@ CREATE TRIGGER trg_sandbox_docker_lifecycle_action_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle action fence or sequence is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_action_update_immutable
 		BEFORE UPDATE ON sandbox_docker_lifecycle_actions BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle action cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_cleanup_receipt_delete_immutable
 		BEFORE DELETE ON sandbox_docker_lifecycle_cleanup_receipts BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle cleanup receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_cleanup_receipt_insert
 		BEFORE INSERT ON sandbox_docker_lifecycle_cleanup_receipts
 		WHEN NOT EXISTS (
@@ -22400,17 +22400,17 @@ CREATE TRIGGER trg_sandbox_docker_lifecycle_cleanup_receipt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle cleanup receipt fence or binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_cleanup_receipt_update_immutable
 		BEFORE UPDATE ON sandbox_docker_lifecycle_cleanup_receipts BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle cleanup receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_intent_delete_immutable
 		BEFORE DELETE ON sandbox_docker_lifecycle_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_intent_insert
 		BEFORE INSERT ON sandbox_docker_lifecycle_intents
 		WHEN NOT EXISTS (
@@ -22442,17 +22442,17 @@ CREATE TRIGGER trg_sandbox_docker_lifecycle_intent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle intent binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_intent_update_immutable
 		BEFORE UPDATE ON sandbox_docker_lifecycle_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_lease_delete_immutable
 		BEFORE DELETE ON sandbox_docker_lifecycle_leases BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_lease_insert
 		BEFORE INSERT ON sandbox_docker_lifecycle_leases
 		WHEN NEW.generation <> 1 OR NEW.status <> 'active' OR NEW.released_at IS NOT NULL
@@ -22467,7 +22467,7 @@ CREATE TRIGGER trg_sandbox_docker_lifecycle_lease_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle initial lease is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_lease_update
 		BEFORE UPDATE ON sandbox_docker_lifecycle_leases
 		WHEN NOT (
@@ -22508,12 +22508,12 @@ CREATE TRIGGER trg_sandbox_docker_lifecycle_lease_update
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle lease transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_transition_delete_immutable
 		BEFORE DELETE ON sandbox_docker_lifecycle_transitions BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle transition cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_transition_insert
 		BEFORE INSERT ON sandbox_docker_lifecycle_transitions
 		WHEN NOT (
@@ -22619,17 +22619,17 @@ CREATE TRIGGER trg_sandbox_docker_lifecycle_transition_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle transition fence or sequence is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_lifecycle_transition_update_immutable
 		BEFORE UPDATE ON sandbox_docker_lifecycle_transitions BEGIN
 			SELECT RAISE(ABORT, 'Docker lifecycle transition cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_observations BEGIN
 			SELECT RAISE(ABORT, 'Docker observation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_insert
 		BEFORE INSERT ON sandbox_docker_observations
 		WHEN NOT EXISTS (
@@ -22751,12 +22751,12 @@ CREATE TRIGGER trg_sandbox_docker_observation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker observation authority binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_item_delete_immutable
 		BEFORE DELETE ON sandbox_docker_observation_items BEGIN
 			SELECT RAISE(ABORT, 'Docker observation item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_item_insert
 		BEFORE INSERT ON sandbox_docker_observation_items
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_observations observation
@@ -22772,17 +22772,17 @@ CREATE TRIGGER trg_sandbox_docker_observation_item_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker observation item binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_item_update_immutable
 		BEFORE UPDATE ON sandbox_docker_observation_items BEGIN
 			SELECT RAISE(ABORT, 'Docker observation item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_observation_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker observation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_operation_insert
 		BEFORE INSERT ON sandbox_docker_observation_operations
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_observations observation
@@ -22801,22 +22801,22 @@ CREATE TRIGGER trg_sandbox_docker_observation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker observation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_observation_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker observation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_observation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_observations BEGIN
 			SELECT RAISE(ABORT, 'Docker observation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_output_staging_entry_delete_immutable
 		BEFORE DELETE ON sandbox_docker_output_staging_entries BEGIN
 			SELECT RAISE(ABORT, 'Docker output staging entry cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_output_staging_entry_insert
 		BEFORE INSERT ON sandbox_docker_output_staging_entries
 		WHEN NOT EXISTS (
@@ -22831,37 +22831,37 @@ CREATE TRIGGER trg_sandbox_docker_output_staging_entry_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker output staging entry binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_output_staging_entry_update_immutable
 		BEFORE UPDATE ON sandbox_docker_output_staging_entries BEGIN
 			SELECT RAISE(ABORT, 'Docker output staging entry cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_process_lifecycle_blueprint_delete_immutable
 		BEFORE DELETE ON sandbox_docker_process_lifecycle_blueprints BEGIN
 			SELECT RAISE(ABORT, 'Docker process lifecycle blueprint cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_process_lifecycle_blueprint_update_immutable
 		BEFORE UPDATE ON sandbox_docker_process_lifecycle_blueprints BEGIN
 			SELECT RAISE(ABORT, 'Docker process lifecycle blueprint cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_process_lifecycle_transition_delete_immutable
 		BEFORE DELETE ON sandbox_docker_process_lifecycle_transitions BEGIN
 			SELECT RAISE(ABORT, 'Docker process lifecycle transition cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_process_lifecycle_transition_update_immutable
 		BEFORE UPDATE ON sandbox_docker_process_lifecycle_transitions BEGIN
 			SELECT RAISE(ABORT, 'Docker process lifecycle transition cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_admission_delete_immutable
 		BEFORE DELETE ON sandbox_docker_product_admissions BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product admission cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_admission_insert
 		BEFORE INSERT ON sandbox_docker_product_admissions
 		WHEN NOT EXISTS (
@@ -23013,17 +23013,17 @@ CREATE TRIGGER trg_sandbox_docker_product_admission_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product admission binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_admission_update_immutable
 		BEFORE UPDATE ON sandbox_docker_product_admissions BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product admission cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_cancellation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_product_cancellations BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product cancellation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_cancellation_insert
 		BEFORE INSERT ON sandbox_docker_product_cancellations
 		WHEN NOT EXISTS (
@@ -23046,17 +23046,17 @@ CREATE TRIGGER trg_sandbox_docker_product_cancellation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product cancellation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_cancellation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_product_cancellations BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product cancellation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_launch_delete_immutable
 		BEFORE DELETE ON sandbox_docker_product_launches BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product launch cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_launch_insert
 		BEFORE INSERT ON sandbox_docker_product_launches
 		WHEN NOT EXISTS (
@@ -23095,17 +23095,17 @@ CREATE TRIGGER trg_sandbox_docker_product_launch_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product launch binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_launch_update_immutable
 		BEFORE UPDATE ON sandbox_docker_product_launches BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product launch cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_receipt_delete_immutable
 		BEFORE DELETE ON sandbox_docker_product_receipts BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product receipt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_receipt_insert
 		BEFORE INSERT ON sandbox_docker_product_receipts
 		WHEN NOT EXISTS (
@@ -23170,17 +23170,17 @@ CREATE TRIGGER trg_sandbox_docker_product_receipt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product receipt binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_receipt_update_immutable
 		BEFORE UPDATE ON sandbox_docker_product_receipts BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product receipt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_start_request_delete_immutable
 		BEFORE DELETE ON sandbox_docker_product_start_requests BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product start request cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_start_request_insert
 		BEFORE INSERT ON sandbox_docker_product_start_requests
 		WHEN NOT EXISTS (
@@ -23204,22 +23204,22 @@ CREATE TRIGGER trg_sandbox_docker_product_start_request_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product start request binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_product_start_request_update_immutable
 		BEFORE UPDATE ON sandbox_docker_product_start_requests BEGIN
 			SELECT RAISE(ABORT, 'Docker Sandbox product start request cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_failure_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_attempt_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt failure cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_failure_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_attempt_failures
 		WHEN NOT EXISTS (
@@ -23238,12 +23238,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_failure_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt failure binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_failure_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_attempt_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt failure cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_attempts
 		WHEN NOT EXISTS (
@@ -23271,12 +23271,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt authority binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_lease_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_attempt_leases BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_lease_update
 		BEFORE UPDATE ON sandbox_docker_production_evidence_attempt_leases
 		WHEN NOT (
@@ -23299,12 +23299,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_lease_update
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt lease transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_attempt_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_operation_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_attempt_operations
 		WHEN EXISTS (SELECT 1 FROM sandbox_docker_production_evidence_operations legacy
@@ -23320,17 +23320,17 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_attempt_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_result_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_attempt_results BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_result_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_attempt_results
 		WHEN NOT EXISTS (
@@ -23356,22 +23356,22 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_result_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt result binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_result_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_attempt_results BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_attempt_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_attempts BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence attempt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_blocks_v66_result
 		BEFORE INSERT ON sandbox_docker_production_evidence_attempt_results
 		WHEN EXISTS (
@@ -23381,12 +23381,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_blocks_v66_result
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness requires a v67 result');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_intent_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_harness_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_intent_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_harness_intents
 		WHEN NOT EXISTS (
@@ -23413,17 +23413,17 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_intent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness intent authority is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_intent_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_harness_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_reconciliation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_harness_reconciliations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness reconciliation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_reconciliation_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_harness_reconciliations
 		WHEN NOT EXISTS (
@@ -23446,17 +23446,17 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_reconciliation_ins
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness reconciliation authority is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_reconciliation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_harness_reconciliations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness reconciliation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_result_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_harness_results BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_result_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_harness_results
 		WHEN NOT EXISTS (
@@ -23496,12 +23496,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_result_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness result authority is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_harness_result_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_harness_results BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence harness result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence
 		WHEN NOT EXISTS (
@@ -23529,12 +23529,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence authority binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_item_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_items BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_item_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_items
 		WHEN NOT EXISTS (
@@ -23545,17 +23545,17 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_item_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence item status is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_item_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_items BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_operation_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_operations
 		WHEN NOT EXISTS (
@@ -23580,17 +23580,17 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_reconciliation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_reconciliations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence reconciliation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_reconciliation_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_reconciliations
 		WHEN NOT EXISTS (
@@ -23606,17 +23606,17 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_reconciliation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence reconciliation lease binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_reconciliation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_reconciliations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence reconciliation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_review_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_reviews BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence review cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_review_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_reviews
 		WHEN NOT EXISTS (
@@ -23693,12 +23693,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_review_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence review authority binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_review_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_production_evidence_review_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence review operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_review_operation_insert
 		BEFORE INSERT ON sandbox_docker_production_evidence_review_operations
 		WHEN NOT EXISTS (
@@ -23735,22 +23735,22 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_review_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence review requires one unreviewed v67 harness receipt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_review_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_review_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence review operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_review_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence_reviews BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence review cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_update_immutable
 		BEFORE UPDATE ON sandbox_docker_production_evidence BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_production_evidence_v67_attempt_required
 		BEFORE INSERT ON sandbox_docker_production_evidence_operations
 		WHEN NOT EXISTS (
@@ -23780,12 +23780,12 @@ CREATE TRIGGER trg_sandbox_docker_production_evidence_v67_attempt_required
 		BEGIN
 			SELECT RAISE(ABORT, 'Docker production evidence requires a write-ahead attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_failure_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_application_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application failure cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_failure_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_application_failures
 		WHEN NOT EXISTS (
@@ -23798,17 +23798,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_application_failure_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application failure mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_failure_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_application_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application failure cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_intent_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_application_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_intent_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_application_intents
 		WHEN NOT EXISTS (
@@ -23839,17 +23839,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_application_intent_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_intent_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_application_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_lease_delete_immutable_v62
 		BEFORE DELETE ON sandbox_docker_runtime_input_application_leases BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_lease_update
 		BEFORE UPDATE ON sandbox_docker_runtime_input_application_leases
 		WHEN NOT (
@@ -23868,12 +23868,12 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_application_lease_update
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application lease transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_result_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_application_results BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_result_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_application_results
 		WHEN NOT EXISTS (
@@ -23890,17 +23890,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_application_result_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application result mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_application_result_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_application_results BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input application result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_completion_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_projection_completions BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection completion cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_completion_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_projection_completions
 		WHEN NOT EXISTS (
@@ -23932,17 +23932,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_completion_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection is incomplete');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_completion_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_projection_completions BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection completion cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_item_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_projection_items BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_item_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_projection_items
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_docker_runtime_input_projection_plans plan
@@ -23955,17 +23955,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_item_insert
 				WHERE completion.projection_id = NEW.projection_id) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection item authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_item_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_projection_items BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_projection_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_operation_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_projection_operations
 		WHEN NOT EXISTS (
@@ -23980,17 +23980,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_operation_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection operation mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_projection_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_plan_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_projection_plans BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection plan cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_plan_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_projection_plans
 		WHEN NOT EXISTS (
@@ -24029,17 +24029,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_plan_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_projection_plan_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_projection_plans BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input projection plan cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_failure_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_resource_cleanup_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup failure cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_failure_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_resource_cleanup_failures
 		WHEN NOT EXISTS (
@@ -24053,17 +24053,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_failure_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup failure mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_failure_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_resource_cleanup_failures BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup failure cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_intent_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_resource_cleanup_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup intent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_intent_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_resource_cleanup_intents
 		WHEN NOT EXISTS (
@@ -24088,17 +24088,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_intent_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_intent_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_resource_cleanup_intents BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup intent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_lease_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_resource_cleanup_leases BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup lease cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_lease_update
 		BEFORE UPDATE ON sandbox_docker_runtime_input_resource_cleanup_leases
 		WHEN NOT (
@@ -24117,12 +24117,12 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_lease_update
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup lease transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_result_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_resource_cleanup_results BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup result cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_result_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_resource_cleanup_results
 		WHEN NOT EXISTS (
@@ -24143,17 +24143,17 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_result_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup result mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_cleanup_result_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_resource_cleanup_results BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource cleanup result cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_inspection_delete_immutable
 		BEFORE DELETE ON sandbox_docker_runtime_input_resource_inspections BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource inspection cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_inspection_insert
 		BEFORE INSERT ON sandbox_docker_runtime_input_resource_inspections
 		WHEN NOT EXISTS (
@@ -24175,27 +24175,27 @@ CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_inspection_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource inspection authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_runtime_input_resource_inspection_update_immutable
 		BEFORE UPDATE ON sandbox_docker_runtime_input_resource_inspections BEGIN
 			SELECT RAISE(ABORT, 'Docker runtime input resource inspection cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_check_delete_immutable
 		BEFORE DELETE ON sandbox_docker_start_gate_review_checks BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review check cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_check_update_immutable
 		BEFORE UPDATE ON sandbox_docker_start_gate_review_checks BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review check cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_delete_immutable
 		BEFORE DELETE ON sandbox_docker_start_gate_reviews BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_insert
 		BEFORE INSERT ON sandbox_docker_start_gate_reviews
 		WHEN NOT EXISTS (
@@ -24252,12 +24252,12 @@ CREATE TRIGGER trg_sandbox_docker_start_gate_review_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review authority mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_operation_delete_immutable
 		BEFORE DELETE ON sandbox_docker_start_gate_review_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_operation_insert
 		BEFORE INSERT ON sandbox_docker_start_gate_review_operations
 		WHEN NOT EXISTS (
@@ -24275,22 +24275,22 @@ CREATE TRIGGER trg_sandbox_docker_start_gate_review_operation_insert
 		) BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review operation mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_operation_update_immutable
 		BEFORE UPDATE ON sandbox_docker_start_gate_review_operations BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_docker_start_gate_review_update_immutable
 		BEFORE UPDATE ON sandbox_docker_start_gate_reviews BEGIN
 			SELECT RAISE(ABORT, 'Docker start-gate review cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_cancellation_delete_immutable
 		BEFORE DELETE ON sandbox_execution_cancellations BEGIN
 			SELECT RAISE(ABORT, 'sandbox cancellation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_cancellation_insert
 		BEFORE INSERT ON sandbox_execution_cancellations
 		WHEN NOT EXISTS (
@@ -24304,12 +24304,12 @@ CREATE TRIGGER trg_sandbox_execution_cancellation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox cancellation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_cancellation_operation_delete_immutable
 		BEFORE DELETE ON sandbox_execution_cancellation_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox cancellation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_cancellation_operation_insert
 		BEFORE INSERT ON sandbox_execution_cancellation_operations
 		WHEN NOT EXISTS (
@@ -24321,22 +24321,22 @@ CREATE TRIGGER trg_sandbox_execution_cancellation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox cancellation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_cancellation_operation_update_immutable
 		BEFORE UPDATE ON sandbox_execution_cancellation_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox cancellation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_cancellation_update_immutable
 		BEFORE UPDATE ON sandbox_execution_cancellations BEGIN
 			SELECT RAISE(ABORT, 'sandbox cancellation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_candidate_delete_immutable
 		BEFORE DELETE ON sandbox_execution_candidates BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution candidate cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_candidate_insert
 		BEFORE INSERT ON sandbox_execution_candidates
 		WHEN NOT EXISTS (
@@ -24415,12 +24415,12 @@ CREATE TRIGGER trg_sandbox_execution_candidate_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution candidate binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_candidate_operation_delete_immutable
 		BEFORE DELETE ON sandbox_execution_candidate_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution candidate operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_candidate_operation_insert
 		BEFORE INSERT ON sandbox_execution_candidate_operations
 		WHEN NOT EXISTS (
@@ -24432,22 +24432,22 @@ CREATE TRIGGER trg_sandbox_execution_candidate_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution candidate operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_candidate_operation_update_immutable
 		BEFORE UPDATE ON sandbox_execution_candidate_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution candidate operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_candidate_update_immutable
 		BEFORE UPDATE ON sandbox_execution_candidates BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution candidate cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_input_delete_immutable
 		BEFORE DELETE ON sandbox_execution_inputs BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution input cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_input_insert
 		BEFORE INSERT ON sandbox_execution_inputs
 		WHEN NOT EXISTS (
@@ -24463,12 +24463,12 @@ CREATE TRIGGER trg_sandbox_execution_input_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution input Artifact binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_input_update_immutable
 		BEFORE UPDATE ON sandbox_execution_inputs BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution input cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_lease_insert
 		BEFORE INSERT ON sandbox_execution_leases
 		WHEN NOT EXISTS (
@@ -24481,7 +24481,7 @@ CREATE TRIGGER trg_sandbox_execution_lease_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox initial execution lease binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_lease_update
 		BEFORE UPDATE ON sandbox_execution_leases
 		WHEN NEW.execution_id <> OLD.execution_id
@@ -24497,12 +24497,12 @@ CREATE TRIGGER trg_sandbox_execution_lease_update
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution lease transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_operation_delete_immutable
 		BEFORE DELETE ON sandbox_execution_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_operation_insert
 		BEFORE INSERT ON sandbox_execution_operations
 		WHEN NOT EXISTS (
@@ -24521,17 +24521,17 @@ CREATE TRIGGER trg_sandbox_execution_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_execution_operation_update_immutable
 		BEFORE UPDATE ON sandbox_execution_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox execution operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_operation_delete_immutable
 		BEFORE DELETE ON sandbox_manifest_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_operation_insert
 		BEFORE INSERT ON sandbox_manifest_operations
 		WHEN NOT EXISTS (
@@ -24544,17 +24544,17 @@ CREATE TRIGGER trg_sandbox_manifest_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_operation_update_immutable
 		BEFORE UPDATE ON sandbox_manifest_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_preparation_delete_immutable
 		BEFORE DELETE ON sandbox_manifest_preparations BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest preparation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_preparation_insert
 		BEFORE INSERT ON sandbox_manifest_preparations
 		WHEN NOT EXISTS (
@@ -24569,17 +24569,17 @@ CREATE TRIGGER trg_sandbox_manifest_preparation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest preparation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_preparation_update_immutable
 		BEFORE UPDATE ON sandbox_manifest_preparations BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest preparation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_validation_delete_immutable
 		BEFORE DELETE ON sandbox_manifest_validations BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest validation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_validation_insert
 		BEFORE INSERT ON sandbox_manifest_validations
 		WHEN NOT EXISTS (
@@ -24605,17 +24605,17 @@ CREATE TRIGGER trg_sandbox_manifest_validation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest validation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_manifest_validation_update_immutable
 		BEFORE UPDATE ON sandbox_manifest_validations BEGIN
 			SELECT RAISE(ABORT, 'sandbox manifest validation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_export_slot_delete_immutable
 		BEFORE DELETE ON sandbox_output_export_slots BEGIN
 			SELECT RAISE(ABORT, 'sandbox output export slot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_export_slot_insert
 		BEFORE INSERT ON sandbox_output_export_slots
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_disabled_preflights preflight
@@ -24624,17 +24624,17 @@ CREATE TRIGGER trg_sandbox_output_export_slot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox output export slot binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_export_slot_update_immutable
 		BEFORE UPDATE ON sandbox_output_export_slots BEGIN
 			SELECT RAISE(ABORT, 'sandbox output export slot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_delete_immutable
 		BEFORE DELETE ON sandbox_output_simulations BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_insert
 		BEFORE INSERT ON sandbox_output_simulations
 		WHEN NOT EXISTS (
@@ -24718,12 +24718,12 @@ CREATE TRIGGER trg_sandbox_output_simulation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_item_delete_immutable
 		BEFORE DELETE ON sandbox_output_simulation_items BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation item cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_item_insert
 		BEFORE INSERT ON sandbox_output_simulation_items
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_output_simulations simulation
@@ -24735,17 +24735,17 @@ CREATE TRIGGER trg_sandbox_output_simulation_item_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation item binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_item_update_immutable
 		BEFORE UPDATE ON sandbox_output_simulation_items BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation item cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_operation_delete_immutable
 		BEFORE DELETE ON sandbox_output_simulation_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_operation_insert
 		BEFORE INSERT ON sandbox_output_simulation_operations
 		WHEN NOT EXISTS (SELECT 1 FROM sandbox_output_simulations simulation
@@ -24759,22 +24759,22 @@ CREATE TRIGGER trg_sandbox_output_simulation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_operation_update_immutable
 		BEFORE UPDATE ON sandbox_output_simulation_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_output_simulation_update_immutable
 		BEFORE UPDATE ON sandbox_output_simulations BEGIN
 			SELECT RAISE(ABORT, 'sandbox output simulation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_preflight_operation_delete_immutable
 		BEFORE DELETE ON sandbox_preflight_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox preflight operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_preflight_operation_insert
 		BEFORE INSERT ON sandbox_preflight_operations
 		WHEN NOT EXISTS (
@@ -24800,47 +24800,47 @@ CREATE TRIGGER trg_sandbox_preflight_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'sandbox preflight operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_sandbox_preflight_operation_update_immutable
 		BEFORE UPDATE ON sandbox_preflight_operations BEGIN
 			SELECT RAISE(ABORT, 'sandbox preflight operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_authorization_delete_immutable
 		BEFORE DELETE ON scheduled_job_authorizations BEGIN
 			SELECT RAISE(ABORT, 'scheduled job authorization cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_authorization_update_immutable
 		BEFORE UPDATE ON scheduled_job_authorizations BEGIN
 			SELECT RAISE(ABORT, 'scheduled job authorization cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_execution_consent_delete_immutable BEFORE DELETE ON scheduled_job_execution_consents
    BEGIN SELECT RAISE(ABORT,'automatic execution consent cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_execution_consent_insert BEFORE INSERT ON scheduled_job_execution_consents
    WHEN NOT EXISTS (SELECT 1 FROM scheduled_jobs WHERE id=NEW.job_id AND execution_mode='automatic'
     AND json_type(spec_json,'$.execution_target')='object')
    BEGIN SELECT RAISE(ABORT,'automatic execution requires an explicit target'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_execution_consent_update_immutable BEFORE UPDATE ON scheduled_job_execution_consents
    BEGIN SELECT RAISE(ABORT,'automatic execution consent is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_notification_delete_immutable
 		BEFORE DELETE ON scheduled_job_notifications BEGIN
 			SELECT RAISE(ABORT, 'scheduled job notification cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_notification_update_immutable
 		BEFORE UPDATE ON scheduled_job_notifications BEGIN
 			SELECT RAISE(ABORT, 'scheduled job notification cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_observation_consent_delete_immutable
 		BEFORE DELETE ON scheduled_job_observation_consents
 		BEGIN SELECT RAISE(ABORT, 'scheduled job observation consent cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_observation_consent_insert
 		BEFORE INSERT ON scheduled_job_observation_consents
 		WHEN NOT EXISTS (
@@ -24849,34 +24849,34 @@ CREATE TRIGGER trg_scheduled_job_observation_consent_insert
 				AND job.execution_mode = 'read_only'
 				AND CAST(json_extract(job.spec_json, '$.max_model_calls') AS INTEGER) = 0)
 		BEGIN SELECT RAISE(ABORT, 'scheduled job observation consent source is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_observation_consent_update_immutable
 		BEFORE UPDATE ON scheduled_job_observation_consents
 		BEGIN SELECT RAISE(ABORT, 'scheduled job observation consent is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_operation_delete_immutable
 		BEFORE DELETE ON scheduled_job_operations BEGIN
 			SELECT RAISE(ABORT, 'scheduled job operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_scheduled_job_operation_update_immutable
 		BEFORE UPDATE ON scheduled_job_operations BEGIN
 			SELECT RAISE(ABORT, 'scheduled job operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_continuity_nodes_no_delete
 		BEFORE DELETE ON session_continuity_nodes
 		BEGIN SELECT RAISE(ABORT, 'Session continuity nodes are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_continuity_nodes_no_update
 		BEFORE UPDATE ON session_continuity_nodes
 		BEGIN SELECT RAISE(ABORT, 'Session continuity nodes are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_evidence_attachment_delete_immutable
 		BEFORE DELETE ON session_evidence_attachments BEGIN
 			SELECT RAISE(ABORT, 'Session evidence attachments cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_evidence_attachment_insert
 		BEFORE INSERT ON session_evidence_attachments
 		WHEN NOT EXISTS (
@@ -24910,24 +24910,24 @@ CREATE TRIGGER trg_session_evidence_attachment_insert
 				AND json_extract(event.payload_json, '$.tool_called') = 0
 		)
 		BEGIN SELECT RAISE(ABORT, 'Session evidence attachment binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_evidence_attachment_update_immutable
 		BEFORE UPDATE ON session_evidence_attachments BEGIN
 			SELECT RAISE(ABORT, 'Session evidence attachments cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_message_compaction_monotonic
 		BEFORE UPDATE OF compacted ON session_messages
 		WHEN NEW.compacted NOT IN (0, 1) OR NEW.compacted < OLD.compacted
 		BEGIN
 			SELECT RAISE(ABORT, 'session message compaction is monotonic');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_message_delete_immutable
 		BEFORE DELETE ON session_messages BEGIN
 			SELECT RAISE(ABORT, 'session messages cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_message_provenance_insert
 		BEFORE INSERT ON session_messages
 		WHEN NOT (
@@ -24958,7 +24958,7 @@ CREATE TRIGGER trg_session_message_provenance_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'session message context provenance is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_session_message_provenance_update_immutable
 		BEFORE UPDATE ON session_messages
 		WHEN NEW.id IS NOT OLD.id OR NEW.session_id IS NOT OLD.session_id
@@ -24972,14 +24972,14 @@ CREATE TRIGGER trg_session_message_provenance_update_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'session message content and provenance are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_skill_package_removal_external_selection_guard
 		BEFORE INSERT ON skill_package_removals
 		WHEN EXISTS (SELECT 1 FROM run_external_skill_selection_items item
 			WHERE item.installation_id = NEW.installation_id
 				AND item.installation_fingerprint = NEW.installation_fingerprint)
 		BEGIN SELECT RAISE(ABORT, 'Skill package version is pinned by an external Run selection'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_delivery_active_supersede
 		BEFORE UPDATE OF status ON specialist_context_deliveries
 		WHEN OLD.status = 'prepared' AND NEW.status = 'superseded' AND EXISTS (
@@ -24994,7 +24994,7 @@ CREATE TRIGGER trg_specialist_context_delivery_active_supersede
 		BEGIN
 			SELECT RAISE(ABORT, 'active Specialist context delivery cannot be superseded');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_delivery_commit
 		BEFORE UPDATE OF status, resolved_at ON specialist_context_deliveries
 		WHEN OLD.status = 'prepared' AND NEW.status = 'committed' AND NOT EXISTS (
@@ -25053,14 +25053,14 @@ CREATE TRIGGER trg_specialist_context_delivery_commit
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist context commit requires its active usage-recorded attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_delivery_identity_immutable
 		BEFORE UPDATE OF run_id, agent_id, parent_agent_id, agent_attempt_id, turn_number,
 			message_id, ordinal, prepared_at ON specialist_context_deliveries
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist context delivery identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_delivery_insert
 		BEFORE INSERT ON specialist_context_deliveries
 		WHEN NOT EXISTS (
@@ -25123,27 +25123,27 @@ CREATE TRIGGER trg_specialist_context_delivery_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist context delivery requires an eligible pending parent instruction');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_delivery_prepared_delete
 		BEFORE DELETE ON specialist_context_deliveries
 		WHEN OLD.status = 'prepared'
 		BEGIN
 			SELECT RAISE(ABORT, 'prepared Specialist context delivery cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_delivery_terminal_immutable
 		BEFORE UPDATE ON specialist_context_deliveries
 		WHEN OLD.status <> 'prepared'
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Specialist context delivery is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_context_projection_monotonic BEFORE UPDATE ON specialist_context_projections
  WHEN NEW.agent_attempt_id<>OLD.agent_attempt_id OR NEW.through_round<OLD.through_round
  OR (NEW.through_round=OLD.through_round AND NEW.source_sha256<>OLD.source_sha256)
  OR (OLD.rejected_model>0 AND (NEW.rejected_model<>OLD.rejected_model OR NEW.recovery_input_limit<>OLD.recovery_input_limit))
  BEGIN SELECT RAISE(ABORT,'Child context projection cannot rewind'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_assignment_admitted
 		BEFORE UPDATE ON specialist_delegation_application_assignments
 		WHEN NEW.status = 'admitted' AND NOT EXISTS (
@@ -25167,13 +25167,13 @@ CREATE TRIGGER trg_specialist_delegation_application_assignment_admitted
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation admitted Agent binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_assignment_delete_immutable
 		BEFORE DELETE ON specialist_delegation_application_assignments
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application assignment cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_assignment_insert
 		BEFORE INSERT ON specialist_delegation_application_assignments
 		WHEN NOT EXISTS (
@@ -25190,7 +25190,7 @@ CREATE TRIGGER trg_specialist_delegation_application_assignment_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application assignment binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_assignment_instructed
 		BEFORE UPDATE ON specialist_delegation_application_assignments
 		WHEN NEW.status = 'instructed' AND NOT EXISTS (
@@ -25217,7 +25217,7 @@ CREATE TRIGGER trg_specialist_delegation_application_assignment_instructed
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation instruction binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_assignment_transition
 		BEFORE UPDATE ON specialist_delegation_application_assignments
 		WHEN NEW.application_id != OLD.application_id OR NEW.proposal_id != OLD.proposal_id
@@ -25235,7 +25235,7 @@ CREATE TRIGGER trg_specialist_delegation_application_assignment_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application assignment transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_complete
 		BEFORE UPDATE ON specialist_delegation_applications
 		WHEN NEW.status = 'applied' AND (
@@ -25254,13 +25254,13 @@ CREATE TRIGGER trg_specialist_delegation_application_complete
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application is incomplete');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_delete_immutable
 		BEFORE DELETE ON specialist_delegation_applications
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_insert
 		BEFORE INSERT ON specialist_delegation_applications
 		WHEN NOT EXISTS (
@@ -25312,19 +25312,19 @@ CREATE TRIGGER trg_specialist_delegation_application_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_operation_delete_immutable
 		BEFORE DELETE ON specialist_delegation_application_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_operation_immutable
 		BEFORE UPDATE ON specialist_delegation_application_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application operation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_operation_insert
 		BEFORE INSERT ON specialist_delegation_application_operations
 		WHEN NOT EXISTS (
@@ -25339,7 +25339,7 @@ CREATE TRIGGER trg_specialist_delegation_application_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_application_transition
 		BEFORE UPDATE ON specialist_delegation_applications
 		WHEN NEW.id != OLD.id OR NEW.review_id != OLD.review_id OR NEW.proposal_id != OLD.proposal_id
@@ -25362,13 +25362,13 @@ CREATE TRIGGER trg_specialist_delegation_application_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation application transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_assignment_immutable
 		BEFORE UPDATE ON specialist_delegation_assignments
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation assignment is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_assignment_insert
 		BEFORE INSERT ON specialist_delegation_assignments
 		WHEN NOT EXISTS (
@@ -25396,13 +25396,13 @@ CREATE TRIGGER trg_specialist_delegation_assignment_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation assignment exceeds root capability');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_operation_immutable
 		BEFORE UPDATE ON specialist_delegation_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation operation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_operation_insert
 		BEFORE INSERT ON specialist_delegation_operations
 		WHEN NOT EXISTS (
@@ -25447,13 +25447,13 @@ CREATE TRIGGER trg_specialist_delegation_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation operation is not authorized or exceeds capacity');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_proposal_immutable
 		BEFORE UPDATE ON specialist_delegation_proposals
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation proposal is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_proposal_insert
 		BEFORE INSERT ON specialist_delegation_proposals
 		WHEN NOT EXISTS (
@@ -25469,19 +25469,19 @@ CREATE TRIGGER trg_specialist_delegation_proposal_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation proposal requires the active root Agent');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_review_delete_immutable
 		BEFORE DELETE ON specialist_delegation_reviews
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation review cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_review_immutable
 		BEFORE UPDATE ON specialist_delegation_reviews
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation review is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_review_insert
 		BEFORE INSERT ON specialist_delegation_reviews
 		WHEN NOT EXISTS (
@@ -25499,19 +25499,19 @@ CREATE TRIGGER trg_specialist_delegation_review_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation review binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_review_operation_delete_immutable
 		BEFORE DELETE ON specialist_delegation_review_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation review operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_review_operation_immutable
 		BEFORE UPDATE ON specialist_delegation_review_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation review operation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_delegation_review_operation_insert
 		BEFORE INSERT ON specialist_delegation_review_operations
 		WHEN NOT EXISTS (
@@ -25522,10 +25522,10 @@ CREATE TRIGGER trg_specialist_delegation_review_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist delegation review operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_external_skill_context_commit_delete_immutable BEFORE DELETE ON specialist_external_skill_context_commits
 		BEGIN SELECT RAISE(ABORT, 'external Specialist Skill context commit cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_external_skill_context_commit_insert
 		BEFORE INSERT ON specialist_external_skill_context_commits
 		WHEN NOT EXISTS (
@@ -25538,13 +25538,13 @@ CREATE TRIGGER trg_specialist_external_skill_context_commit_insert
 				AND attempt.status = 'running' AND model_call.status = 'started'
 				AND julianday(NEW.committed_at) >= julianday(preparation.prepared_at))
 		BEGIN SELECT RAISE(ABORT, 'external Specialist Skill context commit binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_external_skill_context_commit_update_immutable BEFORE UPDATE ON specialist_external_skill_context_commits
 		BEGIN SELECT RAISE(ABORT, 'external Specialist Skill context commit cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_external_skill_context_preparation_delete_immutable BEFORE DELETE ON specialist_external_skill_context_preparations
 		BEGIN SELECT RAISE(ABORT, 'external Specialist Skill context preparation cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_external_skill_context_preparation_insert
 		BEFORE INSERT ON specialist_external_skill_context_preparations
 		WHEN NOT EXISTS (
@@ -25575,20 +25575,20 @@ CREATE TRIGGER trg_specialist_external_skill_context_preparation_insert
 				AND EXISTS (SELECT 1 FROM run_external_skill_selection_items item
 					WHERE item.selection_id = selection.id AND item.specialist_eligible = 1))
 		BEGIN SELECT RAISE(ABORT, 'external Specialist Skill context preparation binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_external_skill_context_preparation_update_immutable BEFORE UPDATE ON specialist_external_skill_context_preparations
 		BEGIN SELECT RAISE(ABORT, 'external Specialist Skill context preparation cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_instruction_source_delete BEFORE DELETE ON agent_messages
    WHEN EXISTS(SELECT 1 FROM runs WHERE id=OLD.run_id) AND json_valid(OLD.payload_json)
     AND json_extract(OLD.payload_json,'$.version') IN ('specialist_instruction.v1','specialist_instruction.v2')
    BEGIN SELECT RAISE(ABORT,'Specialist instruction and retirement sources must be retained'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_instruction_source_immutable
    BEFORE UPDATE OF id,run_id,sender_agent_id,recipient_agent_id,sequence,kind,semantic,payload_json ON agent_messages
    WHEN json_valid(OLD.payload_json) AND json_extract(OLD.payload_json,'$.version') IN ('specialist_instruction.v1','specialist_instruction.v2')
    BEGIN SELECT RAISE(ABORT,'Specialist instruction source is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_call_identity_immutable
 		BEFORE UPDATE OF agent_attempt_id, run_id, agent_id, model_attempt_number,
 			transport_attempt, max_attempts, protocol_repair, tool_round, provider, model, started_at
@@ -25596,7 +25596,7 @@ CREATE TRIGGER trg_specialist_model_call_identity_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model call identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_call_insert
 		BEFORE INSERT ON specialist_model_calls
 		WHEN NOT EXISTS (
@@ -25622,7 +25622,7 @@ CREATE TRIGGER trg_specialist_model_call_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model call requires its active leased protocol phase');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_call_phase_sequence
  BEFORE INSERT ON specialist_model_calls
  WHEN NEW.transport_attempt <> (
@@ -25631,7 +25631,7 @@ CREATE TRIGGER trg_specialist_model_call_phase_sequence
    AND model_attempt_number<>COALESCE((SELECT rejected_model FROM specialist_context_projections WHERE agent_attempt_id=NEW.agent_attempt_id),0)
  )
  BEGIN SELECT RAISE(ABORT,'Specialist model call is not the next phase transport attempt'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_call_sequence
 		BEFORE INSERT ON specialist_model_calls
 		WHEN NEW.model_attempt_number <> (
@@ -25641,14 +25641,14 @@ CREATE TRIGGER trg_specialist_model_call_sequence
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model call is not the next attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_call_terminal_immutable
 		BEFORE UPDATE ON specialist_model_calls
 		WHEN OLD.status <> 'started'
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Specialist model call is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_call_terminal_requires_lease
 		BEFORE UPDATE OF status ON specialist_model_calls
 		WHEN OLD.status = 'started' AND NEW.status <> 'started' AND NOT EXISTS (
@@ -25690,14 +25690,14 @@ CREATE TRIGGER trg_specialist_model_call_terminal_requires_lease
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model terminal requires its active leased cumulative usage');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_identity_immutable
 		BEFORE UPDATE OF id, run_id, agent_id, agent_attempt_id, model_attempt,
 			reason, requested_by, requested_at ON specialist_model_cancellations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model cancellation identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_insert
 		BEFORE INSERT ON specialist_model_cancellations
 		WHEN NOT EXISTS (
@@ -25724,7 +25724,7 @@ CREATE TRIGGER trg_specialist_model_cancellation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model cancellation requires the latest active call');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_observe
 		BEFORE UPDATE OF status ON specialist_model_cancellations
 		WHEN NEW.status = 'observed' AND NOT EXISTS (
@@ -25745,13 +25745,13 @@ CREATE TRIGGER trg_specialist_model_cancellation_observe
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model cancellation observation is not fenced');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_operation_immutable
 		BEFORE UPDATE ON specialist_model_cancellation_operations
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model cancellation operation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_resolve
 		BEFORE UPDATE OF status ON specialist_model_cancellations
 		WHEN NEW.status = 'resolved' AND NOT (
@@ -25770,14 +25770,14 @@ CREATE TRIGGER trg_specialist_model_cancellation_resolve
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model cancellation resolution is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_terminal_immutable
 		BEFORE UPDATE ON specialist_model_cancellations
 		WHEN OLD.status = 'resolved'
 		BEGIN
 			SELECT RAISE(ABORT, 'resolved Specialist model cancellation is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_model_cancellation_transition
 		BEFORE UPDATE OF status, observed_at, resolved_at, resolution
 		ON specialist_model_cancellations
@@ -25786,7 +25786,7 @@ CREATE TRIGGER trg_specialist_model_cancellation_transition
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist model cancellation transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_non_delegable_capability
 		BEFORE INSERT ON agent_nodes
 		WHEN NEW.role = 'specialist' AND EXISTS (
@@ -25796,7 +25796,7 @@ CREATE TRIGGER trg_specialist_non_delegable_capability
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist includes a non-delegable control capability');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_nonrunning_requires_terminal_attempt
 		BEFORE UPDATE OF status, active_attempt_id ON agent_nodes
 		WHEN OLD.role = 'specialist' AND OLD.status = 'running' AND NEW.status <> 'running'
@@ -25808,12 +25808,12 @@ CREATE TRIGGER trg_specialist_nonrunning_requires_terminal_attempt
 		BEGIN
 			SELECT RAISE(ABORT, 'non-running Specialist requires a terminal Agent attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_attempt_delete_immutable
 		BEFORE DELETE ON specialist_operator_schedule_attempts BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule attempt cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_attempt_insert
 		BEFORE INSERT ON specialist_operator_schedule_attempts
 		WHEN NOT EXISTS (
@@ -25855,17 +25855,17 @@ CREATE TRIGGER trg_specialist_operator_schedule_attempt_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule attempt binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_attempt_update_immutable
 		BEFORE UPDATE ON specialist_operator_schedule_attempts BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule attempt cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_operation_delete_immutable
 		BEFORE DELETE ON specialist_operator_schedule_operations BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_operation_insert
 		BEFORE INSERT ON specialist_operator_schedule_operations
 		WHEN NOT EXISTS (
@@ -25883,17 +25883,17 @@ CREATE TRIGGER trg_specialist_operator_schedule_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_operation_update_immutable
 		BEFORE UPDATE ON specialist_operator_schedule_operations BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_request_agent_delete_immutable
 		BEFORE DELETE ON specialist_operator_schedule_request_agents BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule Agent cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_request_agent_insert
 		BEFORE INSERT ON specialist_operator_schedule_request_agents
 		WHEN NOT EXISTS (
@@ -25930,17 +25930,17 @@ CREATE TRIGGER trg_specialist_operator_schedule_request_agent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule Agent binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_request_agent_update_immutable
 		BEFORE UPDATE ON specialist_operator_schedule_request_agents BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule Agent cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_request_delete_immutable
 		BEFORE DELETE ON specialist_operator_schedule_requests BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule request cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_request_insert
 		BEFORE INSERT ON specialist_operator_schedule_requests
 		WHEN NOT EXISTS (
@@ -25968,19 +25968,19 @@ CREATE TRIGGER trg_specialist_operator_schedule_request_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule request binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_operator_schedule_request_update_immutable
 		BEFORE UPDATE ON specialist_operator_schedule_requests BEGIN
 			SELECT RAISE(ABORT, 'specialist operator schedule request cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_repair_identity_immutable
 		BEFORE UPDATE OF agent_attempt_id, run_id, agent_id, reason,
 			requested_model_attempt, requested_at ON specialist_protocol_repairs
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist repair identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_repair_insert
 		BEFORE INSERT ON specialist_protocol_repairs
 		WHEN NOT EXISTS (
@@ -26001,7 +26001,7 @@ CREATE TRIGGER trg_specialist_repair_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist repair requires a charged primary protocol failure');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_repair_resolve
 		BEFORE UPDATE OF status, resolved_model_attempt, resolved_at
 		ON specialist_protocol_repairs
@@ -26031,14 +26031,14 @@ CREATE TRIGGER trg_specialist_repair_resolve
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist repair resolution is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_repair_terminal_immutable
 		BEFORE UPDATE ON specialist_protocol_repairs
 		WHEN OLD.status <> 'pending'
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Specialist repair is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_running_requires_attempt
 		BEFORE UPDATE OF status, active_attempt_id ON agent_nodes
 		WHEN NEW.role = 'specialist' AND NEW.status = 'running' AND NOT EXISTS (
@@ -26050,13 +26050,13 @@ CREATE TRIGGER trg_specialist_running_requires_attempt
 		BEGIN
 			SELECT RAISE(ABORT, 'running Specialist requires a matching Agent attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_agent_immutable
 		BEFORE UPDATE ON specialist_schedule_agents
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist schedule target is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_agent_insert
 		BEFORE INSERT ON specialist_schedule_agents
 		WHEN NOT EXISTS (
@@ -26072,7 +26072,7 @@ CREATE TRIGGER trg_specialist_schedule_agent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist schedule target must be a direct child');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_identity_immutable
 		BEFORE UPDATE OF id, run_id, lease_id, lease_generation, max_rounds,
 			before_root_tokens, before_specialist_tokens, before_total_tokens,
@@ -26081,7 +26081,7 @@ CREATE TRIGGER trg_specialist_schedule_identity_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist schedule identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_insert
 		BEFORE INSERT ON specialist_schedules
 		WHEN NOT EXISTS (
@@ -26095,7 +26095,7 @@ CREATE TRIGGER trg_specialist_schedule_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist schedule requires its active Run lease');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_readonly_usage_insert
 		BEFORE INSERT ON specialist_schedules
 		WHEN NEW.status = 'running' AND
@@ -26104,7 +26104,7 @@ CREATE TRIGGER trg_specialist_schedule_readonly_usage_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'running Specialist schedule read-only usage must start equal');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_terminal
 		BEFORE UPDATE OF status, stop_reason, rounds_completed, turns_started,
 			recovered_attempts, after_root_tokens, after_specialist_tokens,
@@ -26123,19 +26123,19 @@ CREATE TRIGGER trg_specialist_schedule_terminal
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist schedule terminal transition is not fenced');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_schedule_terminal_immutable
 		BEFORE UPDATE ON specialist_schedules
 		WHEN OLD.status <> 'running'
 		BEGIN
 			SELECT RAISE(ABORT, 'terminal Specialist schedule is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_skill_context_commit_delete_immutable
 		BEFORE DELETE ON specialist_skill_context_commits BEGIN
 			SELECT RAISE(ABORT, 'Specialist Skill context commit cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_skill_context_commit_insert
 		BEFORE INSERT ON specialist_skill_context_commits
 		WHEN NOT EXISTS (
@@ -26153,17 +26153,17 @@ CREATE TRIGGER trg_specialist_skill_context_commit_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist Skill context commit binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_skill_context_commit_update_immutable
 		BEFORE UPDATE ON specialist_skill_context_commits BEGIN
 			SELECT RAISE(ABORT, 'Specialist Skill context commit cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_skill_context_preparation_delete_immutable
 		BEFORE DELETE ON specialist_skill_context_preparations BEGIN
 			SELECT RAISE(ABORT, 'Specialist Skill context preparation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_skill_context_preparation_insert
 		BEFORE INSERT ON specialist_skill_context_preparations
 		WHEN NOT EXISTS (
@@ -26199,19 +26199,19 @@ CREATE TRIGGER trg_specialist_skill_context_preparation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Specialist Skill context preparation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_skill_context_preparation_update_immutable
 		BEFORE UPDATE ON specialist_skill_context_preparations BEGIN
 			SELECT RAISE(ABORT, 'Specialist Skill context preparation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_task_brief_delete BEFORE DELETE ON specialist_task_briefs
    WHEN EXISTS(SELECT 1 FROM runs WHERE id=OLD.run_id)
    BEGIN SELECT RAISE(ABORT,'Specialist task brief cannot be deleted while its Run exists'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_task_brief_immutable BEFORE UPDATE ON specialist_task_briefs
    BEGIN SELECT RAISE(ABORT,'Specialist task brief is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_task_brief_insert BEFORE INSERT ON specialist_task_briefs
    WHEN NOT EXISTS (
     SELECT 1 FROM agent_attempts a JOIN agent_nodes c ON c.id=a.agent_id
@@ -26225,14 +26225,14 @@ CREATE TRIGGER trg_specialist_task_brief_insert BEFORE INSERT ON specialist_task
      AND l.status='active' AND l.lease_id=a.lease_id AND l.generation=a.lease_generation
      AND julianday(l.expires_at)>julianday('now'))
    BEGIN SELECT RAISE(ABORT,'Specialist task brief requires its active attempt and lease'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_attempt_terminal BEFORE UPDATE OF status ON agent_attempts
    WHEN NEW.status IN ('continued','finished') AND EXISTS(SELECT 1 FROM specialist_tool_calls WHERE agent_attempt_id=OLD.id AND status='pending')
    BEGIN SELECT RAISE(ABORT,'Specialist attempt still has pending tools'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_binding_immutable BEFORE UPDATE ON specialist_tool_bindings
    BEGIN SELECT RAISE(ABORT,'Specialist tool binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_binding_insert BEFORE INSERT ON specialist_tool_bindings
    WHEN NOT EXISTS(SELECT 1 FROM agent_attempts a JOIN agent_nodes c ON c.id=a.agent_id
     JOIN specialist_task_briefs b ON b.agent_attempt_id=a.id JOIN run_execution_leases l ON l.run_id=a.run_id
@@ -26241,7 +26241,7 @@ CREATE TRIGGER trg_specialist_tool_binding_insert BEFORE INSERT ON specialist_to
      AND a.status='running' AND a.usage_recorded_at IS NULL AND b.fingerprint=NEW.brief_fingerprint
      AND l.lease_id=a.lease_id AND l.generation=a.lease_generation AND l.status='active' AND julianday(l.expires_at)>julianday('now'))
    BEGIN SELECT RAISE(ABORT,'Specialist tool binding requires its active prepared attempt'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_call_immutable BEFORE UPDATE ON specialist_tool_calls
    WHEN OLD.status<>'pending' OR NEW.agent_attempt_id<>OLD.agent_attempt_id OR NEW.round<>OLD.round
 		    OR NEW.position<>OLD.position OR NEW.call_id<>OLD.call_id OR NEW.name<>OLD.name OR NEW.payload_json<>OLD.payload_json OR NEW.created_at<>OLD.created_at
@@ -26251,17 +26251,17 @@ CREATE TRIGGER trg_specialist_tool_call_immutable BEFORE UPDATE ON specialist_to
     OR (OLD.approval_id<>'' AND NEW.approval_id<>OLD.approval_id)
     OR (OLD.started_at IS NOT NULL AND NEW.started_at IS NOT OLD.started_at)
    BEGIN SELECT RAISE(ABORT,'Specialist tool receipt is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_call_terminal_lease BEFORE UPDATE OF status ON specialist_tool_calls
 		 WHEN OLD.status='pending' AND NEW.status<>'pending' AND NOT EXISTS(
 		 SELECT 1 FROM agent_attempts a JOIN agent_nodes c ON c.id=a.agent_id JOIN runs r ON r.id=a.run_id JOIN run_execution_leases l ON l.run_id=a.run_id
 		 WHERE a.id=OLD.agent_attempt_id AND a.status='running' AND c.status='running' AND c.active_attempt_id=a.id AND r.status='running'
 		 AND l.lease_id=a.lease_id AND l.generation=a.lease_generation AND l.status='active' AND julianday(l.expires_at)>julianday('now'))
 		 BEGIN SELECT RAISE(ABORT,'child tool receipt requires its active leased attempt');END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_round_immutable BEFORE UPDATE ON specialist_tool_rounds
    BEGIN SELECT RAISE(ABORT,'Specialist tool round is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_round_insert BEFORE INSERT ON specialist_tool_rounds
 		 WHEN NEW.round<>(SELECT count(*)+1 FROM specialist_tool_rounds WHERE agent_attempt_id=NEW.agent_attempt_id)
 		 OR EXISTS(SELECT 1 FROM specialist_tool_calls WHERE agent_attempt_id=NEW.agent_attempt_id AND status='pending')
@@ -26272,18 +26272,18 @@ CREATE TRIGGER trg_specialist_tool_round_insert BEFORE INSERT ON specialist_tool
 		   AND c.status='running' AND c.active_attempt_id=a.id AND l.lease_id=a.lease_id AND l.generation=a.lease_generation
 		   AND l.status='active' AND julianday(l.expires_at)>julianday('now'))
 		 BEGIN SELECT RAISE(ABORT,'child tool round requires its completed active leased model response');END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_specialist_tool_start BEFORE UPDATE OF started_at ON specialist_tool_calls
  WHEN OLD.started_at IS NULL AND NEW.started_at IS NOT NULL AND
  (NEW.status<>'pending' OR NEW.charge_id='' OR NEW.authority_json='' OR
   (NEW.approval_id<>'' AND NOT EXISTS(SELECT 1 FROM tool_approvals p WHERE p.id=NEW.approval_id AND (p.proposal_id=NEW.approval_source_id OR (NEW.name IN ('workspace_apply','workspace_delete') AND p.proposal_id=json_extract(NEW.payload_json,'$.edit_id') AND p.action_class='workspace_write')) AND p.status='approved')))
  BEGIN SELECT RAISE(ABORT,'child tool start requires charged authority and approved review');END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_delivery_delete_immutable
 		BEFORE DELETE ON standard_code_deliveries BEGIN
 			SELECT RAISE(ABORT, 'Standard Code delivery receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_delivery_insert
 		BEFORE INSERT ON standard_code_deliveries
 		WHEN json_extract(NEW.payload_json, '$.id') <> NEW.id
@@ -26337,17 +26337,17 @@ CREATE TRIGGER trg_standard_code_delivery_insert
 					AND event.subject_id = NEW.id
 			)
 		BEGIN SELECT RAISE(ABORT, 'Standard Code delivery binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_delivery_update_immutable
 		BEFORE UPDATE ON standard_code_deliveries BEGIN
 			SELECT RAISE(ABORT, 'Standard Code delivery receipts are immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_preset_operation_delete_immutable
 			BEFORE DELETE ON standard_code_preset_operations BEGIN
 				SELECT RAISE(ABORT, 'Standard Code preset operation cannot be deleted');
 			END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_preset_operation_insert
 			BEFORE INSERT ON standard_code_preset_operations
 			WHEN NOT EXISTS (
@@ -26367,7 +26367,7 @@ CREATE TRIGGER trg_standard_code_preset_operation_insert
 			BEGIN
 				SELECT RAISE(ABORT, 'Standard Code preset intent binding is invalid');
 			END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_preset_operation_update
 			BEFORE UPDATE ON standard_code_preset_operations
 			WHEN NOT (
@@ -26582,12 +26582,12 @@ CREATE TRIGGER trg_standard_code_preset_operation_update
 			BEGIN
 				SELECT RAISE(ABORT, 'Standard Code preset completion binding is invalid');
 			END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_supervisor_ledger_delete_immutable
 		BEFORE DELETE ON standard_code_supervisor_ledger BEGIN
 			SELECT RAISE(ABORT, 'Standard Code Supervisor ledger cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_supervisor_ledger_insert
 		BEFORE INSERT ON standard_code_supervisor_ledger
 		WHEN NOT EXISTS (
@@ -26632,12 +26632,12 @@ CREATE TRIGGER trg_standard_code_supervisor_ledger_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Standard Code Supervisor ledger binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_standard_code_supervisor_ledger_update_immutable
 		BEFORE UPDATE ON standard_code_supervisor_ledger BEGIN
 			SELECT RAISE(ABORT, 'Standard Code Supervisor ledger cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_structured_tool_operation_invocation_scope
 		BEFORE INSERT ON structured_tool_operations
 		WHEN NOT EXISTS (
@@ -26649,7 +26649,7 @@ CREATE TRIGGER trg_structured_tool_operation_invocation_scope
 		BEGIN
 			SELECT RAISE(ABORT, 'structured tool invocation scope mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_structured_tool_operation_note_target
 		BEFORE INSERT ON structured_tool_operations
 		WHEN NEW.target_kind = 'note'
@@ -26657,7 +26657,7 @@ CREATE TRIGGER trg_structured_tool_operation_note_target
 		BEGIN
 			SELECT RAISE(ABORT, 'structured tool Note target mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_structured_tool_operation_work_item_target
 		BEFORE INSERT ON structured_tool_operations
 		WHEN NEW.target_kind = 'work_item'
@@ -26665,14 +26665,14 @@ CREATE TRIGGER trg_structured_tool_operation_work_item_target
 		BEGIN
 			SELECT RAISE(ABORT, 'structured tool WorkItem target mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_assistant_binding_delete BEFORE DELETE ON run_supervisor_assistant_replay_bindings
 	WHEN EXISTS (SELECT 1 FROM runs WHERE id=OLD.run_id)
 	BEGIN SELECT RAISE(ABORT,'ordinary replay binding cannot be removed'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_assistant_binding_immutable BEFORE UPDATE ON run_supervisor_assistant_replay_bindings
 	BEGIN SELECT RAISE(ABORT,'ordinary replay binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_assistant_binding_source BEFORE INSERT ON run_supervisor_assistant_replay_bindings
 	WHEN NOT EXISTS (SELECT 1 FROM run_supervisor_assistant_replay p
 		JOIN runs r ON r.id=p.run_id JOIN session_messages m ON m.id=NEW.session_message_id
@@ -26689,14 +26689,14 @@ CREATE TRIGGER trg_supervisor_assistant_binding_source BEFORE INSERT ON run_supe
 		AND json_extract(e.payload_json,'$.provider')=p.provider
 		AND json_extract(e.payload_json,'$.model')=p.model)
 	BEGIN SELECT RAISE(ABORT,'ordinary replay requires its accepted session projection'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_assistant_replay_delete BEFORE DELETE ON run_supervisor_assistant_replay
 	WHEN EXISTS (SELECT 1 FROM runs WHERE id=OLD.run_id)
 	BEGIN SELECT RAISE(ABORT,'ordinary provider replay cannot be removed'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_assistant_replay_immutable BEFORE UPDATE ON run_supervisor_assistant_replay
 	BEGIN SELECT RAISE(ABORT,'ordinary provider replay is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_assistant_replay_source BEFORE INSERT ON run_supervisor_assistant_replay
 	WHEN NOT EXISTS (SELECT 1 FROM run_events e WHERE e.run_id=NEW.run_id
 		AND e.type='model.completed' AND e.source='model_gateway'
@@ -26718,10 +26718,10 @@ CREATE TRIGGER trg_supervisor_assistant_replay_source BEFORE INSERT ON run_super
 		AND json_type(CAST(NEW.replay_blob AS TEXT),'$.calls')='array'
 		AND json_array_length(CAST(NEW.replay_blob AS TEXT),'$.calls')=0),0)=0
 	BEGIN SELECT RAISE(ABORT,'ordinary replay requires its successful primary model source'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_context_recovery_immutable BEFORE UPDATE ON run_supervisor_context_recoveries
 	BEGIN SELECT RAISE(ABORT, 'context recovery claim is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_context_recovery_source BEFORE INSERT ON run_supervisor_context_recoveries
 	WHEN NOT EXISTS (SELECT 1 FROM run_events e WHERE e.run_id=NEW.run_id
 		AND e.type='model.failed' AND e.source='model_gateway'
@@ -26739,15 +26739,15 @@ CREATE TRIGGER trg_supervisor_context_recovery_source BEFORE INSERT ON run_super
 		AND e.subject_id=NEW.attempt_id||'/model/'||NEW.model_attempt
 		AND json_extract(e.payload_json,'$.input_estimate')=NEW.original_input_tokens)
 	BEGIN SELECT RAISE(ABORT, 'context recovery requires a typed context limit failure'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_native_round_limit BEFORE INSERT ON run_supervisor_tool_rounds
 		 WHEN NEW.origin='model' AND (SELECT COUNT(*) FROM run_supervisor_tool_rounds
 		 WHERE run_id=NEW.run_id AND turn=NEW.turn AND attempt_id=NEW.attempt_id AND origin='model')>=24
 		 BEGIN SELECT RAISE(ABORT,'native model tool round limit exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_provider_replay_immutable BEFORE UPDATE ON run_supervisor_provider_replay
 	BEGIN SELECT RAISE(ABORT, 'provider replay is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_provider_replay_source BEFORE INSERT ON run_supervisor_provider_replay
 	WHEN NOT EXISTS (SELECT 1 FROM run_supervisor_tool_rounds r JOIN run_events e ON e.run_id=r.run_id
 		WHERE r.origin='model' AND r.run_id=NEW.run_id AND r.turn=NEW.turn AND r.attempt_id=NEW.attempt_id
@@ -26758,13 +26758,13 @@ CREATE TRIGGER trg_supervisor_provider_replay_source BEFORE INSERT ON run_superv
 		AND json_extract(e.payload_json,'$.model')=NEW.model
 		AND json_extract(e.payload_json,'$.outcome')='success')
 	BEGIN SELECT RAISE(ABORT, 'provider replay requires its successful tool round'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_call_agent_immutable
 		BEFORE UPDATE ON run_supervisor_tool_call_agents
 		BEGIN
 			SELECT RAISE(ABORT, 'Supervisor tool Agent attribution is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_call_model_attempt
 		BEFORE INSERT ON run_supervisor_tool_calls
 		WHEN NOT EXISTS (
@@ -26775,10 +26775,10 @@ CREATE TRIGGER trg_supervisor_tool_call_model_attempt
 		BEGIN
 			SELECT RAISE(ABORT, 'supervisor tool call model attempt mismatch');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_rejection_immutable BEFORE UPDATE ON run_supervisor_tool_rejections
 	 BEGIN SELECT RAISE(ABORT, 'rejected tool diagnostic is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_round_active_attempt
 		BEFORE INSERT ON run_supervisor_tool_rounds
 		WHEN NOT EXISTS (
@@ -26789,7 +26789,7 @@ CREATE TRIGGER trg_supervisor_tool_round_active_attempt
 		BEGIN
 			SELECT RAISE(ABORT, 'supervisor tool round is not bound to the active turn');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_round_completed_model
 		BEFORE INSERT ON run_supervisor_tool_rounds
 		WHEN NOT EXISTS (
@@ -26800,7 +26800,7 @@ CREATE TRIGGER trg_supervisor_tool_round_completed_model
 		BEGIN
 			SELECT RAISE(ABORT, 'supervisor tool round requires a completed model attempt');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_round_completion
 		BEFORE UPDATE OF completed_at ON run_supervisor_tool_rounds
 		WHEN NEW.completed_at IS NOT NULL AND EXISTS (
@@ -26811,7 +26811,7 @@ CREATE TRIGGER trg_supervisor_tool_round_completion
 		BEGIN
 			SELECT RAISE(ABORT, 'supervisor tool round still has pending calls');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_stream_identity_immutable
 		BEFORE UPDATE OF stream_response_id, stream_item_id, stream_call_id
 		ON run_supervisor_tool_calls
@@ -26821,7 +26821,7 @@ CREATE TRIGGER trg_supervisor_tool_stream_identity_immutable
 		BEGIN
 			SELECT RAISE(ABORT, 'supervisor tool stream identity is immutable');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_supervisor_tool_stream_identity_insert
 		BEFORE INSERT ON run_supervisor_tool_calls
 		WHEN NOT (
@@ -26837,17 +26837,17 @@ CREATE TRIGGER trg_supervisor_tool_stream_identity_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'supervisor tool stream identity is incomplete');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_attachment_binding BEFORE INSERT ON thread_message_attachments WHEN NOT EXISTS (
 		SELECT 1 FROM operator_steering_messages m JOIN thread_runs tr ON tr.run_id=m.run_id
 		JOIN threads t ON t.id=tr.thread_id JOIN workspace_file_attachments f ON f.workspace_id=t.workspace_id
 		WHERE m.id=NEW.message_id AND f.id=NEW.attachment_id AND m.status='pending' AND NEW.ordinal<m.attachment_count
 	) BEGIN SELECT RAISE(ABORT,'Thread uploaded file workspace binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_attachment_immutable BEFORE UPDATE ON thread_message_attachments BEGIN SELECT RAISE(ABORT,'Thread uploaded file binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_attachment_nodelete BEFORE DELETE ON thread_message_attachments BEGIN SELECT RAISE(ABORT,'Thread uploaded file binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_bound_session_status_guard
 		BEFORE UPDATE OF status ON sessions
 		WHEN
@@ -26871,9 +26871,9 @@ CREATE TRIGGER trg_thread_bound_session_status_guard
 			SELECT RAISE(ABORT,
 				'Thread-bound Session status must be changed through Thread lifecycle');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_drydock_binding_delete BEFORE DELETE ON thread_drydock_bindings BEGIN SELECT RAISE(ABORT,'Thread working directory history is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_drydock_binding_insert BEFORE INSERT ON thread_drydock_bindings
   WHEN NOT EXISTS (
    SELECT 1 FROM threads thread JOIN thread_runs next ON next.thread_id=thread.id AND next.run_id=NEW.run_id
@@ -26894,22 +26894,22 @@ CREATE TRIGGER trg_thread_drydock_binding_insert BEFORE INSERT ON thread_drydock
     AND NOT EXISTS(SELECT 1 FROM workspace_checkpoint_transactions pending JOIN run_file_drydock_bindings owner ON owner.run_id=pending.run_id
       WHERE owner.drydock_id=d.id AND pending.status IN ('prepared','applying'))
   ) BEGIN SELECT RAISE(ABORT,'Thread working directory binding is not an exact quiescent successor'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_drydock_binding_update BEFORE UPDATE ON thread_drydock_bindings BEGIN SELECT RAISE(ABORT,'Thread working directory history is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_events_delete_immutable
 		BEFORE DELETE ON thread_events
 		BEGIN SELECT RAISE(ABORT, 'thread events are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_events_update_immutable
 		BEFORE UPDATE ON thread_events
 		BEGIN SELECT RAISE(ABORT, 'thread events are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_execution_permission_operation_delete_immutable
 		BEFORE DELETE ON thread_execution_permission_operations BEGIN
 			SELECT RAISE(ABORT, 'Thread execution permission operation cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_execution_permission_operation_insert
 		BEFORE INSERT ON thread_execution_permission_operations
 		WHEN NOT EXISTS (
@@ -26968,17 +26968,17 @@ CREATE TRIGGER trg_thread_execution_permission_operation_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Thread execution permission operation binding is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_execution_permission_operation_update_immutable
 		BEFORE UPDATE ON thread_execution_permission_operations BEGIN
 			SELECT RAISE(ABORT, 'Thread execution permission operation cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_execution_permission_snapshot_delete_immutable
 		BEFORE DELETE ON thread_execution_permission_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Thread execution permission snapshot cannot be deleted');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_execution_permission_snapshot_insert
 		BEFORE INSERT ON thread_execution_permission_snapshots
 		WHEN NEW.protocol_version <> 'thread_execution_permission.v2' OR NOT EXISTS (
@@ -27007,33 +27007,33 @@ CREATE TRIGGER trg_thread_execution_permission_snapshot_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'Thread execution permission binding or transition is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_execution_permission_snapshot_update_immutable
 		BEFORE UPDATE ON thread_execution_permission_snapshots BEGIN
 			SELECT RAISE(ABORT, 'Thread execution permission snapshot cannot be updated');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_image_binding BEFORE INSERT ON thread_message_images WHEN NOT EXISTS (
 		SELECT 1 FROM operator_steering_messages m JOIN thread_runs tr ON tr.run_id=m.run_id
 		JOIN threads t ON t.id=tr.thread_id JOIN workspace_image_attachments i ON i.workspace_id=t.workspace_id
 		WHERE m.id=NEW.message_id AND i.id=NEW.image_id AND m.status='pending' AND NEW.ordinal<m.image_count
 	) BEGIN SELECT RAISE(ABORT, 'Thread image workspace binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_image_immutable BEFORE UPDATE ON thread_message_images BEGIN SELECT RAISE(ABORT, 'Thread image binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_image_nodelete BEFORE DELETE ON thread_message_images BEGIN SELECT RAISE(ABORT, 'Thread image binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_initial_project AFTER INSERT ON threads BEGIN
 	 INSERT INTO thread_project_assignments(thread_id,project_workspace_id,version)
 	 VALUES(NEW.id, CASE WHEN EXISTS(SELECT 1 FROM projectless_workspace_allocations WHERE workspace_id=NEW.workspace_id) THEN '' ELSE NEW.workspace_id END, 1); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_mcp_reference_delete BEFORE DELETE ON thread_mcp_references
 	 BEGIN SELECT RAISE(ABORT,'MCP reference receipts are retained'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_mcp_reference_insert BEFORE INSERT ON thread_mcp_references
 	 WHEN NEW.state!='pending' OR NEW.receipt!='' OR NEW.result_json!='' OR NEW.evidence_message_id IS NOT NULL
 	 BEGIN SELECT RAISE(ABORT,'MCP reference must begin as an unconsumed message selection'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_mcp_reference_update BEFORE UPDATE ON thread_mcp_references
 	 WHEN NEW.intent_digest!=OLD.intent_digest OR NEW.position!=OLD.position OR NEW.operation_id!=OLD.operation_id
 	 OR NEW.reference_json!=OLD.reference_json OR NEW.requested_by!=OLD.requested_by
@@ -27044,18 +27044,18 @@ CREATE TRIGGER trg_thread_mcp_reference_update BEFORE UPDATE ON thread_mcp_refer
 	  WHERE evidence.id=NEW.evidence_message_id AND evidence.session_id=run.session_id
 	   AND evidence.source_kind='tool_result' AND evidence.source_ref=NEW.operation_id AND evidence.instruction_authorized=0))
 	 BEGIN SELECT RAISE(ABORT,'MCP reference selection and completed result are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_message_attachments_immutable BEFORE UPDATE OF attachments_json ON thread_message_intents WHEN NEW.attachments_json<>OLD.attachments_json BEGIN SELECT RAISE(ABORT,'Thread uploaded files are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_message_images_immutable BEFORE UPDATE OF images_json ON thread_message_intents WHEN NEW.images_json <> OLD.images_json BEGIN SELECT RAISE(ABORT, 'Thread images are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_message_intent_binding BEFORE UPDATE ON thread_message_intents
 		WHEN (NEW.run_id IS NOT NULL AND NOT EXISTS
 			(SELECT 1 FROM thread_runs WHERE thread_id = NEW.thread_id AND run_id = NEW.run_id))
 		OR (NEW.message_id IS NOT NULL AND NOT EXISTS
 			(SELECT 1 FROM operator_steering_messages WHERE id = NEW.message_id AND run_id = NEW.run_id))
 		BEGIN SELECT RAISE(ABORT, 'Thread message intent Run or message binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_message_intent_immutable BEFORE UPDATE ON thread_message_intents
 		WHEN NEW.operation_key_digest <> OLD.operation_key_digest OR NEW.thread_id <> OLD.thread_id
 		OR NEW.request_fingerprint <> OLD.request_fingerprint OR NEW.files_json <> OLD.files_json
@@ -27064,7 +27064,7 @@ CREATE TRIGGER trg_thread_message_intent_immutable BEFORE UPDATE ON thread_messa
 		OR (OLD.message_id IS NOT NULL AND NEW.message_id IS NOT OLD.message_id)
 		OR NEW.rejected < OLD.rejected
 		BEGIN SELECT RAISE(ABORT, 'Thread message intent binding is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_peer_binding BEFORE INSERT ON thread_peer_messages WHEN NOT EXISTS (
 		 SELECT 1 FROM threads source JOIN threads target ON target.workspace_id=source.workspace_id
 		 JOIN thread_runs origin ON origin.thread_id=source.id AND origin.run_id=NEW.source_run_id
@@ -27074,7 +27074,7 @@ CREATE TRIGGER trg_thread_peer_binding BEFORE INSERT ON thread_peer_messages WHE
 		 AND source.status='active' AND target.status='active' AND message.id=NEW.steering_message_id
 		 AND message.status='pending' AND message.delivery_mode='next_turn' AND message.image_count=0 AND message.attachment_count=0)
 		 BEGIN SELECT RAISE(ABORT,'Peer message scope binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_peer_identity_immutable BEFORE UPDATE ON thread_peer_messages
 		 WHEN NEW.id IS NOT OLD.id OR NEW.source_thread_id IS NOT OLD.source_thread_id OR NEW.target_thread_id IS NOT OLD.target_thread_id
 		 OR NEW.steering_message_id IS NOT OLD.steering_message_id OR NEW.source_run_id IS NOT OLD.source_run_id
@@ -27082,7 +27082,7 @@ CREATE TRIGGER trg_thread_peer_identity_immutable BEFORE UPDATE ON thread_peer_m
 		 OR NEW.reply_to IS NOT OLD.reply_to OR NEW.depth IS NOT OLD.depth OR NEW.created_at IS NOT OLD.created_at
 		 OR (OLD.delivered_at IS NOT NULL AND NEW.delivered_at IS NOT OLD.delivered_at)
 		 BEGIN SELECT RAISE(ABORT,'Peer message identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_plan_continuation_event_insert
  BEFORE INSERT ON run_events WHEN NEW.type='thread.plan_continued' AND (
  NEW.source!='thread_plan_continuation' OR NOT EXISTS (
@@ -27143,7 +27143,7 @@ CREATE TRIGGER trg_thread_plan_continuation_event_insert
                  AND source.completion_event_id=json_extract(entry.value,'$.completion_event_id'))))
    )
  )) BEGIN SELECT RAISE(ABORT,'Thread Plan continuation source is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_plan_direction_source_insert
  BEFORE INSERT ON plan_delivery_directions
  WHEN EXISTS (SELECT 1 FROM run_events event WHERE event.subject_id=NEW.proposal_id
@@ -27156,7 +27156,7 @@ CREATE TRIGGER trg_thread_plan_direction_source_insert
      AND original.title=NEW.title AND original.summary=NEW.summary
      AND original.tradeoffs_json=NEW.tradeoffs_json AND original.module_count=NEW.module_count
  ) BEGIN SELECT RAISE(ABORT,'Thread Plan direction differs from its source'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_plan_module_source_insert
  BEFORE INSERT ON plan_delivery_modules
  WHEN EXISTS (SELECT 1 FROM run_events event WHERE event.subject_id=NEW.proposal_id
@@ -27169,11 +27169,11 @@ CREATE TRIGGER trg_thread_plan_module_source_insert
      AND original.ordinal=NEW.ordinal AND original.title=NEW.title AND original.objective=NEW.objective
      AND original.acceptance_json=NEW.acceptance_json AND original.dependencies_json=NEW.dependencies_json
  ) BEGIN SELECT RAISE(ABORT,'Thread Plan module differs from its source'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_project_move_immutable BEFORE UPDATE ON thread_project_moves BEGIN SELECT RAISE(ABORT,'Thread project move receipt is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_project_move_nodelete BEFORE DELETE ON thread_project_moves BEGIN SELECT RAISE(ABORT,'Thread project move receipt is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_run_insert_session_lifecycle
 		BEFORE INSERT ON thread_runs
 		WHEN NOT EXISTS (
@@ -27188,11 +27188,11 @@ CREATE TRIGGER trg_thread_run_insert_session_lifecycle
 		BEGIN
 			SELECT RAISE(ABORT, 'thread Run Session lifecycle is invalid');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_runs_delete_immutable
 		BEFORE DELETE ON thread_runs
 		BEGIN SELECT RAISE(ABORT, 'thread Run bindings are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_runs_insert_projection
 		AFTER INSERT ON thread_runs
 		BEGIN
@@ -27206,7 +27206,7 @@ CREATE TRIGGER trg_thread_runs_insert_projection
 				updated_at = NEW.created_at
 			WHERE id = NEW.thread_id;
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_runs_scope_insert
 		BEFORE INSERT ON thread_runs
 		WHEN NOT EXISTS (
@@ -27221,7 +27221,7 @@ CREATE TRIGGER trg_thread_runs_scope_insert
 				AND COALESCE(session_record.workspace_id, '') = thread_record.workspace_id
 		)
 		BEGIN SELECT RAISE(ABORT, 'thread Run scope is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_runs_single_active_insert
 		BEFORE INSERT ON thread_runs
 		WHEN (SELECT status FROM runs WHERE id = NEW.run_id)
@@ -27233,11 +27233,11 @@ CREATE TRIGGER trg_thread_runs_single_active_insert
 				AND run.status NOT IN ('completed','failed','cancelled')
 		)
 		BEGIN SELECT RAISE(ABORT, 'thread already has an active Run'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_runs_update_immutable
 		BEFORE UPDATE ON thread_runs
 		BEGIN SELECT RAISE(ABORT, 'thread Run bindings are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_status_projects_bound_sessions
 		AFTER UPDATE OF status ON threads
 		WHEN NEW.status <> OLD.status
@@ -27254,7 +27254,7 @@ CREATE TRIGGER trg_thread_status_projects_bound_sessions
 						AND binding.run_id = NEW.active_run_id
 						AND run.status NOT IN ('completed', 'failed', 'cancelled'));
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_thread_workspace_transition BEFORE UPDATE OF workspace_id,mission_id ON threads WHEN NOT EXISTS (
  SELECT 1 FROM thread_project_moves move JOIN runs r ON r.id=move.successor_run_id JOIN missions m ON m.id=r.mission_id
  JOIN sessions s ON s.id=r.session_id JOIN runs predecessor ON predecessor.id=move.predecessor_run_id
@@ -27262,19 +27262,19 @@ CREATE TRIGGER trg_thread_workspace_transition BEFORE UPDATE OF workspace_id,mis
  AND r.status='created' AND r.mission_id=NEW.mission_id AND m.workspace_id=NEW.workspace_id AND s.workspace_id=NEW.workspace_id
  AND NOT EXISTS(SELECT 1 FROM thread_runs used WHERE used.run_id=r.id))
  BEGIN SELECT RAISE(ABORT,'Thread workspace change requires a fresh Run and move receipt'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_threads_binding_immutable BEFORE UPDATE OF protocol_version,created_at ON threads BEGIN SELECT RAISE(ABORT,'Thread identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_artifact_attempt_quota
 		BEFORE INSERT ON ui_evidence_artifacts
 		WHEN (SELECT COALESCE(SUM(size_bytes), 0) FROM ui_evidence_artifacts
 			WHERE attempt_id = NEW.attempt_id) + NEW.size_bytes > 134217728
 		BEGIN SELECT RAISE(ABORT, 'UI evidence attempt artifact quota exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_artifact_delete_immutable
 		BEFORE DELETE ON ui_evidence_artifacts
 		BEGIN SELECT RAISE(ABORT, 'UI evidence artifact cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_artifact_insert_running
 		BEFORE INSERT ON ui_evidence_artifacts
 		WHEN NOT EXISTS (SELECT 1 FROM ui_evidence_attempts
@@ -27296,17 +27296,17 @@ CREATE TRIGGER trg_ui_evidence_artifact_insert_running
 						'$.environment.viewport.dpr')) <= 1))
 				AND julianday(NEW.created_at) >= julianday(started_at))
 		BEGIN SELECT RAISE(ABORT, 'UI evidence artifacts require the exact running attempt'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_artifact_store_quota
 		BEFORE INSERT ON ui_evidence_artifacts
 		WHEN (SELECT COALESCE(SUM(size_bytes), 0) FROM ui_evidence_artifacts)
 			+ NEW.size_bytes > 2147483648
 		BEGIN SELECT RAISE(ABORT, 'UI evidence artifact store quota exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_artifact_update_immutable
 		BEFORE UPDATE ON ui_evidence_artifacts
 		BEGIN SELECT RAISE(ABORT, 'UI evidence artifact cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_artifact_totals
 		BEFORE UPDATE ON ui_evidence_attempts
 		WHEN NEW.artifact_count != (SELECT COUNT(*) FROM ui_evidence_artifacts
@@ -27315,11 +27315,11 @@ CREATE TRIGGER trg_ui_evidence_attempt_artifact_totals
 				FROM ui_evidence_artifacts WHERE attempt_id = NEW.id)
 		BEGIN SELECT RAISE(ABORT,
 			'UI evidence attempt artifact totals do not match immutable artifacts'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_delete_immutable
 		BEFORE DELETE ON ui_evidence_attempts
 		BEGIN SELECT RAISE(ABORT, 'UI evidence attempt cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_identity_immutable
 		BEFORE UPDATE ON ui_evidence_attempts
 		WHEN NEW.id != OLD.id OR NEW.operation_digest != OLD.operation_digest
@@ -27330,7 +27330,7 @@ CREATE TRIGGER trg_ui_evidence_attempt_identity_immutable
 			OR NEW.source_commit != OLD.source_commit OR NEW.dirty_digest != OLD.dirty_digest
 			OR NEW.manifest_json != OLD.manifest_json OR NEW.created_at != OLD.created_at
 		BEGIN SELECT RAISE(ABORT, 'UI evidence manifest identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_pass_complete
 		BEFORE UPDATE ON ui_evidence_attempts
 		WHEN NEW.status = 'passed' AND (
@@ -27343,7 +27343,7 @@ CREATE TRIGGER trg_ui_evidence_attempt_pass_complete
 					'accessibility', 'console', 'network', 'performance')) != 6)
 		BEGIN SELECT RAISE(ABORT,
 			'passed UI evidence requires every manifest step and core artifact'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_run_binding
 		BEFORE INSERT ON ui_evidence_attempts
 		WHEN NOT EXISTS (SELECT 1 FROM runs run
@@ -27353,7 +27353,7 @@ CREATE TRIGGER trg_ui_evidence_attempt_run_binding
 				AND mission.workspace_id = NEW.workspace_id)
 		BEGIN SELECT RAISE(ABORT,
 			'UI evidence manifest does not match its exact Run binding'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_terminal_time
 		BEFORE UPDATE ON ui_evidence_attempts
 		WHEN NEW.status IN ('passed', 'failed', 'cancelled', 'timed_out', 'interrupted')
@@ -27365,7 +27365,7 @@ CREATE TRIGGER trg_ui_evidence_attempt_terminal_time
 					AND julianday(created_at) > julianday(NEW.completed_at)))
 		BEGIN SELECT RAISE(ABORT,
 			'UI evidence completion precedes its immutable evidence'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_attempt_transition
 		BEFORE UPDATE ON ui_evidence_attempts
 		WHEN NEW.version != OLD.version + 1 OR NOT (
@@ -27373,11 +27373,11 @@ CREATE TRIGGER trg_ui_evidence_attempt_transition
 			(OLD.status = 'running' AND NEW.status IN
 				('passed', 'failed', 'cancelled', 'timed_out', 'interrupted')))
 		BEGIN SELECT RAISE(ABORT, 'UI evidence attempt transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_step_delete_immutable
 		BEFORE DELETE ON ui_evidence_steps
 		BEGIN SELECT RAISE(ABORT, 'UI evidence step cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_step_insert_running
 		BEFORE INSERT ON ui_evidence_steps
 		WHEN NOT EXISTS (SELECT 1 FROM ui_evidence_attempts
@@ -27389,19 +27389,19 @@ CREATE TRIGGER trg_ui_evidence_step_insert_running
 				AND julianday(NEW.started_at) >= julianday(started_at))
 		BEGIN SELECT RAISE(ABORT,
 			'UI evidence step must match the exact running manifest'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_ui_evidence_step_update_immutable
 		BEFORE UPDATE ON ui_evidence_steps
 		BEGIN SELECT RAISE(ABORT, 'UI evidence step cannot be updated'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_citation_delete_immutable
 			BEFORE DELETE ON web_evidence_citations
 			BEGIN SELECT RAISE(ABORT, 'web evidence citation cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_citation_immutable
 			BEFORE UPDATE ON web_evidence_citations
 			BEGIN SELECT RAISE(ABORT, 'web evidence citation is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_citation_scope
 			BEFORE INSERT ON web_evidence_citations
 			WHEN NOT EXISTS (SELECT 1 FROM web_evidence_snapshots snapshot
@@ -27409,38 +27409,38 @@ CREATE TRIGGER trg_web_evidence_citation_scope
 					AND snapshot.run_id = NEW.run_id
 					AND snapshot.state IN ('fetched', 'partial'))
 			BEGIN SELECT RAISE(ABORT, 'web citation requires a fetched same-Run snapshot'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_operation_delete_immutable
 			BEFORE DELETE ON web_evidence_operations
 			BEGIN SELECT RAISE(ABORT, 'web evidence operation cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_operation_immutable
 			BEFORE UPDATE ON web_evidence_operations
 			BEGIN SELECT RAISE(ABORT, 'web evidence operation is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_snapshot_delete_immutable
 			BEFORE DELETE ON web_evidence_snapshots
 			BEGIN SELECT RAISE(ABORT, 'web evidence snapshot cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_snapshot_immutable
 			BEFORE UPDATE ON web_evidence_snapshots
 			BEGIN SELECT RAISE(ABORT, 'web evidence snapshot is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_snapshot_scope
 			BEFORE INSERT ON web_evidence_snapshots
 			WHEN NOT EXISTS (SELECT 1 FROM web_evidence_sources source
 				WHERE source.id = NEW.source_id AND source.run_id = NEW.run_id
 					AND source.mission_id = NEW.mission_id)
 			BEGIN SELECT RAISE(ABORT, 'web snapshot source scope mismatch'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_source_delete_immutable
 			BEFORE DELETE ON web_evidence_sources
 			BEGIN SELECT RAISE(ABORT, 'web evidence source cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_source_immutable
 			BEFORE UPDATE ON web_evidence_sources
 			BEGIN SELECT RAISE(ABORT, 'web evidence source is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_evidence_source_scope
 			BEFORE INSERT ON web_evidence_sources
 			WHEN NOT EXISTS (SELECT 1 FROM runs run
@@ -27448,11 +27448,11 @@ CREATE TRIGGER trg_web_evidence_source_scope
 				WHERE run.id = NEW.run_id AND run.mission_id = NEW.mission_id
 					AND mission.workspace_id = NEW.workspace_id)
 			BEGIN SELECT RAISE(ABORT, 'web source Run scope mismatch'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_fetch_authorizations_delete_immutable
 		BEFORE DELETE ON web_fetch_authorizations
 		BEGIN SELECT RAISE(ABORT, 'web fetch authorization cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_fetch_authorizations_identity_immutable
 		BEFORE UPDATE ON web_fetch_authorizations
 		WHEN NEW.id <> OLD.id OR NEW.approval_id <> OLD.approval_id OR
@@ -27465,7 +27465,7 @@ CREATE TRIGGER trg_web_fetch_authorizations_identity_immutable
 			NEW.request_fingerprint <> OLD.request_fingerprint OR
 			NEW.requested_by <> OLD.requested_by OR NEW.created_at <> OLD.created_at
 		BEGIN SELECT RAISE(ABORT, 'web fetch authorization identity is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_web_fetch_failure_observation_handoff_item_insert
 		 BEFORE INSERT ON run_execution_handoff_items
 		 WHEN EXISTS (SELECT 1 FROM run_execution_handoff_operations operation
@@ -27511,7 +27511,7 @@ CREATE TRIGGER trg_web_fetch_failure_observation_handoff_item_insert
 	     AND json_extract(failure.payload_json,'$.error')=checkpoint.last_error)
 	 AND message.id=NEW.message_id AND message.sequence=NEW.message_sequence))
 		 BEGIN SELECT RAISE(ABORT, 'Historical web fetch observation item binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_work_item_owner_agent_insert
 		BEFORE INSERT ON work_items
 		WHEN NEW.owner_agent_id IS NOT NULL AND NOT EXISTS (
@@ -27522,7 +27522,7 @@ CREATE TRIGGER trg_work_item_owner_agent_insert
 		BEGIN
 			SELECT RAISE(ABORT, 'work item owner Agent does not belong to Run');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_work_item_owner_agent_update
 		BEFORE UPDATE OF owner_agent_id, run_id ON work_items
 		WHEN NEW.owner_agent_id IS NOT NULL AND (
@@ -27540,24 +27540,24 @@ CREATE TRIGGER trg_work_item_owner_agent_update
 		BEGIN
 			SELECT RAISE(ABORT, 'work item owner Agent does not belong to Run');
 		END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_worker_parent_history_snapshot_immutable BEFORE UPDATE ON worker_parent_history_snapshots
  BEGIN SELECT RAISE(ABORT,'Worker parent history snapshot is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_blob_content_immutable
 		BEFORE UPDATE OF sha256, size_bytes, content, created_at ON workspace_checkpoint_blobs
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint blob content is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_blob_delete_referenced
 		BEFORE DELETE ON workspace_checkpoint_blobs WHEN OLD.reference_count != 0
 		BEGIN SELECT RAISE(ABORT, 'referenced workspace checkpoint blobs cannot be deleted'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_blob_reference
 		AFTER INSERT ON workspace_checkpoints WHEN NEW.index_blob_sha256 != ''
 		BEGIN UPDATE workspace_checkpoint_blobs
 			SET reference_count = reference_count + 1
 			WHERE sha256 = NEW.index_blob_sha256; END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_blob_store_quota
 		BEFORE INSERT ON workspace_checkpoint_blobs
 		WHEN NOT EXISTS (SELECT 1 FROM workspace_checkpoint_blobs
@@ -27565,31 +27565,31 @@ CREATE TRIGGER trg_workspace_checkpoint_blob_store_quota
 			AND (SELECT COALESCE(SUM(size_bytes), 0) FROM workspace_checkpoint_blobs)
 			+ NEW.size_bytes > 2147483648
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint blob store quota exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_delete_immutable
 		BEFORE DELETE ON workspace_checkpoints
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoints are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_entry_blob_reference
 		AFTER INSERT ON workspace_checkpoint_entries WHEN NEW.blob_sha256 != ''
 		BEGIN UPDATE workspace_checkpoint_blobs
 			SET reference_count = reference_count + 1
 			WHERE sha256 = NEW.blob_sha256; END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_entry_delete_immutable
 		BEFORE DELETE ON workspace_checkpoint_entries
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint entries are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_entry_insert_unsealed
 		BEFORE INSERT ON workspace_checkpoint_entries
 		WHEN NOT EXISTS (SELECT 1 FROM workspace_checkpoints
 			WHERE id = NEW.checkpoint_id AND sealed = 0)
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint entries require an unsealed checkpoint'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_entry_update_immutable
 		BEFORE UPDATE ON workspace_checkpoint_entries
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint entries are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_insert_scope
 		BEFORE INSERT ON workspace_checkpoints
 		WHEN NOT EXISTS (
@@ -27609,18 +27609,18 @@ CREATE TRIGGER trg_workspace_checkpoint_insert_scope
  AND drydock.state<>'cleaned' AND (owner.thread_id='' OR thread.last_run_id=owner.run_id)
 		)
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint Run binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_insert_unsealed
 		BEFORE INSERT ON workspace_checkpoints WHEN NEW.sealed != 0
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint must be assembled unsealed'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_metadata_quota
 		BEFORE INSERT ON workspace_checkpoints
 		WHEN (SELECT COUNT(*) FROM workspace_checkpoints) >= 10000
 			OR (SELECT COALESCE(SUM(entry_count), 0) FROM workspace_checkpoints)
 				+ NEW.entry_count > 2000000
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint metadata quota exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_parent_binding
 		BEFORE INSERT ON workspace_checkpoints WHEN NEW.parent_checkpoint_id != ''
 			AND NOT EXISTS (SELECT 1 FROM workspace_checkpoints parent
@@ -27633,7 +27633,7 @@ CREATE TRIGGER trg_workspace_checkpoint_parent_binding
  AND previous.workspace_id=parent.workspace_id AND current.workspace_id=NEW.workspace_id
  AND d.last_checkpoint_id=parent.id)) AND parent.workspace_id = NEW.workspace_id)
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint parent binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_run_state_insert_binding
 		BEFORE INSERT ON workspace_checkpoint_run_state
 		WHEN NOT EXISTS (SELECT 1 FROM workspace_checkpoints checkpoint
@@ -27648,7 +27648,7 @@ CREATE TRIGGER trg_workspace_checkpoint_run_state_insert_binding
 					AND transaction_record.status IN ('completed', 'failed', 'interrupted')
 					AND transaction_record.after_checkpoint_id = NEW.current_checkpoint_id))
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint Run state binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_run_state_update_binding
 		BEFORE UPDATE ON workspace_checkpoint_run_state
 		WHEN NEW.run_id != OLD.run_id OR NEW.workspace_id != OLD.workspace_id
@@ -27665,7 +27665,7 @@ CREATE TRIGGER trg_workspace_checkpoint_run_state_update_binding
 					AND transaction_record.status IN ('completed', 'failed', 'interrupted')
 					AND transaction_record.after_checkpoint_id = NEW.current_checkpoint_id))
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint Run state transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_seal
 		BEFORE UPDATE ON workspace_checkpoints
 		WHEN OLD.sealed != 0 OR NEW.sealed != 1
@@ -27697,11 +27697,11 @@ CREATE TRIGGER trg_workspace_checkpoint_seal
 					AND NOT EXISTS (SELECT 1 FROM workspace_checkpoint_blobs blob
 						WHERE blob.sha256 = entry.blob_sha256))
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint seal is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_transaction_delete_immutable
 		BEFORE DELETE ON workspace_checkpoint_transactions
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint transactions are immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_transaction_insert_binding
 		BEFORE INSERT ON workspace_checkpoint_transactions
 		WHEN NOT EXISTS (SELECT 1 FROM workspace_checkpoints checkpoint
@@ -27747,12 +27747,12 @@ CREATE TRIGGER trg_workspace_checkpoint_transaction_insert_binding
  AND (current.thread_id='' OR thread.last_run_id=current.run_id))))
 					AND checkpoint.workspace_id = NEW.workspace_id))
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint transaction binding is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_transaction_quota
 		BEFORE INSERT ON workspace_checkpoint_transactions
 		WHEN (SELECT COUNT(*) FROM workspace_checkpoint_transactions) >= 20000
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint transaction quota exceeded'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_checkpoint_transaction_update
 		BEFORE UPDATE ON workspace_checkpoint_transactions
 		WHEN NEW.id != OLD.id OR NEW.protocol_version != OLD.protocol_version
@@ -27784,13 +27784,21 @@ CREATE TRIGGER trg_workspace_checkpoint_transaction_update
 			OR (OLD.status = 'applying' AND NEW.status NOT IN
 				('applying', 'completed', 'failed', 'interrupted'))
 		BEGIN SELECT RAISE(ABORT, 'workspace checkpoint transaction transition is invalid'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_file_attachment_immutable BEFORE UPDATE ON workspace_file_attachments BEGIN SELECT RAISE(ABORT,'Uploaded file is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_file_attachment_nodelete BEFORE DELETE ON workspace_file_attachments BEGIN SELECT RAISE(ABORT,'Uploaded file is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_image_immutable BEFORE UPDATE ON workspace_image_attachments BEGIN SELECT RAISE(ABORT, 'Workspace image is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER trg_workspace_image_nodelete BEFORE DELETE ON workspace_image_attachments BEGIN SELECT RAISE(ABORT, 'Workspace image is immutable'); END;
--- traverse-board-clean-install-object-boundary --
+-- universal-code-clean-install-object-boundary --
+CREATE TRIGGER universal_code_projection_insert BEFORE INSERT ON sandbox_docker_input_projections
+            WHEN NEW.mount_target != '/run/universal-code/inputs'
+            BEGIN SELECT RAISE(ABORT, 'invalid input mount'); END;
+-- universal-code-clean-install-object-boundary --
+CREATE TRIGGER universal_code_projection_update BEFORE UPDATE OF mount_target ON sandbox_docker_input_projections
+            WHEN NEW.mount_target != OLD.mount_target
+            BEGIN SELECT RAISE(ABORT, 'immutable input mount'); END;
+-- universal-code-clean-install-object-boundary --
 CREATE TRIGGER workflow_definition_immutable BEFORE UPDATE ON workflow_definitions BEGIN SELECT RAISE(ABORT, 'workflow definitions are immutable'); END;

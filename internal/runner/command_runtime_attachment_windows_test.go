@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestCommandRuntimeAttachmentHostJobReceivesFixedInputWithoutChangingPermission(t *testing.T) {
@@ -21,7 +21,7 @@ func TestCommandRuntimeAttachmentHostJobReceivesFixedInputWithoutChangingPermiss
 		t.Fatal(err)
 	}
 	spec := commandRuntimeTestPowerShellSpec()
-	spec.Script = `Get-Content -LiteralPath "$env:TRAVERSE_ATTACHMENTS_DIR/original.txt" -Raw -Encoding utf8`
+	spec.Script = `Get-Content -LiteralPath "$env:UNIVERSAL_CODE_ATTACHMENTS_DIR/original.txt" -Raw -Encoding utf8`
 	spec.TimeoutMilliseconds = 10000
 	resolved, err := NormalizeCommandRuntimeSpec(spec, root)
 	if err != nil {

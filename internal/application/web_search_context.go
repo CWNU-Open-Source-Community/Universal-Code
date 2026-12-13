@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 const (

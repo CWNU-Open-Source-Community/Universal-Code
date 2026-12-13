@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/waitgraph"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/waitgraph"
 )
 
 const (

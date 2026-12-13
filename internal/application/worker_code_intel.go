@@ -8,12 +8,12 @@ import (
 	"os"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func (s *AgentRunner) workerCodeIntelCapabilities(ctx context.Context, ref domain.AgentAttemptRef,

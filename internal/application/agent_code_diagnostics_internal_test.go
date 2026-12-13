@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 func TestAppliedDiagnosticDeltaRequiresReviewedServerIdentity(t *testing.T) {

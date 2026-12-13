@@ -8,11 +8,11 @@ import (
 	"os"
 	"strings"
 
-	"cyberagent-workbench/internal/releasegate"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/releasegate"
 )
 
 func main() {
-	binary := flag.String("binary", "", "exact TraverseBoard.exe")
+	binary := flag.String("binary", "", "exact Universal-Code.exe")
 	archive := flag.String("archive", "", "exact portable ZIP")
 	manifest := flag.String("portable-manifest", "", "portable-zip-manifest.json")
 	metadata := flag.String("release-metadata", "", "release-metadata.json")

@@ -11,13 +11,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 func (a *App) pluginCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp")
+		return errors.New("usage: universal-code plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp")
 	}
 	if err := a.ensureStore(); err != nil {
 		return err
@@ -41,7 +41,7 @@ func (a *App) pluginCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 {
-			return errors.New("usage: cyberagent plugin list [--plugin <id>] [--limit <n>]")
+			return errors.New("usage: universal-code plugin list [--plugin <id>] [--limit <n>]")
 		}
 		values, err := a.store.ListPluginInstallations(ctx, *pluginID, *limit)
 		if err != nil {
@@ -50,7 +50,7 @@ func (a *App) pluginCommand(ctx context.Context, args []string) error {
 		return writeExtensionJSON(a.out, values)
 	case "show":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent plugin show <installation-id>")
+			return errors.New("usage: universal-code plugin show <installation-id>")
 		}
 		value, err := a.store.GetPluginInstallation(ctx, args[1])
 		if err != nil {
@@ -68,7 +68,7 @@ func (a *App) pluginCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || *actor == "" {
-			return errors.New("usage: cyberagent plugin trust-publisher <installation-id> --by <actor>")
+			return errors.New("usage: universal-code plugin trust-publisher <installation-id> --by <actor>")
 		}
 		value, err := service.TrustPublisher(ctx, fs.Arg(0), *actor)
 		if err != nil {
@@ -83,7 +83,7 @@ func (a *App) pluginCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 || *generation < 1 || *actor == "" {
-			return errors.New("usage: cyberagent plugin revoke-publisher <fingerprint> --generation <n> --by <actor>")
+			return errors.New("usage: universal-code plugin revoke-publisher <fingerprint> --generation <n> --by <actor>")
 		}
 		value, err := service.RevokePublisher(ctx, fs.Arg(0), *generation, *actor)
 		if err != nil {
@@ -108,7 +108,7 @@ func (a *App) pluginStageCommand(ctx context.Context, service *plugins.Service,
 		return err
 	}
 	if fs.NArg() != 0 || *file == "" || *actor == "" {
-		return errors.New("usage: cyberagent plugin stage --file <plugin.zip> [--supersedes <installation-id>] --by <actor>")
+		return errors.New("usage: universal-code plugin stage --file <plugin.zip> [--supersedes <installation-id>] --by <actor>")
 	}
 	absolute, err := filepath.Abs(strings.TrimSpace(*file))
 	if err != nil {
@@ -148,7 +148,7 @@ func (a *App) pluginImportURLCommand(ctx context.Context, service *plugins.Servi
 		return err
 	}
 	if fs.NArg() != 0 || *rawURL == "" || *sha == "" || *actor == "" {
-		return errors.New("usage: cyberagent plugin import-url --url <https-url> --sha256 <hex> [--supersedes <installation-id>] --by <actor>")
+		return errors.New("usage: universal-code plugin import-url --url <https-url> --sha256 <hex> [--supersedes <installation-id>] --by <actor>")
 	}
 	raw, err := plugins.FetchPinnedHTTPS(ctx, *rawURL, *sha, nil)
 	if err != nil {
@@ -176,7 +176,7 @@ func (a *App) pluginImportGitCommand(ctx context.Context, service *plugins.Servi
 		return err
 	}
 	if fs.NArg() != 0 || *repository == "" || *commit == "" || *actor == "" {
-		return errors.New("usage: cyberagent plugin import-git --repo <https-url> --commit <sha> [--archive <path>] [--supersedes <installation-id>] --by <actor>")
+		return errors.New("usage: universal-code plugin import-git --repo <https-url> --commit <sha> [--archive <path>] [--supersedes <installation-id>] --by <actor>")
 	}
 	raw, err := plugins.FetchPinnedGitArchive(ctx, *repository, *commit, *archivePath, "")
 	if err != nil {
@@ -215,7 +215,7 @@ func (a *App) pluginReviewCommand(ctx context.Context, service *plugins.Service,
 		return err
 	}
 	if fs.NArg() != 1 || *action == "" || *fingerprint == "" || *generation < 1 || *actor == "" {
-		return errors.New("usage: cyberagent plugin review <installation-id> --action <action> --fingerprint <sha256> --generation <n> [--capabilities <list>] [--confirm-untrusted] --by <actor>")
+		return errors.New("usage: universal-code plugin review <installation-id> --action <action> --fingerprint <sha256> --generation <n> [--capabilities <list>] [--confirm-untrusted] --by <actor>")
 	}
 	value, err := service.Review(ctx, fs.Arg(0), plugins.ReviewRequest{
 		Action: plugins.ReviewAction(*action), ExpectedPackageFingerprint: *fingerprint,
@@ -247,7 +247,7 @@ func (a *App) pluginRollbackCommand(ctx context.Context, service *plugins.Servic
 	}
 	if fs.NArg() != 1 || *targetID == "" || *currentFingerprint == "" ||
 		*targetFingerprint == "" || *currentGeneration < 1 || *targetGeneration < 1 || *actor == "" {
-		return errors.New("usage: cyberagent plugin rollback <current-id> --target <target-id> --current-fingerprint <sha256> --current-generation <n> --target-fingerprint <sha256> --target-generation <n> --capabilities <list> [--confirm-untrusted] --by <actor>")
+		return errors.New("usage: universal-code plugin rollback <current-id> --target <target-id> --current-fingerprint <sha256> --current-generation <n> --target-fingerprint <sha256> --target-generation <n> --capabilities <list> [--confirm-untrusted] --by <actor>")
 	}
 	current, target, err := service.Rollback(ctx, fs.Arg(0), *targetID,
 		plugins.RollbackRequest{ExpectedCurrentFingerprint: *currentFingerprint,
@@ -275,7 +275,7 @@ func (a *App) pluginStageMCPCommand(ctx context.Context, service *plugins.Servic
 		return err
 	}
 	if fs.NArg() != 1 || *workspaceID == "" {
-		return errors.New("usage: cyberagent plugin stage-mcp <installation-id> --scope <run|workspace> [--run <id>] --workspace <id>")
+		return errors.New("usage: universal-code plugin stage-mcp <installation-id> --scope <run|workspace> [--run <id>] --workspace <id>")
 	}
 	manager := a.newMCPClientManager()
 	if manager == nil {

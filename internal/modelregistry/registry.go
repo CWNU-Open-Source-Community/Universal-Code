@@ -13,8 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const ProtocolVersion = "model_availability.v2"
@@ -256,9 +256,9 @@ func buildRegistry(ctx context.Context, lookup EnvironmentLookup,
 		{name: "deepseek", apiKeyEnv: "DEEPSEEK_API_KEY", baseURLEnv: "DEEPSEEK_BASE_URL",
 			modelEnv: "DEEPSEEK_MODEL", timeoutEnv: "DEEPSEEK_TIMEOUT_SECONDS", defaultBaseURL: defaultDeepSeekBaseURL,
 			defaultModel: DefaultDeepSeekModel, disableThinking: true},
-		{name: "anthropic", apiKeyEnv: "CYBERAGENT_ANTHROPIC_API_KEY",
-			baseURLEnv: "CYBERAGENT_ANTHROPIC_BASE_URL", modelEnv: "CYBERAGENT_ANTHROPIC_MODEL",
-			timeoutEnv:     "CYBERAGENT_ANTHROPIC_TIMEOUT_SECONDS",
+		{name: "anthropic", apiKeyEnv: "UNIVERSAL_CODE_ANTHROPIC_API_KEY",
+			baseURLEnv: "UNIVERSAL_CODE_ANTHROPIC_BASE_URL", modelEnv: "UNIVERSAL_CODE_ANTHROPIC_MODEL",
+			timeoutEnv:     "UNIVERSAL_CODE_ANTHROPIC_TIMEOUT_SECONDS",
 			defaultBaseURL: defaultAnthropicURL, defaultModel: DefaultAnthropicModel},
 	}
 	for _, config := range configs {
@@ -268,17 +268,17 @@ func buildRegistry(ctx context.Context, lookup EnvironmentLookup,
 		}
 	}
 	if err := registry.registerOpenAIEnvironment(ctx, openAIEnvironment{
-		name: "openai", apiKeyEnv: "CYBERAGENT_OPENAI_API_KEY",
-		baseURLEnv: "CYBERAGENT_OPENAI_BASE_URL", modelEnv: "CYBERAGENT_OPENAI_MODEL",
-		timeoutEnv:     "CYBERAGENT_OPENAI_TIMEOUT_SECONDS",
+		name: "openai", apiKeyEnv: "UNIVERSAL_CODE_OPENAI_API_KEY",
+		baseURLEnv: "UNIVERSAL_CODE_OPENAI_BASE_URL", modelEnv: "UNIVERSAL_CODE_OPENAI_MODEL",
+		timeoutEnv:     "UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS",
 		defaultBaseURL: defaultOpenAIBaseURL, defaultModel: DefaultOpenAIModel,
 	}, lookup, credentials, strictCredentialReads); err != nil {
 		return nil, err
 	}
 	if err := registry.registerOllamaEnvironment(ctx, ollamaEnvironment{
-		name: "ollama", baseURLEnv: "CYBERAGENT_OLLAMA_BASE_URL",
-		modelEnv: "CYBERAGENT_OLLAMA_MODEL", defaultBaseURL: defaultOllamaBaseURL,
-		timeoutEnv: "CYBERAGENT_OLLAMA_TIMEOUT_SECONDS",
+		name: "ollama", baseURLEnv: "UNIVERSAL_CODE_OLLAMA_BASE_URL",
+		modelEnv: "UNIVERSAL_CODE_OLLAMA_MODEL", defaultBaseURL: defaultOllamaBaseURL,
+		timeoutEnv: "UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS",
 	}, lookup); err != nil {
 		return nil, err
 	}
@@ -1030,7 +1030,7 @@ func (r *Registry) registerOpenAIEnvironment(ctx context.Context, config openAIE
 }
 
 // registerOllamaEnvironment enables the keyless loopback provider only when
-// the operator explicitly configures CYBERAGENT_OLLAMA_BASE_URL and a default
+// the operator explicitly configures UNIVERSAL_CODE_OLLAMA_BASE_URL and a default
 // model. Without the explicit endpoint the provider stays not_configured; the
 // registry never scans the LAN or probes a default endpoint on its own.
 func (r *Registry) registerOllamaEnvironment(ctx context.Context, config ollamaEnvironment,

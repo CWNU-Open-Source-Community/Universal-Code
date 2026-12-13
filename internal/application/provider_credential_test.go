@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 type providerCredentialReloadFake struct {

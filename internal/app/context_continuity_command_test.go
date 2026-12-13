@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
 )
 
 func TestContextInstructionsAndExplicitMemoryCLI(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if stdout, stderr, code := executeTestCommand(t, "workspace", "init", "context-demo"); code != 0 || stderr != "" || !strings.Contains(stdout, "initialized") {
 		t.Fatalf("workspace init output=%q stderr=%q code=%d", stdout, stderr, code)
 	}
@@ -135,7 +135,7 @@ func TestContextInstructionsAndExplicitMemoryCLI(t *testing.T) {
 
 func TestSessionContinuityCLI_CheckpointTreeAndFork(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "branch-demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -193,7 +193,7 @@ func TestSessionContinuityCLI_CheckpointTreeAndFork(t *testing.T) {
 // errors are usage-classified so scripts can tell argument mistakes from
 // real failures.
 func TestContextInstructionsConfirmScopeIsDocumentedAndClassified(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "context", "instructions",
 		"--workspace", "no-such-ws", "--confirm",
 		"--expected-fingerprint", "deadbeef", "--expected-live-fingerprint", "deadbeef")

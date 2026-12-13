@@ -1,4 +1,4 @@
-# Traverse Board · 针路簿 Windows Desktop 测试矩阵 / Windows Desktop Test Matrix
+# Universal-Code Windows Desktop 测试矩阵 / Windows Desktop Test Matrix
 
 版本 / Version: desktop-test-matrix.v3
 
@@ -15,10 +15,10 @@
 | 维度 | 支持范围 |
 |---|---|
 | 操作系统 | Windows 10 x64（19044+）、Windows 11 x64（22000+） |
-| WebView2 Evergreen Runtime | `94.0.992.31` 或更新（`cmd/cyberagent-desktop/main_windows.go` 的 `minimumWebView2RuntimeVersion`） |
+| WebView2 Evergreen Runtime | `94.0.992.31` 或更新（`cmd/universal-code-desktop/main_windows.go` 的 `minimumWebView2RuntimeVersion`） |
 | DPI 缩放 | 100% / 125% / 150% / 200% |
 | 显示器 | 单显示器（最小 1024×768 窗口）与多显示器（不同缩放 + 窗口跨屏移动） |
-| 数据目录 | 默认 `%APPDATA%` 之外，测试时可用 `CYBERAGENT_HOME` 指向隔离目录 |
+| 数据目录 | 默认 `%APPDATA%` 之外，测试时可用 `UNIVERSAL_CODE_HOME` 指向隔离目录 |
 
 不支持项：不要求控制用户其他应用/浏览器；不把单一开发机结果作为全部 Windows 支持证明。
 
@@ -42,7 +42,7 @@
 | S6 | 离线启动 | 断网下冷启动成功（不依赖外部网络） | 脚本记录 + 截图 |
 | S7 | 首次 Standard Code 向导 | 零 Run 数据目录直接双击 EXE 后依次显示语言、Provider/凭证、Harness、Workspace、readiness、Trust；选择目录不自动信任，摘要未确认时不创建 Run，确认后一次性创建受限 Code Run | React 自动契约 + Windows 真机录屏/截图 + 脱敏 store 计数 |
 | S8 | rc.3 数据恢复 | 用既有数据目录直接重开；不强制显示首启向导，不改写旧 Run 权限/Trust，不恢复旧高权限 runtime、审批决定、租约、终端或后台 Worker | 脚本 kill/reopen + Go 升级安全测试 + 人工权限页确认 |
-| S9 | 显式 Safe View | `TraverseBoard.exe --safe-view` 能启动只读界面，bootstrap 无 control token，不能打开首次创建流程；与任意控制启动参数组合时启动失败 | Windows 参数测试 + 人工界面确认 |
+| S9 | 显式 Safe View | `Universal-Code.exe --safe-view` 能启动只读界面，bootstrap 无 control token，不能打开首次创建流程；与任意控制启动参数组合时启动失败 | Windows 参数测试 + 人工界面确认 |
 
 ## UI checklist（人工）/ Manual UI checklist
 
@@ -113,7 +113,7 @@ Issue #85 创建时未包含后来由 #117 / PR #120 加入的高级 Git 行；�
 - 路径中的个人秘密（`%USERPROFILE%`、用户名、Workspace 真实路径）
 - 聊天内容 / 模型输出正文
 
-脚本输出中的 `CYBERAGENT_HOME` 一律以隔离临时目录替换，不落盘真实主目录。
+脚本输出中的 `UNIVERSAL_CODE_HOME` 一律以隔离临时目录替换，不落盘真实主目录。
 
 ## 失败分类 / Failure classification
 
@@ -126,6 +126,6 @@ Issue #85 创建时未包含后来由 #117 / PR #120 加入的高级 Git 行；�
 ## 复现 / Reproduction
 
 1. 从待发布 commit 构建候选 EXE：`pwsh -File scripts/build-desktop.ps1 -Version <semver> -VerifyReproducible`。
-2. 运行自动矩阵：`pwsh -File scripts/desktop-test-matrix.ps1 -BinaryPath build/desktop/TraverseBoard.exe`；确认 `automated_status=pass`，并保留 `overall_status=needs_manual_evidence` 直到人工项完成。
+2. 运行自动矩阵：`pwsh -File scripts/desktop-test-matrix.ps1 -BinaryPath build/desktop/Universal-Code.exe`；确认 `automated_status=pass`，并保留 `overall_status=needs_manual_evidence` 直到人工项完成。
 3. 按 UI checklist 在 100/200% DPI、单/多显示器上人工核验并附脱敏截图；在隔离 VM 中执行 WebView2 异常和离线场景。
 4. 把每台主机的 JSON、脱敏截图和结果表附到 Issue；证据中的 SHA-256 必须与候选产物一致。

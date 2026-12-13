@@ -77,7 +77,7 @@ export function V2RecordPreferences({ onOpenHistory }: {
   const [navigation, setNavigation] = useState(readRunNavigationMode);
   const changeDensity = (value: Density) => {
     setDensity(value);
-    document.documentElement.dataset.prayuDensity = value;
+    document.documentElement.dataset.universalCodeDensity = value;
     persistDensity(value);
   };
   const changeNavigation = (value: RunNavigationMode) => {

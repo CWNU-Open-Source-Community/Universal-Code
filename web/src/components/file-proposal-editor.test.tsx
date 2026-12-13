@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../api/client";
 import type { FileEditProposalSourceView } from "../api/types";
 import { FileProposalEditor } from "./file-proposal-editor";
-import { applyPrayuTheme } from "../lib/appearance";
+import { applyUniversalCodeTheme } from "../lib/appearance";
 
 vi.mock("@monaco-editor/react", () => ({
   default: ({ value, onChange, theme }: { value: string; onChange: (value: string) => void; theme: string }) =>
@@ -26,7 +26,7 @@ describe("FileProposalEditor", () => {
 
   it("keeps the draft, selection and preview in place when switching to Sketchbook", async () => {
     const user = userEvent.setup();
-    applyPrayuTheme("dark", false);
+    applyUniversalCodeTheme("dark", false);
     render(<QueryClientProvider client={new QueryClient()}>
       <FileProposalEditor client={{} as APIClient} onClose={vi.fn()} runID="run-1" source={source} />
     </QueryClientProvider>);
@@ -35,7 +35,7 @@ describe("FileProposalEditor", () => {
     await user.type(editor, "after");
     editor.setSelectionRange(7, 12);
     editor.scrollTop = 22;
-    await act(async () => { applyPrayuTheme("sketchbook", false); });
+    await act(async () => { applyUniversalCodeTheme("sketchbook", false); });
     expect(screen.getByLabelText("Monaco proposal editor")).toBe(editor);
     expect(editor).toHaveAttribute("data-theme", "vs");
     expect(editor).toHaveValue("before\nafter");
@@ -45,7 +45,7 @@ describe("FileProposalEditor", () => {
     const preview = screen.getByLabelText("Monaco diff preview");
     expect(preview).toHaveAttribute("data-theme", "vs");
     preview.scrollTop = 44;
-    await act(async () => { applyPrayuTheme("dark", false); });
+    await act(async () => { applyUniversalCodeTheme("dark", false); });
     expect(screen.getByLabelText("Monaco diff preview")).toBe(preview);
     expect(preview).toHaveAttribute("data-theme", "vs-dark");
     expect(preview).toHaveTextContent("after");
@@ -64,9 +64,9 @@ describe("FileProposalEditor", () => {
       <FileProposalEditor client={client} onClose={vi.fn()} runID="run-1" source={source} />
     </QueryClientProvider>);
     const editor = await screen.findByLabelText("Monaco proposal editor");
-    await act(async () => { applyPrayuTheme("light", false); });
+    await act(async () => { applyUniversalCodeTheme("light", false); });
     expect(editor).toHaveAttribute("data-theme", "vs");
-    await act(async () => { applyPrayuTheme("dark", false); });
+    await act(async () => { applyUniversalCodeTheme("dark", false); });
     expect(editor).toHaveAttribute("data-theme", "vs-dark");
     await user.clear(editor);
     await user.type(editor, "after");

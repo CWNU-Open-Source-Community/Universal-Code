@@ -2,12 +2,12 @@ package application
 
 import (
 	"context"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 	"sort"
 	"strings"
 	"time"

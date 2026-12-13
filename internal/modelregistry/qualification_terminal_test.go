@@ -1,7 +1,7 @@
 package modelregistry
 
 import (
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"testing"
 )
 

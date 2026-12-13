@@ -19,10 +19,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 const (
@@ -856,7 +856,7 @@ func (w agentWorkspace) blocked(relative string, directory, includeHidden bool) 
 		return true
 	}
 	if relative == ".git" || strings.HasPrefix(relative, ".git/") ||
-		strings.HasPrefix(path.Base(relative), ".cyberagent-edit-") {
+		strings.HasPrefix(path.Base(relative), ".universal-code-edit-") {
 		return true
 	}
 	if !includeHidden {

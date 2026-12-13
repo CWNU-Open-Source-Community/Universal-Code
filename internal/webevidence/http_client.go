@@ -22,7 +22,7 @@ const (
 	DefaultMaxResponse           = 2 * 1024 * 1024
 	DefaultRedirectLimit         = 3
 	DefaultAddressLimit          = 32
-	WebEvidenceUserAgent         = "Traverse-Board-WebEvidence/1.0"
+	WebEvidenceUserAgent         = "Universal-Code-WebEvidence/1.0"
 )
 
 type DNSResolver interface {

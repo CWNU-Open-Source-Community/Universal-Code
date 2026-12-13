@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // InvocationSource identifies who is asking the control plane to activate a

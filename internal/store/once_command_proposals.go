@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 // Proposal domain types live in the runner package so the application layer

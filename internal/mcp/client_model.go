@@ -23,7 +23,7 @@ const (
 	ClientProtocolVersion       = "mcp-client.v1"
 	ServerRecordProtocolVersion = "mcp-client-server.v1"
 	CallAuditProtocolVersion    = "mcp-client-call-audit.v1"
-	ClientName                  = "prayu"
+	ClientName                  = "universal-code"
 	ClientVersion               = "1.0.0"
 
 	MaxClientServers          = 64

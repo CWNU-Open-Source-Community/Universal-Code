@@ -36,13 +36,13 @@ func TestDirectEXESigningPrepareNeedsOnlyPayloadAndMetadata(t *testing.T) {
 	payloadHash := fmt.Sprintf("%x", sha256.Sum256(payload))
 	metadata, err := json.Marshal(map[string]any{
 		"protocol_version": "portable_release_metadata.v1", "app_version": "v1.0.0",
-		"revision": strings.Repeat("a", 40), "binary_name": "TraverseBoard.exe",
+		"revision": strings.Repeat("a", 40), "binary_name": "Universal-Code.exe",
 		"sha256": payloadHash, "source_date_epoch": time.Now().Add(-time.Hour).Unix(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, data := range map[string][]byte{"TraverseBoard.exe": payload, "release-metadata.json": metadata} {
+	for name, data := range map[string][]byte{"Universal-Code.exe": payload, "release-metadata.json": metadata} {
 		if err := os.WriteFile(filepath.Join(fixture, name), data, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -63,6 +63,7 @@ func TestDirectEXESigningPrepareNeedsOnlyPayloadAndMetadata(t *testing.T) {
 	var request map[string]string
 	if err := json.Unmarshal(requestRaw, &request); err != nil ||
 		request["protocol_version"] != "direct_exe_signing_request.v1" ||
+		request["payload_name"] != "Universal-Code.exe" || request["public_artifact_name"] != "Universal-Code.exe" ||
 		request["payload_sha256"] != payloadHash || request["required_signer_subject"] != "CN=Fixture" {
 		t.Fatalf("prepared request = %s, err = %v", requestRaw, err)
 	}

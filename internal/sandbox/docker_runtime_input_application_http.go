@@ -196,11 +196,11 @@ func runtimeInputApplicationLabels(request DockerRuntimeInputApplicationRequest,
 	for _, label := range request.Spec.Labels {
 		labels[label.Name] = label.Value
 	}
-	labels["cyberagent.workbench.runtime-input.request"] = request.RequestFingerprint
-	labels["cyberagent.workbench.runtime-input.projection"] = request.ProjectionFingerprint
-	labels["cyberagent.workbench.runtime-input.role"] = role
+	labels["universal-code.workbench.runtime-input.request"] = request.RequestFingerprint
+	labels["universal-code.workbench.runtime-input.projection"] = request.ProjectionFingerprint
+	labels["universal-code.workbench.runtime-input.role"] = role
 	if mount != nil {
-		labels["cyberagent.workbench.runtime-input.item"] = mount.Item.ItemFingerprint
+		labels["universal-code.workbench.runtime-input.item"] = mount.Item.ItemFingerprint
 	}
 	return labels
 }
@@ -209,10 +209,10 @@ func runtimeInputVolumeLabels(request DockerRuntimeInputApplicationRequest,
 	mount DockerRuntimeInputApplicationMount,
 ) map[string]string {
 	return map[string]string{
-		"cyberagent.workbench.runtime-input.request":    request.RequestFingerprint,
-		"cyberagent.workbench.runtime-input.projection": request.ProjectionFingerprint,
-		"cyberagent.workbench.runtime-input.item":       mount.Item.ItemFingerprint,
-		"cyberagent.workbench.runtime-input.role":       "projection-volume",
+		"universal-code.workbench.runtime-input.request":    request.RequestFingerprint,
+		"universal-code.workbench.runtime-input.projection": request.ProjectionFingerprint,
+		"universal-code.workbench.runtime-input.item":       mount.Item.ItemFingerprint,
+		"universal-code.workbench.runtime-input.role":       "projection-volume",
 	}
 }
 
@@ -655,7 +655,7 @@ func (transport dockerEngineContainerWriteTransport) doRuntimeInputApplication(c
 			DockerRuntimeInputApplicationErrorInvalidResponse)
 	}
 	request.Header.Set("Accept", map[bool]string{true: "application/json", false: "*/*"}[wantJSON])
-	request.Header.Set("User-Agent", "cyberagent-workbench/docker-runtime-input-application-v1")
+	request.Header.Set("User-Agent", "github.com/CWNU-Open-Source-Community/Universal-Code/docker-runtime-input-application-v1")
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}

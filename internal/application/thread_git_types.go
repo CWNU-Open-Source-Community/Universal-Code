@@ -3,7 +3,7 @@ package application
 import (
 	"time"
 
-	"cyberagent-workbench/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
 )
 
 const ThreadGitProtocolVersion = "thread_git.v1"

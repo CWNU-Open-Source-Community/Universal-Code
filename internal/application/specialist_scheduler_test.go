@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/coordinator"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/waitgraph"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/coordinator"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/waitgraph"
 )
 
 func TestSpecialistSchedulerRunsTwoChildrenConcurrentlyWithinOneLease(t *testing.T) {
@@ -513,7 +513,7 @@ func newSpecialistSchedulerFixture(t testing.TB, provider llm.Provider, budget d
 	turnLimit int64, tokenLimit int64,
 ) (*store.SQLiteStore, domain.Run, []domain.AgentNode, *application.SpecialistScheduler) {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

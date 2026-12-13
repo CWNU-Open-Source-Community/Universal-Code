@@ -19,9 +19,9 @@ import (
 func TestWindowsLocalNodeTestRunnerWithIsolatedChildren(t *testing.T) {
 	// This opt-in is separate from the stock npm loader fixture. A compatible
 	// distribution must include libuv's AppContainer LOCAL pipe namespace fix.
-	source := os.Getenv("TRAVERSE_BOARD_NODE_LPAC_TEST_RUNNER_FIXTURE")
+	source := os.Getenv("UNIVERSAL_CODE_NODE_LPAC_TEST_RUNNER_FIXTURE")
 	if source == "" {
-		t.Skip("set TRAVERSE_BOARD_NODE_LPAC_TEST_RUNNER_FIXTURE to a compatible Node distribution for real LPAC test-runner validation")
+		t.Skip("set UNIVERSAL_CODE_NODE_LPAC_TEST_RUNNER_FIXTURE to a compatible Node distribution for real LPAC test-runner validation")
 	}
 	source, err := filepath.Abs(source)
 	if err != nil {

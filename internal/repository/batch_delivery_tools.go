@@ -211,8 +211,8 @@ func CommitBatchWorkspace(ctx context.Context, root, expectedBranch, baseCommit,
 		return "", inspection, err
 	}
 	if err := runBatchGitMutation(ctx, gitPath, root,
-		"-c", "user.name=CyberAgent Delivery Child",
-		"-c", "user.email=delivery-child@cyberagent.invalid",
+		"-c", "user.name=Universal-Code Delivery Child",
+		"-c", "user.email=delivery-child@universal-code.invalid",
 		"commit", "--no-gpg-sign", "-m", message); err != nil {
 		rollbackIndex()
 		return "", inspection, err
@@ -285,8 +285,8 @@ func VerifyBatchWorkspaceCommittedIntent(ctx context.Context, root, expectedBran
 		return empty, err
 	}
 	parts := bytes.SplitN(metadata, []byte{0}, 3)
-	if len(parts) != 3 || string(parts[0]) != "CyberAgent Delivery Child" ||
-		string(parts[1]) != "delivery-child@cyberagent.invalid" ||
+	if len(parts) != 3 || string(parts[0]) != "Universal-Code Delivery Child" ||
+		string(parts[1]) != "delivery-child@universal-code.invalid" ||
 		strings.TrimSpace(string(parts[2])) != message {
 		return empty, errors.New("batch workspace recovered commit metadata does not match its intent")
 	}

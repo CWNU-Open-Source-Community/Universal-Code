@@ -1,5 +1,7 @@
 # ADR 0104: Go 控制平面的 MCP Server v1
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0104-go-controlled-mcp-server-v1.md)
+
 Date: 2026-08-15
 
 ## Status
@@ -18,7 +20,7 @@ MCP 是外部客户端（编辑器、桌面 Agent）接入的通用协议，但�
 
 ### 1. 仅 stdio、仅本地
 
-`cyberagent mcp serve --run <id> --workspace <id>` 只读写 stdin/stdout
+`universal-code mcp serve --run <id> --workspace <id>` 只读写 stdin/stdout
 （newline-delimited JSON-RPC 2.0），永不监听 socket，拒绝任何远程监听配置。
 每个进程实例绑定一个 Run + Workspace Scope。
 
@@ -28,8 +30,8 @@ MCP 是外部客户端（编辑器、桌面 Agent）接入的通用协议，但�
 identity 有界）。服务端只声明 resources 与 tools 两类 capability，
 且发布清单就是实现清单：第一版工具只有 `read_file`、`list_workspace`
 （经 Tool Gateway 的 workspace-read 类、自动审批链路），未实现的工具
-永不发布。资源只有 `cyberagent://run/summary` 与
-`cyberagent://run/activity`（display-only 投影，绝不含模型私有推理）。
+永不发布。资源只有 `universal-code://run/summary` 与
+`universal-code://run/activity`（display-only 投影，绝不含模型私有推理）。
 
 ### 3. 边界校验与审计
 

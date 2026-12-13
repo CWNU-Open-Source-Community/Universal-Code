@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const maxDocumentBytes = 32 << 20
@@ -54,7 +54,7 @@ func OpenDefault() (*Runtime, error) {
 		return nil, err
 	}
 	if _, err := os.Stat(filepath.Join(dir, "node_modules", "@deepseek-ai", "libreoffice-kit-wasm", "package.json")); err != nil {
-		return nil, fmt.Errorf("Office runtime unavailable; install it with cyberagent office install: %w", err)
+		return nil, fmt.Errorf("Office runtime unavailable; install it with universal-code office install: %w", err)
 	}
 	node, err := exec.LookPath("node")
 	if err != nil || !filepath.IsAbs(node) {
@@ -65,19 +65,19 @@ func OpenDefault() (*Runtime, error) {
 
 // DefaultDirectory resolves the configured installation against the current application home.
 func DefaultDirectory() (string, error) {
-	if dir := os.Getenv("CYBERAGENT_OFFICE_RUNTIME"); dir != "" {
+	if dir := os.Getenv("UNIVERSAL_CODE_OFFICE_RUNTIME"); dir != "" {
 		if !filepath.IsAbs(dir) {
-			return "", errors.New("CYBERAGENT_OFFICE_RUNTIME must be absolute")
+			return "", errors.New("UNIVERSAL_CODE_OFFICE_RUNTIME must be absolute")
 		}
 		return filepath.Clean(dir), nil
 	}
-	home := os.Getenv("CYBERAGENT_HOME")
+	home := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME"))
 	if home == "" {
 		base, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
 		}
-		home = filepath.Join(base, ".cyberagent-workbench")
+		home = filepath.Join(base, ".universal-code")
 	}
 	if !filepath.IsAbs(home) {
 		return "", errors.New("Office runtime requires an absolute application home")

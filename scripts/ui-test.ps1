@@ -113,7 +113,7 @@ function Read-BaselineConfiguration {
         throw "UI reference baseline configuration is missing"
     }
     $configuration = Get-Content -Raw -LiteralPath $baselineConfigPath | ConvertFrom-Json
-    if ([string]$configuration.protocol_version -cne "traverse_ui_reference_baselines.v1") {
+    if ([string]$configuration.protocol_version -cne "universal_code_ui_reference_baselines.v1") {
         throw "UI reference baseline configuration protocol is invalid"
     }
     $cases = @($configuration.cases)
@@ -209,7 +209,7 @@ function Stage-ReferenceBaselines {
     }
 
     $runtimeManifest = [ordered]@{
-        protocol_version = "traverse_ui_staged_baselines.v1"
+        protocol_version = "universal_code_ui_staged_baselines.v1"
         cases = $results
     }
     $runtimeManifestPath = Join-Path $destinationRoot "manifest.json"
@@ -303,7 +303,7 @@ $directoryMap = [ordered]@{
     go_path = Join-Path $runtimeRoot "go-path"
     go_temp = Join-Path $runtimeRoot "go-temp"
     playwright_browsers = Join-Path $runtimeRoot "ms-playwright"
-    cyberagent_home = Join-Path $runtimeRoot "cyberagent-home"
+    universal_code_home = Join-Path $runtimeRoot "universal-code-home"
     xdg_cache = Join-Path $runtimeRoot "xdg-cache"
     appdata_roaming = Join-Path $runtimeRoot "appdata\roaming"
     appdata_local = Join-Path $runtimeRoot "appdata\local"
@@ -327,8 +327,8 @@ $environmentValues = [ordered]@{
     GOENV = "off"
     PLAYWRIGHT_BROWSERS_PATH = $directoryMap.playwright_browsers
     PLAYWRIGHT_ARTIFACTS_DIR = $directoryMap.playwright_output
-    TRAVERSE_PLAYWRIGHT_OUTPUT_DIR = $directoryMap.playwright_output
-    CYBERAGENT_HOME = $directoryMap.cyberagent_home
+    UNIVERSAL_CODE_PLAYWRIGHT_OUTPUT_DIR = $directoryMap.playwright_output
+    UNIVERSAL_CODE_HOME = $directoryMap.universal_code_home
     XDG_CACHE_HOME = $directoryMap.xdg_cache
     APPDATA = $directoryMap.appdata_roaming
     LOCALAPPDATA = $directoryMap.appdata_local
@@ -359,7 +359,7 @@ try {
     switch ($Action) {
         "environment" {
             [ordered]@{
-                protocol_version = "traverse_ui_test_environment.v1"
+                protocol_version = "universal_code_ui_test_environment.v1"
                 repository_root = $repositoryRoot
                 runtime_root = $runtimeRoot
                 playwright_output = $playwrightOutputRoot

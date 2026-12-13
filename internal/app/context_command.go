@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func (a *App) contextCommand(ctx context.Context, args []string) error {
@@ -63,16 +63,16 @@ func (a *App) contextInstructions(ctx context.Context, args []string) error {
 	// view. The usage line must say so, or operators follow it into the
 	// dead-end scope error below.
 	if fs.NArg() != 0 || (workspaceValue == "") == (runValue == "") {
-		return errors.New("usage: cyberagent context instructions (--workspace <name> | --run <run-id>) [--target <path>] [--json]; --confirm requires --run with --expected-fingerprint <pinned-sha256> and --expected-live-fingerprint <live-sha256>")
+		return errors.New("usage: universal-code context instructions (--workspace <name> | --run <run-id>) [--target <path>] [--json]; --confirm requires --run with --expected-fingerprint <pinned-sha256> and --expected-live-fingerprint <live-sha256>")
 	}
 	if runValue != "" {
 		if *confirm && (!flagWasSet(fs, "expected-fingerprint") ||
 			!flagWasSet(fs, "expected-live-fingerprint")) {
-			return errors.New("usage: cyberagent context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; confirmed refresh requires pinned and live fingerprints")
+			return errors.New("usage: universal-code context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; confirmed refresh requires pinned and live fingerprints")
 		}
 		if !*confirm && (flagWasSet(fs, "expected-fingerprint") ||
 			flagWasSet(fs, "expected-live-fingerprint")) {
-			return errors.New("usage: cyberagent context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; expected fingerprints are valid only with --confirm")
+			return errors.New("usage: universal-code context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; expected fingerprints are valid only with --confirm")
 		}
 		service := application.NewProjectInstructionService(a.store)
 		var state application.ProjectInstructionState
@@ -100,7 +100,7 @@ func (a *App) contextInstructions(ctx context.Context, args []string) error {
 	}
 	if *confirm || flagWasSet(fs, "expected-fingerprint") ||
 		flagWasSet(fs, "expected-live-fingerprint") {
-		return errors.New("usage: cyberagent context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; project instruction refresh requires --run <run-id>")
+		return errors.New("usage: universal-code context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; project instruction refresh requires --run <run-id>")
 	}
 	record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(workspaceValue))
 	if err != nil {
@@ -149,7 +149,7 @@ func (a *App) contextInstructionsScaffold(ctx context.Context, args []string) er
 	}
 	workspaceValue := strings.TrimSpace(*workspaceName)
 	if workspaceValue == "" || fs.NArg() != 0 {
-		return errors.New("usage: cyberagent context instructions scaffold --workspace <name> [--target <dir>] [--print] [--json]")
+		return errors.New("usage: universal-code context instructions scaffold --workspace <name> [--target <dir>] [--print] [--json]")
 	}
 	record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(workspaceValue))
 	if err != nil {
@@ -186,7 +186,7 @@ func (a *App) contextInstructionsScaffold(ctx context.Context, args []string) er
 
 func (a *App) contextMemory(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent context memory create|list|show|edit|enable|disable|delete|export")
+		return errors.New("usage: universal-code context memory create|list|show|edit|enable|disable|delete|export")
 	}
 	if err := a.ensureStore(); err != nil {
 		return err
@@ -231,7 +231,7 @@ func (a *App) contextMemoryCreate(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*title) == "" || strings.TrimSpace(*content) == "" {
-		return errors.New("usage: cyberagent context memory create --title <text> --content <text> [--scope user|project --workspace <name>] [--retention <duration>]")
+		return errors.New("usage: universal-code context memory create --title <text> --content <text> [--scope user|project --workspace <name>] [--retention <duration>]")
 	}
 	scope, scopeID, err := a.contextMemoryScope(ctx, *scopeValue, *workspaceName)
 	if err != nil {
@@ -272,7 +272,7 @@ func (a *App) contextMemoryList(ctx context.Context, args []string, export bool)
 		return err
 	}
 	if fs.NArg() != 0 {
-		return fmt.Errorf("usage: cyberagent %s [--scope user|project --workspace <name>] [--all] [--json]", name)
+		return fmt.Errorf("usage: universal-code %s [--scope user|project --workspace <name>] [--all] [--json]", name)
 	}
 	scope, scopeID, err := a.contextMemoryScope(ctx, *scopeValue, *workspaceName)
 	if err != nil {
@@ -317,7 +317,7 @@ func (a *App) contextMemoryShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent context memory show <memory-id>")
+		return errors.New("usage: universal-code context memory show <memory-id>")
 	}
 	value, err := application.NewContextMemoryService(a.store).Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -347,7 +347,7 @@ func (a *App) contextMemoryEdit(ctx context.Context, args []string) error {
 		(!flagWasSet(fs, "title") && !flagWasSet(fs, "content") &&
 			!flagWasSet(fs, "source-ref") && !flagWasSet(fs, "retention") &&
 			!flagWasSet(fs, "reference")) {
-		return errors.New("usage: cyberagent context memory edit <memory-id> --version <n> [--title <text>] [--content <text>] [--source-ref <ref>] [--reference <ref>] [--retention <duration>]")
+		return errors.New("usage: universal-code context memory edit <memory-id> --version <n> [--title <text>] [--content <text>] [--source-ref <ref>] [--reference <ref>] [--retention <duration>]")
 	}
 	request := contextmgr.UpdateMemoryRequest{ExpectedVersion: *version,
 		RequestedBy: *operator, RedactSensitive: *redactSensitive}
@@ -390,7 +390,7 @@ func (a *App) contextMemoryStatus(ctx context.Context, action string, args []str
 		return err
 	}
 	if fs.NArg() != 1 || *version < 1 {
-		return fmt.Errorf("usage: cyberagent context memory %s <memory-id> --version <n> [--operator <id>]", action)
+		return fmt.Errorf("usage: universal-code context memory %s <memory-id> --version <n> [--operator <id>]", action)
 	}
 	status := contextmgr.MemoryStatusActive
 	if action == "disable" {
@@ -413,7 +413,7 @@ func (a *App) contextMemoryDelete(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 || *version < 1 {
-		return errors.New("usage: cyberagent context memory delete <memory-id> --version <n> [--operator <id>]")
+		return errors.New("usage: universal-code context memory delete <memory-id> --version <n> [--operator <id>]")
 	}
 	deleted, err := application.NewContextMemoryService(a.store).Delete(ctx, fs.Arg(0),
 		*version, *operator)
@@ -460,7 +460,7 @@ func (a *App) contextCompact(ctx context.Context, args []string) error {
 		return err
 	}
 	if strings.TrimSpace(*taskID) == "" {
-		return errors.New("usage: cyberagent context compact --task <id> --message \"user: ...\" [--workspace <name>]")
+		return errors.New("usage: universal-code context compact --task <id> --message \"user: ...\" [--workspace <name>]")
 	}
 	if len(rawMessages) == 0 {
 		return errors.New("context compact requires at least one --message")
@@ -512,7 +512,7 @@ func (a *App) contextShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if strings.TrimSpace(*taskID) == "" {
-		return errors.New("usage: cyberagent context show --task <id>")
+		return errors.New("usage: universal-code context show --task <id>")
 	}
 	manager := contextmgr.NewManager(a.store, contextmgr.DefaultConfig())
 	summary, ok, err := manager.Latest(ctx, *taskID)

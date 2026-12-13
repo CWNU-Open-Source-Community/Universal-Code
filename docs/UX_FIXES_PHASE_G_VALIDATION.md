@@ -1,5 +1,7 @@
 # 第七批：交付报告真实性与原请求恢复
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_G_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-08，Asia/Hong_Kong。工作树 `<workspace>`，分支 `codex/ux-journey-convergence`，基于 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。本批产品改动与 A–F 一样尚未提交、推送或发布。架构取舍见 [ADR 0153](adr/0153-delivery-report-observation-and-replay.md)，总目标见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)。
@@ -22,7 +24,7 @@
 
 产物目录：[output/playwright/ux-phase-g](../output/playwright/ux-phase-g)。数据库通过 SQLite 只读 backup 复用 F 的合格本机模型，另建独立 Git 项目；不是空实例接入验收。使用真实 Go API、生产前端和本机确定性 provider，所有模型请求仅到 `127.0.0.1:18867`。
 
-API 绑定 `127.0.0.1:18868`，仅追加 `--enable-workspace-import --enable-permission-control --enable-workspace-sandbox`，独立只读/控制令牌；无 Full Access、任意 host proposal 或外部凭据。最终可执行文件为 `cyberagent-ux-phase-g-final.exe`。
+API 绑定 `127.0.0.1:18868`，仅追加 `--enable-workspace-import --enable-permission-control --enable-workspace-sandbox`，独立只读/控制令牌；无 Full Access、任意 host proposal 或外部凭据。最终可执行文件为 `universal-code-ux-phase-g-final.exe`。
 
 1. **真实配置。** Windows Local readiness 为 ready，实际 LPAC qualification 成功。新 Thread 在 created 状态经 preset preflight 返回 `workspace_untrusted`；检查独立源码后用新 key 确认准确 trust digest，返回 configured、network disabled、credentials none。`local-readiness.json`、`preset-preflight-second.json`、`preset-configured-second.json`。
 2. **真实未验证报告。** 通过现有 lifecycle start、Session message 和 Run execute 保持已配置 Run。脚本 provider 的 finish 内容不符合 Plan/监督约束，执行报失败，Run 仍 running，但真实 Supervisor snapshot 已存在。后端报告保存为 `not_run`、0 条 verification Job；不是伪造 passed。`session-message-second.json`、`run-execute-third.json`、`report-initial.json`。总计 4 次本机确定性模型调用，包括协议修复尝试；0 个实际 Command Runtime Jobs。
@@ -46,7 +48,7 @@ API 绑定 `127.0.0.1:18868`，仅追加 `--enable-workspace-import --enable-per
 | Delivery application race | `go test -race ./internal/application -run '^TestStandardCodeDelivery|^TestCommandVerificationConclusion|^TestProjectStandardCodeUncovered' -count=1`：29.549s；准确命令与工具结果转录见 `backend-validation-results.md` |
 | HTTP / Store 定向 race | 同一多包命令中 HTTP 5.169s、store 10.770s 通过；该次整体曾因 application 的测试操作员字符串非法而 exit 1，修正后仅 application 重跑通过。不能称多包原命令全绿 |
 | 真实 SQLite/Git 集成边界 | exact original vs latest、异意图、磁盘/epoch、终态+第二连接、receipt/cursor/event/checkpoint不增、failed observeCommand→IDs→empty Record、adapter映射。Job outcome 为明示测试数据，无真实进程；`standard_code_delivery_replay_test.go` |
-| Go 生产构建 | `go build -o output/playwright/ux-phase-g/cyberagent-ux-phase-g-final.exe ./cmd/cyberagent` exit 0，最终 binary 实际服务验收 |
+| Go 生产构建 | `go build -o output/playwright/ux-phase-g/universal-code-ux-phase-g-final.exe ./cmd/universal-code` exit 0，最终 binary 实际服务验收 |
 | OpenAPI / TS schema | 最终 Go API 重新导出并生成；TS SHA256 `CAD3428325B421039A220978EC3ABBAB838DBE79145F212A5F739EB321E5EC97`；`schema-generation-final.log`、`artifact-hashes.json` |
 | Protocol registry | `go run ./cmd/protocolregistry -check -baseline 15c399c8940aeb81d3c45bb0de96759b480d02c2` exit 0，33 家族 / 1004 标识 / 107 显式项；`protocol-registry.log` |
 | Diff 空白检查 | `git diff --check` exit 0，仅已有 LF/CRLF 警告；`diff-check.log` |
@@ -63,4 +65,4 @@ API 绑定 `127.0.0.1:18868`，仅追加 `--enable-workspace-import --enable-per
 
 ## 清理
 
-Chrome `uxphaseg` pid 60328、最终 API pid 79140、provider pid 83684 均关闭，18867/18868 无监听；`cleanup-final.json`。最终 binary SHA256 为 `3483D50592405260F7012B7D7AF0CA13C0D77A2DDC3D6540B32457F1784E5B0F`。所有隔离证据保留，无提交/推送。原 `CTF CyberAgent Workbench` 中用户既有代码不变，仅同步工作必读文档。
+Chrome `uxphaseg` pid 60328、最终 API pid 79140、provider pid 83684 均关闭，18867/18868 无监听；`cleanup-final.json`。最终 binary SHA256 为 `3483D50592405260F7012B7D7AF0CA13C0D77A2DDC3D6540B32457F1784E5B0F`。所有隔离证据保留，无提交/推送。原 `CTF Universal-Code` 中用户既有代码不变，仅同步工作必读文档。

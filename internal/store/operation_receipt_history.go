@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/operationreceipt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operationreceipt"
 )
 
 func (s *SQLiteStore) ListTerminalOperationRecords(ctx context.Context,

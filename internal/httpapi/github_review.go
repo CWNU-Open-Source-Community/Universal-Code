@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
 )
 
 const MaxGitHubReviewRequestBodyBytes = 128 * 1024
@@ -132,10 +132,10 @@ func (a *API) serveGitHubReview(writer http.ResponseWriter, request *http.Reques
 	}
 	readOnly := request.Method == http.MethodGet && route.action == ""
 	token := a.controlTokenHash
-	realm := `Bearer realm="CyberAgent Control API"`
+	realm := `Bearer realm="Universal-Code Control API"`
 	if readOnly {
 		token = a.tokenHash
-		realm = `Bearer realm="CyberAgent API"`
+		realm = `Bearer realm="Universal-Code API"`
 	}
 	if !a.authorized(request, token) {
 		writer.Header().Set("WWW-Authenticate", realm)

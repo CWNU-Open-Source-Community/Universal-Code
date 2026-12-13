@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
 type uiEvidenceControllerStub struct {
@@ -121,8 +121,8 @@ func TestUIEvidenceHTTPDownloadsExactUntrustedArtifact(t *testing.T) {
 	if response.Code != http.StatusOK || response.Body.String() != string(content) ||
 		response.Header().Get("Content-Type") != "application/json" ||
 		response.Header().Get("ETag") != `"`+artifact.Metadata.SHA256+`"` ||
-		response.Header().Get("X-CyberAgent-Evidence-Untrusted") != "true" ||
-		response.Header().Get("X-CyberAgent-Content-SHA256") != artifact.Metadata.SHA256 {
+		response.Header().Get("X-Universal-Code-Evidence-Untrusted") != "true" ||
+		response.Header().Get("X-Universal-Code-Content-SHA256") != artifact.Metadata.SHA256 {
 		t.Fatalf("artifact response lost integrity metadata: status=%d headers=%#v body=%q",
 			response.Code, response.Header(), response.Body.String())
 	}

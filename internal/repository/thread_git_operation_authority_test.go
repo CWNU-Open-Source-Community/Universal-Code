@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestThreadGitGuardBindsActualRootBeforeStartingGit(t *testing.T) {

@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type storeRuntimeInputBundle struct {
@@ -138,7 +138,7 @@ func TestDockerRuntimeInputProjectionLedgerIsAtomicImmutablePrivateAndConcurrent
 		t.Fatal(err)
 	}
 	for _, private := range []string{root, "main.txt", "source payload", "/workspace",
-		"cyberagent-runtime-"} {
+		"universal-code-runtime-"} {
 		if strings.Contains(persisted, private) {
 			t.Fatalf("runtime projection tables leaked %q: %s", private, persisted)
 		}
@@ -157,7 +157,7 @@ func TestDockerRuntimeInputProjectionLedgerIsAtomicImmutablePrivateAndConcurrent
 			}
 		}
 		for _, private := range []string{root, "main.txt", "source payload", "/workspace",
-			"cyberagent-runtime-"} {
+			"universal-code-runtime-"} {
 			if strings.Contains(event.PayloadJSON, private) {
 				t.Fatalf("runtime projection event leaked %q: %#v", private, event)
 			}

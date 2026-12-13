@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type cliWebFetchContinuationProjection struct {
@@ -166,7 +166,7 @@ func (a *App) approvalDecideAndContinue(ctx context.Context, actionName string, 
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: cyberagent approval %s <approval-id> [--reason <text>] [--operation-key <key>] [--confirm-full --enable-permission-control --enable-danger-full-access]", actionName)
+		return fmt.Errorf("usage: universal-code approval %s <approval-id> [--reason <text>] [--operation-key <key>] [--confirm-full --enable-permission-control --enable-danger-full-access]", actionName)
 	}
 	record, err := a.store.GetApproval(ctx, fs.Arg(0))
 	if err != nil {

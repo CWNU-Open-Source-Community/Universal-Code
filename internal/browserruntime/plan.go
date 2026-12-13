@@ -15,7 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 const SessionPlanProtocolVersion = "browser_session_plan.v1"

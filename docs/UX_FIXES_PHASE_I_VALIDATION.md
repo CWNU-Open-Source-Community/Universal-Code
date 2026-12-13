@@ -1,5 +1,7 @@
 # 第九批：文件、检查和隔离工作区一致性
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_I_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-09，文件目标统一、恢复归因及失败报告路径已完成限定验收。真实检查命令在 Windows PowerShell 5 的 LPAC 启动阶段失败，成功“修改—检查—交付”旅程仍未验收；全部 UX 收敛未完成。
@@ -46,7 +48,7 @@ A–I 均为本地未提交修改；原工作目录只同步工作必读。没�
 
 `run-20260908162356-b3bdc32e1bfd` / `thread-run-20260908162356-b3bdc32e1bfd`，
 目标 `drydock-ws-45eb74fad5f1af1bb6ebde01d200d45f`，身份见 `identities-final.json`。
-API 使用 `cyberagent-ux-phase-i-final.exe`，页面重载后使用最终 `index-_eLZDFga.js`。
+API 使用 `universal-code-ux-phase-i-final.exe`，页面重载后使用最终 `index-_eLZDFga.js`。
 
 1. 真实 UI 完成配置、模型读取和 Plan 提案、选择方向、进入 Deliver、读取与精确文件提案。提案 `edit-7a60710c63e5a8f1d98f8dda25508e49` 的审阅批准返回 HTTP202 / `file_written=false`；目标此时未写入。390×480 批准按钮实际边界为 x145.67/y313.63/95.33×34，截图 `final-05-review-narrow.png`。提案时间线显示等待审阅，不再称已修改两个文件。
 2. 后继模型真正调用 workspace_apply，Drydock 的 `review.txt` 成为 `UX_I_EXPECTED_FIXED\n`。检查点归入真实 Attempt `attempt-20260908162837-ead7fbc9f343`，Supervisor `mutation_epoch=1` 且此时没有停止原因，见 `final-applied-supervisor.json`。同来源两 Run 各有独立目标；来源用户修改与笔记保留，见 `two-runs-isolation.json` 及最终持久核验。

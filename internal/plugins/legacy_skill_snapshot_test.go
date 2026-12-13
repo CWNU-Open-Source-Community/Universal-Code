@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestLegacySkillSnapshotRetainsSignedBytesAndRejectsDescriptionDrift(t *testing.T) {

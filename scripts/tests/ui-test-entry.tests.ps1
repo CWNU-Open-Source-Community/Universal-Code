@@ -8,8 +8,8 @@ $managedNames = @(
     "TEMP", "TMP", "TMPDIR", "npm_config_cache", "NPM_CONFIG_UPDATE_NOTIFIER",
     "NO_UPDATE_NOTIFIER", "GOCACHE", "GOMODCACHE", "GOPATH", "GOTMPDIR",
     "GOENV", "PLAYWRIGHT_BROWSERS_PATH",
-    "PLAYWRIGHT_ARTIFACTS_DIR", "TRAVERSE_PLAYWRIGHT_OUTPUT_DIR",
-    "CYBERAGENT_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"
+    "PLAYWRIGHT_ARTIFACTS_DIR", "UNIVERSAL_CODE_PLAYWRIGHT_OUTPUT_DIR",
+    "UNIVERSAL_CODE_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"
 )
 $processBefore = @{}
 foreach ($name in $managedNames + $protectedNames) {
@@ -30,7 +30,7 @@ foreach ($target in @("User", "Machine")) {
 
 $output = @(& $entry -Action environment)
 $summary = ($output | Select-Object -Last 1) | ConvertFrom-Json
-if ([string]$summary.protocol_version -cne "traverse_ui_test_environment.v1") {
+if ([string]$summary.protocol_version -cne "universal_code_ui_test_environment.v1") {
     throw "UI test environment summary protocol drifted"
 }
 if (-not ([string]$summary.repository_root).StartsWith("D:\",

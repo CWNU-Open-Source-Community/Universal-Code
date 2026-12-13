@@ -1,7 +1,7 @@
 package application
 
 import (
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 	"unicode/utf8"
 )
 
@@ -13,7 +13,7 @@ func truncateUTF8Bytes(value string, limit int) string {
 	if len(value) <= limit {
 		return value
 	}
-	suffix := "\n[TRUNCATED BY PRAYU]\n"
+	suffix := "\n[TRUNCATED BY UNIVERSAL-CODE]\n"
 	target := limit - len(suffix)
 	if target < 0 {
 		target = 0

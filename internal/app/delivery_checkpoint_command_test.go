@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 var deliveryCheckpointIDPattern = regexp.MustCompile(
@@ -29,7 +29,7 @@ const deliveryCLIPlanPayload = `{"version":"plan_delivery.v1","directions":[` +
 
 func TestDeliveryCheckpointCLIRecordsReplaysListsAndShows(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"exercise Delivery checkpoint CLI", "--profile", "review", "--phase", "plan",
 		"--max-turns", "4", "--max-tokens", "1000", "--max-tool-calls", "8")
@@ -43,7 +43,7 @@ func TestDeliveryCheckpointCLIRecordsReplaysListsAndShows(t *testing.T) {
 	if _, stderr, code = executeTestCommand(t, "run", "start", runID); code != 0 {
 		t.Fatalf("Run start failed: %s", stderr)
 	}
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

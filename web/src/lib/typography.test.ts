@@ -1,25 +1,25 @@
-import { initializePrayuAppearance } from "./appearance";
+import { initializeUniversalCodeAppearance } from "./appearance";
 import { applyTypography, defaultTypography, normalizeTypography, readTypography, saveTypography, typographyStorageKey } from "./typography";
 
 afterEach(() => {
   localStorage.removeItem(typographyStorageKey);
-  document.documentElement.style.removeProperty("--prayu-message-size");
-  document.documentElement.style.removeProperty("--prayu-code-size");
+  document.documentElement.style.removeProperty("--universal-code-message-size");
+  document.documentElement.style.removeProperty("--universal-code-code-size");
   vi.restoreAllMocks();
 });
 
 it("restores saved sizes during appearance initialization and uses the desktop reading scale for new settings", () => {
   expect(readTypography()).toEqual({ messageSize: 16, codeSize: 15 });
-  initializePrayuAppearance();
-  expect(document.documentElement.style.getPropertyValue("--prayu-message-size")).toBe("16px");
-  expect(document.documentElement.style.getPropertyValue("--prayu-code-size")).toBe("15px");
+  initializeUniversalCodeAppearance();
+  expect(document.documentElement.style.getPropertyValue("--universal-code-message-size")).toBe("16px");
+  expect(document.documentElement.style.getPropertyValue("--universal-code-code-size")).toBe("15px");
   saveTypography({ messageSize: 20, codeSize: 18 });
-  document.documentElement.style.removeProperty("--prayu-message-size");
-  document.documentElement.style.removeProperty("--prayu-code-size");
-  initializePrayuAppearance();
+  document.documentElement.style.removeProperty("--universal-code-message-size");
+  document.documentElement.style.removeProperty("--universal-code-code-size");
+  initializeUniversalCodeAppearance();
   expect(readTypography()).toEqual({ messageSize: 20, codeSize: 18 });
-  expect(document.documentElement.style.getPropertyValue("--prayu-message-size")).toBe("20px");
-  expect(document.documentElement.style.getPropertyValue("--prayu-code-size")).toBe("18px");
+  expect(document.documentElement.style.getPropertyValue("--universal-code-message-size")).toBe("20px");
+  expect(document.documentElement.style.getPropertyValue("--universal-code-code-size")).toBe("18px");
 });
 
 it("bounds persisted sizes to whole pixels and rejects non-numeric values", () => {
@@ -36,6 +36,6 @@ it("does not apply an unsaved change when persistence fails", () => {
   applyTypography({ messageSize: 18, codeSize: 16 });
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("Storage unavailable"); });
   expect(() => saveTypography({ messageSize: 24, codeSize: 24 })).toThrow();
-  expect(document.documentElement.style.getPropertyValue("--prayu-message-size")).toBe("18px");
-  expect(document.documentElement.style.getPropertyValue("--prayu-code-size")).toBe("16px");
+  expect(document.documentElement.style.getPropertyValue("--universal-code-message-size")).toBe("18px");
+  expect(document.documentElement.style.getPropertyValue("--universal-code-code-size")).toBe("16px");
 });

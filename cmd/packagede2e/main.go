@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
 )
 
 func main() {

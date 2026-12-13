@@ -207,7 +207,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
       defaultModel: "kimi-for-coding",
       searchMode: "web",
       nativeSearchDeclared: false,
-      advancedConfig: { request_headers: { "User-Agent": "Traverse-Board" } },
+      advancedConfig: { request_headers: { "User-Agent": "Universal-Code" } },
     },
   },
   {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func (a *API) threadQuestions(r *http.Request, threadID, requestID string) (any, *Page, error) {

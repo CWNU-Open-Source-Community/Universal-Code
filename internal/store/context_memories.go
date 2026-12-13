@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
 )
 
 const contextMemorySelect = `SELECT id, protocol_version, scope, scope_id, title,

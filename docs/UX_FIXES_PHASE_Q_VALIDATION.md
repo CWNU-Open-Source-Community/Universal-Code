@@ -1,5 +1,7 @@
 # Q：审批续跑、模型设置与失败反馈
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_Q_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-10；实施树 `<workspace>`，分支 `codex/ux-journey-convergence`，基线 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。本文仅评定本批范围，未提交、推送或发布；不恢复历史“企业级”或完成度百分比。
@@ -84,7 +86,7 @@ Thread：`thread-run-20260910120040-36bb7e56602c`。普通模型切换由 `run-2
 
 真实 runner race 4.561s、应用 Host 定向 0.671s 通过：中文和 emoji 双通道、exit7、普通 early return、native failure、Write-Error、`.ps1` using/param、函数内 param。新 inline 开头 param/using/常规 CmdletBinding 声明明确提示放进 `.ps1`；这不是完整 PowerShell 解析器，也不保证任意 native 程序或显式改编码命令全部为 UTF-8。详细边界和红测见 `output/playwright/ux-phase-q/host-encoding/verification.md`。
 
-新版 `cyberagent-ux-q-utf8.exe` 的 UI 批准两次分别得到 receipt `host-exec-77c0193810bc26ec732b23d4`（exit0）和 `host-exec-16da9d35bbd8d9f9391d1d52`（exit7）。保存输出都显示 `UX_Q_HOST_ACTUAL_OUTPUT 中文`，截图已目视。它们是新操作；修复前 `host-exec-4eae862e25b0d40b92ce076e` 的乱码保持不变。
+新版 `universal-code-ux-q-utf8.exe` 的 UI 批准两次分别得到 receipt `host-exec-77c0193810bc26ec732b23d4`（exit0）和 `host-exec-16da9d35bbd8d9f9391d1d52`（exit7）。保存输出都显示 `UX_Q_HOST_ACTUAL_OUTPUT 中文`，截图已目视。它们是新操作；修复前 `host-exec-4eae862e25b0d40b92ce076e` 的乱码保持不变。
 
 ## 最后封存与现场
 
@@ -94,7 +96,7 @@ Thread：`thread-run-20260910120040-36bb7e56602c`。普通模型切换由 `run-2
 
 `ui/final-audit-1.json` 于 2026-09-10 21:02 +08 以 SQLite mode=ro/query_only 执行，117 项断言全部通过：两个 Run 的活跃/未完成操作、pending 工具和用户输入、未知 Host/Apply、开放工作区事务、命令及终端均为 0；10 个审批 handoff 精确关联原消息并有终局，16 条用户消息没有因审批伪造新气泡。4 个 Host 提案包含 3 次真实执行和 1 次拒绝；6 个文件提案包含 2 个已应用、1 个拒绝和 3 个已批准未应用。后者没有 Apply operation，不能混同未知写或称全部应用完成。初始 README/user-note 哈希、9 个明确历史完整行锚点保持，FK 正常；不是全库历史覆盖。
 
-最终服务为 `cyberagent-ux-q-verified.exe`，SHA256 `132d11d31dbbea2823687b122697433743ee0d48799d97c73a47c4dff3a6985b`，API PID141824/18870；provider PID130732/18871。前端 `index-B9a0fYI7.js` SHA256 `b7e2f92a8f9d1666c046f594ccd51d8dd6b0c1f8fcbd94901a57490f21d4d53b`。Host UTF-8 后只增加失败分类投影；最后文件跨重启和失败刷新在此最终二进制验证。API/浏览器保留供查看，操作前重新核进程身份。最终所选源码和产物 SHA 见 `output/playwright/ux-phase-q/final-artifact-manifest.json`。
+最终服务为 `universal-code-ux-q-verified.exe`，SHA256 `132d11d31dbbea2823687b122697433743ee0d48799d97c73a47c4dff3a6985b`，API PID141824/18870；provider PID130732/18871。前端 `index-B9a0fYI7.js` SHA256 `b7e2f92a8f9d1666c046f594ccd51d8dd6b0c1f8fcbd94901a57490f21d4d53b`。Host UTF-8 后只增加失败分类投影；最后文件跨重启和失败刷新在此最终二进制验证。API/浏览器保留供查看，操作前重新核进程身份。最终所选源码和产物 SHA 见 `output/playwright/ux-phase-q/final-artifact-manifest.json`。
 
 浏览器换 API 时出现两条连接拒绝日志，先前缓存 bundle 的问题另有证据；最终刷新后此次观察没有新增控制台错误。不能把重新加载后的计数用于抹去此前错误。收尾脚本第一次因把生成类型误写为 schema.ts 而停止；文档已同步，随后独立修正清单为实际 schema.d.ts，不重复执行文档更新；这不是产品测试失败。
 

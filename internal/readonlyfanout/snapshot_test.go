@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestBuildPlanCreatesDeterministicSixWayReadOnlySnapshot(t *testing.T) {

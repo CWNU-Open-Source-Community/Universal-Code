@@ -3,9 +3,9 @@ package httpapi
 import (
 	"net/http"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/scheduler"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scheduler"
 )
 
 const RuntimeCapabilitiesProtocolVersion = "runtime_capabilities.v1"

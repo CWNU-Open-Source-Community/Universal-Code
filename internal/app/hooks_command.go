@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 func (a *App) hooksCommand(ctx context.Context, args []string) error {
@@ -19,7 +19,7 @@ func (a *App) hooksCommand(ctx context.Context, args []string) error {
 		return errors.New("hooks subcommand is required")
 	}
 	if a.scriptHooksDir() == "" {
-		return apperror.New(apperror.CodeInvalidArgument, "CYBERAGENT_HOME must be an absolute path")
+		return apperror.New(apperror.CodeInvalidArgument, "UNIVERSAL_CODE_HOME must be an absolute path")
 	}
 	switch args[0] {
 	case "list":
@@ -41,7 +41,7 @@ func (a *App) hooksValidate(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent hooks validate")
+		return errors.New("usage: universal-code hooks validate")
 	}
 	registrations, err := hooks.LoadOperatorScriptHooks(ctx, a.scriptHooksDir())
 	if err == nil {
@@ -72,7 +72,7 @@ func (a *App) hooksList(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent hooks list [--json]")
+		return errors.New("usage: universal-code hooks list [--json]")
 	}
 	if err := a.ensureStore(); err != nil {
 		return err

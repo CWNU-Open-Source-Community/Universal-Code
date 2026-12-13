@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 const credentialRevisionSettingPrefix = "credential_revision."

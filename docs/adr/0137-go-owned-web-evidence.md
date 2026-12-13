@@ -1,5 +1,7 @@
 # ADR 0137: Go-Owned Run-Scoped Web Evidence
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0137-go-owned-web-evidence.md)
+
 - Status: Accepted
 - Date: 2026-08-25
 - Scope: GitHub Issue #154; SQLite schema v134
@@ -53,7 +55,7 @@ before I/O. Permission, mode, root, Provider, or target drift fails closed.
 
 `web_fetch` and `web_citation` are available when the Run network boundary is
 available. `web_search` additionally requires a valid
-`CYBERAGENT_WEB_SEARCH_ENDPOINT`. The only provider adapter is the documented
+`UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT`. The only provider adapter is the documented
 SearXNG JSON `GET /search?q=...&format=json` contract. It sends no credential or
 cookie and has no implicit public instance or fallback Provider. An unset, invalid,
 unauthorized, or failed endpoint returns a stable unavailable/precondition error.
@@ -105,7 +107,7 @@ set `untrusted=true` and `instruction_authorized=false`.
 
 The Thread transcript displays a source card with the canonical final URL, bounded
 title, status, fetched time, short digest, and partial/stale state. The link opens as
-an external `noopener noreferrer` target. `cyberagent web-evidence list --run ...`
+an external `noopener noreferrer` target. `universal-code web-evidence list --run ...`
 and `GET /api/v1/runs/{run_id}/web-evidence` use the same Go projection and status
 derivation. These public surfaces omit the search snippet, fetched body, citation
 claim, raw response, operation key, DNS addresses, redirects, and private authority.
@@ -119,14 +121,14 @@ digest and timestamp.
 ## Legal, privacy, and operational constraints
 
 The operator remains responsible for the configured SearXNG instance's terms and
-the terms applicable to each target site. Traverse Board identifies itself with a
+the terms applicable to each target site. Universal-Code identifies itself with a
 bounded user agent and records the applicable `robots.txt` outcome. Conservative,
 Workspace, and Approval enforce that outcome; Full Access and Debug retain it as an
 audit fact without making disallow or indeterminate status a fetch blocker. All
 modes store only bounded evidence needed for the Run and expose the original source
 link and fetch time. The audit-only Full Access/Debug behavior does not relax SSRF,
 private/loopback/metadata, DNS-rebinding, HTTPS, redirect, response-size, or timeout
-boundaries. Traverse Board does not log in, bypass paywalls, solve CAPTCHAs, accept
+boundaries. Universal-Code does not log in, bypass paywalls, solve CAPTCHAs, accept
 browser profiles, submit forms, execute downloads, or claim that either robots
 permission or a robots override replaces copyright, license, privacy, or
 contractual obligations.

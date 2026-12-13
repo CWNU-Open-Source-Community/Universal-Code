@@ -545,7 +545,7 @@ describe("useV2ScrollMemory", () => {
   });
 
   it("shows localized Scroll to bottom pill immediately when !following (>48px) with zero dead zone, and surfaces intra-entry streaming growth", () => {
-    window.localStorage.setItem("prayu.locale.v1", "en-US");
+    window.localStorage.setItem("universal-code.locale.v1", "en-US");
     const scrollMetrics = { scrollHeight: 2000, clientHeight: 500 };
     const queryClient = new QueryClient();
 
@@ -595,7 +595,7 @@ describe("useV2ScrollMemory", () => {
   });
 
   it("does not miscount prepended older transcript pages as unread messages while tracking lastSeenTailID", () => {
-    window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+    window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
     const initialEntries: ScrollMemoryEntryLike[] = [
       { id: "u-10", kind: "user" },
       { id: "a-10", kind: "assistant" },

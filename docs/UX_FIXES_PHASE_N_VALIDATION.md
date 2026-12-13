@@ -1,5 +1,7 @@
 # 第十四批：运行缓存隔离与报告内的已保存输出
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_N_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-09，Asia/Hong_Kong。状态：本轮限定范围已实施并验收。新用户消息直接重跑
@@ -22,7 +24,7 @@
 新 Local 命令把 HOME/TEMP/AppData 放到外部私有、命令结束即回收的 scratch。
 保留实际 cwd、PS7 normalizer、三个 SID 的精确集合、离线/无凭证边界和进程树回收。
 计量项目及 scratch，不允许删除项目文件抵消 scratch 写入。owner v3 增加目录身份，
-保留原 v1/v2 指纹恢复，但旧记录不获新删除权限。未按 `.traverse-board` 路径过滤、
+保留原 v1/v2 指纹恢复，但旧记录不获新删除权限。未按 `.universal-code` 路径过滤、
 未自动删除旧缓存或重算旧报告。跨命令缓存复用不在本轮承诺，可能增加构建成本。
 
 报告增加动态 `output_sources`，只从真实持久命令活动查找对应 Job/artifact。
@@ -64,7 +66,7 @@ Report 与 Supervisor 共用完整保存判断：仅对 `inline_window` 且两�
   `output/playwright/ux-phase-n/native/SCRATCH_VERIFICATION.md`。
 - inline 保存修复的 SQLite/Git 回归 13.370s，后续 race application 54.496s、HTTP
   4.295s；这些是新消息重跑修复之前的版本，不冒称覆盖后续代码。
-- **最终合并候选**：进程内 `GOTMPDIR/TEMP/TMP=D:/Traverse-N-Temp`，执行
+- **最终合并候选**：进程内 `GOTMPDIR/TEMP/TMP=D:/Universal-Code-N-Temp`，执行
   `go test -p 1 -race ./internal/application ./internal/httpapi -run '^Test(StandardCodeSavedInlineOutput|StandardCodeDelivery|StandardCodeSupervisor|CommandVerificationConclusion)' -count=1`，
   application **114.880s**、HTTP **4.474s**，整体 exit0。
   日志 `output/playwright/ux-phase-n/explicit-input-and-saved-output-final-race.log`。
@@ -89,7 +91,7 @@ scratch 名由 64 改为 32 个十六进制字符，完整身份仍保留于 jou
 
 `output/playwright/ux-phase-n` 从 M2 SQLite 做只读 backup；原 M2 数据与工作目录不写。
 新 source commit `83388a4076e4bb456c78acac1ae2215ddfebe8d5`，原五文件包含真正的
-`.traverse-board/home/user-owned.txt`；`check.ps1` 输出 300 行中文及首尾标记和 stderr。
+`.universal-code/home/user-owned.txt`；`check.ps1` 输出 300 行中文及首尾标记和 stderr。
 本机确定性 provider 只编排工具调用；真实 Job、磁盘和报告由产品执行产生，不是模型
 质量或三产品能力基准。N 导入/创建使用实际 API，不冒称本轮用 UI 重新验收导入。
 
@@ -127,7 +129,7 @@ UI 保留此前 denied 记录。
 `standard-code-delivery-ce0934452941c84c2fc331b790b13620`：passed、verified=true、
 current revision，receipt `21ade58acc0234fa6bb5e3b6969707bc0c5ca0ee955994ce7773bd8c6dbff6b2`。
 只引用第二条 Job，output_truncated=false；diff 正好是 review.txt 与
-`.traverse-board/home/user-owned.txt`，最终 checkpoint 含全部五个实际用户文件。
+`.universal-code/home/user-owned.txt`，最终 checkpoint 含全部五个实际用户文件。
 原 marker 保留，旧报告保持原 partial，未通过路径名称过滤或重封收据获得通过。
 
 生成报告及展开两条来源仍各为 **0 正文 GET**。`ui-16-final-output.log` 对第二条 Job
@@ -153,7 +155,7 @@ replayed=true、同一 committed steering；前后两条 Job 全列摘要、报�
 
 ## 最终构建、清理与剩余边界
 
-最终真实 UI 使用 `cyberagent-ux-phase-n-continuation.exe`，SHA256
+最终真实 UI 使用 `universal-code-ux-phase-n-continuation.exe`，SHA256
 `7b1c31b15a212dfcf17c26e941a67d0b1ac28eac9583c2b057a8f14d592361d8`，07:28:21Z 构建，
 晚于生产源码冻结。JS `index-8Ceg5rk6.js`、CSS `index-hT11lUFT.css`；完整来源摘要在
 `final-build-identities.json`。原生 6 文件摘要与最终原生回归一致。数据库沿用 M 的

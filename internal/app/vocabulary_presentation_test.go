@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestHelpExplainsCanonicalVocabularyAndCompatibility(t *testing.T) {
+func TestHelpExplainsCanonicalVocabularyAndHome(t *testing.T) {
 	help, stderr, code := executeTestCommand(t, "help")
 	if code != 0 || stderr != "" {
 		t.Fatalf("help failed code=%d stderr=%s", code, stderr)
@@ -23,12 +23,11 @@ func TestHelpExplainsCanonicalVocabularyAndCompatibility(t *testing.T) {
 		"Plan item / 计划项",
 		"Mission: immutable Thread intent",
 		"Session: Run-local context and authority boundary",
-		"Compatibility identifiers / 兼容标识",
-		"cyberagent-workbench",
-		"CYBERAGENT_*",
-		".prayu/...",
-		"/api/v1/runs",
-		"/api/v1/sessions",
+		"Application home / 应用目录",
+		"~/.universal-code",
+		"UNIVERSAL_CODE_HOME",
+		"universal-code.db",
+		"universal-code workspace",
 		"work_item",
 	} {
 		if !strings.Contains(help, expected) {
@@ -56,7 +55,7 @@ func TestPresentationVocabularyKeepsAPIEventAndSQLiteIdentities(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	created, stderr, code := executeTestCommand(t, "run", "create", "vocabulary identity guard", "--profile", "code")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -70,7 +69,7 @@ func TestPresentationVocabularyKeepsAPIEventAndSQLiteIdentities(t *testing.T) {
 		t.Fatalf("stable event identity missing output=%s stderr=%s code=%d", events, stderr, code)
 	}
 
-	db, err := sql.Open("sqlite3", filepath.Join(home, "cyberagent.db"))
+	db, err := sql.Open("sqlite3", filepath.Join(home, DatabaseName))
 	if err != nil {
 		t.Fatal(err)
 	}

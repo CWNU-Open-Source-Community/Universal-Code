@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 type fileDispatchStore struct {
@@ -40,7 +40,7 @@ func (c *fileDispatchPolicy) CheckText(string, string) policy.Decision {
 
 func (c *fileDispatchPolicy) CheckToolCall(tools.Call) policy.Decision {
 	if c.denyStaged {
-		paths, _ := filepath.Glob(filepath.Join(c.root, ".cyberagent-edit-*"))
+		paths, _ := filepath.Glob(filepath.Join(c.root, ".universal-code-edit-*"))
 		if len(paths) > 0 {
 			c.sawStaging = true
 			c.denied = true
@@ -147,7 +147,7 @@ func TestFileEditCommonAuthorityStopsRealMutationsAtDispatch(t *testing.T) {
 					t.Fatalf("denied operation changed target=%q err=%v", data, readErr)
 				}
 			}
-			staging, err := filepath.Glob(filepath.Join(root, ".cyberagent-edit-*"))
+			staging, err := filepath.Glob(filepath.Join(root, ".universal-code-edit-*"))
 			if err != nil || len(staging) != 0 {
 				t.Fatalf("staging files=%v err=%v", staging, err)
 			}

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 const ProtectedDeleteReason = "permanent denial: raw command may delete a protected, recursive, or unresolved filesystem target"

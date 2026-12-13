@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestAgentCodeImagePreservesExactSpacedPath(t *testing.T) {

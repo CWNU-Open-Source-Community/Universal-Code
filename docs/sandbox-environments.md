@@ -62,7 +62,7 @@ Drydock 和审批机制。Docker 安装、登录、镜像构建与下载由用�
 
 当前产品适配器支持 **Windows、sbx 0.47.0 和 daemon API 0.38.0**。
 按[官方安装文档](https://docs.docker.com/ai/sandboxes/install/)准备虚拟化组件并安装
-该版本。所有准备使用独立的 `traverse-runtime` 环境，它有自己的 daemon、登录和
+该版本。所有准备使用独立的 `universal-code-sbx` 环境，它有自己的 daemon、登录和
 模板缓存；[第一方测试脚本](https://github.com/docker/sbx-kits-contrib/blob/main/scripts/test-kit-e2e.sh)
 说明了 `--app-name` 的隔离范围。
 
@@ -70,13 +70,13 @@ Drydock 和审批机制。Docker 安装、登录、镜像构建与下载由用�
 完成浏览器登录，并设置 SSH 与 MCP：
 
 ```powershell
-sbx --app-name traverse-runtime daemon start --detach --policy deny-all
-sbx --app-name traverse-runtime login
-sbx --app-name traverse-runtime settings set ssh.agentForwardingEnabled false
-sbx --app-name traverse-runtime settings set mcp.forceLocalGateway true
-sbx --app-name traverse-runtime daemon restart
-sbx --app-name traverse-runtime settings get ssh.agentForwardingEnabled
-sbx --app-name traverse-runtime settings get mcp.forceLocalGateway
+sbx --app-name universal-code-sbx daemon start --detach --policy deny-all
+sbx --app-name universal-code-sbx login
+sbx --app-name universal-code-sbx settings set ssh.agentForwardingEnabled false
+sbx --app-name universal-code-sbx settings set mcp.forceLocalGateway true
+sbx --app-name universal-code-sbx daemon restart
+sbx --app-name universal-code-sbx settings get ssh.agentForwardingEnabled
+sbx --app-name universal-code-sbx settings get mcp.forceLocalGateway
 ```
 
 最后两项应分别返回 `false` 和 `true`。设置的生效时机见
@@ -84,7 +84,7 @@ sbx --app-name traverse-runtime settings get mcp.forceLocalGateway
 按[官方模板准备流程](https://docs.docker.com/ai/sandboxes/usage/#load-a-template)
 在同一环境缓存包含 shell 和所需工具链的 OCI 模板；已有镜像 tar 可用
 [template load](https://docs.docker.com/reference/cli/sbx/template/load/)
-`sbx --app-name traverse-runtime template load <文件路径>` 导入。
+`sbx --app-name universal-code-sbx template load <文件路径>` 导入。
 在应用中填写 `仓库名@sha256:<64 位小写十六进制>`，启用 Docker Sandboxes，保存并
 重启应用。产品创建使用 `--pull never`，因此所填摘要对应的模板必须已在该环境缓存。
 

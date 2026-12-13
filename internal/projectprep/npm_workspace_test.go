@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 func npmWorkspaceFiles() map[string]string {

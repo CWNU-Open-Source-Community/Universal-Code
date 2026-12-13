@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func TestProtectedDeleteGuardRejectsUnsafeShellCommands(t *testing.T) {

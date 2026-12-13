@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const storeCapabilityModule = "cyberagent-workbench"
+const storeCapabilityModule = "github.com/CWNU-Open-Source-Community/Universal-Code"
 
 // A probe compares the store with a capability interface at run time. Once the
 // production store stops satisfying that interface, the probe quietly removes a
@@ -759,7 +759,7 @@ func (s *SQLiteStore) ListReads(context.Context) ([]string, error) { return nil,
 `
 	const service = `package application
 
-import "cyberagent-workbench/internal/store"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 
 type PreferenceReader interface {
 	GetPreference(context.Context, string) (string, error)PREFERENCE

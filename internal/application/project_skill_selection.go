@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 // Project suggestions are inert, exact package identities. Selection uses the

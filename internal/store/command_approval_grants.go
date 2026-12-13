@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // These are host-only ledger seams. The caller supplies the stored proposal

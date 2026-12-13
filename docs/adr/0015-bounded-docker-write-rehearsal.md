@@ -1,5 +1,7 @@
 # ADR 0015: Bounded Docker Create-Inspect-Remove Rehearsals
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0015-bounded-docker-write-rehearsal.md)
+
 Status: accepted
 
 ## Context
@@ -24,7 +26,7 @@ The first real write boundary must therefore remain non-executing. It should pro
 
 ## Verification Boundary
 
-Unit tests use a strict fake Engine server to cover the allowed request sequence, image-declared-volume rejection, stale exact-orphan reconciliation, unsafe name collisions, cancellation after a known or uncertain create response, no-blind-delete cleanup, symlink rejection, and endpoint closure. An opt-in Linux integration test requires `CYBERAGENT_DOCKER_WRITE_TEST_IMAGE_DIGEST` to name an already-present immutable volume-free image digest. It must not pull an image and is skipped by default.
+Unit tests use a strict fake Engine server to cover the allowed request sequence, image-declared-volume rejection, stale exact-orphan reconciliation, unsafe name collisions, cancellation after a known or uncertain create response, no-blind-delete cleanup, symlink rejection, and endpoint closure. An opt-in Linux integration test requires `UNIVERSAL_CODE_DOCKER_WRITE_TEST_IMAGE_DIGEST` to name an already-present immutable volume-free image digest. It must not pull an image and is skipped by default.
 
 The rehearsal proves only that create, exact inspect, and remove can be bounded. It does not prove process isolation, runtime resource enforcement, termination behavior, output collection, or atomic Artifact export. A future start boundary also needs stronger protection against host-path time-of-check/time-of-use replacement, such as daemon-side immutable staging or Linux descriptor-based path pinning.
 

@@ -1,6 +1,6 @@
 package httpapi
 
-import "cyberagent-workbench/internal/toolgateway"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 
 func agentCodeCapabilityNames() []string {
 	definitions := toolgateway.AgentCodeToolDefinitions()

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 // Historical rows pass through a real SQLite upgrade and HTTP projection.

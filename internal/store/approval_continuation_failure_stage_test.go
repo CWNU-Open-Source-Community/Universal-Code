@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 // An isolated event table makes the cross-attempt and legacy read boundaries

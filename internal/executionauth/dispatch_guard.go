@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // NewRecheckingDispatchGuard consumes the initial dispatch decision once and

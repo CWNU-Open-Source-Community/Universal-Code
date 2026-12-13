@@ -1,5 +1,7 @@
 # ADR 0024: Strict Inert Skill Package Validation
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0024-strict-inert-skill-package.md)
+
 ## Status
 
 Accepted as a non-schema, validation-only boundary for `skill_package.v1`.
@@ -59,7 +61,7 @@ Provider calls, tool grants, and installation authorization.
 
 `ParsePackage` accepts only an in-memory byte slice. It performs no filesystem,
 database, network, Provider, Tool Gateway, Sandbox, or command operation. The
-CLI command `cyberagent skill package validate <package.zip>` adds a bounded
+CLI command `universal-code skill package validate <package.zip>` adds a bounded
 regular-file read with symlink rejection and before/after identity checks, then
 prints only the metadata preview. It does not persist the source path or Skill
 body.

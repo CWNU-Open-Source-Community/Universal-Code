@@ -2,10 +2,10 @@ package store
 
 import (
 	"context"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
 	"database/sql"
 	"errors"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func (s *SQLiteStore) SpecialistCostLimit(ctx context.Context, runID, attemptID string) (int64, error) {

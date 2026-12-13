@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func (a *App) codeIntelCommand(ctx context.Context, args []string) error {
@@ -41,7 +41,7 @@ func (a *App) codeIntelStatus(ctx context.Context, args []string, qualify bool) 
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent code-intel status|qualify [--config <absolute-path>] [--workspace <name>] [--start] [--json]")
+		return errors.New("usage: universal-code code-intel status|qualify [--config <absolute-path>] [--workspace <name>] [--start] [--json]")
 	}
 	if strings.TrimSpace(*configPath) != "" {
 		if a.codeIntelConfigLoaded || a.codeIntel != nil {

@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 type linkHTTPFixture struct{ calls []string }

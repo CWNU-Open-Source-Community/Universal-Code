@@ -29,7 +29,7 @@ function page(scopeID = "store-a", baseURL = "/api/v1") {
 function projectOrder() {
   return screen.getAllByRole("region", { name: /^项目 / }).map((element) => element.getAttribute("aria-label"));
 }
-beforeEach(() => { localStorage.clear(); localStorage.setItem("prayu.locale.v1", "zh-CN"); vi.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem("universal-code.locale.v1", "zh-CN"); vi.clearAllMocks(); });
 afterEach(cleanup);
 
 it("pins and unpins a project from the keyboard and keeps chat navigation in rendered order", async () => {
@@ -81,7 +81,7 @@ it("keeps pin focus after opening details that were already visible on hover", a
 });
 
 it("ignores invalid stored preference values and offers the action in English", async () => {
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   const key = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent("/api/v1")}:store-a:pinned-projects`;
   localStorage.setItem(key, JSON.stringify({ version: "v2_recovery.v1", value: { invalid: true } }));
   const user = userEvent.setup();

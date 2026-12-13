@@ -13,9 +13,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 type BrowserLaunchPreparationRecord struct {

@@ -75,7 +75,7 @@ describe("WorkbenchDock", () => {
 });
 
 function renderDock(locale: "zh-CN" | "en-US" = "zh-CN") {
-  window.localStorage.setItem("prayu.locale.v1", locale);
+  window.localStorage.setItem("universal-code.locale.v1", locale);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -83,7 +83,7 @@ function renderDock(locale: "zh-CN" | "en-US" = "zh-CN") {
   return render(
     <LocaleProvider><QueryClientProvider client={queryClient}>
         <WorkbenchDock client={client} desktop={false} resourceKind="run"
-          runID="" sessionID="" title="针路簿工作台">
+          runID="" sessionID="" title="Universal-Code 工作台">
           <div>conversation body</div>
         </WorkbenchDock>
       </QueryClientProvider></LocaleProvider>,

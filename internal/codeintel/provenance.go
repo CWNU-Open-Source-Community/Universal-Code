@@ -13,10 +13,10 @@ import (
 	"runtime"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 const (

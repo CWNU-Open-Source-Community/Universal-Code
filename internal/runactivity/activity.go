@@ -11,10 +11,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const (
@@ -128,7 +128,7 @@ func projectEvent(event events.Event) (Item, bool) {
 			base.Title = "正在整理上下文"
 		}
 	case events.ModelPublicCommentaryEvent:
-		base.Kind, base.Source, base.Title = KindModelUpdate, SourceModel, "Universal Code"
+		base.Kind, base.Source, base.Title = KindModelUpdate, SourceModel, "Universal-Code"
 		base.Detail = stringField(event.PayloadJSON, "text")
 		base.Verifiable = false
 		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
@@ -853,7 +853,7 @@ func projectMessage(event events.Event, base Item) (Item, bool) {
 		if payload.SourceKind != session.SourceModelResponse {
 			return Item{}, false
 		}
-		base.Kind, base.Source, base.Title = KindModelUpdate, SourceModel, "Universal Code 更新"
+		base.Kind, base.Source, base.Title = KindModelUpdate, SourceModel, "Universal-Code 更新"
 		base.Verifiable = false
 	case "user":
 		if payload.SourceKind != session.SourceOperatorMessage {

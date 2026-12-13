@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 )
 
 func TestBrowserNetworkEvidenceAndReviewAreDurableAndIdempotent(t *testing.T) {

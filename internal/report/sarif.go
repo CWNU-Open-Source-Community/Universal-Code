@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const (
@@ -126,23 +126,23 @@ func renderSARIF(value domain.FindingReport) ([]byte, error) {
 		Schema: SARIFSchemaURI, Version: SARIFVersion,
 		Runs: []sarifRun{{
 			Tool: sarifTool{Driver: sarifDriver{
-				Name:           "CyberAgent Workbench",
-				InformationURI: "https://github.com/Qiyuanqiii/Traverse-Board",
+				Name:           "Universal-Code",
+				InformationURI: "https://github.com/CWNU-Open-Source-Community/Universal-Code",
 				Rules:          rules,
 			}},
-			AutomationDetails: sarifAutomationDetails{ID: "cyberagent/" + value.ID},
+			AutomationDetails: sarifAutomationDetails{ID: "universal-code/" + value.ID},
 			Results:           results,
 			Properties: map[string]any{
-				"cyberagentReportId":         value.ID,
-				"cyberagentRunId":            value.RunID,
-				"cyberagentSourceKind":       value.SourceKind,
-				"cyberagentSourceId":         value.SourceID,
-				"cyberagentProjectionDigest": value.ProjectionDigest,
-				"cyberagentDraftCount":       statusCounts[domain.FindingStatusDraft],
-				"cyberagentValidatedCount":   statusCounts[domain.FindingStatusValidated],
-				"cyberagentAcceptedCount":    statusCounts[domain.FindingStatusAccepted],
-				"cyberagentFixedCount":       statusCounts[domain.FindingStatusFixed],
-				"cyberagentRejectedCount":    statusCounts[domain.FindingStatusRejected],
+				"universalCodeReportId":         value.ID,
+				"universalCodeRunId":            value.RunID,
+				"universalCodeSourceKind":       value.SourceKind,
+				"universalCodeSourceId":         value.SourceID,
+				"universalCodeProjectionDigest": value.ProjectionDigest,
+				"universalCodeDraftCount":       statusCounts[domain.FindingStatusDraft],
+				"universalCodeValidatedCount":   statusCounts[domain.FindingStatusValidated],
+				"universalCodeAcceptedCount":    statusCounts[domain.FindingStatusAccepted],
+				"universalCodeFixedCount":       statusCounts[domain.FindingStatusFixed],
+				"universalCodeRejectedCount":    statusCounts[domain.FindingStatusRejected],
 			},
 		}},
 	}
@@ -156,14 +156,14 @@ func renderSARIF(value domain.FindingReport) ([]byte, error) {
 func newSARIFRule(severity domain.FindingSeverity) sarifRule {
 	name := strings.ToUpper(string(severity))
 	return sarifRule{
-		ID:                   "CYBERAGENT." + name,
-		Name:                 "CyberAgent" + strings.ToUpper(string(severity[:1])) + string(severity[1:]) + "Finding",
-		ShortDescription:     sarifMessage{Text: "CyberAgent " + string(severity) + " finding"},
-		FullDescription:      sarifMessage{Text: "A finding projected by CyberAgent Workbench with source severity " + string(severity) + "."},
+		ID:                   "UNIVERSAL-CODE." + name,
+		Name:                 "Universal-Code" + strings.ToUpper(string(severity[:1])) + string(severity[1:]) + "Finding",
+		ShortDescription:     sarifMessage{Text: "Universal-Code " + string(severity) + " finding"},
+		FullDescription:      sarifMessage{Text: "A finding projected by Universal-Code with source severity " + string(severity) + "."},
 		DefaultConfiguration: sarifConfiguration{Level: sarifLevel(severity)},
 		Properties: map[string]any{
-			"tags":                     []string{"cyberagent", "severity-" + string(severity)},
-			"cyberagentSourceSeverity": severity,
+			"tags":                        []string{"universal-code", "severity-" + string(severity)},
+			"universalCodeSourceSeverity": severity,
 		},
 	}
 }
@@ -183,24 +183,24 @@ func newSARIFResult(report domain.FindingReport, finding domain.Finding,
 		location.Region = &sarifRegion{StartLine: finding.LineStart, EndLine: finding.LineEnd}
 	}
 	return sarifResult{
-		RuleID:    "CYBERAGENT." + strings.ToUpper(string(finding.Severity)),
+		RuleID:    "UNIVERSAL-CODE." + strings.ToUpper(string(finding.Severity)),
 		RuleIndex: ruleIndex, Kind: "fail", Level: sarifLevel(finding.Severity),
 		Message:   sarifMessage{Text: finding.Title + ": " + finding.Detail},
 		Locations: []sarifLocation{{PhysicalLocation: location}},
 		PartialFingerprints: map[string]string{
-			"primaryLocationLineHash":      finding.Fingerprint,
-			"cyberagentFindingFingerprint": finding.Fingerprint,
+			"primaryLocationLineHash":         finding.Fingerprint,
+			"universalCodeFindingFingerprint": finding.Fingerprint,
 		},
 		Properties: map[string]any{
-			"cyberagentFindingId":             finding.ID,
-			"cyberagentReportId":              report.ID,
-			"cyberagentFindingStatus":         status,
-			"cyberagentValidationStatus":      finding.Validation.Status,
-			"cyberagentSourceSeverity":        finding.Severity,
-			"cyberagentCategory":              finding.Category,
-			"cyberagentConfidence":            finding.Confidence,
-			"cyberagentModelEvidenceCount":    len(finding.Evidence),
-			"cyberagentArtifactEvidenceCount": len(finding.ArtifactEvidence),
+			"universalCodeFindingId":             finding.ID,
+			"universalCodeReportId":              report.ID,
+			"universalCodeFindingStatus":         status,
+			"universalCodeValidationStatus":      finding.Validation.Status,
+			"universalCodeSourceSeverity":        finding.Severity,
+			"universalCodeCategory":              finding.Category,
+			"universalCodeConfidence":            finding.Confidence,
+			"universalCodeModelEvidenceCount":    len(finding.Evidence),
+			"universalCodeArtifactEvidenceCount": len(finding.ArtifactEvidence),
 		},
 	}, nil
 }

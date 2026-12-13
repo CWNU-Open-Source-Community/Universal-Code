@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type sbxApplicationStore struct {

@@ -11,21 +11,21 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/coordinator"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/headless"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/pricing"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/standardcodedelivery"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/coordinator"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/headless"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 // maxRunFollowTimeout bounds the run event stream the same way the headless
@@ -134,7 +134,7 @@ func (a *App) runCommand(ctx context.Context, args []string) error {
 func (a *App) runCommandProposal(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return errors.New(
-			"usage: cyberagent run command-proposal list|show")
+			"usage: universal-code run command-proposal list|show")
 	}
 	switch args[0] {
 	case "list":
@@ -146,7 +146,7 @@ func (a *App) runCommandProposal(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || *limit <= 0 || *limit > 100 {
 			return errors.New(
-				"usage: cyberagent run command-proposal list <run-id> [--limit <1..100>]")
+				"usage: universal-code run command-proposal list <run-id> [--limit <1..100>]")
 		}
 		service := application.NewControlledCommandHistory(a.store)
 		views, err := service.List(ctx, fs.Arg(0), *limit)
@@ -180,7 +180,7 @@ func (a *App) runCommandProposal(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 {
 			return errors.New(
-				"usage: cyberagent run command-proposal show <proposal-id>")
+				"usage: universal-code run command-proposal show <proposal-id>")
 		}
 		service := application.NewControlledCommandHistory(a.store)
 		view, err := service.Get(ctx, fs.Arg(0))
@@ -239,7 +239,7 @@ func writeControlledCommandProposalView(
 
 func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run steer enqueue|cancel|drain|list|show")
+		return errors.New("usage: universal-code run steer enqueue|cancel|drain|list|show")
 	}
 	service := application.NewOperatorSteeringService(a.store)
 	switch args[0] {
@@ -253,7 +253,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() < 2 || strings.TrimSpace(*operationKey) == "" {
-			return errors.New(`usage: cyberagent run steer enqueue <run-id> "message" --operation-key <key> [--operator <id>]`)
+			return errors.New(`usage: universal-code run steer enqueue <run-id> "message" --operation-key <key> [--operator <id>]`)
 		}
 		result, err := service.Enqueue(ctx, application.QueueOperatorSteeringRequest{
 			RunID: fs.Arg(0), Content: strings.Join(fs.Args()[1:], " "),
@@ -262,7 +262,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(a.out, "steering: %s\nrun: %s\nsequence: %d\nstatus: %s\nrequested_by: %s\nreplayed: %t\nnext: cyberagent run execute %s --max-steps 1\n",
+		fmt.Fprintf(a.out, "steering: %s\nrun: %s\nsequence: %d\nstatus: %s\nrequested_by: %s\nreplayed: %t\nnext: universal-code run execute %s --max-steps 1\n",
 			result.Message.ID, result.Message.RunID, result.Message.Sequence,
 			result.Message.Status, result.Message.RequestedBy, result.Replayed,
 			result.Message.RunID)
@@ -279,7 +279,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" ||
 			strings.TrimSpace(*reason) == "" {
-			return errors.New("usage: cyberagent run steer cancel <steering-id> --operation-key <key> --reason <text> [--operator <id>]")
+			return errors.New("usage: universal-code run steer cancel <steering-id> --operation-key <key> --reason <text> [--operator <id>]")
 		}
 		result, err := service.Cancel(ctx, application.CancelQueuedOperatorSteeringRequest{
 			MessageID: fs.Arg(0), OperationKey: *operationKey,
@@ -301,7 +301,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 		}
 		if fs.NArg() != 1 || *maxSteps <= 0 ||
 			*maxSteps > domain.MaxPendingOperatorSteering {
-			return fmt.Errorf("usage: cyberagent run steer drain <run-id> [--max-steps <1..%d>]",
+			return fmt.Errorf("usage: universal-code run steer drain <run-id> [--max-steps <1..%d>]",
 				domain.MaxPendingOperatorSteering)
 		}
 		result, err := application.NewOperatorSteeringDrainService(a.store, a.router,
@@ -324,7 +324,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run steer list <run-id> [--limit <n>]")
+			return errors.New("usage: universal-code run steer list <run-id> [--limit <n>]")
 		}
 		values, summary, err := service.List(ctx, fs.Arg(0), *limit)
 		if err != nil {
@@ -348,7 +348,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run steer show <steering-id>")
+			return errors.New("usage: universal-code run steer show <steering-id>")
 		}
 		value, err := service.Get(ctx, fs.Arg(0))
 		if err != nil {
@@ -365,7 +365,7 @@ func (a *App) runOperatorSteering(ctx context.Context, args []string) error {
 
 func (a *App) runDeliveryCheckpoint(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run delivery report|record|checkpoint|list|show")
+		return errors.New("usage: universal-code run delivery report|record|checkpoint|list|show")
 	}
 	switch args[0] {
 	case "report":
@@ -390,7 +390,7 @@ func (a *App) runStandardCodeDeliveryReport(ctx context.Context, args []string) 
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run delivery report <run-id> [--json]")
+		return errors.New("usage: universal-code run delivery report <run-id> [--json]")
 	}
 	service, err := a.newStandardCodeDeliveryService(ctx, fs.Arg(0))
 	if err != nil {
@@ -429,7 +429,7 @@ func (a *App) runStandardCodeDeliveryRecord(ctx context.Context, args []string) 
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run delivery record <run-id> --operation-key <key> [--declaration <value>] [--verification-jobs <id,...>] [--uncovered <summary>] [--json]")
+		return errors.New("usage: universal-code run delivery record <run-id> --operation-key <key> [--declaration <value>] [--verification-jobs <id,...>] [--uncovered <summary>] [--json]")
 	}
 	service, err := a.newStandardCodeDeliveryService(ctx, fs.Arg(0))
 	if err != nil {
@@ -533,7 +533,7 @@ func (a *App) runDeliveryCheckpointRecord(ctx context.Context, args []string) er
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run delivery checkpoint <work-id> --operation-key <key> --focused <evidence> --diff-audit <evidence> --security-audit <evidence> --handoff <summary> [--functional <evidence> --robustness <evidence>] [--operator <id>]")
+		return errors.New("usage: universal-code run delivery checkpoint <work-id> --operation-key <key> --focused <evidence> --diff-audit <evidence> --security-audit <evidence> --handoff <summary> [--functional <evidence> --robustness <evidence>] [--operator <id>]")
 	}
 	result, err := application.NewDeliveryCheckpointService(a.store).Record(ctx,
 		application.RecordDeliveryCheckpointRequest{
@@ -547,7 +547,7 @@ func (a *App) runDeliveryCheckpointRecord(ctx context.Context, args []string) er
 		return err
 	}
 	printDeliveryCheckpoint(a, result.Checkpoint, false)
-	fmt.Fprintf(a.out, "handoff_note: %s\nreplayed: %t\ncompletion_gate_ready: true\nnext: cyberagent todo complete %s --version %d\n",
+	fmt.Fprintf(a.out, "handoff_note: %s\nreplayed: %t\ncompletion_gate_ready: true\nnext: universal-code todo complete %s --version %d\n",
 		result.Note.ID, result.Replayed, result.Checkpoint.WorkItemID,
 		result.Checkpoint.WorkItemVersion)
 	return nil
@@ -560,7 +560,7 @@ func (a *App) runDeliveryCheckpointList(ctx context.Context, args []string) erro
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run delivery list <run-id> [--limit <n>]")
+		return errors.New("usage: universal-code run delivery list <run-id> [--limit <n>]")
 	}
 	values, err := application.NewDeliveryCheckpointService(a.store).List(ctx,
 		fs.Arg(0), *limit)
@@ -586,7 +586,7 @@ func (a *App) runDeliveryCheckpointShow(ctx context.Context, args []string) erro
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run delivery show <checkpoint-id>")
+		return errors.New("usage: universal-code run delivery show <checkpoint-id>")
 	}
 	value, err := application.NewDeliveryCheckpointService(a.store).Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -622,7 +622,7 @@ func printDeliveryCheckpoint(a *App, value domain.DeliveryCheckpoint,
 
 func (a *App) runPlanDelivery(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run plan show|choose|selection")
+		return errors.New("usage: universal-code run plan show|choose|selection")
 	}
 	switch args[0] {
 	case "show":
@@ -643,7 +643,7 @@ func (a *App) runPlanDeliveryProposals(ctx context.Context, args []string) error
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run plans <run-id> [--limit <n>]")
+		return errors.New("usage: universal-code run plans <run-id> [--limit <n>]")
 	}
 	proposals, err := application.NewPlanDeliveryService(a.store).
 		ListProposals(ctx, fs.Arg(0), *limit)
@@ -678,7 +678,7 @@ func (a *App) runPlanDeliveryShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run plan show <proposal-id>")
+		return errors.New("usage: universal-code run plan show <proposal-id>")
 	}
 	proposal, err := application.NewPlanDeliveryService(a.store).
 		GetProposal(ctx, fs.Arg(0))
@@ -700,7 +700,7 @@ func (a *App) runPlanDeliveryChoose(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run plan choose <proposal-id> 1|2|3 --operation-key <key> [--operator <id>]")
+		return errors.New("usage: universal-code run plan choose <proposal-id> 1|2|3 --operation-key <key> [--operator <id>]")
 	}
 	direction, err := strconv.Atoi(fs.Arg(1))
 	if err != nil {
@@ -723,7 +723,7 @@ func (a *App) runPlanDeliveryChoose(ctx context.Context, args []string) error {
 	}
 	fmt.Fprintf(a.out, "handoff_note: %s\nreplayed: %t\nphase_changed: false\ncapability_grant: false\n",
 		result.Note.ID, result.Replayed)
-	fmt.Fprintf(a.out, "next: cyberagent run phase %s deliver --operation-key <key> --operator %s --reason \"accepted direction %d\"\n",
+	fmt.Fprintf(a.out, "next: universal-code run phase %s deliver --operation-key <key> --operator %s --reason \"accepted direction %d\"\n",
 		result.Selection.RunID, result.Selection.RequestedBy,
 		result.Selection.DirectionOrdinal)
 	return nil
@@ -735,7 +735,7 @@ func (a *App) runPlanDeliverySelection(ctx context.Context, args []string) error
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run plan selection <run-id>")
+		return errors.New("usage: universal-code run plan selection <run-id>")
 	}
 	selection, found, err := application.NewPlanDeliveryService(a.store).
 		SelectionForRun(ctx, fs.Arg(0))
@@ -806,7 +806,7 @@ func (a *App) runFanouts(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run fanouts <run-id> [--limit <n>]")
+		return errors.New("usage: universal-code run fanouts <run-id> [--limit <n>]")
 	}
 	plans, err := a.store.ListReadOnlyFanoutPlans(ctx, fs.Arg(0), *limit)
 	if err != nil {
@@ -826,7 +826,7 @@ func (a *App) runFanouts(ctx context.Context, args []string) error {
 
 func (a *App) runFanout(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run fanout plan|execute|show|execution|report")
+		return errors.New("usage: universal-code run fanout plan|execute|show|execution|report")
 	}
 	switch args[0] {
 	case "plan":
@@ -851,7 +851,7 @@ func (a *App) runFanoutReport(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run fanout report <execution-id> [--format markdown|json|sarif]")
+		return errors.New("usage: universal-code run fanout report <execution-id> [--format markdown|json|sarif]")
 	}
 	value, _, err := application.NewFindingReportService(a.store).
 		GenerateReadOnlyFanout(ctx, fs.Arg(0))
@@ -873,7 +873,7 @@ func (a *App) runFanoutExecute(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run fanout execute <plan-id> --operation-key <key> [--operator <id>] [--max-output-tokens <128..4096>]")
+		return errors.New("usage: universal-code run fanout execute <plan-id> --operation-key <key> [--operator <id>] [--max-output-tokens <128..4096>]")
 	}
 	result, err := application.NewReadOnlyFanoutExecutionService(a.store, a.router,
 		a.checker).WithMonetaryBudget(application.NewMonetaryBudgetService(a.store)).
@@ -894,7 +894,7 @@ func (a *App) runFanoutExecutionShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run fanout execution <execution-id>")
+		return errors.New("usage: universal-code run fanout execution <execution-id>")
 	}
 	execution, err := a.store.GetReadOnlyFanoutExecution(ctx, fs.Arg(0))
 	if err != nil {
@@ -953,7 +953,7 @@ func (a *App) runFanoutPlan(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run fanout plan <run-id> <goal> --operation-key <key> [--tier auto|1|2|4|6] [--path <dir>] [--operator <id>]")
+		return errors.New("usage: universal-code run fanout plan <run-id> <goal> --operation-key <key> [--tier auto|1|2|4|6] [--path <dir>] [--operator <id>]")
 	}
 	result, err := application.NewReadOnlyFanoutPlanService(a.store, a.checker).Create(ctx,
 		application.CreateReadOnlyFanoutPlanRequest{
@@ -977,7 +977,7 @@ func (a *App) runFanoutShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run fanout show <plan-id>")
+		return errors.New("usage: universal-code run fanout show <plan-id>")
 	}
 	plan, err := a.store.GetReadOnlyFanoutPlan(ctx, fs.Arg(0))
 	if err != nil {
@@ -1010,7 +1010,7 @@ func (a *App) runDelegations(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run delegations <run-id> [--limit <n>]")
+		return errors.New("usage: universal-code run delegations <run-id> [--limit <n>]")
 	}
 	proposals, err := a.store.ListSpecialistDelegationProposals(ctx, fs.Arg(0), *limit)
 	if err != nil {
@@ -1045,7 +1045,7 @@ func (a *App) runDelegations(ctx context.Context, args []string) error {
 
 func (a *App) runDelegation(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run delegation [show] <proposal-id> | approve|reject|apply|schedule|continue <proposal-id> --operation-key <key>")
+		return errors.New("usage: universal-code run delegation [show] <proposal-id> | approve|reject|apply|schedule|continue <proposal-id> --operation-key <key>")
 	}
 	switch args[0] {
 	case "approve", "reject":
@@ -1067,7 +1067,7 @@ func (a *App) runDelegationShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run delegation <proposal-id>")
+		return errors.New("usage: universal-code run delegation <proposal-id>")
 	}
 	proposal, err := a.store.GetSpecialistDelegationProposal(ctx, fs.Arg(0))
 	if err != nil {
@@ -1144,7 +1144,7 @@ func (a *App) runDelegationReview(ctx context.Context, action string, args []str
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return fmt.Errorf("usage: cyberagent run delegation %s <proposal-id> --operation-key <key> [--reviewer <id>] [--reason <text>]", action)
+		return fmt.Errorf("usage: universal-code run delegation %s <proposal-id> --operation-key <key> [--reviewer <id>] [--reason <text>]", action)
 	}
 	decision := domain.SpecialistDelegationApproved
 	if action == "reject" {
@@ -1174,7 +1174,7 @@ func (a *App) runDelegationApply(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run delegation apply <proposal-id> --operation-key <key> [--operator <id>]")
+		return errors.New("usage: universal-code run delegation apply <proposal-id> --operation-key <key> [--operator <id>]")
 	}
 	service, err := application.NewDefaultSpecialistDelegationApplicationService(a.store, a.checker)
 	if err != nil {
@@ -1210,7 +1210,7 @@ func (a *App) runDelegationSchedule(ctx context.Context, action string, args []s
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return fmt.Errorf("usage: cyberagent run delegation %s <proposal-id> --operation-key <key> [--operator <id>] [--max-rounds <n>] [--agent <id>]", action)
+		return fmt.Errorf("usage: universal-code run delegation %s <proposal-id> --operation-key <key> [--operator <id>] [--max-rounds <n>] [--agent <id>]", action)
 	}
 	service := application.NewSpecialistOperatorScheduleService(
 		a.store, a.router, a.checker).
@@ -1253,7 +1253,7 @@ func (a *App) runSpecialistStep(ctx context.Context, args []string) (resultErr e
 		return err
 	}
 	if fs.NArg() != 1 || *agent == "" || *key == "" {
-		return errors.New("usage: cyberagent run specialist-step <run-id> --agent <child-id> --operation-key <key> [--tools] [--enable-permission-control --enable-danger-full-access --confirm-full]")
+		return errors.New("usage: universal-code run specialist-step <run-id> --agent <child-id> --operation-key <key> [--tools] [--enable-permission-control --enable-danger-full-access --confirm-full]")
 	}
 	drydocks, err := a.newRunFileDrydockService(ctx, fs.Arg(0))
 	if err != nil {
@@ -1312,7 +1312,7 @@ func (a *App) runExecutionLease(ctx context.Context, service *application.RunSer
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run lease <run-id>")
+		return errors.New("usage: universal-code run lease <run-id>")
 	}
 	_, run, err := service.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -1343,7 +1343,7 @@ func (a *App) runUsage(ctx context.Context, service *application.RunService, arg
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run usage <run-id>")
+		return errors.New("usage: universal-code run usage <run-id>")
 	}
 	_, run, err := service.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -1414,7 +1414,7 @@ func (a *App) runSupervisorStep(ctx context.Context, args []string) (resultErr e
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run step <run-id> [--enable-permission-control --enable-danger-full-access --confirm-full]")
+		return errors.New("usage: universal-code run step <run-id> [--enable-permission-control --enable-danger-full-access --confirm-full]")
 	}
 	capabilities := cliExecutionPermissionCapabilities(*enablePermissionControl, *enableFullAccess)
 	releaseFull, err := a.activateCLIInvocationFull(ctx, fs.Arg(0), capabilities, *confirmFull)
@@ -1454,7 +1454,7 @@ func (a *App) runAgentGraph(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run graph <run-id>")
+		return errors.New("usage: universal-code run graph <run-id>")
 	}
 	service := coordinator.New(a.store)
 	if _, _, err := service.RegisterRoot(ctx, fs.Arg(0)); err != nil {
@@ -1493,7 +1493,7 @@ func (a *App) runSupervisorExecute(ctx context.Context, args []string) (resultEr
 		return err
 	}
 	if fs.NArg() != 1 || *maxSteps <= 0 {
-		return errors.New("usage: cyberagent run execute <run-id> [--max-steps <n>] [--finish] [--summary <text>] [--enable-permission-control --enable-danger-full-access --confirm-full]")
+		return errors.New("usage: universal-code run execute <run-id> [--max-steps <n>] [--finish] [--summary <text>] [--enable-permission-control --enable-danger-full-access --confirm-full]")
 	}
 	capabilities := cliExecutionPermissionCapabilities(*enablePermissionControl, *enableFullAccess)
 	releaseFull, err := a.activateCLIInvocationFull(ctx, fs.Arg(0), capabilities, *confirmFull)
@@ -1641,7 +1641,7 @@ func (a *App) runSupervisorFinalize(ctx context.Context, outcome application.Lif
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: cyberagent run %s <run-id> [--%s <text>]", name, flagName)
+		return fmt.Errorf("usage: universal-code run %s <run-id> [--%s <text>]", name, flagName)
 	}
 	supervisor := a.newAgentRunner()
 	if err := a.attachStandardCodeDelivery(ctx, supervisor, fs.Arg(0)); err != nil {
@@ -1663,7 +1663,7 @@ func (a *App) runSupervisorCheckpoint(ctx context.Context, args []string) error 
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run checkpoint <run-id>")
+		return errors.New("usage: universal-code run checkpoint <run-id>")
 	}
 	checkpoint, ok, err := a.newAgentRunner().Checkpoint(ctx, fs.Arg(0))
 	if err != nil {
@@ -1691,7 +1691,7 @@ func (a *App) runAdaptTask(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run adapt-task <task-id>")
+		return errors.New("usage: universal-code run adapt-task <task-id>")
 	}
 	result, err := application.NewTaskAdapter(a.store).Adapt(ctx, fs.Arg(0))
 	if err != nil {
@@ -1729,7 +1729,7 @@ func (a *App) runCreate(ctx context.Context, service *application.RunService, ar
 	maxCostUSD := fs.Float64("max-cost-usd", 0, "maximum model cost in USD; zero means unset")
 	timeout := fs.Duration("timeout", 0, "run timeout; zero means unset")
 	ignoreProjectConfig := fs.Bool("ignore-project-config", false,
-		"skip the .prayu/config.yaml narrowing snapshot for this Run")
+		"skip the .universal-code/config.yaml narrowing snapshot for this Run")
 	instructionTarget := fs.String("instruction-target", ".",
 		"workspace-relative file or directory used for hierarchical project instructions")
 	ignoreProjectInstructions := fs.Bool("ignore-project-instructions", false,
@@ -1758,7 +1758,7 @@ func (a *App) runCreate(ctx context.Context, service *application.RunService, ar
 		return err
 	}
 	if fs.NArg() == 0 {
-		return errors.New(`usage: cyberagent run create "goal" [--workspace <name>] [--profile code|review|learn|script] [--surface code|cyber] [--phase plan|deliver] [--network disabled|allowlist] [--allow-target <public-host>]`)
+		return errors.New(`usage: universal-code run create "goal" [--workspace <name>] [--profile code|review|learn|script] [--surface code|cyber] [--phase plan|deliver] [--network disabled|allowlist] [--allow-target <public-host>]`)
 	}
 	workspaceID := ""
 	var workspaceRecord *store.WorkspaceRecord
@@ -1894,7 +1894,7 @@ func (a *App) runShow(ctx context.Context, service *application.RunService, args
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run show <run-id>")
+		return errors.New("usage: universal-code run show <run-id>")
 	}
 	mission, run, err := service.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -1976,7 +1976,7 @@ func (a *App) runMode(ctx context.Context, service *application.RunService, args
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run mode <run-id>")
+		return errors.New("usage: universal-code run mode <run-id>")
 	}
 	mode, err := service.Mode(ctx, fs.Arg(0))
 	if err != nil {
@@ -2001,7 +2001,7 @@ func (a *App) runPhase(ctx context.Context, service *application.RunService, arg
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run phase <run-id> plan|deliver --operation-key <key> [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run phase <run-id> plan|deliver --operation-key <key> [--operator <id>] [--reason <text>]")
 	}
 	result, err := service.ChangePhase(ctx, application.ChangeRunPhaseRequest{
 		RunID: fs.Arg(0), Phase: fs.Arg(1), OperationKey: *operationKey,
@@ -2027,7 +2027,7 @@ func (a *App) runExecutionProfile(ctx context.Context, args []string) error {
 		return nil
 	}
 	if len(args) == 0 || args[0] != "set" {
-		return errors.New("usage: cyberagent run execution-profile <run-id> | cyberagent run execution-profile set <run-id> preview|docker|local --operation-key <key> [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run execution-profile <run-id> | universal-code run execution-profile set <run-id> preview|docker|local --operation-key <key> [--operator <id>] [--reason <text>]")
 	}
 	fs := newFlagSet("run execution-profile set", a.errOut)
 	operationKey := fs.String("operation-key", "", "stable execution-profile operation key")
@@ -2039,7 +2039,7 @@ func (a *App) runExecutionProfile(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run execution-profile set <run-id> preview|docker|local --operation-key <key> [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run execution-profile set <run-id> preview|docker|local --operation-key <key> [--operator <id>] [--reason <text>]")
 	}
 	result, err := service.Change(ctx, application.ChangeRunExecutionProfileRequest{
 		RunID: fs.Arg(0), Profile: fs.Arg(1), OperationKey: *operationKey,
@@ -2073,7 +2073,7 @@ func (a *App) runExecutionInteraction(ctx context.Context, args []string) error 
 		return nil
 	}
 	if len(args) == 0 || args[0] != "set" {
-		return errors.New("usage: cyberagent run execution-interaction <run-id> | cyberagent run execution-interaction set <run-id> preview|controlled|debug|cyber --operation-key <key> [--trust untrusted|trusted] [--confirm-workspace-trust] [--confirm-debug-boundary|--confirm-container-boundary] [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run execution-interaction <run-id> | universal-code run execution-interaction set <run-id> preview|controlled|debug|cyber --operation-key <key> [--trust untrusted|trusted] [--confirm-workspace-trust] [--confirm-debug-boundary|--confirm-container-boundary] [--operator <id>] [--reason <text>]")
 	}
 	fs := newFlagSet("run execution-interaction set", a.errOut)
 	operationKey := fs.String("operation-key", "",
@@ -2095,7 +2095,7 @@ func (a *App) runExecutionInteraction(ctx context.Context, args []string) error 
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run execution-interaction set <run-id> preview|controlled|debug|cyber --operation-key <key> [--trust untrusted|trusted] [--confirm-workspace-trust] [--confirm-debug-boundary|--confirm-container-boundary] [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run execution-interaction set <run-id> preview|controlled|debug|cyber --operation-key <key> [--trust untrusted|trusted] [--confirm-workspace-trust] [--confirm-debug-boundary|--confirm-container-boundary] [--operator <id>] [--reason <text>]")
 	}
 	result, err := service.Change(ctx,
 		application.ChangeRunExecutionInteractionRequest{
@@ -2138,7 +2138,7 @@ func (a *App) runExecutionPermission(ctx context.Context, args []string) error {
 		writeRunExecutionPermission(a.out, permission, false, capabilities.AllowsSnapshot(permission))
 		return nil
 	}
-	const usage = "usage: cyberagent run execution-permission <run-id> | cyberagent run execution-permission set <run-id> ask|auto|full --operation-key <key> [--confirm-full --enable-permission-control --enable-danger-full-access] [--operator <id>] [--reason <text>]"
+	const usage = "usage: universal-code run execution-permission <run-id> | universal-code run execution-permission set <run-id> ask|auto|full --operation-key <key> [--confirm-full --enable-permission-control --enable-danger-full-access] [--operator <id>] [--reason <text>]"
 	if len(args) == 0 || args[0] != "set" {
 		return errors.New(usage)
 	}
@@ -2214,7 +2214,7 @@ func (a *App) runBrowserCDPPermission(ctx context.Context, args []string) error 
 		return nil
 	}
 	if len(args) == 0 || args[0] != "set" {
-		return errors.New("usage: cyberagent run browser-cdp-permission <run-id> | cyberagent run browser-cdp-permission set <run-id> restricted|full_debug --operation-key <key> [--confirm-full-cdp-debug] [--enable-browser-cdp-control] [--enable-full-cdp-debug --enable-permission-control --enable-danger-full-access --confirm-full] [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run browser-cdp-permission <run-id> | universal-code run browser-cdp-permission set <run-id> restricted|full_debug --operation-key <key> [--confirm-full-cdp-debug] [--enable-browser-cdp-control] [--enable-full-cdp-debug --enable-permission-control --enable-danger-full-access --confirm-full] [--operator <id>] [--reason <text>]")
 	}
 	fs := newFlagSet("run browser-cdp-permission set", a.errOut)
 	confirmInvocationFull := fs.Bool("confirm-full", false, "activate the current Full preference for this invocation")
@@ -2240,7 +2240,7 @@ func (a *App) runBrowserCDPPermission(ctx context.Context, args []string) error 
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run browser-cdp-permission set <run-id> restricted|full_debug --operation-key <key> [--confirm-full-cdp-debug] [--enable-browser-cdp-control] [--enable-full-cdp-debug --enable-permission-control --enable-danger-full-access --confirm-full] [--operator <id>] [--reason <text>]")
+		return errors.New("usage: universal-code run browser-cdp-permission set <run-id> restricted|full_debug --operation-key <key> [--confirm-full-cdp-debug] [--enable-browser-cdp-control] [--enable-full-cdp-debug --enable-permission-control --enable-danger-full-access --confirm-full] [--operator <id>] [--reason <text>]")
 	}
 	executionCapabilities := cliExecutionPermissionCapabilities(*enablePermissionControl,
 		*enableDangerFullAccess)
@@ -2318,7 +2318,7 @@ func (a *App) runCapabilityReadiness(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run capability-readiness <run-id> [--json] [explicit startup capability flags]")
+		return errors.New("usage: universal-code run capability-readiness <run-id> [--json] [explicit startup capability flags]")
 	}
 	if *workspaceSandbox && !*permissionControl {
 		return apperror.New(apperror.CodeInvalidArgument,
@@ -2462,7 +2462,7 @@ func (a *App) runCommandPlan(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return errors.New("usage: cyberagent run command-plan <run-id> git-status|git-diff-check|go-version|powershell-workspace-list [--path <relative>] [--timeout <duration>]")
+		return errors.New("usage: universal-code run command-plan <run-id> git-status|git-diff-check|go-version|powershell-workspace-list [--path <relative>] [--timeout <duration>]")
 	}
 	kind, err := runner.ParseControlledCommandKind(fs.Arg(1))
 	if err != nil {
@@ -2542,7 +2542,7 @@ func (a *App) runCommandExecute(ctx context.Context, args []string) error {
 	if fs.NArg() != 2 || !domain.ValidAgentID(strings.TrimSpace(*operationKey)) ||
 		!domain.ValidAgentID(strings.TrimSpace(*operator)) || !*confirm {
 		return apperror.New(apperror.CodeInvalidArgument,
-			"usage: cyberagent run command-execute <run-id> git-status|git-diff-check|go-version|powershell-workspace-list --operation-key <key> --confirm-execution [--path <relative>] [--timeout <duration>] [--operator <id>]")
+			"usage: universal-code run command-execute <run-id> git-status|git-diff-check|go-version|powershell-workspace-list --operation-key <key> --confirm-execution [--path <relative>] [--timeout <duration>] [--operator <id>]")
 	}
 	kind, err := runner.ParseControlledCommandKind(fs.Arg(1))
 	if err != nil {
@@ -2638,7 +2638,7 @@ func (a *App) runHostExecute(ctx context.Context, args []string) error {
 	if fs.NArg() != 1 || !domain.ValidAgentID(fs.Arg(0)) || !domain.ValidAgentID(*operationKey) ||
 		!domain.ValidAgentID(*operator) || !filepath.IsAbs(*executable) {
 		return apperror.New(apperror.CodeInvalidArgument,
-			"usage: cyberagent run host-execute <run-id> --executable <absolute-native-path> [--arg <value> ...] --operation-key <key> --confirm-non-sandboxed-host-execution --enable-permission-control --enable-danger-full-access [--confirm-execution] [--confirm-full]")
+			"usage: universal-code run host-execute <run-id> --executable <absolute-native-path> [--arg <value> ...] --operation-key <key> --confirm-non-sandboxed-host-execution --enable-permission-control --enable-danger-full-access [--confirm-execution] [--confirm-full]")
 	}
 	// Consult the old operation namespace before mutable permission, lease or
 	// runtime gates. This is only a receipt replay, never a legacy execution.
@@ -2887,7 +2887,7 @@ func (a *App) runEvents(ctx context.Context, service *application.RunService, ar
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run events <run-id> [--follow] [--timeout <duration>]")
+		return errors.New("usage: universal-code run events <run-id> [--follow] [--timeout <duration>]")
 	}
 	if *timeout < 0 || *timeout > maxRunFollowTimeout {
 		return apperror.New(apperror.CodeInvalidArgument, "timeout must be between zero and 24h")
@@ -2944,9 +2944,9 @@ func (a *App) runTransition(ctx context.Context, service *application.RunService
 	}
 	if fs.NArg() != 1 {
 		if action == "start" {
-			return errors.New("usage: cyberagent run start <run-id> [--stream] [--timeout <duration>]")
+			return errors.New("usage: universal-code run start <run-id> [--stream] [--timeout <duration>]")
 		}
-		return fmt.Errorf("usage: cyberagent run %s <run-id>", action)
+		return fmt.Errorf("usage: universal-code run %s <run-id>", action)
 	}
 	if action != "start" && flagWasSet(fs, "stream") {
 		return apperror.New(apperror.CodeInvalidArgument, "--stream is only valid for run start")
@@ -2980,12 +2980,12 @@ func (a *App) runTransition(ctx context.Context, service *application.RunService
 		// The run must be driven by a scheduler, worker, or `run step` in
 		// another terminal, or the stream simply waits for a terminal state.
 		fmt.Fprintf(a.errOut, "run %s %s\n", run.ID, run.Status)
-		fmt.Fprintln(a.errOut, "note: lifecycle is running; use `cyberagent run step <run-id>` for one supervised turn")
+		fmt.Fprintln(a.errOut, "note: lifecycle is running; use `universal-code run step <run-id>` for one supervised turn")
 		return a.streamRunEvents(ctx, run.ID, timeout)
 	}
 	fmt.Fprintf(a.out, "run %s %s\n", run.ID, run.Status)
 	if action == "start" {
-		fmt.Fprintln(a.out, "note: lifecycle is running; use `cyberagent run step <run-id>` for one supervised turn")
+		fmt.Fprintln(a.out, "note: lifecycle is running; use `universal-code run step <run-id>` for one supervised turn")
 	}
 	return nil
 }

@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
 )
 
 const drydockWorkspaceColumns = `id, protocol_version, run_id, mission_id,

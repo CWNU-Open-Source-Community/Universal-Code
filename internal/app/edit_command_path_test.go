@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestReadEditContentPreservesWhitespace(t *testing.T) {
@@ -36,7 +36,7 @@ func TestReadEditContentPreservesWhitespace(t *testing.T) {
 // with the operator's on-disk content preserved.
 func TestEditApproveConflictExitCodeOnExternalModification(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "conflict-edit-ws"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}

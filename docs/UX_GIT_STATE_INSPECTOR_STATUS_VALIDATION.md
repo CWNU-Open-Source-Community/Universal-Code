@@ -1,5 +1,7 @@
 # Git 页面状态保留与 Inspector 状态统一：实施与验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_GIT_STATE_INSPECTOR_STATUS_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-12，Asia/Hong_Kong。用户明确要求这两项并授权实施。实现树 `<workspace>`，分支 `codex/ux-journey-convergence`，HEAD `15c399c8940aeb81d3c45bb0de96759b480d02c2`。开始时681项既有dirty保留；没有提交、推送或发布本项目。
@@ -81,7 +83,7 @@
 
 ## 6. 最终包、审计与边界
 
-[最新 Windows 本地预览](../output/playwright/ux-git-state-inspector-status/delivery-verified/TraverseBoard-UX-Git-State-Inspector.exe)：版本 `v0.1.0-ux-git-state-inspector`，104961536字节，SHA256 `63ed8736964856956398c7e014a7589de6a670f5180b23e7a601180b46eab058`。
+[最新 Windows 本地预览](../output/playwright/ux-git-state-inspector-status/delivery-verified/UniversalCode-UX-Git-State-Inspector.exe)：版本 `v0.1.0-ux-git-state-inspector`，104961536字节，SHA256 `63ed8736964856956398c7e014a7589de6a670f5180b23e7a601180b46eab058`。
 
 构建退出0、20项静态检查通过；1736个源码/构建输入未变、116个前端资产逐字内嵌。root另行核对当前输入、资产、二进制SHA、amd64/GUI属性，结果见 `root-final-artifact-check.json`。最终HTTP资源与dist逐字一致，见 `acceptance-host/ready-final-assets.json`。此前 `delivery-final` 候选缺末轮两修，原包保留并有SUPERSEDED说明；旧Draft-Protection及更早包也未覆盖。
 

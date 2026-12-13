@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolbudget"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func TestSandboxManifestServicePreparesReplaysAndRejectsChangedIntent(t *testing.T) {
@@ -339,7 +339,7 @@ func newSandboxManifestTestRuntimeWithBudget(t *testing.T, ctx context.Context,
 	budget domain.Budget, retained ...domain.RunExecutionPermissionMode,
 ) (*store.SQLiteStore, domain.Run, string) {
 	t.Helper()
-	database := filepath.Join(t.TempDir(), "cyberagent.db")
+	database := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(database)
 	if err != nil {
 		t.Fatal(err)

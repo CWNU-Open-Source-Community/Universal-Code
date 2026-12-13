@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/gitmutation"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func threadGitApplicationFixture(t *testing.T, modes ...domain.RunExecutionPermissionMode) (*ThreadGitService, *store.SQLiteStore, string, string, string) {

@@ -95,7 +95,7 @@ Go Web bundle loader、Desktop embed 与依赖审计。针对性测试先覆盖�
 - `npm run build -- --manifest`：TypeScript 检查与生产构建通过。
 - `npm audit --audit-level=high`：0 个漏洞。
 - `go test -count=1 ./internal/webui` 和 `go test -count=1 -tags desktop ./web`：通过。
-- `go test -count=1 -tags "desktop,wv2runtime.error" ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui`：通过。
+- `go test -count=1 -tags "desktop,wv2runtime.error" ./cmd/universal-code-desktop ./internal/desktop ./internal/webui`：通过。
 - 与最新 main 的 CSS 语义对照：1,017 条 selector/声明/条件上下文记录一致，
   同 selector 内顺序不变；保留 #265 的模型接入行为与固定操作栏。
 

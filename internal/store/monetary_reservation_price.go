@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
 )
 
 // ModelReservationPrice reads the immutable price accepted at reserve time.

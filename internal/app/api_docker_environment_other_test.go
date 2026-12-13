@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type apiEnvironmentDockerTransport struct{ digest string }
@@ -32,10 +32,10 @@ func (transport apiEnvironmentDockerTransport) InspectImage(context.Context, str
 }
 
 func TestAPIServeDockerRuntimeAssemblesWithUnsupportedLocalBackend(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", newCanonicalCLIHome(t))
+	t.Setenv("UNIVERSAL_CODE_HOME", newCanonicalCLIHome(t))
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 	token := "cli-read-test-0123456789-abcdefghijkl"
 	t.Setenv(apiTokenEnvironment, token)
 	t.Setenv(apiControlTokenEnvironment, "cli-control-test-0123456789-abcdefgh")

@@ -19,7 +19,7 @@ import {
   type DesktopDebugTerminalAgentInputBinding,
   type DesktopTerminalSession,
 } from "../lib/desktop-bridge";
-import { usePrayuTheme, type PrayuTheme } from "../lib/appearance";
+import { useUniversalCodeTheme, type UniversalCodeTheme } from "../lib/appearance";
 import { useLocale } from "../lib/locale";
 import { openUserTerminal } from "../lib/open-user-terminal";
 import { readDesktopClipboardText, writeDesktopClipboardText } from "../lib/desktop-text-clipboard";
@@ -31,7 +31,7 @@ const terminalPollMilliseconds = 120;
 
 export type TerminalQuoteResult = "added" | "unsaved" | "blocked";
 
-export function terminalXtermTheme(theme: PrayuTheme): ITheme {
+export function terminalXtermTheme(theme: UniversalCodeTheme): ITheme {
   if (theme === "light") {
     return {
       background: "#ffffff",
@@ -152,7 +152,7 @@ export function UserTerminalPanel(props: UserTerminalPanelProps) {
 function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToDraft,
   recoverable = false, active = true, onShellChange }: UserTerminalPanelProps) {
   const { t } = useLocale();
-  const theme = usePrayuTheme();
+  const theme = useUniversalCodeTheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);

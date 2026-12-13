@@ -1,8 +1,8 @@
 package httpapi
 
 import (
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 // This read projection is independent of the legacy evidence envelope. Old

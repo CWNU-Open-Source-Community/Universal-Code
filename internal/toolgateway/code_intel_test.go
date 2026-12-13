@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestCodeIntelCapabilityMatrixReusesAgentCodeReadAuthority(t *testing.T) {

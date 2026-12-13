@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type debugTerminalToolControllerStub struct {

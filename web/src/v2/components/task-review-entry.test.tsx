@@ -71,7 +71,7 @@ it("leaves a missing requested Run explicit and does not mount GitHub tools for 
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const Wrapper = options?.wrapper;
   return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }

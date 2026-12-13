@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 func explainChatJourneyFailure(t *testing.T, st *store.SQLiteStore, run domain.Run, provider *scriptedToolProvider) {

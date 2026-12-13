@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import type { RenderOptions } from "@testing-library/react";
-import { LocaleProvider, useLocale, type PrayuLocale } from "../../lib/locale";
+import { LocaleProvider, useLocale, type UniversalCodeLocale } from "../../lib/locale";
 import { createRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
@@ -59,10 +59,10 @@ function mount(f: ReturnType<typeof fixture>, initial = detail()) {
 afterEach(cleanup);
 
 test("switching language updates context controls while preserving draft and original content", async () => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const f = fixture(); const user = userEvent.setup();
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  let setLanguage: (locale: PrayuLocale) => void = () => undefined;
+  let setLanguage: (locale: UniversalCodeLocale) => void = () => undefined;
   function LanguageControl() { setLanguage = useLocale().setLocale; return null; }
   renderComponent(<LocaleProvider><LanguageControl /><QueryClientProvider client={queries}>
     <V2ThreadContext client={f.client} threadID="task-a" detail={detail()} onClose={vi.fn()} onRequestChange={vi.fn()} />
@@ -247,7 +247,7 @@ test("uses a modal close control and Escape, returning focus when unmounted", as
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const Wrapper = options?.wrapper;
   return renderComponent(ui, { ...options, wrapper: ({ children }) => <LocaleProvider>
     {Wrapper ? <Wrapper>{children}</Wrapper> : children}

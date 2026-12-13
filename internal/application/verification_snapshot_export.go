@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/verification"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
 )
 
 const (
@@ -191,7 +191,7 @@ func (s *VerificationSnapshotExportService) Build(ctx context.Context, runID str
 	return VerificationSnapshotExport{
 		ProtocolVersion:         VerificationSnapshotExportProtocolVersion,
 		SnapshotProtocolVersion: VerificationSnapshotProtocolVersion, Format: format,
-		Filename: fmt.Sprintf("cyberagent-verification-snapshot-%s-%s-item-%d.%s",
+		Filename: fmt.Sprintf("universal-code-verification-snapshot-%s-%s-item-%d.%s",
 			safeHandoffFilenameID(detail.RunID), safeHandoffFilenameID(detail.PlanID), ordinal, extension),
 		MIMEType: mimeType, RunID: detail.RunID, SessionID: detail.SessionID,
 		WorkspaceID: detail.WorkspaceID, PlanID: detail.PlanID, PlanSHA256: detail.PlanSHA256,
@@ -207,7 +207,7 @@ func (s *VerificationSnapshotExportService) Build(ctx context.Context, runID str
 
 func renderVerificationSnapshotMarkdown(value VerificationPlanItemSnapshot) string {
 	var output strings.Builder
-	output.WriteString("# CyberAgent Verification Snapshot\n\n")
+	output.WriteString("# Universal-Code Verification Snapshot\n\n")
 	fmt.Fprintf(&output, "- Run: `%s`\n", markdownCell(value.RunID))
 	fmt.Fprintf(&output, "- Session: `%s`\n", markdownCell(value.SessionID))
 	fmt.Fprintf(&output, "- Workspace: `%s`\n", markdownCell(value.WorkspaceID))

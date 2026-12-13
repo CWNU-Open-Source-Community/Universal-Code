@@ -1,4 +1,4 @@
-Universal Code uses HarmonyOS Sans Fonts for its Simplified Chinese interface.
+Universal-Code uses HarmonyOS Sans Fonts for its Simplified Chinese interface.
 Copyright 2021-2025 Huawei Device Co., Ltd. All Rights Reserved.
 
 The complete HarmonyOS Sans Fonts License Agreement is distributed at:
@@ -15,7 +15,7 @@ The complete license is distributed at /licenses/highlight.js.txt.
 Model Office character artwork
 
 The eight Claude, DeepSeek, Gemini and GPT character strips have separate
-artwork licenses. Universal Code selected, cropped and resized frames from
+artwork licenses. Universal-Code selected, cropped and resized frames from
 the animation sheets and arranged them in single-row WebPs.
 Source collection by hunmer:
 https://github.com/hunmer/aboutme-pets/tree/df864c0c7db75857854740b301f6677e50d0b29c
@@ -32,7 +32,7 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/
 DeepSeek blue maid animations by PC2005-cloud/dsh-pet, converted to WebP by
 hunmer. The character is based on 溟月 by 上善无形 and the blue whale maid
 design by ZipZipPipe. Its character design carries CC BY-NC-SA 4.0.
-Universal Code shares its frame adaptations under the same license.
+Universal-Code shares its frame adaptations under the same license.
 The dsh-pet animation terms allow noncommercial open-source use and
 require credit to the original repository in public distributions of
 derivatives:

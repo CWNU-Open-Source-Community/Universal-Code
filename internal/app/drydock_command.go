@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
 )
 
-const drydockCLIUsage = "usage: cyberagent drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc [--run <run-id>] [--generation <n>] [--operation-key <key>] [explicit confirmation flags]"
+const drydockCLIUsage = "usage: universal-code drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc [--run <run-id>] [--generation <n>] [--operation-key <key>] [explicit confirmation flags]"
 
 const drydockFullModeUsage = "\n  To execute in Full mode, also pass --enable-danger-full-access --confirm-full."
 const drydockRestoreUsage = "\n  Preview by default. To restore, pass --confirm --enable-permission-control." + drydockFullModeUsage
@@ -21,27 +21,27 @@ const drydockRestoreUsage = "\n  Preview by default. To restore, pass --confirm 
 func drydockOperationUsage(action string) string {
 	switch action {
 	case "status":
-		return "usage: cyberagent drydock status --run <run-id> [--limit <n>] [--json]"
+		return "usage: universal-code drydock status --run <run-id> [--limit <n>] [--json]"
 	case "create":
-		return "usage: cyberagent drydock create --run <run-id> --operation-key <key> [--confirm-workspace-trust --expected-trust-digest <digest>] [--json]"
+		return "usage: universal-code drydock create --run <run-id> --operation-key <key> [--confirm-workspace-trust --expected-trust-digest <digest>] [--json]"
 	case "use":
-		return "usage: cyberagent drydock use --run <run-id> --generation <n> --operation-key <key> [--json]"
+		return "usage: universal-code drydock use --run <run-id> --generation <n> --operation-key <key> [--json]"
 	case "checkpoint":
-		return "usage: cyberagent drydock checkpoint --run <run-id> --generation <n> --operation-key <key> [--title <text>] [--confirm-observed-changes] [--json]"
+		return "usage: universal-code drydock checkpoint --run <run-id> --generation <n> --operation-key <key> [--title <text>] [--confirm-observed-changes] [--json]"
 	case "rewind":
-		return "usage: cyberagent drydock rewind --run <run-id> --generation <n> --operation-key <key> --target-checkpoint <id> [--confirm-observed-changes] [--json]" + drydockRestoreUsage
+		return "usage: universal-code drydock rewind --run <run-id> --generation <n> --operation-key <key> --target-checkpoint <id> [--confirm-observed-changes] [--json]" + drydockRestoreUsage
 	case "undo":
-		return "usage: cyberagent drydock undo --run <run-id> --generation <n> --operation-key <key> [--confirm-observed-changes] [--json]" + drydockRestoreUsage
+		return "usage: universal-code drydock undo --run <run-id> --generation <n> --operation-key <key> [--confirm-observed-changes] [--json]" + drydockRestoreUsage
 	case "fork":
-		return "usage: cyberagent drydock fork --run <run-id> --generation <n> --operation-key <key> --confirm --enable-permission-control --target-checkpoint <id> --expected-current-checkpoint <id> --workspace-name <name> --workspace-root <root> --branch <branch> [--goal <text>] [--json]" + drydockFullModeUsage
+		return "usage: universal-code drydock fork --run <run-id> --generation <n> --operation-key <key> --confirm --enable-permission-control --target-checkpoint <id> --expected-current-checkpoint <id> --workspace-name <name> --workspace-root <root> --branch <branch> [--goal <text>] [--json]" + drydockFullModeUsage
 	case "deliver":
-		return "usage: cyberagent drydock deliver --run <run-id> --generation <n> --operation-key <key> --confirm [--json]"
+		return "usage: universal-code drydock deliver --run <run-id> --generation <n> --operation-key <key> --confirm [--json]"
 	case "cleanup":
-		return "usage: cyberagent drydock cleanup --run <run-id> --generation <n> --operation-key <key> --confirm [--json]"
+		return "usage: universal-code drydock cleanup --run <run-id> --generation <n> --operation-key <key> --confirm [--json]"
 	case "reconcile":
-		return "usage: cyberagent drydock reconcile [--json]"
+		return "usage: universal-code drydock reconcile [--json]"
 	case "gc":
-		return "usage: cyberagent drydock gc --confirm [--limit <n>] [--json]"
+		return "usage: universal-code drydock gc --confirm [--limit <n>] [--json]"
 	}
 	return drydockCLIUsage
 }

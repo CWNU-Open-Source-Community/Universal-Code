@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/scheduler"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scheduler"
 )
 
 // The ordinary desktop worker selects explicitly confirmed observation and

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestApprovalModeHTTPPersistsThreeModesAndNeverRestoresFullFromGET(t *testing.T) {
@@ -80,7 +80,7 @@ func TestApprovalModeHTTPPersistsThreeModesAndNeverRestoresFullFromGET(t *testin
 	if selected.ExecutionPermission.Mode != "full" || selected.ExecutionPermission.FullActivation != "active" {
 		t.Fatal(selected)
 	}
-	if output := os.Getenv("TRAVERSE_TEST_APPROVAL_MODE_OUTPUT"); output != "" {
+	if output := os.Getenv("UNIVERSAL_CODE_TEST_APPROVAL_MODE_OUTPUT"); output != "" {
 		data, err := json.MarshalIndent(states, "", "  ")
 		if err != nil {
 			t.Fatal(err)

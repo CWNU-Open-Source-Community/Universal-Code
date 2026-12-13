@@ -3,9 +3,9 @@ package httpapi
 import (
 	"crypto/ed25519"
 	"crypto/sha256"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/plugins"
 	"encoding/hex"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 	"net/http"
 	"strings"
 	"testing"

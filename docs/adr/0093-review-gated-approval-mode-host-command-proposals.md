@@ -1,5 +1,7 @@
 # ADR 0093: Review-Gated Approval-Mode Host Command Proposals
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0093-review-gated-approval-mode-host-command-proposals.md)
+
 > Execution and review paths are superseded by [ADR 0165](0165-retire-legacy-command-execution.md). This document records the historical design; stored evidence remains readable.
 
 - Status: Accepted; canonical Shell exclusion superseded by ADR 0114
@@ -8,7 +10,7 @@
 
 ## Context
 
-Prayu already had two deliberately separate execution paths. Schema v89 lets
+Universal-Code already had two deliberately separate execution paths. Schema v89 lets
 the Root Agent request four fixed Go command templates under the conservative
 permission level. Schema v90 lets an operator directly execute an exact
 non-sandboxed host process under `full_access`. The `approval` permission level

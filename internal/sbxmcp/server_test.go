@@ -258,7 +258,7 @@ func TestRealStdioProcessWorksWithTheMCPClientAndHasNoHostCapabilities(t *testin
 	}
 	command := exec.CommandContext(ctx, os.Args[0], Arg)
 	command.Dir = root
-	command.Env = []string{"CYBERAGENT_HOME=" + filepath.Join(root, "must-not-be-created"), "TRAVERSE_SBX_TEST_SECRET=" + secret}
+	command.Env = []string{"UNIVERSAL_CODE_HOME=" + filepath.Join(root, "must-not-be-created"), "UNIVERSAL_CODE_SBX_TEST_SECRET=" + secret}
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	client := sdk.NewClient(&sdk.Implementation{Name: "sbx-zero-service-regression", Version: "1"}, nil)

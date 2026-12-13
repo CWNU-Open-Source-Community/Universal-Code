@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 type OperatorRestatement struct {

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 func (s *SQLiteStore) GetWebEvidenceOperation(ctx context.Context, runID,

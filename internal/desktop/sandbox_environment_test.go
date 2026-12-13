@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
 )
 
 func TestDesktopSBXAssemblyCanonicalizesApplicationHome(t *testing.T) {

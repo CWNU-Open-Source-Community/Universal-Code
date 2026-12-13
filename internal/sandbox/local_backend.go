@@ -16,7 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 const (
@@ -56,7 +56,7 @@ const (
 	MaxLocalDiskWriteLimit     int64 = 8 * 1024 * 1024 * 1024
 	MaxLocalToolchainInputs          = 16
 	LocalAttachmentVirtualRoot       = "/attachments"
-	LocalAttachmentEnvironment       = "TRAVERSE_ATTACHMENTS_DIR"
+	LocalAttachmentEnvironment       = "UNIVERSAL_CODE_ATTACHMENTS_DIR"
 )
 
 var (

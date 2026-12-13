@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 func TestEncryptedSessionRoundTrip(t *testing.T) {
@@ -33,7 +33,7 @@ func TestEncryptedSessionRoundTrip(t *testing.T) {
 			t.Fatal("session file contains plaintext credentials or identity")
 		}
 	}
-	name, err := s.keyName()
+	name, err := s.SessionKeyName()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,12 +59,46 @@ func TestEncryptedSessionRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVerifyMigrationUsesDestinationDirectoryKey(t *testing.T) {
+	from, to := testStore(t), testStore(t)
+	auth := testAuth()
+	saveTest(t, from, auth)
+	oldKey, err := from.SessionKeyName()
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, ok, err := from.KeyStore.Get(t.Context(), oldKey)
+	if err != nil || !ok {
+		t.Fatal("missing original key")
+	}
+	newKey, err := to.SessionKeyName()
+	if err != nil || newKey == oldKey {
+		t.Fatal("expected distinct directory key")
+	}
+	if err := to.VerifyMigration(from.Dir); err == nil {
+		t.Fatal("accepted missing destination key")
+	}
+	if err := to.KeyStore.Put(t.Context(), newKey, key); err != nil {
+		t.Fatal(err)
+	}
+	if err := to.VerifyMigration(from.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from.Dir, to.Dir); err != nil {
+		t.Fatal(err)
+	}
+	got, err := to.Selected(auth.ClientID)
+	if err != nil || got.AccessToken != auth.AccessToken {
+		t.Fatal("moved ChatGPT session unreadable", err)
+	}
+}
+
 func TestEncryptedSessionKeyFailuresPreserveFile(t *testing.T) {
 	for _, scenario := range []string{"missing", "malformed", "wrong", "tampered", "unavailable"} {
 		t.Run(scenario, func(t *testing.T) {
 			s := testStore(t)
 			saveTest(t, s, testAuth())
-			name, _ := s.keyName()
+			name, _ := s.SessionKeyName()
 			path := filepath.Join(s.Dir, "accounts.enc")
 			if scenario == "missing" {
 				_ = s.KeyStore.Delete(context.Background(), name)

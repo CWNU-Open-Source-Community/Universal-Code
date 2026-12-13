@@ -1,8 +1,8 @@
 # 本地 HTTP API / Local HTTP API
 
-CyberAgent Workbench 提供由 Go 控制的本地 `api.v1`，用于检查 SQLite 持久状态并投影可恢复 Run events。独立 capability 允许受控 Run/Session/Plan/审批、历史固定命令证据读取、Provider 诊断/路由/系统凭证、FileEdit 提案/只读恢复/审阅/apply、wake 意图/前台消费、不可变操作者验证、metadata-only 快照回执及其不授权复核、惰性 Skill 安装、schema v116 的 Run-owned 普通命令运行时、schema v117 的 Workspace Checkpoint 时间线/恢复/Fork、schema v118 的可交付 child Worktree/复核/本地合并、schema v119 的来源绑定真实浏览器 UI 证据、schema v120-v121 的脱敏 MCP/Plugin 控制面、schema v122 的持久计划任务/结构化诊断，以及 schema v123 的审批式高级 Git/hunk/冲突序列/受管 worktree。进程级只读 `code-intel-lsp.v1` 投影只显示显式审查 Server 的 metadata 和资格，不新增 SQLite schema。schema v99 的精确 Docker Sandbox 产品执行仍默认关闭。只读面还提供 capability/worker health、exact-root Repository 状态与脱敏 Diff、非原子的多文件 FileEdit 汇总、逐验证项确定性快照下载/回执历史和带有界复核元数据的可重建 Code Handoff。API 不直接接受通用 Shell/argv/stdin、raw Git argv 或 Job mutation endpoint；UI 证据启动只接受完整受审阅的有界 recipe/fixture/step 合同。命令、UI 验证和高级 Git 均由认证 Run execution 内的同一 Tool Gateway/Application 服务发起，并分别重新检查适用的 Code/Deliver 与对应现代操作权限、当前租约、Policy、无外部网络/无凭证、restricted CDP 与进程启动 capability。
+Universal-Code 提供由 Go 控制的本地 `api.v1`，用于检查 SQLite 持久状态并投影可恢复 Run events。独立 capability 允许受控 Run/Session/Plan/审批、历史固定命令证据读取、Provider 诊断/路由/系统凭证、FileEdit 提案/只读恢复/审阅/apply、wake 意图/前台消费、不可变操作者验证、metadata-only 快照回执及其不授权复核、惰性 Skill 安装、schema v116 的 Run-owned 普通命令运行时、schema v117 的 Workspace Checkpoint 时间线/恢复/Fork、schema v118 的可交付 child Worktree/复核/本地合并、schema v119 的来源绑定真实浏览器 UI 证据、schema v120-v121 的脱敏 MCP/Plugin 控制面、schema v122 的持久计划任务/结构化诊断，以及 schema v123 的审批式高级 Git/hunk/冲突序列/受管 worktree。进程级只读 `code-intel-lsp.v1` 投影只显示显式审查 Server 的 metadata 和资格，不新增 SQLite schema。schema v99 的精确 Docker Sandbox 产品执行仍默认关闭。只读面还提供 capability/worker health、exact-root Repository 状态与脱敏 Diff、非原子的多文件 FileEdit 汇总、逐验证项确定性快照下载/回执历史和带有界复核元数据的可重建 Code Handoff。API 不直接接受通用 Shell/argv/stdin、raw Git argv 或 Job mutation endpoint；UI 证据启动只接受完整受审阅的有界 recipe/fixture/step 合同。命令、UI 验证和高级 Git 均由认证 Run execution 内的同一 Tool Gateway/Application 服务发起，并分别重新检查适用的 Code/Deliver 与对应现代操作权限、当前租约、Policy、无外部网络/无凭证、restricted CDP 与进程启动 capability。
 
-CyberAgent Workbench exposes a Go-controlled local `api.v1` for durable SQLite state and resumable Run-event projections. Independent capabilities permit controlled Run/Session/Plan/approval operations, read-only historical fixed-command evidence, Provider diagnostics/routes/system credentials, operator price-snapshot import and listing, FileEdit propose/read-only recovery/review/apply, wake intent/foreground consumption, immutable operator verification, metadata-only snapshot receipts and their non-authorizing review, inert Skill installation, the schema-v116 Run-owned ordinary command runtime, schema-v117 Workspace Checkpoint timeline/restore/Fork operations, schema-v118 deliverable-child worktree/review/local-merge operations, schema-v119 source-bound real-browser UI evidence, the redacted schema-v120-v121 MCP/Plugin control plane, schema-v122 durable schedules/structured diagnostics, and schema-v123 approval-gated advanced Git/hunks/conflict sequences/managed worktrees. A process-local read-only `code-intel-lsp.v1` projection exposes only reviewed-server metadata and qualification and adds no SQLite schema. Schema-v99 exact Docker Sandbox execution remains disabled by default. Read-only surfaces also expose capabilities/worker health, exact-root Repository state and redacted Diffs, non-atomic multi-file FileEdit summaries, deterministic per-check verification snapshot downloads/receipt history, and a regenerable Code handoff with bounded review metadata. There is no direct generic HTTP Shell/argv/stdin, raw Git argv, or Job-mutation endpoint. UI evidence start accepts only the complete reviewed bounded recipe/fixture/step contract, and the same Tool Gateway/Application service rechecks the applicable Code/Deliver and current per-operation authority, current lease, Policy, no-external-network/no-credential, restricted-CDP, and process-startup gates.
+Universal-Code exposes a Go-controlled local `api.v1` for durable SQLite state and resumable Run-event projections. Independent capabilities permit controlled Run/Session/Plan/approval operations, read-only historical fixed-command evidence, Provider diagnostics/routes/system credentials, operator price-snapshot import and listing, FileEdit propose/read-only recovery/review/apply, wake intent/foreground consumption, immutable operator verification, metadata-only snapshot receipts and their non-authorizing review, inert Skill installation, the schema-v116 Run-owned ordinary command runtime, schema-v117 Workspace Checkpoint timeline/restore/Fork operations, schema-v118 deliverable-child worktree/review/local-merge operations, schema-v119 source-bound real-browser UI evidence, the redacted schema-v120-v121 MCP/Plugin control plane, schema-v122 durable schedules/structured diagnostics, and schema-v123 approval-gated advanced Git/hunks/conflict sequences/managed worktrees. A process-local read-only `code-intel-lsp.v1` projection exposes only reviewed-server metadata and qualification and adds no SQLite schema. Schema-v99 exact Docker Sandbox execution remains disabled by default. Read-only surfaces also expose capabilities/worker health, exact-root Repository state and redacted Diffs, non-atomic multi-file FileEdit summaries, deterministic per-check verification snapshot downloads/receipt history, and a regenerable Code handoff with bounded review metadata. There is no direct generic HTTP Shell/argv/stdin, raw Git argv, or Job-mutation endpoint. UI evidence start accepts only the complete reviewed bounded recipe/fixture/step contract, and the same Tool Gateway/Application service rechecks the applicable Code/Deliver and current per-operation authority, current lease, Policy, no-external-network/no-credential, restricted-CDP, and process-startup gates.
 
 ## 词汇与兼容身份 / Vocabulary and durable compatibility
 
@@ -15,7 +15,7 @@ authority 边界，绝不跨 Run 合并。
 `/api/v1/threads` is the canonical user-history route. `/api/v1/runs` and
 `/api/v1/sessions` remain supported diagnostic and compatibility routes throughout
 API v1. OpenAPI schema names, event types, JSON fields, SQLite tables/columns,
-`work_item`, the `cyberagent` CLI, `CYBERAGENT_*`, and `.prayu/...` are durable
+`work_item`, the `universal-code` CLI, `UNIVERSAL_CODE_*`, and `.universal-code/...` are durable
 compatibility identities and are not renamed by presentation vocabulary.
 
 Schema v134 additionally exposes one read-only metadata projection for Go-owned,
@@ -31,27 +31,27 @@ command. See [retirement boundaries](adr/0165-retire-legacy-command-execution.md
 
 ## 启动 / Start
 
-省略 `CYBERAGENT_API_TOKEN` 时，进程会生成并打印一个临时只读 token。全部 control POST 默认关闭；只有设置不同的 `CYBERAGENT_API_CONTROL_TOKEN` 并启用相应 Go capability 才能访问。两个 token 都必须是 32 到 512 字节的规范 UTF-8，不能包含空白或控制字符，且不能相同；CLI 不会回显环境提供的值。
+省略 `UNIVERSAL_CODE_API_TOKEN` 时，进程会生成并打印一个临时只读 token。全部 control POST 默认关闭；只有设置不同的 `UNIVERSAL_CODE_API_CONTROL_TOKEN` 并启用相应 Go capability 才能访问。两个 token 都必须是 32 到 512 字节的规范 UTF-8，不能包含空白或控制字符，且不能相同；CLI 不会回显环境提供的值。
 
-When `CYBERAGENT_API_TOKEN` is absent, the process generates and prints a temporary read token. All control POST operations are disabled by default; access requires both a distinct `CYBERAGENT_API_CONTROL_TOKEN` and the corresponding Go capability. Both tokens must be 32 to 512 bytes of normalized UTF-8 without whitespace or control characters, and they must differ. The CLI never echoes an environment-provided value.
+When `UNIVERSAL_CODE_API_TOKEN` is absent, the process generates and prints a temporary read token. All control POST operations are disabled by default; access requires both a distinct `UNIVERSAL_CODE_API_CONTROL_TOKEN` and the corresponding Go capability. Both tokens must be 32 to 512 bytes of normalized UTF-8 without whitespace or control characters, and they must differ. The CLI never echoes an environment-provided value.
 
 ```powershell
-$env:CYBERAGENT_API_TOKEN = "<a-random-token-of-at-least-32-bytes>"
-$env:CYBERAGENT_API_CONTROL_TOKEN = "<a-different-random-token-of-at-least-32-bytes>"
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765 --ui-dir web/dist
+$env:UNIVERSAL_CODE_API_TOKEN = "<a-random-token-of-at-least-32-bytes>"
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = "<a-different-random-token-of-at-least-32-bytes>"
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765 --ui-dir web/dist
 
 # Representative optional independent controls in the current v91 API surface.
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765 --ui-dir web/dist --enable-file-edit-proposals --enable-provider-credentials --enable-wake-worker
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765 --ui-dir web/dist --enable-file-edit-proposals --enable-provider-credentials --enable-wake-worker
 
 # Ask / Auto / Full preferences. Full additionally needs current explicit
 # activation through permission control; startup capability alone grants nothing.
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765 --ui-dir web/dist `
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765 --ui-dir web/dist `
   --enable-permission-control --enable-danger-full-access `
   --enable-browser-cdp-control --enable-full-cdp-debug
 
 # Docker Sandbox product admission/start. This still requires an exact per-call
 # Sandbox approval and a matching current Run permission/profile.
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765 --ui-dir web/dist `
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765 --ui-dir web/dist `
   --enable-permission-control --enable-docker-execution
 ```
 
@@ -63,7 +63,7 @@ activate it. The former five-level selectors and Debug startup flag are retired.
 CommandRuntime selects the existing local or Docker adapter from the current
 execution profile and actual readiness. The same current permission, root
 Supervisor lease, approval, budget, and cancellation fences reach every adapter.
-Full CDP uses a Traverse-owned isolated browser session and current Full authority;
+Full CDP uses a Universal-Code-owned isolated browser session and current Full authority;
 it never attaches to the system browser or Wails WebView. TerminalAgent requires
 current Full, Debug interaction mode, and the separate terminal lease.
 
@@ -108,8 +108,8 @@ ui_url: http://127.0.0.1:8765/
 ui_source: <absolute-path-to-web/dist>
 ui_assets: 2
 ui_digest: <sha256-bundle-digest>
-api_token_source: CYBERAGENT_API_TOKEN
-api_control_token_source: CYBERAGENT_API_CONTROL_TOKEN
+api_token_source: UNIVERSAL_CODE_API_TOKEN
+api_control_token_source: UNIVERSAL_CODE_API_CONTROL_TOKEN
 note: the API is loopback-only; control is separately authorized and tokens are not persisted
 ```
 
@@ -212,15 +212,15 @@ Desktop through D1-G13/V12 reuses the same `api.v1` Handler without calling `Lis
 Ordinary browser clients keep `/events/stream` SSE. Wails v2 does not support AssetServer response streaming on Windows, so Desktop polls `GET /runs/{run_id}/events/poll` at a bounded one-second interval. That endpoint shares the SSE Run/sequence high-water cursor, returns at most 100 frames plus explicit `has_more`, and permits cursor interchange in both directions. The renderer retains at most 16 Runs and 500 frames per Run in module memory, resumes the last cursor after remount, and resets a stale cursor at most once per mount. It writes neither Local nor Session Storage and no longer invents synthetic cursors. This creates no new event source. The native Wails bridge is not a general business-API bypass: its fourth method accepts only Go's one-time inert-install confirmation handle; Run, Diff, and wake mutations still use the authenticated Go HTTP Handler.
 
 ```powershell
-$headers = @{ Authorization = "Bearer $env:CYBERAGENT_API_TOKEN" }
+$headers = @{ Authorization = "Bearer $env:UNIVERSAL_CODE_API_TOKEN" }
 Invoke-RestMethod http://127.0.0.1:8765/api/v1/health -Headers $headers
 Invoke-RestMethod http://127.0.0.1:8765/api/v1/capabilities -Headers $headers
 Invoke-RestMethod http://127.0.0.1:8765/api/v1/runs/<run-id>/capability-readiness -Headers $headers
 Invoke-RestMethod "http://127.0.0.1:8765/api/v1/runs?limit=20" -Headers $headers
 Invoke-RestMethod "http://127.0.0.1:8765/api/v1/workspaces?limit=20" -Headers $headers
 Invoke-WebRequest http://127.0.0.1:8765/api/v1/openapi.json -Headers $headers
-curl.exe -N -H "Authorization: Bearer $env:CYBERAGENT_API_TOKEN" http://127.0.0.1:8765/api/v1/runs/<run-id>/events/stream
-$controlHeaders = @{ Authorization = "Bearer $env:CYBERAGENT_API_CONTROL_TOKEN"; "Idempotency-Key" = "cancel-<stable-operation-id>" }
+curl.exe -N -H "Authorization: Bearer $env:UNIVERSAL_CODE_API_TOKEN" http://127.0.0.1:8765/api/v1/runs/<run-id>/events/stream
+$controlHeaders = @{ Authorization = "Bearer $env:UNIVERSAL_CODE_API_CONTROL_TOKEN"; "Idempotency-Key" = "cancel-<stable-operation-id>" }
 $body = @{ attempt_id = "<active-attempt-id>"; model_attempt = 1; reason = "operator stop" } | ConvertTo-Json
 Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/v1/runs/<run-id>/active-call/cancel -Headers $controlHeaders -ContentType application/json -Body $body
 Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/v1/runs/<run-id>/agents/<agent-id>/active-call/cancel -Headers $controlHeaders -ContentType application/json -Body $body
@@ -351,8 +351,8 @@ exactly one control bearer、`Content-Type: application/json` 和独立的
 一个 `admission_id` query 且无 body。所有响应与 readiness 都使用 `no-store`。
 
 ```powershell
-$readHeaders = @{ Authorization = "Bearer $env:CYBERAGENT_API_TOKEN" }
-$controlHeaders = @{ Authorization = "Bearer $env:CYBERAGENT_API_CONTROL_TOKEN" }
+$readHeaders = @{ Authorization = "Bearer $env:UNIVERSAL_CODE_API_TOKEN" }
+$controlHeaders = @{ Authorization = "Bearer $env:UNIVERSAL_CODE_API_CONTROL_TOKEN" }
 $manifest = Get-Content -Raw "<manifest.json>" | ConvertFrom-Json
 $plan = "<docker-plan-id>"
 $operator = "cli_operator"
@@ -451,7 +451,7 @@ Timeline 返回检查点来源、attempt/capability generation、Git/index/manif
 等级和不完整原因。Preview 返回有界 path/index change 与冲突；它不写文件。恢复追加新的
 transaction/checkpoint/event，不改写历史，不接受任意路径或 Git argv，也不恢复历史授权。
 Fork 的 branch 由 Go 规范化、验证和创建；目标路径不进入 HTTP body，而是根据受信 source
-Workspace 和 operation key 确定性生成同级 `prayu-fork-<digest-prefix>` worktree。成功响应
+Workspace 和 operation key 确定性生成同级 `universal-code-fork-<digest-prefix>` worktree。成功响应
 只返回安全的 Workspace/Run ID 与状态，不返回 `RootPath`、内部 Run config 或 continuity
 正文。精确请求/响应 schema 见 `docs/openapi.json`，操作流程见
 [Workspace Checkpoints](workspace-checkpoints.md)。
@@ -551,7 +551,7 @@ bearer，并且只在 ControlPlane 安装了 UI-evidence controller 时存在。
 默认总会安装只读 controller，因此关闭执行 capability 后仍能查看历史；只有同时启用
 Run execution、permission control、danger-full-access、restricted browser CDP 和
 `--enable-ui-evidence` 时才设置 `ui_evidence_control_enabled=true`。独立
-`cyberagent api serve` 不构造浏览器、Profile 或进程 authority，因此不提供这些路由。
+`universal-code api serve` 不构造浏览器、Profile 或进程 authority，因此不提供这些路由。
 
 Start body 是最多 512 KiB 的严格单一 JSON 对象；未知字段、重复字段、外部 URL、非
 literal-loopback origin、视频、非 fail-closed policy、未绑定 type input、网络客户端
@@ -559,7 +559,7 @@ recipe 和不确定 fixture 都被拒绝。成功只返回 `202 Accepted` 与已
 Attempt；实际运行在 service-owned 30 分钟 context 中进行，HTTP 断开不会遗留浏览器。
 取消必须提交 `{"confirm":true}`。读取 Attempt 返回 manifest、step receipts 和 artifact
 metadata；原始 artifact 下载额外返回 `no-store`、ETag、精确 SHA-256 和
-`X-CyberAgent-Evidence-Untrusted: true`，不使用普通 JSON envelope。字段和完整模板见
+`X-Universal-Code-Evidence-Untrusted: true`，不使用普通 JSON envelope。字段和完整模板见
 [Real-browser UI Evidence](ui-evidence.md)。
 
 ## Endpoints
@@ -835,8 +835,8 @@ Go DTO 是响应结构的唯一来源。以下命令不启动数据库、不读�
 Go DTOs are the single source for response shapes. The following command neither opens the database nor reads an API token, and deterministically reproduces the tested repository [openapi.json](openapi.json):
 
 ```powershell
-cyberagent api openapi
-cyberagent api openapi --output docs/openapi.json
+universal-code api openapi
+universal-code api openapi --output docs/openapi.json
 ```
 
 Project Skill selection uses `POST /api/v1/runs/{run_id}/project-skills/select`
@@ -906,7 +906,7 @@ cancels the response reader before reconnecting, preserving the original error w
 preventing abandoned streams from exhausting browser per-origin connection slots.
 
 ```text
-: cyberagent run-events.v1
+: universal-code run-events.v1
 retry: 1000
 
 id: <opaque-run-bound-cursor>

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 // Interleave a real committed publisher update after the Service's trust read

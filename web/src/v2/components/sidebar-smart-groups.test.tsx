@@ -137,7 +137,7 @@ function renderSidebar({
 beforeEach(() => {
   localStorage.clear();
   resetV2RecoveryStorageMemory();
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   vi.clearAllMocks();
 });
 

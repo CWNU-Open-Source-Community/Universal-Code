@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestRunCapabilityReadinessHTTPProjectsSameStableGoFacts(t *testing.T) {
@@ -132,7 +132,7 @@ func TestRunCapabilityReadinessHTTPCurrentFixtureMatchesGoProjection(t *testing.
 	// Capture the real HTTP envelope, normalizing only generated request/Run IDs.
 	// Compare every public field in ordinary Go runs so a manually maintained TS
 	// specimen cannot hide a backend contract change. The optional export follows
-	// the existing TRAVERSE_TEST_*_OUTPUT cross-language acceptance convention.
+	// the existing UNIVERSAL_CODE_TEST_*_OUTPUT cross-language acceptance convention.
 	var captured map[string]any
 	if err := json.Unmarshal(response.Body.Bytes(), &captured); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestRunCapabilityReadinessHTTPCurrentFixtureMatchesGoProjection(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if output := os.Getenv("TRAVERSE_TEST_READINESS_OUTPUT"); output != "" {
+	if output := os.Getenv("UNIVERSAL_CODE_TEST_READINESS_OUTPUT"); output != "" {
 		if err := os.WriteFile(output, append(data, '\n'), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestRunCapabilityReadinessHTTPCurrentFixtureMatchesGoProjection(t *testing.
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(captured, expected) {
-		t.Fatalf("current readiness fixture drifted from the Go HTTP response; regenerate with TRAVERSE_TEST_READINESS_OUTPUT=%s\n%s", fixturePath, data)
+		t.Fatalf("current readiness fixture drifted from the Go HTTP response; regenerate with UNIVERSAL_CODE_TEST_READINESS_OUTPUT=%s\n%s", fixturePath, data)
 	}
 }
 

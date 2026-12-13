@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 type Manager struct {
@@ -69,7 +69,7 @@ func newManager(descriptors []ServerDescriptor) (*Manager, error) {
 	if _, err := rand.Read(bootRaw); err != nil {
 		return nil, fmt.Errorf("create code-intel boot generation: %w", err)
 	}
-	runtimeHome, err := os.MkdirTemp("", "prayu-code-intel-")
+	runtimeHome, err := os.MkdirTemp("", "universal-code-code-intel-")
 	if err != nil {
 		return nil, fmt.Errorf("create code-intel runtime home: %w", err)
 	}
@@ -501,7 +501,7 @@ func (c *client) initialize(ctx context.Context, generation string) (CapabilityS
 	}
 	params := map[string]any{
 		"processId":  nil,
-		"clientInfo": map[string]string{"name": "Universal Code", "version": ProtocolVersion},
+		"clientInfo": map[string]string{"name": "Universal-Code", "version": ProtocolVersion},
 		"rootUri":    rootURI,
 		"workspaceFolders": []map[string]string{{"uri": rootURI,
 			"name": filepath.Base(c.workspace.Root)}},

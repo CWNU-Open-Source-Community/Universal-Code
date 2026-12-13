@@ -9,7 +9,7 @@ import type { RunExecutionPermissionView,
 import { v2QueryKeys } from "../v2/query-keys";
 import { V2PermissionControl } from "../v2/components/permission-control";
 
-afterEach(() => { cleanup(); window.localStorage.removeItem("prayu.locale.v1"); });
+afterEach(() => { cleanup(); window.localStorage.removeItem("universal-code.locale.v1"); });
 
 function permission(full = false): RunExecutionPermissionView {
   return {
@@ -125,6 +125,6 @@ describe.each(["thread menu", "thread settings"] as const)("%s target isolation"
 
 // Match the production locale boundary instead of the isolated English default.
 function render(ui: ReactNode) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider });
 }

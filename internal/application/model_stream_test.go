@@ -8,17 +8,17 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestAgentRunnerAggregatesSplitUTF8Stream(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestAgentRunnerAggregatesSplitUTF8Stream(t *testing.T) {
 }
 
 func TestAgentRunnerPublishesOnlySafeProvisionalRootMessage(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestAgentRunnerPublishesOnlySafeProvisionalRootMessage(t *testing.T) {
 }
 
 func TestAgentRunnerBoundsModelDeltaEventsWithoutPersistingText(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestAgentRunnerBoundsModelDeltaEventsWithoutPersistingText(t *testing.T) {
 }
 
 func TestAgentRunnerRetriesRetryableMidStreamFailure(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestAgentRunnerRejectsMalformedStreamBoundaries(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+			st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -236,7 +236,7 @@ func TestAgentRunnerRejectsMalformedStreamBoundaries(t *testing.T) {
 }
 
 func TestAgentRunnerResumesAfterMidStreamCancellation(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestAgentRunnerResumesAfterMidStreamCancellation(t *testing.T) {
 }
 
 func TestSupervisorModelDeltaLedgerIsOrderedAndIdempotent(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

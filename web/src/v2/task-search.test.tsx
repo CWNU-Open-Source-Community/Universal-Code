@@ -63,7 +63,7 @@ async function openSearch() {
   return screen.getByRole("searchbox", { name: "搜索对话" });
 }
 
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "zh-CN"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "zh-CN"));
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());

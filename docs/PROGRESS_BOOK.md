@@ -1,4 +1,4 @@
-# Prayu 进度书
+# Universal-Code 进度书
 
 > 本文件是按时间追加的历史开发账本，不是待办列表。当前产品范围以 [PRODUCT_SCOPE.md](PRODUCT_SCOPE.md) 为准；CTF 专用求解和攻防自动化已移出活跃路线图，本文中的旧 Cyber 百分比仅保留为历史快照。
 
@@ -117,7 +117,7 @@ Desktop secure tags、OpenAPI/TypeScript 确定性生成、66 个文件 290 项 
 Vite production build 与 npm audit 零漏洞均通过；同一聚焦 race 门已加入 CI。
 
 2026-08-22 单切片 `旧 Windows 预览 v97 升级兼容` 推进到 SQLite v125。rc.2 下载包与
-EXE hash 正常，但便携启动器默认复用用户级 `.cyberagent-workbench`，一枚正式 v97 固化前的
+EXE hash 正常，但便携启动器默认复用用户级 `.universal-code`，一枚正式 v97 固化前的
 历史 checksum `844427...83b` 被正式 `e279b3...59d` 正确拒绝。只读对比确认数据库 integrity
 为 `ok`，24 个 v97 对象仅 cleanup receipt trigger 多两项更严格 lease 条件。ADR 0126 精确接受
 该 version/name/checksum，不改写旧 migration row；v125 在事务中重建正式 trigger。其他历史
@@ -228,9 +228,9 @@ TargetScope，越界 scheme 固定为 `[blocked-url]`，React 复核 step/artifa
 普通与 race 回归以及全量 Go 套件均通过；本轮 Application/HTTP/Store 分别为 611.312/229.102/
 974.372 秒，Desktop 可复现 EXE 的最终 source-bound SHA-256 由 PR/CI 报告。
 
-2026-08-14 单切片 `Docker 容器 I/O 合同（新增标签，对应 Issue #39）` 推进到 SQLite v98，仍未接入任何产品入口或执行授权。只读输入投影 `sandbox_docker_input_projection.v1` 把规范化相对路径、SHA-256、大小与媒体类型封印到生命周期 attempt/generation、Plan、Observation、Run/Mission/Workspace 与 Spec 指纹上，输入挂载固定 `/run/cyberagent/inputs` 只读，并新增真实 inspect Mounts 隔离校验（唯一可写挂载必须是专用输出挂载，输入与工作区树必须只读）。日志捕获 `sandbox_docker_log_capture.v1` 只走 `POST containers/{id}/attach?logs=1&stderr=1&stdout=1&stream=0`：解复用器按流限制 256 KiB/4096 行与墙钟时限，拒绝畸形/超大帧，替换非法 UTF-8 并计数，脱敏 Secret，只落库元数据与摘要回执。输出暂存 `sandbox_docker_output_staging.v1` 只导出专用输出挂载的 `GET containers/{id}/archive`，tar 走查在 Windows/Linux 同一路径规则下拒绝绝对/穿越/反斜杠/盘符路径、symlink/hardlink/设备节点、重复项，并限制 64 文件/单文件 4 MiB/总量 16 MiB，文本文件按媒体类型识别与脱敏后写入进程内暂存目录；被拒归档不带任何受信清单。原子提交 `sandbox_docker_output_commit.v1` 要求接受清单与已完成暂存回执逐项精确一致，从暂存目录重读并复哈希后在同一 SQLite 事务中写入回执与全部条目，operation key 幂等，失败不残留半提交行。HTTP 白名单只开放上述两个端点，应用服务不接 CLI/HTTP/Desktop，新增 15 个事件类型记录 prepared/acquired/taken-over/failed/completed。域/黄金向量/对抗路径/传输/Store/应用定向测试在 macOS 通过；Windows 与 Linux CI 将跑同一路径矩阵。边界见 ADR 0098 与 Issue #39；产品准入（Policy/Approval/Budget/Network 与 CLI/HTTP/Desktop 接线）仍是下一个 Docker 切片。
+2026-08-14 单切片 `Docker 容器 I/O 合同（新增标签，对应 Issue #39）` 推进到 SQLite v98，仍未接入任何产品入口或执行授权。只读输入投影 `sandbox_docker_input_projection.v1` 把规范化相对路径、SHA-256、大小与媒体类型封印到生命周期 attempt/generation、Plan、Observation、Run/Mission/Workspace 与 Spec 指纹上，输入挂载固定 `/run/universal-code/inputs` 只读，并新增真实 inspect Mounts 隔离校验（唯一可写挂载必须是专用输出挂载，输入与工作区树必须只读）。日志捕获 `sandbox_docker_log_capture.v1` 只走 `POST containers/{id}/attach?logs=1&stderr=1&stdout=1&stream=0`：解复用器按流限制 256 KiB/4096 行与墙钟时限，拒绝畸形/超大帧，替换非法 UTF-8 并计数，脱敏 Secret，只落库元数据与摘要回执。输出暂存 `sandbox_docker_output_staging.v1` 只导出专用输出挂载的 `GET containers/{id}/archive`，tar 走查在 Windows/Linux 同一路径规则下拒绝绝对/穿越/反斜杠/盘符路径、symlink/hardlink/设备节点、重复项，并限制 64 文件/单文件 4 MiB/总量 16 MiB，文本文件按媒体类型识别与脱敏后写入进程内暂存目录；被拒归档不带任何受信清单。原子提交 `sandbox_docker_output_commit.v1` 要求接受清单与已完成暂存回执逐项精确一致，从暂存目录重读并复哈希后在同一 SQLite 事务中写入回执与全部条目，operation key 幂等，失败不残留半提交行。HTTP 白名单只开放上述两个端点，应用服务不接 CLI/HTTP/Desktop，新增 15 个事件类型记录 prepared/acquired/taken-over/failed/completed。域/黄金向量/对抗路径/传输/Store/应用定向测试在 macOS 通过；Windows 与 Linux CI 将跑同一路径矩阵。边界见 ADR 0098 与 Issue #39；产品准入（Policy/Approval/Budget/Network 与 CLI/HTTP/Desktop 接线）仍是下一个 Docker 切片。
 
-2026-08-14 单切片 `D0-Mac（macOS Desktop 便携构建，新增标签）` 保持 SQLite v97 与全部权限边界不变，为 Desktop 增加 macOS 构建：`cmd/cyberagent-desktop` 按构建标签拆分为共享 `desktop`、Windows `windows && desktop && wv2runtime.error` 与新增 darwin 实现；macOS 使用系统自带 WKWebView 且无运行时预检，启动失败只写 stderr 并显示有界严格转义的 osascript 对话框，工作区启动器只通过固定 `/usr/bin/open` 打开已验证 .app（Finder、Terminal、Antigravity、PyCharm、WebStorm、Visual Studio Code）。Windows 专属的 Credential Manager、ConPTY 用户终端、Safe Web/WFP 与受控宿主执行在 macOS 保持失败关闭。`scripts/build-desktop-darwin.sh` 产出 ad-hoc 签名、未公证的 `build/desktop/Prayu.app`，复用连续双构建 SHA-256 校验并写入 `portable_release_metadata.v1`；`scripts/check-macos-compat.sh` 检查 Mach-O/架构/codesign/元数据与 operator-preview 包边界；CI 新增 `desktop-macos` 任务；React 标题栏为原生红绿灯预留空间。desktop-tag Go 测试在 macOS 通过，App/desktop-bridge React 测试通过；签名、公证与人工 macOS 矩阵未做，`release_ready` 保持 false。边界见 ADR 0097 与 `docs/DESKTOP_PLAN.md`；本轮没有重跑 WFP、Docker、付费 Provider 或全仓重型门，下次上下文压缩后不得重复。
+2026-08-14 单切片 `D0-Mac（macOS Desktop 便携构建，新增标签）` 保持 SQLite v97 与全部权限边界不变，为 Desktop 增加 macOS 构建：`cmd/universal-code-desktop` 按构建标签拆分为共享 `desktop`、Windows `windows && desktop && wv2runtime.error` 与新增 darwin 实现；macOS 使用系统自带 WKWebView 且无运行时预检，启动失败只写 stderr 并显示有界严格转义的 osascript 对话框，工作区启动器只通过固定 `/usr/bin/open` 打开已验证 .app（Finder、Terminal、Antigravity、PyCharm、WebStorm、Visual Studio Code）。Windows 专属的 Credential Manager、ConPTY 用户终端、Safe Web/WFP 与受控宿主执行在 macOS 保持失败关闭。`scripts/build-desktop-darwin.sh` 产出 ad-hoc 签名、未公证的 `build/desktop/Universal-Code.app`，复用连续双构建 SHA-256 校验并写入 `portable_release_metadata.v1`；`scripts/check-macos-compat.sh` 检查 Mach-O/架构/codesign/元数据与 operator-preview 包边界；CI 新增 `desktop-macos` 任务；React 标题栏为原生红绿灯预留空间。desktop-tag Go 测试在 macOS 通过，App/desktop-bridge React 测试通过；签名、公证与人工 macOS 矩阵未做，`release_ready` 保持 false。边界见 ADR 0097 与 `docs/DESKTOP_PLAN.md`；本轮没有重跑 WFP、Docker、付费 Provider 或全仓重型门，下次上下文压缩后不得重复。
 
 项目正在从可运行的 v0.1 CLI/TUI 骨架迁移到 V2 Run-centric Runtime。当前只推进通用 Agent Harness 与 Code 工作流；CTF 专用求解和攻防自动化已经移出活跃路线图，仅保留通用扩展接口供未来独立附加包接入。
 
@@ -238,7 +238,7 @@ TargetScope，越界 scheme 固定为 `[blocked-url]`，React 复核 step/artifa
 Windows Desktop 的“选择目录 -> 注册 Workspace -> 创建 Run”。新建任务会调用系统目录选择器，
 所选绝对路径只在 Wails/Go 内流转；React 只接收 Workspace ID、显示名称和时间戳，再复用现有幂等
 Run 创建接口。重复选择同一目录会复用 Workspace，同名不同目录获得稳定区分名，取消选择不创建
-记录，导入过程不写 `.prayu` 或修改目录内容；普通 Web UI 保留旧下拉框兼容路径。Workspace/Desktop
+记录，导入过程不写 `.universal-code` 或修改目录内容；普通 Web UI 保留旧下拉框兼容路径。Workspace/Desktop
 Go 定向测试、真实 SQLite 持久化验收、24 项 React、strict TypeScript、Vite、Desktop/WebUI 测试和
 Windows Desktop 打包均通过；EXE SHA-256 为
 `42e3019559dbeafef83a0868ab6700a424718da5c207f720a836c3505b0811be`。本轮没有重跑 WFP、Docker、
@@ -291,7 +291,7 @@ Provider 测试。
 
 最新 P11-C5/C6/C7 批次保持 SQLite v91 不变，完成无产品入口的受限浏览器运行时核心：Safe Web Windows 进程在创建时绑定 Job Object，一次性 Profile 具备 exact ownership/recovery/release/cleanup，literal-loopback CDP 只允许导航、有界 DOM metadata 与 PNG 截图。页面文本、脚本执行、Cookie/正文、改包、重放、任意方法和完整 CDP 均没有路径。CLI、HTTP、Desktop、Tool、Skill 与模型不能调用该核心，测试只用 fake process 和本地 scripted WebSocket，没有启动真实浏览器。CDP 拦截不是 OS 网络沙箱，独立网络隔离证据仍是产品接线阻断项。边界见 ADR 0083。
 
-此前非 schema 桌面修复完成了一次真实产品验收纠偏：可复现构建与单元测试没有模拟 Wails v2 在 Windows 上交给自定义 AssetServer 的 server-form 请求，导致合法请求被 Prayu 自身误判为 403；同时一个真实 v30 预览数据库的已记录校验和不在当时 canonical 历史中，启动在迁移前失败。现已按真实 `Host + wails.io + 空 URL authority` 形态严格接入，并只对白名单中的一个 v30 历史校验和兼容。真实数据库副本先完成 v30→v84 保数据升级与完整性检查，随后默认配置的 EXE 已实际渲染工作台和设置页、正常退出，原库关闭后仍为 `integrity=ok`。今后 Desktop 门禁必须包含真实窗口渲染与历史库升级，不再以“编译成功”替代“软件可用”。边界见 ADR 0068。
+此前非 schema 桌面修复完成了一次真实产品验收纠偏：可复现构建与单元测试没有模拟 Wails v2 在 Windows 上交给自定义 AssetServer 的 server-form 请求，导致合法请求被 Universal-Code 自身误判为 403；同时一个真实 v30 预览数据库的已记录校验和不在当时 canonical 历史中，启动在迁移前失败。现已按真实 `Host + wails.io + 空 URL authority` 形态严格接入，并只对白名单中的一个 v30 历史校验和兼容。真实数据库副本先完成 v30→v84 保数据升级与完整性检查，随后默认配置的 EXE 已实际渲染工作台和设置页、正常退出，原库关闭后仍为 `integrity=ok`。今后 Desktop 门禁必须包含真实窗口渲染与历史库升级，不再以“编译成功”替代“软件可用”。边界见 ADR 0068。
 
 从 schema v49 起采用“双指标”，不再使用容易混淆的单一“整体产品愿景”百分比：
 
@@ -350,8 +350,8 @@ P6 当前已推进到 schema v68：v63 固定阻塞态 start-gate 审查，v64 �
 - 持久化 Session、Message、Task、Event、Artifact 和上下文摘要。
 - Codex 风格的长上下文压缩骨架，支持手动和自动压缩。
 - `/help`、`/compact`、`/model`、`/workspace`、`/ls`、`/read`、`/write`、`/run` 会话命令。
-- `cyberagent api serve` 提供回环限定、稳定 envelope、有界 cursor pagination 和优雅关闭的本地读取面，覆盖 Run/Session/Event/WorkItem/Note/Artifact metadata/ToolRound，以及不含 fencing token 的 execution-lease 摘要；schema v18 的唯一控制 POST 使用不同 token。
-- `cyberagent api openapi` 从 Go read DTO 与显式路由目录生成确定性 OpenAPI 3.1 JSON；支持 stdout/文件导出，运行时 `/api/v1/openapi.json` 在同一鉴权边界返回原始契约。
+- `universal-code api serve` 提供回环限定、稳定 envelope、有界 cursor pagination 和优雅关闭的本地读取面，覆盖 Run/Session/Event/WorkItem/Note/Artifact metadata/ToolRound，以及不含 fencing token 的 execution-lease 摘要；schema v18 的唯一控制 POST 使用不同 token。
+- `universal-code api openapi` 从 Go read DTO 与显式路由目录生成确定性 OpenAPI 3.1 JSON；支持 stdout/文件导出，运行时 `/api/v1/openapi.json` 在同一鉴权边界返回原始契约。
 - `/api/v1/runs/{run_id}/events/stream` 从 SQLite sequence 增量投影已脱敏 Run events，支持 Run-bound cursor/`Last-Event-ID` 恢复、心跳、跨连接写入可见性、慢写 deadline、连接寿命/事件数和进程并发上限。
 
 ### 模型层
@@ -583,7 +583,7 @@ go test -count=1 ./...
 go vet ./...
 ```
 
-共享状态、并发或存储变更还要运行相关包的 `go test -race`。CLI 行为变更要在隔离的 `CYBERAGENT_HOME` 中完成 smoke test。提交前扫描凭据前缀，确认本地数据库、工作区、环境文件和 API key 未进入 Git。
+共享状态、并发或存储变更还要运行相关包的 `go test -race`。CLI 行为变更要在隔离的 `UNIVERSAL_CODE_HOME` 中完成 smoke test。提交前扫描凭据前缀，确认本地数据库、工作区、环境文件和 API key 未进入 Git。
 
 最新验证在 active-call 基线上新增 Work Board 覆盖：领域状态机、migration v9、旧库升级、复合外键、依赖环/缺失/未完成门禁、事件回滚、并发版本胜者唯一性、CLI 全生命周期、终态不可变、脱敏上下文、16 KiB 上限、终态项排除，以及活跃任务下模型 `finish` 的协议修复。
 
@@ -635,7 +635,7 @@ Supervisor Tool Loop 切片新增 schema v16、持久化 tool round/call、Anthr
 
 本轮审计未发现高严重度问题，并修复四项健壮性问题：应用层与 Store 的 JSON 字段顺序不一致、跨轮次本地 call ID 冲突、并发恢复时 `replayed` 元数据使结果不稳定，以及协议修复仍向 Provider 暴露工具。Store 现在独立复核严格 typed payload，结果去除竞争时序字段，repair 请求工具列表为空。发布门通过 uncached 全仓测试、全仓 `-race`、`go vet`、`staticcheck` 和 `govulncheck`，可达漏洞为 0；双 SQLite 连接并发结果只产生一个 result/round-complete 事件。隔离真实二进制 mock smoke 导出两个 schema，并完成 `tool_rounds: 0`/`tool_calls: 0` 的 Run turn；凭据扫描仅命中脱敏单元测试的合成 fixture，未发现用户测试 key。
 
-Local Read API 切片新增 `internal/httpapi`、`cyberagent api serve`、Store 级 offset/page 查询和 metadata-only Artifact lookup。`api.v1` 覆盖 Run/Mission/checkpoint/tool usage、Session/messages、Run events、WorkItems、Notes、Artifacts 和历史 Supervisor ToolRounds；列表使用 route/filter-bound opaque cursor，每页最多 100，100,000 行窗口到达边界时显式标记 `truncated`。
+Local Read API 切片新增 `internal/httpapi`、`universal-code api serve`、Store 级 offset/page 查询和 metadata-only Artifact lookup。`api.v1` 覆盖 Run/Mission/checkpoint/tool usage、Session/messages、Run events、WorkItems、Notes、Artifacts 和历史 Supervisor ToolRounds；列表使用 route/filter-bound opaque cursor，每页最多 100，100,000 行窗口到达边界时显式标记 `truncated`。
 
 本轮代码与安全审计未发现高严重度问题，并修复三项低风险健壮性问题：Windows 上预取消 context 仍可能完成 bind、环境 token 被静默 trim 且校验错误误报为内部错误，以及游标窗口边界可能返回下一次必然无效的 cursor。现已在 listen 前检查 context、按原字节执行 typed token 校验且不回显环境 token，并以 `page.truncated` 表示硬边界。真实 SQLite 集成测试覆盖所有资源族、分页、父资源 404、脱敏、Artifact 正文隔离、checkpoint input 隔离、Host/remote/token/method/body 防线、内部错误隐藏、32 路并发读取、优雅关闭和 CLI token 零持久化。
 
@@ -647,9 +647,9 @@ Run-aware TUI 切片新增当前 Run 头部、Tools/Work/Notes/Rounds 四视图�
 
 Run Execution Lease 切片新增 schema v17、`RunExecutionLease` 领域对象、SQLite acquisition/renew/release/takeover、RunSupervisor 心跳和 fencing token 贯穿。审计修复了六个并发/安全问题：结构化实体虽被 fence 但预算可能先扣、持久化幂等记录误要求瞬时租约、同 owner 隐式重入可并发共享租约、takeover update 未检查影响行数、lease token 可能经事件/Outcome/API 泄露，以及租约必需校验一度误放在会验证无 token 安全返回值的通用 `ToolCall.Validate`。入站 Gateway 现在负责租约门禁，Outcome 继续安全清空 token。现有测试覆盖双连接八路竞争唯一胜者、显式 acquisition replay、过期 generation 接管、旧 checkpoint/续租/释放拒绝、v16 pending checkpoint 原地升级、长模型调用跨原 TTL 心跳、两 turn 共用一份 Execute 租约，以及 stale structured call 零预算/零实体/零工具事件。发布门通过全仓 uncached 测试、全仓 `-race`、`go vet`、`staticcheck` 和 `govulncheck`，可达漏洞为 0。
 
-OpenAPI Contract 初始切片新增 `internal/httpapi/openapi.go`、`cyberagent api openapi`、鉴权后的原始 `/api/v1/openapi.json` 与 `docs/openapi.json`。响应 schema 从 Go DTO 的 JSON tag 反射生成，路径、filter、分页、枚举、Bearer security scheme 和标准错误响应由 Go 路由目录定义。当时契约为严格只读的 16 个 GET path；schema v18 后续按同一生成器增加独立 control operation。CLI 导出不打开 SQLite、不读取 token。测试覆盖字节级确定性、golden 防漂移、全部路由真实 SQLite 命中、鉴权/query 拒绝、media type、operation ID 唯一性，以及敏感内部字段排除。
+OpenAPI Contract 初始切片新增 `internal/httpapi/openapi.go`、`universal-code api openapi`、鉴权后的原始 `/api/v1/openapi.json` 与 `docs/openapi.json`。响应 schema 从 Go DTO 的 JSON tag 反射生成，路径、filter、分页、枚举、Bearer security scheme 和标准错误响应由 Go 路由目录定义。当时契约为严格只读的 16 个 GET path；schema v18 后续按同一生成器增加独立 control operation。CLI 导出不打开 SQLite、不读取 token。测试覆盖字节级确定性、golden 防漂移、全部路由真实 SQLite 命中、鉴权/query 拒绝、media type、operation ID 唯一性，以及敏感内部字段排除。
 
-该切片发布门通过 `go test -count=1 ./...`、全仓库 `go test -race -count=1 ./...`、`go vet ./...`、零告警 `staticcheck ./...` 与 `govulncheck ./...`，可达漏洞为 0。初始 Redocly license advisory 已由所有者后续选择的 Apache-2.0 元数据解决。隔离真实二进制 smoke 导出当时的 73,354-byte、16-path、23-schema 契约，确认未创建 `CYBERAGENT_HOME`；凭据、运行数据和 OpenAPI 内部字段扫描均为零命中，临时目录已安全清理。
+该切片发布门通过 `go test -count=1 ./...`、全仓库 `go test -race -count=1 ./...`、`go vet ./...`、零告警 `staticcheck ./...` 与 `govulncheck ./...`，可达漏洞为 0。初始 Redocly license advisory 已由所有者后续选择的 Apache-2.0 元数据解决。隔离真实二进制 smoke 导出当时的 73,354-byte、16-path、23-schema 契约，确认未创建 `UNIVERSAL_CODE_HOME`；凭据、运行数据和 OpenAPI 内部字段扫描均为零命中，临时目录已安全清理。
 
 Run Event Stream 切片新增 sequence-based Store 查询、`run-events.v1` SSE envelope、Run-bound opaque cursor、`Last-Event-ID` 恢复、heartbeat、逐帧 write deadline、每连接事件/时间边界、进程连接槽位和 Server BaseContext shutdown cancellation。HTTP/OpenAPI contract 现包含 17 paths 与 24 schemas。测试覆盖前三页精确续传、跨 Run/损坏/重复 cursor 拒绝、heartbeat 零持久化、第二 SQLite 连接追加可见、并发槽超限与释放、慢 writer deadline，以及一分钟 stream 在 server shutdown 时立即结束。
 
@@ -775,7 +775,7 @@ Run Runtime Read Projections 切片不增加 schema、HTTP mutation、Provider �
 
 React 增加 Agents、委派、Fan-out、发现四个紧凑 Run 标签页，状态机、权限和脱敏仍完全由 Go 所有。后端投影/隐私/分页测试、OpenAPI forbidden-field/golden/live-route 测试与前端 populated/empty-state 测试通过；前端现有 5 个测试文件共 13 项。审计修复一项低风险数据库漂移边界：Fan-out summary 现在完整复核 pending/running/terminal shard 的 provider/model/error/usage/timestamp 组合，外部篡改不能把状态不兼容的元数据投影到 Web。真实 schema v38 数据在单个 Go 进程上显示一个 root Agent 和一个不执行 Provider 的只读 Fan-out 计划，委派/发现空状态正确；1280 与 390x844 视口无 document 横向溢出、console error 为 0。最终 uncached 全仓测试、全仓 race、`go vet`、零告警 `staticcheck`、`go mod verify/tidy -diff`、strict TypeScript、生产构建、npm audit 与 `govulncheck` 全部通过，Go/npm 可达漏洞均为 0；代码审计未留下已知高/中风险问题。当前进度估计保持为整体愿景约 97%、v0.1 通用 Agent MVP 约 99%、V2 Runtime 约 99%。
 
-Headless NDJSON 切片不增加 schema、Run mutation、Provider、Tool Gateway、Sandbox、网络或文件能力。新增 `internal/headless` 与 `cyberagent headless events`，以 `headless.v1` 逐行输出 Store 已脱敏的持久化 Run events 和最终 `stream.end`。`--after-sequence` 支持数字 sequence 续传；未来 cursor 在 stdout 前拒绝。每批最多读取 100 条，默认最多 1,000、硬上限 10,000，event identity/type/source/payload 另受 256-rune/1 MiB 投影限制；sequence gap、Run/Mission mismatch、无效 JSON 或超界记录 fail closed。普通 snapshot 不等待；`--follow` 以 50ms-5s 的有界间隔轮询本地 SQLite，终态判断前再探测一条尾事件，避免漏掉同事务中的最后记录。
+Headless NDJSON 切片不增加 schema、Run mutation、Provider、Tool Gateway、Sandbox、网络或文件能力。新增 `internal/headless` 与 `universal-code headless events`，以 `headless.v1` 逐行输出 Store 已脱敏的持久化 Run events 和最终 `stream.end`。`--after-sequence` 支持数字 sequence 续传；未来 cursor 在 stdout 前拒绝。每批最多读取 100 条，默认最多 1,000、硬上限 10,000，event identity/type/source/payload 另受 256-rune/1 MiB 投影限制；sequence gap、Run/Mission mismatch、无效 JSON 或超界记录 fail closed。普通 snapshot 不等待；`--follow` 以 50ms-5s 的有界间隔轮询本地 SQLite，终态判断前再探测一条尾事件，避免漏掉同事务中的最后记录。
 
 机器出口现固定为 completed 0、failed 4、cancelled/caller-cancel 7、max-events 8、timeout 9；非终态单次 snapshot 返回 0。所有正常/终态/上限/取消/超时路径都会先写包含 status/reason/count/resume/exit_code 的 `stream.end`，stdout 不混入人类文本，stderr 继续使用既有 `apperror` 文本。审计修复一项低风险投影绑定遗漏：每条事件和后续 Run 刷新现在同时钉住初始 Mission ID，外部 SQL 造成的跨 Mission 漂移会在输出前 fail closed。定向普通/race 测试覆盖顺序、未来 cursor、截断恢复、writer failure、超界 metadata、取消/超时和 follow 期间追加终态事件；follow 与 CLI 各连续 10 轮通过。隔离真实 schema v38 二进制复核 0/4/7/8/9、逐行 JSON、resume 完整性及多次读取前后 timeline 尾序号不变，并清理临时 runtime。代码审计未发现未解决的高/中风险问题。当前进度估计保持整体愿景约 97%、v0.1 通用 Agent MVP 约 99%、V2 Runtime 约 99%。
 
@@ -937,7 +937,7 @@ Docker/Local 真实进程执行继续关闭，直到 v51 每项检查都有独�
 
 schema v59 daemon-owned immutable host-input handoff 切片已完成实现。Application 在 attempt 创建事务内同时固定 v58 capture requirement 与新的 handoff requirement；只有 daemon write、descriptor staging、handoff 三组确认全部一致时才能启用。v57 bundle 重新捕获为短生命周期 sealed handle 后，Go 先把 handoff intent 绑定到 attempt/plan、停止容器、staging/report/bundle、完整 authority、requester 和当前 generation，再允许底层接触 archive 或 volume。required handoff 在 Go 与 SQLite 双层阻止 cleanup/completion，false requirement 不能重放扩权，v58 既有 attempt 只进入迁移生成且不可修改的 legacy 集合，不伪造历史选择。
 
-Linux transport 继续固定本机 Unix socket 与 Docker API `1.40`，不读取 `DOCKER_HOST`，不接受 caller endpoint。operation allowlist 仅包含 exact image/container inspect、确定性 local volume create/get/non-forced delete、never-started carrier/target create/inspect/delete，以及固定 `/cyberagent-input/bundle.tar` 的 archive PUT/GET。它把精确 v57 tar 包成只读文件写入临时可写 carrier 的 daemon-owned volume，再从 daemon 回读并同时核对长度与 SHA-256；之后删除 carrier 和原 stopped target，短暂创建挂只读 volume 的 target 复核完整配置，最后删除 target 与 volume。Manifest mount 与保留目录相同、互为祖先/后代或根挂载均提前拒绝。重试只清理同 request label/config/fingerprint 的 carrier、volume、原 target 或 final target；foreign collision 永不删除，early bundle/image failure 也以独立 context 清理精确自有对象。start、exec、attach、logs、pull/build、network mutation、arbitrary archive、force volume delete、export 与 Artifact writer 均不存在。
+Linux transport 继续固定本机 Unix socket 与 Docker API `1.40`，不读取 `DOCKER_HOST`，不接受 caller endpoint。operation allowlist 仅包含 exact image/container inspect、确定性 local volume create/get/non-forced delete、never-started carrier/target create/inspect/delete，以及固定 `/universal-code-input/bundle.tar` 的 archive PUT/GET。它把精确 v57 tar 包成只读文件写入临时可写 carrier 的 daemon-owned volume，再从 daemon 回读并同时核对长度与 SHA-256；之后删除 carrier 和原 stopped target，短暂创建挂只读 volume 的 target 复核完整配置，最后删除 target 与 volume。Manifest mount 与保留目录相同、互为祖先/后代或根挂载均提前拒绝。重试只清理同 request label/config/fingerprint 的 carrier、volume、原 target 或 final target；foreign collision 永不删除，early bundle/image failure 也以独立 context 清理精确自有对象。start、exec、attach、logs、pull/build、network mutation、arbitrary archive、force volume delete、export 与 Artifact writer 均不存在。
 
 CLI 新增 `--handoff-host-inputs --confirm-host-input-handoff` 以及 `docker-host-input-handoffs`/`docker-host-input-handoff-show`，只投影 generation、状态、bounded daemon count、readback/readonly/cleanup 与摘要元数据。路径、正文、fd、raw container ID、carrier/volume 名、socket、raw operation key 和 private lease 不落库、不进事件。持久结果只能声明 `daemon_consumed/readback_verified/final_mount_read_only/cleanup_confirmed=true`，并固定 container started、process executed、output exported、backend enabled、execution authorized、Artifact commit authorized 为 false。
 
@@ -949,19 +949,19 @@ GitHub Actions run `29406403201` 已通过功能提交 `fb1daca`，Go/Linux 作�
 
 schema v60 deterministic runtime-input projection plan 切片已完成实现。`PlanDockerRuntimeInputs` 只有在操作者独立确认、v59 handoff 和 v56 attempt 均完成后才工作；它重验完整 v48-v59 Run/Mission/Workspace/Manifest/Policy/审批/预算/Artifact/plan/attempt/handoff authority，重编译同一 v54 container spec，再通过 v57 descriptor-safe provider 重新捕获短生命周期 sealed bundle。冻结的 report view 防止 provider 在解析中改变元数据；report fingerprint、bundle digest/长度、mount/Artifact 计数和 Artifact payload 必须与 durable v57/v59 证据完全一致。
 
-Go 编译器只接受逐字节 canonical 的 v57 PAX tar。它拒绝 symlink/hardlink、device/special entry、遍历、绝对/反斜线/重复路径、缺失父目录、异常 root、非规范 mode/owner/time/PAX、空 Artifact、尾随数据及统计漂移，并将解析结果重新编码后逐字节比较。第一版明确只支持目录 root 的 read-only Manifest mount；每个 root 生成一个相对 tar projection，输入 Artifact 固定投影到 `/cyberagent-input/artifacts`。未来 volume 名仅在内存存在，派生同时包含 handoff fingerprint，因此同一 handoff 重试稳定，而不同 Run 即使 Manifest 与 bundle 完全相同也不会资源碰撞。
+Go 编译器只接受逐字节 canonical 的 v57 PAX tar。它拒绝 symlink/hardlink、device/special entry、遍历、绝对/反斜线/重复路径、缺失父目录、异常 root、非规范 mode/owner/time/PAX、空 Artifact、尾随数据及统计漂移，并将解析结果重新编码后逐字节比较。第一版明确只支持目录 root 的 read-only Manifest mount；每个 root 生成一个相对 tar projection，输入 Artifact 固定投影到 `/universal-code-input/artifacts`。未来 volume 名仅在内存存在，派生同时包含 handoff fingerprint，因此同一 handoff 重试稳定，而不同 Run 即使 Manifest 与 bundle 完全相同也不会资源碰撞。
 
 schema v60 的 plan/item/completion/operation 四类事实和审计事件在 Run 写锁事务中提交。operator confirmation、连续 ordinal、kind 数量、entry/content/archive aggregate、handoff/attempt/container-plan 绑定、operation replay 和所有 false authority 位由 Go 与 SQLite 双层约束；迁移不为 v59 历史 handoff 伪造 projection。CLI 新增 `docker-runtime-input-plan`、`docker-runtime-input-plans`、`docker-runtime-input-plan-show`，只输出 ID、摘要、计数和权限位；raw target、宿主路径、文件名/正文、volume 名、archive bytes、socket、raw operation key 与 private lease 均不持久化。状态固定 `compiled_not_applied`，本切片没有 Docker transport，不 create volume、不 upload、不重建 container、不 start/exec/export，也不授权 backend/execution/Artifact。
 
 切片审计修复了八项问题：操作者确认最初只在 Application 检查而未持久化；未来 volume identity 未绑定 handoff、会让相同跨 Run 输入同名；item fingerprint 被误设为全库唯一；tar reader 会忽略 end marker 后的尾随数据；代码读取已弃用 `Header.Xattrs`；mount ordinal 缺少重复/越界闭包；计划时间没有同时约束 attempt completion 与 handoff；严格 PAX 白名单最初会误拒绝 Go 为长 canonical 路径生成的 `path` 记录。修复后确认事实进入 plan 指纹和 SQL `CHECK=1`，资源名跨 Run 隔离，content fingerprint 可合法重复，canonical re-encode 关闭尾随通道，Go/SQL 同时约束 ordinal 与时间线，并只接受与 header 完全一致的 canonical PAX path。当前未发现未解决高/中风险。
 
-最终本地发布门禁通过：全仓普通/race 分别用时 198.9 秒/194.0 秒；vet、零告警 staticcheck、module verify/tidy diff、零可达漏洞 govulncheck、严格 TypeScript、8 个文件 17 项前端测试、OpenAPI 无漂移、production build、零漏洞 npm audit、凭据/运行产物/乱码/Markdown 链接扫描、diff、Linux sandbox test binary 交叉编译和隔离真实二进制 schema-v60 Workspace smoke 均为绿色。编译器 50 轮、Store 30 轮、Application 20 轮、CLI 10 轮，以及关键 Sandbox/Store/Application race 10 轮通过。烟测只注册 mock Provider，在独立 `CYBERAGENT_HOME` 创建 v60 数据库和 Workspace，确认 schema-v60 表后安全删除临时程序与 runtime；没有调用真实模型、Shell、网络或 Docker。架构完成度仍约 98%，产品可用度仍约 45-50%，因为本轮增强的是可审计输入准备而非用户可见执行。下一切片是 schema v61：独立 write-ahead/generation-fenced transport 只应用 v60 volumes 并保持 container never-started；start 生命周期继续后置。
+最终本地发布门禁通过：全仓普通/race 分别用时 198.9 秒/194.0 秒；vet、零告警 staticcheck、module verify/tidy diff、零可达漏洞 govulncheck、严格 TypeScript、8 个文件 17 项前端测试、OpenAPI 无漂移、production build、零漏洞 npm audit、凭据/运行产物/乱码/Markdown 链接扫描、diff、Linux sandbox test binary 交叉编译和隔离真实二进制 schema-v60 Workspace smoke 均为绿色。编译器 50 轮、Store 30 轮、Application 20 轮、CLI 10 轮，以及关键 Sandbox/Store/Application race 10 轮通过。烟测只注册 mock Provider，在独立 `UNIVERSAL_CODE_HOME` 创建 v60 数据库和 Workspace，确认 schema-v60 表后安全删除临时程序与 runtime；没有调用真实模型、Shell、网络或 Docker。架构完成度仍约 98%，产品可用度仍约 45-50%，因为本轮增强的是可审计输入准备而非用户可见执行。下一切片是 schema v61：独立 write-ahead/generation-fenced transport 只应用 v60 volumes 并保持 container never-started；start 生命周期继续后置。
 
 GitHub Actions run `29428011306` 已通过功能提交 `cc92421`：Go/Linux 作业 2 分 48 秒、TypeScript 作业 24 秒；Linux 全仓测试、vet、govulncheck 与前端完整门禁全部通过。
 
 schema v61 recoverable runtime-input application 切片已完成实现。`ApplyDockerRuntimeInputs` 要求操作者分别确认输入应用与 daemon 写入，并在任何 bundle recapture 或 Docker 写入前，把不可变 application intent 与独立 generation lease 原子落库。intent 精确绑定 v60 projection、v59 handoff、v56 attempt、container plan、Run/Mission/Workspace、Manifest/mount/input/authority/spec、固定 endpoint、requester 和摘要化 operation key。Application 随后重新核验完整 v48-v60 链、重编译规格、重新解析唯一 output bind，并通过 descriptor-safe provider 重新捕获 v57 密封包；report、bundle、Artifact payload 与全部 v60 projection aggregate/item 必须逐项一致。
 
-固定 Unix transport 只允许 Docker API `1.40` 的 exact image/container/volume inspect、deterministic local volume 与 never-started carrier/target create/delete，以及固定 `/cyberagent-input` 的 archive PUT/GET。每个 projection 使用独立可写 carrier 写入 volume，再从 daemon 回读并按完整 tar entry、mode、content 语义复核，成功后删除 carrier。最终 target 只保留一个已复核 output bind 和全部 read-only/`NoCopy` 输入卷，并再次核验 image、identity、readonly root、capability、network、environment、resource、port/device/attachment、label、mount 与 never-started 配置。allowlist 没有 start、exec、attach、logs、export、pull/build、network mutation、force volume delete 或任意 endpoint。
+固定 Unix transport 只允许 Docker API `1.40` 的 exact image/container/volume inspect、deterministic local volume 与 never-started carrier/target create/delete，以及固定 `/universal-code-input` 的 archive PUT/GET。每个 projection 使用独立可写 carrier 写入 volume，再从 daemon 回读并按完整 tar entry、mode、content 语义复核，成功后删除 carrier。最终 target 只保留一个已复核 output bind 和全部 read-only/`NoCopy` 输入卷，并再次核验 image、identity、readonly root、capability、network、environment、resource、port/device/attachment、label、mount 与 never-started 配置。allowlist 没有 start、exec、attach、logs、export、pull/build、network mutation、force volume delete 或任意 endpoint。
 
 重试仅在 container/volume 的完整 request/projection/role/item 标签及配置一致时回收或协调，外来同名资源拒绝且不删除。当前 active generation 才能提交 failure/result；失败以有界代码追加并原子释放，released/expired lease 可由 generation+1 恢复，旧 worker 被 SQL fencing。daemon 工作在 lease 到期前预留两段 cleanup 窗口，失败清理使用独立有界 context，只处理 exact-owned 资源。相同 operation 完成后重放不重新捕获、不访问 daemon。SQLite v61 的 intent（含唯一 operation digest 绑定）、lease、failure、result 与 event，以及 CLI apply/resume/list/show 全部 metadata-only；不额外建立 operation 表，也不保存 target、宿主路径、文件或资源名称、raw ID、archive、socket、raw operation key 或 private lease。成功固定 `volumes_applied_target_never_started`，start/process/export/backend/execution/Artifact 权限仍全部为 false；Windows 明确 unsupported。
 
@@ -991,7 +991,7 @@ v63 最终本地门禁通过：最终代码全仓普通/race 分别用时 196.9 
 
 非 schema 的 `skill_package.v1` 第一切片已完成实现。纯 Go parser 在解压前逐项检查完整 ZIP 结构，只接受按顺序出现的 `manifest.json` 与 `SKILL.md` 两个 Deflate 条目，以及固定 ZIP 2.0 data descriptor、零时间戳、零 extra/comment/属性、无前缀/间隙/尾随数据的确定性 profile。archive 限制为 64 KiB，并固定条目数、压缩/解压大小与压缩比；CRC、本地/中央目录头、descriptor、UTF-8、严格 JSON、content path、字节/token 声明与 SHA-256 全部失败关闭。原始 archive digest 与规范 Manifest/正文的 semantic fingerprint 分离，JSON 空白差异不会改变后者。
 
-`cyberagent skill package validate <package.zip>` 只读取一个有界普通文件，拒绝 symlink/目录/非普通文件并在读取前后复核文件身份；输出仅含有界 Manifest 元数据、digest、`operator_installed_untrusted` 信任类别、风险代码和全部 false 的安装/命令/网络/Provider/工具授权位，不显示正文或源路径。解析和 CLI 均不创建数据库、不落盘、不安装、不执行任何文档内容，也不调用网络、模型、Tool Gateway 或 Sandbox。单元、对抗和 fuzz 测试覆盖截断、前后缀、注释、顺序/额外/大小写碰撞条目、压缩方法、时间与属性、symlink、本地头/descriptor 篡改、未知/重复 JSON 字段、路径/hash/UTF-8 漂移、压缩放大和命令样式正文保持惰性；ADR 0024 固化边界。
+`universal-code skill package validate <package.zip>` 只读取一个有界普通文件，拒绝 symlink/目录/非普通文件并在读取前后复核文件身份；输出仅含有界 Manifest 元数据、digest、`operator_installed_untrusted` 信任类别、风险代码和全部 false 的安装/命令/网络/Provider/工具授权位，不显示正文或源路径。解析和 CLI 均不创建数据库、不落盘、不安装、不执行任何文档内容，也不调用网络、模型、Tool Gateway 或 Sandbox。单元、对抗和 fuzz 测试覆盖截断、前后缀、注释、顺序/额外/大小写碰撞条目、压缩方法、时间与属性、symlink、本地头/descriptor 篡改、未知/重复 JSON 字段、路径/hash/UTF-8 漂移、压缩放大和命令样式正文保持惰性；ADR 0024 固化边界。
 
 本切片没有 migration，schema 仍为 v63；五个内置 Skill 仍是唯一可被 Run 选择的产品 Skill。用户 Registry、`skill import/installed/remove`、外部 Run 选择以及 Desktop/HTTP 上传均未开放。按最新产品优先级，下一切片改为 schema v64 content-addressed 用户 Skill Registry 与不可变安装/卸载账本；原 P6 机器生成 Linux real-daemon 生产证据账本顺延至 schema v65 或以后，v63 的所有 Docker blocker 与 start 禁用状态完全不变。
 
@@ -1015,7 +1015,7 @@ React 控制台新增三段式执行环境控件和可选 distinct control token
 
 发布后的真实 production bundle 托管复核又发现一项低风险可用性问题：Vite 8 生成的 `index-D0TcvGy-.css` 使用 URL-safe 哈希且末尾恰好为 `-`，原先“取最后分隔符”的校验会把合法哈希判空，从而让 Go 拒绝整个 UI 目录。校验器现改为向前寻找至少 8 字符的 URL-safe 哈希段，主 bundle 测试直接使用该真实文件名，同时继续拒绝短后缀和非法字符。修复后全仓测试 201.1 秒、Web bundle 20 轮 race、vet/staticcheck 通过；真实二进制加载精确 `web/dist`，桌面与 390x844 移动视口均无横向溢出，UI 可切换 Docker 意图并恢复 Preview，执行与能力位始终为 false。该问题不构成路径或执行权限绕过。
 
-schema v65 非授权 Docker 生产证据账本切片已完成实现，任务 ID 为 `P6-Docker-Production-Evidence-Ledger-v65`。Go 固定 `sandbox_docker_production_evidence.v1`、16 项 v51 probe、suite/environment/evidence/capture 指纹和三种当前平台 receipt。操作者只能对同一身份创建的 v63 阻塞审查提交稳定 operation key 与显式机器采集确认；请求没有 evidence item、结论、JSON 报告、socket、路径、镜像、resource、container ID 或 raw daemon response 字段。Windows 只记录 `unsupported_platform`；Linux 未 opt-in 时记录 `opt_in_required`，设置 `CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1` 后也只记录 `harness_pending`。当前所有分支均为零 daemon、零 Docker CLI、零网络、零进程调用。
+schema v65 非授权 Docker 生产证据账本切片已完成实现，任务 ID 为 `P6-Docker-Production-Evidence-Ledger-v65`。Go 固定 `sandbox_docker_production_evidence.v1`、16 项 v51 probe、suite/environment/evidence/capture 指纹和三种当前平台 receipt。操作者只能对同一身份创建的 v63 阻塞审查提交稳定 operation key 与显式机器采集确认；请求没有 evidence item、结论、JSON 报告、socket、路径、镜像、resource、container ID 或 raw daemon response 字段。Windows 只记录 `unsupported_platform`；Linux 未 opt-in 时记录 `opt_in_required`，设置 `UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1` 后也只记录 `harness_pending`。当前所有分支均为零 daemon、零 Docker CLI、零网络、零进程调用。
 
 SQLite v65 原子保存不可变 aggregate、恰好 16 条 item、摘要化 operation 与 metadata-only `sandbox.docker_production_evidence_captured` 事件，并复核 v63 review/Run/Mission/Workspace/操作者/authority/threat-model 全绑定；每个 Run 最多 32 份，迁移不伪造旧证据。同键同语义重放不再调用 collector，改语义冲突。CLI 新增 `docker-production-evidence-capture/captures/show`，输出只含有界状态、计数、摘要和全部 false 的权限位。即使未来 item 可表示 `production_verified`，`sufficient_for_start`、start/process/output/Artifact authority 仍由 Go 和 SQL 固定为 false。
 
@@ -1037,7 +1037,7 @@ v66 最终本地门禁通过全仓普通/race（206.9 秒/230.3 秒）、vet、�
 
 GitHub Actions run `29538732903` 已通过 v66 实现提交 `3e52b7d`：Go/Linux 作业 3 分 33 秒，TypeScript 作业 25 秒；Linux 全仓测试、vet、govulncheck 与前端完整门禁全部通过。
 
-schema v67 Linux 只读 Docker 生产证据 Harness 切片已完成实现，任务 ID 为 `P6-Bounded-Linux-Read-Only-Docker-Evidence-Harness-v67`。Application 只有在 v66 attempt、当前 lease 与零读取 control reconciliation 已持久化后，才写入不可变 harness intent。Linux 还要求 `CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1`；Windows 和未 opt-in 的 Linux 不接触 daemon。固定 transport 先按 `cyberagent.workbench.production-evidence-attempt=<attempt-id>` 精确查询容器并要求 empty scope，再持久化 daemon-aware reconciliation，随后依次 GET `_ping`、`version`、`info` 与精确已存在 digest 的 image inspect。
+schema v67 Linux 只读 Docker 生产证据 Harness 切片已完成实现，任务 ID 为 `P6-Bounded-Linux-Read-Only-Docker-Evidence-Harness-v67`。Application 只有在 v66 attempt、当前 lease 与零读取 control reconciliation 已持久化后，才写入不可变 harness intent。Linux 还要求 `UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1`；Windows 和未 opt-in 的 Linux 不接触 daemon。固定 transport 先按 `universal-code.workbench.production-evidence-attempt=<attempt-id>` 精确查询容器并要求 empty scope，再持久化 daemon-aware reconciliation，随后依次 GET `_ping`、`version`、`info` 与精确已存在 digest 的 image inspect。
 
 协议总共最多五次 daemon GET，每次最多四秒且仍受 30 秒 attempt deadline 限制；它忽略 `DOCKER_HOST`、禁用代理/重定向、响应上限 2 MiB，并且接口没有 pull/create/start/exec/remove/delete 方法。重复 JSON、额外 query、label 不匹配、重复 resource ID、foreign/pre-existing owned resource、非 Linux daemon/image、元数据或 digest 不匹配均失败关闭。原始 socket、payload、镜像仓库名、资源 ID、路径、operation key 和私有 lease 不落库；失败事件使用 `not_authorized|not_confirmed|confirmed` 区分 daemon contact 证据强度，不再在已尝试读取时误报 `false`。
 
@@ -1065,7 +1065,7 @@ schema v69 内容寻址惰性用户 Skill Registry 切片已完成实现，任�
 
 SQLite 新增安装 operation/intent/result 与移除 operation/tombstone 五类不可变表。摘要化 operation 先写，延迟外键和互相约束 trigger 防止任一半单独提交；安装意图在对象发布前持久化，同键重试恢复中断，改意图冲突，两个独立 Store 收敛。Registry 最多保留 64 个历史包身份和同名 8 个版本。移除只追加 tombstone，内容对象继续保留；Go 与 SQL 都拒绝移除已经被 `run_skill_selection_items` 以 name/version/content hash 精确固定的版本，已移除包不能无显式 restore 协议静默重装。
 
-本地对象存储固定在 `$CYBERAGENT_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`，接口只有 `Put`/`Verify`。实现使用 `os.Root`、同目录独占临时文件、file sync、原子 hard link 与完整回读；已有或新对象都必须重新匹配普通文件身份、字节数、archive SHA-256、严格 ZIP 结构和语义 package fingerprint。symlink、腐坏、读取中替换、伪造收据和取消全部失败关闭。正文、源路径和 raw operation key 不进入 SQLite、Run event 或 CLI；v69 没有向 Agent 暴露内容读取器。
+本地对象存储固定在 `$UNIVERSAL_CODE_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`，接口只有 `Put`/`Verify`。实现使用 `os.Root`、同目录独占临时文件、file sync、原子 hard link 与完整回读；已有或新对象都必须重新匹配普通文件身份、字节数、archive SHA-256、严格 ZIP 结构和语义 package fingerprint。symlink、腐坏、读取中替换、伪造收据和取消全部失败关闭。正文、源路径和 raw operation key 不进入 SQLite、Run event 或 CLI；v69 没有向 Agent 暴露内容读取器。
 
 本轮全仓普通/race 最终用时 259.7 秒/275.3 秒；`go vet`、零告警 staticcheck、module verify/tidy diff、零可达漏洞 govulncheck、OpenAPI 无漂移、9 个文件 21 项前端测试、Vite production build 与零漏洞 npm audit 全部通过。对象/Store/Application/CLI 定向 race 通过三轮，两个真实 Service 各自生成不同候选 ID/时间的导入与移除收敛通过 20 轮普通和 10 轮 race。首次 Linux CI run `29556933994` 暴露 `os.Root.MkdirAll` 并发准备嵌套目录失败；对象存储现逐级 `Mkdir`，只在 `Lstat` 证明是非 symlink 真目录后接受既有项，12 个独立 Store 的对象回归通过 100 轮普通与 20 轮 race，Linux 测试二进制也已交叉编译。GitHub Actions run `29557803407` 已通过修复提交 `d28b100`（Go/Linux 3 分 21 秒，TypeScript 23 秒）。其余审计修复包括 v69 trigger 阻碍旧 schema 夹具逐级还原、37 处新错误文本静态风格、冗余临时清理状态、对象收据接口绑定缺口、对象发布前缺少一次取消复核、生成身份误判改意图冲突，以及 Manifest 自由文本 description 未脱敏复制进 SQLite；应用层恶意收据 list/show 回归现证明失败关闭。当前无已知未解决高/中风险，本轮未执行模型、网络请求、Shell、Docker、安装钩子或宿主进程。ADR 0031 固化边界。
 
@@ -1101,7 +1101,7 @@ v71 最终本地门禁通过：全仓普通/race 分别用时 227.1 秒/301.1 �
 
 D1-A 交付时双指标保持架构完成度约 98%（V2 约 99%）、产品可用度约 49-53%、通用 Coding Agent 约 44%、Cyber 自动化约 20%。该轮只建立未来 Desktop 的安全文件边界，尚无用户可见桌面入口，因此不提高产品可用度；后续 D0-A 已完成下述可见壳。安装、HTTP upload、注册表、安装包、自启动和更新继续后置。
 
-非 schema Desktop D0-A 嵌入式只读 Windows 壳已完成，任务 ID 为 `P9-Embedded-Read-First-Wails-Desktop-D0A`，SQLite schema 保持 v71。项目评估后固定 Wails v2.13.0 稳定版；v3 Alpha 不进入主线。`cmd/cyberagent-desktop` 只在 Windows `desktop` tag 下编译，`web/assets_desktop.go` 把 production Vite bundle 编译进可执行文件，`webui.LoadEmbeddedFS` 对 index 与内容哈希资源执行类型、数量、单项/总大小和普通文件快照校验。
+非 schema Desktop D0-A 嵌入式只读 Windows 壳已完成，任务 ID 为 `P9-Embedded-Read-First-Wails-Desktop-D0A`，SQLite schema 保持 v71。项目评估后固定 Wails v2.13.0 稳定版；v3 Alpha 不进入主线。`cmd/universal-code-desktop` 只在 Windows `desktop` tag 下编译，`web/assets_desktop.go` 把 production Vite bundle 编译进可执行文件，`webui.LoadEmbeddedFS` 对 index 与内容哈希资源执行类型、数量、单项/总大小和普通文件快照校验。
 
 桌面没有监听端口。Wails AssetServer 直接调用既有 `httpapi.API` Handler，适配层 clone 请求、固定 loopback Host/RemoteAddr，并只规范化实机发现的 empty root 和无正文 GET `ContentLength=-1` 两种 Wails v2.13 语义；未知正文不会被清空。普通 Web 继续 SSE，Windows Desktop 因 Wails v2 AssetServer 不支持 response streaming 而改用同一 Run event 表的有界 opaque-cursor polling。
 
@@ -1189,7 +1189,7 @@ GitHub Actions run `29655417908` 已为实现提交 `79f07fb` 全绿：TypeScrip
 
 D1-E1 新增 read-bearer `workspace_explorer.v1` 与 Run Files 页。Go 只接受注册 Workspace 下规范 `/` 相对路径，拒绝遍历、绝对/卷路径、软链接/重定向、控制字符、首尾空白、需要规范化的别名和跨平台歧义名称；目录最多扫描 400、返回 200，文件最多读取 64 KiB 有效 UTF-8，脱敏投影最多 128 KiB。内部暂存和可疑名称不进入列表，root path 不进入 DTO。每份目录/文件投影以 `context_provenance.v1` 固定 `instruction_authorized=false`，TypeScript 还会核对条目必须等于当前父目录与条目名组合，并只以纯文本 `<pre>` 显示。
 
-D1-W1 新增可复现 linker metadata、只读 `cyberagent doctor portable [--json]`、`build-desktop.ps1 -VerifyReproducible` 与 `check-windows-compat.ps1`。构建输出必须位于仓库内且不能穿过 child reparse point；连续两次构建必须 SHA-256 相同，并检查 PE 签名/架构/可执行标志、零 COFF timestamp、metadata/hash、`-trimpath`、Go module 及无 installer/registry/startup/update 边界。首次真实执行暴露 Windows PowerShell 5.1 不支持 `Path.GetRelativePath`，已改用经过前缀验证的兼容实现。自动检查全绿仍不等于正式发布，Windows 10/WebView2/display/launch/recovery 人工矩阵使 `release_ready=false`。
+D1-W1 新增可复现 linker metadata、只读 `universal-code doctor portable [--json]`、`build-desktop.ps1 -VerifyReproducible` 与 `check-windows-compat.ps1`。构建输出必须位于仓库内且不能穿过 child reparse point；连续两次构建必须 SHA-256 相同，并检查 PE 签名/架构/可执行标志、零 COFF timestamp、metadata/hash、`-trimpath`、Go module 及无 installer/registry/startup/update 边界。首次真实执行暴露 Windows PowerShell 5.1 不支持 `Path.GetRelativePath`，已改用经过前缀验证的兼容实现。自动检查全绿仍不等于正式发布，Windows 10/WebView2/display/launch/recovery 人工矩阵使 `release_ready=false`。
 
 累计六切片完整健壮性门通过：最终全仓 ordinary 294.0 秒、race 338.3 秒；普通/secure-Desktop test 与 vet、零告警 staticcheck、零可达漏洞 govulncheck、module verify/tidy diff、22 个文件 88 项 React 测试、strict TypeScript、确定性 OpenAPI/TypeScript、Vite build、npm 零漏洞、隔离且显式清空真实 Provider 环境的 CLI smoke、凭据/本机路径/产物扫描与真实 Windows 双构建均为绿色。OpenAPI 为 47 个 path、106 个 schema、31 个 GET、19 个 control POST；双构建 SHA-256 为 `33fb9ca3064df98191ac50b2a3ef9431e1b5c81abe8c610d4be15db113cdf1ef`，COFF timestamp 为 0。审计修复 release-ready 误报、失败回执成功图标、非规范/跨目录 Explorer 路径权限、OpenAPI 活路由缺 Workspace 夹具、脱敏投影上限、PowerShell 5.1 兼容、输出重解析点和一项既有 Go error 文案；当前无已知未解决高/中风险。未调用真实 Provider、Shell、LocalRunner、Docker、网络攻击、安装器、注册表、自启动或更新。
 
@@ -1859,7 +1859,7 @@ P10-A1 新增纯 Go `internal/analyzer` 协议所有者，固定 `analyzer_proto
 filesystem/network/subprocess/environment 四项 capability 必须显式为 false；未知、重复、缺失、尾随、
 未来、畸形、越界或扩权输入全部失败关闭，且错误不反射 parser 细节。
 
-P10-A2 新增 Rust workspace 与开发期 `cyberagent-analyzer-fixture`。本机按依赖授权安装并固定
+P10-A2 新增 Rust workspace 与开发期 `universal-code-analyzer-fixture`。本机按依赖授权安装并固定
 Rust/Cargo 1.97.1；锁定的 `clap`、`serde`、`serde_json`、`base64`、`sha2` 只处理一份有界 stdin
 JSON，并输出一份仅含媒体类型、字节数、SHA-256、UTF-8 与行数的有界 stdout JSON。协议中没有
 路径、URL、命令、环境变量、密钥、模型、Run、Session、网络、持久化或授权字段，也不返回原文。
@@ -1916,16 +1916,16 @@ LocalRunner、Docker、hook、攻击流量、产品 analyzer process、SQLite/Ev
 malformed/future/wrong-analyzer/oversized-output 假传输向量。真实子进程、Run/Event/SQLite/Artifact、
 Local/Docker start、Windows 10 人工矩阵、签名分发、xterm、网络授权和 CTF 继续独立设门。
 
-## D1-UX1/UX2/UX3 批次：Prayu 品牌、双界面主题与选中态
+## D1-UX1/UX2/UX3 批次：Universal-Code 品牌、双界面主题与选中态
 
-任务 ID：`D1-Prayu-Brand-Dual-Surface-Responsive-Shell`。本轮是非 schema 的 Desktop/Web
+任务 ID：`D1-Universal-Code-Brand-Dual-Surface-Responsive-Shell`。本轮是非 schema 的 Desktop/Web
 体验批次，schema/OpenAPI 保持 v84 / 75 path / 83 operation / 182 schema。
 
 D1-UX1 用 Go-owned `buildinfo.ProductName` 统一 CLI/TUI/Desktop、Agent 提示、工作区文本和
-React 的用户可见产品名为 Prayu。`cyberagent` 命令、Go module、数据目录、环境变量、HTTP 兼容
+React 的用户可见产品名为 Universal-Code。`universal-code` 命令、Go module、数据目录、环境变量、HTTP 兼容
 头、凭证目标、OpenAPI/SARIF identity 与 Windows class name 保留，避免破坏脚本、数据和凭证。
 
-D1-UX2 接入用户提供的工作台背景、Prayu 艺术字和选中态视觉，并使用单独的设置页背景。任务、
+D1-UX2 接入用户提供的工作台背景、Universal-Code 艺术字和选中态视觉，并使用单独的设置页背景。任务、
 Run 与设置导航的 active 状态统一为暖黑底、右侧橙色笔刷、橙色图标和米黄色文字；正文使用
 90% 不透明的米黄色表面。D1-UX3 完成工作台/设置切换、设置导航、真实只读运行时事实、仅影响
 显示的密度偏好，以及 1440x900/390x844 响应式布局。
@@ -2098,9 +2098,9 @@ CDP transport；真实导航仍另设启动门。P10-F 没有取消，只是排�
 
 ## D1-UX4/UX5/UX6 批次：无边框工作台、可调侧栏与 Agent 输入区
 
-任务 ID：`D1-Prayu-Frameless-Resizable-Agent-Composer`。本轮不新增 migration、HTTP 或 OpenAPI，
+任务 ID：`D1-Universal-Code-Frameless-Resizable-Agent-Composer`。本轮不新增 migration、HTTP 或 OpenAPI，
 schema/API 保持 v84 与 75/83/182。D1-UX4 将 Windows Wails 开发壳改为无边框窗口，React 标题栏
-只控制当前 Prayu 窗口。D1-UX5 完成默认 286 px、范围 232-420 px 的侧栏，透明拖拽热区支持指针、
+只控制当前 Universal-Code 窗口。D1-UX5 完成默认 286 px、范围 232-420 px 的侧栏，透明拖拽热区支持指针、
 键盘和双击复位；选中态改为纯 CSS 橙色笔刷，不再把概念截图贴进控件。
 
 D1-UX6 为新 Run、Run 和 Session 复用 Agent 输入区。附件/工作区、目标模式、Plan、Skill、模型
@@ -2167,7 +2167,7 @@ launcher ID，Go 从 SQLite 解析目录且不回传路径。Windows 在有界�
 确认框显示目录和可执行文件，确认前后复核并限制同一时间一个对话框。资源管理器/编辑器只接收该
 目录；外部 Terminal 不接收命令参数，只以该目录为工作目录。
 
-该外部应用在操作员确认后按自身 Windows 权限运行，Prayu 不跟踪后续生命周期，也不声明 publisher/
+该外部应用在操作员确认后按自身 Windows 权限运行，Universal-Code 不跟踪后续生命周期，也不声明 publisher/
 signature trust。它不是 Agent、模型、child、HTTP、Tool Gateway、Runner 或 Shell 执行入口；渲染层
 不能提供路径、命令、环境或任意参数，现有 execution capability 继续为 false。
 
@@ -2291,7 +2291,7 @@ P12-B3 将内部 terminal write 绑定到 P12-A2 精确短租约，但不增加�
 替换、resize 或 retarget 终端；锁屏、断开、注销、睡眠/恢复、Run 终止、profile/interaction
 变化、terminal 替换和 shutdown 均进入实际撤销路径。Run-to-Workspace ID 不可变；已有
 Workspace-scope revoker 仅供未来独立切换入口调用，本批 renderer 没有该入口。WTS 监听安装失败时
-terminal-enabled Desktop 启动失败关闭，host 事件不会关闭 Prayu 主窗口。
+terminal-enabled Desktop 启动失败关闭，host 事件不会关闭 Universal-Code 主窗口。
 
 最终三切片及累计六切片健壮性门已通过：`go test -p 1 -count=1 ./...` 用时 796.6 秒；
 `go vet ./...`、零告警 `staticcheck ./...`、Runner/Terminal race、module verify/tidy、
@@ -2344,7 +2344,7 @@ OpenAPI 与提交快照逐字一致，当前为 78 path / 86 operation / 192 sch
 `release_ready=false`，无安装器、注册表、自启动或服务。
 
 真实非最大化 Windows 窗口验收确认：Acrylic 会采样窗口后方壁纸，浅/深色切换生效，权限页
-存在，白色圆角选中态由组件本身绘制，设置侧栏可从 286 px 拖到 350 px。验收只控制临时 Prayu
+存在，白色圆角选中态由组件本身绘制，设置侧栏可从 286 px 拖到 350 px。验收只控制临时 Universal-Code
 进程并在结束后停止，未操作或关闭 Codex。组合审计修复五项可靠性问题：保守档 CLI 曾错误显示
 runtime gate 不可用，非法启动闸门层级和缺失 control token 曾缺少稳定 `INVALID_ARGUMENT`
 语义，提交的 OpenAPI 快照曾落后于 Go 生成器，切换 Run 后提权确认界面状态也曾可能沿用；
@@ -2352,10 +2352,10 @@ runtime gate 不可用，非法启动闸门层级和缺失 control token 曾缺�
 修复后启用路径无已知未解决高/中风险。
 边界见 ADR 0077 与 ADR 0078。
 
-## Desktop D1-UX11：Prayu 标识与三档液态玻璃外观
+## Desktop D1-UX11：Universal-Code 标识与三档液态玻璃外观
 
-任务 ID：`Desktop-Prayu-Liquid-Glass-UX11`。本批为三个前端切片，不改变 SQLite schema、
-OpenAPI、Go 权限或执行能力。UX11-A 用 CSS/React `PrayuBrand` 圆角应用标识替代 2.09 MiB
+任务 ID：`Desktop-Universal-Code-Liquid-Glass-UX11`。本批为三个前端切片，不改变 SQLite schema、
+OpenAPI、Go 权限或执行能力。UX11-A 用 CSS/React `Universal-CodeBrand` 圆角应用标识替代 2.09 MiB
 艺术字图片，并在连接页、工作台、个人资料和关于页复用同一组件。UX11-B 统一工作台、历史会话、
 设置导航、资源列表和分段控制的透明/半透明/纯白选中语义；旧橙色笔刷的渐变、裁切、伪元素和
 隐藏覆盖规则已从源码物理删除，选中控件悬停时仍保持纯白。UX11-C 新增可持久化的
@@ -2367,7 +2367,7 @@ OpenAPI、Go 权限或执行能力。UX11-A 用 CSS/React `PrayuBrand` 圆角应
 116 px，文档与 body `scrollWidth` 均为 390 px，无横向溢出。前端 46 文件 158 项 React 测试、
 strict TypeScript、Vite production build 和 `npm audit` 零漏洞通过。Vitest 仍输出既有 jsdom
 Canvas 未实现提示和 `App.test.tsx` 的异步 `act()` 告警，但没有失败或本批新增告警。视觉验收只
-启动隔离的 loopback Prayu 服务和无头 Chrome，完成后浏览器、两个精确 PID 与端口
+启动隔离的 loopback Universal-Code 服务和无头 Chrome，完成后浏览器、两个精确 PID 与端口
 8877/8878 均已关闭；未操作 Codex 主窗口。
 
 ## P12-D1/D2/D3：Agent 固定命令提案、独立审批与不可信结果
@@ -2582,7 +2582,7 @@ CGO 交叉尝试因本机没有 Linux C 交叉工具链而不可执行，不属�
 
 ## 八、仓库同步与恢复约定
 
-规范远程仓库：`https://github.com/Qiyuanqiii/CTF-CyberAgent-Workbench`。
+规范远程仓库：`https://github.com/CWNU-Open-Source-Community/Universal-Code`。
 
 每三个聚焦切片组成一个交付批次；第三片后统一执行功能复核、普通/聚焦测试、组合差异审查、项目记忆更新、Git 提交、GitHub 推送和 CI 复核。每两个批次即六个切片再执行全仓 race、vet、staticcheck、govulncheck、依赖/隐私与完整构建健壮性门。当前仓库直接开发并推送 `main`；除非用户明确要求，不创建功能分支或 PR。
 
@@ -2798,7 +2798,7 @@ govulncheck/依赖/隐私/构建健壮性门。WFP/C8C 继续只由 GitHub Issue
 创建并注册 `default` Workspace；两个 Composer 统一为 Enter 发送、Shift+Enter 换行、IME 组合时不
 发送，并由外层焦点面提供可见状态。Provider 中文状态明确区分“未配置”和“连接失败”。
 
-DeepSeek 的失败由两项协议不兼容共同造成：该端点默认开启 thinking，而 Prayu 的 Anthropic encoder
+DeepSeek 的失败由两项协议不兼容共同造成：该端点默认开启 thinking，而 Universal-Code 的 Anthropic encoder
 又把说明文本排在 `tool_result` 前，违反 Messages 工具结果顺序。修复后，Windows Credential Manager
 中的真实 DeepSeek 配置通过单轮诊断、两轮 ToolCall/ToolResult/严格 JSON/流式资格，并在隔离临时
 Workspace/Session 中返回真实中文回复。MiMo 本机未配置，因此没有发起或声称成功的 MiMo 网络测试。

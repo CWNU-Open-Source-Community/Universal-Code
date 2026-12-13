@@ -1,13 +1,15 @@
 # ADR 0008: Go-Owned Sandbox Manifest Boundary
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0008-sandbox-manifest-boundary.md)
+
 Status: Accepted
 Date: 2026-07-14
 
 ## Context / 背景
 
-CyberAgent Workbench needs one protocol between a Run and future process backends. That protocol must eventually support `TS -> Go -> Docker` and `Go -> Rust`, but describing a command must never be confused with authorizing or starting it.
+Universal-Code needs one protocol between a Run and future process backends. That protocol must eventually support `TS -> Go -> Docker` and `Go -> Rust`, but describing a command must never be confused with authorizing or starting it.
 
-CyberAgent Workbench 需要一份连接 Run 与未来进程后端的统一协议。该协议以后要承载 `TS -> Go -> Docker` 和 `Go -> Rust`，但“描述命令”绝不能被解释成“已经授权或启动命令”。
+Universal-Code 需要一份连接 Run 与未来进程后端的统一协议。该协议以后要承载 `TS -> Go -> Docker` 和 `Go -> Rust`，但“描述命令”绝不能被解释成“已经授权或启动命令”。
 
 ## Decision / 决策
 

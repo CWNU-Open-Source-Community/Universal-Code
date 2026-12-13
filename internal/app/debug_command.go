@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 func (a *App) debugCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] != "query" {
-		return errors.New("usage: cyberagent debug query --run <run-id> [bounded filters] [--json]")
+		return errors.New("usage: universal-code debug query --run <run-id> [bounded filters] [--json]")
 	}
 	flags := newFlagSet("debug query", a.errOut)
 	runID := flags.String("run", "", "Run identity")
@@ -34,7 +34,7 @@ func (a *App) debugCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 || strings.TrimSpace(*runID) == "" {
-		return errors.New("usage: cyberagent debug query --run <run-id> [--after <sequence>] [--limit <1..100>] [--from <RFC3339>] [--to <RFC3339>] [--correlation-kind <kind> --correlation-id <id>] [--json]")
+		return errors.New("usage: universal-code debug query --run <run-id> [--after <sequence>] [--limit <1..100>] [--from <RFC3339>] [--to <RFC3339>] [--correlation-kind <kind> --correlation-id <id>] [--json]")
 	}
 	from, err := parseOptionalDiagnosticTime(*fromText)
 	if err != nil {

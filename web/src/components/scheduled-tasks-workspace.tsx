@@ -32,7 +32,7 @@ function formatInterval(seconds: number | undefined, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / divisor);
 }
 function downloadBundle(runID: string, value: unknown): void {
-  downloadTextFile("cyberagent-diagnostics-" + runID + ".json", "application/json",
+  downloadTextFile("universal-code-diagnostics-" + runID + ".json", "application/json",
     JSON.stringify(value, null, 2));
 }
 

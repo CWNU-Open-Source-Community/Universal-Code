@@ -16,7 +16,7 @@ param(
 
 <#
 .SYNOPSIS
-Stages and verifies the single direct-download TraverseBoard.exe.
+Stages and verifies the single direct-download Universal-Code.exe.
 
 .DESCRIPTION
 The reproducible build is the unsigned payload used inside the Store MSIX. A
@@ -443,9 +443,9 @@ if (-not $outputRoot.StartsWith($repositoryPrefix,
         [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Direct EXE output directory must remain inside the repository"
 }
-$payloadPath = Join-Path $outputRoot "TraverseBoard.exe"
+$payloadPath = Join-Path $outputRoot "Universal-Code.exe"
 $metadataPath = Join-Path $outputRoot "release-metadata.json"
-$directPath = Join-Path $outputRoot "TraverseBoard.direct.exe"
+$directPath = Join-Path $outputRoot "Universal-Code.direct.exe"
 $requestPath = Join-Path $outputRoot "direct-exe-signing-request.json"
 $handoffPath = Join-Path $outputRoot "direct-exe-signing-handoff.json"
 $evidencePath = Join-Path $outputRoot "direct-exe-signing.json"
@@ -466,7 +466,7 @@ $version = [string]$metadata.app_version
 $revision = [string]$metadata.revision
 $payloadHash = Get-SHA256 $payloadPath
 if ([string]$metadata.protocol_version -cne "portable_release_metadata.v1" -or
-    [string]$metadata.binary_name -cne "TraverseBoard.exe" -or
+    [string]$metadata.binary_name -cne "Universal-Code.exe" -or
     [string]$metadata.sha256 -cne $payloadHash -or
     $revision -notmatch '^[0-9a-f]{40}$' -or
     $version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$') {
@@ -509,8 +509,8 @@ if ($VerifyOnly) {
         [string]$evidence.release_version -cne $version -or
         [string]$evidence.release_revision -cne $revision -or
         [string]$evidence.payload_sha256 -cne $payloadHash -or
-        [string]$evidence.public_artifact_name -cne "TraverseBoard.exe" -or
-        [string]$evidence.staged_artifact_name -cne "TraverseBoard.direct.exe" -or
+        [string]$evidence.public_artifact_name -cne "Universal-Code.exe" -or
+        [string]$evidence.staged_artifact_name -cne "Universal-Code.direct.exe" -or
         [string]$evidence.artifact_sha256 -cne (Get-SHA256 $directPath) -or
         -not $evidence.payload_binding_verified) {
         throw "Direct EXE signing evidence differs from the staged artifact or payload"
@@ -540,9 +540,9 @@ if ($PrepareSigningRequest) {
         protocol_version = "direct_exe_signing_request.v1"
         release_version = $version
         release_revision = $revision
-        payload_name = "TraverseBoard.exe"
+        payload_name = "Universal-Code.exe"
         payload_sha256 = $payloadHash
-        public_artifact_name = "TraverseBoard.exe"
+        public_artifact_name = "Universal-Code.exe"
         required_signer_subject = $ExpectedSignerSubject
         required_signer_thumbprint = Normalize-Thumbprint $ExpectedSignerThumbprint
         signature_digest_algorithm = "sha256"
@@ -629,9 +629,9 @@ if ($Channel -ceq "stable") {
     if ([string]$request.protocol_version -cne "direct_exe_signing_request.v1" -or
         [string]$request.release_version -cne $version -or
         [string]$request.release_revision -cne $revision -or
-        [string]$request.payload_name -cne "TraverseBoard.exe" -or
+        [string]$request.payload_name -cne "Universal-Code.exe" -or
         [string]$request.payload_sha256 -cne $payloadHash -or
-        [string]$request.public_artifact_name -cne "TraverseBoard.exe" -or
+        [string]$request.public_artifact_name -cne "Universal-Code.exe" -or
         [string]$request.required_signer_subject -cne $ExpectedSignerSubject -or
         (Normalize-Thumbprint ([string]$request.required_signer_thumbprint)) -cne
             (Normalize-Thumbprint $ExpectedSignerThumbprint) -or
@@ -685,10 +685,10 @@ if ($Channel -ceq "stable") {
             protocol_version = "direct_exe_signing.v1"
             release_version = $version
             release_revision = $revision
-            payload_name = "TraverseBoard.exe"
+            payload_name = "Universal-Code.exe"
             payload_sha256 = $payloadHash
-            public_artifact_name = "TraverseBoard.exe"
-            staged_artifact_name = "TraverseBoard.direct.exe"
+            public_artifact_name = "Universal-Code.exe"
+            staged_artifact_name = "Universal-Code.direct.exe"
             artifact_sha256 = $artifactHash
             payload_binding = "pe_authenticode_normalized.v1"
             payload_binding_verified = $true
@@ -762,10 +762,10 @@ else {
             protocol_version = "direct_exe_signing.v1"
             release_version = $version
             release_revision = $revision
-            payload_name = "TraverseBoard.exe"
+            payload_name = "Universal-Code.exe"
             payload_sha256 = $payloadHash
-            public_artifact_name = "TraverseBoard.exe"
-            staged_artifact_name = "TraverseBoard.direct.exe"
+            public_artifact_name = "Universal-Code.exe"
+            staged_artifact_name = "Universal-Code.direct.exe"
             artifact_sha256 = $payloadHash
             payload_binding = "byte_identical.v1"
             payload_binding_verified = $true
@@ -814,7 +814,7 @@ if (-not $VerifyOnly) {
 $evidenceHash = Get-SHA256 $evidencePath
 $directHash = Get-SHA256 $directPath
 $expectedPublicSums = @(
-    "$directHash  TraverseBoard.exe",
+    "$directHash  Universal-Code.exe",
     "$evidenceHash  direct-exe-signing.json",
     "$(Get-SHA256 $sbomPath)  sbom.json",
     "$(Get-SHA256 $noticePath)  NOTICE",

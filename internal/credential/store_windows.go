@@ -16,7 +16,7 @@ import (
 const (
 	credentialTypeGeneric         = 1
 	credentialPersistLocalMachine = 2
-	credentialTargetPrefix        = "CyberAgentWorkbench/provider/"
+	credentialTargetPrefix        = "Universal-Code/provider/"
 	errorNotFound                 = syscall.Errno(1168)
 )
 
@@ -43,24 +43,24 @@ type windowsCredential struct {
 	UserName           *uint16
 }
 
-type windowsStore struct{}
+type windowsStore struct{ prefix string }
 
-func newSystemStore() Store          { return windowsStore{} }
+func newSystemStore() Store          { return windowsStore{prefix: credentialTargetPrefix} }
 func (windowsStore) Kind() string    { return "windows_credential_manager" }
 func (windowsStore) Available() bool { return true }
 
-func (windowsStore) Put(ctx context.Context, name string, secret string) error {
+func (s windowsStore) Put(ctx context.Context, name string, secret string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if !ValidName(name) || !ValidSecret(secret) {
 		return errors.New("credential name or secret is invalid")
 	}
-	target, err := windows.UTF16PtrFromString(credentialTargetPrefix + name)
+	target, err := windows.UTF16PtrFromString(s.prefix + name)
 	if err != nil {
 		return err
 	}
-	username, err := windows.UTF16PtrFromString("CyberAgent Workbench")
+	username, err := windows.UTF16PtrFromString("Universal-Code")
 	if err != nil {
 		return err
 	}
@@ -80,14 +80,14 @@ func (windowsStore) Put(ctx context.Context, name string, secret string) error {
 	return nil
 }
 
-func (windowsStore) Delete(ctx context.Context, name string) error {
+func (s windowsStore) Delete(ctx context.Context, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if !ValidName(name) {
 		return errors.New("credential name is invalid")
 	}
-	target, err := windows.UTF16PtrFromString(credentialTargetPrefix + name)
+	target, err := windows.UTF16PtrFromString(s.prefix + name)
 	if err != nil {
 		return err
 	}
@@ -100,14 +100,14 @@ func (windowsStore) Delete(ctx context.Context, name string) error {
 	return nil
 }
 
-func (windowsStore) Get(ctx context.Context, name string) (string, bool, error) {
+func (s windowsStore) Get(ctx context.Context, name string) (string, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return "", false, err
 	}
 	if !ValidName(name) {
 		return "", false, errors.New("credential name is invalid")
 	}
-	raw, found, err := readWindowsCredential(name)
+	raw, found, err := s.readWindowsCredential(name)
 	if err != nil || !found {
 		return "", found, err
 	}
@@ -136,7 +136,7 @@ func (s windowsStore) Configured(ctx context.Context, name string) (bool, error)
 	if !ValidName(name) {
 		return false, errors.New("credential name is invalid")
 	}
-	raw, found, err := readWindowsCredential(name)
+	raw, found, err := s.readWindowsCredential(name)
 	if err != nil || !found {
 		return found, err
 	}
@@ -150,8 +150,8 @@ func (s windowsStore) Configured(ctx context.Context, name string) (bool, error)
 
 // readWindowsCredential returns an OS-owned allocation. Callers must release
 // a non-nil result with CredFree and must not retain pointers into its BLOB.
-func readWindowsCredential(name string) (*windowsCredential, bool, error) {
-	target, err := windows.UTF16PtrFromString(credentialTargetPrefix + name)
+func (s windowsStore) readWindowsCredential(name string) (*windowsCredential, bool, error) {
+	target, err := windows.UTF16PtrFromString(s.prefix + name)
 	if err != nil {
 		return nil, false, err
 	}

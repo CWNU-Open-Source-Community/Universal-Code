@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/operatoraction"
-	"cyberagent-workbench/internal/standardcodedelivery"
-	"cyberagent-workbench/internal/verification"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operatoraction"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
 )
 
 const (

@@ -1,4 +1,4 @@
-# Traverse Board · 针路簿文档导航 / Documentation Index
+# Universal-Code文档导航 / Documentation Index
 
 [中文](../README.md) | [English](../README.en.md)
 
@@ -42,7 +42,7 @@ This directory separates user-facing documentation, current engineering state, a
 | [架构说明 / Architecture](architecture.md) | Go 单一控制平面、Run-centric 领域和跨语言边界 |
 | [技术能力参考](technical-reference.md) / [Technical reference](technical-reference.en.md) | 从首页移入的运行时、工具、权限和扩展细节 |
 | [贡献指南 / Contributing](../CONTRIBUTING.md) | 开发环境、源码启动、项目结构和验证方法 |
-| [品牌迁移 / Branding Migration](branding/README.md) | Traverse Board · 针路簿品牌、展示词汇与兼容迁移矩阵 |
+| [品牌迁移 / Branding Migration](branding/README.md) | Universal-Code 品牌、接口约定和存量数据迁移 |
 | [LSP 语义代码智能 / Code Intelligence](code-intelligence.md) | 审查配置、十项只读工具、进程生命周期、证据失效与真实 Server 验证 |
 | [HTTP API](http-api.md) | 认证 API 行为与 DTO 边界 |
 | [OpenAPI](openapi.json) | 由 Go 生成并受测试保护的机器可读合同 |
@@ -53,8 +53,7 @@ This directory separates user-facing documentation, current engineering state, a
 | [ADR 0121 / Scheduled Monitoring](adr/0121-durable-scheduled-monitoring-and-structured-diagnostics.md) | 持久任务、租约 fencing、预算、权限快照与结构化诊断边界 |
 | [ADR 0122 / Advanced Git](adr/0122-go-owned-advanced-git-lifecycle.md) | Go-owned 高级 Git 合同、状态机、Checkpoint、worktree 所有权与默认拒绝边界 |
 | [ADR 0123 / GitHub Review](adr/0123-go-owned-github-review-provider.md) | GitHub 凭据、证据图、远端写审批、幂等恢复与默认拒绝边界 |
-| [ADR 0124 / Traverse Board Branding](adr/0124-traverse-board-branding-migration.md) | 已接受品牌、仓库 slug、兼容身份与实施边界 |
-| [ADR 0125 / Windows Executable Name](adr/0125-traverse-board-windows-executable-name.md) | `v0.1.0-rc.2` 对外 EXE 文件名与发布边界 |
+| [ADR 0214 / Universal-Code](adr/0214-universal-code-identity.md) | 产品名称、接口、旧数据迁移与恢复 |
 | [ADR 0126 / Legacy v97 Compatibility](adr/0126-legacy-v97-docker-trigger-compatibility.md) | 精确旧校验和、v125 trigger 修复、数据保留与失败关闭边界 |
 | [ADR 0127 / Workspace Access](adr/0127-workspace-access-permission-contract.md) | Standard Code 工作区权限上限、沙箱 readiness、revision fencing 与失败关闭边界 |
 | [ADR 0128 / Capability Readiness](adr/0128-go-owned-run-capability-readiness.md) | Go-owned 选择/运行时可用性、稳定阻塞码、修复动作、隐私与版本边界 |

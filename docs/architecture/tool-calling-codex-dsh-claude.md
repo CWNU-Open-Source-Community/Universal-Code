@@ -6,7 +6,7 @@
 
 | 对象 | 固定版本与可验证范围 |
 | --- | --- |
-| Universal Code | `dc3e688945ad502e3f3337a3a46ddb7c8e8f610e`。本文描述这个提交的现状，后续实现不回写为该版本已经具备的能力。 |
+| Universal-Code | `dc3e688945ad502e3f3337a3a46ddb7c8e8f610e`。本文描述这个提交的现状，后续实现不回写为该版本已经具备的能力。 |
 | DeepSeek Harness（dsh） | 官方仓库 [`deepseek-ai/deepseek-harness`，`e8f7b93a344964de3dca1ace9e72b6e4d6de87cb`](https://github.com/deepseek-ai/deepseek-harness/tree/e8f7b93a344964de3dca1ace9e72b6e4d6de87cb)，提交时间 2026-11-11。检查 native/PTC executor、共享 invocation pipeline、Node runtime、图片工具及沙箱契约。 |
 | Codex | 官方仓库 [`openai/codex`，`c0cc9fc820f62e4dbdde68214dd6d792d6c8a7ee`](https://github.com/openai/codex/tree/c0cc9fc820f62e4dbdde68214dd6d792d6c8a7ee)，提交时间 2026-11-12。检查公开 core 中的 direct/code-mode 派发、并发、发现和图片读取；这些源码不能用于断言整个桌面产品的全部内部实现。 |
 | Claude Code | 官方仓库 [`anthropics/claude-code`，`927b66497b89542dc1242e26d5735dbf880c829e`](https://github.com/anthropics/claude-code/tree/927b66497b89542dc1242e26d5735dbf880c829e)，以及核查日的官方文档。公开仓库提供安装说明、更新记录、插件和示例等，未提供可用于本次审计的完整核心 executor；[许可证](https://github.com/anthropics/claude-code/blob/927b66497b89542dc1242e26d5735dbf880c829e/LICENSE.md#L1)为保留权利并适用商业条款。本文不采用泄露源码或第三方复刻来补齐内部调度细节。 |
@@ -17,7 +17,7 @@
 
 原生调用是模型直接提交工具名和参数。PTC（programmatic tool calling）是模型先写程序，再由程序调用已提供的工具。两者都需要真正实现并授权的工具；将调用改成代码不能增加原本不存在的图片、浏览器或文件能力。
 
-| 维度 | Codex 公开实现 | dsh native / PTC | Claude Code 官方可确认能力 | Universal Code 基准版本 |
+| 维度 | Codex 公开实现 | dsh native / PTC | Claude Code 官方可确认能力 | Universal-Code 基准版本 |
 | --- | --- | --- | --- | --- |
 | 模型入口 | 有 direct 与 CodeMode 路径；CodeMode 的 `exec` 执行 JavaScript，再调用宿主工具。[C1]、[C2] | native 直接提供工具 schemas；PTC 直接提供 `run_code`，其程序通过 `await tools.name(args)` 调用工具。[D1]、[D2] | 官方描述工具结果反馈给模型的 Agent 循环；另有独立的 Claude API PTC 产品能力，不能据此断言 Claude Code 内部统一使用 PTC。[A1]、[A4] | 原生 function-call，工具经 Go 提供；`command_runtime` 执行进程/脚本，与可调用宿主工具的 PTC 是不同入口。 |
 | 批量与并发 | 工具声明支持并行后取得共享锁，否则取得排他锁；取消贯穿等待与派发。[C3] | 两种 executor 都复用 native 并发契约。默认并发 10；工具只有明确判为 concurrency-safe 才并发，exclusive 调用形成屏障。PTC 可在程序内组织并行、循环、条件和结果筛选。[D1]、[D3][D4] | 可确认子 Agent 等编排能力；本次没有官方核心源码证据可以确认 direct 工具池上限和排他屏障实现。 | 每模型响应最多 4 calls；每内部段最多 4 个 native rounds。当前批内逐个调用，属于串行批量。段末可以自动续段，不是整任务最多 16 calls。 |
@@ -38,7 +38,7 @@ PTC 将子调用的中间结构化结果交给程序，允许先筛选、聚合�
 
 外层程序提权也不替代子工具审批：程序启动前可以为本次执行申请更宽的文件沙箱；每个子调用继续经过 `tools/pre-execute`、审批和 guards。缺审批服务时 ask 被拒绝。官方测试明确检查“外层允许一次、内层仍拒绝”，以及审批取消时不得启动程序。[D8]
 
-这里需要单独看直接 Node API。Node runtime 的 `await import(...)` 可访问 Node 文件、网络和子进程能力；worker 在启动时应用 `ctx.sandbox.confine`。沙箱契约明确只表达文件效果，不表达网络、进程、syscall、设备或凭据限制。Windows ACL 后端还明确说明读、网络和进程可见性不受其约束，文件写限制为 partial。因此，“通过工具绑定的子调用保留审批”不能扩大成“程序每个副作用都经过逐工具审批”。复制这种运行环境会改变 Universal Code 当前的授权边界。[D9]、[D10]
+这里需要单独看直接 Node API。Node runtime 的 `await import(...)` 可访问 Node 文件、网络和子进程能力；worker 在启动时应用 `ctx.sandbox.confine`。沙箱契约明确只表达文件效果，不表达网络、进程、syscall、设备或凭据限制。Windows ACL 后端还明确说明读、网络和进程可见性不受其约束，文件写限制为 partial。因此，“通过工具绑定的子调用保留审批”不能扩大成“程序每个副作用都经过逐工具审批”。复制这种运行环境会改变 Universal-Code 当前的授权边界。[D9]、[D10]
 
 图片能力也依赖具体工具。`read_image` 返回 attachment 支持的 image block；PTC TypeScript 路径对 `read_image` 和 `cua` 有明确适配，生成带 attachment ID、路径和尺寸的 Image，由 `inspect` 输出。源码仍标有图片适配应由工具声明的 FIXME，不能据此声称任意第三方工具图片都具有完全相同的程序内接口。[D6]、[D7]
 
@@ -48,7 +48,7 @@ Codex 在本次固定的公开提交中已经存在代码编排能力。`exec` �
 
 Claude 的官方 API PTC 则是 Messages API 的一项功能：模型在 code-execution container 内写 Python，通过 `allowed_callers` 声明可从代码调用的工具。程序调用时，API 仍把 `tool_use` 返回给客户端处理，再把结果交回程序；中间结果可留在程序中。该能力不证明 Claude Code 核心使用同一执行机制。官方文档还限制 programmatic 子调用结果只能为 text/string，不能返回 image/document blocks；MCP connector 和官方 computer/browser toolsets 也有 programmatic 调用限制。不能将该接口当成 dsh 的 `Image` 或 Codex 的 `image(...)` 的等价物。[A4]
 
-## Universal Code 的真实现状
+## Universal-Code 的真实现状
 
 以下路径和行号均在固定提交 `dc3e6889` 下读取：
 

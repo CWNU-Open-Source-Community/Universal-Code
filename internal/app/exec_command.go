@@ -16,27 +16,27 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileattachment"
-	"cyberagent-workbench/internal/headless"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/imageattachment"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/headless"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
-const execUsage = `cyberagent exec (--workspace <name> [--profile code|review|learn|script] [--route <route>]` +
+const execUsage = `universal-code exec (--workspace <name> [--profile code|review|learn|script] [--route <route>]` +
 	` [--max-turns <n>] [--max-tokens <n>] [--max-tool-calls <n>] [--max-cost-usd <amount>] | --continue <thread-id>)` +
 	` ("prompt" | --stdin) [--instructions <text>] [--timeout <duration>] [--json | --stream]` +
 	` [--attach <file>]... [--image <file>]... [--output-last-message <path>]` +
 	` [--enable-permission-control [--enable-danger-full-access [--confirm-full]]]`
 
-// execCommand implements `cyberagent exec`: one non-interactive prompt
+// execCommand implements `universal-code exec`: one non-interactive prompt
 // executed through the ordinary Thread turn machinery, the final assistant
 // reply on stdout. With --continue, the prompt continues an existing Thread:
 // the turn machinery delivers it as a follow-up turn on the Thread's still
@@ -100,10 +100,10 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	if *streamEvents && *jsonOutput {
-		return errors.New(`usage: cyberagent exec "prompt" [--json | --stream]; --stream and --json cannot be combined`)
+		return errors.New(`usage: universal-code exec "prompt" [--json | --stream]; --stream and --json cannot be combined`)
 	}
 	if *outputLastMessage != strings.TrimSpace(*outputLastMessage) {
-		return errors.New("usage: cyberagent exec --output-last-message <path>; --output-last-message path cannot contain surrounding whitespace")
+		return errors.New("usage: universal-code exec --output-last-message <path>; --output-last-message path cannot contain surrounding whitespace")
 	}
 	prompt := strings.Join(fs.Args(), " ")
 	if *stdin {
@@ -137,7 +137,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	}
 	continueID := strings.TrimSpace(*continueThread)
 	if continueID == "" && strings.TrimSpace(*workspaceName) == "" {
-		return errors.New(`usage: cyberagent exec --workspace <name> "prompt" (or --continue <thread-id>); exec requires a workspace or thread`)
+		return errors.New(`usage: universal-code exec --workspace <name> "prompt" (or --continue <thread-id>); exec requires a workspace or thread`)
 	}
 	// Validate the fixed instructions before any Run exists: a late pin
 	// failure would otherwise strand a created Run, and the operator gets the

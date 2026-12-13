@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const readOnlyFanoutReportTitle = "Read-only Fan-out Audit Report"

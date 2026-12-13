@@ -7,8 +7,8 @@ import (
 	"io"
 	"strconv"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const SupervisorCallAuthorityVersion = 1

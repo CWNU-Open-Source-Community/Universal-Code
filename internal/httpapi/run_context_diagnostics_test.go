@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 type contextDiagnosticFixtureStore struct {

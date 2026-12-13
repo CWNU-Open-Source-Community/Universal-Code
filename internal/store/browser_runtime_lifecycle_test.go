@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestBrowserRuntimeLifecycleRecordsAreAppendOnlyRecoverableAndAudited(t *testing.T) {

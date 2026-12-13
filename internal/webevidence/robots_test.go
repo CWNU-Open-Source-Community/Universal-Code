@@ -67,16 +67,16 @@ func TestRobotsUsesMostSpecificMatchingAgentGroups(t *testing.T) {
 	}{
 		{name: "specific disallow overrides longer wildcard allow",
 			content: "User-agent: *\nAllow: /private/report\n\n" +
-				"User-agent: Traverse-Board\nDisallow: /\n"},
+				"User-agent: Universal-Code\nDisallow: /\n"},
 		{name: "specific allow overrides wildcard disallow",
 			content: "User-agent: *\nDisallow: /private/report\n\n" +
-				"User-agent: Traverse-Board-WebEvidence\nAllow: /\n", allowed: true},
+				"User-agent: Universal-Code-WebEvidence\nAllow: /\n", allowed: true},
 		{name: "unrelated containing token does not match",
-			content: "User-agent: evil-traverse-board\nAllow: /\n\n" +
+			content: "User-agent: evil-universal-code\nAllow: /\n\n" +
 				"User-agent: *\nDisallow: /private\n"},
 		{name: "same specific groups merge",
-			content: "User-agent: Traverse-Board\nDisallow: /private\n\n" +
-				"User-agent: traverse-board\nAllow: /private/report\n", allowed: true},
+			content: "User-agent: Universal-Code\nDisallow: /private\n\n" +
+				"User-agent: universal-code\nAllow: /private/report\n", allowed: true},
 		{name: "query pattern is evaluated",
 			content: "User-agent: *\nDisallow: /*?download=*\n"},
 	}

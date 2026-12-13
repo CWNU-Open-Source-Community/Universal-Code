@@ -6,15 +6,15 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestRunServicePersistsLifecycleAndOrderedEvents(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestRunServicePersistsLifecycleAndOrderedEvents(t *testing.T) {
 }
 
 func TestRunServiceReusesOneActiveSessionOnce(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

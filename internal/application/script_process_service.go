@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type ScriptProcessService struct {

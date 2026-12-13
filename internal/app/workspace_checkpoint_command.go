@@ -7,13 +7,13 @@ import (
 	"flag"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
-const workspaceCheckpointUsage = "usage: cyberagent workspace checkpoint " +
+const workspaceCheckpointUsage = "usage: universal-code workspace checkpoint " +
 	"timeline|capture|preview|rewind|undo|redo|fork --run <run-id> [options]"
 
 type workspaceCheckpointAuthorityFlags struct {
@@ -92,7 +92,7 @@ func (a *App) workspaceCheckpointTimeline(ctx context.Context, args []string) er
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" {
-		return errors.New("usage: cyberagent workspace checkpoint timeline --run <run-id> [--limit <n>]")
+		return errors.New("usage: universal-code workspace checkpoint timeline --run <run-id> [--limit <n>]")
 	}
 	service, err := a.newWorkspaceCheckpointService(
 		domain.ExecutionPermissionRuntimeCapabilities{})
@@ -117,7 +117,7 @@ func (a *App) workspaceCheckpointCapture(ctx context.Context, args []string) err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" ||
 		strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent workspace checkpoint capture --run <run-id> --operation-key <key> [--title <text>] [--operator <id>]")
+		return errors.New("usage: universal-code workspace checkpoint capture --run <run-id> --operation-key <key> [--title <text>] [--operator <id>]")
 	}
 	service, err := a.newWorkspaceCheckpointService(
 		domain.ExecutionPermissionRuntimeCapabilities{})
@@ -145,7 +145,7 @@ func (a *App) workspaceCheckpointPreview(ctx context.Context, args []string) err
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" || strings.TrimSpace(*target) == "" {
-		return errors.New("usage: cyberagent workspace checkpoint preview --run <run-id> --checkpoint <checkpoint-id> [--expected-current <checkpoint-id>]")
+		return errors.New("usage: universal-code workspace checkpoint preview --run <run-id> --checkpoint <checkpoint-id> [--expected-current <checkpoint-id>]")
 	}
 	service, err := a.newWorkspaceCheckpointService(
 		domain.ExecutionPermissionRuntimeCapabilities{})
@@ -176,7 +176,7 @@ func (a *App) workspaceCheckpointRewind(ctx context.Context, args []string) erro
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" ||
 		strings.TrimSpace(*target) == "" || strings.TrimSpace(*expected) == "" ||
 		strings.TrimSpace(*operationKey) == "" || !*authority.confirm {
-		return errors.New("usage: cyberagent workspace checkpoint rewind --run <run-id> --checkpoint <checkpoint-id> --expected-current <checkpoint-id> --operation-key <key> --confirm [runtime permission flags]")
+		return errors.New("usage: universal-code workspace checkpoint rewind --run <run-id> --checkpoint <checkpoint-id> --expected-current <checkpoint-id> --operation-key <key> --confirm [runtime permission flags]")
 	}
 	capabilities, err := authority.capabilities()
 	if err != nil {
@@ -217,7 +217,7 @@ func (a *App) workspaceCheckpointCursorAction(ctx context.Context, action string
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" ||
 		strings.TrimSpace(*expected) == "" || strings.TrimSpace(*operationKey) == "" ||
 		!*authority.confirm {
-		return errors.New("usage: cyberagent workspace checkpoint " + action +
+		return errors.New("usage: universal-code workspace checkpoint " + action +
 			" --run <run-id> --expected-current <checkpoint-id> --operation-key <key> --confirm [runtime permission flags]")
 	}
 	capabilities, err := authority.capabilities()
@@ -266,7 +266,7 @@ func (a *App) workspaceCheckpointFork(ctx context.Context, args []string) error 
 		strings.TrimSpace(*operationKey) == "" || strings.TrimSpace(*workspaceName) == "" ||
 		strings.TrimSpace(*workspaceRoot) == "" || strings.TrimSpace(*branch) == "" ||
 		!*authority.confirm {
-		return errors.New("usage: cyberagent workspace checkpoint fork --run <run-id> --checkpoint <checkpoint-id> --expected-current <checkpoint-id> --operation-key <key> --workspace-name <name> --workspace-root <path> --branch <branch> --confirm [--goal <text>] [runtime permission flags]")
+		return errors.New("usage: universal-code workspace checkpoint fork --run <run-id> --checkpoint <checkpoint-id> --expected-current <checkpoint-id> --operation-key <key> --workspace-name <name> --workspace-root <path> --branch <branch> --confirm [--goal <text>] [runtime permission flags]")
 	}
 	capabilities, err := authority.capabilities()
 	if err != nil {

@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/analyzer"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/analyzer"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const (

@@ -91,8 +91,8 @@ func TestBrowserNetworkProbeCleanupOnlyRemovesItsExactTemporaryProfile(t *testin
 }
 
 func TestInstalledEdgeBrowserNetworkProbeBaselineSmoke(t *testing.T) {
-	if os.Getenv("CYBERAGENT_BROWSER_PROBE_SMOKE") != "1" {
-		t.Skip("set CYBERAGENT_BROWSER_PROBE_SMOKE=1 to exercise the installed Edge runtime")
+	if os.Getenv("UNIVERSAL_CODE_BROWSER_PROBE_SMOKE") != "1" {
+		t.Skip("set UNIVERSAL_CODE_BROWSER_PROBE_SMOKE=1 to exercise the installed Edge runtime")
 	}
 	identities, err := DiscoverInstalledBrowsers()
 	if err != nil {
@@ -126,8 +126,8 @@ func TestInstalledEdgeBrowserNetworkProbeBaselineSmoke(t *testing.T) {
 }
 
 func TestWindowsInteractiveShellPrimaryTokenSmoke(t *testing.T) {
-	if os.Getenv("CYBERAGENT_BROWSER_PROBE_SMOKE") != "1" {
-		t.Skip("set CYBERAGENT_BROWSER_PROBE_SMOKE=1 to inspect the interactive shell token")
+	if os.Getenv("UNIVERSAL_CODE_BROWSER_PROBE_SMOKE") != "1" {
+		t.Skip("set UNIVERSAL_CODE_BROWSER_PROBE_SMOKE=1 to inspect the interactive shell token")
 	}
 	current := windows.GetCurrentProcessToken()
 	token, err := acquireWindowsInteractiveShellPrimaryToken(current)

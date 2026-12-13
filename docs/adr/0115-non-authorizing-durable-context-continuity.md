@@ -1,5 +1,7 @@
 # ADR 0115: Non-Authorizing Durable Context Continuity
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0115-non-authorizing-durable-context-continuity.md)
+
 - Status: Accepted
 - Date: 2026-08-19
 - Scope: Project instructions, explicit long-term memory, Session continuity; schema v114
@@ -7,8 +9,8 @@
 
 ## Context
 
-Prayu already had bounded compaction, provenance-bearing Session messages, immutable Run
-configuration, and narrowing-only `.prayu/config.yaml`. It did not have directory-scoped workflow
+Universal-Code already had bounded compaction, provenance-bearing Session messages, immutable Run
+configuration, and narrowing-only `.universal-code/config.yaml`. It did not have directory-scoped workflow
 instructions, an explicit user/project memory lifecycle, or a browsable checkpoint and branch
 model. Treating repository documents or durable history as trusted instructions would allow prompt
 injection to outlive a single turn. Treating a checkpoint as runtime state could also resurrect an

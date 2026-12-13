@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 // ValidateBranchName exposes the same closed branch-name contract used by

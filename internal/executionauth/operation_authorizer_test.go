@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func testOperation() toolcontract.Operation {

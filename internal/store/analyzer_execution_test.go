@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/analyzer"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/analyzer"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func TestAnalyzerExecutionCommitIsAtomicAppendOnlyAndIdempotent(t *testing.T) {
@@ -121,7 +121,7 @@ func analyzerExecutionRequestFixture(t *testing.T, requestID string) ([]byte, an
 		ProtocolVersion: analyzer.RequestProtocolVersion, RequestID: requestID,
 		Analyzer: analyzer.FixtureAnalyzerName,
 		Input: analyzer.Input{MediaType: "text/plain",
-			ContentBase64: base64.StdEncoding.EncodeToString([]byte("Prayu embedded analyzer\n"))},
+			ContentBase64: base64.StdEncoding.EncodeToString([]byte("Universal-Code embedded analyzer\n"))},
 		Limits: analyzer.Limits{MaxInputBytes: analyzer.MaxDecodedInputBytes,
 			MaxOutputBytes: 4096, TimeoutMilliseconds: 5000}, MetadataOnly: true,
 	}

@@ -1,14 +1,14 @@
-# Traverse Board · 针路簿 Desktop Plan
+# Universal-Code Desktop Plan
 
 状态：Desktop D0-A、D0-B、D1-R1 至 D1-G13/V12 与 D1-UX11 自动化核心已完成，数据库 schema 为 v143。Wails v2.13.0 Windows 壳、嵌入式 React bundle、进程内 Go API、同库恢复、高水位事件续传、WebView2 失败关闭、内存令牌、原生 `.zip` 对话框、路径隔离 Skill、受控 Run/Session/Plan/审批、安全恢复的 Monaco FileEdit、只读 Repository/脱敏 Diff/本地历史/精确提交预览/可导航精确文件历史/精确提交比较与键盘可访问的成对 base/head 预览、多文件独立审阅、不可变操作者验证、snapshot-keyset 逐检查项下钻/快照下载/record-only 回执历史/不授权复核、可恢复 Code Handoff、Code Journey、generation-safe Windows Credential Manager Provider reload、默认关闭的有界 wake worker、用户所有的可选 ConPTY/xterm、五档 Run 权限、属于 Full Access 并由 Debug 继承的 Full-CDP 子开关、独立权限设置页和固定命令提案审批面板已经落地。R10 仍只在内部 `NonProductOnly` 测试边界固定接受信封的 bytes/SHA；P11-C5-C7 的通用浏览器产品入口仍关闭，schema v119 只开放来源绑定、literal-loopback、restricted-CDP 的 UI-evidence exact subset。Full-CDP 授权/会话核心已存在，但 Desktop、HTTP、CLI 与 Supervisor 还没有生产启动调用方。Windows 10 实机矩阵、Agent-owned Debug 终端、可操作通用内置浏览器、安装包、签名正式发行、注册表、自启动和更新仍未实现。
 
 Issue #102 增加独立“真实浏览器 UI 证据”页签。只读 manifest/step/artifact 历史始终可见；执行必须额外开启 `--enable-ui-evidence`，并同时满足 Run execution、permission control、danger-full-access 与 restricted browser-CDP gates。面板要求操作者审阅完整 JSON，异步启动/取消走同一 Go Application service；只将 `passed` 显示为成功，`not_run` 保持中性。浏览器使用固定 executable/version/hash、attempt-private Profile、Safe Web 网络 guard 与创建时 Job Object，不接管用户浏览器、cookie 或已存在服务；关闭 Desktop 会取消并等待 exact-owned application/browser/Profile/network/port 清理。字段、矩阵与收据见 `docs/ui-evidence.md` 和 ADR 0120。
 
-D1-UX1 至 D1-UX10 已把用户可见名称统一为 Prayu，并落地艺术字、无边框标题栏、透明热区的有界可调工作台/设置侧栏、复用既有 Go 边界的 Agent 输入区、可组合工具面板、独立权限中心，以及 Windows 原生 Acrylic 和浅/深色玻璃令牌。D1-UX10 明确取代早期整页工作台/设置背景和笔刷式选中视觉；选中态现在由 CSS 绘制为高对比圆角白色表面。设置页只调用 Go-owned 运行时与控制服务；内置浏览器仍未启动，用户终端只有显式开关后才可用且默认属于用户。ADR 0114 追加了可撤销的限时 Agent 输入授权，bearer 仍只在 Go 内存中。TypeScript 没有获得凭证、Policy、Docker、任意路径或通用进程权限；模型与权限切换仍走既有 Go mutation。操作员可在原生确认后用固定外部应用打开精确已登记 Workspace，但 renderer 不接收路径、命令、环境或任意参数，该能力不属于 Agent/Runner/Shell。CLI、module、数据目录和协议标识继续兼容既有 CyberAgent 名称。
+D1-UX1 至 D1-UX10 已把用户可见名称统一为 Universal-Code，并落地艺术字、无边框标题栏、透明热区的有界可调工作台/设置侧栏、复用既有 Go 边界的 Agent 输入区、可组合工具面板、独立权限中心，以及 Windows 原生 Acrylic 和浅/深色玻璃令牌。D1-UX10 明确取代早期整页工作台/设置背景和笔刷式选中视觉；选中态现在由 CSS 绘制为高对比圆角白色表面。设置页只调用 Go-owned 运行时与控制服务；内置浏览器仍未启动，用户终端只有显式开关后才可用且默认属于用户。ADR 0114 追加了可撤销的限时 Agent 输入授权，bearer 仍只在 Go 内存中。TypeScript 没有获得凭证、Policy、Docker、任意路径或通用进程权限；模型与权限切换仍走既有 Go mutation。操作员可在原生确认后用固定外部应用打开精确已登记 Workspace，但 renderer 不接收路径、命令、环境或任意参数，该能力不属于 Agent/Runner/Shell。CLI、module、数据目录和协议标识继续兼容既有 Universal-Code 名称。
 
 ## 目标
 
-在保留 `cyberagent` CLI 为一等入口的同时，提供面向日常使用的 Traverse Board · 针路簿 Windows 桌面端。桌面端参考成熟 Coding Agent 的项目/任务线程、活动流、Diff 审查、审批队列和多 Agent 观察体验，但使用针路簿自己的 Code/Cyber、Plan/Deliver、Run、Policy、Skill 和 Sandbox 模型。当前视觉资产来自仓库内经项目方批准的代码原生素材，不包含第三方闭源代码或私有实现。
+在保留 `universal-code` CLI 为一等入口的同时，提供面向日常使用的 Universal-Code Windows 桌面端。桌面端参考成熟 Coding Agent 的项目/任务线程、活动流、Diff 审查、审批队列和多 Agent 观察体验，但使用Universal-Code自己的 Code/Cyber、Plan/Deliver、Run、Policy、Skill 和 Sandbox 模型。当前视觉资产来自仓库内经项目方批准的代码原生素材，不包含第三方闭源代码或私有实现。
 
 ## 架构决定
 
@@ -39,7 +39,7 @@ D1-UX1 至 D1-UX10 已把用户可见名称统一为 Prayu，并落地艺术字�
 
 ## D0-A 至 D1-G13/V12 当前实现
 
-- `cmd/cyberagent-desktop` 只在 Windows `desktop,wv2runtime.error` build tags 下编译，production 构建再增加 `production`；默认 read-only。独立 Go gate 包含 `--enable-file-edit-proposals`、`--enable-provider-credentials`、`--enable-wake-worker`、`--enable-verification-evidence` 和 `--enable-command-proposals`；单项启用不能访问 sibling route。模型可用性、Workspace search、receipt history、operator actions、evidence inventory 和凭证配置状态只使用 read token；`Ctrl+K` 只在客户端导航或刷新这些读取。
+- `cmd/universal-code-desktop` 只在 Windows `desktop,wv2runtime.error` build tags 下编译，production 构建再增加 `production`；默认 read-only。独立 Go gate 包含 `--enable-file-edit-proposals`、`--enable-provider-credentials`、`--enable-wake-worker`、`--enable-verification-evidence` 和 `--enable-command-proposals`；单项启用不能访问 sibling route。模型可用性、Workspace search、receipt history、operator actions、evidence inventory 和凭证配置状态只使用 read token；`Ctrl+K` 只在客户端导航或刷新这些读取。
 - `web/dist` 以 compile-time embed 进入二进制；Go 在启动前验证 index、内容哈希资源、类型、数量、单项/总大小并复制为不可变内存快照。
 - Wails AssetServer 直接调用现有 `httpapi.API` Handler，不监听 TCP 端口；同一 Go 层继续负责 Bearer、Host、CSP、Policy、SQLite 和 DTO。
 - Renderer 绑定面只有 `Bootstrap`、`SelectSkillPackage`、`PreviewSkillPackage`、`InstallSkillPackage` 四个方法。最后一项只消费 Go 发放的短期确认句柄；renderer path/bytes、进程、Shell、Docker、安装时执行和能力授予全部不可达。
@@ -69,18 +69,18 @@ D1-UX1 至 D1-UX10 已把用户可见名称统一为 Prayu，并落地艺术字�
 powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1
 # 发布候选诊断会连续构建两次并比较 SHA-256。
 powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1 -VerifyReproducible
-go run ./cmd/cyberagent doctor portable --json
+go run ./cmd/universal-code doctor portable --json
 ```
 
-输出位于 `build/desktop/TraverseBoard.exe`，默认不开放 control token。构建目录必须留在仓库且不能穿过 child reparse point；双构建会输出忽略的 release/compatibility JSON。该文件是未签名开发/便携测试产物，不是正式发行包。机器需要 Windows 10/11 和 WebView2 Evergreen Runtime `94.0.992.31` 或更新版本；缺失时应用只给出本机指导，不会隐式安装。测试其他数据目录时，可在启动前设置 `CYBERAGENT_HOME`；桌面渲染层无法读取或更改这个路径。自动检查通过后 `release_ready` 仍为 false，直到 Windows 10/WebView2 人工矩阵完成。
+输出位于 `build/desktop/Universal-Code.exe`，默认不开放 control token。构建目录必须留在仓库且不能穿过 child reparse point；双构建会输出忽略的 release/compatibility JSON。该文件是未签名开发/便携测试产物，不是正式发行包。机器需要 Windows 10/11 和 WebView2 Evergreen Runtime `94.0.992.31` 或更新版本；缺失时应用只给出本机指导，不会隐式安装。测试其他数据目录时，可在启动前设置 `UNIVERSAL_CODE_HOME`；桌面渲染层无法读取或更改这个路径。自动检查通过后 `release_ready` 仍为 false，直到 Windows 10/WebView2 人工矩阵完成。
 
 显式启用受控 Run 创建：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-run-creation
+.\build\desktop\Universal-Code.exe --enable-run-creation
 
 # 可与非授权档位选择共同启用。
-.\build\desktop\TraverseBoard.exe --enable-run-creation --enable-profile-control
+.\build\desktop\Universal-Code.exe --enable-run-creation --enable-profile-control
 ```
 
 创建只接受已注册 Workspace，并固定默认预算、禁用网络/目标和 `preview/noop` 执行档位；它不会自动发送 Session 消息、调用模型、取得 execution lease 或启动进程。
@@ -88,10 +88,10 @@ go run ./cmd/cyberagent doctor portable --json
 显式启用 Session 消息排队：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-session-messages
+.\build\desktop\Universal-Code.exe --enable-session-messages
 
 # 三项 capability 可组合，但仍不授予执行权。
-.\build\desktop\TraverseBoard.exe --enable-run-creation --enable-profile-control --enable-session-messages
+.\build\desktop\Universal-Code.exe --enable-run-creation --enable-profile-control --enable-session-messages
 ```
 
 消息提交只接受精确绑定到 running/paused Run 的现有 Session，按既有 v45-v46 规则脱敏、持久化和幂等重放。它不会启动 created Run、恢复 paused Run、drain 队列、调用模型/工具或取得 lease。
@@ -99,9 +99,9 @@ go run ./cmd/cyberagent doctor portable --json
 显式启用队列取消、Run 生命周期和有界执行：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-session-steering-control
-.\build\desktop\TraverseBoard.exe --enable-run-lifecycle
-.\build\desktop\TraverseBoard.exe --enable-run-execution
+.\build\desktop\Universal-Code.exe --enable-session-steering-control
+.\build\desktop\Universal-Code.exe --enable-run-lifecycle
+.\build\desktop\Universal-Code.exe --enable-run-execution
 ```
 
 取消只适用于未 prepared 的 pending 项。生命周期只执行严格 start/pause/resume。执行入口冻结最多八条 pending 身份，并通过现有 RunSupervisor、Policy、预算、模型/工具账本和私有 lease 消费；它不是 Desktop-native worker，也不能启动 Shell、Local 或 Docker 进程。
@@ -109,8 +109,8 @@ go run ./cmd/cyberagent doctor portable --json
 显式启用 Plan/Deliver 与审批决策：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-plan-delivery
-.\build\desktop\TraverseBoard.exe --enable-approvals
+.\build\desktop\Universal-Code.exe --enable-plan-delivery
+.\build\desktop\Universal-Code.exe --enable-approvals
 ```
 
 Plan 选择只消费已持久化的三方向提案并创建既有 WorkItem/Note 事实，进入 Deliver 必须第二次显式操作。审批队列不返回命令、路径、文件内容、指纹或原因；approve-once 会重检 Policy，且只能得到 dry-run Shell 或 process-disabled ScriptProcess 结果。文件替换不能通过该入口批准，永久拒绝不能覆盖，所有进程/文件写入/Grant 权限仍为 false。
@@ -118,7 +118,7 @@ Plan 选择只消费已持久化的三方向提案并创建既有 WorkItem/Note 
 显式启用 Agent 固定命令提案审阅：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-command-proposals
+.\build\desktop\Universal-Code.exe --enable-command-proposals
 ```
 
 该开关只让 Approvals 页读取、批准或拒绝 schema-v89 提案。Agent 只能申请四种
@@ -132,7 +132,7 @@ permission startup flags 启动。
 permission control 与 danger-full-access：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-run-execution `
   --enable-permission-control `
   --enable-danger-full-access
@@ -148,16 +148,16 @@ Shell/argv/stdin/Job API。只有 Code/Local/Deliver/root、当前 `full_access`
 
 ```powershell
 # 受限 CDP：只开放策略选择，不启动浏览器或 transport。
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-browser-cdp-control
 
 # Full Access 的完整 CDP 子开关：高度敏感，但不要求 Debug 或用户终端。
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-permission-control --enable-danger-full-access `
   --enable-browser-cdp-control --enable-full-cdp-debug
 
 # 只有需要选择 Debug 时才另加其启动闸门；用户终端仍是另一开关。
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-permission-control --enable-danger-full-access `
   --enable-debug-maximum-access `
   --enable-browser-cdp-control --enable-full-cdp-debug
@@ -168,16 +168,16 @@ Shell/argv/stdin/Job API。只有 Code/Local/Deliver/root、当前 `full_access`
 低于 Full Access 时强制关闭。完整档固定显示“高度敏感权限”。Full Access 按当前任务动态生效、
 不要求重启；Debug 为了持久终端/后台/有界终端输入仍要求启动闸门。上述参数只安装
 进程内选择能力；schema v91 快照仍固定 browser start、CDP transport、runtime authority 和
-capability grant 为 false。开关只作用于 Traverse 管理的隔离内置浏览器，不是 Wails WebView
+capability grant 为 false。开关只作用于 Universal-Code 管理的隔离内置浏览器，不是 Wails WebView
 或系统 Chrome，也不会自动启动浏览器。当前 Full-CDP 核心没有 Desktop/HTTP/CLI/Supervisor
 的生产启动调用方。
 
 显式启用 Diff apply、一次前台 wake 消费或惰性 Skill 安装：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-file-edit-apply
-.\build\desktop\TraverseBoard.exe --enable-run-wake-execution
-.\build\desktop\TraverseBoard.exe --enable-skill-installation
+.\build\desktop\Universal-Code.exe --enable-file-edit-apply
+.\build\desktop\Universal-Code.exe --enable-run-wake-execution
+.\build\desktop\Universal-Code.exe --enable-skill-installation
 ```
 
 三项能力彼此独立，也独立于 Diff review、wake intent 和 Skill preview。Apply 只写已精确批准且当前 hash/Policy 仍匹配的 Workspace 文件；wake 只在点击后通过既有 RunSupervisor 消费一条到期 intent；Skill 安装只把已预览包登记为 `operator_installed_untrusted`，不执行或自动选择它。任何一项都不会启动后台 worker 或通用宿主/容器进程。
@@ -185,7 +185,7 @@ capability grant 为 false。开关只作用于 Traverse 管理的隔离内置�
 显式启用非授权 Workspace evidence 附加：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-evidence-attachments
+.\build\desktop\Universal-Code.exe --enable-evidence-attachments
 ```
 
 该 flag 只开放一个精确 Run/Session/Workspace/hash 绑定的附件 route。Workspace 搜索和回执历史仍是 read token 能力；附件文本以 tool-role 持久化，但投影给模型时固定为 untrusted user evidence，不能授权工具、进程、网络或文件写入。
@@ -193,9 +193,9 @@ capability grant 为 false。开关只作用于 Traverse 管理的隔离内置�
 显式启用 FileEdit 提案、系统凭证或有界 wake worker：
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-file-edit-proposals
-.\build\desktop\TraverseBoard.exe --enable-provider-credentials
-.\build\desktop\TraverseBoard.exe --enable-wake-worker
+.\build\desktop\Universal-Code.exe --enable-file-edit-proposals
+.\build\desktop\Universal-Code.exe --enable-provider-credentials
+.\build\desktop\Universal-Code.exe --enable-wake-worker
 ```
 
 三项能力彼此独立。编辑器只创建待审 proposal；系统凭证只在 Windows Credential Manager 保存且不回读；worker 只消费已存在的到期 intent，固定 concurrency 1、`max_steps=1`。它们均不能启动真实宿主/容器进程。
@@ -204,7 +204,7 @@ capability grant 为 false。开关只作用于 Traverse 管理的隔离内置�
 
 ### D0：桌面基础验证（自动化核心完成，Windows 10 实机待补）
 
-- [x] 固定 Wails v2.13.0 和 `cmd/cyberagent-desktop` Windows build-tag 边界。
+- [x] 固定 Wails v2.13.0 和 `cmd/universal-code-desktop` Windows build-tag 边界。
 - [x] 嵌入现有 React read-first 控制台，以进程内 Handler 复用 Go API/OpenAPI；v64 档位选择仍只调用 Go control route。
 - [x] 建立随机内存令牌、单实例、窗口恢复、生产 bundle、CSP 与原生 `.zip` 对话框；渲染层只消费一次性句柄。
 - [x] 输出未签名开发/便携测试二进制，不创建安装器、注册表、自启动、更新、协议关联或后台服务。
@@ -309,8 +309,8 @@ capability grant 为 false。开关只作用于 Traverse 管理的隔离内置�
 - [x] D1-V12：Code Journey 显示最多三条 metadata-only/non-authorizing review audit facts 与 truncation，并复用同一精确 Verify 导航；无 identity/body/persistence/capability。
 - [x] Runtime R10：两组 accepted receipt-envelope 固定 660 bytes/SHA-256，strict decode/typed compatibility/byte-identical re-encode 全通过；无产品 import/subprocess/network/Runner starter。
 - [x] D1-G13/V12/R10 后累计六切片完整健壮性门：ordinary/race 421.0/509.5 秒、vet/staticcheck/双路径 govulncheck/module、134 React、strict TypeScript、确定性 75/83/182 契约、Vite/npm、secure Desktop 与 Windows 可复现双构建全绿；GUI SHA-256 `7ae75f36c2291fbf9e7d9e72071ae8d8534f4e27dd56c6d34bd04dc064f47a19`；五项低风险审计修复后无已知未解决高/中风险，边界见 ADR 0061。
-- [x] D1-UX1：用户可见产品名统一为 Prayu；稳定 CLI/module/data/API/header/credential/class 标识保留兼容，未迁移数据库或协议。
-- [x] D1-UX2：工作台、设置页使用不同背景；用户提供的 Prayu 艺术字成为正式资产，选中项固定暖黑底、CSS 橙色笔刷/图标与米黄色文字，正文固定米黄色半透明表面。
+- [x] D1-UX1：用户可见产品名统一为 Universal-Code；稳定 CLI/module/data/API/header/credential/class 标识保留兼容，未迁移数据库或协议。
+- [x] D1-UX2：工作台、设置页使用不同背景；用户提供的 Universal-Code 艺术字成为正式资产，选中项固定暖黑底、CSS 橙色笔刷/图标与米黄色文字，正文固定米黄色半透明表面。
 - [x] D1-UX3：设置导航、只读运行时事实、显示密度偏好与 1440x900/390x844 响应式布局完成；无 renderer 权限扩张，边界见 ADR 0064。
 - [x] D1-UX4：Wails Windows 壳无边框化，React 标题栏通过现有 runtime 控制当前窗口；无安装器、注册表、自启动或更新器。
 - [x] D1-UX5：侧栏默认 286 px、范围 232-420 px，透明拖拽热区支持指针/键盘/双击复位并只持久化显示宽度；选中态不再使用裁切图片。
@@ -339,7 +339,7 @@ capability grant 为 false。开关只作用于 Traverse 管理的隔离内置�
 
 ### D3：按需扩展
 
-- 企业 MSI、Microsoft Store、远程环境、`cyberagent://` 协议、文件关联、开机启动和后台服务分别立项。
+- 企业 MSI、Microsoft Store、远程环境、`universal-code://` 协议、文件关联、开机启动和后台服务分别立项。
 - 任何自动更新必须验证签名、版本通道、防降级策略、原子替换和失败回滚。
 
 ## 安装与注册表边界
@@ -357,4 +357,4 @@ capability grant 为 false。开关只作用于 Traverse 管理的隔离内置�
 - 安装、升级和卸载不会静默删除 Workspace、数据库、凭证或用户创建文件。
 - 未签名开发产物不得伪装成正式发布；正式包必须有可核验签名和哈希。
 
-ADR 0034 至 ADR 0070 依次记录桌面壳与生命周期、受控 Run/Session/Plan/审批/Provider/FileEdit/wake/Skill/Workspace/Repository/Verification/Handoff 能力、运行时防死锁/活锁，以及 exact commit preview/file history/navigation/comparison-side/paired keyboard navigation、显式验证覆盖率/snapshot-keyset 分页/快照下载/回执复核/Handoff 精确导航与 Journey 审计事实、test-only process evidence、Prayu 双界面与无边框工作台、浏览器控制合同，以及 analyzer test-only subprocess、结果暂存和产品 adapter 启动阻塞边界。Wails 使用 MIT 许可证；D2 生成任何可分发 ZIP/MSIX 前必须把 Wails 及其他运行时依赖的许可证/notice、SBOM 和哈希一起打包。
+ADR 0034 至 ADR 0070 依次记录桌面壳与生命周期、受控 Run/Session/Plan/审批/Provider/FileEdit/wake/Skill/Workspace/Repository/Verification/Handoff 能力、运行时防死锁/活锁，以及 exact commit preview/file history/navigation/comparison-side/paired keyboard navigation、显式验证覆盖率/snapshot-keyset 分页/快照下载/回执复核/Handoff 精确导航与 Journey 审计事实、test-only process evidence、Universal-Code 双界面与无边框工作台、浏览器控制合同，以及 analyzer test-only subprocess、结果暂存和产品 adapter 启动阻塞边界。Wails 使用 MIT 许可证；D2 生成任何可分发 ZIP/MSIX 前必须把 Wails 及其他运行时依赖的许可证/notice、SBOM 和哈希一起打包。

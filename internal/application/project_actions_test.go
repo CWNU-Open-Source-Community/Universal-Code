@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func TestProjectActionsInspectDetectedSubdirectory(t *testing.T) {
@@ -170,7 +170,7 @@ func TestProjectActionsClosedManagerIsUnavailable(t *testing.T) {
 
 func projectActionsFixtureWithTestID(t *testing.T, readonly bool, testID string) (*operatorCommandFixture, *ProjectActionsService) {
 	f := newOperatorCommandFixture(t, domain.RunExecutionPermissionAsk)
-	config := filepath.Join(f.root, ".prayu", "config.yaml")
+	config := filepath.Join(f.root, ".universal-code", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(config), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestProjectActionsFormatRealFileReplayColdAndRejectChangedTarget(t *testing
 	// the project's later on-disk configuration.
 	cold := NewProjectActionsService(f.st, nil, nil)
 	t.Setenv("PATH", t.TempDir())
-	if err := os.WriteFile(filepath.Join(f.root, ".prayu", "config.yaml"), []byte("invalid current file"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(f.root, ".universal-code", "config.yaml"), []byte("invalid current file"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	replay, err := cold.Run(t.Context(), request)

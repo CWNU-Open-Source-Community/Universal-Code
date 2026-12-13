@@ -14,7 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (
@@ -673,7 +673,7 @@ func (s WriteSpec) Validate() error {
 		len([]rune(s.ValidationSummary)) > MaxValidationSummaryRunes || len(s.Reviewers) > 32 {
 		return errors.New("GitHub review write specification is invalid")
 	}
-	if strings.Contains(s.Body, "<!-- prayu-github-review:") ||
+	if strings.Contains(s.Body, "<!-- universal-code-github-review:") ||
 		redact.String(s.Body) != s.Body || redact.String(s.LocalChangeSummary) != s.LocalChangeSummary ||
 		redact.String(s.ValidationSummary) != s.ValidationSummary {
 		return errors.New("GitHub review write text contains a reserved marker or secret-shaped material")
@@ -760,7 +760,7 @@ func NewWritePreview(spec WriteSpec, now time.Time) (WritePreview, error) {
 		Reviewers:          append([]string(nil), spec.Reviewers...),
 		LocalChangeSummary: spec.LocalChangeSummary,
 		ValidationSummary:  spec.ValidationSummary,
-		IdempotencyMarker:  "prayu-" + intent[:32], CreatedAt: now.UTC()}
+		IdempotencyMarker:  "universal-code-" + intent[:32], CreatedAt: now.UTC()}
 	preview.ApprovalFingerprint = Fingerprint("github-review-approval", preview.ID,
 		preview.IdempotencyMarker, spec.CapabilityGeneration, spec.Identity.HeadSHA,
 		bodyDigest, spec.LocalChangeSummary, spec.ValidationSummary)

@@ -2719,7 +2719,7 @@ export interface paths {
         };
         /**
          * Read the exact current preview PNG
-         * @description Returns authenticated image/png with exact SHA256 ETag and X-Cyberagent-Content-SHA256. Never captures again. Revalidates the current session and live permission; closed, revoked, or replaced references fail instead of returning another image.
+         * @description Returns authenticated image/png with exact SHA256 ETag and X-Universal-Code-Content-SHA256. Never captures again. Revalidates the current session and live permission; closed, revoked, or replaced references fail instead of returning another image.
          */
         get: operations["readRunFullCDPPreviewImage"];
         put?: never;
@@ -4723,7 +4723,7 @@ export interface paths {
         put?: never;
         /**
          * Preview task budget and project narrowing
-         * @description Read-only bounded workspace configuration preview using the read bearer. Loads inert .prayu/config.yaml through the same Go resolver as creation. Rejections block the entire creation; no source bytes, host paths or secrets are returned. No command, model, network, Skill or capability is executed or granted. Cost limits require an operator price snapshot at execution and do not represent exact billing.
+         * @description Read-only bounded workspace configuration preview using the read bearer. Loads inert .universal-code/config.yaml through the same Go resolver as creation. Rejections block the entire creation; no source bytes, host paths or secrets are returned. No command, model, network, Skill or capability is executed or granted. Cost limits require an operator price snapshot at execution and do not represent exact billing.
          */
         post: operations["previewTaskConfiguration"];
         delete?: never;
@@ -6258,7 +6258,7 @@ export interface paths {
         };
         /**
          * Download original authenticated file bytes
-         * @description Exact original bytes with application/octet-stream attachment disposition, Content-Length, SHA256 ETag, X-Cyberagent-Content-SHA256, nosniff and no-store. Workspace identity and read bearer are required.
+         * @description Exact original bytes with application/octet-stream attachment disposition, Content-Length, SHA256 ETag, X-Universal-Code-Content-SHA256, nosniff and no-store. Workspace identity and read bearer are required.
          */
         get: operations["readWorkspaceFileAttachmentContent"];
         put?: never;
@@ -6335,7 +6335,7 @@ export interface paths {
         };
         /**
          * Read original authenticated image bytes
-         * @description Returns exact original bytes with stored MIME type, Content-Length, SHA256 ETag and X-Cyberagent-Content-SHA256. Read bearer required; no-store and nosniff. The image must belong to the exact workspace.
+         * @description Returns exact original bytes with stored MIME type, Content-Length, SHA256 ETag and X-Universal-Code-Content-SHA256. Read bearer required; no-store and nosniff. The image must belong to the exact workspace.
          */
         get: operations["readWorkspaceImageContent"];
         put?: never;

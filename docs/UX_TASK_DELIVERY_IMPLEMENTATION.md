@@ -1,8 +1,10 @@
 # 任务审阅与 Git / PR 流程
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_TASK_DELIVERY_IMPLEMENTATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
-2026-09-11，本批实现及限定验收完成。授权：用户“继续吧，审阅和git，pr流程都搞上”。实施树为 Traverse-Board-UX-Fixes，交接状态见工作必读 v1.83；实际结果、最终 Windows 预览包和未验边界见 [验收报告](UX_TASK_DELIVERY_VALIDATION.md)。
+2026-09-11，本批实现及限定验收完成。授权：用户“继续吧，审阅和git，pr流程都搞上”。实施树为 Universal-Code-UX-Fixes，交接状态见工作必读 v1.83；实际结果、最终 Windows 预览包和未验边界见 [验收报告](UX_TASK_DELIVERY_VALIDATION.md)。
 
 ## 用户目标
 

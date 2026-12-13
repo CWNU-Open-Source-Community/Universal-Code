@@ -1,5 +1,7 @@
 # P：小任务 Plan 简化
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_P_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 目标是让明确的小任务只提出有实际意义的方案，并可不填写人工验收表直接完成已选事项。需要人工验收的任务由操作者在采用方案时明确选择。方案数量、采用、完成、失败确认和跨执行承接须一致，不能只隐藏字段。
@@ -60,7 +62,7 @@
 
 ## 最终构建与现场关闭
 
-最终后端 `cyberagent-ux-phase-p-release.exe` SHA256 `7c62e729b2fe58e464f47aff386df8c6bc2e613f7998269013650dc0333a0555`，schema v156；Guidance及SQL一致性补修已包含。最终JS `index-DZi43RUe.js`、CSS `index-D_QfJWOv.css`，实际服务ui_digest `13602170b1aec74e03877a00349a3b8bb6671685fd13f0f44dee7885bc9907e7`。D401A7Nu是前一轮布局验收资产，BQVZFEZ8是采用/丢响应时资产；仅最后CSS变化另做窄屏复验，不能把全部历史截图标为最终资产。
+最终后端 `universal-code-ux-phase-p-release.exe` SHA256 `7c62e729b2fe58e464f47aff386df8c6bc2e613f7998269013650dc0333a0555`，schema v156；Guidance及SQL一致性补修已包含。最终JS `index-DZi43RUe.js`、CSS `index-D_QfJWOv.css`，实际服务ui_digest `13602170b1aec74e03877a00349a3b8bb6671685fd13f0f44dee7885bc9907e7`。D401A7Nu是前一轮布局验收资产，BQVZFEZ8是采用/丢响应时资产；仅最后CSS变化另做窄屏复验，不能把全部历史截图标为最终资产。
 
 23:51:30 +08，按精确进程身份关闭P2 API112392/provider109496，Playwright uxphasep2也已关闭，18867/18868无监听。24-browser-closed.log、25-services-closed.json保存结果。没有删除文件、旧失败夹具或此前被拒删除的N目录；没有提交、推送、合并、发布，也未触碰密钥授权。
 

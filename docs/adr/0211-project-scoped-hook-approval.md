@@ -1,5 +1,7 @@
 # ADR 0211: project-scoped hook declarations with operator approval staging
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0211-project-scoped-hook-approval.md)
+
 - Status: Proposed (design revision after delegate review; requires the
   script hook runtime and operator source defined by ADR 0197)
 - Date: 2026-11-11
@@ -18,7 +20,7 @@
 ## Problem
 
 Operator hook declarations live in one global location
-(`<CYBERAGENT_HOME>/hooks.d/`), so a repository cannot ship its own hook
+(`<UNIVERSAL_CODE_HOME>/hooks.d/`), so a repository cannot ship its own hook
 workflow — "always run this project's linter before finishing", "post the
 summary to the project tracker" — without the operator hand-configuring
 every machine. Claude Code solves this with project-level hook
@@ -31,18 +33,18 @@ get staged, reviewed, and operator-enabled before contributing anything.
 The nearest prior art, `projectconfig.CommandHooks` (ADR 0173), is
 project-scoped but can only *select* operator-registered commands — it
 never defines new execution. A project-level hook channel would be the
-first `.prayu` mechanism that defines *new* execution, which is exactly
+first `.universal-code` mechanism that defines *new* execution, which is exactly
 why it needs this design decision before any implementation.
 
 ## Decision (proposed)
 
 1. **Project hook declarations are discovered as proposals, never
-   active.** Declarations live in `.prayu/hooks.d/*.json` inside the
+   active.** Declarations live in `.universal-code/hooks.d/*.json` inside the
    workspace, discovered by the same fail-closed rules as operator
    declarations (path escapes, size bounds, malformed JSON fail closed).
    Discovery stages each proposal through a new workspace-scoped
    staging record — content digest, `staged_by`, review state — instead
-   of registering it. Nothing from `.prayu` executes without an
+   of registering it. Nothing from `.universal-code` executes without an
    operator act.
 2. **The approval binds a whole-declaration manifest, not a single
    script digest.** The staged record's fingerprint covers the entire
@@ -122,7 +124,7 @@ why it needs this design decision before any implementation.
    deactivates the hook (discovery observes absence); the approval
    record becomes stale and is kept for audit history. Re-adding the
    same manifest re-activates under the existing approval; any drift
-   re-stages. `instructions.ignore` does not touch `.prayu/hooks.d`
+   re-stages. `instructions.ignore` does not touch `.universal-code/hooks.d`
    staging — it remains an instruction-discovery mechanism; this ADR
    adds nothing to it.
 

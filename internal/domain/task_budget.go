@@ -1,9 +1,9 @@
 package domain
 
 import (
-	"cyberagent-workbench/internal/runmutation"
 	"encoding/json"
 	"errors"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 	"math"
 )
 

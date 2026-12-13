@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/scriptprocess"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/scriptprocess"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type proposalStore interface{ scriptprocess.Store }

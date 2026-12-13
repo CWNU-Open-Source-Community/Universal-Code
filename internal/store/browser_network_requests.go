@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func (s *SQLiteStore) CreateBrowserNetworkRequest(ctx context.Context, v domain.BrowserNetworkRequest) error {

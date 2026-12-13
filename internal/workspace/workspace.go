@@ -16,11 +16,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/agent"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agent"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 type Manager struct {
@@ -55,7 +55,7 @@ func (m *Manager) Init(ctx context.Context, name string) (session.WorkspaceRecor
 	}
 	readme := filepath.Join(root, "README.md")
 	if _, err := os.Stat(readme); os.IsNotExist(err) {
-		content := fmt.Sprintf("# %s\n\nPrayu local workspace.\n", name)
+		content := fmt.Sprintf("# %s\n\nUniversal-Code local workspace.\n", name)
 		if err := os.WriteFile(readme, []byte(content), 0o644); err != nil {
 			return session.WorkspaceRecord{}, err
 		}

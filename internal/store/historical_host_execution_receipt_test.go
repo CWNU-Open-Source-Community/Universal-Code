@@ -2,11 +2,11 @@ package store
 
 import (
 	"context"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/runner"
 	"database/sql"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 // Frozen old-schema migration input. This is data construction, not execution.

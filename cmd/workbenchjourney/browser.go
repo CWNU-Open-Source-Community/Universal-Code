@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"cyberagent-workbench/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 )
 
 var browserJourneyURL string

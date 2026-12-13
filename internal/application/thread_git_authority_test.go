@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/gitmutation"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 var threadGitApprovalModes = []domain.RunExecutionPermissionMode{

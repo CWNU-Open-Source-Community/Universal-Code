@@ -249,7 +249,7 @@ func TestEmbeddedBundleLoadsOneImmutableBoundedSnapshot(t *testing.T) {
 	source := fstest.MapFS{
 		"dist/index.html":                    &fstest.MapFile{Data: []byte(testIndexBody)},
 		"dist/apple-touch-icon.png":          &fstest.MapFile{Data: []byte(testAppleTouchIconBody)},
-		"dist/traverse-board-favicon-32.png": &fstest.MapFile{Data: []byte(testFaviconBody)},
+		"dist/universal-code-favicon-32.png": &fstest.MapFile{Data: []byte(testFaviconBody)},
 		"dist/THIRD-PARTY-NOTICES.txt":       &fstest.MapFile{Data: []byte(testNoticesBody)},
 		"dist/licenses/HarmonyOS-Sans.txt":   &fstest.MapFile{Data: []byte(testFontLicenseBody)},
 		"dist/licenses/secret.txt":           &fstest.MapFile{Data: []byte("not allowlisted")},
@@ -279,7 +279,7 @@ func TestEmbeddedBundleRejectsMalformedOrExecutableTrees(t *testing.T) {
 		return fstest.MapFS{
 			"dist/index.html":                    &fstest.MapFile{Data: []byte(testIndexBody)},
 			"dist/apple-touch-icon.png":          &fstest.MapFile{Data: []byte(testAppleTouchIconBody)},
-			"dist/traverse-board-favicon-32.png": &fstest.MapFile{Data: []byte(testFaviconBody)},
+			"dist/universal-code-favicon-32.png": &fstest.MapFile{Data: []byte(testFaviconBody)},
 			"dist/THIRD-PARTY-NOTICES.txt":       &fstest.MapFile{Data: []byte(testNoticesBody)},
 			"dist/licenses/HarmonyOS-Sans.txt":   &fstest.MapFile{Data: []byte(testFontLicenseBody)},
 			"dist/assets/index-AbCd1234.js":      &fstest.MapFile{Data: []byte(testScriptBody)},
@@ -376,7 +376,7 @@ func TestEmbeddedBundleAppliesLargerLimitOnlyToTTFAssets(t *testing.T) {
 			source := fstest.MapFS{
 				"dist/index.html":                    &fstest.MapFile{Data: []byte(testIndexBody)},
 				"dist/apple-touch-icon.png":          &fstest.MapFile{Data: []byte(testAppleTouchIconBody)},
-				"dist/traverse-board-favicon-32.png": &fstest.MapFile{Data: []byte(testFaviconBody)},
+				"dist/universal-code-favicon-32.png": &fstest.MapFile{Data: []byte(testFaviconBody)},
 				"dist/THIRD-PARTY-NOTICES.txt":       &fstest.MapFile{Data: []byte(testNoticesBody)},
 				"dist/licenses/HarmonyOS-Sans.txt":   &fstest.MapFile{Data: []byte(testFontLicenseBody)},
 				"dist/assets/index-AbCd1234.js":      &fstest.MapFile{Data: []byte(testScriptBody)},
@@ -398,8 +398,8 @@ func TestEmbeddedBundleAppliesLargerLimitOnlyToTTFAssets(t *testing.T) {
 
 const testIndexBody = "<!doctype html><script type=\"module\" src=\"/assets/index-AbCd1234.js\"></script>"
 const testScriptBody = "document.body.dataset.ready = 'yes';"
-const testFaviconBody = "test Traverse Board favicon"
-const testAppleTouchIconBody = "test Traverse Board Apple touch icon"
+const testFaviconBody = "test Universal-Code favicon"
+const testAppleTouchIconBody = "test Universal-Code Apple touch icon"
 const testNoticesBody = "test third-party notices"
 const testFontLicenseBody = "test HarmonyOS Sans license"
 
@@ -417,7 +417,7 @@ func writeTestBundle(t *testing.T) string {
 func writeTestRootAssets(t *testing.T, directory string) {
 	t.Helper()
 	writeBundleFile(t, directory, "apple-touch-icon.png", []byte(testAppleTouchIconBody))
-	writeBundleFile(t, directory, "traverse-board-favicon-32.png", []byte(testFaviconBody))
+	writeBundleFile(t, directory, "universal-code-favicon-32.png", []byte(testFaviconBody))
 	writeBundleFile(t, directory, "THIRD-PARTY-NOTICES.txt", []byte(testNoticesBody))
 	writeBundleFile(t, directory, "licenses/HarmonyOS-Sans.txt", []byte(testFontLicenseBody))
 	writeBundleFile(t, directory, "licenses/secret.txt", []byte("not allowlisted"))
@@ -431,7 +431,7 @@ func assertAllowlistedRootAssetsServed(t *testing.T, bundle *Bundle) {
 		contentType string
 	}{
 		{path: "/apple-touch-icon.png", body: testAppleTouchIconBody, contentType: "image/png"},
-		{path: "/traverse-board-favicon-32.png", body: testFaviconBody, contentType: "image/png"},
+		{path: "/universal-code-favicon-32.png", body: testFaviconBody, contentType: "image/png"},
 		{path: "/THIRD-PARTY-NOTICES.txt", body: testNoticesBody, contentType: "text/plain; charset=utf-8"},
 		{path: "/licenses/HarmonyOS-Sans.txt", body: testFontLicenseBody, contentType: "text/plain; charset=utf-8"},
 	} {

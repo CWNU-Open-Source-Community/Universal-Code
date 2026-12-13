@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 func TestDrydockFileBoundaryRestartReconcilesOwnedInterruptedMutation(t *testing.T) {

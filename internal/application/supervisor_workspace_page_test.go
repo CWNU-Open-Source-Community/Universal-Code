@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 // These three sealed, synthetic workspace reads are the pages present in real

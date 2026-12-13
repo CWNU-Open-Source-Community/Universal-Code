@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // Package owns a read-only directory handle and parsed metadata. All shared

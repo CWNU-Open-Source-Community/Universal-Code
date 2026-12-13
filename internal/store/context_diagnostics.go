@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 // ListRunContextDiagnosticEvents reads the latest relevant durable receipts.

@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestDockerSandboxCLIRequiresExplicitProcessCapabilities(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	manifestPath := filepath.Join(t.TempDir(), "manifest.json")
 	encoded, err := json.Marshal(dockerSandboxCLITestManifest())
 	if err != nil {
@@ -45,7 +45,7 @@ func TestDockerSandboxCLIRequiresExplicitProcessCapabilities(t *testing.T) {
 		"sandbox-docker-plan-cli", "--manifest-file", manifestPath,
 		"--docker-host", "tcp://127.0.0.1:2375")
 	if code == 0 || (!strings.Contains(stderr, "flag provided but not defined") &&
-		!strings.Contains(stderr, "usage: cyberagent run sandbox docker-readiness")) {
+		!strings.Contains(stderr, "usage: universal-code run sandbox docker-readiness")) {
 		t.Fatalf("CLI accepted a caller-supplied Docker endpoint: code=%d stderr=%s",
 			code, stderr)
 	}
@@ -53,7 +53,7 @@ func TestDockerSandboxCLIRequiresExplicitProcessCapabilities(t *testing.T) {
 
 func TestDockerSandboxAppCompositionKeepsCapabilityProcessLocal(t *testing.T) {
 	home := t.TempDir()
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestDockerSandboxAppCompositionKeepsCapabilityProcessLocal(t *testing.T) {
 }
 
 func TestAPIDockerExecutionFlagRequiresPermissionControl(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "api", "serve", "--enable-docker-execution")
 	if code == 0 || !strings.Contains(stderr,
 		"--enable-docker-execution requires --enable-permission-control") {

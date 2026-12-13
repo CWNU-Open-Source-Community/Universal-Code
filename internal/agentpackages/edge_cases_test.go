@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestStandardYAMLDocumentAndAliasBoundaries(t *testing.T) {

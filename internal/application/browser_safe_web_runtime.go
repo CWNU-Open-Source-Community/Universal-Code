@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 )
 
 // BrowserSafeWebRuntimeStore supplies the durable production containment

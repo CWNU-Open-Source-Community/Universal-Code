@@ -110,7 +110,7 @@ func TestBuildNoticeListsModulesAndLicenseText(t *testing.T) {
 func TestBuildNoticeIncludesBundledAssetNoticeAndCompleteLicense(t *testing.T) {
 	root := t.TempDir()
 	writeBundledNoticeFixture(t, root,
-		"Traverse Board uses HarmonyOS Sans Fonts.\r\nCopyright 2021 Huawei Device Co., Ltd.\r\n",
+		"Universal-Code uses HarmonyOS Sans Fonts.\r\nCopyright 2021 Huawei Device Co., Ltd.\r\n",
 		"License Notice\r\nCopyright 2021 Huawei Device Co., Ltd.\r\n"+
 			"HarmonyOS Sans Fonts License Agreement\r\ncomplete terms\r\n")
 
@@ -121,7 +121,7 @@ func TestBuildNoticeIncludesBundledAssetNoticeAndCompleteLicense(t *testing.T) {
 	notice := string(buildNotice(nil, bundledNotices))
 	for _, marker := range []string{
 		"--- Bundled UI asset notices ---",
-		"Traverse Board uses HarmonyOS Sans Fonts.",
+		"Universal-Code uses HarmonyOS Sans Fonts.",
 		"--- Bundled UI asset license texts ---",
 		"Copyright 2021 Huawei Device Co., Ltd.",
 		"HarmonyOS Sans Fonts License Agreement\ncomplete terms",

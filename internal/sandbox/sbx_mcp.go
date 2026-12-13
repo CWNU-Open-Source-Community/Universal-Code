@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/sbxmcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sbxmcp"
 )
 
 // Prepare registers this application's zero-tool stdio entrypoint in the fixed
@@ -92,7 +92,7 @@ func (b *SBXBackend) verifyMCPHelper(ctx context.Context) error {
 func (b *SBXBackend) probeMCPHelper(ctx context.Context) error {
 	// Probe the packaged executable, not an application configuration claim.
 	// A successful handshake also catches a binary that lacks the entrypoint.
-	request := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"traverse-sbx-binding","version":"1"}}}
+	request := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"universal-code-sbx-binding","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
 {"jsonrpc":"2.0","id":3,"method":"resources/list","params":{}}

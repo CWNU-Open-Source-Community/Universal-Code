@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const RunCapabilityReadinessPathTemplate = "/api/v1/runs/{run_id}/capability-readiness"

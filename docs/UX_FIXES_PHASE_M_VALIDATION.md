@@ -1,5 +1,7 @@
 # Phase M：持续对话、独立轮次与工作目录延续验证
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_M_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-09。**M 限定范围已完成本地实施与验收。** 工作树 `<workspace>`，分支 `codex/ux-journey-convergence`，实施基线 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。既有 A–L 本地改动保留，未提交、推送或发布。最终升级、换模型与断连/停止连续旅程见本文后半部分；不宣称完整 UX 清单或各平台全部通过。
@@ -115,6 +117,6 @@ M2 通过正常 API 启动从 v153 升级到最终 v154/v155；未改旧迁移�
 
 `final-continuation-audit.json` 与 `shipping-state.json` 最终核对：同Thread/同物理目录；source与当前四文件摘要保持；旧Job/人工项/原报告不可变字段未改；当前新报告只引用新Job；原失败/停止key不重跑；没有pending输入/activelease；SQLite foreign_key_check为空、schema155。ignored依赖、cache及5MiB文件连续性是前面的真实Git/SQLite专项证据，M2没有额外塞入这些文件来冒称普通大型项目交付通过。
 
-`final-build-identities.json` 保存最终API/JS/CSS、schema153—155及本地修改源文件SHA256：API `cyberagent-ux-phase-m2-release.exe` = `48f38c972cf1c4f44fb392c9e37938cfd447d787a25592258e05a115af129498`；JS = `dd0235d44393a4e41446426af5a07c2a05ba04bdcf3e6763566707f52c1f9e5e`。没有发布安装包。2026-09-09 13:15:04 +08，API58280、provider82948及专用browser/daemon80728均已关闭；18867/18868无监听、无本轮进程残留，证据文件保留，见 `cleanup-final.json`。
+`final-build-identities.json` 保存最终API/JS/CSS、schema153—155及本地修改源文件SHA256：API `universal-code-ux-phase-m2-release.exe` = `48f38c972cf1c4f44fb392c9e37938cfd447d787a25592258e05a115af129498`；JS = `dd0235d44393a4e41446426af5a07c2a05ba04bdcf3e6763566707f52c1f9e5e`。没有发布安装包。2026-09-09 13:15:04 +08，API58280、provider82948及专用browser/daemon80728均已关闭；18867/18868无监听、无本轮进程残留，证据文件保留，见 `cleanup-final.json`。
 
 尚未完成：运行缓存与用户交付范围分离、输出正文连续审阅、暂停/终态逆向操作的完整UI范围、其他审批、原生/DPI/键盘矩阵、真实LSP、其余旧Host/CLI handoff、跨应用重启草稿/未知key持久化、全文搜索/性能，以及强制三方案和人工六字段对小任务的负担。未运行全库Go、全部前端或全原生矩阵，也没有付费真实模型对比。本轮证明受测路径的持续对话语义，不宣称与Codex全面等价或F01—F14全部收敛。

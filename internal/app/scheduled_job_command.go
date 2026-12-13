@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func (a *App) runSchedule(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run schedule create|list|show|pause|resume|cancel|tick")
+		return errors.New("usage: universal-code run schedule create|list|show|pause|resume|cancel|tick")
 	}
 	service := application.NewScheduledJobService(a.store)
 	switch args[0] {
@@ -27,7 +27,7 @@ func (a *App) runSchedule(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent run schedule list <run-id> [--limit <1..100>]")
+			return errors.New("usage: universal-code run schedule list <run-id> [--limit <1..100>]")
 		}
 		values, err := service.List(ctx, flags.Arg(0), *limit)
 		if err != nil {
@@ -44,7 +44,7 @@ func (a *App) runSchedule(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() != 1 {
-			return errors.New("usage: cyberagent run schedule show <job-id> [--rounds <1..100>] [--notifications <1..100>]")
+			return errors.New("usage: universal-code run schedule show <job-id> [--rounds <1..100>] [--notifications <1..100>]")
 		}
 		snapshot, err := service.Get(ctx, flags.Arg(0), *rounds, *notifications)
 		if err != nil {
@@ -60,7 +60,7 @@ func (a *App) runSchedule(ctx context.Context, args []string) error {
 			return err
 		}
 		if flags.NArg() != 0 {
-			return errors.New("usage: cyberagent run schedule tick [--owner <id>]")
+			return errors.New("usage: universal-code run schedule tick [--owner <id>]")
 		}
 		handled, err := service.RunDue(ctx, *owner, time.Now().UTC())
 		fmt.Fprintf(a.out, "protocol: %s\nhandled: %t\nconcurrency: 1\nmodel_executor_enabled: false\ntool_executor_enabled: false\n",
@@ -109,7 +109,7 @@ func (a *App) runScheduleCreate(ctx context.Context,
 	}
 	if flags.NArg() != 1 || strings.TrimSpace(*atText) == "" ||
 		strings.TrimSpace(*deadlineText) == "" || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run schedule create <run-id> --at <RFC3339> --deadline <RFC3339> --operation-key <key> [--every <duration>] [bounded policy options]")
+		return errors.New("usage: universal-code run schedule create <run-id> --at <RFC3339> --deadline <RFC3339> --operation-key <key> [--every <duration>] [bounded policy options]")
 	}
 	anchor, err := time.Parse(time.RFC3339, *atText)
 	if err != nil {
@@ -164,7 +164,7 @@ func (a *App) runScheduleTransition(ctx context.Context,
 		return err
 	}
 	if flags.NArg() != 2 || *revision < 1 || strings.TrimSpace(*operationKey) == "" {
-		return fmt.Errorf("usage: cyberagent run schedule %s <run-id> <job-id> --revision <n> --operation-key <key>", actionText)
+		return fmt.Errorf("usage: universal-code run schedule %s <run-id> <job-id> --revision <n> --operation-key <key>", actionText)
 	}
 	action := domain.ScheduledJobAction(actionText)
 	result, err := service.Transition(ctx, application.TransitionScheduledJobRequest{

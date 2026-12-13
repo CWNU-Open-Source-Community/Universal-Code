@@ -358,7 +358,6 @@ func TestDockerObservationCanonicalizesDaemonArchitectureNames(t *testing.T) {
 	}
 }
 
-
 func TestDockerObservationTransportUsesExactEvidenceResourceFilter(t *testing.T) {
 	endpoint, _ := NewDockerObservationEndpoint(DockerObservationEndpointLocalUnix)
 	attemptID := "production-attempt"
@@ -414,12 +413,12 @@ func dockerObservationHTTPResponse(request *http.Request, status int, contentTyp
 }
 
 func TestLocalDockerReadOnlyObservationIntegration(t *testing.T) {
-	if os.Getenv("CYBERAGENT_DOCKER_READONLY_INTEGRATION") != "1" {
-		t.Skip("set CYBERAGENT_DOCKER_READONLY_INTEGRATION=1 for an opt-in local daemon probe")
+	if os.Getenv("UNIVERSAL_CODE_DOCKER_READONLY_INTEGRATION") != "1" {
+		t.Skip("set UNIVERSAL_CODE_DOCKER_READONLY_INTEGRATION=1 for an opt-in local daemon probe")
 	}
-	imageDigest := strings.TrimSpace(os.Getenv("CYBERAGENT_DOCKER_READONLY_IMAGE_DIGEST"))
+	imageDigest := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_DOCKER_READONLY_IMAGE_DIGEST"))
 	if !ValidOCIImageDigest(imageDigest) {
-		t.Fatal("CYBERAGENT_DOCKER_READONLY_IMAGE_DIGEST must be an already-present OCI sha256 digest")
+		t.Fatal("UNIVERSAL_CODE_DOCKER_READONLY_IMAGE_DIGEST must be an already-present OCI sha256 digest")
 	}
 	report, err := NewReadOnlyDockerProductionObserver(
 		NewLocalDockerReadOnlyTransport(),

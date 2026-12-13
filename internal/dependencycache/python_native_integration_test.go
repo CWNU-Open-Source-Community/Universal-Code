@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // This opt-in verifier installs a real hash-locked PyPI wheel into disposable
 // task directories using the product's detector, broker and fixed pip program.
 func TestPythonNativeOfflinePreparation(t *testing.T) {
-	python, wheelFile := os.Getenv("TRAVERSE_PYTHON_TEST_EXECUTABLE"), os.Getenv("TRAVERSE_PYTHON_TEST_WHEEL")
+	python, wheelFile := os.Getenv("UNIVERSAL_CODE_PYTHON_TEST_EXECUTABLE"), os.Getenv("UNIVERSAL_CODE_PYTHON_TEST_WHEEL")
 	if python == "" || wheelFile == "" {
-		t.Skip("set TRAVERSE_PYTHON_TEST_EXECUTABLE and TRAVERSE_PYTHON_TEST_WHEEL to verify real offline pip")
+		t.Skip("set UNIVERSAL_CODE_PYTHON_TEST_EXECUTABLE and UNIVERSAL_CODE_PYTHON_TEST_WHEEL to verify real offline pip")
 	}
 	if !filepath.IsAbs(python) || !filepath.IsAbs(wheelFile) {
 		t.Fatal("native verifier requires absolute interpreter and wheel paths")
@@ -70,7 +70,7 @@ func TestPythonNativeOfflinePreparation(t *testing.T) {
 				prefix = "requires-python = '>=3.10'\n"
 			}
 			lock := prefix + "lock-version = '1.0'\ncreated-by = 'native-fixture'\n[[packages]]\nname = 'six'\nversion = '1.17.0'\n" + scenario.packageFields + "[[packages.wheels]]\n" + scenario.wheelFields + "url = 'https://files.pythonhosted.org/six-1.17.0-py2.py3-none-any.whl'\nhashes = {sha256 = '" + digest + "'}\n" + scenario.extra
-			for name, text := range map[string]string{"pyproject.toml": "[project]\nname='native-python-test'\nversion='0.1.0'\n", "pylock.toml": lock, "test_dependency.py": "import unittest, six\nclass DependencyTest(unittest.TestCase):\n def test_dependency(self):\n  self.assertEqual(six.__version__, '1.17.0')\n  self.assertIn('.traverse-preparation', six.__file__)\n"} {
+			for name, text := range map[string]string{"pyproject.toml": "[project]\nname='native-python-test'\nversion='0.1.0'\n", "pylock.toml": lock, "test_dependency.py": "import unittest, six\nclass DependencyTest(unittest.TestCase):\n def test_dependency(self):\n  self.assertEqual(six.__version__, '1.17.0')\n  self.assertIn('.universal-code-preparation', six.__file__)\n"} {
 				if err := os.WriteFile(filepath.Join(workspace, name), []byte(text), 0600); err != nil {
 					t.Fatal(err)
 				}

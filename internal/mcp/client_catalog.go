@@ -8,9 +8,9 @@ import (
 	"errors"
 	"sync"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
 

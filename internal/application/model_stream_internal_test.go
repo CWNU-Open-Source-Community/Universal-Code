@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestModelStreamPreservesAdapterGenerationDuration(t *testing.T) {

@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 const TaskConfigurationVersion = "task_configuration.v1"
@@ -99,7 +99,7 @@ func (s *TaskConfigurationService) Preview(ctx context.Context, request TaskConf
 		// Decoder errors may contain repository secrets and absolute paths.
 		// Return only a stable rejection and withhold any partial effective view.
 		return configurationView(request.WorkspaceID, profile, budget, nil,
-			[]projectconfig.Rejection{{Field: "project_config", Reason: "project configuration could not be safely loaded; fix .prayu/config.yaml"}}), nil
+			[]projectconfig.Rejection{{Field: "project_config", Reason: "project configuration could not be safely loaded; fix .universal-code/config.yaml"}}), nil
 	}
 	return configurationView(request.WorkspaceID, profile, budget, project, rejected), nil
 }

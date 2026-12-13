@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 
-	"cyberagent-workbench/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
 )
 
 type unavailableStandardCodeSecurityDriver struct{}

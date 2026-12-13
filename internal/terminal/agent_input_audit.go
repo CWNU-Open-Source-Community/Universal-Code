@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const AgentInputAuditProtocolVersion = "terminal_agent_input_audit.v1"

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 )
 
 type BrowserNetworkEvidenceRecord struct {

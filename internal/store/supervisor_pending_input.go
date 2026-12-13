@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // PendingOperatorInstructions is retained for older store callers. It no

@@ -1,4 +1,10 @@
-# Prayu Project Memory
+# Universal-Code Project Memory
+
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/PROJECT_MEMORY.md)
+
+> 2026-12-13 · [ADR 0214](adr/0214-universal-code-identity.md) unifies product names,
+> commands and interfaces. Follow the [upgrade guide](branding/compatibility-matrix.md).
+> The entries below describe the exact versions at their original checkpoints.
 
 > 2026-12-13 · [ADR 0213](adr/0213-retire-macos-preview.md) retires the macOS preview.
 > The desktop release and native validation now target Windows. Linux CLI and web tests remain in CI.
@@ -248,7 +254,7 @@ ADR 0126 与 schema v125 固化唯一兼容路线：仅接受 exact version/name
 错名、gap 和 newer schema 继续失败关闭。回归必须证明正式/旧 checksum 固定、真实旧结构可升级、
 Workspace 数据保留、trigger 与正式 v97 字节语义一致、integrity 为 `ok`。不得让用户删除数据库，
 不得替换已发布 rc.2 资产；完成后发布新 prerelease。便携包默认仍使用共享
-`%USERPROFILE%\.cyberagent-workbench`，重新解压不会隔离数据。
+`%USERPROFILE%\.universal-code`，重新解压不会隔离数据。
 
 本地验证已完成：专项与完整 Store 回归、289 项前端测试、Desktop Go/Wails 测试、生产标签
 EXE 构建，以及真实旧 v97 数据库副本的 EXE 启动升级均通过。原数据库 hash 未改变，临时副本
@@ -438,7 +444,7 @@ readonly fanout 共享 run 聚合；终态 `model.*` 事件在下次 reserve/usa
 ## Previous Single-Slice Checkpoint: Ollama Loopback Provider / Issue #48
 
 2026-08-15 的 issue #48 新增无凭证 loopback-only Ollama Provider（ADR 0100）。启用
-条件只有显式 `CYBERAGENT_OLLAMA_BASE_URL`（仅 loopback `http`）+ `CYBERAGENT_OLLAMA_MODEL`；
+条件只有显式 `UNIVERSAL_CODE_OLLAMA_BASE_URL`（仅 loopback `http`）+ `UNIVERSAL_CODE_OLLAMA_MODEL`；
 非 loopback、HTTPS、URL 凭证/query/fragment、路径前缀、redirect 与代理 transport 拒绝。
 原生 `/api/tags` 模型列表、`/api/chat`（同步 + NDJSON 流式，含取消/截断/trailing-event
 拒绝）、`/api/show` 能力探测（tools/vision/JSON/context，未知即不支持）、usage 估算与
@@ -497,7 +503,7 @@ issue #39, still without any product entry or authority grant. A sealed
 read-only input projection (sandbox_docker_input_projection.v1) binds
 canonical relative paths, SHA-256, size, and media type to the lifecycle
 attempt/generation, plan, observation, Run, Mission, Workspace, and spec; the
-input mount stays fixed at /run/cyberagent/inputs read-only and a mount
+input mount stays fixed at /run/universal-code/inputs read-only and a mount
 isolation verifier checks real inspection mounts (exactly one writable mount,
 owned by the dedicated output target; input and workspace trees read-only).
 Log capture (sandbox_docker_log_capture.v1) goes only through POST
@@ -527,7 +533,7 @@ Docker slice; schema v99 above has now delivered its exact network-none subset.
 ### Previous Checkpoint: macOS Desktop Portable Build / Schema v97 Unchanged
 
 On 2026-08-14 a new single-slice delivery added a macOS portable Desktop build
-without changing SQLite schema or any authority boundary. cmd/cyberagent-desktop
+without changing SQLite schema or any authority boundary. cmd/universal-code-desktop
 is now split by build tag: shared shell code under "desktop", Windows-only
 WebView2/Acrylic/registry-launcher code under "windows && desktop &&
 wv2runtime.error", and a new "darwin && desktop" port. macOS uses bundled
@@ -540,7 +546,7 @@ on macOS. The in-process renderer origin gate pins the platform authority
 (wails.localhost on Windows, the custom wails:// scheme host on macOS) and the
 build pins the cgo compile/link deployment target to the Go 11.0 minimum.
 scripts/build-desktop-darwin.sh produces an ad-hoc-signed, un-notarized
-build/desktop/Prayu.app with the same consecutive-build SHA-256 reproducibility
+build/desktop/Universal-Code.app with the same consecutive-build SHA-256 reproducibility
 check, plus scripts/check-macos-compat.sh Mach-O/codesign/deployment-target
 checks; the CI gains a desktop-macos job and the frontend checks fail fast on
 a non-Node-24 baseline. Desktop-tagged Go tests pass on macOS, App/
@@ -592,13 +598,13 @@ registered idempotently. React receives only the Workspace ID, display name,
 and timestamp, then uses the existing idempotent Run-create endpoint. Selecting
 the same directory reuses its Workspace, same-name directories receive stable
 distinct names, cancellation creates nothing, and import does not write a
-`.prayu` file or otherwise modify the selected directory. The ordinary Web UI
+`.universal-code` file or otherwise modify the selected directory. The ordinary Web UI
 retains the registered-Workspace selector as a compatibility fallback.
 
 Focused Go Workspace/Desktop tests, a real SQLite control-plane import test,
 24 focused React tests, strict TypeScript, Vite production assets, Desktop/WebUI
 package tests, and Windows Desktop packaging pass. The current EXE is
-`build/desktop/cyberagent-desktop.exe`, SHA-256
+`build/desktop/universal-code-desktop.exe`, SHA-256
 `42e3019559dbeafef83a0868ab6700a424718da5c207f720a836c3505b0811be`.
 No schema, model, WFP, Docker, paid Provider, Agent authority, or file-access
 policy changed. This turn is complete at P13-G1; do not infer or start P13-G2.
@@ -626,7 +632,7 @@ P13-H1 reorganizes the existing right-side Workbench tools into explicit
 Workspace, Run, and Coming Soon zones. Review and Files remain workspace
 surfaces; Terminal and Side Tasks remain Run surfaces; Browser is a disabled
 reserved item and gains no CDP, network, process, or navigation authority. The
-zoning takes product-structure cues from `agegr/pi-web` while retaining Prayu's
+zoning takes product-structure cues from `agegr/pi-web` while retaining Universal-Code's
 existing React routes and Go-owned control plane.
 
 P13-H2 replaces the beige composer/public-stream/popover surfaces with an
@@ -671,7 +677,7 @@ without duplication, and completed Tool facts override stale running requests.
 Targeted React tests pass 87/87, affected Go application/runactivity/httpapi
 packages pass, strict TypeScript and Vite production build pass, and the rebuilt
 Windows Desktop was visually checked against the reported overlap. The current
-artifact is `build/desktop/cyberagent-desktop.exe`, SHA-256
+artifact is `build/desktop/universal-code-desktop.exe`, SHA-256
 `e556e38dc47cf21feb61fcce1a6f14ed2f248be029430ae3101f3dce0f386312`.
 No WFP, Docker, or paid Provider probe was repeated.
 
@@ -834,10 +840,10 @@ model route, durable Run/Session user message, one bounded Supervisor step, and
 SQLite assistant-message readback through an Anthropic-compatible SSE server.
 
 P10-M3 is complete. The portable package includes a hash-bound
-`Start-Prayu-Operator-Preview.cmd` and bilingual `LOCAL-TEST-GUIDE.txt`; the
+`Start-Universal-Code-Operator-Preview.cmd` and bilingual `LOCAL-TEST-GUIDE.txt`; the
 launcher enables only the safe operator bundle and contains no danger-full,
 Debug maximum, Full CDP, user-terminal, or wake-worker flag. An isolated
-`CYBERAGENT_HOME` smoke created and migrated its store, kept the Desktop alive,
+`UNIVERSAL_CODE_HOME` smoke created and migrated its store, kept the Desktop alive,
 and closed only the exact process it launched.
 
 The cumulative six-slice release gate moved from L3 to after M3 and is complete:
@@ -965,7 +971,7 @@ Go authorization decision.
 The Settings sidebar now reuses the accessible workbench resizer with the same
 232/286/420 px minimum/default/maximum bounds. Windows Wails uses a native
 Acrylic backdrop and transparent WebView instead of the old full-window ink
-backgrounds. D1-UX11 adds a CSS/React Prayu app mark and persisted
+backgrounds. D1-UX11 adds a CSS/React Universal-Code app mark and persisted
 light/dark/transparent-glass tokens. Idle controls are transparent, hover is
 translucent, and selected navigation and segmented controls are opaque white;
 the legacy orange-brush gradients, clipping paths, pseudo-elements, and image
@@ -977,7 +983,7 @@ covered all three themes, selected states, no pseudo-element brush, and no
 
 ## Resume First
 
-Prayu is a local-first, resumable, auditable AI Agent workbench. Go is the only control plane. TypeScript consumes Go-owned HTTP/OpenAPI contracts, while the current Rust fixture implements deterministic digest and in-memory ZIP central-directory functions behind Go-owned JSON protocols without product invocation. The `cyberagent` CLI, Go module, data directory, environment, HTTP, credential, and selected Windows identifiers remain stable compatibility contracts. CTF-specific solving remains deferred until the generic runtime, Skills, Sandbox, and analyzer boundaries are stable.
+Universal-Code is a local-first, resumable, auditable AI Agent workbench. Go is the only control plane. TypeScript consumes Go-owned HTTP/OpenAPI contracts, while the current Rust fixture implements deterministic digest and in-memory ZIP central-directory functions behind Go-owned JSON protocols without product invocation. The `universal-code` CLI, Go module, data directory, environment, HTTP, credential, and selected Windows identifiers remain stable compatibility contracts. CTF-specific solving remains deferred until the generic runtime, Skills, Sandbox, and analyzer boundaries are stable.
 
 Read in this order after a long context break:
 
@@ -1049,7 +1055,7 @@ Read in this order after a long context break:
 66. `docs/adr/0061-exact-receipt-review-navigation-audit-facts-envelope-golden.md`
 67. `docs/adr/0062-go-owned-analyzer-protocol-rust-fixture-shared-vectors.md`
 68. `docs/adr/0063-inert-analyzer-registry-zip-inventory-shared-vectors.md`
-69. `docs/adr/0064-prayu-brand-and-dual-surface-desktop-shell.md`
+69. `docs/adr/0064-universal-code-brand-and-dual-surface-desktop-shell.md`
 70. `docs/adr/0065-non-starting-analyzer-invocation-bridge.md`
 71. `docs/adr/0066-test-only-analyzer-subprocess-conformance.md`
 72. `docs/adr/0067-inert-analyzer-result-staging-and-product-adapter-threat-model.md`
@@ -1100,14 +1106,14 @@ Read in this order after a long context break:
 - Analyzer status: P10-A through P10-K define and validate the Go/Rust protocol and embedded-WASI boundary. P10-L/schema v94-v95 adds real fixed-module execution, one-shot exact-bound authorization, atomic consumption, redacted execution, metadata-only Artifact content, and Run events. P10-M exposes only this embedded module through CLI/control-token HTTP/Desktop/React; callers cannot provide WebAssembly, imports, mount, network, command, argv, environment, or native process. See ADR 0062, ADR 0063, ADR 0090, ADR 0091, and `analyzers/README.md`.
 - Model Harness status: non-schema A1/A2/A3 adds `model_harness.v1` exact transport/tool/JSON/streaming profiles, Go preflight for Root/Specialist/read-only Fan-out, and `model_harness_qualification.v1` at-most-two-call synthetic qualification. Mock is trusted offline; Anthropic-compatible models require explicit qualification. Qualification stores only exact binding digest, capability booleans, and seven-day expiry in existing Provider settings; the synthetic Tool is never executed, availability remains no-probe, and qualification grants no Tool/Shell/file/browser/Docker authority. P13-A adds the durable public-activity read projection; P13-B adds a separate process-local safe public assistant stream with exact cancellation and no raw Provider persistence; P13-C adds the Root-only, independently reviewed `approval` host-command proposal Tool without granting the model execution authority. P10-M2 proves the production Anthropic-compatible route and durable chat path against deterministic local SSE, while P13-B3 verifies one configured real DeepSeek path. Current OpenAPI is 88 paths / 96 operations / 212 schemas. See ADR 0074, ADR 0080, ADR 0091, ADR 0092, and ADR 0093.
 - Browser status: P11-A1 through P11-C3 fix three Profiles, exact target scope, inert plans, fixed-location discovery, disposable-profile recovery plans, sealed Disabled/Fake CDP, same-handle Authenticode acceptance, immutable launch attempts/leases, and independent review. P11-C4A-C4C adds independent `restricted|full_debug` CDP policy ceilings and operator controls. P11-C5-C7 adds a concrete Safe Web Windows process adapter, exact disposable-Profile lifecycle, and closed literal-loopback restricted CDP transport, but keeps them product-inert. There is no CLI/HTTP/Desktop/Tool/Skill/model route or interactive browser, and Full Debug CDP remains unavailable. Verified OS/container network containment blocks activation. See ADR 0069, ADR 0071, ADR 0073, ADR 0082, and ADR 0083.
-- Desktop status: the Wails v2.13.0 shell retains its embedded React/in-process Go API, Run/editor/repository/verification/Handoff/model/credential/wake workflows and composable docks. It now defaults to Chinese with a persistent Chinese/English switch under Settings > Personal > General. The safe `--operator-preview` launcher enables model credentials, Harness qualification, routes, Run/Session chat, safe provisional assistant streaming with exact cancellation, approvals, file proposals, and the fixed Analyzer without enabling danger-full-access, maximum Debug, Full CDP, Agent terminal input, or Wake Worker. D0-Mac adds a macOS portable build: the darwin desktop tag compiles the same control plane over bundled WKWebView, workspace launchers run only through fixed /usr/bin/open, and build-desktop-darwin.sh emits an ad-hoc-signed un-notarized Prayu.app with reproducible metadata; Windows-only credential/terminal/browser seams fail closed on macOS. Windows 10/WebView2/scaling coverage, code signing, and installer remain pending, so `release_ready=false`; the local operator-preview chat path is enabled. See ADR 0091, ADR 0092, ADR 0097, and `docs/DESKTOP_PLAN.md`.
-- Prayu UX status: D1-UX1 through D1-UX11 introduce the Prayu identity, frameless titlebar, bounded resizable workbench and Settings sidebars, Go-backed composer, four-control toolbar, dedicated permission center, native Acrylic, a CSS/React app mark, and three persisted appearance choices. Full-window ink backgrounds, screenshot-based selected overlays, the image wordmark, and orange-brush CSS are no longer used; selected navigation and segmented controls are opaque-white CSS rounded surfaces. Summary/Review/Files/Side Tasks use existing bounded Go surfaces. Browser remains inert; Terminal becomes real only when the Desktop is explicitly started with `--enable-user-terminal`, and remains user-owned. Open Workspace stays operator-confirmed and pathless at the renderer boundary. Stable CyberAgent compatibility identifiers remain unchanged. See ADR 0064, ADR 0070, ADR 0072, ADR 0076, and ADR 0078.
+- Desktop status: the Wails v2.13.0 shell retains its embedded React/in-process Go API, Run/editor/repository/verification/Handoff/model/credential/wake workflows and composable docks. It now defaults to Chinese with a persistent Chinese/English switch under Settings > Personal > General. The safe `--operator-preview` launcher enables model credentials, Harness qualification, routes, Run/Session chat, safe provisional assistant streaming with exact cancellation, approvals, file proposals, and the fixed Analyzer without enabling danger-full-access, maximum Debug, Full CDP, Agent terminal input, or Wake Worker. D0-Mac adds a macOS portable build: the darwin desktop tag compiles the same control plane over bundled WKWebView, workspace launchers run only through fixed /usr/bin/open, and build-desktop-darwin.sh emits an ad-hoc-signed un-notarized Universal-Code.app with reproducible metadata; Windows-only credential/terminal/browser seams fail closed on macOS. Windows 10/WebView2/scaling coverage, code signing, and installer remain pending, so `release_ready=false`; the local operator-preview chat path is enabled. See ADR 0091, ADR 0092, ADR 0097, and `docs/DESKTOP_PLAN.md`.
+- Universal-Code UX status: D1-UX1 through D1-UX11 introduce the Universal-Code identity, frameless titlebar, bounded resizable workbench and Settings sidebars, Go-backed composer, four-control toolbar, dedicated permission center, native Acrylic, a CSS/React app mark, and three persisted appearance choices. Full-window ink backgrounds, screenshot-based selected overlays, the image wordmark, and orange-brush CSS are no longer used; selected navigation and segmented controls are opaque-white CSS rounded surfaces. Summary/Review/Files/Side Tasks use existing bounded Go surfaces. Browser remains inert; Terminal becomes real only when the Desktop is explicitly started with `--enable-user-terminal`, and remains user-owned. Open Workspace stays operator-confirmed and pathless at the renderer boundary. Stable Universal-Code compatibility identifiers remain unchanged. See ADR 0064, ADR 0070, ADR 0072, ADR 0076, and ADR 0078.
 - Execution status: P12-A through P12-E define interaction intent, controlled Windows commands, user terminal, four host-permission levels, review-gated fixed commands, a dual-confirmed operator host executor, and a Go-only Debug terminal-input controller through schema v90. P11-C4 advances to v91 for CDP policy ceilings while C5-C7 remains a separate product-inert browser core. P10-L advances to v95 only for the fixed embedded Analyzer. P13-C/schema v96 adds a distinct Root-proposed, independently approved, exactly-once non-shell host-command path only for `approval`; it remains non-sandboxed, default-off, one-shot, and without automatic retry or persistent terminal authority. See ADR 0075 through ADR 0083, ADR 0091, and ADR 0093.
 - P12-E release gate: completed. The uncached serial Go suite passed in 576.3 seconds and the full race suite passed in 717.6 seconds with no races. Vet, zero-warning staticcheck, govulncheck (zero reachable vulnerabilities), module verify/tidy, secure Desktop tags, 48-file/165-test React, strict TypeScript, deterministic OpenAPI, Vite, npm audit, Rust format/7+2 tests/clippy, privacy/authority scans, and reproducible Windows Desktop build all passed. The portable executable is 42,757,120 bytes with SHA-256 `801bda9b5343b72999827beeb3bfecd6fdd907b9795736f540637b77a26cb771`; `release_ready=false` remains correct. A separate opt-in adapter test launched only the current Go test binary by exact path/SHA and passed ordinary plus race execution. No arbitrary user program or product `host-execute` command was run during verification.
 - Custom Skill status: the five embedded `skill.v1` guides and explicitly selected external packages are Run-loadable through separate protocols. Schema v69 adds persistent content-addressed import/history; schema v70 adds a second explicitly confirmed exact Run selection and redacted user-role root/Specialist context; schema v71 adds bounded read-only provenance across HTTP/TUI/Web. D1-A adds a pathless, one-time-handle preview boundary; D1-B1 adds explicit HTTP/Desktop registration through the same inert Registry. External packages remain untrusted and grant no declared tools. Installation executes no content and still does not select a package for a Run. See ADR 0024, ADR 0031 through ADR 0033, ADR 0041, and `docs/SKILL_PACKAGE_PLAN.md`.
 - Protected-delete status: explicit recursive, absolute/traversing/wildcard, environment-derived, command-substituted, current-home, PowerShell/`cmd`, and common interpreter deletion intents are permanently denied before approval across Shell, ScriptProcess, and Sandbox Policy. This is defense in depth; Local/container process execution remains disabled and a future executor still requires OS/container isolation. See ADR 0025.
 - Canonical branch: `main`; do not create a branch or PR unless the user asks.
-- Canonical remote: `Qiyuanqiii/CTF-CyberAgent-Workbench`.
+- Canonical remote: `CWNU-Open-Source-Community/Universal-Code`.
 
 Implemented foundations include resumable RunSupervisor turns, SQLite checkpoints and execution leases, model streaming/retry/cancellation, one Go Provider Registry with persisted routes, redacted availability, and environment/system-credential sources, WorkItems/Notes/context compaction, Tool Gateway and durable approvals, source-bound Artifacts, a stable root Agent, review-gated two-child Specialist scheduling, parent-selected minimal Specialist Skill context, separate 1/2/4/6 read-only Fan-out, immutable Finding/Evidence/Report lifecycles, SARIF/CI output, Go-owned Code/Cyber plus Plan/Deliver modes, strict three-direction Plan proposals with explicit operator selection and separate Deliver transition, safe-boundary operator steering with pending-only cancellation and explicit drain, controlled HTTP/Desktop submission into that existing queue, constrained metadata-only approval decisions, embedded Skills, strict external-package validation, a content-addressed inert user Skill Registry, explicitly confirmed external-Skill Run pinning with redacted root/Specialist delivery, pathless Desktop Skill preview plus confirmed inert registration, Go-issued Monaco FileEdit proposals followed by independently authorized review/apply, read-only Git repository state and bounded multi-file summaries, a Code-only Journey over existing capabilities, explicit foreground wake consumption plus a default-off 1 x 1-step worker, a bounded operator action center, metadata-only attached-evidence inventory, navigation/refresh-only command palette, a Windows Wails shell with embedded React, an in-process Go API, same-database lifecycle recovery, shared SSE/poll high-water cursors, fail-closed WebView2/origin handling, and idempotent closed Run creation, plus the existing non-authorizing Sandbox/Docker evidence architecture, loopback API/SSE/OpenAPI, Headless NDJSON, Run-first Bubble Tea TUI, and React/Vite console.
 
@@ -1132,7 +1138,7 @@ Non-schema D1-U1/E1/W1 adds `operation_receipt.v1` for apply/wake/install,
 hash-and-age constrained FileEdit staging recovery, and read-bearer
 `workspace_explorer.v1` with canonical Go path resolution, bounded redacted UTF-8, and
 non-authorizing provenance. React can navigate only Go-issued exact child paths and
-renders file bodies as plain text. `cyberagent doctor portable` plus the Windows build
+renders file bodies as plain text. `universal-code doctor portable` plus the Windows build
 scripts provide deterministic release metadata, PE/COFF/module checks, and consecutive
 binary hash verification. The tested double-build SHA-256 is
 `33fb9ca3064df98191ac50b2a3ef9431e1b5c81abe8c610d4be15db113cdf1ef`.
@@ -1183,9 +1189,9 @@ Automated checks pass, while the manual Windows 10/WebView2 matrix correctly kee
 - The v55 writer is a separate default-disabled transport fixed to the Linux local Unix socket and Docker API `1.40`. Its closed allowlist permits exact image/container inspection, create, and non-forced delete with fixed anonymous-volume cleanup. The image RepoDigest must match and declare no `VOLUME` before create. Its first profile is network-, environment-, and secret-free; it never starts a container, pulls an image, exports output, or grants backend/execution/Artifact authority. Raw container IDs and host paths remain transient, semantic replay does not contact Docker, and cancellation/uncertain-create cleanup re-inspects under an independent bounded context before deleting only an exact authority match.
 - The v56 attempt is durable before daemon mutation and fenced by an expiring monotonically generated SQLite lease. Stage can create once or adopt only an exact stopped authority match, then freezes 19 configuration controls with `execution_evidence=false`. Cleanup deletes only the exact request/configuration/authority/container-ID-fingerprint match or accepts absence. Stale generations fail closed, failure codes are bounded and append-only, attempt-ID resume requires full Manifest resubmission and fresh confirmation, and the raw operation key is not required or exposed. Image and container environments must both be empty.
 - The v57 host-input intent is recorded after the v56 stopped-container stage and before cleanup. Linux uses `openat2` no-symlink/no-magic-link/beneath/no-cross-device resolution and `O_PATH` special-file preflight, supports directory and single-file mounts, rechecks descriptor identity and metadata, writes a deterministic sanitized tar to `memfd`, applies write/grow/shrink/seal kernel seals, and rereads the bundle for digest verification. SQLite blocks completion while an intent is pending and retains metadata only. The bundle is not passed to Docker, so `daemon_consumed=false` and `execution_evidence=false`; v57 closes descriptor-capture replacement but does not yet prove daemon consumption or process isolation.
-- The v59 handoff is default-disabled and requires daemon-write, capture, and handoff confirmation. It uses only fixed API `1.40` archive/volume/container operations, a deterministic local-volume carrier, fixed `/cyberagent-input/bundle.tar`, exact daemon readback, a final read-only never-started target check, and complete resource deletion. User mounts cannot overlap the reserved destination. Retry removes only exact owned residue, while foreign collisions fail closed. Durable evidence grants no start, exec, output, backend, execution, or Artifact authority.
+- The v59 handoff is default-disabled and requires daemon-write, capture, and handoff confirmation. It uses only fixed API `1.40` archive/volume/container operations, a deterministic local-volume carrier, fixed `/universal-code-input/bundle.tar`, exact daemon readback, a final read-only never-started target check, and complete resource deletion. User mounts cannot overlap the reserved destination. Retry removes only exact owned residue, while foreign collisions fail closed. Durable evidence grants no start, exec, output, backend, execution, or Artifact authority.
 - The v60 projection plan requires a separately persisted operator confirmation and a completed v59 handoff. It recaptures the exact sealed input, accepts only byte-for-byte canonical v57 PAX tar, maps directory-root read-only mounts and fixed Artifact input in memory, and binds deterministic future volume identity to the handoff fingerprint. Tables/events/CLI retain no raw target, path, file name/content, volume name, or archive bytes. `compiled_not_applied` grants no daemon, start, exec, output, backend, execution, or Artifact authority.
-- The v61 application requires separate operator and daemon-write confirmations plus a durable intent and independent generation lease before Docker mutation. It revalidates v48-v60 and recaptures the exact sealed input, then uses a fixed local-Unix allowlist to create deterministic volumes/carriers, upload only to `/cyberagent-input`, verify daemon readback, and attach every input read-only/`NoCopy` to one fully inspected never-started target. Retry and bounded cleanup touch only full authority matches; foreign collisions fail closed, stale generations cannot commit, and operations stop early enough to reserve cleanup before takeover. Durable output contains no paths, targets, file/resource names, raw IDs, archives, sockets, raw keys, or private lease identities. `volumes_applied_target_never_started` grants no start, exec, output, backend, execution, or Artifact authority.
+- The v61 application requires separate operator and daemon-write confirmations plus a durable intent and independent generation lease before Docker mutation. It revalidates v48-v60 and recaptures the exact sealed input, then uses a fixed local-Unix allowlist to create deterministic volumes/carriers, upload only to `/universal-code-input`, verify daemon readback, and attach every input read-only/`NoCopy` to one fully inspected never-started target. Retry and bounded cleanup touch only full authority matches; foreign collisions fail closed, stale generations cannot commit, and operations stop early enough to reserve cleanup before takeover. Durable output contains no paths, targets, file/resource names, raw IDs, archives, sockets, raw keys, or private lease identities. `volumes_applied_target_never_started` grants no start, exec, output, backend, execution, or Artifact authority.
 - The v62 resource lifecycle requires an explicit read-only inspection before a separately dual-confirmed cleanup. Descriptor reconstruction revalidates v48-v61 but never recaptures the input bundle. Complete never-started/read-only/`NoCopy` evidence is true only when the exact target and every volume are present. Cleanup intent and generation lease commit before Docker access; all resources are preflighted before any DELETE, a foreign collision causes zero DELETE, the target is removed by inspected ID before exact volumes, and final inspection requires total absence. Failure release, takeover, stale-worker fencing, and semantic replay are durable. No names, IDs, paths, sockets, raw keys, or private leases persist, and `exact_owned_resources_absent` grants no start, exec, output, backend, execution, or Artifact authority.
 - The v63 review requires completed v62 cleanup, a resupplied Manifest, a stable digest-only operation identity, and explicit design-review confirmation. It maps all sixteen v51 checks to fixed evidence classes, sources, blockers, and future gates, while every check remains unverified and insufficient. Its eleven-transition process blueprint requires generation-fenced single ownership, write-ahead state, fixed endpoint, bounded logs, wait, TERM/KILL escalation, cancellation fan-out, and orphan reconciliation, but every transition remains unimplemented and unauthorized. The only outcome is `blocked/deny_start`; the path has no daemon transport, input capture, process, output-export, or Artifact authority.
 - The Web/Desktop UI is read-mostly. Its read and optional distinct control bearers remain in memory and never belong in URLs or browser storage. The control bearer may select a non-authorizing Run execution profile, create a closed schema-v72 Run, or, under a separately enabled capability, enqueue one bounded message for an exact Run-bound Session. It cannot start/resume/drain a Run, acquire a lease, call a model/tool, approve an action, cancel/reorder steering, start a process, or read API resources.
@@ -1215,13 +1221,13 @@ GitHub Actions run `29400696276` passed feature commit `4b570f7` with Go/Linux i
 
 Schema v59 completes the daemon-owned immutable host-input handoff gate. Every new attempt receives an immutable handoff requirement with its v58 capture requirement before daemon stage. A write-ahead intent binds the exact v57 bundle report/digest, attempt/plan, stopped-container fingerprint, active generation, requester, and full authority before archive or volume mutation. Required cleanup and completion are blocked until a matching immutable result exists; migrated v58 attempts keep explicit legacy compatibility without invented intent.
 
-The fixed Linux transport wraps the sealed archive as `bundle.tar`, creates one deterministic daemon-owned local volume and never-started writable carrier, uploads only to `/cyberagent-input`, reads the file back through Docker, and verifies exact bytes and SHA-256. It removes the carrier and original stopped target, recreates and inspects the target with the volume read-only, then removes target and volume. Exact carrier/volume/final-target crash residue converges; foreign resources are protected. Early bundle/image failures clean only fingerprint-matched owned resources under an independent context. The reserved destination tree cannot overlap Manifest mounts. No start, exec, attach, pull, build, network mutation, export, forced volume delete, arbitrary endpoint/path, or Artifact writer exists.
+The fixed Linux transport wraps the sealed archive as `bundle.tar`, creates one deterministic daemon-owned local volume and never-started writable carrier, uploads only to `/universal-code-input`, reads the file back through Docker, and verifies exact bytes and SHA-256. It removes the carrier and original stopped target, recreates and inspects the target with the volume read-only, then removes target and volume. Exact carrier/volume/final-target crash residue converges; foreign resources are protected. Early bundle/image failures clean only fingerprint-matched owned resources under an independent context. The reserved destination tree cannot overlap Manifest mounts. No start, exec, attach, pull, build, network mutation, export, forced volume delete, arbitrary endpoint/path, or Artifact writer exists.
 
 Focused sandbox, Store, Application, and CLI tests cover fixed endpoint/path allowlists, successful cleanup, exact crash-residue convergence, foreign-volume protection, invalid-bundle early cleanup, destination overlap, four confirmations, sealed-handle closure, metadata privacy, write-ahead intent, generation-two retry, immutability, migration, and cleanup/completion gates. The Linux sandbox test binary cross-compiles with the new opt-in real-daemon handoff harness. This Windows host cannot execute that harness, so no Linux real-daemon runtime claim is made locally. Final ordinary/race suites passed in 183.1s/185.1s, and GitHub Actions run `29406403201` passed feature commit `fb1daca` with Go/Linux in 2m37s and TypeScript in 28s.
 
 Schema v60 adds the separately confirmed deterministic runtime-input projection plan. Application accepts only a completed v59 handoff and completed attempt, revalidates the complete v48-v59 authority, recompiles the exact Manifest/container specification, and recaptures the v57 sealed bundle. A frozen report view prevents mutable provider metadata from changing during parsing. Report fingerprint, bundle digest/length, source and Artifact counts, and Artifact payload identity must match durable evidence.
 
-The compiler permits only byte-for-byte canonical v57 PAX tar and rejects links, devices, traversal, duplicates, missing parents, unexpected roots, empty Artifacts, trailing bytes, and non-canonical headers. The first profile requires directory-root read-only mounts; each root becomes a separate relative tar projection, while Artifacts map to fixed `/cyberagent-input/artifacts`. Transient future volume names include the v59 handoff fingerprint, so restart retries are deterministic and identical input across different Runs remains isolated.
+The compiler permits only byte-for-byte canonical v57 PAX tar and rejects links, devices, traversal, duplicates, missing parents, unexpected roots, empty Artifacts, trailing bytes, and non-canonical headers. The first profile requires directory-root read-only mounts; each root becomes a separate relative tar projection, while Artifacts map to fixed `/universal-code-input/artifacts`. Transient future volume names include the v59 handoff fingerprint, so restart retries are deterministic and identical input across different Runs remains isolated.
 
 SQLite schema v60 atomically commits one operator-confirmed plan, ordered digest-only items, an aggregate completion marker, operation binding, and metadata event under the Run write lock. Go and SQL enforce contiguous item sets, aggregate sums, immutable records, exact handoff/attempt/plan binding, and false daemon/start/exec/export/backend/execution/Artifact authority. CLI adds `docker-runtime-input-plan`, `docker-runtime-input-plans`, and `docker-runtime-input-plan-show`; output contains no raw target, host path, file name/content, volume name, or archive bytes. Migration from v59 creates no projection facts. The audit fixed missing durable confirmation, cross-Run future volume-name collision, an incorrect global item-fingerprint uniqueness constraint, non-canonical trailing tar acceptance, deprecated tar xattr inspection, duplicate/out-of-range mount ordinals, incomplete plan chronology, and canonical long-PAX-path compatibility. No unresolved high/medium issue is known.
 
@@ -1229,7 +1235,7 @@ The final local gate passed full ordinary/race suites in 198.9s/194.0s, vet, zer
 
 Schema v61 adds recoverable runtime-input application without process execution. `ApplyDockerRuntimeInputs` requires two explicit confirmations and commits an immutable intent plus an independent generation lease before recapture or daemon access. It then revalidates the complete v48-v60 chain, recompiles the same container specification, re-resolves the writable output bind, recaptures v57 bytes, and requires the v60 projection facts to reproduce exactly. Failed generations append only typed metadata, release atomically, and can be resumed; completion and failure are fenced to the current lease. A completed operation replays without provider or daemon effects.
 
-The Unix transport is fixed to Docker API `1.40` on the local socket. For every projection it creates an authority-labelled local volume and never-started carrier, writes the canonical archive only at `/cyberagent-input`, reads it back, verifies exact expected tar entries, modes, and content, and removes the carrier. It then creates and exactly inspects one retained target whose input volumes are all read-only/`NoCopy`; the reviewed output bind is the sole writable mount. Existing exact residue is reconciled, foreign collisions are preserved and rejected, failure cleanup runs independently, and daemon work stops before lease expiry with cleanup time reserved. The transport exposes no start, exec, attach, logs, export, pull, build, network mutation, forced volume delete, or arbitrary endpoint.
+The Unix transport is fixed to Docker API `1.40` on the local socket. For every projection it creates an authority-labelled local volume and never-started carrier, writes the canonical archive only at `/universal-code-input`, reads it back, verifies exact expected tar entries, modes, and content, and removes the carrier. It then creates and exactly inspects one retained target whose input volumes are all read-only/`NoCopy`; the reviewed output bind is the sole writable mount. Existing exact residue is reconciled, foreign collisions are preserved and rejected, failure cleanup runs independently, and daemon work stops before lease expiry with cleanup time reserved. The transport exposes no start, exec, attach, logs, export, pull, build, network mutation, forced volume delete, or arbitrary endpoint.
 
 SQLite v61 stores intent (including its unique digest-keyed operation binding), lease, bounded failure, immutable result, and events as metadata only; no separate operation table is needed. CLI adds `docker-runtime-input-apply`, `docker-runtime-input-apply-resume`, `docker-runtime-input-applications`, and `docker-runtime-input-application-show`; neither persistence nor output contains raw target/path/file/resource names, IDs, archives, sockets, operation keys, or private lease identities. Focused Sandbox, Store, Application, CLI, migration, SQL immutability, privacy, stale-worker, takeover, replay, collision, readback, cleanup, allowlist, and Windows unsupported tests pass. `volumes_applied_target_never_started` remains false for start, process, export, backend, execution, and Artifact authority. ADR 0021 is the recovery boundary.
 
@@ -1271,7 +1277,7 @@ A later real production-bundle smoke exposed one low-risk Web availability defec
 
 Schema v65 adds immutable `sandbox_docker_production_evidence.v1` aggregates, sixteen ordered probe items, and digest-only idempotency operations. Captures bind the exact v63 blocked review, Run/Mission/Workspace, authority and threat-model fingerprints, and the same operator. The CLI accepts only the review ID, bounded operation key, and explicit confirmation. It cannot accept evidence conclusions, JSON reports, sockets, paths, images, resources, container IDs, or raw daemon responses. One transaction stores the aggregate, all items, operation binding, and a metadata-only event; immutable SQL triggers, semantic replay, and a 32-capture-per-Run cap close mutation and unbounded-growth paths. Migration creates no historical receipts.
 
-At the v65 delivery point, the local collector was deliberately inert. Windows returned `unsupported_platform`; Linux without `CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1` returned `opt_in_required`; Linux with opt-in returned `harness_pending`. All three paths made zero daemon, network, Docker CLI, and process calls. The v65 Application hard-rejected `capture_complete` and `real_daemon_contacted=true` before persistence. Schema v66 later supplied the ownership boundary, and schema v67 now supplies the separately constrained read-only harness. Every probe remains `sufficient_for_start=false`, and all start/process/output/Artifact authority remains false. ADR 0027 records the ledger boundary.
+At the v65 delivery point, the local collector was deliberately inert. Windows returned `unsupported_platform`; Linux without `UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1` returned `opt_in_required`; Linux with opt-in returned `harness_pending`. All three paths made zero daemon, network, Docker CLI, and process calls. The v65 Application hard-rejected `capture_complete` and `real_daemon_contacted=true` before persistence. Schema v66 later supplied the ownership boundary, and schema v67 now supplies the separately constrained read-only harness. Every probe remains `sufficient_for_start=false`, and all start/process/output/Artifact authority remains false. ADR 0027 records the ledger boundary.
 
 Focused Domain, Store, Application, CLI, migration, SQL, idempotency, privacy, and malicious-collector tests pass. The final local ordinary suite passed in 212.3s and the full race suite in 213.9s. Vet, zero-warning staticcheck, module verification/tidy diff, zero-finding govulncheck, strict TypeScript, 21 frontend tests, OpenAPI drift, production build, zero-vulnerability npm audit, credential/runtime-artifact/process-capability/diff scans, the canonical README history check, and an isolated real-CLI schema-v65 Workspace smoke are green. The audit fixed eleven static error-style findings, made multi-field identity validation deterministic, bound the SQL operation key directly to its evidence root, and rejected a future collector that could otherwise claim real-daemon contact before durable harness ownership. No unresolved high/medium issue is known. This Windows host did not run a Linux daemon harness because none exists in v65.
 
@@ -1315,7 +1321,7 @@ The independent audit closed stored operation/review request-fingerprint drift a
 
 Schema v69 adds five immutable tables for installation operations/intents/results and removal operations/tombstones. A stable raw operation key is stored only as a domain-separated digest. Deferred foreign keys and reciprocal triggers require operation/root pairs to commit together; all rows are append-only. Installation intent commits before object publication, so a same-key retry recovers an interrupted import. Same-key changed intent conflicts, same name/version under another operation conflicts, and two SQLite connections converge on one intent/result.
 
-`LocalPackageObjectStore` stores only strictly validated deterministic ZIP bytes below `$CYBERAGENT_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`. It exposes `Put` and `Verify` only, publishes through an exclusive same-directory temporary file plus file sync and atomic hard link, and revalidates size, SHA-256, ZIP structure, semantic package fingerprint, and file identity on every completed replay/list/show. Symlinks, replacement, corruption, forged receipts, and cancellation fail closed. The package body and source path never enter SQLite, Run events, or CLI output.
+`LocalPackageObjectStore` stores only strictly validated deterministic ZIP bytes below `$UNIVERSAL_CODE_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`. It exposes `Put` and `Verify` only, publishes through an exclusive same-directory temporary file plus file sync and atomic hard link, and revalidates size, SHA-256, ZIP structure, semantic package fingerprint, and file identity on every completed replay/list/show. Symlinks, replacement, corruption, forged receipts, and cancellation fail closed. The package body and source path never enter SQLite, Run events, or CLI output.
 
 CLI now supports explicitly confirmed `skill import`, metadata-only `skill installed` and `installed show`, and explicitly confirmed `skill remove`. External packages are always `operator_installed_untrusted`; all command, hook, network, Provider, tool-grant, Run-selection, and context-injection authority is false. Built-in names cannot be shadowed. Code/Cyber catalogs are separate and Cyber accepts exactly the `script` Profile. Removal appends a tombstone, retains the content object, blocks an exact Run-pinned version in Go and SQL, and has no implicit reinstall/restore behavior. ADR 0031 records the boundary.
 
@@ -1349,7 +1355,7 @@ The final full ordinary/race suites passed in 255.8s/314.0s. Desktop passed 100 
 
 ## Completed Embedded Read-First Windows Desktop Shell (non-schema D0-A)
 
-Wails v2.13.0 is now a pinned direct Go dependency. `cmd/cyberagent-desktop` builds only on Windows with the `desktop` tag and embeds the Vite production bundle through `web/assets_desktop.go`. `webui.LoadEmbeddedFS` snapshots only a bounded UTF-8 index and content-hashed allowlisted assets. The existing `httpapi.API` Handler runs directly behind the Wails AssetServer, with no TCP listener or second business API. Its narrow adapter pins loopback identity and handles the two exact Wails v2.13 request-shape differences observed in real startup.
+Wails v2.13.0 is now a pinned direct Go dependency. `cmd/universal-code-desktop` builds only on Windows with the `desktop` tag and embeds the Vite production bundle through `web/assets_desktop.go`. `webui.LoadEmbeddedFS` snapshots only a bounded UTF-8 index and content-hashed allowlisted assets. The existing `httpapi.API` Handler runs directly behind the Wails AssetServer, with no TCP listener or second business API. Its narrow adapter pins loopback identity and handles the two exact Wails v2.13 request-shape differences observed in real startup.
 
 The complete Wails renderer binding has exactly `Bootstrap`, `SelectSkillPackage`, and `PreviewSkillPackage`. Bootstrap returns same-origin `/api/v1`, bounded app/UI metadata, and ephemeral memory-only tokens with every process/Shell/Docker/Skill-install/path-input authority bit false. The default launch has no control token. Explicit `--enable-profile-control` creates a distinct control token only for the existing v64 non-authorizing profile selection. The native `.zip` dialog is serialized and path-free at the renderer boundary; valid selections reuse ADR 0033's one-time handle, while cancellation and native errors reveal no path.
 
@@ -1578,7 +1584,7 @@ names stay out of the DTO. Each result has non-authorizing `context_provenance.v
 React accepts only the exact child path derived from the current parent and name and
 renders content as plain text.
 
-D1-W1 adds `cyberagent doctor portable`, reproducible linker metadata, a repository-
+D1-W1 adds `universal-code doctor portable`, reproducible linker metadata, a repository-
 contained/no-child-reparse-point build output boundary, consecutive SHA-256 builds,
 and PE architecture/executable/zero-COFF-timestamp/hash/trimpath/module/non-installing
 checks. Automated success and release approval are separate; the manual Windows 10,
@@ -2432,7 +2438,7 @@ capabilities; and fourteen stable error codes. Duplicate, unknown, missing, trai
 future, oversized, malformed, or authority-widening input fails closed without reflecting
 parser details. The package has no process starter or product imports.
 
-P10-A2 adds the first Rust workspace and `cyberagent-analyzer-fixture`. Rust 1.97.1,
+P10-A2 adds the first Rust workspace and `universal-code-analyzer-fixture`. Rust 1.97.1,
 Cargo 1.97.1, and the locked `clap`/`serde`/`serde_json`/`base64`/`sha2` dependency graph
 implement bounded stdin JSON -> stdout JSON only. Success emits media type, byte count,
 SHA-256, UTF-8, and line count without raw content. No path, URL, command, environment,
@@ -2498,10 +2504,10 @@ an enabled path.
 中央目录并标注风险，但产品仍无法调用它。没有路径输入、解压、文件写入、Go `os/exec`、Run/Event/
 SQLite/Artifact 接线或新授权。schema/OpenAPI 仍为 v84 与 75/83/182，边界见 ADR 0063。
 
-## Completed Prayu Brand And Dual-Surface Desktop Shell (D1-UX1/UX2/UX3)
+## Completed Universal-Code Brand And Dual-Surface Desktop Shell (D1-UX1/UX2/UX3)
 
-D1-UX1 makes Prayu the user-visible identity through one Go-owned product constant and
-the React shell. Established `cyberagent` CLI/module/data/environment/HTTP/credential/
+D1-UX1 makes Universal-Code the user-visible identity through one Go-owned product constant and
+the React shell. Established `universal-code` CLI/module/data/environment/HTTP/credential/
 Windows compatibility identifiers remain unchanged, so no schema, database, credential,
 or script migration occurs.
 
@@ -2696,7 +2702,7 @@ profile directory/credential/Docker/Shell/Provider/Store/Event/Artifact path ran
 remain v84 and 75/83/182. ADR 0069 is authoritative.
 
 中文交接：当前只有 Go 浏览器控制合同，没有可操作窗口、Chromium 启动、导航或抓包。Wails
-WebView2 继续只渲染 Prayu；不能把“Browser Session Plan 已完成”误写成“内置浏览器已可用”。
+WebView2 继续只渲染 Universal-Code；不能把“Browser Session Plan 已完成”误写成“内置浏览器已可用”。
 架构仍约 99%，完整产品可用度约 95-97%，Coding 约 95-96%，Cyber 自动化约 20%。
 
 ## Completed Frameless Workbench And Agent Composer (D1-UX4/UX5/UX6)
@@ -2736,7 +2742,7 @@ and 75/83/182. Architecture remains about 99%, full product usability about 95-9
 Coding Agent capability about 95-96%, and Cyber automation about 20%. ADR 0070 is
 authoritative.
 
-中文交接：本批完成无边框 Prayu 窗口、透明热区的有界可调侧栏，以及复用既有 Go API 的 Agent
+中文交接：本批完成无边框 Universal-Code 窗口、透明热区的有界可调侧栏，以及复用既有 Go API 的 Agent
 输入区。模型、附件、Plan 和 Skill 都没有绕过 Go；高/最高推理强度在协议未支持前保持禁用。选中态
 已改为纯 CSS 橙色笔刷，不再把概念图贴进功能框。设置页独立背景已按视觉复核结果调亮并重建。
 
@@ -2779,7 +2785,7 @@ is still 0% because no real launch or navigation exists. ADR 0071 is authoritati
 
 中文交接：P11-B1/B2/B3 只完成浏览器发现、目录生命周期和 Fake/Disabled CDP 的不可执行合同。
 不要把 synthetic success、PE 摘要或 cleanup candidate 写成真实浏览器、可信签名或删除授权；Wails
-WebView2 仍只渲染 Prayu，内置浏览器对用户仍不可用。
+WebView2 仍只渲染 Universal-Code，内置浏览器对用户仍不可用。
 
 ## Completed Workbench Docks And Native Workspace Opening (D1-UX7/UX8/UX9)
 
@@ -2802,7 +2808,7 @@ Terminal receives no command arguments and only inherits that root as its workin
 
 This action is not Agent execution. It grants no model, child, HTTP, Tool Gateway, Runner, Shell,
 browser, arbitrary argument, or environment authority. The external app runs under its own Windows
-permissions after operator confirmation and Prayu does not supervise its later behavior or claim
+permissions after operator confirmation and Universal-Code does not supervise its later behavior or claim
 publisher/signature trust. `process_execution_enabled`, embedded terminal, browser start, Local,
 and Docker gates remain false.
 
@@ -3345,7 +3351,7 @@ configured on this machine and has not been network-tested.
 P13-C1/C2/C3 and their cumulative six-slice gate are complete. The current
 portable operator-preview package has already been rebuilt reproducibly; do
 not rebuild it again solely because context was compacted. The next action is
-operator acceptance of `build\desktop\Start-Prayu-Operator-Preview.cmd`, with
+operator acceptance of `build\desktop\Start-Universal-Code-Operator-Preview.cmd`, with
 special attention to the approval center's exact executable/SHA/argv/cwd,
 non-sandboxed host-network warning, deny path, explicit approve confirmation,
 single execution, and untrusted evidence display. Future implementation must
@@ -3362,7 +3368,7 @@ Run Rust build/test commands from a Developer PowerShell or after loading `VsDev
 the source, pinned toolchain, and `Cargo.lock` remain the reproducible authority. `cargo audit`
 is installed; this version accepts the default lockfile scan rather than a `--locked` flag.
 
-The default `~/.cyberagent-workbench/cyberagent.db` currently carries a historical schema-v30 checksum that differs from this repository's immutable migration definition, so CLI startup correctly fails closed with `migration 30 checksum or name mismatch` and Desktop shows a bounded `FAILED_PRECONDITION`/startup code instead of silently resetting it. The v75-v91 and D1-Q2 through P11-C7 slices did not rewrite migrations 1-74, and fresh/upgrade fixtures pass. Preserve that local database for backup/diagnosis; do not delete it or rewrite `schema_migrations` automatically. Desktop visual and recovery tests use separate `CYBERAGENT_HOME` directories under the repository's ignored build root or the OS temporary root.
+The default `~/.universal-code/universal-code.db` currently carries a historical schema-v30 checksum that differs from this repository's immutable migration definition, so CLI startup correctly fails closed with `migration 30 checksum or name mismatch` and Desktop shows a bounded `FAILED_PRECONDITION`/startup code instead of silently resetting it. The v75-v91 and D1-Q2 through P11-C7 slices did not rewrite migrations 1-74, and fresh/upgrade fixtures pass. Preserve that local database for backup/diagnosis; do not delete it or rewrite `schema_migrations` automatically. Desktop visual and recovery tests use separate `UNIVERSAL_CODE_HOME` directories under the repository's ignored build root or the OS temporary root.
 
 ## Delivery Loop
 

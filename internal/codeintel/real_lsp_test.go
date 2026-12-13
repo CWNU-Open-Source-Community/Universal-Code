@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	goplsSmokeBinaryEnvironment = "CYBERAGENT_GOPLS_SMOKE_BINARY"
-	tsSmokeNodeEnvironment      = "CYBERAGENT_TYPESCRIPT_LSP_SMOKE_NODE"
-	tsSmokeCLIEnvironment       = "CYBERAGENT_TYPESCRIPT_LSP_SMOKE_CLI"
+	goplsSmokeBinaryEnvironment = "UNIVERSAL_CODE_GOPLS_SMOKE_BINARY"
+	tsSmokeNodeEnvironment      = "UNIVERSAL_CODE_TYPESCRIPT_LSP_SMOKE_NODE"
+	tsSmokeCLIEnvironment       = "UNIVERSAL_CODE_TYPESCRIPT_LSP_SMOKE_CLI"
 )
 
 type realToolPosition struct {

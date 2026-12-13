@@ -6,8 +6,8 @@ import (
 	"io"
 	"time"
 
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 // dockerContainerIOStore is the durable boundary satisfied by *store.SQLiteStore.

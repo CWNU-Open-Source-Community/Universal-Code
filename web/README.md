@@ -22,7 +22,7 @@
 
 ```bash
 # 终端 1：在仓库根目录启动 Go API 核心服务
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765
 
 # 终端 2：启动前端 Vite 开发服务器
 cd web
@@ -43,10 +43,10 @@ npm run build
 cd ..
 
 # 启动 Go 服务托管前端产物
-go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765 --ui-dir web/dist
+go run ./cmd/universal-code api serve --listen 127.0.0.1:8765 --ui-dir web/dist
 ```
 
-访问 `http://127.0.0.1:8765`，首次连接时输入后端打印的临时只读 token，或 `CYBERAGENT_API_TOKEN` 配置的 token。控制操作还需 control token 与对应 capability，见 [HTTP API](../docs/http-api.md)。
+访问 `http://127.0.0.1:8765`，首次连接时输入后端打印的临时只读 token，或 `UNIVERSAL_CODE_API_TOKEN` 配置的 token。控制操作还需 control token 与对应 capability，见 [HTTP API](../docs/http-api.md)。
 
 ---
 
@@ -109,7 +109,7 @@ web/
 Universal-Code Web Console is the desktop and web operator interface for Universal-Code, built with **React 19**, **TypeScript**, and **Vite**.
 
 ### Quick Start
-1. Run backend: `go run ./cmd/cyberagent api serve --listen 127.0.0.1:8765`
+1. Run backend: `go run ./cmd/universal-code api serve --listen 127.0.0.1:8765`
 2. Run frontend: `npm ci && npm run dev`
 3. Open `http://127.0.0.1:5173` (requests to `/api` are automatically proxied).
 

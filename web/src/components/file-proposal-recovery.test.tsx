@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { APIClient } from "../api/client";
 import { FileProposalRecovery } from "./file-proposal-recovery";
-import { applyPrayuTheme } from "../lib/appearance";
+import { applyUniversalCodeTheme } from "../lib/appearance";
 
 vi.mock("@monaco-editor/react", () => ({
   DiffEditor: ({ original, modified, theme }: { original: string; modified: string; theme: string }) =>
@@ -25,12 +25,12 @@ it("renders a durable pending proposal as read-only stale review context", async
   </QueryClientProvider>);
   const editor = await screen.findByLabelText("Recovered proposal diff");
   expect(editor).toHaveTextContent("before");
-  await act(async () => { applyPrayuTheme("light", false); });
+  await act(async () => { applyUniversalCodeTheme("light", false); });
   expect(editor).toHaveAttribute("data-theme", "vs");
-  await act(async () => { applyPrayuTheme("dark", false); });
+  await act(async () => { applyUniversalCodeTheme("dark", false); });
   expect(editor).toHaveAttribute("data-theme", "vs-dark");
   editor.scrollTop = 66;
-  await act(async () => { applyPrayuTheme("sketchbook", false); });
+  await act(async () => { applyUniversalCodeTheme("sketchbook", false); });
   expect(screen.getByLabelText("Recovered proposal diff")).toBe(editor);
   expect(editor).toHaveAttribute("data-theme", "vs");
   expect(editor).toHaveTextContent("after");

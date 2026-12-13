@@ -10,9 +10,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const (
@@ -204,7 +204,7 @@ func (m *Model) renderEditDetailScreen() string {
 	selected := m.runContext.FileEdits[m.selectedEdit]
 	preview := selected.Preview
 	header := headerStyle.Width(width).Render(truncate(
-		"Universal Code  read-only diff  "+preview.Path, width-2))
+		"Universal-Code  read-only diff  "+preview.Path, width-2))
 	meta := []string{
 		truncate(fmt.Sprintf("edit=%s status=%s redacted=%t", preview.ID,
 			preview.Status, preview.SecretsRedacted), width-4),

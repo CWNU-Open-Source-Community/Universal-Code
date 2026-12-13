@@ -17,9 +17,9 @@ Run 必须是绑定真实 Workspace、Mission 和 Session 的 Code Run，来源�
 base commit、raw index、tracked/untracked/ignored dirty 状态以及特殊 Git entry 计数。
 
 ```powershell
-cyberagent drydock create --run <run-id> --operation-key drydock-review-1
+universal-code drydock create --run <run-id> --operation-key drydock-review-1
 
-cyberagent drydock create --run <run-id> --operation-key drydock-create-1 `
+universal-code drydock create --run <run-id> --operation-key drydock-create-1 `
   --confirm-workspace-trust `
   --expected-trust-digest <reviewed-sha256>
 ```
@@ -30,7 +30,7 @@ cyberagent drydock create --run <run-id> --operation-key drydock-create-1 `
 中的 symlink entry、submodule gitlink，以及 root/repository 路径上的 symlink 或 Windows reparse
 point。空格、中文路径和平台大小写规则按字面身份处理。
 
-CLI 固定管理根为 `$CYBERAGENT_HOME/drydocks`；产品从受信来源确定性生成目标路径、分支和名称，调用
+CLI 固定管理根为 `$UNIVERSAL_CODE_HOME/drydocks`；产品从受信来源确定性生成目标路径、分支和名称，调用
 者不能通过 create 指定任意目标目录，管理根与 source Workspace/Git common-dir 必须完全不相交。每个 repository
 最多八个 active Drydock，全局最多 64 个；
 默认寿命七天，合同最大寿命三十天。
@@ -41,10 +41,10 @@ CLI 固定管理根为 `$CYBERAGENT_HOME/drydocks`；产品从受信来源确定
 绝对 Drydock 路径仅在本机 CLI 的明确 create/use 输出中返回；JSON projection 不返回私有路径。
 
 ```powershell
-cyberagent drydock status --run <run-id>
-cyberagent drydock use --run <run-id> --generation <n> --operation-key use-1
+universal-code drydock status --run <run-id>
+universal-code drydock use --run <run-id> --generation <n> --operation-key use-1
 
-cyberagent drydock checkpoint --run <run-id> --generation <n> `
+universal-code drydock checkpoint --run <run-id> --generation <n> `
   --operation-key checkpoint-1 --title "tests pass" --confirm-observed-changes
 ```
 
@@ -58,16 +58,16 @@ Rewind 和 Undo 都先返回三方预览。只有使用新的 operation key、�
 需要时确认当前观察到的改动，才会执行恢复：
 
 ```powershell
-cyberagent drydock rewind --run <run-id> --generation <n> `
+universal-code drydock rewind --run <run-id> --generation <n> `
   --operation-key rewind-preview-1 --target-checkpoint <checkpoint-id>
 
-cyberagent drydock rewind --run <run-id> --generation <n> `
+universal-code drydock rewind --run <run-id> --generation <n> `
   --operation-key rewind-apply-1 --target-checkpoint <checkpoint-id> `
   --confirm --confirm-observed-changes
 
-cyberagent drydock undo --run <run-id> --generation <n> `
+universal-code drydock undo --run <run-id> --generation <n> `
   --operation-key undo-preview-1
-cyberagent drydock undo --run <run-id> --generation <n> `
+universal-code drydock undo --run <run-id> --generation <n> `
   --operation-key undo-apply-1 --confirm --confirm-observed-changes
 ```
 
@@ -78,13 +78,13 @@ cyberagent drydock undo --run <run-id> --generation <n> `
 
 `fork` 复用 Workspace Checkpoint 的权限与暂停 Run 要求，创建新的 Workspace/Mission/Run/Session、
 branch 和 worktree；新 Run 不继承 approval、credential、capability、lease、process、network、
-terminal 或 execution authority。完整参数可由 `cyberagent drydock fork -h` 查看，关键绑定包括
+terminal 或 execution authority。完整参数可由 `universal-code drydock fork -h` 查看，关键绑定包括
 target checkpoint、expected current checkpoint、generation、明确确认及新的 Workspace/root/branch。
 
 ## 交付
 
 ```powershell
-cyberagent drydock deliver --run <run-id> --generation <n> `
+universal-code drydock deliver --run <run-id> --generation <n> `
   --operation-key delivery-1 --confirm
 ```
 
@@ -96,10 +96,10 @@ review 流程；Drydock 不会修改来源分支、覆盖来源文件、push 或
 ## 崩溃恢复、清理与 GC
 
 ```powershell
-cyberagent drydock reconcile
-cyberagent drydock cleanup --run <run-id> --generation <n> `
+universal-code drydock reconcile
+universal-code drydock cleanup --run <run-id> --generation <n> `
   --operation-key cleanup-1 --confirm
-cyberagent drydock gc --limit 100 --confirm
+universal-code drydock gc --limit 100 --confirm
 ```
 
 创建在 Git 操作前写入 `preparing`。重启后，`reconcile` 只会完成精确匹配且干净的已创建目录；

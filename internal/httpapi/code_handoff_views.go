@@ -3,9 +3,9 @@ package httpapi
 import (
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/operatoraction"
-	"cyberagent-workbench/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operatoraction"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 )
 
 type VerificationEvidenceRequestView struct {

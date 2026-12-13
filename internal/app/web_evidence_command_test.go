@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 func TestWebEvidenceCLIListsSamePublicCitationPresentation(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "web-evidence-cli"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init stderr=%q code=%d", stderr, code)
 	}
@@ -52,7 +52,7 @@ func TestWebEvidenceCLIListsSamePublicCitationPresentation(t *testing.T) {
 
 func TestRunCreateCLIRequiresExplicitValidWebNetworkScope(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "web-network-cli"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init stderr=%q code=%d", stderr, code)
 	}
@@ -67,7 +67,7 @@ func TestRunCreateCLIRequiresExplicitValidWebNetworkScope(t *testing.T) {
 	if runID == "" {
 		t.Fatalf("run identity missing: %s", created)
 	}
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestRunCreateCLIRequiresExplicitValidWebNetworkScope(t *testing.T) {
 func seedCLIWebEvidence(t *testing.T, home, runID string) {
 	t.Helper()
 	ctx := context.Background()
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

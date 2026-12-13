@@ -14,7 +14,7 @@ README, checksums, and a build manifest (issues #56 and #123).
 Collects the built EXE, local test guide, LICENSE, README, NOTICE, CycloneDX
 SBOM, and release metadata into a single internal verification ZIP, then emits
 SHA256SUMS and a per-entry build manifest. The ZIP is not an end-user launch
-surface: TraverseBoard.exe is the only direct-download entry and no launcher
+surface: Universal-Code.exe is the only direct-download entry and no launcher
 script is included. No secret, user data, cache, debug log, source map, or
 untracked directory is included. ZIP entries are sorted and carry the fixed DOS
 epoch, so the archive is byte-stable under a fixed toolchain and source revision.
@@ -35,12 +35,12 @@ if (-not $PSBoundParameters.ContainsKey("VerifyReproducible")) {
 if (-not $VerifyReproducible) {
     throw "The internal verification ZIP requires its reproducibility check"
 }
-$binaryPath = Join-Path $outputRoot "TraverseBoard.exe"
+$binaryPath = Join-Path $outputRoot "Universal-Code.exe"
 $metadataPath = Join-Path $outputRoot "release-metadata.json"
 $guidePath = Join-Path $outputRoot "LOCAL-TEST-GUIDE.txt"
 $licensePath = Join-Path $repositoryRoot "LICENSE"
 $readmePath = Join-Path $repositoryRoot "README.md"
-$zipName = "Prayu-portable-$Version-windows-amd64.zip"
+$zipName = "Universal-Code-portable-$Version-windows-amd64.zip"
 $zipPath = Join-Path $outputRoot $zipName
 
 if ($Version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$') {
@@ -83,7 +83,7 @@ $noticePath = Join-Path $outputRoot "NOTICE"
 $staging = Join-Path $outputRoot (".portable-staging-" + [guid]::NewGuid().ToString("N"))
 [System.IO.Directory]::CreateDirectory($staging) | Out-Null
 try {
-    Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $staging "TraverseBoard.exe")
+    Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $staging "Universal-Code.exe")
     Copy-Item -LiteralPath $guidePath -Destination (Join-Path $staging (Split-Path -Leaf $guidePath))
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $staging "LICENSE")
     Copy-Item -LiteralPath $readmePath -Destination (Join-Path $staging "README.md")
@@ -92,7 +92,7 @@ try {
     Copy-Item -LiteralPath $metadataPath -Destination (Join-Path $staging "release-metadata.json")
 
     $contents = @(
-        "TraverseBoard.exe", "LOCAL-TEST-GUIDE.txt", "LICENSE", "README.md", "NOTICE",
+        "Universal-Code.exe", "LOCAL-TEST-GUIDE.txt", "LICENSE", "README.md", "NOTICE",
         "sbom.json", "release-metadata.json"
     )
     $entries = foreach ($name in $contents) {
@@ -157,7 +157,7 @@ try {
     $manifestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $manifestPath).Hash.ToLowerInvariant()
     $verificationSumsPath = Join-Path $outputRoot "verification-SHA256SUMS"
     $verificationSums = @(
-        "$binaryHash  TraverseBoard.exe",
+        "$binaryHash  Universal-Code.exe",
         "$zipHash  $zipName",
         "$sbomHash  sbom.json",
         "$noticeHash  NOTICE",
@@ -168,7 +168,7 @@ try {
         [System.Text.UTF8Encoding]::new($false))
     $publicSumsPath = Join-Path $outputRoot "SHA256SUMS"
     $publicSums = @(
-        "$binaryHash  TraverseBoard.exe",
+        "$binaryHash  Universal-Code.exe",
         "$sbomHash  sbom.json",
         "$noticeHash  NOTICE",
         "$metadataHash  release-metadata.json"

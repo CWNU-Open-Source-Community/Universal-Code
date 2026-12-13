@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 const thinkingHarnessModel = "claude-sonnet-5"
@@ -43,7 +43,7 @@ func TestHarnessQualificationReplaysAnthropicThinkingInActualContinuation(t *tes
 				}
 				if json.NewDecoder(r.Body).Decode(&body) != nil || body.Model != thinkingHarnessModel ||
 					body.MaxTokens != harnessProbeMaxTokens || !body.Stream || len(body.Tools) != 1 ||
-					body.Tools[0].Name != "prayu_harness_echo" {
+					body.Tools[0].Name != "universal_code_harness_echo" {
 					t.Error("qualification changed its provider, tool or attempt budget")
 					w.WriteHeader(http.StatusBadRequest)
 					return
@@ -82,7 +82,7 @@ func TestHarnessQualificationReplaysAnthropicThinkingInActualContinuation(t *tes
 						json.RawMessage(`{"type":"thinking","thinking":"","signature":"private-qualification signature \n"}`),
 						json.RawMessage(`{"type":"redacted_thinking","data":"private-qualification-redacted \n"}`),
 						json.RawMessage(`{"type":"text","text":"I will call the tool.","citations":null}`),
-						json.RawMessage(`{"type":"tool_use","id":"native-qualification-tool","name":"prayu_harness_echo","input":{"nonce":"` + nonce + `"},"caller":{"type":"direct"},"toolset_name":null}`),
+						json.RawMessage(`{"type":"tool_use","id":"native-qualification-tool","name":"universal_code_harness_echo","input":{"nonce":"` + nonce + `"},"caller":{"type":"direct"},"toolset_name":null}`),
 					}
 					start(0, json.RawMessage(`{"type":"thinking","thinking":""}`))
 					if signed {
@@ -95,7 +95,7 @@ func TestHarnessQualificationReplaysAnthropicThinkingInActualContinuation(t *tes
 					start(2, json.RawMessage(`{"type":"text","text":"","citations":null}`))
 					delta(2, "text_delta", "text", "I will call the tool.")
 					stop(2)
-					start(3, json.RawMessage(`{"type":"tool_use","id":"native-qualification-tool","name":"prayu_harness_echo","input":{},"caller":{"type":"direct"},"toolset_name":null}`))
+					start(3, json.RawMessage(`{"type":"tool_use","id":"native-qualification-tool","name":"universal_code_harness_echo","input":{},"caller":{"type":"direct"},"toolset_name":null}`))
 					delta(3, "input_json_delta", "partial_json", `{"nonce":"`+nonce+`"}`)
 					stop(3)
 				} else {
@@ -137,8 +137,8 @@ func TestHarnessQualificationReplaysAnthropicThinkingInActualContinuation(t *tes
 				emit(map[string]string{"type": "message_stop"})
 			}))
 			defer server.Close()
-			values := map[string]string{"CYBERAGENT_ANTHROPIC_API_KEY": "fixture-secret", "CYBERAGENT_ANTHROPIC_BASE_URL": server.URL,
-				"CYBERAGENT_ANTHROPIC_MODEL": thinkingHarnessModel}
+			values := map[string]string{"UNIVERSAL_CODE_ANTHROPIC_API_KEY": "fixture-secret", "UNIVERSAL_CODE_ANTHROPIC_BASE_URL": server.URL,
+				"UNIVERSAL_CODE_ANTHROPIC_MODEL": thinkingHarnessModel}
 			registry := New(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
 			settings := routeSettings{}
 			result, err := registry.QualifyHarness(t.Context(), settings, "anthropic", thinkingHarnessModel)

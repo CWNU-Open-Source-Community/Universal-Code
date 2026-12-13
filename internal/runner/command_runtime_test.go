@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestNormalizeCommandRuntimeProcessPinsAbsoluteExecutableAndEnvironment(t *testing.T) {

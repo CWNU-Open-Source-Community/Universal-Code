@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 type lifecycleRoundTrip func(*http.Request) (*http.Response, error)

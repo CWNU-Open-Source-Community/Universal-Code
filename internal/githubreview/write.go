@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
-const idempotencyMarkerPrefix = "<!-- prayu-github-review:"
+const idempotencyMarkerPrefix = "<!-- universal-code-github-review:"
 
 func (c *Client) ExecuteWrite(ctx context.Context, spec WriteSpec,
 	preview WritePreview, guards ...toolcontract.DispatchGuard,

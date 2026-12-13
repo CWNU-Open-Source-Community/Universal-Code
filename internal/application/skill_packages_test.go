@@ -14,22 +14,22 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/operationreceipt"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/testfixtures/legacyskill"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operationreceipt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/testfixtures/legacyskill"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestSkillPackageRegistryLegacyRecoveryListGetAndRemoveAreInert(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestSkillPackageRegistryLegacyRecoveryListGetAndRemoveAreInert(t *testing.T
 		OperationKey: "application-import-key-0001", InstalledBy: "operator",
 		ConfirmUntrusted: true,
 	}
-	prepareHistoricalSkillIntent(t, filepath.Join(home, "cyberagent.db"), raw, request.Surface, request.OperationKey, request.InstalledBy)
+	prepareHistoricalSkillIntent(t, filepath.Join(home, "universal-code.db"), raw, request.Surface, request.OperationKey, request.InstalledBy)
 	imported, err := service.Import(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func (s mismatchedReceiptObjectStore) Verify(ctx context.Context,
 func TestSkillPackageRegistryRecoversPendingIntentAndRejectsChangedReplay(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestSkillPackageRegistryRecoversPendingIntentAndRejectsChangedReplay(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacyskill.Seed(t, filepath.Join(home, "cyberagent.db"), installation)
+	legacyskill.Seed(t, filepath.Join(home, "universal-code.db"), installation)
 	recovered, err := service.Import(ctx, ImportSkillPackageRequest{
 		Raw: raw, Surface: domain.ExecutionSurfaceCode, OperationKey: operationKey,
 		InstalledBy: "operator", ConfirmUntrusted: true,
@@ -197,7 +197,7 @@ func TestSkillPackageRegistryRecoversPendingIntentAndRejectsChangedReplay(t *tes
 func TestSkillPackageRegistryRejectsReservedNamesAndCrossSurfacePackages(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestSkillPackageRegistryRejectsReservedNamesAndCrossSurfacePackages(t *test
 func TestSkillPackageRegistryConcurrentLegacyRecoveryAndRemoval(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
-	path := filepath.Join(home, "cyberagent.db")
+	path := filepath.Join(home, "universal-code.db")
 	stores := make([]*store.SQLiteStore, 2)
 	services := make([]*SkillPackageRegistryService, 2)
 	builtins, err := skills.BuiltinRegistry()

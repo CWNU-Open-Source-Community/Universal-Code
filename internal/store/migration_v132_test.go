@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func TestSchemaV132PreservesLifecycleActionsAndFencesStdinAttach(t *testing.T) {

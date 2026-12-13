@@ -11,7 +11,7 @@ var operatorSteeringIDPattern = regexp.MustCompile(
 
 func TestOperatorSteeringCLIEnqueuesReplaysListsAndShows(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"exercise operator steering CLI", "--profile", "review", "--max-turns", "4")
 	if code != 0 || stderr != "" {
@@ -79,7 +79,7 @@ func TestOperatorSteeringCLIEnqueuesReplaysListsAndShows(t *testing.T) {
 }
 
 func TestSessionSteeringRetryAndExplicitDrainCLI(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"exercise durable Session steering", "--profile", "review", "--max-turns", "4")
 	if code != 0 || stderr != "" {

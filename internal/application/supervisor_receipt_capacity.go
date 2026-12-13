@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func renderSupervisorSegmentReceipt(entries []supervisorSegmentReceiptRound, nativeCount int) (string, error) {

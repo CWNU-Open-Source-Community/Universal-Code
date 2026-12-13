@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // A sealed snapshot can establish new observed control state, including

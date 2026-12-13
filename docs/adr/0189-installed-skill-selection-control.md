@@ -1,12 +1,14 @@
 # ADR 0189: 已安装 Skill 的按任务选择入口
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0189-installed-skill-selection-control.md)
+
 Date: 2026-10-15
 Status: Proposed for [Issue #334](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/334).
 
 ## 决策
 
 新增 `POST /api/v1/runs/{run_id}/external-skills/select`，让操作者把任意**已安装**
-且合格的 Skill 精确绑定到一个尚未开始的 Run，而不必先改 `.prayu/config.yaml` 的
+且合格的 Skill 精确绑定到一个尚未开始的 Run，而不必先改 `.universal-code/config.yaml` 的
 `skill_suggestions`。请求体沿用固定项目的形状：控制 bearer、`Idempotency-Key` 与严格
 JSON `{"refs":["review@1.2.0"],"confirm_untrusted_context":true}`，操作者身份固定为
 `http_installed_skill_operator`。
@@ -63,7 +65,7 @@ Plugin 的不同组件；旧版本化包继续使用原校验与指纹。已有�
 
 ## 备选方案与拒绝路径
 
-- 让界面写 `.prayu/config.yaml` 再走固定项目入口：拒绝。该文件是仓库作者的窄化
+- 让界面写 `.universal-code/config.yaml` 再走固定项目入口：拒绝。该文件是仓库作者的窄化
   配置，由产品界面按任务写入会把"我的这台机器选了哪个 Skill"混进版本控制内容，
   并且需要文件写权限与一次额外的解析。
 - 复用 `/project-skills/select` 并放宽它的准入：拒绝。它当前的契约是"refs 必须
@@ -87,7 +89,7 @@ Go 覆盖已安装外部 Skill 的正常选择、未确认外部上下文拒绝�
 在未被 pin 时仍然拒绝同一 ref。HTTP 契约由 OpenAPI 黄金文件与"路由必须真实可达"
 检查约束；界面覆盖入口可达性、确认位与响应投影。依据见 Issue #334 正文、
 [ADR 0170](0170-task-budget-and-project-configuration.md) 的任务配置边界与
-[ADR 0106](0106-narrowing-only-prayu-project-config.md) 的项目配置窄化。
+[ADR 0106](0106-narrowing-only-project-config.md) 的项目配置窄化。
 
 原生组件另覆盖精确正文交付、实际 `skill_read` 返回、空作者版本、同 Plugin 多组件、
 关闭并重开数据库，以及停用或代次改变后的拒绝。v196 → v197 迁移保留旧 Registry

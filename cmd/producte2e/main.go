@@ -10,16 +10,16 @@ import (
 	"os/signal"
 	"strings"
 
-	"cyberagent-workbench/internal/producte2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/producte2e"
 )
 
 func main() {
-	binary := flag.String("binary", "", "exact extracted TraverseBoard.exe")
+	binary := flag.String("binary", "", "exact extracted Universal-Code.exe")
 	zipPath := flag.String("zip", "", "exact portable ZIP")
 	manifest := flag.String("portable-manifest", "", "portable-zip-manifest.json")
 	metadata := flag.String("release-metadata", "", "release-metadata.json")
 	fixtureReport := flag.String("fixture-report", "", "real four-language oracle report")
-	home := flag.String("home", "", "stopped candidate's isolated CYBERAGENT_HOME")
+	home := flag.String("home", "", "stopped candidate's isolated UNIVERSAL_CODE_HOME")
 	evidenceRoot := flag.String("evidence-root", "", "directory containing hash-bound UI and surface captures")
 	runbookPath := flag.String("runbook", "", "candidate-bound product runbook evidence")
 	reportPath := flag.String("report", "", "new path for the path-free product report")

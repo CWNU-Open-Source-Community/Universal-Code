@@ -28,11 +28,11 @@ exact object, not the package name.
 | Family | Source of truth / examples | Compatibility commitment |
 | --- | --- | --- |
 | HTTP/OpenAPI v1 | `docs/openapi.json`, `internal/httpapi`, `/api/v1/*` | Generated schema and route tests are authoritative. Add fields/routes compatibly; never reinterpret an existing authority field. Unknown enum/protocol versions fail closed. |
-| CLI contract | `cmd/cyberagent`, `internal/app`, exit/error mapping | `cyberagent`, command names used by automation, flags, machine-readable output, and exit categories require aliases or an announced retirement window. Human prose may converge first. |
-| Project configuration and instruction discovery | `.prayu/config.yaml`, `.prayu/instructions.md`, `.prayu/rules/**` | Path/precedence/fingerprint changes require dual-read, deterministic conflict rejection, ignore parity, and old-project fixtures. |
+| CLI contract | `cmd/universal-code`, `internal/app`, exit/error mapping | `universal-code`, command names used by automation, flags, machine-readable output, and exit categories require aliases or an announced retirement window. Human prose may converge first. |
+| Project configuration and instruction discovery | `.universal-code/config.yaml`, `.universal-code/instructions.md`, `.universal-code/rules/**` | Path/precedence/fingerprint changes require dual-read, deterministic conflict rejection, ignore parity, and old-project fixtures. |
 | Skill and Plugin packages | `skill.v1`, signed catalog/package manifests, Plugin/Hook manifests | Packages are untrusted external input. New writers use a new version; old readers remain bounded and inert. Signature/provenance meaning cannot be weakened by an alias. |
 | Analyzer interchange | `analyzer_protocol.v1/v2`, descriptor/result/provenance formats and golden vectors | Go/Rust/third-party boundary. Shared vectors, bounded parsers, unknown-version rejection, and release allowlists govern compatibility. Test/conformance IDs remain explicitly distinguishable from production formats. |
-| MCP interchange | MCP client/server negotiation plus Traverse Board extension DTOs | Upstream MCP compatibility and local Go policy both apply. Negotiated capability metadata never grants local authority. |
+| MCP interchange | MCP client/server negotiation plus Universal-Code extension DTOs | Upstream MCP compatibility and local Go policy both apply. Negotiated capability metadata never grants local authority. |
 | Exported Thread, report, SARIF, evidence, receipt, and handoff documents | `thread_export.v1`, SARIF/report renderers, verification and batch-delivery exports | Export is user data and audit evidence. Additive writer changes require old-reader/new-reader fixtures or a new format; redaction and content hashes remain stable. |
 | Release/package identities | Windows/macOS package identity, release manifests, checksums, SBOM | Historical artifacts are immutable. Display filenames may change only under their packaging ADR; install identity and data/credential lookup need upgrade/downgrade evidence. |
 
@@ -74,7 +74,7 @@ exact object, not the package name.
 1. **Keep the legacy path.** Existing databases continue through the contiguous
    migration chain. Migration names, checksums, accepted legacy checksums, triggers,
    and old fixtures remain review boundaries.
-2. **Permit a clean-install baseline, not a squash.** [#164](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/164)
+2. **Permit a clean-install baseline, not a squash.** [#164](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/164)
    may create the latest schema directly only for a proven empty database. It must
    show schema/invariant equivalence with representative legacy upgrades and must not
    change the identity of an existing database.

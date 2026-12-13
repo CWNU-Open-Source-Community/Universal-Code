@@ -70,9 +70,9 @@ func TestAnalyzerEmbeddedWASIAssessmentRejectsAdditionalFunctionExport(t *testin
 }
 
 func TestAnalyzerEmbeddedWASIProductionFixtureAssessment(t *testing.T) {
-	path := os.Getenv("CYBERAGENT_WASI_FIXTURE")
+	path := os.Getenv("UNIVERSAL_CODE_WASI_FIXTURE")
 	if path == "" {
-		t.Skip("CYBERAGENT_WASI_FIXTURE is not set")
+		t.Skip("UNIVERSAL_CODE_WASI_FIXTURE is not set")
 	}
 	module, err := os.ReadFile(path)
 	if err != nil {

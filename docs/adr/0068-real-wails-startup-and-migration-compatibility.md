@@ -1,5 +1,7 @@
 # ADR 0068: Real Wails Startup and Migration Compatibility
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0068-real-wails-startup-and-migration-compatibility.md)
+
 ## Status
 
 Accepted for the non-schema Desktop startup repair on 2026-07-22. SQLite remains at v84.
@@ -12,7 +14,7 @@ build checks, but a real launch exposed two blockers that those checks did not m
 - Wails v2 converts intercepted WebView requests into server-form `http.Request` values before
   invoking the custom AssetServer handler. `URL.Scheme` and `URL.Host` are empty, while the
   verified authority remains in `Request.Host` and Wails appends the `wails.io` user-agent token.
-  The previous Prayu guard expected the pre-adapter absolute URL and returned `403 Forbidden`.
+  The previous Universal-Code guard expected the pre-adapter absolute URL and returned `403 Forbidden`.
 - one Windows preview database had an already-recorded schema-v30 checksum that differed from
   the canonical committed v30 checksum. The database itself passed SQLite integrity checking,
   but strict migration validation prevented startup before v31-v84 could run.
@@ -30,7 +32,7 @@ the following hold:
 - URL scheme and host are either both empty (the real Wails adapter form) or both form the exact
   `http://wails.localhost` pre-adapter shape used by focused compatibility tests.
 
-After validation, Prayu still clones the request, rebuilds `RequestURI`, clears URL authority,
+After validation, Universal-Code still clones the request, rebuilds `RequestURI`, clears URL authority,
 and pins Host/RemoteAddr to loopback before entering the Go API. Missing markers, substring-only
 user agents, wrong hosts, ports, partial authority, user info, fragments, and opaque URLs fail
 closed.
@@ -52,10 +54,10 @@ checksum, opens it through the normal Store path, verifies upgrade to v84, and p
 survives. An unknown checksum test remains fail-closed.
 
 The existing user database was first copied to
-`~/.cyberagent-workbench/backups/cyberagent-v30-before-v84-20260722.db` with SHA-256
+`~/.universal-code/backups/universal-code-v30-before-v84-20260722.db` with SHA-256
 `e092efbe22665bcfa310f9d5fd984241b974daedacc9065c58261e6bf55f6970`. A separate copy upgraded
 to v84 with `integrity_check=ok` before the original was opened. The rebuilt executable then
-rendered the full Prayu workbench and the distinct Settings page on Windows 11. After graceful
+rendered the full Universal-Code workbench and the distinct Settings page on Windows 11. After graceful
 close, the real database reported `integrity_check=ok` and schema v84.
 
 The final local gate passed `go test ./...`, secure Desktop tests, 38 frontend files / 137 tests,
@@ -65,7 +67,7 @@ binary SHA-256 is `91edfec6e209419e8416f28a3279ac75196c9dd6429a5942df39e7dd02f9c
 ## Consequences
 
 - A real rendered window, not compilation alone, is now required Desktop release evidence.
-- Historical local data upgrades in place; Prayu never deletes or resets it to recover startup.
+- Historical local data upgrades in place; Universal-Code never deletes or resets it to recover startup.
 - The compatibility alias is deliberately narrow and cannot authorize arbitrary migration
   history.
 - Windows 10 coverage, signing, and installer work remain release blockers; `release_ready`

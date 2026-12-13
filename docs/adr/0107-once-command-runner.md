@@ -1,5 +1,7 @@
 # ADR 0107: 工作区沙箱内的一次性通用命令 Runner
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0107-once-command-runner.md)
+
 > Execution and review paths are superseded by [ADR 0165](0165-retire-legacy-command-execution.md). This document records the historical design; stored evidence remains readable.
 
 Date: 2026-08-16
@@ -50,7 +52,7 @@ raw output/env/参数）。
 
 ## 后果 / Consequences
 
-- 操作者可用 `cyberagent once-command run` 在对应权限档内执行工作区范围命令，
+- 操作者可用 `universal-code once-command run` 在对应权限档内执行工作区范围命令，
   全程结构化、可审计、可终止。
 - 后续 PR：Supervisor 提案工具接入（Agent 发起、操作者 CLI/HTTP/Desktop 审阅）、
   Desktop 控制面与 OpenAPI。

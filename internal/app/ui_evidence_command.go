@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
-const uiEvidenceUsage = "usage: cyberagent ui-evidence " +
+const uiEvidenceUsage = "usage: universal-code ui-evidence " +
 	"list --run <run-id> [--status <status>] [--limit <n>] | " +
 	"show <attempt-id> | artifact <attempt-id> <artifact-id> --output <path>"
 
@@ -47,7 +47,7 @@ func (a *App) uiEvidenceList(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 || strings.TrimSpace(*runID) == "" {
-		return errors.New("usage: cyberagent ui-evidence list --run <run-id> [--status <status>] [--limit <n>]")
+		return errors.New("usage: universal-code ui-evidence list --run <run-id> [--status <status>] [--limit <n>]")
 	}
 	filter := uievidence.ListFilter{RunID: strings.TrimSpace(*runID),
 		Status: uievidence.Status(strings.TrimSpace(*status)), Limit: *limit}
@@ -70,7 +70,7 @@ func (a *App) uiEvidenceShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent ui-evidence show <attempt-id>")
+		return errors.New("usage: universal-code ui-evidence show <attempt-id>")
 	}
 	attemptID := fs.Arg(0)
 	attempt, err := a.store.GetUIEvidenceAttempt(ctx, attemptID)
@@ -102,7 +102,7 @@ func (a *App) uiEvidenceArtifact(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 || strings.TrimSpace(*output) == "" {
-		return errors.New("usage: cyberagent ui-evidence artifact <attempt-id> <artifact-id> --output <path>")
+		return errors.New("usage: universal-code ui-evidence artifact <attempt-id> <artifact-id> --output <path>")
 	}
 	artifact, err := a.store.GetUIEvidenceArtifact(ctx, fs.Arg(0), fs.Arg(1))
 	if err != nil {

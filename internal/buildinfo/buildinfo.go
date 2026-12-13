@@ -12,9 +12,7 @@ import (
 
 const DiagnosticProtocolVersion = "portable_build_diagnostic.v1"
 
-// ProductName is the user-facing application identity. Stable protocol,
-// module, credential, and data-directory identifiers intentionally retain
-// their CyberAgent names for backward compatibility.
+// ProductName is the user-facing application identity.
 const ProductName = "Universal-Code"
 
 // These values are intentionally reproducible inputs. Release builds set them
@@ -95,7 +93,7 @@ func currentReleaseMetadata() ReleaseMetadata {
 	modified, modifiedKnown := parseBool(Modified)
 	cgo := strings.TrimSpace(CGOEnabled)
 	trimpath := false
-	modulePath := "cyberagent-workbench"
+	modulePath := "github.com/CWNU-Open-Source-Community/Universal-Code"
 	goVersion := runtime.Version()
 	if info, ok := debug.ReadBuildInfo(); ok {
 		if strings.TrimSpace(info.GoVersion) != "" {

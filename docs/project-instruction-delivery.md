@@ -14,7 +14,7 @@ Discovery checks each directory from the Workspace root to the target. A non-emp
 explicitly ignored override falls back to `AGENTS.md`. Other invalid override
 files fail discovery. Superseded and skipped sources remain visible in the
 discovery explanation. `CLAUDE.md` and `.claude/CLAUDE.md` are both included,
-followed by `.prayu` instructions and rules. The hidden Claude file has the scope
+followed by `.universal-code` instructions and rules. The hidden Claude file has the scope
 of its containing project directory. All selected sources retain the existing
 path, size, UTF-8, redaction and workflow-only authority checks. New discovery
 results still require the existing confirmed refresh to replace a pinned Run.

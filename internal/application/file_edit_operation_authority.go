@@ -4,14 +4,14 @@ import (
 	"context"
 	"encoding/json"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/executionauth"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 // fileEditDispatchCheck binds the existing prepared apply transaction to the
@@ -202,7 +202,7 @@ func fileEditOperation(prepared fileedit.ApplyOperation, edit fileedit.Edit,
 	}
 	operation := toolcontract.Operation{ID: "file-edit:" + prepared.KeyDigest,
 		Kind: toolcontract.OperationFileWrite, ToolID: fileedit.ApprovalToolName(edit),
-		Component: toolcontract.ComponentRef{PackageID: "traverse-board", ComponentID: "workspace-files"},
+		Component: toolcontract.ComponentRef{PackageID: "universal-code", ComponentID: "workspace-files"},
 		AdapterID: "host-rooted-files", AdapterRevision: "1",
 		InputFingerprint: fileedit.HashText(string(raw)), Targets: targets, Effects: effects}
 	return operation, operation.Validate()

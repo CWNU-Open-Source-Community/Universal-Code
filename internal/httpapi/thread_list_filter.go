@@ -3,7 +3,7 @@ package httpapi
 import (
 	"context"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // Scan stored creation pages rather than filtering the browser's loaded history.

@@ -115,19 +115,19 @@ jobs:
           import json, os, subprocess
           plan = json.loads(os.environ["GO_PLAN"])
           packages = [name for name in (
-              "cyberagent-workbench/internal/releasegate",
-              "cyberagent-workbench/internal/producte2e",
+              "github.com/CWNU-Open-Source-Community/Universal-Code/internal/releasegate",
+              "github.com/CWNU-Open-Source-Community/Universal-Code/internal/producte2e",
           ) if name not in plan.get("test", [])]
           if packages:
               subprocess.run(["go", "test", "-count=1", *packages], check=True)
           PY
       - name: Set up Node for native package preparation verification
-        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'cyberagent-workbench/internal/dependencycache') }}
+        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache') }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
       - name: Prepare integrity-pinned package preparation fixtures
-        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'cyberagent-workbench/internal/dependencycache') }}
+        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache') }}
         run: |
           python - <<'PY'
           import base64, hashlib, io, os, pathlib, shutil, tarfile, urllib.request
@@ -145,14 +145,14 @@ jobs:
           npm_archive = target / "is-number-7.0.0.tgz"
           npm_archive.write_bytes(npm_data)
           with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"TRAVERSE_PNPM_TEST_NODE={shutil.which('node')}\n")
-              env.write(f"TRAVERSE_PNPM_TEST_CLI={target / 'package/bin/pnpm.cjs'}\n")
-              env.write(f"TRAVERSE_NPM_TEST_NODE={shutil.which('node')}\n")
-              env.write(f"TRAVERSE_NPM_TEST_CLI={pathlib.Path(shutil.which('npm')).resolve()}\n")
-              env.write(f"TRAVERSE_NPM_TEST_TARBALL={npm_archive}\n")
+              env.write(f"UNIVERSAL_CODE_PNPM_TEST_NODE={shutil.which('node')}\n")
+              env.write(f"UNIVERSAL_CODE_PNPM_TEST_CLI={target / 'package/bin/pnpm.cjs'}\n")
+              env.write(f"UNIVERSAL_CODE_NPM_TEST_NODE={shutil.which('node')}\n")
+              env.write(f"UNIVERSAL_CODE_NPM_TEST_CLI={pathlib.Path(shutil.which('npm')).resolve()}\n")
+              env.write(f"UNIVERSAL_CODE_NPM_TEST_TARBALL={npm_archive}\n")
           PY
       - name: Prepare integrity-pinned Cargo verification fixture
-        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'cyberagent-workbench/internal/dependencycache') }}
+        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache') }}
         run: |
           python - <<'PY'
           import hashlib, os, pathlib, subprocess, urllib.request
@@ -163,11 +163,11 @@ jobs:
           archive.write_bytes(data)
           cargo = subprocess.check_output(["rustup", "which", "cargo"], text=True).strip()
           with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"TRAVERSE_CARGO_TEST_BIN={cargo}\n")
-              env.write(f"TRAVERSE_CARGO_TEST_CRATE={archive}\n")
+              env.write(f"UNIVERSAL_CODE_CARGO_TEST_BIN={cargo}\n")
+              env.write(f"UNIVERSAL_CODE_CARGO_TEST_CRATE={archive}\n")
           PY
       - name: Prepare integrity-pinned Bun offline verification inputs
-        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'cyberagent-workbench/internal/dependencycache') }}
+        if: ${{ contains(fromJSON(needs.classify.outputs.go_plan).test, 'github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache') }}
         run: |
           python - <<'PY'
           import base64, hashlib, io, os, pathlib, urllib.request, zipfile
@@ -181,11 +181,11 @@ jobs:
               binary.write_bytes(archive.read("bun-linux-x64/bun"))
               binary.chmod(0o700)
           fixtures = [
-              ("is-number-7.0.0.tgz", "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz", "41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==", "TRAVERSE_BUN_TEST_TARBALL"),
-              ("colors-1.6.0.tgz", "https://registry.npmjs.org/@colors/colors/-/colors-1.6.0.tgz", "Ir+AOibqzrIsL6ajt3Rz3LskB7OiMVHqltZmspbW/TJuTVuyOMirVqAkjfY6JISiLHgyNqicAC8AyHHGzNd/dA==", "TRAVERSE_BUN_TEST_SCOPED_TARBALL"),
+              ("is-number-7.0.0.tgz", "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz", "41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==", "UNIVERSAL_CODE_BUN_TEST_TARBALL"),
+              ("colors-1.6.0.tgz", "https://registry.npmjs.org/@colors/colors/-/colors-1.6.0.tgz", "Ir+AOibqzrIsL6ajt3Rz3LskB7OiMVHqltZmspbW/TJuTVuyOMirVqAkjfY6JISiLHgyNqicAC8AyHHGzNd/dA==", "UNIVERSAL_CODE_BUN_TEST_SCOPED_TARBALL"),
           ]
           with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"TRAVERSE_BUN_TEST_BIN={binary}\n")
+              env.write(f"UNIVERSAL_CODE_BUN_TEST_BIN={binary}\n")
               for name, url, digest, variable in fixtures:
                   data = urllib.request.urlopen(url, timeout=60).read()
                   if hashlib.sha512(data).digest() != base64.b64decode(digest):
@@ -328,8 +328,8 @@ jobs:
       - name: Install reviewed real language servers
         shell: pwsh
         run: |
-          $goBin = Join-Path $env:RUNNER_TEMP "prayu-gopls"
-          $tsRoot = Join-Path $env:RUNNER_TEMP "prayu-typescript-lsp"
+          $goBin = Join-Path $env:RUNNER_TEMP "universal-code-gopls"
+          $tsRoot = Join-Path $env:RUNNER_TEMP "universal-code-typescript-lsp"
           New-Item -ItemType Directory -Path $goBin -Force | Out-Null
           $env:GOBIN = $goBin
           go install golang.org/x/tools/gopls@v0.21.1
@@ -347,11 +347,11 @@ jobs:
               throw "reviewed real LSP dependency is unavailable: $path"
             }
           }
-          "CYBERAGENT_GOPLS_SMOKE_BINARY=$gopls" | Out-File `
+          "UNIVERSAL_CODE_GOPLS_SMOKE_BINARY=$gopls" | Out-File `
             -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "CYBERAGENT_TYPESCRIPT_LSP_SMOKE_NODE=$node" | Out-File `
+          "UNIVERSAL_CODE_TYPESCRIPT_LSP_SMOKE_NODE=$node" | Out-File `
             -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "CYBERAGENT_TYPESCRIPT_LSP_SMOKE_CLI=$typescriptServer" | Out-File `
+          "UNIVERSAL_CODE_TYPESCRIPT_LSP_SMOKE_CLI=$typescriptServer" | Out-File `
             -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Exercise reviewed gopls and TypeScript LSP tool sets
         run: >-
@@ -494,7 +494,7 @@ jobs:
           "$audit_root/cargo-audit-x86_64-unknown-linux-gnu-v${CARGO_AUDIT_VERSION}/cargo-audit" \
             audit --no-fetch --no-yanked --db "$advisory_db" --file Cargo.lock
       - name: Build deterministic Rust fixture
-        run: cargo build --locked --bin cyberagent-analyzer-fixture
+        run: cargo build --locked --bin universal-code-analyzer-fixture
       - name: Build embedded WASI analyzer fixture
         working-directory: .
         run: ./scripts/build-embedded-wasi.sh
@@ -502,13 +502,13 @@ jobs:
         id: verify-wasi
         working-directory: .
         env:
-          REBUILT_WASI_FIXTURE: ${{ github.workspace }}/analyzers/target/wasm32-wasip1/release/cyberagent-analyzer-fixture.wasm
-          EMBEDDED_WASI_FIXTURE: ${{ github.workspace }}/internal/analyzer/embedded/cyberagent-analyzer-fixture.wasm
+          REBUILT_WASI_FIXTURE: ${{ github.workspace }}/analyzers/target/wasm32-wasip1/release/universal-code-analyzer-fixture.wasm
+          EMBEDDED_WASI_FIXTURE: ${{ github.workspace }}/internal/analyzer/embedded/universal-code-analyzer-fixture.wasm
         run: |
           if ! cmp --silent "$REBUILT_WASI_FIXTURE" "$EMBEDDED_WASI_FIXTURE"; then
             echo "The Rust fixture and the product-embedded WASI module differ."
             sha256sum "$REBUILT_WASI_FIXTURE" "$EMBEDDED_WASI_FIXTURE"
-            echo "Run ./scripts/build-embedded-wasi.sh and replace internal/analyzer/embedded/cyberagent-analyzer-fixture.wasm."
+            echo "Run ./scripts/build-embedded-wasi.sh and replace internal/analyzer/embedded/universal-code-analyzer-fixture.wasm."
             exit 1
           fi
           sha256sum "$EMBEDDED_WASI_FIXTURE"
@@ -517,18 +517,18 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rebuilt-wasi-fixture
-          path: analyzers/target/wasm32-wasip1/release/cyberagent-analyzer-fixture.wasm
+          path: analyzers/target/wasm32-wasip1/release/universal-code-analyzer-fixture.wasm
           if-no-files-found: error
           retention-days: 1
       - name: Verify embedded WASI boundaries and shared protocol fixtures
         working-directory: .
         env:
-          CYBERAGENT_WASI_FIXTURE: ${{ github.workspace }}/analyzers/target/wasm32-wasip1/release/cyberagent-analyzer-fixture.wasm
+          UNIVERSAL_CODE_WASI_FIXTURE: ${{ github.workspace }}/analyzers/target/wasm32-wasip1/release/universal-code-analyzer-fixture.wasm
         run: go test -count=1 ./internal/analyzer -run '^Test(AnalyzerEmbeddedWASIProductionFixtureAssessment|AnalyzerProtocolSharedGoldenVectors|ArchiveInventorySharedGoldenVectors)$'
       - name: Verify Linux analyzer conformance boundaries
         working-directory: .
         env:
-          CYBERAGENT_ANALYZER_CONFORMANCE_BINARY: ${{ github.workspace }}/analyzers/target/debug/cyberagent-analyzer-fixture
+          UNIVERSAL_CODE_ANALYZER_CONFORMANCE_BINARY: ${{ github.workspace }}/analyzers/target/debug/universal-code-analyzer-fixture
         run: go test -count=1 ./internal/analyzer -run '^Test(SubprocessConformance|AnalyzerResultStaging|Analyzer(ImmutableHandleHandoff|DedicatedLowPrivilegeIdentity|ReadOnlyFilesystemPrivateStaging)Conformance)'
 
   desktop:
@@ -537,7 +537,7 @@ jobs:
     if: ${{ !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.native == 'true' }}
     runs-on: windows-latest
     env:
-      TRAVERSE_BOARD_LOCAL_SANDBOX_TEST_HOST_PREP: '1'
+      UNIVERSAL_CODE_LOCAL_SANDBOX_TEST_HOST_PREP: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up repository-pinned Go
@@ -552,11 +552,11 @@ jobs:
       - name: Prepare official Go at the fixed native installation path
         shell: pwsh
         env:
-          TRAVERSE_CI_GO_VERSION: ${{ steps.windows-go.outputs.go-version }}
+          UNIVERSAL_CODE_CI_GO_VERSION: ${{ steps.windows-go.outputs.go-version }}
         run: |
           ./scripts/tests/prepare-windows-fixed-go.tests.ps1
           ./scripts/tests/desktop-toolchain.tests.ps1
-          ./scripts/prepare-windows-fixed-go.ps1 -ExpectedGoVersion $env:TRAVERSE_CI_GO_VERSION
+          ./scripts/prepare-windows-fixed-go.ps1 -ExpectedGoVersion $env:UNIVERSAL_CODE_CI_GO_VERSION
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
@@ -568,7 +568,7 @@ jobs:
         run: rustup toolchain install 1.97.1 --profile minimal
       - name: Build deterministic Rust fixture
         working-directory: analyzers
-        run: cargo +1.97.1 build --locked --bin cyberagent-analyzer-fixture
+        run: cargo +1.97.1 build --locked --bin universal-code-analyzer-fixture
       - name: Build embedded renderer
         working-directory: web
         run: |
@@ -606,8 +606,8 @@ jobs:
           if ($fixedOperatorExitCode -ne 0) { exit $fixedOperatorExitCode }
           if ($fixedRunnerExitCode -ne 0) { exit $fixedRunnerExitCode }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:TRAVERSE_BOARD_NODE_LPAC_FIXTURE = Split-Path -Parent (Get-Command node.exe -ErrorAction Stop).Source
-          $env:TRAVERSE_BOARD_GO_LPAC_FIXTURE = go env GOROOT
+          $env:UNIVERSAL_CODE_NODE_LPAC_FIXTURE = Split-Path -Parent (Get-Command node.exe -ErrorAction Stop).Source
+          $env:UNIVERSAL_CODE_GO_LPAC_FIXTURE = go env GOROOT
           go test -v -count=1 -timeout 10m ./internal/sandbox -run '^Test(WindowsLocal(Sandbox|Backend|Process|FailedStart|ToolchainPreflight|NodeEnvironment|NamedPipeNamespace)|PreparedLocalCache)'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Local command manifests bind Windows drive roots and LPAC policy.
@@ -661,7 +661,7 @@ jobs:
       - name: Verify Windows analyzer conformance boundaries
         shell: pwsh
         run: |
-          $env:CYBERAGENT_ANALYZER_CONFORMANCE_BINARY = Join-Path $env:GITHUB_WORKSPACE "analyzers\target\debug\cyberagent-analyzer-fixture.exe"
+          $env:UNIVERSAL_CODE_ANALYZER_CONFORMANCE_BINARY = Join-Path $env:GITHUB_WORKSPACE "analyzers\target\debug\universal-code-analyzer-fixture.exe"
           go test -v -count=1 ./internal/analyzer -run '^Test(SubprocessConformance|AnalyzerResultStaging|AnalyzerSandboxEnforcementConformance|Analyzer(ImmutableHandleHandoff|DedicatedLowPrivilegeIdentity|ReadOnlyFilesystemPrivateStaging)Conformance)'
       - name: Verify desktop boundaries without packaging
         if: ${{ needs.classify.outputs.packaging != 'true' }}
@@ -669,7 +669,7 @@ jobs:
         run: |
           go test -count=1 ./internal/desktop ./internal/webui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test -count=1 -tags "desktop,wv2runtime.error" ./cmd/cyberagent-desktop ./web
+          go test -count=1 -tags "desktop,wv2runtime.error" ./cmd/universal-code-desktop ./web
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify portable Desktop shell
         if: ${{ needs.classify.outputs.packaging == 'true' }}
@@ -692,7 +692,7 @@ jobs:
           cache: true
       - name: Verify Local Sandbox on the Windows 2022 compatibility host
         env:
-          TRAVERSE_BOARD_LOCAL_SANDBOX_TEST_HOST_PREP: '1'
+          UNIVERSAL_CODE_LOCAL_SANDBOX_TEST_HOST_PREP: '1'
         run: go test -v -count=1 -timeout 10m ./internal/sandbox -run '^TestWindowsLocalSandbox'
       - name: Verify real Edge UI evidence matrix and regression detection
         shell: pwsh
@@ -717,7 +717,7 @@ jobs:
               ($directTempParentItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             throw "Windows system volume root is indirect"
           }
-          $directTempName = "cyberagent-ui-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          $directTempName = "universal-code-ui-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
           $directTempRoot = Join-Path $directTempParent $directTempName
           $resolvedTempParent = [System.IO.Path]::GetFullPath((Split-Path -Parent $directTempRoot))
           if (-not [string]::Equals(
@@ -808,8 +808,8 @@ jobs:
             $start.Environment.Clear()
             $processEnvironment = [ordered]@{
               APPDATA = $userRoamingAppData
-              CYBERAGENT_UI_EVIDENCE_ARTIFACT_DIR = $directArtifactDirectory
-              CYBERAGENT_UI_EVIDENCE_SMOKE = "1"
+              UNIVERSAL_CODE_UI_EVIDENCE_ARTIFACT_DIR = $directArtifactDirectory
+              UNIVERSAL_CODE_UI_EVIDENCE_SMOKE = "1"
               GITHUB_ACTIONS = "true"
               GIT_CONFIG_COUNT = "1"
               # Git for Windows 2.56/UCRT requires lowercase nul here.

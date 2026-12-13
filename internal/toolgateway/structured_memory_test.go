@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/toolbudget"
-	"cyberagent-workbench/internal/waitgraph"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/waitgraph"
 )
 
 type trackedStructuredStore struct {

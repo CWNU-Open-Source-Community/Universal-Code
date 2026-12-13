@@ -2,12 +2,12 @@
 .v2-identity-disclosure > summary { border-radius: 6px; cursor: pointer; padding: 4px 6px; }
 .v2-identity-disclosure > summary:hover { background: var(--v2-control-hover); color: var(--v2-ink); }
 .v2-identity-disclosure > summary:focus-visible,
-.v2-identity-disclosure-content > button:focus-visible { outline: 2px solid var(--prayu-focus); outline-offset: 2px; }
+.v2-identity-disclosure-content > button:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
 .v2-identity-disclosure-content { border-left: 1px solid var(--v2-border); margin: 8px 0 0 6px; padding: 2px 0 2px 12px; }
 .v2-identity-disclosure-content dl { margin: 0 0 10px; }
 .v2-identity-disclosure-content dt { font-weight: 500; margin-bottom: 4px; }
 .v2-identity-disclosure-content dd { color: var(--v2-ink); line-height: 1.55; margin: 0; overflow-wrap: anywhere; user-select: text; }
-.v2-identity-disclosure-content code { font-family: var(--prayu-font-mono); font-size: inherit; }
+.v2-identity-disclosure-content code { font-family: var(--universal-code-font-mono); font-size: inherit; }
 .v2-identity-disclosure-content > button { background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: 6px; color: var(--v2-ink); cursor: pointer; font: inherit; min-height: 30px; padding: 4px 9px; }
 .v2-identity-disclosure-content > button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--v2-control-hover); }
 .v2-identity-disclosure-content > button:disabled,

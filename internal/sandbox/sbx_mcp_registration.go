@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/sbxmcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sbxmcp"
 )
 
 const sbxMCPRegistrationLimit = 64 * 1024
@@ -38,7 +38,7 @@ func sbxVerifyHelperRegistration(ctx context.Context, name, executable, arg stri
 }
 
 func sbxMCPHelperName(name string) bool {
-	const prefix = "traverse-empty-"
+	const prefix = "universal-code-empty-"
 	if len(name) != len(prefix)+32 || !strings.HasPrefix(name, prefix) {
 		return false
 	}

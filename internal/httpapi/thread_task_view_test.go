@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 func TestThreadTranscriptTaskViewPreservesExactEndingAndOptionalFields(t *testing.T) {

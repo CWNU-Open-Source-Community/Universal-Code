@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
 )
 
 type synchronizedBuffer struct {
@@ -23,10 +23,10 @@ type synchronizedBuffer struct {
 
 func TestAPIOpenAPICLIPrintsAndWritesCanonicalContractWithoutRuntimeState(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "runtime-not-created")
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -103,10 +103,10 @@ func waitForAPIProcessOutput(t *testing.T, stdout *synchronizedBuffer,
 
 func TestAPIServeCLIStartsAuthenticatedLoopbackServerWithoutPersistingToken(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 	token := "cli-api-token-0123456789-abcdefghijkl"
 	controlToken := "cli-control-token-0123456789-abcdefgh"
 	t.Setenv(apiTokenEnvironment, token)
@@ -275,7 +275,7 @@ func TestAPIServeCLIStartsAuthenticatedLoopbackServerWithoutPersistingToken(t *t
 }
 
 func TestAPIServeCLIRejectsInvalidExecutionPermissionStartupGates(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	t.Setenv(apiTokenEnvironment, "")
 	t.Setenv(apiControlTokenEnvironment, "")
 	var stdout bytes.Buffer
@@ -294,7 +294,7 @@ func TestAPIServeCLIRejectsInvalidExecutionPermissionStartupGates(t *testing.T) 
 		"api", "serve", "--enable-permission-control",
 	}, &stdout, &stderr)
 	if code != 2 || !strings.Contains(stderr.String(),
-		"require CYBERAGENT_API_CONTROL_TOKEN") {
+		"require UNIVERSAL_CODE_API_CONTROL_TOKEN") {
 		t.Fatalf("missing control token stdout=%q stderr=%q code=%d",
 			stdout.String(), stderr.String(), code)
 	}
@@ -304,7 +304,7 @@ func TestAPIServeCLIRejectsInvalidExecutionPermissionStartupGates(t *testing.T) 
 		"api", "serve", "--enable-workspace-import",
 	}, &stdout, &stderr)
 	if code != 2 || !strings.Contains(stderr.String(),
-		"--enable-workspace-import requires CYBERAGENT_API_CONTROL_TOKEN") {
+		"--enable-workspace-import requires UNIVERSAL_CODE_API_CONTROL_TOKEN") {
 		t.Fatalf("workspace import accepted missing control token: stdout=%q stderr=%q code=%d",
 			stdout.String(), stderr.String(), code)
 	}
@@ -354,12 +354,12 @@ func TestAPIServeCLIRejectsInvalidExecutionPermissionStartupGates(t *testing.T) 
 
 func TestAPIServeCLIGeneratesUsableProcessToken(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	t.Setenv(apiTokenEnvironment, "")
 	t.Setenv(apiControlTokenEnvironment, "")
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	var stdout synchronizedBuffer
@@ -420,10 +420,10 @@ func TestAPIServeCLIHostsImmutableWebUIWithoutWeakeningAPI(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(uiDirectory, "assets", "index-AbCd1234.js"), assetBody, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "")
 	token := "cli-web-token-0123456789-abcdefghijkl"
 	t.Setenv(apiTokenEnvironment, token)
 	t.Setenv(apiControlTokenEnvironment, "")
@@ -464,7 +464,7 @@ func TestAPIServeCLIHostsImmutableWebUIWithoutWeakeningAPI(t *testing.T) {
 		!strings.Contains(csp, "style-src 'self' 'nonce-"+nonce+"';") ||
 		!strings.Contains(csp, "style-src-attr 'unsafe-inline';") || strings.Contains(csp, "unsafe-eval") ||
 		uiResponse.Header.Get("Cache-Control") != "no-store" || uiResponse.Header.Get("ETag") != "" ||
-		uiResponse.Header.Get("X-CyberAgent-UI-Version") != "web-ui.v1" {
+		uiResponse.Header.Get("X-Universal-Code-UI-Version") != "web-ui.v1" {
 		t.Fatalf("unexpected hosted UI response: status=%d headers=%#v body=%q err=%v",
 			uiResponse.StatusCode, uiResponse.Header, servedIndex, readErr)
 	}
@@ -517,7 +517,7 @@ func TestAPIServeCLIHostsImmutableWebUIWithoutWeakeningAPI(t *testing.T) {
 }
 
 func TestAPIServeCLIRejectsUnsafeConfiguration(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	missingUI := filepath.Join(t.TempDir(), "missing-ui")
 	tests := []struct {
 		name         string

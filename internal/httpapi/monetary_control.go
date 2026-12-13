@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
 )
 
 const (
@@ -88,7 +88,7 @@ func (a *API) servePriceSnapshots(writer http.ResponseWriter, request *http.Requ
 	switch request.Method {
 	case http.MethodGet:
 		if !a.authorized(request, a.tokenHash) {
-			writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+			writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 			a.writeError(writer, requestID,
 				apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"),
 				http.StatusUnauthorized)

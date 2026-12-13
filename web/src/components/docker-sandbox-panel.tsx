@@ -50,7 +50,7 @@ export function DockerSandboxPanel({ client, runID = "", threadID }: { client: A
     </dl>}
     <details><summary>{t("准备固定镜像与启动配置", "Prepare a pinned image and startup settings")}</summary>
       <p>{t("使用已审阅的 Linux 镜像，包含要运行的 Go、Node、Python 或 Rust 工具链和 standard-code-docker-runner.v2。项目依赖需预先放入镜像或项目，离线容器使用它们完成工作。镜像配置需清空继承的环境变量与卷。", "Use a reviewed Linux image containing the Go, Node, Python, or Rust toolchains you need and standard-code-docker-runner.v2. Prepare project dependencies in the image or project for offline execution. Clear inherited image environment variables and volumes.")}</p>
-      <p>{t("核对镜像后，将实际 sha256 摘要设为 CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST，并在桌面启动参数中启用下列选项。", "After reviewing the image, set its actual sha256 digest as CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST and enable these Desktop startup options.")}</p>
+      <p>{t("核对镜像后，将实际 sha256 摘要设为 UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST，并在桌面启动参数中启用下列选项。", "After reviewing the image, set its actual sha256 digest as UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST and enable these Desktop startup options.")}</p>
       <code>--enable-profile-control --enable-permission-control --enable-workspace-sandbox --enable-docker-execution --enable-run-execution</code>
       <p>{t("镜像构建步骤见项目文档 docs/standard-code-docker.md。刷新环境会检查现有镜像。", "Image build steps are in docs/standard-code-docker.md. Refresh environment checks the existing image.")}</p>
       {value?.image_digest && <p>{t("当前固定摘要", "Current pinned digest")}: <code>{value.image_digest}</code></p>}

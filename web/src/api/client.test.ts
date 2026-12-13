@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { APIClient, clientCapabilitiesFromRuntime } from "./client";
 import type { ProviderDefinitionView, RunEventStreamView, RunLifecycleControlView,
@@ -11,6 +12,12 @@ const healthEnvelope = {
   request_id: "req-health",
   data: { status: "ok", api_version: "api.v1", app_version: "test", schema_version: 37 },
 };
+
+function markdownDownload(filename: string, content: string) {
+  const bytes = new TextEncoder().encode(content);
+  return { filename, format: "markdown", mime_type: "text/markdown; charset=utf-8",
+    content, content_bytes: bytes.length, content_sha256: createHash("sha256").update(bytes).digest("hex") };
+}
 
 function commandRuntimeAdapterData() {
   return {
@@ -73,7 +80,7 @@ function runtimeCapabilitiesData(overrides: Record<string, unknown> = {}) {
 function capabilityReadinessEnvelope(): typeof currentPausedPlanReadiness {
   // Go checks the committed specimen against its real HTTP response. A focused
   // cross-language run can also parse the exact envelope exported by that test.
-  const path = process.env.TRAVERSE_TEST_READINESS_OUTPUT;
+  const path = process.env.UNIVERSAL_CODE_TEST_READINESS_OUTPUT;
   return path ? JSON.parse(readFileSync(path, "utf8")) : currentPausedPlanReadiness;
 }
 
@@ -593,7 +600,7 @@ describe("APIClient", () => {
     const metadata = { ...uiEvidencePassedBundleData().artifacts[1],
       bytes: content.byteLength, sha256 } as UIEvidenceArtifactMetadata;
     const headers = { "Content-Type": metadata.mime, ETag: `"${sha256}"`,
-      "X-CyberAgent-Content-SHA256": sha256, "X-CyberAgent-Evidence-Untrusted": "true" };
+      "X-Universal-Code-Content-SHA256": sha256, "X-Universal-Code-Evidence-Untrusted": "true" };
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(content, { headers }))
       .mockResolvedValueOnce(new Response(new Uint8Array([...content, 1]), { headers }));
     vi.stubGlobal("fetch", fetchMock);
@@ -3034,7 +3041,7 @@ describe("APIClient", () => {
       mission_id: "mission-1", session_id: "session-1", workspace_id: "workspace-1",
       executable_path: "C:\\Program Files\\Go\\bin\\go.exe",
       executable_sha256: "a".repeat(64), argv: ["test", "./internal/application"],
-      working_directory: "D:\\GitProjects\\Prayu",
+      working_directory: "D:\\GitProjects\\Universal-Code",
       environment_policy: "sanitized_host_environment.v1",
       environment_keys: ["PATH", "SYSTEMROOT"], environment_sha256: "b".repeat(64),
       network_intent: "host", timeout_milliseconds: 120_000,
@@ -3167,7 +3174,7 @@ describe("APIClient", () => {
       mission_id: "mission-1", session_id: "session-1", workspace_id: "workspace-1",
       executable_path: "C:\\Program Files\\Go\\bin\\go.exe",
       executable_sha256: "a".repeat(64), argv: ["test", "./internal/application"],
-      working_directory: "D:\\GitProjects\\Prayu",
+      working_directory: "D:\\GitProjects\\Universal-Code",
       environment_policy: "sanitized_host_environment.v1", environment_keys: ["PATH"],
       environment_sha256: "b".repeat(64), network_intent: "host",
       timeout_milliseconds: 120_000, purpose: "Download a declared module and verify it",
@@ -3952,7 +3959,7 @@ describe("APIClient", () => {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const contentSHA256 = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     const exported = { protocol_version: "code_handoff_export.v1", format: "json",
-      filename: "cyberagent-code-handoff-run-1.json", mime_type: "application/json",
+      filename: "universal-code-code-handoff-run-1.json", mime_type: "application/json",
       run_id: "run-1", source_event_sequence: 42, generated_at: "2026-07-19T12:00:00Z",
       content_sha256: contentSHA256, content_bytes: bytes.length, content,
       read_only: true, download_only: true, private_bodies: false, resume_authorized: false,
@@ -3982,6 +3989,13 @@ describe("APIClient", () => {
       "/api/v1/workspaces/workspace-1/repository-history");
     expect(String(fetchMock.mock.calls[3]?.[0])).toBe(
       "/api/v1/runs/run-1/code-handoff/export?format=json");
+
+    const markdown = { ...exported, ...markdownDownload("universal-code-code-handoff-run-1.md",
+      "# Universal-Code Code Handoff\n\n- Source event high-water: `42`\n\n" +
+      "Coverage: 1/1 items observed, 1 explicit associations, 0 contradictory items.\n\n" +
+      "Receipt metadata reviews: 0 confirmed, 0 disputed.\n") };
+    fetchMock.mockResolvedValueOnce(envelope(markdown));
+    await expect(client.codeHandoffExport("run-1", "markdown")).resolves.toEqual(markdown);
   });
 
   it("verifies exact bounded verification snapshot downloads before returning content", async () => {
@@ -4015,7 +4029,7 @@ describe("APIClient", () => {
     const exported = {
       protocol_version: "operator_verification_plan_item_snapshot_export.v1",
       snapshot_protocol_version: "operator_verification_plan_item_snapshot.v1", format: "json",
-      filename: "cyberagent-verification-snapshot-run-1-plan-1-item-1.json",
+      filename: "universal-code-verification-snapshot-run-1-plan-1-item-1.json",
       mime_type: "application/json", run_id: "run-1", session_id: "session-1",
       workspace_id: "workspace-1", plan_id: "plan-1", plan_sha256: planSHA,
       plan_item_ordinal: 1, plan_item_sha256: itemSHA,
@@ -4046,6 +4060,13 @@ describe("APIClient", () => {
       .rejects.toThrow("read-only boundary");
     await expect(client.verificationPlanItemSnapshotExport("run-1", "plan-1", 1, "json"))
       .rejects.toThrow("metadata does not match");
+
+    const markdown = { ...exported, ...markdownDownload("universal-code-verification-snapshot-run-1-plan-1-item-1.md",
+      "# Universal-Code Verification Snapshot\n\n- Run: `run-1`\n- Plan: `plan-1`\n- Item: `1`\n" +
+      "- Snapshot event high-water: `9`\n\nThis is a read-only metadata snapshot.\n") };
+    fetchMock.mockResolvedValueOnce(envelope(markdown));
+    await expect(client.verificationPlanItemSnapshotExport("run-1", "plan-1", 1, "markdown"))
+      .resolves.toEqual(markdown);
   });
 
   it("validates exact commit metadata and explicit plan evidence coverage", async () => {

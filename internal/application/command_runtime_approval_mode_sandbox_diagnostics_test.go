@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // B11 diagnostics retain B10's foreground assertions unchanged. The longer
@@ -60,7 +60,7 @@ func (p *sandboxApprovalProbe) sample(stop <-chan struct{}, done chan<- struct{}
 				}
 				var frames []string
 				for _, line := range strings.Split(stack, "\n") {
-					if strings.HasPrefix(line, "cyberagent-workbench/internal/repository.") || strings.HasPrefix(line, "cyberagent-workbench/internal/application.") {
+					if strings.HasPrefix(line, "github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository.") || strings.HasPrefix(line, "github.com/CWNU-Open-Source-Community/Universal-Code/internal/application.") {
 						if index := strings.LastIndex(line, "("); index >= 0 {
 							line = line[:index]
 						}

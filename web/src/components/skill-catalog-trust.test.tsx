@@ -7,7 +7,7 @@ import { LocaleProvider } from "../lib/locale";
 import { SkillCatalogTrust } from "./skill-catalog-trust";
 
 it("uses a fresh explicit confirmation and version when restoring revoked Catalog trust", async () => {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   let publisher = { fingerprint: "a".repeat(64), public_key: btoa("a".repeat(32)), name: "Team", team: "",
     trust_class: "trusted", created_at: "2026-10-16T00:00:00Z", updated_at: "2026-10-16T00:00:01Z" };
   const listSkillCatalogPublishers = vi.fn(async () => ({ protocol_version: "skill-catalog-control.v1", control_enabled: true, publishers: [publisher] }));

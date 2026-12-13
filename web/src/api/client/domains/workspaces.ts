@@ -212,7 +212,7 @@ export class WorkspacesClient {
     if (!response.ok) throw await this.transport.responseError(response);
     if (response.headers.get("content-type") !== metadata.mime_type ||
       response.headers.get("etag") !== `"${metadata.sha256}"` ||
-      response.headers.get("x-cyberagent-content-sha256") !== metadata.sha256 ||
+      response.headers.get("x-universal-code-content-sha256") !== metadata.sha256 ||
       response.headers.get("content-length") !== String(metadata.byte_size) || (!response.body && metadata.byte_size !== 0)) {
       throw new APIRequestError("附件内容已变化或无法验证，请重新读取。", "INVALID_RESPONSE", 502);
     }

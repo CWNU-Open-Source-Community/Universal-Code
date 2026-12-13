@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestResponsesBillingFailureStopsDiagnosticAndQualification(t *testing.T) {

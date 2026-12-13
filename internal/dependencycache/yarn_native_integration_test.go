@@ -18,15 +18,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // Runs only this test's generated project, using an explicitly supplied Yarn
 // CLI. Product execution continues to require the fixed Docker toolchain.
 func TestYarnNativeOfflineMirror(t *testing.T) {
-	node, cli := os.Getenv("TRAVERSE_YARN_TEST_NODE"), os.Getenv("TRAVERSE_YARN_TEST_CLI")
+	node, cli := os.Getenv("UNIVERSAL_CODE_YARN_TEST_NODE"), os.Getenv("UNIVERSAL_CODE_YARN_TEST_CLI")
 	if node == "" || cli == "" {
-		t.Skip("set TRAVERSE_YARN_TEST_NODE and TRAVERSE_YARN_TEST_CLI for native Yarn verification")
+		t.Skip("set UNIVERSAL_CODE_YARN_TEST_NODE and UNIVERSAL_CODE_YARN_TEST_CLI for native Yarn verification")
 	}
 	for _, tool := range []string{node, cli} {
 		if info, err := os.Stat(tool); !filepath.IsAbs(tool) || err != nil || !info.Mode().IsRegular() {

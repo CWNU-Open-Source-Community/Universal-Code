@@ -30,7 +30,7 @@
 **查看上下文 → 摘要与压缩 → 压缩当前对话** 支持填写压缩重点。CLI 等价入口为：
 
 ```powershell
-cyberagent thread compact <thread-id> --focus "保留持续限制、已做决定和未完成工作" --json
+universal-code thread compact <thread-id> --focus "保留持续限制、已做决定和未完成工作" --json
 ```
 
 压缩只在当前任务没有活动执行或待处理用户输入时开始；保留最近 4 条消息，摘要与较早
@@ -54,7 +54,7 @@ Kimi 继续保留要求的原生推理历史，不因普通的消息条数阈值
 
 ### 一条不可跨越的边界
 
-“长期存在”不代表“更高优先级”。针路簿按以下顺序解释上下文：
+“长期存在”不代表“更高优先级”。Universal-Code按以下顺序解释上下文：
 
 1. 系统与操作者当前输入；
 2. Go 运行时安全策略、Scope、Policy、预算和当前权限快照；
@@ -72,19 +72,19 @@ Tool、Network、Secret、Debug、Plugin、Hook、MCP、审批、Credential、�
 
 - 每一级目录中优先读取非空 `AGENTS.override.md`；缺失、空白或显式忽略时回退到同目录 `AGENTS.md`；
 - 每一级目录中的 `CLAUDE.md` 与 `.claude/CLAUDE.md`，后者使用所在项目目录的 scope；
-- 每一级目录中的 `.prayu/instructions.md`；
-- 每一级目录下 `.prayu/rules/**/*.md` 的稳定字典序集合；
-- Workspace 根的 `.prayu/instructions.ignore`，用于排除规范的相对路径 glob。
+- 每一级目录中的 `.universal-code/instructions.md`；
+- 每一级目录下 `.universal-code/rules/**/*.md` 的稳定字典序集合；
+- Workspace 根的 `.universal-code/instructions.ignore`，用于排除规范的相对路径 glob。
 
 顺序从 Workspace 根到目标所在目录，越近的目录优先级越高；同一级依次为
-所选 AGENTS 文件、`CLAUDE.md`、`.claude/CLAUDE.md`、针路簿 instructions、排序后的 rules。每个 source 保存相对
+所选 AGENTS 文件、`CLAUDE.md`、`.claude/CLAUDE.md`、Universal-Code instructions、排序后的 rules。每个 source 保存相对
 path、content SHA-256、scope、depth、precedence、加载时间、trust、适用 target、
 `why_effective`、脱敏状态和全部 false 的授权字段。跨目录冲突保留双方并解释最近目录获胜；
 同目录被覆盖的 `AGENTS.md` 记录在 `ignored` 中，说明对应的 `AGENTS.override.md` 来源。
 
-尚无任何项目指令的新项目可用 `cyberagent context instructions scaffold` 离线引导：命令只检测
+尚无任何项目指令的新项目可用 `universal-code context instructions scaffold` 离线引导：命令只检测
 目标目录根部的固定标识文件（`go.mod`、`package.json` 及锁文件、`Cargo.toml`、`pyproject.toml`、
-`.github/workflows`、`.prayu/config.yaml`、`CLAUDE.md` 等，不读取内容），渲染确定性的双语
+`.github/workflows`、`.universal-code/config.yaml`、`CLAUDE.md` 等，不读取内容），渲染确定性的双语
 `AGENTS.md` 草稿并输出 SHA-256。写入模式在目标目录已存在 `AGENTS.md` 或 `AGENTS.override.md`
 （含空文件）时拒绝，绝不覆盖；`--print` 始终可预览。脚手架不调用模型、不联网、不授予任何权限。
 
@@ -100,10 +100,10 @@ order diff；运行中的 Run 仍使用旧快照。只有操作者以旧 fingerp
 显式确认旧 pinned fingerprint 与已查看的 live fingerprint，才会追加新 revision。
 
 ```powershell
-cyberagent context instructions --workspace demo --target internal/parser/input.go --json
-cyberagent run create --workspace demo --goal "review parser" --profile review
-cyberagent context instructions --run <run-id> --json
-cyberagent context instructions --run <run-id> --confirm `
+universal-code context instructions --workspace demo --target internal/parser/input.go --json
+universal-code run create --workspace demo --goal "review parser" --profile review
+universal-code context instructions --run <run-id> --json
+universal-code context instructions --run <run-id> --confirm `
   --expected-fingerprint <pinned-sha256> `
   --expected-live-fingerprint <reviewed-live-sha256> --json
 ```
@@ -126,15 +126,15 @@ scope 固定到 Workspace ID。写操作使用 optimistic `expected_version`，�
 保留期不得早于创建时间，也不得超过十年；到期或 disabled 的记录不进入新 prompt。
 
 ```powershell
-cyberagent context memory create --scope project --workspace demo `
+universal-code context memory create --scope project --workspace demo `
   --title "Test convention" --content "Run unit tests before packaging" --retention 720h
-cyberagent context memory list --scope project --workspace demo --all --json
-cyberagent context memory edit <memory-id> --version 1 --content "Run unit and API tests" `
+universal-code context memory list --scope project --workspace demo --all --json
+universal-code context memory edit <memory-id> --version 1 --content "Run unit and API tests" `
   --reference docs/testing.md
-cyberagent context memory disable <memory-id> --version 2
-cyberagent context memory enable <memory-id> --version 3
-cyberagent context memory export --scope project --workspace demo --all
-cyberagent context memory delete <memory-id> --version 4
+universal-code context memory disable <memory-id> --version 2
+universal-code context memory enable <memory-id> --version 3
+universal-code context memory export --scope project --workspace demo --all
+universal-code context memory delete <memory-id> --version 4
 ```
 
 Secret-like content 默认拒绝；只有 `--redact-sensitive` 或 Desktop 的显式脱敏选项允许
@@ -210,10 +210,10 @@ current version、control bearer 和明确的 DELETE body。
 明确列出的继承项。快照 fingerprint 不包含加载时间，因此相同语义可稳定比较。
 
 ```powershell
-cyberagent session checkpoint <run-id> --title "Parser reviewed" --summary "Ready for tests" --json
-cyberagent session tree <session-id> --json
-cyberagent session fork <continuity-node-id> --goal "Try alternate implementation" --json
-cyberagent session resume <continuity-node-id> --json
+universal-code session checkpoint <run-id> --title "Parser reviewed" --summary "Ready for tests" --json
+universal-code session tree <session-id> --json
+universal-code session fork <continuity-node-id> --goal "Try alternate implementation" --json
+universal-code session resume <continuity-node-id> --json
 ```
 
 Fork/Resume 原子创建新的 Mission、Run、Session 和 branch marker，并把选定 snapshot 固定到
@@ -263,10 +263,10 @@ leases, execution profiles, or policy overrides.
 
 ### Hierarchical discovery and immutable Run snapshots
 
-Within the exact registered Workspace, Traverse Board selects a non-empty `AGENTS.override.md`
+Within the exact registered Workspace, Universal-Code selects a non-empty `AGENTS.override.md`
 or falls back to `AGENTS.md` when the override is absent, empty, or explicitly ignored. It also
-discovers `CLAUDE.md`, `.claude/CLAUDE.md`, `.prayu/instructions.md`, and sorted
-`.prayu/rules/**/*.md` from root to the target directory, in that order at each level.
+discovers `CLAUDE.md`, `.claude/CLAUDE.md`, `.universal-code/instructions.md`, and sorted
+`.universal-code/rules/**/*.md` from root to the target directory, in that order at each level.
 The hidden Claude file uses the scope of its containing project directory.
 Nearer directories have higher precedence. Each source retains its canonical relative path,
 content digest, scope, depth, precedence, load time, trust class, target applicability,
@@ -281,9 +281,9 @@ explainable diff but cannot change an active Run; an operator must confirm again
 fingerprint and the reviewed live fingerprint to append a new immutable revision.
 
 A project without any instructions yet can bootstrap offline with
-`cyberagent context instructions scaffold`: it detects fixed root markers only (`go.mod`,
+`universal-code context instructions scaffold`: it detects fixed root markers only (`go.mod`,
 `package.json` with its lockfiles, `Cargo.toml`, `pyproject.toml`, `.github/workflows`,
-`.prayu/config.yaml`, `CLAUDE.md`, and more — reading no file contents), renders a deterministic
+`.universal-code/config.yaml`, `CLAUDE.md`, and more — reading no file contents), renders a deterministic
 bilingual `AGENTS.md` draft, and reports its SHA-256. The writing mode refuses when the target
 directory already contains `AGENTS.md` or `AGENTS.override.md` (including empty files) and never
 overwrites; `--print` always previews. Scaffolding calls no model, touches no network, and grants

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 func TestHistoricalStructuredExcerptProtectsContentAndKeepsSource(t *testing.T) {

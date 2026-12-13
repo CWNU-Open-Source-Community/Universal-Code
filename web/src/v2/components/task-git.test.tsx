@@ -342,7 +342,7 @@ it("keeps the author and commit effects visible while project requirements and e
   await user.click(screen.getByText("项目检查与提交签名"));
   expect(projectRequirements).toBeVisible();
   expect(projectRequirements).toHaveTextContent("生成无签名提交");
-  expect(within(confirmation).getByText(/提交说明末尾会附加 Traverse-Operation/u)).toBeVisible();
+  expect(within(confirmation).getByText(/提交说明末尾会附加 Universal-Code-Operation/u)).toBeVisible();
   expect(within(confirmation).getByText("本次所选文件（1）")).toBeVisible();
   expect(within(confirmation).getByText(fingerprint)).not.toBeVisible();
   await user.click(within(confirmation).getByText("完整位置与预览记录"));
@@ -646,7 +646,7 @@ it("does not consume a newer shared form when an earlier execution finishes late
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const Wrapper = options?.wrapper;
   return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }

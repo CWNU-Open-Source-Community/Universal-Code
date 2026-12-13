@@ -7,12 +7,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/operationreceipt"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operationreceipt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 type ModelControlController interface {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func dispatchForOutput(t *testing.T, args ...string) (string, error) {
@@ -391,7 +391,7 @@ func TestCommandFlagsMatchDispatch(t *testing.T) {
 }
 
 func TestCompleteFlagsUseTheSelectedParser(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	flagLine := regexp.MustCompile(`(?m)^  -([a-z][a-z0-9-]*)\b`)
 	for _, command := range []string{
 		"exec", "run create", "thread create", "thread list", "approval grant create", "approval grant list",
@@ -667,7 +667,7 @@ var groupSubcommandsVerifiedByDispatch = map[string]bool{
 // appear that completion misses.
 func TestRunSandboxCompletionCoversDispatchVocabulary(t *testing.T) {
 	body := commandFunctionBody(t, "run sandbox")
-	marker := "usage: cyberagent run sandbox "
+	marker := "usage: universal-code run sandbox "
 	start := strings.Index(body, marker)
 	if start < 0 {
 		t.Fatal("run sandbox dispatch lost its usage vocabulary line")
@@ -831,7 +831,7 @@ func TestPrintCommandHelpKnownCommand(t *testing.T) {
 	if !strings.HasPrefix(out, "workspace - Initialize and inspect source workspaces\n") {
 		t.Fatalf("help output missing description line: %q", out)
 	}
-	if !strings.Contains(out, "usage: cyberagent workspace init|list|show|tree|read|checkpoint\n") {
+	if !strings.Contains(out, "usage: universal-code workspace init|list|show|tree|read|checkpoint\n") {
 		t.Fatalf("help output missing usage line: %q", out)
 	}
 }
@@ -860,13 +860,13 @@ func TestCompletionCommandEmitsBashScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dispatch completion bash: %v", err)
 	}
-	if !strings.Contains(out, "complete -F _cyberagent_completions cyberagent") {
+	if !strings.Contains(out, "complete -F _universal_code_completions universal-code") {
 		t.Fatalf("bash script missing complete registration: %q", out)
 	}
 	if !strings.Contains(out, "__complete") {
 		t.Fatalf("bash script must delegate to __complete: %q", out)
 	}
-	if !strings.Contains(out, "CYBERAGENT_COMPLETE_PROTOCOL=4") {
+	if !strings.Contains(out, "UNIVERSAL_CODE_COMPLETE_PROTOCOL=4") {
 		t.Fatalf("bash script must opt into the directive protocol handshake: %q", out)
 	}
 	if strings.Contains(out, "COMPREPLY=($(compgen") {
@@ -886,7 +886,7 @@ func TestBashReadlineCompletesFilesAndCommands(t *testing.T) {
 	// Print the arguments that Bash actually passes after a Tab completion.
 	const cli = `#!/bin/sh
 if [ "$1" = __complete ]; then
-    [ "$CYBERAGENT_COMPLETE_PROTOCOL" = 4 ] || exit 1
+    [ "$UNIVERSAL_CODE_COMPLETE_PROTOCOL" = 4 ] || exit 1
     case "$2" in
         skill|tool) printf ':0\n' ;;
         exec) [ "$3" = --profile ] && [ "$4" = re ] && printf 'review\n:4\n' ;;
@@ -897,7 +897,7 @@ else
     printf '\n'
 fi
 `
-	if err := os.WriteFile(filepath.Join(dir, "cyberagent"), []byte(cli), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "universal-code"), []byte(cli), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), bash, "--noprofile", "--norc", "-i")
@@ -908,13 +908,13 @@ export PATH="$PWD:$PATH"
 mkdir packages workspace
 touch 'release notes.zip'
 ` +
-		"cyberagent skill import rele\t\n" +
-		"cyberagent skill import pack\tbundle.zip\n" +
-		"cyberagent exec --profile=re\t\n" +
-		"cyberagent tool invoke example --payload-file=rele\t\n" +
+		"universal-code skill import rele\t\n" +
+		"universal-code skill import pack\tbundle.zip\n" +
+		"universal-code exec --profile=re\t\n" +
+		"universal-code tool invoke example --payload-file=rele\t\n" +
 		"COMP_WORDBREAKS=${COMP_WORDBREAKS//=/}\n" +
-		"cyberagent tool invoke example --payload-file=pack\tbundle.zip\n" +
-		"cyberagent wo\tlist\nexit\n")
+		"universal-code tool invoke example --payload-file=pack\tbundle.zip\n" +
+		"universal-code wo\tlist\nexit\n")
 	got, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
@@ -932,7 +932,7 @@ func TestCompletionCommandEmitsZshScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dispatch completion zsh: %v", err)
 	}
-	if !strings.HasPrefix(out, "#compdef cyberagent") {
+	if !strings.HasPrefix(out, "#compdef universal-code") {
 		t.Fatalf("zsh script must start with #compdef: %q", out)
 	}
 	if !strings.Contains(out, "__complete") {
@@ -942,7 +942,7 @@ func TestCompletionCommandEmitsZshScript(t *testing.T) {
 		t.Fatalf("zsh script must slice words up to CURRENT so trailing arguments do not suppress mid-line completion: %q", out)
 	}
 	// Simulates Zsh passing ${(@)words[2,CURRENT]} when the cursor sits after
-	// "wo" in `cyberagent wo list` (CURRENT=2) and at end-of-line `cyberagent workspace in` (CURRENT=3).
+	// "wo" in `universal-code wo list` (CURRENT=2) and at end-of-line `universal-code workspace in` (CURRENT=3).
 	midLine, err := dispatchForOutput(t, "__complete", "wo")
 	if err != nil {
 		t.Fatalf("mid-line cursor slice failed: %v", err)
@@ -991,10 +991,10 @@ func TestCompletionCommandEmitsFishScript(t *testing.T) {
 		t.Fatalf("dispatch completion fish: %v", err)
 	}
 	for _, want := range []string{
-		"function __cyberagent_complete",
+		"function __universal_code_complete",
 		"commandline -opc) (commandline -ct)",
 		"$tokens[2..-1]",
-		"complete -c cyberagent -f -a '(__cyberagent_complete)'",
+		"complete -c universal-code -f -a '(__universal_code_complete)'",
 		"__fish_complete_path",
 	} {
 		if !strings.Contains(out, want) {

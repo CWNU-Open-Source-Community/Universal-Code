@@ -49,7 +49,7 @@ seed rows; the canonical migration ledger rows are the only generated data.
 ## Backup and restore / 备份与恢复
 
 Before launching a newer binary against a non-empty profile, stop all Universal-Code
-Desktop, CLI, and API processes and make an offline copy of `cyberagent.db`. Keep any
+Desktop, CLI, and API processes and make an offline copy of `universal-code.db`. Keep any
 remaining SQLite journal/WAL sidecar files with the diagnostic copy. A filesystem copy
 while a writer is active is not a supported backup.
 

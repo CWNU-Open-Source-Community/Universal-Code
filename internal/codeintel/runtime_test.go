@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 
 	git "github.com/go-git/go-git/v5"
 )
@@ -26,8 +26,8 @@ const helperWorkspaceID = "workspace-code-intel-test"
 func TestCodeIntelLSPHelperProcess(t *testing.T) {
 	mode := ""
 	for _, argument := range os.Args {
-		if strings.HasPrefix(argument, "-test.outputdir=prayu-lsp-") {
-			mode = strings.TrimPrefix(argument, "-test.outputdir=prayu-lsp-")
+		if strings.HasPrefix(argument, "-test.outputdir=universal-code-lsp-") {
+			mode = strings.TrimPrefix(argument, "-test.outputdir=universal-code-lsp-")
 			break
 		}
 	}
@@ -590,10 +590,10 @@ func testServerDescriptor(t *testing.T, _ string, mode string,
 		t.Fatalf("hash test executable: available=%t err=%v", available, err)
 	}
 	return ServerDescriptor{ProtocolVersion: ProtocolVersion, ID: "test-lsp",
-		Name: "Prayu test LSP", WorkspaceID: helperWorkspaceID,
+		Name: "Universal-Code test LSP", WorkspaceID: helperWorkspaceID,
 		Languages:  []Language{{ID: "go", Extensions: []string{".go"}}},
 		Executable: executable, Arguments: []string{
-			"-test.run=^TestCodeIntelLSPHelperProcess$", "-test.outputdir=prayu-lsp-" + mode},
+			"-test.run=^TestCodeIntelLSPHelperProcess$", "-test.outputdir=universal-code-lsp-" + mode},
 		ExecutableSHA256: digest, RequestTimeoutMillis: timeout.Milliseconds(),
 		ReviewedBy: "code-intel-test", ReviewedAt: time.Now().UTC(),
 		Source: Source{Kind: "operator_config", Label: "code-intel-test.json",
@@ -659,7 +659,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 				return 0
 			}
 			version := "clean-environment"
-			if os.Getenv("PRAYU_TEST_LSP_SECRET") != "" {
+			if os.Getenv("UNIVERSAL_CODE_TEST_LSP_SECRET") != "" {
 				version = "environment-leaked"
 			}
 			result := map[string]any{
@@ -671,7 +671,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 					"callHierarchyProvider": true, "typeHierarchyProvider": true,
 					"textDocumentSync": 1,
 				},
-				"serverInfo": map[string]string{"name": "Prayu test LSP", "version": version},
+				"serverInfo": map[string]string{"name": "Universal-Code test LSP", "version": version},
 			}
 			if writeHelperResponse(output, request.ID, result, nil) != nil {
 				return 22
@@ -805,10 +805,10 @@ func writeHelperFrame(output io.Writer, value any) error {
 }
 
 func TestMinimalLSPEnvironmentDropsAmbientSecrets(t *testing.T) {
-	t.Setenv("PRAYU_TEST_LSP_SECRET", "token=ambient-super-secret-value")
+	t.Setenv("UNIVERSAL_CODE_TEST_LSP_SECRET", "token=ambient-super-secret-value")
 	values := minimalLSPEnvironment(t.TempDir())
 	joined := strings.Join(values, "\n")
-	if strings.Contains(joined, "PRAYU_TEST_LSP_SECRET") ||
+	if strings.Contains(joined, "UNIVERSAL_CODE_TEST_LSP_SECRET") ||
 		strings.Contains(joined, "ambient-super-secret-value") ||
 		!strings.Contains(joined, "GOPROXY=off") ||
 		!strings.Contains(joined, "NPM_CONFIG_OFFLINE=true") {

@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/dependencycache"
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/dependencycache"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // Native Cargo is an opt-in verification of the production detector, broker,
 // directory-source layout and argv; this does not substitute a product sandbox.
 func TestCargoNativeLockedWorkspacePreparation(t *testing.T) {
-	cargo, archive := os.Getenv("TRAVERSE_CARGO_TEST_BIN"), os.Getenv("TRAVERSE_CARGO_TEST_CRATE")
+	cargo, archive := os.Getenv("UNIVERSAL_CODE_CARGO_TEST_BIN"), os.Getenv("UNIVERSAL_CODE_CARGO_TEST_CRATE")
 	if cargo == "" || archive == "" {
 		t.Skip("set native Cargo executable and integrity-locked itoa crate paths")
 	}

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/analyzer"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/analyzer"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 func (s *SQLiteStore) RegisterAnalyzerStartRequest(ctx context.Context,

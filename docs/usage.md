@@ -18,10 +18,12 @@ diagnostics and compatibility commands only; a Session is never merged across Ru
 `Mission` 是 Thread 的不可变意图/Profile/Workspace/Scope 对象；`Session` 是单个
 Run 独占的上下文与授权边界。二者只用于高级诊断和兼容命令，Session 不跨 Run 合并。
 
-`cyberagent`, `cyberagent-workbench`, `CYBERAGENT_*`, and `.prayu/...` are stable
-compatibility identifiers. The CLI binary and commands, `/api/v1/runs`,
-`/api/v1/sessions`, OpenAPI schemas, event types, and SQLite `work_item` identities
-remain unchanged. / 上述 CLI、API、协议、事件与 SQLite 标识保持不变。
+The CLI is `universal-code`. Before opening an existing project, back it up and run
+`universal-code project-config migrate <directory>` for each directory containing prior project settings.
+See the [migration guide](branding/compatibility-matrix.md) for data, credentials and integrations.
+
+命令行、环境变量和接口名称已更新。旧项目先备份，再用 `universal-code project-config migrate <directory>`
+迁移项目设置。详见[升级指南](branding/compatibility-matrix.md)。
 
 ## 外观 / Appearance
 
@@ -89,8 +91,8 @@ These 480 × 844 captures use the production build in Edge on Windows with local
 ## Portable Build Diagnostics
 
 ```powershell
-cyberagent doctor portable
-cyberagent doctor portable --json
+universal-code doctor portable
+universal-code doctor portable --json
 powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1 -VerifyReproducible
 ```
 
@@ -110,11 +112,11 @@ thread metadata plus title search for headless work, against the identical store
 semantics (no authority, deleted Threads stay not-found):
 
 ```powershell
-cyberagent thread rename <thread-id> "Parser refactoring plan"
-cyberagent thread pin <thread-id>
-cyberagent thread pin <thread-id> --pinned false
-cyberagent thread list --title-query "parser refactoring" --pinned true
-cyberagent thread list --json
+universal-code thread rename <thread-id> "Parser refactoring plan"
+universal-code thread pin <thread-id>
+universal-code thread pin <thread-id> --pinned false
+universal-code thread list --title-query "parser refactoring" --pinned true
+universal-code thread list --json
 ```
 
 `--title-query` is an ASCII case-insensitive literal substring match (other Unicode
@@ -134,14 +136,14 @@ not-found 错误。两个命令都会输出新的 `version`——它单调不减
 
 ### One-shot execution / 一键式执行
 
-`cyberagent exec` runs one non-interactive prompt against a registered
+`universal-code exec` runs one non-interactive prompt against a registered
 Workspace and prints the final assistant reply — the same Thread turn
 machinery an interactive session uses, driven in-process, with every
 permission, approval, and budget rule of the underlying Run unchanged:
 
 ```powershell
-cyberagent exec --workspace demo "Fix the flaky parser test and run the suite"
-cyberagent exec --workspace demo --json --timeout 30m --stdin < task.md
+universal-code exec --workspace demo "Fix the flaky parser test and run the suite"
+universal-code exec --workspace demo --json --timeout 30m --stdin < task.md
 ```
 
 `--workspace` is required for fresh Runs; `--profile` (default `code`), `--route`,
@@ -192,7 +194,7 @@ pipe stdout for live monitoring while capturing the reply separately.
 automatically after the turn ends (no terminal state needed) —
 waiting_approval, paused, and failed outcomes retain their non-zero exit status.
 
-`cyberagent exec` 对已注册 Workspace 执行一条非交互 prompt 并打印最终助手
+`universal-code exec` 对已注册 Workspace 执行一条非交互 prompt 并打印最终助手
 回复——与交互会话完全相同的 Thread turn 机制在本进程内驱动，底层 Run 的全部
 权限、审批与预算规则原样生效。创建新 Run 时 `--workspace` 必填；`--profile`（默认 `code`）、
 `--route`、`--max-turns`、`--max-tokens`、`--max-tool-calls`、`--max-cost-usd`
@@ -234,8 +236,8 @@ persisted — re-present a grant when a continuation turn needs it. The output
 and exit-code contract is identical to fresh mode.
 
 ```powershell
-cyberagent exec --continue thread-run-20261110-a1b2c3d4e5f6 "Now run the suite and report"
-cyberagent exec --continue thread-run-20261110-a1b2c3d4e5f6 --json --enable-permission-control --enable-danger-full-access "Apply the fix you proposed"
+universal-code exec --continue thread-run-20261110-a1b2c3d4e5f6 "Now run the suite and report"
+universal-code exec --continue thread-run-20261110-a1b2c3d4e5f6 --json --enable-permission-control --enable-danger-full-access "Apply the fix you proposed"
 ```
 
 `--continue <thread-id>` 继续既有 Thread 而非创建新 Run：消息成为仍在运行的
@@ -270,8 +272,8 @@ content never grants authority. Works in both fresh and `--continue` mode
 `--stdin` and `--json`.
 
 ```powershell
-cyberagent exec --workspace demo --attach build-output.txt --attach notes.md "Diagnose the failure and propose a fix"
-cyberagent exec --continue thread-run-20261111-a1b2c3d4e5f6 --attach retry-matrix.md "Extend the analysis with this data"
+universal-code exec --workspace demo --attach build-output.txt --attach notes.md "Diagnose the failure and propose a fix"
+universal-code exec --continue thread-run-20261111-a1b2c3d4e5f6 --attach retry-matrix.md "Extend the analysis with this data"
 ```
 
 `--attach <路径>`（可重复，最多 4 个文件，每个最大 5 MiB）把文件导入 Run 的
@@ -295,8 +297,8 @@ provenance; images never grant authority. Combine freely with `--attach`,
 `--stdin`, and `--json`.
 
 ```powershell
-cyberagent exec --workspace demo --image screenshot.png "What does this error dialog say?"
-cyberagent exec --continue thread-run-20261111-a1b2c3d4e5f6 --image chart.png --json "Compare with the numbers you reported"
+universal-code exec --workspace demo --image screenshot.png "What does this error dialog say?"
+universal-code exec --continue thread-run-20261111-a1b2c3d4e5f6 --image chart.png --json "Compare with the numbers you reported"
 ```
 
 `--image <路径>`（可重复，最多 4 张）把 PNG、JPEG 或 WebP 图片导入 Run 的
@@ -489,76 +491,76 @@ See [ADR 0166](adr/0166-thread-application-service-preview.md).
 输出地址不等于服务已就绪，失败或退出的命令会保留其真实状态及输出。
 
 ```powershell
-cyberagent run create "review this workspace" --workspace demo --profile review --surface code --phase plan
-cyberagent run create "explain this code" --profile learn --max-turns 40 --max-tokens 20000 --timeout 20m
-cyberagent run adapt-task <legacy-task-id>
-cyberagent run list
-cyberagent run list --status paused
-cyberagent run show <run-id>
-cyberagent run mode <run-id>
-cyberagent run plans <run-id>
-cyberagent run plan show <proposal-id>
-cyberagent run plan choose <proposal-id> 2 --operation-key <stable-key>
-cyberagent run plan selection <run-id>
-cyberagent run phase <run-id> deliver --operation-key <stable-key> --reason "plan accepted"
-cyberagent run delivery checkpoint <work-id> --operation-key <stable-key> --focused "focused tests passed" --diff-audit "diff reviewed" --security-audit "security reviewed" --handoff "slice handoff"
-cyberagent run delivery checkpoint <final-work-id> --operation-key <stable-key> --focused "focused tests passed" --diff-audit "diff reviewed" --security-audit "security reviewed" --handoff "module handoff" --functional "full suite passed" --robustness "race and failure paths passed"
-cyberagent run delivery list <run-id>
-cyberagent run delivery show <checkpoint-id>
-cyberagent run delivery report <run-id>
-cyberagent run delivery report <run-id> --json
-cyberagent run delivery record <run-id> --operation-key <stable-key> --verification-jobs <job-id-1>,<job-id-2> --json
-cyberagent run delivery record <run-id> --operation-key <stable-key> --declaration no_applicable_tests
-cyberagent run steer enqueue <run-id> "review the current diff" --operation-key <stable-key>
-cyberagent run steer cancel <steering-id> --operation-key <stable-key> --reason "requirement withdrawn"
-cyberagent run steer drain <run-id> --max-steps 1
-cyberagent run steer list <run-id> --limit 100
-cyberagent run steer show <steering-id>
-cyberagent run events <run-id>
+universal-code run create "review this workspace" --workspace demo --profile review --surface code --phase plan
+universal-code run create "explain this code" --profile learn --max-turns 40 --max-tokens 20000 --timeout 20m
+universal-code run adapt-task <legacy-task-id>
+universal-code run list
+universal-code run list --status paused
+universal-code run show <run-id>
+universal-code run mode <run-id>
+universal-code run plans <run-id>
+universal-code run plan show <proposal-id>
+universal-code run plan choose <proposal-id> 2 --operation-key <stable-key>
+universal-code run plan selection <run-id>
+universal-code run phase <run-id> deliver --operation-key <stable-key> --reason "plan accepted"
+universal-code run delivery checkpoint <work-id> --operation-key <stable-key> --focused "focused tests passed" --diff-audit "diff reviewed" --security-audit "security reviewed" --handoff "slice handoff"
+universal-code run delivery checkpoint <final-work-id> --operation-key <stable-key> --focused "focused tests passed" --diff-audit "diff reviewed" --security-audit "security reviewed" --handoff "module handoff" --functional "full suite passed" --robustness "race and failure paths passed"
+universal-code run delivery list <run-id>
+universal-code run delivery show <checkpoint-id>
+universal-code run delivery report <run-id>
+universal-code run delivery report <run-id> --json
+universal-code run delivery record <run-id> --operation-key <stable-key> --verification-jobs <job-id-1>,<job-id-2> --json
+universal-code run delivery record <run-id> --operation-key <stable-key> --declaration no_applicable_tests
+universal-code run steer enqueue <run-id> "review the current diff" --operation-key <stable-key>
+universal-code run steer cancel <steering-id> --operation-key <stable-key> --reason "requirement withdrawn"
+universal-code run steer drain <run-id> --max-steps 1
+universal-code run steer list <run-id> --limit 100
+universal-code run steer show <steering-id>
+universal-code run events <run-id>
 # Follow durable events as headless.v1 NDJSON until the run is terminal or 10,000 events are emitted.
-cyberagent run events <run-id> --follow
+universal-code run events <run-id> --follow
 # At the cap, an active run exits 8 with reason "max_events". Resume from the cursor in stream.end.
-cyberagent headless events <run-id> --after-sequence <suggested_resume_after> --follow --timeout 30m
-cyberagent headless events <run-id> --max-events 1000
-cyberagent run start <run-id>
+universal-code headless events <run-id> --after-sequence <suggested_resume_after> --follow --timeout 30m
+universal-code headless events <run-id> --max-events 1000
+universal-code run start <run-id>
 # Start and follow the same stream. The start receipt and run step hint go to stderr.
-cyberagent run start <run-id> --stream
+universal-code run start <run-id> --stream
 # Either streaming command accepts --timeout up to 24h. Zero waits without a deadline.
-cyberagent run events <run-id> --follow --timeout 30m
-cyberagent run step <run-id>
-cyberagent run execute <run-id> --max-steps 3
-cyberagent run execute <run-id> --max-steps 3 --finish --summary "planning complete"
-cyberagent run finish <run-id> --summary "review complete"
-cyberagent run fail <run-id> --reason "blocked by provider"
-cyberagent run checkpoint <run-id>
-cyberagent run graph <run-id>
-cyberagent run lease <run-id>
-cyberagent run execution-interaction <run-id>
-cyberagent run execution-interaction set <run-id> controlled --operation-key <stable-key> --trust trusted --confirm-workspace-trust --operator operator
-cyberagent run execution-permission <run-id>
-cyberagent run execution-permission set <run-id> ask --operation-key <stable-key> --enable-permission-control
-cyberagent run execution-permission set <run-id> auto --operation-key <stable-key> --enable-permission-control
-cyberagent run execution-permission set <run-id> full --operation-key <stable-key> --enable-permission-control --enable-danger-full-access --confirm-full
-cyberagent run browser-cdp-permission <run-id>
-cyberagent run browser-cdp-permission set <run-id> restricted --operation-key <stable-key> --enable-browser-cdp-control
-cyberagent run browser-cdp-permission set <run-id> full_debug --operation-key <stable-key> --confirm-full-cdp-debug --enable-browser-cdp-control --enable-full-cdp-debug --enable-permission-control --enable-danger-full-access --confirm-full
-cyberagent run capability-readiness <run-id>
-cyberagent run capability-readiness <run-id> --json --enable-permission-control --enable-workspace-sandbox --enable-browser-cdp-control --enable-docker-execution
-cyberagent sandbox local-readiness --enable-workspace-sandbox --json
-cyberagent run command-plan <run-id> git-status
-cyberagent run command-plan <run-id> git-diff-check --timeout 30s
-cyberagent run command-plan <run-id> go-version
-cyberagent run command-plan <run-id> powershell-workspace-list --path scripts
-cyberagent run command-execute <run-id> go-version --operation-key <stable-key> --confirm-execution
-cyberagent run command-execute <run-id> powershell-workspace-list --path scripts --operation-key <stable-key> --confirm-execution
-cyberagent run command-proposal list <run-id> --limit 50
-cyberagent run command-proposal show <proposal-id>
-cyberagent run pause <run-id>
-cyberagent run resume <run-id>
-cyberagent run cancel <run-id>
-cyberagent ui-evidence list --run <run-id> [--status <status>] [--limit <n>]
-cyberagent ui-evidence show <attempt-id>
-cyberagent ui-evidence artifact <attempt-id> <artifact-id> --output <new-path>
+universal-code run events <run-id> --follow --timeout 30m
+universal-code run step <run-id>
+universal-code run execute <run-id> --max-steps 3
+universal-code run execute <run-id> --max-steps 3 --finish --summary "planning complete"
+universal-code run finish <run-id> --summary "review complete"
+universal-code run fail <run-id> --reason "blocked by provider"
+universal-code run checkpoint <run-id>
+universal-code run graph <run-id>
+universal-code run lease <run-id>
+universal-code run execution-interaction <run-id>
+universal-code run execution-interaction set <run-id> controlled --operation-key <stable-key> --trust trusted --confirm-workspace-trust --operator operator
+universal-code run execution-permission <run-id>
+universal-code run execution-permission set <run-id> ask --operation-key <stable-key> --enable-permission-control
+universal-code run execution-permission set <run-id> auto --operation-key <stable-key> --enable-permission-control
+universal-code run execution-permission set <run-id> full --operation-key <stable-key> --enable-permission-control --enable-danger-full-access --confirm-full
+universal-code run browser-cdp-permission <run-id>
+universal-code run browser-cdp-permission set <run-id> restricted --operation-key <stable-key> --enable-browser-cdp-control
+universal-code run browser-cdp-permission set <run-id> full_debug --operation-key <stable-key> --confirm-full-cdp-debug --enable-browser-cdp-control --enable-full-cdp-debug --enable-permission-control --enable-danger-full-access --confirm-full
+universal-code run capability-readiness <run-id>
+universal-code run capability-readiness <run-id> --json --enable-permission-control --enable-workspace-sandbox --enable-browser-cdp-control --enable-docker-execution
+universal-code sandbox local-readiness --enable-workspace-sandbox --json
+universal-code run command-plan <run-id> git-status
+universal-code run command-plan <run-id> git-diff-check --timeout 30s
+universal-code run command-plan <run-id> go-version
+universal-code run command-plan <run-id> powershell-workspace-list --path scripts
+universal-code run command-execute <run-id> go-version --operation-key <stable-key> --confirm-execution
+universal-code run command-execute <run-id> powershell-workspace-list --path scripts --operation-key <stable-key> --confirm-execution
+universal-code run command-proposal list <run-id> --limit 50
+universal-code run command-proposal show <proposal-id>
+universal-code run pause <run-id>
+universal-code run resume <run-id>
+universal-code run cancel <run-id>
+universal-code ui-evidence list --run <run-id> [--status <status>] [--limit <n>]
+universal-code ui-evidence show <attempt-id>
+universal-code ui-evidence artifact <attempt-id> <artifact-id> --output <new-path>
 ```
 
 `run delivery report` reads the same freshness-aware
@@ -593,7 +595,7 @@ secret-redacted untrusted evidence; hidden entries other than the Go-allowlisted
 binary/non-UTF-8 data, oversized files, root escape, and casing ambiguity fail
 closed. Calls, refusals, bounded results, and read Artifacts survive Run recovery.
 
-`cyberagent run show <run-id>` prints `agent_code_tools_protocol`, the capability
+`universal-code run show <run-id>` prints `agent_code_tools_protocol`, the capability
 generation, and one availability/refusal line per tool. The same snapshot is
 available in `GET /api/v1/runs/{run_id}` and the Desktop Run overview. For Runs
 without a registered Workspace, the snapshot marks every workspace tool unavailable.
@@ -631,7 +633,7 @@ tool-call budget. The returned value goes back to the model.
 Install Bash completion in `~/.bashrc`.
 
 ```bash
-cyberagent completion bash >> ~/.bashrc
+universal-code completion bash >> ~/.bashrc
 ```
 
 For Zsh, add `fpath=(~/.zfunc $fpath)` to `~/.zshrc` before
@@ -639,18 +641,18 @@ For Zsh, add `fpath=(~/.zfunc $fpath)` to `~/.zshrc` before
 
 ```zsh
 mkdir -p ~/.zfunc
-cyberagent completion zsh > ~/.zfunc/_cyberagent
+universal-code completion zsh > ~/.zfunc/_universal_code
 ```
 
 In Fish, install the script in the user completions directory.
 
 ```fish
 mkdir -p "$__fish_config_dir/completions"
-cyberagent completion fish > "$__fish_config_dir/completions/cyberagent.fish"
+universal-code completion fish > "$__fish_config_dir/completions/universal-code.fish"
 ```
 
-The scripts call `cyberagent __complete` with the current word last.
-Setting `CYBERAGENT_COMPLETE_PROTOCOL=4` on that call adds a final
+The scripts call `universal-code __complete` with the current word last.
+Setting `UNIVERSAL_CODE_COMPLETE_PROTOCOL=4` on that call adds a final
 `:4` to suppress filename completion or `:0` to request it. Older
 scripts receive one candidate per line and an empty result for paths.
 
@@ -670,7 +672,7 @@ settings configuration read-only. Edit that selected file using the existing CLI
 flow, or restart without an explicit configuration to manage it from settings.
 
 Select an absolute operator-reviewed `code-intel-config.v1` file with
-`CYBERAGENT_CODE_INTEL_CONFIG`, `cyberagent code-intel ... --config`,
+`UNIVERSAL_CODE_CODE_INTEL_CONFIG`, `universal-code code-intel ... --config`,
 `api serve --code-intel-config`, or Desktop `--code-intel-config`. A status read does
 not start a server; `qualify --workspace <name> --start=false` rechecks the Workspace,
 review fields, and executable SHA-256, while the default `qualify` also initializes the
@@ -738,10 +740,10 @@ protocol versions fail closed. See [ADR 0128](adr/0128-go-owned-run-capability-r
 
 ### Run-owned Drydock
 
-`cyberagent drydock create` is a two-step operation: first inspect the exact source and
+`universal-code drydock create` is a two-step operation: first inspect the exact source and
 copy the returned `trust_digest`; then call create with a new operation key,
 `--confirm-workspace-trust`, and `--expected-trust-digest`. The product derives the
-managed path and branch below `$CYBERAGENT_HOME/drydocks`; source dirty content is
+managed path and branch below `$UNIVERSAL_CODE_HOME/drydocks`; source dirty content is
 reported but not copied. `status|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc`
 all share the v127 ownership, generation, checkpoint, event, and receipt ledger.
 
@@ -770,7 +772,7 @@ runner. See [Standard Code Docker](standard-code-docker.md) and
 
 ### Standard Code atomic preset
 
-Schema v133 adds `cyberagent run standard-code preset` as the ordinary Start-coding
+Schema v133 adds `universal-code run standard-code preset` as the ordinary Start-coding
 entry point. It calls one Go Application operation that creates or reuses a compatible
 Run and commits Code/Plan, a ready Local backend or explicitly requested Docker,
 controlled interaction, Ask for a new Run, restricted browser CDP, and the exact
@@ -788,7 +790,7 @@ falls back to a host runner or Full activation.
 
 An existing Run must be created or paused with no active lease. A running Run returns
 the separate `pause-and-configure` next step. Invoke
-`cyberagent run standard-code pause-and-configure <run-id>` and retain the same
+`universal-code run standard-code pause-and-configure <run-id>` and retain the same
 operation key while it waits for lease and Supervisor quiescence. An incompatible
 Surface produces a new Code/Plan Run without changing the original Run identity.
 
@@ -819,7 +821,7 @@ recovery reuses existing receipts; a different call repeating an already handled
 side effect is not invoked. See [Standard Code bounded completion loop](standard-code-supervisor.md)
 and [ADR 0137](adr/0137-bounded-standard-code-supervisor.md).
 
-The `restricted|full_debug` browser-CDP snapshot is independent from process authority. Full CDP requires modern Full with live activation, its dedicated runtime gate and exact risk confirmation. It controls only a Traverse-managed isolated browser, never the Wails WebView or the user's system Chrome. Windows Desktop exposes Run-scoped Open/Status/Close and owns the browser, disposable Profile and bounded transport lifetime; changing the snapshot alone launches nothing. Ordinary CLI and Supervisor callers do not receive that browser process authority.
+The `restricted|full_debug` browser-CDP snapshot is independent from process authority. Full CDP requires modern Full with live activation, its dedicated runtime gate and exact risk confirmation. It controls only a Universal-Code-managed isolated browser, never the Wails WebView or the user's system Chrome. Windows Desktop exposes Run-scoped Open/Status/Close and owns the browser, disposable Profile and bounded transport lifetime; changing the snapshot alone launches nothing. Ordinary CLI and Supervisor callers do not receive that browser process authority.
 
 Schema v119 supplies that concrete operation only for source-bound local UI
 verification. `ui-evidence.v1` seals the exact Git/non-Git source state, reviewed
@@ -835,7 +837,7 @@ Execution is currently a Windows Desktop capability. Build the Desktop and launc
 it with all five independent gates:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-permission-control `
   --enable-danger-full-access `
   --enable-run-execution `
@@ -870,10 +872,10 @@ receipts without creating execution authority.
 The Windows Desktop user terminal is default-off. Build normally, then launch it explicitly:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-user-terminal
+.\build\desktop\Universal-Code.exe --enable-user-terminal
 ```
 
-The selected Run must have exact Code/Local/Debug bindings and a trusted Workspace. The user must click Start and remains the only default input source. Traverse Board starts Windows PowerShell with `-NoLogo -NoProfile` in a ConPTY assigned to a creation-time Job Object, keeps at most eight process-local sessions and 4 MiB of rolling raw output per session, and closes the session if its durable binding changes or its Run terminates. A second explicit grant can let the root Supervisor submit policy-checked commands for 15 seconds to 15 minutes during Deliver; revoke is immediate. Raw user input, raw PTY output, environment, process identity, and the bearer are not written to SQLite. Model-authored command text and its sanitized bounded result are durable Supervisor evidence. This is not an always-authorized Agent Shell and not a Cyber Docker terminal.
+The selected Run must have exact Code/Local/Debug bindings and a trusted Workspace. The user must click Start and remains the only default input source. Universal-Code starts Windows PowerShell with `-NoLogo -NoProfile` in a ConPTY assigned to a creation-time Job Object, keeps at most eight process-local sessions and 4 MiB of rolling raw output per session, and closes the session if its durable binding changes or its Run terminates. A second explicit grant can let the root Supervisor submit policy-checked commands for 15 seconds to 15 minutes during Deliver; revoke is immediate. Raw user input, raw PTY output, environment, process identity, and the bearer are not written to SQLite. Model-authored command text and its sanitized bounded result are durable Supervisor evidence. This is not an always-authorized Agent Shell and not a Cyber Docker terminal.
 
 Schema v41 gives each Run one immutable `run_mode.v1` snapshot with two independent axes. `--surface code|cyber` selects the work domain and cannot change inside that Run. `--phase plan|deliver` selects whether the Supervisor is preparing a bounded plan or delivering it. Omitting both preserves the compatibility default `code/deliver`. Neither axis grants tools, network, Shell, file mutation, approval, or child-Agent authority; those remain separate Go-owned Policy and Scope decisions.
 
@@ -893,7 +895,7 @@ Use `run plans` and `run plan show` to inspect proposals after the Run pauses. `
 
 Schema v44 enrolls new and untouched legacy selections in `delivery_checkpoint.v1`. Before a selected WorkItem can complete, move it to `in_progress`, pause the Run in Deliver phase, and record one checkpoint for its exact current WorkItem version and mode revision. `--focused`, `--diff-audit`, `--security-audit`, and `--handoff` are mandatory, redacted, normalized operator attestations. The last selected module is the deterministic larger-module boundary and also requires `--functional` plus `--robustness`; non-final modules reject those flags. Recording atomically creates an immutable pinned handoff Note, a digest-keyed idempotency operation, and metadata-only events. Exact retries converge across processes; changed evidence under the same key conflicts. Afterward, `todo complete <work-id>` uses the existing WorkItem transition path and rechecks the gate in Go and SQLite.
 
-The model has no checkpoint tool. HTTP, TUI, and Web expose only enforcement, required/ready counts, and bounded checkpoint metadata; they omit evidence, internal digests, operation keys, and requester identity. Policy also denies obvious Agent attempts to execute `cyberagent run delivery checkpoint` through Shell, process, script, or Sandbox tools. This is defense in depth rather than a claim that command-text regexes are a complete OS security boundary; real process execution remains disabled. A pre-v44 selection that already contained a completed or cancelled WorkItem is left explicitly compatibility-exempt (`delivery_gate_enforced=false`) rather than receiving invented evidence.
+The model has no checkpoint tool. HTTP, TUI, and Web expose only enforcement, required/ready counts, and bounded checkpoint metadata; they omit evidence, internal digests, operation keys, and requester identity. Policy also denies obvious Agent attempts to execute `universal-code run delivery checkpoint` through Shell, process, script, or Sandbox tools. This is defense in depth rather than a claim that command-text regexes are a complete OS security boundary; real process execution remains disabled. A pre-v44 selection that already contained a completed or cancelled WorkItem is left explicitly compatibility-exempt (`delivery_gate_enforced=false`) rather than receiving invented evidence.
 
 Schema v45 adds ordered operator steering for running or paused Runs. `run steer enqueue` requires a normalized 16-256-byte operation key and accepts one normalized UTF-8 message up to 16 KiB. A Run may hold at most 64 pending messages and 256 KiB of pending text. Exact replay returns the existing message; changed content, Run, or operator under the same key conflicts, and SQLite stores only a domain-separated key digest. `list` shows counts and ordered metadata, while trusted local `show` also displays the redacted content and its digest.
 
@@ -910,28 +912,28 @@ Use `session send <id> "message" --operation-key <stable-key>` when a Run-bound 
 ## Skills
 
 ```powershell
-cyberagent skill list
-cyberagent skill list --profile review
-cyberagent skill show review
-cyberagent skill validate
-cyberagent skill package validate <package.zip>
-cyberagent skill import <package.zip> --surface code --operation-key <stable-key> --confirm-untrusted-skill
-cyberagent skill installed [--surface code|cyber] [--profile code|review|learn|script] [--include-removed]
-cyberagent skill installed show <name>@<version>
-cyberagent skill remove <name>@<version> --operation-key <stable-key> --confirm-remove
-cyberagent skill select-external <run-id> <name>@<version>... --operation-key <stable-key> --confirm-untrusted-skill-context
-cyberagent skill external-selection <run-id>
-cyberagent skill select <run-id> review --operation-key <stable-key> --token-budget 4096
-cyberagent skill selection <run-id>
-cyberagent skill candidates [--run <run-id>]
-cyberagent skill candidate show <candidate-id> [--show-content]
-cyberagent skill candidate approve <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key>
-cyberagent skill candidate reject <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --reason <text>
-cyberagent skill candidate import <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --confirm-untrusted-skill
+universal-code skill list
+universal-code skill list --profile review
+universal-code skill show review
+universal-code skill validate
+universal-code skill package validate <package.zip>
+universal-code skill import <package.zip> --surface code --operation-key <stable-key> --confirm-untrusted-skill
+universal-code skill installed [--surface code|cyber] [--profile code|review|learn|script] [--include-removed]
+universal-code skill installed show <name>@<version>
+universal-code skill remove <name>@<version> --operation-key <stable-key> --confirm-remove
+universal-code skill select-external <run-id> <name>@<version>... --operation-key <stable-key> --confirm-untrusted-skill-context
+universal-code skill external-selection <run-id>
+universal-code skill select <run-id> review --operation-key <stable-key> --token-budget 4096
+universal-code skill selection <run-id>
+universal-code skill candidates [--run <run-id>]
+universal-code skill candidate show <candidate-id> [--show-content]
+universal-code skill candidate approve <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key>
+universal-code skill candidate reject <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --reason <text>
+universal-code skill candidate import <candidate-id> --candidate-fingerprint <sha256> --operation-key <stable-key> --confirm-untrusted-skill
 ```
 
 The embedded read-only `skill.v1` Registry currently exposes sixteen workflows.
-For the `office` skill, install the optional document engine with `cyberagent office install`
+For the `office` skill, install the optional document engine with `universal-code office install`
 using Node.js 22.19 or newer and npm.
 The maintained catalog and invocation rules are in [Built-in skills](builtin-skills.md);
 exact current versions are defined by the [embedded manifests](../internal/skills/builtins/).
@@ -974,16 +976,16 @@ Schema v47 derives `specialist_skill_context.v1` for each active child Attempt. 
 ## Signed Skill Packages and Team Catalog
 
 ```powershell
-cyberagent skill catalog list
-cyberagent skill catalog trust <publisher> <base64-ed25519-public-key> [--team label] [--operator admin]
-cyberagent skill catalog revoke <publisher-fingerprint> [--operator admin]
-cyberagent skill catalog pin <name>@<version> --surface code|cyber [--operator admin]
-cyberagent skill catalog enable <name> --surface code|cyber [--operator admin]
-cyberagent skill catalog disable <name> --surface code|cyber [--operator admin]
-cyberagent skill catalog audit
-cyberagent skill import-url <https-url> --sha256 <hex> --surface code --operation-key <stable-key> --confirm-untrusted-skill
-cyberagent skill import-git <https-repo-url> --commit <40-hex-sha> --surface code --operation-key <stable-key> --confirm-untrusted-skill
-cyberagent skill import-dir <directory> --surface code --operation-key <stable-key> --confirm-untrusted-skill
+universal-code skill catalog list
+universal-code skill catalog trust <publisher> <base64-ed25519-public-key> [--team label] [--operator admin]
+universal-code skill catalog revoke <publisher-fingerprint> [--operator admin]
+universal-code skill catalog pin <name>@<version> --surface code|cyber [--operator admin]
+universal-code skill catalog enable <name> --surface code|cyber [--operator admin]
+universal-code skill catalog disable <name> --surface code|cyber [--operator admin]
+universal-code skill catalog audit
+universal-code skill import-url <https-url> --sha256 <hex> --surface code --operation-key <stable-key> --confirm-untrusted-skill
+universal-code skill import-git <https-repo-url> --commit <40-hex-sha> --surface code --operation-key <stable-key> --confirm-untrusted-skill
+universal-code skill import-dir <directory> --surface code --operation-key <stable-key> --confirm-untrusted-skill
 ```
 
 Signed packages use `skill_package.v2`: the deterministic ZIP holds `manifest.json` (with a `publisher` field), `SKILL.md`, and `SIGNATURE.json`. The Ed25519 signature covers `sha256(manifest.json) || sha256(SKILL.md)`; a package with an invalid or stale signature is rejected outright. A publisher identity is the SHA-256 fingerprint of its public key. A valid signature proves provenance only — it never grants trust or capability. Signed packages install under the same `operator_installed_untrusted` class as v1 packages after the signature envelope is verified and stripped; the signed archive digest and publisher fingerprint are kept in the import ledger.
@@ -1013,19 +1015,19 @@ Build the Windows product candidate from the repository root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1
-.\build\desktop\TraverseBoard.exe
+.\build\desktop\Universal-Code.exe
 ```
 
 The build script installs the locked frontend dependencies, checks the generated API contract, runs frontend and focused Go tests, builds the production renderer, and then compiles the Windows GUI binary with the mandatory `desktop,production,wv2runtime.error` tags. The machine needs Windows 10/11 and WebView2 Evergreen Runtime `94.0.992.31` or newer. The binary checks that prerequisite before opening SQLite and never downloads or installs it. `web/dist` is generated and ignored by Git; a direct Desktop build intentionally fails if the production bundle or secure WebView2 strategy tag is absent.
 
-The resulting `TraverseBoard.exe` is the sole zero-argument direct product entry and may be opened
+The resulting `Universal-Code.exe` is the sole zero-argument direct product entry and may be opened
 from File Explorer. New source trees and release packages ship neither
-`Start-Prayu-Operator-Preview.cmd` nor a renamed Start helper. Existing data is migrated
+`Start-Universal-Code-Operator-Preview.cmd` nor a renamed Start helper. Existing data is migrated
 transactionally in place and is never deleted or reset to recover startup. The portable ZIP is an
 internal reproducibility and compatibility container, not the ordinary user download; it does not
-move the data directory beside the EXE. Unless `CYBERAGENT_HOME` is explicitly set, every copy uses
-`%USERPROFILE%\.cyberagent-workbench`. If a historical profile needs diagnosis, copy
-`~/.cyberagent-workbench/cyberagent.db` before launch and keep that copy outside the active
+move the data directory beside the EXE. Unless `UNIVERSAL_CODE_HOME` is explicitly set, every copy uses
+`%USERPROFILE%\.universal-code`. If a historical profile needs diagnosis, copy
+`~/.universal-code/universal-code.db` before launch and keep that copy outside the active
 filename. The known Windows-preview v30 and pre-final v97 checksums are accepted only for their
 exact migration versions and names; schema v125 then transactionally restores the canonical v97
 cleanup trigger without rewriting the historical row. Unknown histories still fail closed. Do not
@@ -1037,81 +1039,81 @@ boundary and repair. The two-product publication and Store-completion rules are 
 
 全新且经 SQLite 事务证明没有 `schema_migrations`、用户 table/index/trigger/view 的数据库使用生成式 latest-schema baseline；任何已有对象或证明缺失都继续走完整历史 migration。baseline 与旧链生成相同 v136 schema 和 canonical ledger，不会转换已有 profile。升级前须停止全部 Desktop/CLI/API 进程并离线备份数据库；只有已经支持相同 v136 历史计划的旧二进制才能读取 baseline 产物，更早版本必须恢复升级前备份。磁盘错误、取消或建库中断会整体回滚，恢复空间/权限后可重启；不要通过删除非空数据库或修改 ledger 强制重试。完整边界和 runbook 见 [SQLite 全新安装基线](schema-baseline.md) 与 [ADR 0139](adr/0139-clean-install-schema-baseline.md)。
 
-With no flags, the Desktop opens the safe product bundle and first-use path; it does not silently enable Full Access, debug controls, Full CDP, a background worker, or a persistent terminal. `--safe-view` remains the explicit read-only diagnostic surface. Both modes open the same `$CYBERAGENT_HOME/cyberagent.db` as the CLI. The app generates an ephemeral in-memory token and calls the existing Go API through Wails' in-process AssetServer Handler, so no TCP port or copied bearer token is required. Run events use `/events/poll` on Windows because Wails v2 does not stream AssetServer responses there; this endpoint shares the SSE Run-bound high-water cursor, while ordinary Web clients continue to use SSE. Cursor/frame memory is bounded to 16 Runs and 500 frames per Run and never enters browser storage.
+With no flags, the Desktop opens the safe product bundle and first-use path; it does not silently enable Full Access, debug controls, Full CDP, a background worker, or a persistent terminal. `--safe-view` remains the explicit read-only diagnostic surface. Both modes open the same `$UNIVERSAL_CODE_HOME/universal-code.db` as the CLI. The app generates an ephemeral in-memory token and calls the existing Go API through Wails' in-process AssetServer Handler, so no TCP port or copied bearer token is required. Run events use `/events/poll` on Windows because Wails v2 does not stream AssetServer responses there; this endpoint shares the SSE Run-bound high-water cursor, while ordinary Web clients continue to use SSE. Cursor/frame memory is bounded to 16 Runs and 500 frames per Run and never enters browser storage.
 
 To expose only the existing schema-v64 profile selector, launch explicitly:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-profile-control
+.\build\desktop\Universal-Code.exe --enable-profile-control
 ```
 
 To expose only schema-v72 controlled Run creation, or both narrow capabilities:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-run-creation
-.\build\desktop\TraverseBoard.exe --enable-run-creation --enable-profile-control
+.\build\desktop\Universal-Code.exe --enable-run-creation
+.\build\desktop\Universal-Code.exe --enable-run-creation --enable-profile-control
 ```
 
 To expose only Session message queuing:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-session-messages
+.\build\desktop\Universal-Code.exe --enable-session-messages
 ```
 
 To expose pending cancellation, Run lifecycle, or explicit bounded execution:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-session-steering-control
-.\build\desktop\TraverseBoard.exe --enable-run-lifecycle
-.\build\desktop\TraverseBoard.exe --enable-run-execution
+.\build\desktop\Universal-Code.exe --enable-session-steering-control
+.\build\desktop\Universal-Code.exe --enable-run-lifecycle
+.\build\desktop\Universal-Code.exe --enable-run-execution
 ```
 
 To expose Plan/Deliver control or constrained approval decisions:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-plan-delivery
-.\build\desktop\TraverseBoard.exe --enable-approvals
+.\build\desktop\Universal-Code.exe --enable-plan-delivery
+.\build\desktop\Universal-Code.exe --enable-approvals
 ```
 
 To expose explicit Provider diagnostics and route selection, review-only Diff decisions,
 or durable wake intent independently:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-model-control
-.\build\desktop\TraverseBoard.exe --enable-file-edit-review
-.\build\desktop\TraverseBoard.exe --enable-run-wake
+.\build\desktop\Universal-Code.exe --enable-model-control
+.\build\desktop\Universal-Code.exe --enable-file-edit-review
+.\build\desktop\Universal-Code.exe --enable-run-wake
 ```
 
 To expose the separately authorized FileEdit apply, one foreground wake consume, or
 inert Skill installation:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-file-edit-apply
-.\build\desktop\TraverseBoard.exe --enable-run-wake-execution
-.\build\desktop\TraverseBoard.exe --enable-skill-installation
+.\build\desktop\Universal-Code.exe --enable-file-edit-apply
+.\build\desktop\Universal-Code.exe --enable-run-wake-execution
+.\build\desktop\Universal-Code.exe --enable-skill-installation
 ```
 
 To expose Go-issued FileEdit proposals, Windows system credentials, or the bounded
 process-start wake worker independently:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe --enable-file-edit-proposals
-.\build\desktop\TraverseBoard.exe --enable-provider-credentials
-.\build\desktop\TraverseBoard.exe --enable-wake-worker
-.\build\desktop\TraverseBoard.exe --enable-user-terminal
+.\build\desktop\Universal-Code.exe --enable-file-edit-proposals
+.\build\desktop\Universal-Code.exe --enable-provider-credentials
+.\build\desktop\Universal-Code.exe --enable-wake-worker
+.\build\desktop\Universal-Code.exe --enable-user-terminal
 ```
 
 Most flags create distinct in-memory control capabilities, while the terminal flag enables only the native user-terminal bridge. Profile selection by itself does not enable a backend. Run creation makes a default-budget, network-disabled `preview/noop` graph. Session submission, lifecycle, Plan/Deliver, approvals, FileEdit, credentials, and wake retain their existing independent boundaries. The optional wake worker remains capped at one due intent and one step. The optional user terminal is user-owned and Debug-bound; it is not a Tool Runner. There is no general Agent LocalRunner, Docker start, arbitrary Shell process, install-time execution, persistent service, startup entry, updater, or installer.
 
 The New Run dialog selects a Workspace, Profile, Code/Cyber surface, and Plan/Deliver phase. The Models dialog reads redacted Provider/route/credential status; credentials appear only when their independent capability is enabled. The local Monaco editor and five workers load lazily from the bundle with no CDN fallback. Session, Run, Plan, Approval, Diff, and wake controls retain intent-bound retry keys only in memory. Go performs authoritative validation and transactions, and a single-capability launch does not unlock sibling controls.
 
-The top-bar package button opens the native `.zip` picker. The operating-system path stays inside Go and is immediately validated. React receives bounded metadata plus opaque preview/confirmation handles, never the path or bytes. When Skill installation is enabled, a separate explicit confirmation consumes the one-time handle and returns only inert Registry metadata; cancellation creates no state, and installation does not select or execute the Skill. Set `CYBERAGENT_HOME` before launch only when intentionally using an isolated data directory for testing. The renderer cannot read or change that path.
+The top-bar package button opens the native `.zip` picker. The operating-system path stays inside Go and is immediately validated. React receives bounded metadata plus opaque preview/confirmation handles, never the path or bytes. When Skill installation is enabled, a separate explicit confirmation consumes the one-time handle and returns only inert Registry metadata; cancellation creates no state, and installation does not select or execute the Skill. Set `UNIVERSAL_CODE_HOME` before launch only when intentionally using an isolated data directory for testing. The renderer cannot read or change that path.
 
 D0-B also makes second-instance launch data non-authoritative: arguments and working directories are ignored, and only the existing window is restored. The in-process adapter accepts exact `http://wails.localhost`, canonicalizes `RequestURI`, and rejects other origins before the API. Wails bindings remain start-origin-only; CSP and a Desktop renderer guard block external links, forms, and popups. The automated matrix covers same-database CLI writes, six concurrent opens, close/reopen, forced-process restart, poll/SSE cursor interchange, and Windows 11. Windows 10 remains a formal-release compatibility item.
 
 ## Headless NDJSON
 
-`cyberagent headless events <run-id>` exports the same redacted, append-only SQLite Run events used by CLI, SSE, and Web. The protocol is `headless.v1`; stdout contains only newline-delimited JSON. Each durable event is one `kind: "run.event"` record, followed by exactly one `kind: "stream.end"` record for every normal snapshot, terminal outcome, event bound, cancellation, or deadline. Human-readable diagnostics remain on stderr.
+`universal-code headless events <run-id>` exports the same redacted, append-only SQLite Run events used by CLI, SSE, and Web. The protocol is `headless.v1`; stdout contains only newline-delimited JSON. Each durable event is one `kind: "run.event"` record, followed by exactly one `kind: "stream.end"` record for every normal snapshot, terminal outcome, event bound, cancellation, or deadline. Human-readable diagnostics remain on stderr.
 
 `--after-sequence <n>` resumes strictly after a previously emitted durable sequence. A cursor beyond the current tail is rejected before stdout is written. `--max-events` defaults to 1,000 and is bounded to 10,000; a truncated export returns exit 8 and reports `suggested_resume_after` in the end record. Reads occur in batches of at most 100 and validate contiguous sequence, Run/Mission identity, UTF-8 metadata, and a 1 MiB payload ceiling. The command never writes a Run event.
 
@@ -1163,7 +1165,7 @@ Schema v36 adds an explicit operator validation workflow. First create or approv
 
 Schema v37 adds an independent operator remediation workflow. `report finding accept` requires an existing `validated` decision and freezes its ID, Evidence count, and digest; it does not reuse validation as implicit acceptance. Create or approve a new same-Run tool output only after acceptance, then attach it with `report finding remediation attach`. The Store compares durable Run-event sequence numbers, so an Artifact created before `finding.accepted` is rejected even if the system clock moved backward. A validation Artifact cannot be reused. `report finding fix` requires at least one fresh remediation Evidence record and freezes the ordered remediation set. Acceptance, remediation Evidence, and fix facts are immutable and replay-safe. `report finding verify` now validates both Artifact sets and every frozen snapshot.
 
-`report show <report-id> --format sarif` is a deterministic read-only SARIF 2.1.0 projection: it performs no Store mutation or Provider call, emits stable severity rules, workspace-relative percent-encoded paths, and the v35 Finding fingerprint, and excludes validation, acceptance, remediation, and fix narratives plus Artifact content. Only confirmed unresolved `validated` and `accepted` Findings appear in `results`. `cyberagentValidationStatus` remains `validated` for both, while `cyberagentFindingStatus` distinguishes their lifecycle. Draft, fixed, and rejected counts remain in Run properties but are not emitted as results.
+`report show <report-id> --format sarif` is a deterministic read-only SARIF 2.1.0 projection: it performs no Store mutation or Provider call, emits stable severity rules, workspace-relative percent-encoded paths, and the v35 Finding fingerprint, and excludes validation, acceptance, remediation, and fix narratives plus Artifact content. Only confirmed unresolved `validated` and `accepted` Findings appear in `results`. `universal-codeValidationStatus` remains `validated` for both, while `universal-codeFindingStatus` distinguishes their lifecycle. Draft, fixed, and rejected counts remain in Run properties but are not emitted as results.
 
 Use `report check <report-id>` as the scriptable CI gate. Its default policy is `--fail-status validated --min-severity high`; a match prints the complete text or JSON result and returns the stable `FAILED_PRECONDITION` CLI exit code 4. This policy includes both validated and accepted unresolved Findings. `--fail-status active` additionally includes draft, while `--fail-status none` disables failure. Fixed and rejected Findings never match. The command reads persisted lifecycle facts only.
 
@@ -1235,14 +1237,14 @@ Search snippets are not citeable, and fetched text is always untrusted evidence 
 than instructions.
 
 ```powershell
-$env:CYBERAGENT_WEB_SEARCH_ENDPOINT = "https://search.example.org/search"
-cyberagent run create "Review the public specification" `
+$env:UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT = "https://search.example.org/search"
+universal-code run create "Review the public specification" `
   --workspace demo --profile review `
   --network allowlist `
   --allow-target search.example.org `
   --allow-target docs.example.org
 
-cyberagent web-evidence list --run <run-id> --limit 100
+universal-code web-evidence list --run <run-id> --limit 100
 ```
 
 Network stays disabled by default. Exact hosts, HTTPS origins, wildcard DNS suffixes,
@@ -1292,7 +1294,7 @@ Repair transitions emit `supervisor.protocol_repair_requested/started/completed/
 
 The application service exposes in-process active-call query, bounded metadata subscription, and idempotent cancellation operations. An explicit application cancellation first appends a redacted `model.cancel_requested` event and then signals the Go-owned Provider context. Subscribers receive no raw model text and are disconnected if their 32-event buffer fills. Bubble Tea consumes this interface through an adapter. Schema v18 extends cancellation across processes through a durable, exact-attempt request: a separately authorized API process records intent, and only the worker holding the private execution lease can observe it and cancel its local Provider context. Request, observation, and terminal resolution are audited without exposing the registry or fencing token.
 
-The `cyberagent` process handles `Ctrl+C` and termination signals through its command context. An interrupted Provider call records `model.failed` with a cancelled outcome and keeps the started Supervisor checkpoint recoverable instead of abandoning an unaccounted request.
+The `universal-code` process handles `Ctrl+C` and termination signals through its command context. An interrupted Provider call records `model.failed` with a cancelled outcome and keeps the started Supervisor checkpoint recoverable instead of abandoning an unaccounted request.
 
 Schema v79 also stops a logically live but unproductive loop. Three completed root
 turns that return the same normalized `continue` action, or six completed `continue`
@@ -1330,11 +1332,11 @@ profile at cleanup together with a cleanup receipt. The browser session has a
 runtime deadline (30 minutes by default): when it elapses the profile is wiped and
 the next navigation starts a fresh one, so complete manual logins within the
 session's lifetime. Operators can raise it with
-`CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES` (5..1440 minutes, accepted at the same
+`UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES` (5..1440 minutes, accepted at the same
 composition roots) — the quarantine, approvals, and cleanup receipts are unchanged.
 
-Enable it at the composition root with `CYBERAGENT_BROWSER_HEADED=1` (or `true`), or
-for the CLI API with `cyberagent api serve --browser-headed`. The mode changes process
+Enable it at the composition root with `UNIVERSAL_CODE_BROWSER_HEADED=1` (or `true`), or
+for the CLI API with `universal-code api serve --browser-headed`. The mode changes process
 visibility only: origin scope, request-level interception, the download quarantine,
 and the approval rules are unchanged, and the agent gains no extra authority. The
 `waiting_user` status points at this mode when a page needs manual attention.
@@ -1344,9 +1346,9 @@ and the approval rules are unchanged, and the agent gains no extra authority. Th
 桌面上，人工即可完成登录、2FA/OAuth 或对话框处理。登录态保存在会话的一次性 profile
 中：整个会话存续有效，与操作者个人浏览器完全隔离，cleanup 时随 profile 一起擦除并
 留有清理回执。浏览器会话有时长上限（默认 30 分钟 RuntimeDeadline），到期后 profile
-被擦除、下次导航开新 profile；操作者可用 `CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES`
-（5..1440 分钟，在同一组组合根生效）上调——隔离区、审批与清理回执语义不变。在组合根设置 `CYBERAGENT_BROWSER_HEADED=1`（或 `true`）启用，CLI 亦可用
-`cyberagent api serve --browser-headed`。该模式只改变进程可见性：origin scope、请求级
+被擦除、下次导航开新 profile；操作者可用 `UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES`
+（5..1440 分钟，在同一组组合根生效）上调——隔离区、审批与清理回执语义不变。在组合根设置 `UNIVERSAL_CODE_BROWSER_HEADED=1`（或 `true`）启用，CLI 亦可用
+`universal-code api serve --browser-headed`。该模式只改变进程可见性：origin scope、请求级
 拦截、下载隔离与审批规则全部不变，agent 不获得任何额外权限。页面需要人工处理时，
 `waiting_user` 状态会指向本模式。
 
@@ -1354,33 +1356,33 @@ and the approval rules are unchanged, and the agent gains no extra authority. Th
 ## Local HTTP API
 
 ```powershell
-$env:CYBERAGENT_API_TOKEN = "<a-random-token-of-at-least-32-bytes>"
-$env:CYBERAGENT_API_CONTROL_TOKEN = "<a-different-random-token-of-at-least-32-bytes>" # optional
-cyberagent api serve --listen 127.0.0.1:8765
-cyberagent api openapi --output docs/openapi.json
-curl.exe -N -H "Authorization: Bearer $env:CYBERAGENT_API_TOKEN" http://127.0.0.1:8765/api/v1/runs/<run-id>/events/stream
+$env:UNIVERSAL_CODE_API_TOKEN = "<a-random-token-of-at-least-32-bytes>"
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = "<a-different-random-token-of-at-least-32-bytes>" # optional
+universal-code api serve --listen 127.0.0.1:8765
+universal-code api openapi --output docs/openapi.json
+curl.exe -N -H "Authorization: Bearer $env:UNIVERSAL_CODE_API_TOKEN" http://127.0.0.1:8765/api/v1/runs/<run-id>/events/stream
 ```
 
-`api serve` exposes authenticated, bodyless `GET` routes under `/api/v1` for durable Runs, Sessions, events, a bounded resumable SSE Run-event projection, the process-local redacted active-call projection, WorkItems, Notes, Artifact metadata, Supervisor tool rounds, token-free execution-lease status, and the raw OpenAPI 3.1 document. The listener, request Host, and client must all be loopback. The optional schema v18 root and schema v29 Specialist cancellation POST routes are disabled until `CYBERAGENT_API_CONTROL_TOKEN` is set; that token must differ from the read token and cannot authorize GET. Both POST routes require exact attempt identity, strict JSON, and `Idempotency-Key`, and never accept a fencing token. There is no CORS, Artifact-content route, checkpoint pending input, raw/private model stream, HTTP tool execution, or general mutation API. `api openapi` deterministically exports the same Go-generated contract without opening SQLite or reading a token. Neither process token is stored. See [http-api.md](http-api.md) for the complete contract.
+`api serve` exposes authenticated, bodyless `GET` routes under `/api/v1` for durable Runs, Sessions, events, a bounded resumable SSE Run-event projection, the process-local redacted active-call projection, WorkItems, Notes, Artifact metadata, Supervisor tool rounds, token-free execution-lease status, and the raw OpenAPI 3.1 document. The listener, request Host, and client must all be loopback. The optional schema v18 root and schema v29 Specialist cancellation POST routes are disabled until `UNIVERSAL_CODE_API_CONTROL_TOKEN` is set; that token must differ from the read token and cannot authorize GET. Both POST routes require exact attempt identity, strict JSON, and `Idempotency-Key`, and never accept a fencing token. There is no CORS, Artifact-content route, checkpoint pending input, raw/private model stream, HTTP tool execution, or general mutation API. `api openapi` deterministically exports the same Go-generated contract without opening SQLite or reading a token. Neither process token is stored. See [http-api.md](http-api.md) for the complete contract.
 
 ## Plan items / 计划项
 
 ```powershell
-cyberagent todo create <run-id> "inspect parser" --priority high --owner reviewer
-cyberagent todo create <run-id> "root-owned plan" --owner-agent <agent-id>
-cyberagent todo create <run-id> "write tests" --depends-on <work-id> --acceptance "tests pass"
-cyberagent todo list <run-id>
-cyberagent todo list <run-id> --status pending,blocked --owner reviewer
-cyberagent todo list <run-id> --owner-agent <agent-id>
-cyberagent todo show <work-id>
-cyberagent todo update <work-id> --description "cover malformed input" --version 1
-cyberagent todo update <work-id> --owner-agent <agent-id> --version 1
-cyberagent todo update <work-id> --clear-dependencies
-cyberagent todo start <work-id>
-cyberagent todo block <work-id> --reason "waiting for fixture"
-cyberagent todo reopen <work-id>
-cyberagent todo complete <work-id>
-cyberagent todo cancel <work-id>
+universal-code todo create <run-id> "inspect parser" --priority high --owner reviewer
+universal-code todo create <run-id> "root-owned plan" --owner-agent <agent-id>
+universal-code todo create <run-id> "write tests" --depends-on <work-id> --acceptance "tests pass"
+universal-code todo list <run-id>
+universal-code todo list <run-id> --status pending,blocked --owner reviewer
+universal-code todo list <run-id> --owner-agent <agent-id>
+universal-code todo show <work-id>
+universal-code todo update <work-id> --description "cover malformed input" --version 1
+universal-code todo update <work-id> --owner-agent <agent-id> --version 1
+universal-code todo update <work-id> --clear-dependencies
+universal-code todo start <work-id>
+universal-code todo block <work-id> --reason "waiting for fixture"
+universal-code todo reopen <work-id>
+universal-code todo complete <work-id>
+universal-code todo cancel <work-id>
 ```
 
 Plan items belong to exactly one Run. Their API/DB/Go compatibility identity remains `WorkItem`/`work_item`. `--owner` remains a free-form compatibility label; `--owner-agent` is an authoritative reference to a nonterminal Agent in that same Run, and both may coexist. Dependencies must already exist in that same Run, cannot form a cycle, and must be completed before a dependent item starts or completes. Statuses are `pending`, `in_progress`, `blocked`, `completed`, and `cancelled`; priorities are `low`, `normal`, `high`, and `critical`. Blocked items require a reason, while completed and cancelled items are terminal.
@@ -1390,20 +1392,20 @@ Every Plan item starts at version 1. Mutation commands accept optional `--versio
 ## Notes
 
 ```powershell
-cyberagent note create <run-id> "parser decision" --content "Use strict JSON" --category decision --pin
-cyberagent note create <run-id> "fixture evidence" --content-file C:\temp\note.txt --tag parser --source docs/spec.md --evidence evidence-1
-cyberagent note create <run-id> "root summary" --content "Current root-only state" --visibility root
-cyberagent note create <run-id> "specialist memory" --content "Private context" --visibility owner --owner specialist
-cyberagent note create <run-id> "Agent memory" --content "Private context" --visibility owner --owner-agent <agent-id>
-cyberagent note list <run-id> --status active --category decision,summary --tag parser
-cyberagent note list <run-id> --visibility root --pinned true
-cyberagent note list <run-id> --owner-agent <agent-id>
-cyberagent note show <note-id>
-cyberagent note update <note-id> --content "Revised decision" --version 1
-cyberagent note update <note-id> --owner-agent <agent-id> --version 1
-cyberagent note update <note-id> --clear-tags --unpin
-cyberagent note archive <note-id>
-cyberagent note restore <note-id>
+universal-code note create <run-id> "parser decision" --content "Use strict JSON" --category decision --pin
+universal-code note create <run-id> "fixture evidence" --content-file C:\temp\note.txt --tag parser --source docs/spec.md --evidence evidence-1
+universal-code note create <run-id> "root summary" --content "Current root-only state" --visibility root
+universal-code note create <run-id> "specialist memory" --content "Private context" --visibility owner --owner specialist
+universal-code note create <run-id> "Agent memory" --content "Private context" --visibility owner --owner-agent <agent-id>
+universal-code note list <run-id> --status active --category decision,summary --tag parser
+universal-code note list <run-id> --visibility root --pinned true
+universal-code note list <run-id> --owner-agent <agent-id>
+universal-code note show <note-id>
+universal-code note update <note-id> --content "Revised decision" --version 1
+universal-code note update <note-id> --owner-agent <agent-id> --version 1
+universal-code note update <note-id> --clear-tags --unpin
+universal-code note archive <note-id>
+universal-code note restore <note-id>
 ```
 
 Categories are `observation`, `hypothesis`, `decision`, `summary`, and `reference`. Visibility is `run`, `root`, or `owner`; owner-visible Notes require either a compatibility owner label or a validated same-Run Agent. When only `--owner-agent` is supplied for an owner-visible Note, its Agent ID is mirrored into the legacy label for old-reader and schema compatibility. The root Supervisor receives run-visible, root-visible, legacy `owner=root`, and root-Agent-owned Notes, while owner-only Specialist Notes remain excluded. Operators can still inspect all Notes through the CLI.
@@ -1427,35 +1429,35 @@ Each Note has normalized tags, source references, Evidence IDs, pinned state, ac
 ```
 
 ```powershell
-cyberagent tool schema
-cyberagent tool schema work_item_create
-cyberagent tool schema note_create
-cyberagent tool schema specialist_delegation_propose
-cyberagent tool invoke work_item_create --run <run-id> --operation-key <stable-key> --payload-file .\work-item.json
-cyberagent tool invoke note_create --run <run-id> --operation-key <stable-key> --payload-file .\note.json
-cyberagent run delegations <run-id>
-cyberagent run delegation <proposal-id>
-cyberagent run delegation approve <proposal-id> --operation-key <stable-key> [--reviewer cli_operator] [--reason "bounded and in scope"]
-cyberagent run delegation reject <proposal-id> --operation-key <stable-key> [--reviewer cli_operator] --reason "outside authorized scope"
-cyberagent run delegation apply <proposal-id> --operation-key <stable-key> [--operator cli_operator]
-cyberagent run delegation schedule <proposal-id> --operation-key <stable-key> [--operator cli_operator] [--max-rounds 1] [--agent <agent-id>]
-cyberagent run delegation continue <proposal-id> --operation-key <new-stable-key> [--operator cli_operator] [--max-rounds 1] [--agent <agent-id>]
-cyberagent run fanout plan <run-id> "audit source modules" --operation-key <stable-key> [--tier auto|1|2|4|6] [--path <dir>] [--operator cli_operator]
-cyberagent run fanouts <run-id> [--limit 20]
-cyberagent run fanout show <plan-id>
-cyberagent run fanout execute <plan-id> --operation-key <stable-key> [--operator cli_operator] [--max-output-tokens 1024]
-cyberagent run fanout execution <execution-id>
-cyberagent run fanout report <execution-id> [--format markdown|json]
-cyberagent report show <report-id> [--format markdown|json|sarif]
-cyberagent report check <report-id> [--fail-status validated|active|none] [--min-severity info|low|medium|high|critical] [--format text|json|github]
-cyberagent report check <report-id> --format github [--fail-status validated|active|none] [--min-severity info|low|medium|high|critical]
-cyberagent report finding attach <finding-id> <artifact-id> --operation-key <stable-key> --note <text> [--operator cli_operator]
-cyberagent report finding validate <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
-cyberagent report finding reject <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
-cyberagent report finding accept <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
-cyberagent report finding remediation attach <finding-id> <fresh-artifact-id> --operation-key <stable-key> --note <text> [--operator cli_operator]
-cyberagent report finding fix <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
-cyberagent report finding verify <finding-id>
+universal-code tool schema
+universal-code tool schema work_item_create
+universal-code tool schema note_create
+universal-code tool schema specialist_delegation_propose
+universal-code tool invoke work_item_create --run <run-id> --operation-key <stable-key> --payload-file .\work-item.json
+universal-code tool invoke note_create --run <run-id> --operation-key <stable-key> --payload-file .\note.json
+universal-code run delegations <run-id>
+universal-code run delegation <proposal-id>
+universal-code run delegation approve <proposal-id> --operation-key <stable-key> [--reviewer cli_operator] [--reason "bounded and in scope"]
+universal-code run delegation reject <proposal-id> --operation-key <stable-key> [--reviewer cli_operator] --reason "outside authorized scope"
+universal-code run delegation apply <proposal-id> --operation-key <stable-key> [--operator cli_operator]
+universal-code run delegation schedule <proposal-id> --operation-key <stable-key> [--operator cli_operator] [--max-rounds 1] [--agent <agent-id>]
+universal-code run delegation continue <proposal-id> --operation-key <new-stable-key> [--operator cli_operator] [--max-rounds 1] [--agent <agent-id>]
+universal-code run fanout plan <run-id> "audit source modules" --operation-key <stable-key> [--tier auto|1|2|4|6] [--path <dir>] [--operator cli_operator]
+universal-code run fanouts <run-id> [--limit 20]
+universal-code run fanout show <plan-id>
+universal-code run fanout execute <plan-id> --operation-key <stable-key> [--operator cli_operator] [--max-output-tokens 1024]
+universal-code run fanout execution <execution-id>
+universal-code run fanout report <execution-id> [--format markdown|json]
+universal-code report show <report-id> [--format markdown|json|sarif]
+universal-code report check <report-id> [--fail-status validated|active|none] [--min-severity info|low|medium|high|critical] [--format text|json|github]
+universal-code report check <report-id> --format github [--fail-status validated|active|none] [--min-severity info|low|medium|high|critical]
+universal-code report finding attach <finding-id> <artifact-id> --operation-key <stable-key> --note <text> [--operator cli_operator]
+universal-code report finding validate <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
+universal-code report finding reject <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
+universal-code report finding accept <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
+universal-code report finding remediation attach <finding-id> <fresh-artifact-id> --operation-key <stable-key> --note <text> [--operator cli_operator]
+universal-code report finding fix <finding-id> --operation-key <stable-key> --reason <text> [--operator cli_operator]
+universal-code report finding verify <finding-id>
 ```
 
 `work_item_create` creates one pending Plan item while retaining its compatibility `WorkItem`/`work_item` identity; `note_create` creates one active Note. They accept strict JSON with unknown fields and trailing data rejected before budget charging. The Run must already have an attached Run-local Session, and the CLI derives Session/Workspace scope from persisted Run state instead of accepting caller-supplied scope. `--payload` is also supported, while `--payload-file` avoids native-shell JSON quoting differences and is bounded to 96 KiB of valid UTF-8.
@@ -1471,24 +1473,24 @@ Update, completion, archive, Shell, file, process, network, and other Provider-d
 ## Sandbox Manifest
 
 ```powershell
-cyberagent sandbox template
-cyberagent sandbox validate configs/sandbox-manifest.example.json
-cyberagent run sandbox prepare <run-id> --manifest configs/sandbox-manifest.example.json --operation-key sandbox-prepare-001
-cyberagent run sandbox list <run-id>
-cyberagent run sandbox show <preparation-id>
-cyberagent run sandbox request <preparation-id> --operator cli_operator
-cyberagent run sandbox review <preparation-id> --decision approve --operation-key sandbox-review-001 --reviewer security_operator
-cyberagent run sandbox candidate <preparation-id> --manifest configs/sandbox-manifest.example.json --approval <approval-id> --operation-key sandbox-candidate-001
-cyberagent run sandbox candidates <run-id>
-cyberagent run sandbox candidate-show <candidate-id>
-cyberagent run sandbox begin <candidate-id> --manifest configs/sandbox-manifest.example.json --operation-key sandbox-begin-001
-cyberagent run sandbox executions <run-id>
-cyberagent run sandbox execution-show <execution-id>
-cyberagent run sandbox preflight <execution-id> --manifest configs/sandbox-manifest.example.json --operation-key sandbox-preflight-001
-cyberagent run sandbox preflights <run-id>
-cyberagent run sandbox preflight-show <preflight-id>
-cyberagent run sandbox cancel <execution-id> --operation-key sandbox-cancel-001
-cyberagent run sandbox cleanup <execution-id> --operation-key sandbox-cleanup-001
+universal-code sandbox template
+universal-code sandbox validate configs/sandbox-manifest.example.json
+universal-code run sandbox prepare <run-id> --manifest configs/sandbox-manifest.example.json --operation-key sandbox-prepare-001
+universal-code run sandbox list <run-id>
+universal-code run sandbox show <preparation-id>
+universal-code run sandbox request <preparation-id> --operator cli_operator
+universal-code run sandbox review <preparation-id> --decision approve --operation-key sandbox-review-001 --reviewer security_operator
+universal-code run sandbox candidate <preparation-id> --manifest configs/sandbox-manifest.example.json --approval <approval-id> --operation-key sandbox-candidate-001
+universal-code run sandbox candidates <run-id>
+universal-code run sandbox candidate-show <candidate-id>
+universal-code run sandbox begin <candidate-id> --manifest configs/sandbox-manifest.example.json --operation-key sandbox-begin-001
+universal-code run sandbox executions <run-id>
+universal-code run sandbox execution-show <execution-id>
+universal-code run sandbox preflight <execution-id> --manifest configs/sandbox-manifest.example.json --operation-key sandbox-preflight-001
+universal-code run sandbox preflights <run-id>
+universal-code run sandbox preflight-show <preflight-id>
+universal-code run sandbox cancel <execution-id> --operation-key sandbox-cancel-001
+universal-code run sandbox cleanup <execution-id> --operation-key sandbox-cleanup-001
 ```
 
 `sandbox validate` performs strict duplicate-aware `sandbox_manifest.v1` decoding and deterministic Noop validation without opening the runtime database. `run sandbox prepare` requires a Run whose Mission has a persisted Workspace, then binds the normalized Manifest fingerprint to that exact Run/Mission/Workspace root, Mission Scope, current Policy result, optional exact approval, requester, and a Go-generated cancellation identity. Operation keys are normalized 16-256 byte client identities; SQLite stores only their domain-separated digest.
@@ -1510,42 +1512,42 @@ The output plan stores only opaque locator fingerprints plus `stdout`, `stderr`,
 Schema v52 provides a simulation-only continuation for protocol testing. Start the complete `prepare -> request -> review -> candidate -> begin -> preflight` chain with `configs/sandbox-docker-simulation.example.json`, then use the resulting preflight ID:
 
 ```powershell
-cyberagent run sandbox evidence <preflight-id> --manifest configs/sandbox-docker-simulation.example.json --image-digest sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee --operation-key sandbox-evidence-001
-cyberagent run sandbox evidences <run-id>
-cyberagent run sandbox evidence-show <evidence-id>
-cyberagent run sandbox output-simulate <evidence-id> --manifest configs/sandbox-docker-simulation.example.json --fixture configs/sandbox-output-fixture.example.json --operation-key sandbox-output-simulation-001
-cyberagent run sandbox output-simulations <run-id>
-cyberagent run sandbox output-simulation-show <simulation-id>
-cyberagent run sandbox observe <evidence-id> --simulation <simulation-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key sandbox-docker-observe-001 --confirm-readonly-probe
-cyberagent run sandbox observations <run-id>
-cyberagent run sandbox observation-show <observation-id>
-cyberagent run sandbox docker-plan <observation-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key sandbox-docker-plan-001 --confirm-fake-write
-cyberagent run sandbox docker-plans <run-id>
-cyberagent run sandbox docker-plan-show <plan-id>
-cyberagent run sandbox docker-rehearse <plan-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key sandbox-docker-rehearsal-001 --confirm-daemon-write --stage-host-inputs --confirm-host-input-staging --handoff-host-inputs --confirm-host-input-handoff
-cyberagent run sandbox docker-rehearsals <run-id>
-cyberagent run sandbox docker-rehearsal-show <rehearsal-id>
-cyberagent run sandbox docker-attempts <run-id>
-cyberagent run sandbox docker-attempt-show <attempt-id>
-cyberagent run sandbox docker-attempt-resume <attempt-id> --manifest configs/sandbox-docker-simulation.example.json --confirm-daemon-write --stage-host-inputs --confirm-host-input-staging --handoff-host-inputs --confirm-host-input-handoff
-cyberagent run sandbox docker-host-inputs <run-id>
-cyberagent run sandbox docker-host-input-show <intent-id>
-cyberagent run sandbox docker-host-input-handoffs <run-id>
-cyberagent run sandbox docker-host-input-handoff-show <handoff-intent-id>
-cyberagent run sandbox docker-runtime-input-plan <handoff-intent-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-plan-001 --confirm-runtime-input-plan
-cyberagent run sandbox docker-runtime-input-plans <run-id>
-cyberagent run sandbox docker-runtime-input-plan-show <projection-id>
-cyberagent run sandbox docker-runtime-input-apply <projection-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-apply-001 --confirm-runtime-input-apply --confirm-daemon-write
-cyberagent run sandbox docker-runtime-input-apply-resume <application-intent-id> --manifest configs/sandbox-docker-simulation.example.json --confirm-runtime-input-apply --confirm-daemon-write
-cyberagent run sandbox docker-runtime-input-applications <run-id>
-cyberagent run sandbox docker-runtime-input-application-show <application-intent-id>
-cyberagent run sandbox docker-runtime-input-resource-inspect <application-intent-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-resource-inspect-001 --confirm-readonly-probe
-cyberagent run sandbox docker-runtime-input-resource-inspections <run-id>
-cyberagent run sandbox docker-runtime-input-resource-inspection-show <inspection-id>
-cyberagent run sandbox docker-runtime-input-resource-cleanup <inspection-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-resource-cleanup-001 --confirm-resource-cleanup --confirm-daemon-write
-cyberagent run sandbox docker-runtime-input-resource-cleanup-resume <cleanup-intent-id> --manifest configs/sandbox-docker-simulation.example.json --confirm-resource-cleanup --confirm-daemon-write
-cyberagent run sandbox docker-runtime-input-resource-cleanups <run-id>
-cyberagent run sandbox docker-runtime-input-resource-cleanup-show <cleanup-intent-id>
+universal-code run sandbox evidence <preflight-id> --manifest configs/sandbox-docker-simulation.example.json --image-digest sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee --operation-key sandbox-evidence-001
+universal-code run sandbox evidences <run-id>
+universal-code run sandbox evidence-show <evidence-id>
+universal-code run sandbox output-simulate <evidence-id> --manifest configs/sandbox-docker-simulation.example.json --fixture configs/sandbox-output-fixture.example.json --operation-key sandbox-output-simulation-001
+universal-code run sandbox output-simulations <run-id>
+universal-code run sandbox output-simulation-show <simulation-id>
+universal-code run sandbox observe <evidence-id> --simulation <simulation-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key sandbox-docker-observe-001 --confirm-readonly-probe
+universal-code run sandbox observations <run-id>
+universal-code run sandbox observation-show <observation-id>
+universal-code run sandbox docker-plan <observation-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key sandbox-docker-plan-001 --confirm-fake-write
+universal-code run sandbox docker-plans <run-id>
+universal-code run sandbox docker-plan-show <plan-id>
+universal-code run sandbox docker-rehearse <plan-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key sandbox-docker-rehearsal-001 --confirm-daemon-write --stage-host-inputs --confirm-host-input-staging --handoff-host-inputs --confirm-host-input-handoff
+universal-code run sandbox docker-rehearsals <run-id>
+universal-code run sandbox docker-rehearsal-show <rehearsal-id>
+universal-code run sandbox docker-attempts <run-id>
+universal-code run sandbox docker-attempt-show <attempt-id>
+universal-code run sandbox docker-attempt-resume <attempt-id> --manifest configs/sandbox-docker-simulation.example.json --confirm-daemon-write --stage-host-inputs --confirm-host-input-staging --handoff-host-inputs --confirm-host-input-handoff
+universal-code run sandbox docker-host-inputs <run-id>
+universal-code run sandbox docker-host-input-show <intent-id>
+universal-code run sandbox docker-host-input-handoffs <run-id>
+universal-code run sandbox docker-host-input-handoff-show <handoff-intent-id>
+universal-code run sandbox docker-runtime-input-plan <handoff-intent-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-plan-001 --confirm-runtime-input-plan
+universal-code run sandbox docker-runtime-input-plans <run-id>
+universal-code run sandbox docker-runtime-input-plan-show <projection-id>
+universal-code run sandbox docker-runtime-input-apply <projection-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-apply-001 --confirm-runtime-input-apply --confirm-daemon-write
+universal-code run sandbox docker-runtime-input-apply-resume <application-intent-id> --manifest configs/sandbox-docker-simulation.example.json --confirm-runtime-input-apply --confirm-daemon-write
+universal-code run sandbox docker-runtime-input-applications <run-id>
+universal-code run sandbox docker-runtime-input-application-show <application-intent-id>
+universal-code run sandbox docker-runtime-input-resource-inspect <application-intent-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-resource-inspect-001 --confirm-readonly-probe
+universal-code run sandbox docker-runtime-input-resource-inspections <run-id>
+universal-code run sandbox docker-runtime-input-resource-inspection-show <inspection-id>
+universal-code run sandbox docker-runtime-input-resource-cleanup <inspection-id> --manifest configs/sandbox-docker-simulation.example.json --operation-key runtime-input-resource-cleanup-001 --confirm-resource-cleanup --confirm-daemon-write
+universal-code run sandbox docker-runtime-input-resource-cleanup-resume <cleanup-intent-id> --manifest configs/sandbox-docker-simulation.example.json --confirm-resource-cleanup --confirm-daemon-write
+universal-code run sandbox docker-runtime-input-resource-cleanups <run-id>
+universal-code run sandbox docker-runtime-input-resource-cleanup-show <cleanup-intent-id>
 ```
 
 `evidence` never contacts a daemon. It binds a canonical OCI image digest and separate simulated daemon/mount/network/secret/container/resource/termination/orphan/output fingerprints to the 16 v51 checks, but reports `trust_class=simulation_only`, `production_verified=0`, and `verified_checks=0`. `output-simulate` strictly validates and redacts fixture content, stages all slots, and commits only to an in-memory fake sink. A failure or cancellation rolls the fake transaction back to zero, and no production Artifact is created. The Store and Application revalidate the complete v48-v51 chain at both boundaries. CLI and events omit fixture bodies, locator fingerprints, raw paths, commands, Manifest content, container IDs, operation digests, and private leases. These commands test protocol behavior only; they cannot create or start a Docker container and cannot authorize real execution.
@@ -1578,7 +1580,7 @@ Schema v58 does not add a Docker archive, volume, start, exec, pull, build, expo
 
 Schema v59 implements that handoff as a separate opt-in boundary. `--handoff-host-inputs` is valid only together with `--stage-host-inputs`, `--confirm-host-input-staging`, `--confirm-host-input-handoff`, and the existing `--confirm-daemon-write`. The immutable handoff requirement is created with the attempt, and a write-ahead intent commits before any archive or volume call. Resume may omit the staging and handoff flag pairs after those required choices are durable; submitting only part of either pair is rejected before lease acquisition, and a durable false choice cannot be widened.
 
-Linux uses only the fixed local Unix socket and Docker API `1.40`. One deterministic, never-started carrier writes the sealed bytes to a daemon-owned local volume at `/cyberagent-input/bundle.tar`. Go reads that file back through Docker, verifies exact length and digest, removes the carrier and original stopped target, creates a never-started target with the volume read-only, verifies its complete configuration, then removes the target and volume. Manifest mounts may not overlap the reserved `/cyberagent-input` tree. Retry reconciles only exact request-owned residue; a foreign same-name container or volume is not modified. The target root and reviewed Manifest mounts never become writable.
+Linux uses only the fixed local Unix socket and Docker API `1.40`. One deterministic, never-started carrier writes the sealed bytes to a daemon-owned local volume at `/universal-code-input/bundle.tar`. Go reads that file back through Docker, verifies exact length and digest, removes the carrier and original stopped target, creates a never-started target with the volume read-only, verifies its complete configuration, then removes the target and volume. Manifest mounts may not overlap the reserved `/universal-code-input` tree. Retry reconciles only exact request-owned residue; a foreign same-name container or volume is not modified. The target root and reviewed Manifest mounts never become writable.
 
 `docker-host-input-handoffs` and `docker-host-input-handoff-show` expose status, bounded daemon read/write counts, generation, readback/readonly/cleanup flags, and fingerprints. They omit source paths, raw content, descriptors, raw container IDs, carrier/volume names, socket details, raw operation keys, and private lease identities. A successful record means only `daemon_consumed=true`, `readback_verified=true`, and cleanup completed. Container start, process execution, output export, backend enablement, execution authority, and Artifact commit authority remain false.
 
@@ -1593,11 +1595,11 @@ Schema v62 separates retained-resource observation from deletion. `docker-runtim
 Schema v63 performs a metadata-only start-gate design review after completed v62 cleanup. It requires a resupplied Manifest, a stable operation key, and `--confirm-design-review`. The review maps all sixteen v51 threat checks to bounded v52-v62 evidence classes and explicit future blockers. It also freezes an eleven-transition start/wait/TERM/KILL/orphan blueprint with write-ahead ownership, generation fencing, cancellation fan-out, bounded logs, and orphan reconciliation. Every check remains insufficient and every transition remains unimplemented and unauthorized; the command never contacts Docker or captures input.
 
 ```powershell
-cyberagent run sandbox docker-start-gate-review <cleanup-intent-id> `
+universal-code run sandbox docker-start-gate-review <cleanup-intent-id> `
   --manifest configs/sandbox-manifest.example.json `
   --operation-key <stable-key> --confirm-design-review
-cyberagent run sandbox docker-start-gate-reviews <run-id>
-cyberagent run sandbox docker-start-gate-review-show <review-id>
+universal-code run sandbox docker-start-gate-reviews <run-id>
+universal-code run sandbox docker-start-gate-review-show <review-id>
 ```
 
 The only v63 outcome is `blocked/deny_start`. Output contains bounded evidence source codes, blocker codes, future gate names, and false authority bits. It omits resource names, raw container IDs, host paths, Manifest bodies, raw operation keys, and private ownership identities. A successful review records why start is still denied; it does not verify the Linux real-daemon chain and does not add start, wait, signal, logs, export, execution, or Artifact authority.
@@ -1605,24 +1607,24 @@ The only v63 outcome is `blocked/deny_start`. Output contains bounded evidence s
 Schemas v65-v68 add a non-authorizing production-evidence receipt, a recoverable write-ahead attempt, an explicitly opted-in Linux read-only daemon harness, and one immutable operator decision over the resulting receipt:
 
 ```powershell
-cyberagent run sandbox docker-production-evidence-capture <review-id> `
+universal-code run sandbox docker-production-evidence-capture <review-id> `
   --operation-key <stable-key> --confirm-machine-capture
-cyberagent run sandbox docker-production-evidence-captures <run-id>
-cyberagent run sandbox docker-production-evidence-show <evidence-id>
-cyberagent run sandbox docker-production-evidence-attempts <run-id>
-cyberagent run sandbox docker-production-evidence-attempt-show <attempt-id>
-cyberagent run sandbox docker-production-evidence-attempt-resume <attempt-id> `
+universal-code run sandbox docker-production-evidence-captures <run-id>
+universal-code run sandbox docker-production-evidence-show <evidence-id>
+universal-code run sandbox docker-production-evidence-attempts <run-id>
+universal-code run sandbox docker-production-evidence-attempt-show <attempt-id>
+universal-code run sandbox docker-production-evidence-attempt-resume <attempt-id> `
   --confirm-machine-capture
-cyberagent run sandbox docker-production-evidence-review <evidence-id> `
+universal-code run sandbox docker-production-evidence-review <evidence-id> `
   --decision accepted --reason-code metadata_scope_accepted `
   --operation-key <stable-key> --confirm-evidence-review
-cyberagent run sandbox docker-production-evidence-reviews <run-id>
-cyberagent run sandbox docker-production-evidence-review-show <review-id>
+universal-code run sandbox docker-production-evidence-reviews <run-id>
+universal-code run sandbox docker-production-evidence-review-show <review-id>
 ```
 
 `docker-production-evidence-capture` first commits an immutable attempt, digest-only operation, generation lease, and current-generation quiescent reconciliation checkpoint. Only then can it call the collector. A typed failure releases the lease, and resume acquires generation N+1 only after a release or expiry; stale generations cannot record reconciliation, failure, or evidence. Completion atomically binds the attempt result to the v65 receipt and its sixteen fixed items. SQL rejects a v65 evidence operation without a matching v66 or v67 result, while pre-v66 receipts and in-flight v66 attempts remain readable without fabricated v67 state.
 
-Windows records `unsupported_platform`, and Linux without `CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1` records `opt_in_required`; neither path contacts a daemon. With explicit Linux opt-in, schema v67 persists a harness intent after the v66 zero-read checkpoint, performs one exact attempt-label container-list GET, requires an empty owned scope, persists daemon-aware reconciliation, and then GETs `_ping`, `version`, `info`, and the exact already-present image digest. Each call is bounded to four seconds and the complete attempt remains bounded to 30 seconds. The harness ignores `DOCKER_HOST`, never pulls, and exposes no create/start/exec/remove/delete method.
+Windows records `unsupported_platform`, and Linux without `UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1` records `opt_in_required`; neither path contacts a daemon. With explicit Linux opt-in, schema v67 persists a harness intent after the v66 zero-read checkpoint, performs one exact attempt-label container-list GET, requires an empty owned scope, persists daemon-aware reconciliation, and then GETs `_ping`, `version`, `info`, and the exact already-present image digest. Each call is bounded to four seconds and the complete attempt remains bounded to 30 seconds. The harness ignores `DOCKER_HOST`, never pulls, and exposes no create/start/exec/remove/delete method.
 
 The resulting sixteen items are all `observed_failed` with `production_verified_count=0`; they do not authorize start, process execution, output export, or Artifact commit. CLI output omits lease IDs/owners, raw errors, sockets, paths, image repository names, resource/container identities, and daemon payloads. A persisted v67 intent cannot fall back to the inert v66 result, and resume must repeat daemon-aware reconciliation under its new generation.
 
@@ -1660,10 +1662,10 @@ Profile 与 permission 可分别这样选择；操作者、Run 状态与 operati
 命令约束：
 
 ```powershell
-cyberagent run execution-profile set <run-id> docker `
+universal-code run execution-profile set <run-id> docker `
   --operation-key profile-docker-0001
 
-cyberagent run execution-permission set <run-id> auto `
+universal-code run execution-permission set <run-id> auto `
   --operation-key permission-auto-0001 --enable-permission-control
 ```
 
@@ -1679,29 +1681,29 @@ Docker endpoint/flag/mount overrides are rejected.
 
 ```powershell
 # Disabled/default process: stable disabled readiness, no Docker write.
-cyberagent run sandbox docker-readiness <plan-id> `
+universal-code run sandbox docker-readiness <plan-id> `
   --manifest-file <manifest.json>
 
 # Enabled readiness and exact admission.
-cyberagent run sandbox docker-readiness <plan-id> `
+universal-code run sandbox docker-readiness <plan-id> `
   --manifest-file <manifest.json> `
   --enable-docker-execution --enable-permission-control
 
-cyberagent run sandbox docker-admit <plan-id> `
+universal-code run sandbox docker-admit <plan-id> `
   --manifest-file <manifest.json> `
   --operation-key docker-admit-0001 --operator cli_operator `
   --enable-docker-execution --enable-permission-control
 
 # docker-start performs a fresh Admit + Start in the same process. Admission
 # and Start have independent replay keys and each key must remain stable.
-cyberagent run sandbox docker-start <plan-id> `
+universal-code run sandbox docker-start <plan-id> `
   --manifest-file <manifest.json> `
   --admission-operation-key docker-admit-for-start-0001 `
   --operation-key docker-start-0001 --operator cli_operator `
   --enable-docker-execution --enable-permission-control
 
-cyberagent run sandbox docker-status <admission-id>
-cyberagent run sandbox docker-cancel <admission-id> `
+universal-code run sandbox docker-status <admission-id>
+universal-code run sandbox docker-cancel <admission-id> `
   --operation-key docker-cancel-0001 --operator cli_operator
 ```
 
@@ -1721,9 +1723,9 @@ readiness checks. See the complete reason/remediation tables in
 Start the HTTP process only with a distinct control token and explicit capabilities:
 
 ```powershell
-$env:CYBERAGENT_API_TOKEN = "<read-token-at-least-32-bytes>"
-$env:CYBERAGENT_API_CONTROL_TOKEN = "<different-control-token-at-least-32-bytes>"
-cyberagent api serve --listen 127.0.0.1:8765 `
+$env:UNIVERSAL_CODE_API_TOKEN = "<read-token-at-least-32-bytes>"
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = "<different-control-token-at-least-32-bytes>"
+universal-code api serve --listen 127.0.0.1:8765 `
   --enable-permission-control --enable-docker-execution
 ```
 
@@ -1757,49 +1759,49 @@ mismatched containers are untouched. See
 The full v67 five-GET harness has a default-skipped Linux integration test. It requires an exact image already present in the local daemon and never pulls, creates, starts, or deletes anything:
 
 ```powershell
-$env:CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE = "1"
-$env:CYBERAGENT_DOCKER_READONLY_IMAGE_DIGEST = "sha256:<already-present-digest>"
+$env:UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE = "1"
+$env:UNIVERSAL_CODE_DOCKER_READONLY_IMAGE_DIGEST = "sha256:<already-present-digest>"
 go test ./internal/sandbox -run TestDockerProductionEvidenceHarnessRealDaemonOptIn -count=1 -v
 ```
 
 The lower-level generic read-only observer has a separate opt-in test:
 
 ```powershell
-$env:CYBERAGENT_DOCKER_READONLY_INTEGRATION = "1"
-$env:CYBERAGENT_DOCKER_READONLY_IMAGE_DIGEST = "sha256:<already-present-digest>"
+$env:UNIVERSAL_CODE_DOCKER_READONLY_INTEGRATION = "1"
+$env:UNIVERSAL_CODE_DOCKER_READONLY_IMAGE_DIGEST = "sha256:<already-present-digest>"
 go test ./internal/sandbox -run TestLocalDockerReadOnlyObservationIntegration -count=1 -v
 ```
 
 The v55 write rehearsal has a separate opt-in Linux test. The supplied digest must already be present, match a RepoDigest, and declare no `VOLUME`; the test never pulls or starts it:
 
 ```powershell
-$env:CYBERAGENT_DOCKER_WRITE_TEST_IMAGE_DIGEST = "sha256:<already-present-volume-free-digest>"
+$env:UNIVERSAL_CODE_DOCKER_WRITE_TEST_IMAGE_DIGEST = "sha256:<already-present-volume-free-digest>"
 go test ./internal/sandbox -run TestDockerContainerWriteRealDaemonOptIn -count=1 -v
 ```
 
 The same opt-in digest can exercise the schema-v59 archive/volume handoff. The image must also expose an empty inherited environment. The harness never pulls or starts a container and asserts that the target, carrier, and volume are all absent afterward:
 
 ```powershell
-$env:CYBERAGENT_DOCKER_WRITE_TEST_IMAGE_DIGEST = "sha256:<already-present-volume-free-digest>"
+$env:UNIVERSAL_CODE_DOCKER_WRITE_TEST_IMAGE_DIGEST = "sha256:<already-present-volume-free-digest>"
 go test ./internal/sandbox -run TestDockerHostInputHandoffRealDaemonOptIn -count=1 -v
 ```
 
 The end-to-end opt-in harness now runs the v57 capture, v59 handoff, v60 projection, v61 application, and v62 inspection/cleanup chain using the same already-present image constraints. It verifies the retained never-started target and read-only volumes, then uses the v62 exact-owned lifecycle to remove and recheck every resource. It never pulls or starts the container:
 
 ```powershell
-$env:CYBERAGENT_DOCKER_WRITE_TEST_IMAGE_DIGEST = "sha256:<already-present-volume-free-digest>"
+$env:UNIVERSAL_CODE_DOCKER_WRITE_TEST_IMAGE_DIGEST = "sha256:<already-present-volume-free-digest>"
 go test ./internal/sandbox -run TestDockerRuntimeInputApplicationRealDaemonOptIn -count=1 -v
 ```
 
 ## Workspaces
 
 ```powershell
-cyberagent workspace init demo
-cyberagent workspace list
-cyberagent workspace show demo
-cyberagent workspace tree demo
-cyberagent workspace tree demo scripts --depth 2
-cyberagent workspace read demo README.md
+universal-code workspace init demo
+universal-code workspace list
+universal-code workspace show demo
+universal-code workspace tree demo
+universal-code workspace tree demo scripts --depth 2
+universal-code workspace read demo README.md
 ```
 
 `workspace tree` and `workspace read` only accept paths relative to the selected workspace. Attempts to read outside the workspace, such as `../outside.txt`, are rejected. Text returned by `workspace read` is passed through secret redaction before printing.
@@ -1820,12 +1822,12 @@ file tools, Run-owned command batches/background Jobs, typed Git mutations, and 
 agent-merge contract. A manual capture and every restore use a stable operation key:
 
 ```powershell
-cyberagent workspace checkpoint timeline --run <run-id> --limit 100
-cyberagent workspace checkpoint capture --run <run-id> `
+universal-code workspace checkpoint timeline --run <run-id> --limit 100
+universal-code workspace checkpoint capture --run <run-id> `
   --operation-key before-refactor --title "Before parser refactor"
-cyberagent workspace checkpoint preview --run <run-id> `
+universal-code workspace checkpoint preview --run <run-id> `
   --checkpoint <target-id> --expected-current <current-id>
-cyberagent workspace checkpoint rewind --run <run-id> `
+universal-code workspace checkpoint rewind --run <run-id> `
   --checkpoint <target-id> --expected-current <current-id> `
   --operation-key rewind-parser-1 --confirm --enable-permission-control
 ```
@@ -1857,8 +1859,8 @@ retry reads the original result rather than dispatching another model call.
 The CLI exposes the same execution:
 
 ```text
-cyberagent run specialist-step <run-id> --agent <child-id> --operation-key <stable-key> --tools
-cyberagent run delegation schedule <proposal-id> --operation-key <stable-key> --tools
+universal-code run specialist-step <run-id> --agent <child-id> --operation-key <stable-key> --tools
+universal-code run delegation schedule <proposal-id> --operation-key <stable-key> --tools
 ```
 
 The parent Run must be running for new execution. Each child retains its own
@@ -1907,8 +1909,8 @@ operator must explicitly accept host code execution, and the bound Run must stil
 running with modern Full and live process activation whenever a check starts:
 
 ```powershell
-$env:CYBERAGENT_API_CONTROL_TOKEN = "<different-random-control-token>"
-cyberagent api serve `
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = "<different-random-control-token>"
+universal-code api serve `
   --enable-permission-control `
   --enable-danger-full-access `
   --enable-batch-validation-execution
@@ -1931,10 +1933,10 @@ See [Deliverable Multi-Agent Batches](batch-delivery.md) and
 ## Script Mode
 
 ```powershell
-cyberagent script new "parse pcap http token" --workspace demo
-cyberagent script run scripts/<script-name>.py --workspace demo
-cyberagent script run scripts/<script-name>.py --workspace demo --local --flag value
-cyberagent script run scripts/<script-name>.py --workspace demo --idempotency-key <stable-key>
+universal-code script new "parse pcap http token" --workspace demo
+universal-code script run scripts/<script-name>.py --workspace demo
+universal-code script run scripts/<script-name>.py --workspace demo --local --flag value
+universal-code script run scripts/<script-name>.py --workspace demo --idempotency-key <stable-key>
 ```
 
 `script new` prints both the absolute artifact path and `script_relative`; pass the latter to `script run`. `script run` never executes a Sandbox or host process. It requires a workspace-relative existing file, rejects absolute paths/traversal/symlink escape, and atomically persists a Script Profile Mission/Run/Session, initial tool-budget charge, Policy decision, typed Process, Approval, and Run events. The `script_process.v1` payload contains executable, argv, workspace-root working directory, requested backend, and the fixed execution mode `disabled`.
@@ -1946,33 +1948,33 @@ cyberagent script run scripts/<script-name>.py --workspace demo --idempotency-ke
 > The commands below are retained for compatibility with the original scaffold. They do not provide automated CTF solving, scanning, exploitation, browser attack tooling, or host execution. CTF-specific development is currently deferred; future capabilities must arrive as separately reviewed add-ons through the generic Tool, Skill, Analyzer, Sandbox, and Report interfaces described in [Product Scope](PRODUCT_SCOPE.md).
 
 ```powershell
-cyberagent ctf init baby-web --category web
-cyberagent ctf analyze baby-web
-cyberagent ctf writeup baby-web
+universal-code ctf init baby-web --category web
+universal-code ctf analyze baby-web
+universal-code ctf writeup baby-web
 ```
 
 ## Model and Provider Commands
 
 ```powershell
-cyberagent provider list
-cyberagent provider test
-cyberagent provider test mimo/mimo-v2.5-pro
-cyberagent provider test deepseek/deepseek-v4-flash
-cyberagent provider test openai/gpt-4.1-mini
-cyberagent provider test ollama/llama3.2:3b
-cyberagent provider qualify script
-cyberagent provider qualify mimo/mimo-v2.5-pro
-cyberagent provider qualify openai/gpt-4.1-mini
-cyberagent provider qualify ollama/llama3.2:3b
-cyberagent provider price-list
-cyberagent provider price-import --file configs/prices.example.json
-cyberagent model list
-cyberagent model set script mock/mock-code
+universal-code provider list
+universal-code provider test
+universal-code provider test mimo/mimo-v2.5-pro
+universal-code provider test deepseek/deepseek-v4-flash
+universal-code provider test openai/gpt-4.1-mini
+universal-code provider test ollama/llama3.2:3b
+universal-code provider qualify script
+universal-code provider qualify mimo/mimo-v2.5-pro
+universal-code provider qualify openai/gpt-4.1-mini
+universal-code provider qualify ollama/llama3.2:3b
+universal-code provider price-list
+universal-code provider price-import --file configs/prices.example.json
+universal-code model list
+universal-code model set script mock/mock-code
 ```
 
 `provider test` accepts either a route name, such as `learn`, or a direct `provider/model` reference. It is an explicit online connectivity diagnostic: each invocation may send one small, content-free, tool-disabled model request with a 15-second deadline and may incur Provider charges. Passing it does not qualify streamed ToolCall, ToolResult, or strict-JSON behavior. Its safe `failure_reason` distinguishes `not_configured`, `authentication`, `network`, `rate_limit`, `capacity`, `model_not_found`, and `protocol_incompatible` without returning raw Provider errors.
 
-`provider qualify` accepts the same route or direct reference and performs the separate `model_harness_qualification.v1` contract. Built-in Mock returns immediately with zero model calls. An external model may receive at most two bounded requests under a 30-second deadline: one exact synthetic nonce ToolCall, then one exact strict-JSON acknowledgement after a synthetic ToolResult. Traverse Board never dispatches the synthetic Tool. Successful qualification is bound to the exact Provider/model/base-URL/strategy for seven days; a configuration change or expiry fails closed. The command prints status, counts, protocol strategy, and readiness only. It never prints prompts, response content, Tool arguments, API keys, endpoints, environment-variable names, or raw errors.
+`provider qualify` accepts the same route or direct reference and performs the separate `model_harness_qualification.v1` contract. Built-in Mock returns immediately with zero model calls. An external model may receive at most two bounded requests under a 30-second deadline: one exact synthetic nonce ToolCall, then one exact strict-JSON acknowledgement after a synthetic ToolResult. Universal-Code never dispatches the synthetic Tool. Successful qualification is bound to the exact Provider/model/base-URL/strategy for seven days; a configuration change or expiry fails closed. The command prints status, counts, protocol strategy, and readiness only. It never prints prompts, response content, Tool arguments, API keys, endpoints, environment-variable names, or raw errors.
 
 `model set` validates and persists the route before changing the in-memory Router, so a failed SQLite write cannot create a process-only route. Route selection does not automatically qualify the model. Root, Specialist, and read-only Fan-out use one Go-owned Harness preflight immediately before every Provider call; external models that have not passed the exact qualification are rejected before normal Agent execution.
 
@@ -1984,7 +1986,7 @@ Price entries accept optional `cache_read_per_million_micros`, `cache_creation_p
 
 The existing Run overview displays recorded input/output and cache categories plus the local monetary estimate, open reservations, remaining budget, and unpriced-call count. Costs are recorded only for Runs with an enabled monetary budget. These figures support the local budget ledger; use the provider's bill to confirm actual charges.
 
-The optional `mimo`, `deepseek`, `anthropic`, and `openai` Providers load credentials from the process environment first and may then use the Go-owned system credential store. OpenAI-compatible configuration uses `CYBERAGENT_OPENAI_API_KEY`, `CYBERAGENT_OPENAI_BASE_URL`, `CYBERAGENT_OPENAI_MODEL`, and the optional `CYBERAGENT_OPENAI_TIMEOUT_SECONDS`; the base URL and model default to `https://api.openai.com` and `gpt-4.1-mini`. Its strict Chat Completions profile defaults to a 60-second total HTTP deadline, follows no redirects, sends only `Authorization`, `Content-Type`, and `Accept`, and accepts no caller- or repository-supplied custom headers or compatibility fields. The OS credential name is `openai`. Do not use generic `OPENAI_*` variables for this adapter.
+The optional `mimo`, `deepseek`, `anthropic`, and `openai` Providers load credentials from the process environment first and may then use the Go-owned system credential store. OpenAI-compatible configuration uses `UNIVERSAL_CODE_OPENAI_API_KEY`, `UNIVERSAL_CODE_OPENAI_BASE_URL`, `UNIVERSAL_CODE_OPENAI_MODEL`, and the optional `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS`; the base URL and model default to `https://api.openai.com` and `gpt-4.1-mini`. Its strict Chat Completions profile defaults to a 60-second total HTTP deadline, follows no redirects, sends only `Authorization`, `Content-Type`, and `Accept`, and accepts no caller- or repository-supplied custom headers or compatibility fields. The OS credential name is `openai`. Do not use generic `OPENAI_*` variables for this adapter.
 
 ### Provider request total timeout
 
@@ -2011,9 +2013,9 @@ Built-in Providers use their existing process-environment configuration:
 |---|---|
 | `mimo` | `MIMO_TIMEOUT_SECONDS` |
 | `deepseek` | `DEEPSEEK_TIMEOUT_SECONDS` |
-| `anthropic` | `CYBERAGENT_ANTHROPIC_TIMEOUT_SECONDS` |
-| `openai` | `CYBERAGENT_OPENAI_TIMEOUT_SECONDS` |
-| `ollama` | `CYBERAGENT_OLLAMA_TIMEOUT_SECONDS` |
+| `anthropic` | `UNIVERSAL_CODE_ANTHROPIC_TIMEOUT_SECONDS` |
+| `openai` | `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS` |
+| `ollama` | `UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS` |
 
 These variables have the same 1–1800 second range and 60 second default. An
 explicit empty or invalid value marks only that Provider's configuration
@@ -2042,19 +2044,19 @@ Anthropic, and Ollama; `-short` skips this long test for focused checks.
 
 Windows stores exact supported keys in Credential Manager; non-Windows has no plaintext-file fallback. Credential status and mutation never return plaintext. Desktop and API control planes atomically reload a new Registry generation after a successful change; a host without the reload dependency reports `restart_required: true`. Base URLs must be absolute HTTPS URLs unless they target an exact loopback host over HTTP; embedded credentials, query strings, fragments, and redirects are rejected. API keys are bounded normalized UTF-8 without whitespace or control characters. [`../configs/models.yaml`](../configs/models.yaml) is a documentation-only, non-secret example and is not loaded at runtime; repository or Workspace content cannot configure a Provider endpoint, header, or key.
 
-For an opt-in live smoke, set the three `CYBERAGENT_OPENAI_*` variables in the current process, then use the exact configured model reference. With the default model, run `cyberagent provider test openai/gpt-4.1-mini` followed by `cyberagent provider qualify openai/gpt-4.1-mini`; if `CYBERAGENT_OPENAI_MODEL` has another value, replace `gpt-4.1-mini` in both commands with that exact value. These commands make real, potentially billable network calls and are never part of the default test suite. Use a local mock endpoint for automated smoke tests. Neither command prints the API key, configured endpoint, prompts, response text, Tool arguments, raw deltas, or raw errors; unset the key after the manual check.
+For an opt-in live smoke, set the three `UNIVERSAL_CODE_OPENAI_*` variables in the current process, then use the exact configured model reference. With the default model, run `universal-code provider test openai/gpt-4.1-mini` followed by `universal-code provider qualify openai/gpt-4.1-mini`; if `UNIVERSAL_CODE_OPENAI_MODEL` has another value, replace `gpt-4.1-mini` in both commands with that exact value. These commands make real, potentially billable network calls and are never part of the default test suite. Use a local mock endpoint for automated smoke tests. Neither command prints the API key, configured endpoint, prompts, response text, Tool arguments, raw deltas, or raw errors; unset the key after the manual check.
 
-The optional keyless `ollama` Provider connects only to an explicitly configured loopback endpoint. Configuration is `CYBERAGENT_OLLAMA_BASE_URL` (loopback `http` only; the default is `http://127.0.0.1:11434`) plus `CYBERAGENT_OLLAMA_MODEL`, the exact model used for route selection; neither variable has an implicit enablement, so the provider stays `not_configured` and `not_configured` without both. Non-loopback hosts, HTTPS, URL credentials, queries, fragments, path prefixes, redirects, and proxy-bearing transports are rejected. The provider uses the native `/api/tags` model list, `/api/chat` (including NDJSON streaming), and `/api/show` capability probe; tools, vision, JSON, and context-window capabilities stay unknown — and therefore unsupported — until the daemon reports them, and a no-tool model never receives tool schemas. Prompt/response usage falls back to a conservative character-based estimate when the daemon omits token counts. Traverse Board never installs Ollama, pulls a model, scans the LAN, or modifies a system service; an unreachable daemon surfaces the stable `network` diagnostic with the explainable "service is unreachable" message.
+The optional keyless `ollama` Provider connects only to an explicitly configured loopback endpoint. Configuration is `UNIVERSAL_CODE_OLLAMA_BASE_URL` (loopback `http` only; the default is `http://127.0.0.1:11434`) plus `UNIVERSAL_CODE_OLLAMA_MODEL`, the exact model used for route selection; neither variable has an implicit enablement, so the provider stays `not_configured` and `not_configured` without both. Non-loopback hosts, HTTPS, URL credentials, queries, fragments, path prefixes, redirects, and proxy-bearing transports are rejected. The provider uses the native `/api/tags` model list, `/api/chat` (including NDJSON streaming), and `/api/show` capability probe; tools, vision, JSON, and context-window capabilities stay unknown — and therefore unsupported — until the daemon reports them, and a no-tool model never receives tool schemas. Prompt/response usage falls back to a conservative character-based estimate when the daemon omits token counts. Universal-Code never installs Ollama, pulls a model, scans the LAN, or modifies a system service; an unreachable daemon surfaces the stable `network` diagnostic with the explainable "service is unreachable" message.
 
-For an opt-in local smoke: start Ollama, `ollama pull llama3.2:3b`, set `CYBERAGENT_OLLAMA_BASE_URL=http://127.0.0.1:11434` and `CYBERAGENT_OLLAMA_MODEL=llama3.2:3b`, then run `cyberagent model set code ollama/llama3.2:3b`, `cyberagent provider test ollama/llama3.2:3b`, and `cyberagent provider qualify ollama/llama3.2:3b`. The capability probe runs automatically before route selection, qualification, and diagnostics. A local model is a deployment location, not a trust grant: output still passes through Policy, redaction, budgets, and the Tool Gateway.
+For an opt-in local smoke: start Ollama, `ollama pull llama3.2:3b`, set `UNIVERSAL_CODE_OLLAMA_BASE_URL=http://127.0.0.1:11434` and `UNIVERSAL_CODE_OLLAMA_MODEL=llama3.2:3b`, then run `universal-code model set code ollama/llama3.2:3b`, `universal-code provider test ollama/llama3.2:3b`, and `universal-code provider qualify ollama/llama3.2:3b`. The capability probe runs automatically before route selection, qualification, and diagnostics. A local model is a deployment location, not a trust grant: output still passes through Policy, redaction, budgets, and the Tool Gateway.
 
 ## Durable Run Wake Intent
 
 ```powershell
-cyberagent run wake schedule <run-id> --operation-key <stable-key>
-cyberagent run wake show <run-id>
-cyberagent run wake cancel <run-id> --operation-key <stable-cancel-key>
-cyberagent run wake consume <run-id> --max-steps 1
+universal-code run wake schedule <run-id> --operation-key <stable-key>
+universal-code run wake show <run-id>
+universal-code run wake cancel <run-id> --operation-key <stable-cancel-key>
+universal-code run wake consume <run-id> --max-steps 1
 ```
 
 `run wake schedule` persists bounded retry intent with at most eight attempts, bounded delay/backoff, and a fixed deadline. Schedule and cancellation are digest-idempotent. Schema v74 also generation-fences one internal owner, but public output omits lease identity. These commands do not start a background loop, resume a Run, acquire a Run execution lease, call a model/tool, or execute a process.
@@ -2064,12 +2066,12 @@ Schema v75 `run wake consume` is the separately gated foreground consumer. It ha
 ## TUI
 
 ```powershell
-cyberagent tui
-cyberagent tui --workspace demo --title "Agent basics" --route learn
-cyberagent tui --run <run-id>
-cyberagent tui --run <run-id> --print
-cyberagent tui --session <session-id>
-cyberagent tui --session <session-id> --print
+universal-code tui
+universal-code tui --workspace demo --title "Agent basics" --route learn
+universal-code tui --run <run-id>
+universal-code tui --run <run-id> --print
+universal-code tui --session <session-id>
+universal-code tui --session <session-id> --print
 ```
 
 Without `--run` or `--session`, the TUI opens a Run-first picker backed by bounded Store pages. `Tab` or `h/l` switches between the latest 50 Runs and latest 50 Sessions. Press `Enter` to open the selected item, `n` to create and open a new Session, `j/k` to move, `r` to refresh, and `q` or `Esc` to quit. `--run` and `--session` are mutually exclusive; an exact Run open rechecks that its persisted Session resolves back to the same Run projection.
@@ -2113,21 +2115,21 @@ When a session has an attached workspace, the TUI side panel shows workspace ide
 ## Run-local Session diagnostics / Run 内 Session 诊断
 
 ```powershell
-cyberagent session create --workspace demo --title "Agent basics" --route learn
-cyberagent session list
-cyberagent session send <session-id> "summarize your current capabilities"
-cyberagent session send <run-session-id> "queue this exactly once" --operation-key <stable-key>
-cyberagent session send <session-id> "/help"
-cyberagent session send <session-id> "/model script"
-cyberagent session send <session-id> "/model mimo/mimo-v2.5-pro"
-cyberagent session send <session-id> "/model deepseek/deepseek-v4-flash"
-cyberagent session send <session-id> "/compact"
-cyberagent session send <session-id> "/ls ."
-cyberagent session send <session-id> "/read README.md"
-cyberagent session send <session-id> "/write README.md # Proposed replacement"
-cyberagent session send <session-id> "/run echo hello"
-cyberagent session history <session-id>
-cyberagent session history <session-id> --all
+universal-code session create --workspace demo --title "Agent basics" --route learn
+universal-code session list
+universal-code session send <session-id> "summarize your current capabilities"
+universal-code session send <run-session-id> "queue this exactly once" --operation-key <stable-key>
+universal-code session send <session-id> "/help"
+universal-code session send <session-id> "/model script"
+universal-code session send <session-id> "/model mimo/mimo-v2.5-pro"
+universal-code session send <session-id> "/model deepseek/deepseek-v4-flash"
+universal-code session send <session-id> "/compact"
+universal-code session send <session-id> "/ls ."
+universal-code session send <session-id> "/read README.md"
+universal-code session send <session-id> "/write README.md # Proposed replacement"
+universal-code session send <session-id> "/run echo hello"
+universal-code session history <session-id>
+universal-code session history <session-id> --all
 ```
 
 Thread history and its Run composer are the primary path for generic AI agent features. The `session` command is an advanced diagnostic and compatibility path for one Run-local context/authority boundary. Ordinary text in a Run-bound Session is supervised and consumes that Run's turn, token, and model-time budgets. Older Sessions created directly with `session create` have no Run and temporarily retain the legacy direct Router path for compatibility. Slash commands remain explicit command paths, but `/ls`, `/read`, `/write`, and `/run` now enter the same Go Tool Gateway used by the CLI and TUI and consume the Run tool-call budget. Workspace commands require an attached workspace; `/read` responses are bounded and redacted before persistence or model use. `/write` and `/run` normally create reviewable proposals. A matching active Run-local Session grant may apply a file edit immediately or complete Shell as a dry run; Shell is never executed on the host.
@@ -2147,16 +2149,16 @@ Text output is valid UTF-8, secret-redacted, MIME-labelled, and bounded to 128 K
 ## File Edit Proposals
 
 ```powershell
-cyberagent edit propose --workspace demo --path README.md --content "# Updated"
-cyberagent edit propose --workspace demo --path scripts/main.go --content-file C:\temp\main.go
-cyberagent edit list --workspace demo
-cyberagent edit list --session <session-id> --status proposed
-cyberagent edit show <edit-id>
-cyberagent edit review-approve <run-id> <edit-id>
-cyberagent edit review-deny <run-id> <edit-id>
-cyberagent edit apply <run-id> <edit-id> --operation-key <stable-key>
-cyberagent edit approve <legacy-non-run-edit-id>
-cyberagent edit deny <edit-id> --reason "not needed"
+universal-code edit propose --workspace demo --path README.md --content "# Updated"
+universal-code edit propose --workspace demo --path scripts/main.go --content-file C:\temp\main.go
+universal-code edit list --workspace demo
+universal-code edit list --session <session-id> --status proposed
+universal-code edit show <edit-id>
+universal-code edit review-approve <run-id> <edit-id>
+universal-code edit review-deny <run-id> <edit-id>
+universal-code edit apply <run-id> <edit-id> --operation-key <stable-key>
+universal-code edit approve <legacy-non-run-edit-id>
+universal-code edit deny <edit-id> --reason "not needed"
 ```
 
 File edits replace the complete text content of one file. Existing files and new files under an existing workspace directory are supported. Absolute paths, `..` traversal, directory targets, symlink escapes, non-UTF-8 content, missing parent directories, and content over 256 KiB are rejected.
@@ -2183,12 +2185,12 @@ receipt never includes the key, digest, path, body, or private lease.
 ## Tool Proposals
 
 ```powershell
-cyberagent tool list
-cyberagent tool list --session <session-id>
-cyberagent tool list --status proposed
-cyberagent tool show <proposal-id>
-cyberagent tool approve <proposal-id>
-cyberagent tool deny <proposal-id> --reason "not needed"
+universal-code tool list
+universal-code tool list --session <session-id>
+universal-code tool list --status proposed
+universal-code tool show <proposal-id>
+universal-code tool approve <proposal-id>
+universal-code tool deny <proposal-id> --reason "not needed"
 ```
 
 `tool list` combines legacy Shell ToolRuns and typed ScriptProcess proposals and sorts them by update time. `tool show/approve/deny` resolves the proposal type from the durable approval ledger, so callers do not select an implementation-specific manager. `/run` creates a Shell `tool_runs` proposal; `script run` creates a v13 `script_process_proposals` record. A matching active Shell Session grant can authorize Shell automatically, but Shell and ScriptProcess completion remain dry-run. File edits continue to use `edit show/approve/deny`. Terminal tool detail and approval output include associated Artifact IDs. Real command execution stays disabled until Sandbox isolation, network/resource policy, cancellation, and execution-specific evidence export pass a separate audit.
@@ -2196,11 +2198,11 @@ cyberagent tool deny <proposal-id> --reason "not needed"
 ## Run Artifacts
 
 ```powershell
-cyberagent artifact list --run <run-id>
-cyberagent artifact list --source <proposal-or-invocation-id> --stream stdout
-cyberagent artifact show <artifact-id>
-cyberagent artifact read <artifact-id> --max-bytes 65536
-cyberagent artifact verify <artifact-id>
+universal-code artifact list --run <run-id>
+universal-code artifact list --source <proposal-or-invocation-id> --stream stdout
+universal-code artifact show <artifact-id>
+universal-code artifact read <artifact-id> --max-bytes 65536
+universal-code artifact verify <artifact-id>
 ```
 
 `artifact list` and `artifact show` expose metadata without printing content. `artifact read` loads and verifies the stored size and SHA-256 first, then prints at most the requested UTF-8-safe byte limit; its default is 64 KiB and maximum is 4 MiB. `artifact verify` reloads the blob and reports the verified digest and size. Capture is idempotent by Run, source, and stream. Reusing a source with changed content or MIME is a conflict, and a Policy-denied proposal creates no output Artifact.
@@ -2208,15 +2210,15 @@ cyberagent artifact verify <artifact-id>
 ## Approval Ledger
 
 ```powershell
-cyberagent approval list --run <run-id> --status pending
-cyberagent approval list --session <session-id> --tool shell
-cyberagent approval show <approval-id>
-cyberagent approval grant create --session <session-id> --tool shell --reason "trusted build commands"
-cyberagent approval grant create --session <session-id> --tool replace_file --reason "bounded refactor"
-cyberagent approval grant list --run <run-id> --status active
-cyberagent approval grant show <grant-id>
-cyberagent approval grant revoke <grant-id> --reason "phase complete"
-cyberagent run usage <run-id>
+universal-code approval list --run <run-id> --status pending
+universal-code approval list --session <session-id> --tool shell
+universal-code approval show <approval-id>
+universal-code approval grant create --session <session-id> --tool shell --reason "trusted build commands"
+universal-code approval grant create --session <session-id> --tool replace_file --reason "bounded refactor"
+universal-code approval grant list --run <run-id> --status active
+universal-code approval grant show <grant-id>
+universal-code approval grant revoke <grant-id> --reason "phase complete"
+universal-code run usage <run-id>
 ```
 
 The approval ledger stores identity, scope, mode, status, reviewer metadata, an optional Session grant ID, and a SHA-256 request fingerprint rather than duplicating command or file content. `approval.requested` is committed with the proposal. `approval.decided` and a domain-separated SHA-256 digest of the immutable review key are committed before ToolRun/FileEdit progression, so rerunning the same CLI approval after a process interruption resumes safely without persisting the raw client key. Grant create/revoke operations use separate domain-separated key digests and append `approval.grant_created` or `approval.grant_revoked`. A key cannot be reused for different intent, a revoked grant cannot authorize a new proposal, and a grant never overrides Policy.
@@ -2237,26 +2239,26 @@ original Run/call; an unknown intent is never retried. See
 ## Context Compaction
 
 ```powershell
-cyberagent context compact --workspace demo --task task-demo --message "user: imported challenge" --message "assistant: summarized plan"
-cyberagent context show --task task-demo
+universal-code context compact --workspace demo --task task-demo --message "user: imported challenge" --message "assistant: summarized plan"
+universal-code context show --task task-demo
 ```
 
 `context compact` is the manual v0.1 version of a Codex-style compaction step. It stores a summary in SQLite and reports how many recent messages remain outside the summary.
 
 Run-scoped WorkItems and Notes are independent from Session compaction, so compacting or replacing conversation history does not remove structured plan or memory records. The Supervisor's token-aware memory selector combines the latest summary with those durable sources before each Run model call.
 
-## Project Config (.prayu)
+## Project Config (.universal-code)
 
-`cyberagent run create` automatically loads `<workspace>/.prayu/config.yaml` and applies it as a narrowing-only snapshot (skip with `--ignore-project-config`):
+`universal-code run create` automatically loads `<workspace>/.universal-code/config.yaml` and applies it as a narrowing-only snapshot (skip with `--ignore-project-config`):
 
 ```powershell
-cyberagent project-config validate <path-to-config.yaml>
-cyberagent project-config show <path-to-config.yaml> --profile code --max-turns 100 --max-tool-calls 100
+universal-code project-config validate <path-to-config.yaml>
+universal-code project-config show <path-to-config.yaml> --profile code --max-turns 100 --max-tool-calls 100
 ```
 
 The file uses `project_config.v1` (JSON schema in `configs/project-config.schema.json`, example in `configs/project-config.example.yaml`). It is untrusted input: it can only reduce the operator/process/policy limits, never widen them. `budget.max_turns`/`budget.max_tool_calls` must be strictly lower than the requested ceiling; `allowed_profiles` may only shrink the set; `read_only: true` forbids write-capable profiles (`code`/`script`); `exclude_paths` are workspace-relative paths without escapes; `skill_suggestions` use the signed Skill identity contract (`name@version`); `test_command_id`/`format_command_id` may only reference registered Tool Gateway typed action IDs — never Shell text. `browser_limits` narrows the browser session budget (`max_origins`, `max_url_bytes`, `max_requests`, `max_response_bytes`, `max_download_bytes`, `timeout_ms`): zero or absent fields keep the builtin profile value, at least one positive bound is required, and widening values fail when the browser session plan is built (values equal to the profile ceiling are accepted as no-ops). The budget applies to the session-plan surfaces (Safe Web and the Full CDP products); the agent-managed browser tools run under their own runtime budget and are not affected by `browser_limits`. Unknown fields, duplicate keys, type errors, YAML aliases/anchors, files over 64 KiB, nesting deeper than 32, more than 4096 nodes, symlinks/junctions/reparse points, and oversized path lists all fail closed. Any widening attempt aborts Run creation with the offending field named (browser_limits widening aborts when the browser session plan is built).
 
-At Run creation the normalized effective view and its SHA-256 fingerprint are pinned into the Run config snapshot; editing `.prayu/config.yaml` afterwards never changes a running Run.
+At Run creation the normalized effective view and its SHA-256 fingerprint are pinned into the Run config snapshot; editing `.universal-code/config.yaml` afterwards never changes a running Run.
 
 `exclude_paths` applies to file-tool reads/searches/edits, Batch files and CodeIntel
 evidence using root-relative `*`, `?`, character classes and whole `**` directory
@@ -2290,7 +2292,7 @@ distinct from Node's built-in test runner, and adds no Jest-specific flags.
 Python projects can select `test_command_id: test.python` for
 `python -m unittest discover -v`, or `test_command_id: test.pytest` for
 `python -m pytest`. Rust projects can select `test_command_id: test.rust` for
-`cargo test --offline`. Set the ID in `.prayu/config.yaml` before creating the
+`cargo test --offline`. Set the ID in `.universal-code/config.yaml` before creating the
 task; the same actions work from the checks panel, the `run_tests` tool, and
 reviewed `before_finish_test` hooks. The optional test directory becomes the
 command's working directory.
@@ -2311,12 +2313,12 @@ Downloads, install scripts, cache reuse, cancellation, and interrupted requests
 are described in [Prepare project dependencies](project-preparation.md).
 
 ```powershell
-cyberagent run project-action <run-id> test --prepare
-cyberagent run project-action <run-id> test --path web --prepare
-cyberagent run project-action <run-id> format --path pkg/example.go --prepare
-cyberagent run project-action <run-id> test --operation-key project-test-001 --confirm-execution --confirm-full --confirm-non-sandboxed-host-execution --enable-permission-control --enable-danger-full-access
-cyberagent run project-action <local-run-id> test --path pkg --operation-key project-test-local --confirm-execution --enable-permission-control --enable-workspace-sandbox
-cyberagent run project-action <docker-run-id> format --path pkg/example.go --operation-key project-format-docker --confirm-execution --enable-permission-control --enable-workspace-sandbox --enable-docker-execution
+universal-code run project-action <run-id> test --prepare
+universal-code run project-action <run-id> test --path web --prepare
+universal-code run project-action <run-id> format --path pkg/example.go --prepare
+universal-code run project-action <run-id> test --operation-key project-test-001 --confirm-execution --confirm-full --confirm-non-sandboxed-host-execution --enable-permission-control --enable-danger-full-access
+universal-code run project-action <local-run-id> test --path pkg --operation-key project-test-local --confirm-execution --enable-permission-control --enable-workspace-sandbox
+universal-code run project-action <docker-run-id> format --path pkg/example.go --operation-key project-format-docker --confirm-execution --enable-permission-control --enable-workspace-sandbox --enable-docker-execution
 ```
 
 `--prepare` prints an inert typed intent for the selected workspace backend.
@@ -2335,7 +2337,7 @@ without one of these presets do not become shell commands.
 ### Project command hooks / 项目自动动作
 
 To format Go edits applied by the main Agent and run tests before it finishes its response,
-declare the existing project actions in `.prayu/config.yaml`:
+declare the existing project actions in `.universal-code/config.yaml`:
 
 ```yaml
 protocol: project_config.v1
@@ -2364,7 +2366,7 @@ hooks:
 
 Project instruction discovery (schema v114) selects non-empty `AGENTS.override.md`
 ahead of same-directory `AGENTS.md`, falling back when the override is absent, empty,
-or explicitly ignored. It also reads `CLAUDE.md`, `.claude/CLAUDE.md`, and `.prayu`
+or explicitly ignored. It also reads `CLAUDE.md`, `.claude/CLAUDE.md`, and `.universal-code`
 guidance; superseded sources remain explained in `ignored`. The same context layer
 provides operator-explicit user/project memory and a browsable Session checkpoint/Fork/Resume tree.
 项目指令在 Run 创建时固定；磁盘漂移只有在显示 diff 并以旧 fingerprint 显式确认后才会
@@ -2376,8 +2378,8 @@ provides operator-explicit user/project memory and a browsable Session checkpoin
 创建新的 Run/Session，永不继承审批、capability、凭据、网络权限、进程、终端/执行 lease
 或 execution profile。
 
-Use `cyberagent context instructions`, `cyberagent context memory ...`, and
-`cyberagent session tree|checkpoint|fork|resume`; the Desktop **Context** tab exposes the same
+Use `universal-code context instructions`, `universal-code context memory ...`, and
+`universal-code session tree|checkpoint|fork|resume`; the Desktop **Context** tab exposes the same
 source explanations, drift, memory lifecycle, tree, and branch comparison. Complete commands,
 limits, threat model, privacy deletion semantics, and English/Chinese guidance are in
 [Project Instructions, Long-Term Memory, And Session Continuity](context-continuity.md).
@@ -2389,13 +2391,13 @@ scaffold` bootstraps the standard `AGENTS.md` the same deterministic, offline wa
 `/init` and Codex `/init` onboard a project — without any model call:
 
 ```powershell
-cyberagent context instructions scaffold --workspace demo --print
-cyberagent context instructions scaffold --workspace demo
-cyberagent context instructions scaffold --workspace demo --target src/ui
+universal-code context instructions scaffold --workspace demo --print
+universal-code context instructions scaffold --workspace demo
+universal-code context instructions scaffold --workspace demo --target src/ui
 ```
 
 The scaffold detects root markers only (`go.mod`, `package.json` and its lockfiles, `Cargo.toml`,
-`pyproject.toml`, `.github/workflows`, `.prayu/config.yaml`, `CLAUDE.md`, and other fixed entries),
+`pyproject.toml`, `.github/workflows`, `.universal-code/config.yaml`, `CLAUDE.md`, and other fixed entries),
 renders a fixed bilingual draft, and prints its SHA-256. Detection reads no file contents, so
 secrets cannot reach the draft, and the render is byte-for-byte deterministic. `--print` previews
 without writing; `--json` emits the full machine-readable result including the draft content.
@@ -2404,7 +2406,7 @@ A writing scaffold never overwrites: it refuses when the target directory alread
 `AGENTS.md` or `AGENTS.override.md` — including an empty `AGENTS.md`, which discovery rejects —
 and a preview stays available in that case. Scaffolding grants nothing: the draft itself states
 that project instructions are untrusted workflow guidance under the Ask/Auto/Full rules. Run
-`cyberagent context instructions --workspace <name>` afterwards to verify discovery.
+`universal-code context instructions --workspace <name>` afterwards to verify discovery.
 
 新工作区在有人手写指令之前没有任何项目指令。`context instructions scaffold` 以与 Claude Code
 `/init`、Codex `/init` 一致的引导目标，用离线、确定性、不调用模型的方式生成标准 `AGENTS.md`：
@@ -2412,7 +2414,7 @@ that project instructions are untrusted workflow guidance under the Ask/Auto/Ful
 SHA-256。`--print` 只预览不写入；`--json` 返回含草稿正文的完整结果。写入模式绝不覆盖：目标目录
 已存在 `AGENTS.md` 或 `AGENTS.override.md`（包括会被发现流程拒绝的空 `AGENTS.md`）时拒绝执行，
 此时仍可用 `--print` 预览。脚手架不授予任何权限，草稿本身写明项目指令是 Ask/Auto/Full 规则下的
-untrusted 工作流建议。写入后可用 `cyberagent context instructions --workspace <name>` 复核发现结果。
+untrusted 工作流建议。写入后可用 `universal-code context instructions --workspace <name>` 复核发现结果。
 
 The project Context panel also reviews source-bound experience candidates. Pending candidates
 remain outside later tasks until the operator confirms them. Configured memory is distinct from
@@ -2424,13 +2426,13 @@ model call, including subsequent calls within the same tool loop.
 
 ## Remote Git and Pull Requests
 
-`cyberagent git-remote` performs network-scoped remote Git and PR operations as typed, review-bound requests (schema v107 ledger):
+`universal-code git-remote` performs network-scoped remote Git and PR operations as typed, review-bound requests (schema v107 ledger):
 
 ```powershell
-cyberagent git-remote fetch --run <run-id> --remote <https-url> --branch main --ttl 30s --operation-key <key> --confirm
-cyberagent git-remote pull --run <run-id> --remote <https-url> --branch main --operation-key <key> --confirm
-cyberagent git-remote push-branch --run <run-id> --remote <https-url> --branch feat --operation-key <key> --confirm
-cyberagent git-remote create-pr --run <run-id> --remote <https-url> --branch feat --base main --title "feat" --credential github-pat --operation-key <key> --confirm
+universal-code git-remote fetch --run <run-id> --remote <https-url> --branch main --ttl 30s --operation-key <key> --confirm
+universal-code git-remote pull --run <run-id> --remote <https-url> --branch main --operation-key <key> --confirm
+universal-code git-remote push-branch --run <run-id> --remote <https-url> --branch feat --operation-key <key> --confirm
+universal-code git-remote create-pr --run <run-id> --remote <https-url> --branch feat --base main --title "feat" --credential github-pat --operation-key <key> --confirm
 ```
 
 Operations are fetch / pull_ff (fast-forward only) / push_branch (new branches only — an existing remote branch is default-denied) / create_pr / update_pr; force push, remote branch deletion, and protected-branch mutation cannot be expressed. Only HTTPS remotes are accepted (loopback and credential-in-URL rejected); the network scope binds host/port/protocol/TTL/Run into the request fingerprint. Credentials are referenced by name only: the secret resolves from the system credential store, reaches git through a temporary askpass helper plus a child-process environment variable, and reaches the GitHub API only as an Authorization header — never in argv, logs, SQLite, Activity, OpenAPI, or model context (asserted by tests). Proxies, SSH ProxyCommand, and protocol wrappers are switched off; the PR API accepts only github.com with explainable 401/403 rate-limit/422/404 errors. Receipts are redacted and land in `git_remote_operations` plus a `git.remote_completed` Run event.
@@ -2438,14 +2440,14 @@ Operations are fetch / pull_ff (fast-forward only) / push_branch (new branches o
 
 ## Typed Git Mutations
 
-`cyberagent git-op` performs local Git write operations as typed, review-bound mutations (never free-form git argv):
+`universal-code git-op` performs local Git write operations as typed, review-bound mutations (never free-form git argv):
 
 ```powershell
-cyberagent git-op stage --run <run-id> --path src/a.go --operation-key <key>          # prints review
-cyberagent git-op stage --run <run-id> --path src/a.go --operation-key <key> --confirm
-cyberagent git-op commit --run <run-id> --path src/a.go --message "add a" --operation-key <key> --confirm
-cyberagent git-op create-branch --run <run-id> --branch work --operation-key <key> --confirm
-cyberagent git-op switch-branch --run <run-id> --branch work --operation-key <key> --confirm
+universal-code git-op stage --run <run-id> --path src/a.go --operation-key <key>          # prints review
+universal-code git-op stage --run <run-id> --path src/a.go --operation-key <key> --confirm
+universal-code git-op commit --run <run-id> --path src/a.go --message "add a" --operation-key <key> --confirm
+universal-code git-op create-branch --run <run-id> --branch work --operation-key <key> --confirm
+universal-code git-op switch-branch --run <run-id> --branch work --operation-key <key> --confirm
 ```
 
 Operations are limited to stage/unstage/commit/create-branch/switch-branch; destructive or history-rewriting git commands cannot be expressed. Every execution binds to the exact reviewed repository state (HEAD + branch + index bytes + sorted status + untracked-content digests); any drift after review fails closed and demands a fresh review. Commits use pathspecs limited to the reviewed paths. The git binary runs with a fully replaced environment: system/global config ignored, hooks pointed at an empty directory, pager/editor/external diff/credential helpers/filters disabled, no agent environment inheritance. Receipts (commit id, conflict/clean flags, bounded stderr) land in `git_mutation_operations` (schema v106) plus a metadata-only `git.mutation_completed` Run event; operation keys make retries idempotent.
@@ -2458,18 +2460,18 @@ Schema v123 adds the separate, default-off `git-advanced.v1` lifecycle. It does 
 Run, the two process gates, and optionally a dedicated managed-worktree root:
 
 ```powershell
-cyberagent git-advanced status --run <run-id> `
+universal-code git-advanced status --run <run-id> `
   --enable-git-advanced --enable-permission-control --json
 
-cyberagent git-advanced discover-hunks hunk_revert --run <run-id> `
+universal-code git-advanced discover-hunks hunk_revert --run <run-id> `
   --path internal/example.go --enable-git-advanced --enable-permission-control --json
 
 # Without --confirm this is a non-authorizing preview and creates no Approval.
-cyberagent git-advanced run hunk_revert --run <run-id> --hunk <sha256> `
+universal-code git-advanced run hunk_revert --run <run-id> --hunk <sha256> `
   --operation-key <stable-key> --enable-git-advanced --enable-permission-control
 
 # --confirm re-renders the evidence, approves that exact proposal, checkpoints, and executes.
-cyberagent git-advanced run hunk_revert --run <run-id> --hunk <sha256> `
+universal-code git-advanced run hunk_revert --run <run-id> --hunk <sha256> `
   --operation-key <stable-key> --enable-git-advanced --enable-permission-control --confirm
 ```
 
@@ -2533,7 +2535,7 @@ Schema v124 adds a separate default-off GitHub App review workflow. Start it wit
 The persistent Debug terminal is user-owned by default and default-off at process startup. Enable the complete runtime boundary explicitly:
 
 ```powershell
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-permission-control `
   --enable-danger-full-access `
   --enable-user-terminal
@@ -2561,25 +2563,25 @@ Full requires current process activation. The direct-launch safe bundle (and the
 
 ```powershell
 # Desktop: the Settings capability row will show “命令运行时 / Command runtime”.
-.\build\desktop\TraverseBoard.exe `
+.\build\desktop\Universal-Code.exe `
   --enable-run-execution `
   --enable-permission-control `
   --enable-danger-full-access
 
 # Loopback API host: a control token is also required for Run execution/control.
-$env:CYBERAGENT_API_CONTROL_TOKEN = "<ephemeral-control-token>"
-cyberagent api serve --enable-permission-control --enable-danger-full-access
+$env:UNIVERSAL_CODE_API_CONTROL_TOKEN = "<ephemeral-control-token>"
+universal-code api serve --enable-permission-control --enable-danger-full-access
 
 # A bounded CLI invocation may host the runtime until that invocation exits.
-cyberagent run step <run-id> --enable-permission-control --enable-danger-full-access --confirm-full
-cyberagent run execute <run-id> --max-steps 3 `
+universal-code run step <run-id> --enable-permission-control --enable-danger-full-access --confirm-full
+universal-code run execute <run-id> --max-steps 3 `
   --enable-permission-control --enable-danger-full-access
 
 ```
 
 普通命令运行时由 Run/Go manager 所有，不复用用户终端或 Debug terminal。启动闸门只
 提供本进程 capability；数据库中的 旧权限快照或现代 `full` 偏好本身不能恢复执行权。普通
-`cyberagent run step/execute` 默认不安装 runtime adapter；同时传入两项启动开关后，可在
+`universal-code run step/execute` 默认不安装 runtime adapter；同时传入两项启动开关后，可在
 该 CLI 进程内执行前台命令，并在同一次 `run execute` 的多个 turn 间维持 Job。CLI 退出会
 把仍活动的 Job 明确终止为 `interrupted`；需要跨调用/断线续读时应使用 Desktop 或
 `api serve` 的长生命周期 Supervisor。
@@ -2670,13 +2672,13 @@ and [ADR 0117](adr/0117-run-owned-command-runtime.md).
 ## Historical command records
 
 Controlled, Host/Risk and Once proposal execution systems are retired.
-`cyberagent run command-proposal list/show` and `cyberagent once-command proposals`
+`universal-code run command-proposal list/show` and `universal-code once-command proposals`
 read retained history. The HTTP history views retain exact command envelopes,
 reviews, saved receipts/output and uncertainty; they have no review/execute action.
 Control-authenticated continuation consumes only eligible saved outcomes for the
 original Run, never a new command or an automatically renewed approval.
 
-For a new host command, use Command Runtime or `cyberagent run host-execute` with
+For a new host command, use Command Runtime or `universal-code run host-execute` with
 the exact executable/arguments, stable operation key, host-risk confirmation,
 permission-control and danger-full-access gates. Full also needs `--confirm-full`
 for that CLI invocation. The command remains unsandboxed and retains the current
@@ -2685,16 +2687,16 @@ native pinning, ownership and cleanup checks. See
 
 ## Scheduled Runs and diagnostics / 定时 Run 与诊断
 
-Use `cyberagent run schedule create` for a durable one-shot or elapsed-period monitor of
+Use `universal-code run schedule create` for a durable one-shot or elapsed-period monitor of
 one explicit Run. `--at`, `--deadline`, and `--operation-key` are mandatory; budgets,
 retry/backoff, misfire behavior, notification policy, and stop-on-terminal are bounded
 flags. The default is `read_only` with zero model calls. List/show/pause/resume/cancel use
 the durable revision, and `run schedule tick` executes at most one foreground due step.
 
-`cyberagent doctor snapshot --run <run-id> --json` reports structured readiness without
-turning missing probes into success. `cyberagent debug query --run <run-id> --limit 100
+`universal-code doctor snapshot --run <run-id> --json` reports structured readiness without
+turning missing probes into success. `universal-code debug query --run <run-id> --limit 100
 --json` reads a bounded metadata-only timeline; continue with `next_after_sequence`.
-`cyberagent doctor bundle --run <run-id>` combines both while withholding raw event
+`universal-code doctor bundle --run <run-id>` combines both while withholding raw event
 payloads, prompts, terminal/command input, and secrets.
 
 The API worker requires `--enable-scheduled-job-worker` plus control auth; Desktop uses
@@ -2847,10 +2849,10 @@ as `manual-mcp.json`, replacing the executable, working directory and workspace:
 ```
 
 ```powershell
-cyberagent mcp client stage --file manual-mcp.json
-cyberagent mcp credential set manual-mcp-secret --from-env MCP_SETUP_SECRET --confirm
-cyberagent mcp client review manual-local --action approve_discovery --descriptor-fingerprint <fingerprint> --by operator
-cyberagent mcp client refresh manual-local
+universal-code mcp client stage --file manual-mcp.json
+universal-code mcp credential set manual-mcp-secret --from-env MCP_SETUP_SECRET --confirm
+universal-code mcp client review manual-local --action approve_discovery --descriptor-fingerprint <fingerprint> --by operator
+universal-code mcp client refresh manual-local
 ```
 
 The named setup environment variable supplies the secret only to the credential
@@ -2868,13 +2870,13 @@ a new server ID and review. See [ADR 0178](adr/0178-mcp-manual-connection-config
 
 ## MCP Server
 
-`cyberagent mcp serve` runs a Model Context Protocol server over stdio
+`universal-code mcp serve` runs a Model Context Protocol server over stdio
 (newline-delimited JSON-RPC 2.0, one object per line). It never opens a socket:
 transport is local stdio only.
 
 ```powershell
-cyberagent mcp serve --run run-001 --workspace demo
-cyberagent mcp serve --run run-001 --workspace demo --max-concurrent 8 --call-timeout 30s --session-ttl 24h
+universal-code mcp serve --run run-001 --workspace demo
+universal-code mcp serve --run run-001 --workspace demo --max-concurrent 8 --call-timeout 30s --session-ttl 24h
 ```
 
 Each process instance is bound to one Run + Workspace scope. The server supports
@@ -2886,7 +2888,7 @@ the client to accept or reject. It declares the capabilities it implements:
 - Tools: `read_file`, `list_workspace` — forwarded through the Unified Tool
   Gateway, so Policy/Approval/Budget/redaction stay authoritative; results return
   only redacted metadata, never raw output or private reasoning.
-- Resources: `cyberagent://run/summary`, `cyberagent://run/activity` —
+- Resources: `universal-code://run/summary`, `universal-code://run/activity` —
   display-only projections of public run state.
 
 Bounds: 4 MiB per message, UTF-8 only, strict JSON decoding (unknown fields are
@@ -2901,7 +2903,7 @@ Client wiring (example launcher config, see `configs/mcp-client.example.json`):
 
 ```json
 {
-  "command": "cyberagent",
+  "command": "universal-code",
   "args": ["mcp", "serve", "--run", "run-001", "--workspace", "demo"],
   "transport": "stdio",
   "protocolVersion": "2025-06-18"
@@ -2946,8 +2948,8 @@ MCP 服务在已授权调用期间请求操作员输入时，对话会显示服�
 CLI 可连接同一个正在运行的 API：
 
 ```powershell
-cyberagent mcp client inputs --run <run-id> --api http://127.0.0.1:8765
-'{"version":"mcp-input.v1","action":"accept","content":{"label":"review"}}' | cyberagent mcp client respond --run <run-id> --input <input-id> --api http://127.0.0.1:8765
+universal-code mcp client inputs --run <run-id> --api http://127.0.0.1:8765
+'{"version":"mcp-input.v1","action":"accept","content":{"label":"review"}}' | universal-code mcp client respond --run <run-id> --input <input-id> --api http://127.0.0.1:8765
 ```
 
-读取使用 `CYBERAGENT_API_TOKEN`，答复使用 `CYBERAGENT_API_CONTROL_TOKEN`。URL 模式 accept、decline、cancel 不带 content。答复只通过 stdin 进入内存，不写入调用参数或历史；若请求已消失，请查看原调用结果，不要重新发起工具调用来重放它。
+读取使用 `UNIVERSAL_CODE_API_TOKEN`，答复使用 `UNIVERSAL_CODE_API_CONTROL_TOKEN`。URL 模式 accept、decline、cancel 不带 content。答复只通过 stdin 进入内存，不写入调用参数或历史；若请求已消失，请查看原调用结果，不要重新发起工具调用来重放它。

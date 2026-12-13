@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 const pluginInstallationColumns = `protocol_version, id, manifest_json, source_json,

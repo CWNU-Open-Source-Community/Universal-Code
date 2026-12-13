@@ -1,6 +1,6 @@
 package fileedit
 
-import "cyberagent-workbench/internal/approval"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
 
 // ApprovalFingerprint preserves the existing ledger format, including the
 // legacy replace fingerprint. Execution also binds original/destination hashes

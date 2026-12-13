@@ -1,12 +1,14 @@
 # ADR 0072: Workbench Docks And Operator-Confirmed Workspace Opening
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0072-workbench-docks-and-operator-confirmed-workspace-opening.md)
+
 - Status: Accepted
 - Date: 2026-07-23
 - Scope: non-schema Desktop workbench controls and a pathless native workspace opener
 
 ## Context
 
-Prayu needs the same compact workbench affordances users expect from a modern coding agent:
+Universal-Code needs the same compact workbench affordances users expect from a modern coding agent:
 an application chooser, a read-only environment summary, a bottom tool panel, and a right
 sidecar for review, files, browser, terminal, and side-task views. These controls must reuse the
 existing Go APIs and must not imply that the currently blocked Shell or browser runtimes are
@@ -49,7 +51,7 @@ Runner, Tool Gateway, or Shell execution.
 
 The native opener is a manual convenience boundary, not a sandbox. The external application may
 read or modify the Workspace according to its own operating-system permissions after the operator
-confirms it. Prayu does not supervise, terminate, audit the child application's later behavior, or
+confirms it. Universal-Code does not supervise, terminate, audit the child application's later behavior, or
 claim publisher/signature trust for a discovered launcher. The confirmation deliberately exposes
 the executable and root so the operator can reject unexpected installation metadata.
 

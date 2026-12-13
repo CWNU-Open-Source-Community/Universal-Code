@@ -14,39 +14,42 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/agent"
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/buildinfo"
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/pricing"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tools"
-	"cyberagent-workbench/internal/webevidence"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agent"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 var Version = buildinfo.Version
 
 const Name = buildinfo.ProductName
 
+const DatabaseName = identitymigration.DatabaseName
+
 const defaultDeepSeekModel = modelregistry.DefaultDeepSeekModel
 
-const codeIntelConfigEnvironment = "CYBERAGENT_CODE_INTEL_CONFIG"
+const codeIntelConfigEnvironment = "UNIVERSAL_CODE_CODE_INTEL_CONFIG"
 
-const webSearchEndpointEnvironment = "CYBERAGENT_WEB_SEARCH_ENDPOINT"
+const webSearchEndpointEnvironment = "UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT"
 
 type App struct {
 	mcpMu                 sync.Mutex
@@ -92,27 +95,26 @@ func executeContextWithConfig(ctx context.Context, args []string, out io.Writer,
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	credentials := credential.NewSystemStore()
-	models := modelregistry.NewFromEnvironment()
-	if credentials.Available() {
-		var err error
-		models, err = modelregistry.NewFromEnvironmentWithCredentials(credentials)
-		if err != nil {
+	app := &App{
+		out:                 out,
+		errOut:              errOut,
+		checker:             policy.NewDefaultChecker(),
+		calls:               application.NewActiveCallRegistry(),
+		codeIntelConfigPath: strings.TrimSpace(os.Getenv(codeIntelConfigEnvironment)),
+	}
+	command := ""
+	if len(args) != 0 {
+		command = args[0]
+	}
+	switch command {
+	case "", "help", "-h", "--help", "version", "-v", "--version", "completion", "__complete":
+		// Help and shell completion must not touch user data or OS credentials.
+	default:
+		if err := app.prepare(ctx); err != nil {
 			classified := apperror.Normalize(err)
 			fmt.Fprintln(errOut, "error:", classified)
 			return apperror.ExitCode(classified)
 		}
-	}
-	app := &App{
-		home:                DefaultHome(),
-		out:                 out,
-		errOut:              errOut,
-		router:              models.Router(),
-		models:              models,
-		credentials:         credentials,
-		checker:             policy.NewDefaultChecker(),
-		calls:               application.NewActiveCallRegistry(),
-		codeIntelConfigPath: strings.TrimSpace(os.Getenv(codeIntelConfigEnvironment)),
 	}
 	if configure != nil {
 		configure(app)
@@ -125,6 +127,25 @@ func executeContextWithConfig(ctx context.Context, args []string, out io.Writer,
 		return apperror.ExitCode(classified)
 	}
 	return 0
+}
+
+func (a *App) prepare(ctx context.Context) error {
+	home, err := PrepareHome(ctx)
+	if err != nil {
+		return err
+	}
+	a.home = home
+	a.credentials = credential.NewSystemStore()
+	if a.credentials.Available() {
+		a.models, err = modelregistry.NewFromEnvironmentWithCredentials(a.credentials)
+		if err != nil {
+			return err
+		}
+	} else {
+		a.models = modelregistry.NewFromEnvironment()
+	}
+	a.router = a.models.Router()
+	return nil
 }
 
 func (a *App) newAgentRunner() *application.AgentRunner {
@@ -270,15 +291,29 @@ func (a *App) newDockerSandboxProposalExecutor() *application.DockerSandboxPropo
 	return executor
 }
 
+// DefaultHome resolves the configured path without reading or migrating files.
 func DefaultHome() string {
-	if home := strings.TrimSpace(os.Getenv("CYBERAGENT_HOME")); home != "" {
+	if home := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME")); home != "" {
 		return home
 	}
 	userHome, err := os.UserHomeDir()
 	if err != nil {
-		return ".cyberagent-workbench"
+		return ".universal-code"
 	}
-	return filepath.Join(userHome, ".cyberagent-workbench")
+	return filepath.Join(userHome, ".universal-code")
+}
+
+// PrepareHome must precede both the first database open and credential lookup.
+func PrepareHome(ctx context.Context) (string, error) {
+	home := DefaultHome()
+	if !filepath.IsAbs(home) {
+		return "", apperror.New(apperror.CodeInvalidArgument, "UNIVERSAL_CODE_HOME must be an absolute path")
+	}
+	home = filepath.Clean(home)
+	if err := identitymigration.Prepare(ctx, home, strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME")) == ""); err != nil {
+		return "", err
+	}
+	return home, nil
 }
 
 func (a *App) Close() {
@@ -309,7 +344,7 @@ func (a *App) dispatch(ctx context.Context, args []string) error {
 		a.printHelp()
 		return nil
 	case "version", "-v", "--version":
-		fmt.Fprintf(a.out, "%s cyberagent %s\n", Name, Version)
+		fmt.Fprintf(a.out, "%s %s\n", Name, Version)
 		return nil
 	case "__complete":
 		return a.completeCommand(args[1:])
@@ -446,10 +481,10 @@ func levenshtein(a, b string) int {
 func (a *App) unknownCommandError(input string) error {
 	suggestions := suggestCommands(input)
 	if len(suggestions) > 0 {
-		return fmt.Errorf("unknown command %q; did you mean one of: %s?\nRun 'cyberagent help' for the full command list.",
+		return fmt.Errorf("unknown command %q; did you mean one of: %s?\nRun 'universal-code help' for the full command list.",
 			input, strings.Join(suggestions, ", "))
 	}
-	return fmt.Errorf("unknown command %q\nRun 'cyberagent help' for the full command list.", input)
+	return fmt.Errorf("unknown command %q\nRun 'universal-code help' for the full command list.", input)
 }
 
 func (a *App) printHelp() {
@@ -466,80 +501,80 @@ func (a *App) printHelp() {
 	fmt.Fprintln(a.out, "  Mission: immutable Thread intent, profile, Workspace, and Scope / Thread 的不可变意图、档位、Workspace 与 Scope")
 	fmt.Fprintln(a.out, "  Session: Run-local context and authority boundary; never merged across Runs / Run 独占的上下文与授权边界，不跨 Run 合并")
 	fmt.Fprintln(a.out)
-	fmt.Fprintln(a.out, "Compatibility identifiers / 兼容标识:")
-	fmt.Fprintln(a.out, "  cyberagent, cyberagent-workbench, CYBERAGENT_*, and .prayu/... remain stable compatibility identifiers / 保持为稳定兼容标识。")
-	fmt.Fprintln(a.out, "  /api/v1/runs, /api/v1/sessions, work_item, OpenAPI, event, and SQLite identities are unchanged / 身份不变。")
+	fmt.Fprintln(a.out, "Application home / 应用目录:")
+	fmt.Fprintf(a.out, "  UNIVERSAL_CODE_HOME (default / 默认 ~/.universal-code), SQLite: %s\n", DatabaseName)
 	fmt.Fprintln(a.out)
 	fmt.Fprintln(a.out, "Usage:")
-	fmt.Fprintln(a.out, "  cyberagent version")
-	fmt.Fprintln(a.out, "  cyberagent doctor portable|snapshot|bundle|browser-readiness|browser-network-probe|browser-network-review")
-	fmt.Fprintln(a.out, "  cyberagent doctor portable [--json]")
-	fmt.Fprintln(a.out, "  cyberagent doctor snapshot [--run <run-id>] [--json]")
-	fmt.Fprintln(a.out, "  cyberagent doctor bundle --run <run-id> [bounded debug filters]")
-	fmt.Fprintln(a.out, "  cyberagent debug query --run <run-id> [bounded filters] [--json]")
-	fmt.Fprintln(a.out, "  cyberagent doctor browser-readiness --product <edge|chrome|chromium> [--json]")
-	fmt.Fprintln(a.out, "  cyberagent doctor browser-network-probe --product <edge|chrome|chromium> --collector <operator> --confirm <token> [--json]")
-	fmt.Fprintln(a.out, "  cyberagent doctor browser-network-review --product <edge|chrome|chromium> --reviewer <operator> --operation-key <key> (--accept|--reject)")
-	fmt.Fprintln(a.out, "  cyberagent workspace init|list|show|tree|read|checkpoint")
-	fmt.Fprintln(a.out, "  cyberagent workspace checkpoint capture|fork|preview|redo|rewind|timeline|undo")
-	fmt.Fprintln(a.out, "  cyberagent script new|run  (new writes a local template; use thread create/run execute for agent work)")
-	fmt.Fprintln(a.out, "  cyberagent ctf init|analyze|writeup  (analyze writes a worksheet; it does not perform analysis)")
-	fmt.Fprintln(a.out, "  cyberagent learn ask")
-	fmt.Fprintln(a.out, "  cyberagent provider list|test|qualify|price-import|price-list")
-	fmt.Fprintln(a.out, "  cyberagent model list|set")
-	fmt.Fprintln(a.out, "  cyberagent skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog")
-	fmt.Fprintln(a.out, "  cyberagent skill catalog list|trust|revoke|pin|enable|disable|audit")
-	fmt.Fprintln(a.out, "  cyberagent office install")
-	fmt.Fprintln(a.out, "  cyberagent context compact|show|instructions|memory")
-	fmt.Fprintln(a.out, "  cyberagent context instructions scaffold --workspace <name> [--target <dir>] [--print]  (writes AGENTS.md only when absent; never overwrites / 仅在缺失时写入 AGENTS.md，绝不覆盖)")
-	fmt.Fprintln(a.out, "  cyberagent context memory create|list|show|edit|enable|disable|delete|export")
-	fmt.Fprintln(a.out, "  cyberagent thread create|list|show|send|compact|compactions|history|rename|pin|archive|restore|delete|export")
-	fmt.Fprintln(a.out, "  cyberagent session create|list|send|history|tree|checkpoint|fork|resume")
-	fmt.Fprintln(a.out, "  cyberagent tool schema|invoke|list|show|approve|deny")
-	fmt.Fprintln(a.out, "  cyberagent edit propose|list|show|review-approve|review-deny|approve|apply|deny")
-	fmt.Fprintln(a.out, "  cyberagent approval list|show|approve-once|approve-for-thread|deny|grant")
-	fmt.Fprintln(a.out, "  cyberagent sandbox validate|template|local-readiness")
-	fmt.Fprintln(a.out, "  cyberagent artifact list|show|read|verify")
-	fmt.Fprintln(a.out, "  cyberagent ui-evidence list|show|artifact")
-	fmt.Fprintln(a.out, "  cyberagent web-evidence list --run <run-id> [--limit <n>]")
-	fmt.Fprintln(a.out, "  cyberagent analyzer execute")
-	fmt.Fprintln(a.out, "  cyberagent report show|finding|check")
-	fmt.Fprintln(a.out, "  cyberagent report finding attach|validate|reject|accept|remediation|fix|verify")
-	fmt.Fprintln(a.out, "  cyberagent api serve|openapi")
-	fmt.Fprintln(a.out, "  cyberagent git-advanced status|discover-hunks|preview|run")
-	fmt.Fprintln(a.out, "  cyberagent drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc")
-	fmt.Fprintln(a.out, "  cyberagent github-review configure|credential|login|qualify|fetch|evidence|status|write|recover")
-	fmt.Fprintln(a.out, "  cyberagent mcp serve|client|credential")
-	fmt.Fprintln(a.out, "  cyberagent mcp client stage|list|show|review|refresh|calls|inputs|respond")
-	fmt.Fprintln(a.out, "  cyberagent mcp credential status|set|delete|oauth-discover|oauth-login|oauth-status")
-	fmt.Fprintln(a.out, "  cyberagent plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp")
-	fmt.Fprintln(a.out, "  cyberagent code-intel status|qualify")
-	fmt.Fprintln(a.out, "  cyberagent project-config show|validate <path> [--profile <p> --max-turns <n> --max-tool-calls <n>]  (read-only narrowing config inspection)")
-	fmt.Fprintln(a.out, "  cyberagent once-command proposals <run-id>  (legacy listing; new commands use run host-execute or command_runtime)")
-	fmt.Fprintln(a.out, "  cyberagent git-op stage|unstage|commit|create-branch|switch-branch --run <run-id> [--path p]... [--all] [--message m] [--branch b] --operation-key <key> [--confirm]")
-	fmt.Fprintln(a.out, "  cyberagent git-remote fetch|pull|push-branch|create-pr|update-pr --run <run-id> --remote <https-url> --branch <name> [--base <name>] [--title <t>] [--body <b>] [--pr-number <n>] [--credential <name>] [--ttl 30s] --operation-key <key> [--confirm]")
-	fmt.Fprintln(a.out, "  cyberagent headless events")
-	fmt.Fprintln(a.out, "  cyberagent hooks list|validate")
+	fmt.Fprintln(a.out, "  universal-code version")
+	fmt.Fprintln(a.out, "  universal-code doctor portable|snapshot|bundle|browser-readiness|browser-network-probe|browser-network-review")
+	fmt.Fprintln(a.out, "  universal-code doctor portable [--json]")
+	fmt.Fprintln(a.out, "  universal-code doctor snapshot [--run <run-id>] [--json]")
+	fmt.Fprintln(a.out, "  universal-code doctor bundle --run <run-id> [bounded debug filters]")
+	fmt.Fprintln(a.out, "  universal-code debug query --run <run-id> [bounded filters] [--json]")
+	fmt.Fprintln(a.out, "  universal-code doctor browser-readiness --product <edge|chrome|chromium> [--json]")
+	fmt.Fprintln(a.out, "  universal-code doctor browser-network-probe --product <edge|chrome|chromium> --collector <operator> --confirm <token> [--json]")
+	fmt.Fprintln(a.out, "  universal-code doctor browser-network-review --product <edge|chrome|chromium> --reviewer <operator> --operation-key <key> (--accept|--reject)")
+	fmt.Fprintln(a.out, "  universal-code workspace init|list|show|tree|read|checkpoint")
+	fmt.Fprintln(a.out, "  universal-code workspace checkpoint capture|fork|preview|redo|rewind|timeline|undo")
+	fmt.Fprintln(a.out, "  universal-code script new|run  (new writes a local template; use thread create/run execute for agent work)")
+	fmt.Fprintln(a.out, "  universal-code ctf init|analyze|writeup  (analyze writes a worksheet; it does not perform analysis)")
+	fmt.Fprintln(a.out, "  universal-code learn ask")
+	fmt.Fprintln(a.out, "  universal-code provider list|test|qualify|price-import|price-list")
+	fmt.Fprintln(a.out, "  universal-code model list|set")
+	fmt.Fprintln(a.out, "  universal-code skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog")
+	fmt.Fprintln(a.out, "  universal-code skill catalog list|trust|revoke|pin|enable|disable|audit")
+	fmt.Fprintln(a.out, "  universal-code office install")
+	fmt.Fprintln(a.out, "  universal-code context compact|show|instructions|memory")
+	fmt.Fprintln(a.out, "  universal-code context instructions scaffold --workspace <name> [--target <dir>] [--print]  (writes AGENTS.md only when absent; never overwrites / 仅在缺失时写入 AGENTS.md，绝不覆盖)")
+	fmt.Fprintln(a.out, "  universal-code context memory create|list|show|edit|enable|disable|delete|export")
+	fmt.Fprintln(a.out, "  universal-code thread create|list|show|send|compact|compactions|history|rename|pin|archive|restore|delete|export")
+	fmt.Fprintln(a.out, "  universal-code session create|list|send|history|tree|checkpoint|fork|resume")
+	fmt.Fprintln(a.out, "  universal-code tool schema|invoke|list|show|approve|deny")
+	fmt.Fprintln(a.out, "  universal-code edit propose|list|show|review-approve|review-deny|approve|apply|deny")
+	fmt.Fprintln(a.out, "  universal-code approval list|show|approve-once|approve-for-thread|deny|grant")
+	fmt.Fprintln(a.out, "  universal-code sandbox validate|template|local-readiness")
+	fmt.Fprintln(a.out, "  universal-code artifact list|show|read|verify")
+	fmt.Fprintln(a.out, "  universal-code ui-evidence list|show|artifact")
+	fmt.Fprintln(a.out, "  universal-code web-evidence list --run <run-id> [--limit <n>]")
+	fmt.Fprintln(a.out, "  universal-code analyzer execute")
+	fmt.Fprintln(a.out, "  universal-code report show|finding|check")
+	fmt.Fprintln(a.out, "  universal-code report finding attach|validate|reject|accept|remediation|fix|verify")
+	fmt.Fprintln(a.out, "  universal-code api serve|openapi")
+	fmt.Fprintln(a.out, "  universal-code git-advanced status|discover-hunks|preview|run")
+	fmt.Fprintln(a.out, "  universal-code drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc")
+	fmt.Fprintln(a.out, "  universal-code github-review configure|credential|login|qualify|fetch|evidence|status|write|recover")
+	fmt.Fprintln(a.out, "  universal-code mcp serve|client|credential")
+	fmt.Fprintln(a.out, "  universal-code mcp client stage|list|show|review|refresh|calls|inputs|respond")
+	fmt.Fprintln(a.out, "  universal-code mcp credential status|set|delete|oauth-discover|oauth-login|oauth-status")
+	fmt.Fprintln(a.out, "  universal-code plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp")
+	fmt.Fprintln(a.out, "  universal-code code-intel status|qualify")
+	fmt.Fprintln(a.out, "  universal-code project-config show|validate <path> [--profile <p> --max-turns <n> --max-tool-calls <n>]  (read-only narrowing config inspection)")
+	fmt.Fprintln(a.out, "  universal-code project-config migrate <directory>")
+	fmt.Fprintln(a.out, "  universal-code once-command proposals <run-id>  (legacy listing; new commands use run host-execute or command_runtime)")
+	fmt.Fprintln(a.out, "  universal-code git-op stage|unstage|commit|create-branch|switch-branch --run <run-id> [--path p]... [--all] [--message m] [--branch b] --operation-key <key> [--confirm]")
+	fmt.Fprintln(a.out, "  universal-code git-remote fetch|pull|push-branch|create-pr|update-pr --run <run-id> --remote <https-url> --branch <name> [--base <name>] [--title <t>] [--body <b>] [--pr-number <n>] [--credential <name>] [--ttl 30s] --operation-key <key> [--confirm]")
+	fmt.Fprintln(a.out, "  universal-code headless events")
+	fmt.Fprintln(a.out, "  universal-code hooks list|validate")
 	fmt.Fprintln(a.out, "  "+execUsage)
-	fmt.Fprintln(a.out, "  cyberagent run create|adapt-task|list|show|mode|phase|execution-profile|execution-interaction|execution-permission|browser-cdp-permission|capability-readiness|command-plan|command-execute|host-execute|project-action|command-proposal|events|usage|start|step|execute|checkpoint|graph|lease|finish|fail|pause|resume|cancel|delegations|delegation|specialist-step|plans|plan|delivery|steer|fanouts|fanout|sandbox|standard-code|wake|schedule")
-	fmt.Fprintln(a.out, "  cyberagent run plan show|choose|selection")
-	fmt.Fprintln(a.out, "  cyberagent run schedule create|list|show|pause|resume|cancel|tick")
-	fmt.Fprintln(a.out, "  cyberagent run steer enqueue|cancel|drain|list|show")
-	fmt.Fprintln(a.out, "  cyberagent run wake schedule|show|cancel|consume")
-	fmt.Fprintln(a.out, "  cyberagent run sandbox docker-readiness|docker-admit|docker-start|docker-cancel|docker-status")
-	fmt.Fprintln(a.out, "  cyberagent run standard-code preset|pause-and-configure|docker-readiness|docker-prepare|docker-execute|docker-cancel|docker-recover")
-	fmt.Fprintln(a.out, "  cyberagent run delivery report|record|checkpoint|list|show")
-	fmt.Fprintln(a.out, "  cyberagent run fanout plan|execute|show|execution|report")
-	fmt.Fprintln(a.out, "  cyberagent todo create|list|show|update|start|block|reopen|unblock|complete|cancel")
-	fmt.Fprintln(a.out, "  cyberagent note create|list|show|get|update|archive|restore")
-	fmt.Fprintln(a.out, "  cyberagent tui [--run <run-id> | --session <session-id>] [--print]")
+	fmt.Fprintln(a.out, "  universal-code run create|adapt-task|list|show|mode|phase|execution-profile|execution-interaction|execution-permission|browser-cdp-permission|capability-readiness|command-plan|command-execute|host-execute|project-action|command-proposal|events|usage|start|step|execute|checkpoint|graph|lease|finish|fail|pause|resume|cancel|delegations|delegation|specialist-step|plans|plan|delivery|steer|fanouts|fanout|sandbox|standard-code|wake|schedule")
+	fmt.Fprintln(a.out, "  universal-code run plan show|choose|selection")
+	fmt.Fprintln(a.out, "  universal-code run schedule create|list|show|pause|resume|cancel|tick")
+	fmt.Fprintln(a.out, "  universal-code run steer enqueue|cancel|drain|list|show")
+	fmt.Fprintln(a.out, "  universal-code run wake schedule|show|cancel|consume")
+	fmt.Fprintln(a.out, "  universal-code run sandbox docker-readiness|docker-admit|docker-start|docker-cancel|docker-status")
+	fmt.Fprintln(a.out, "  universal-code run standard-code preset|pause-and-configure|docker-readiness|docker-prepare|docker-execute|docker-cancel|docker-recover")
+	fmt.Fprintln(a.out, "  universal-code run delivery report|record|checkpoint|list|show")
+	fmt.Fprintln(a.out, "  universal-code run fanout plan|execute|show|execution|report")
+	fmt.Fprintln(a.out, "  universal-code todo create|list|show|update|start|block|reopen|unblock|complete|cancel")
+	fmt.Fprintln(a.out, "  universal-code note create|list|show|get|update|archive|restore")
+	fmt.Fprintln(a.out, "  universal-code tui [--run <run-id> | --session <session-id>] [--print]")
 }
 
 func (a *App) ensureStore() error {
 	if a.store != nil {
 		return nil
 	}
-	dbPath := filepath.Join(a.home, "cyberagent.db")
+	dbPath := filepath.Join(a.home, DatabaseName)
 	st, err := store.Open(dbPath)
 	if err != nil {
 		return err
@@ -599,7 +634,7 @@ func (a *App) workspaceCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent workspace init <name>")
+			return errors.New("usage: universal-code workspace init <name>")
 		}
 		rec, err := mgr.Init(ctx, fs.Arg(0))
 		if err != nil {
@@ -626,7 +661,7 @@ func (a *App) workspaceCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent workspace show <name>")
+			return errors.New("usage: universal-code workspace show <name>")
 		}
 		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
 		if err != nil {
@@ -652,7 +687,7 @@ func (a *App) workspaceTree(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return errors.New("usage: cyberagent workspace tree <workspace> [path] [--depth <n>]")
+		return errors.New("usage: universal-code workspace tree <workspace> [path] [--depth <n>]")
 	}
 	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
 	if err != nil {
@@ -688,7 +723,7 @@ func (a *App) workspaceRead(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return errors.New("usage: cyberagent workspace read <workspace> <path> [--max-bytes <n>]")
+		return errors.New("usage: universal-code workspace read <workspace> <path> [--max-bytes <n>]")
 	}
 	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
 	if err != nil {
@@ -739,7 +774,7 @@ func (a *App) scriptNew(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New(`usage: cyberagent script new "goal" --workspace <name>`)
+		return errors.New(`usage: universal-code script new "goal" --workspace <name>`)
 	}
 	goal := fs.Arg(0)
 	wsName := *workspaceName
@@ -780,7 +815,7 @@ func (a *App) scriptNew(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(a.out, "script template created\nlegacy_task: %s\nworkspace: %s\nscript: %s\nscript_relative: %s\nstatus: template_only\nmodel_calls: 0\nnext: cyberagent thread create %q --workspace %s --profile script\n",
+	fmt.Fprintf(a.out, "script template created\nlegacy_task: %s\nworkspace: %s\nscript: %s\nscript_relative: %s\nstatus: template_only\nmodel_calls: 0\nnext: universal-code thread create %q --workspace %s --profile script\n",
 		task.ID, rec.RootPath, scriptPath, filepath.ToSlash(relativeScriptPath), goal, rec.Name)
 	return nil
 }
@@ -799,7 +834,7 @@ func (a *App) scriptRun(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() < 1 || strings.TrimSpace(*workspaceName) == "" {
-		return errors.New("usage: cyberagent script run <workspace-relative-path> --workspace <name> [--local] [args...]")
+		return errors.New("usage: universal-code script run <workspace-relative-path> --workspace <name> [--local] [args...]")
 	}
 	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
 	if err != nil {
@@ -880,7 +915,7 @@ func (a *App) ctfInit(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent ctf init <name> --category <category>")
+		return errors.New("usage: universal-code ctf init <name> --category <category>")
 	}
 	rec, err := mgr.Init(ctx, fs.Arg(0))
 	if err != nil {
@@ -911,7 +946,7 @@ func (a *App) ctfAnalyze(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent ctf analyze <workspace>")
+		return errors.New("usage: universal-code ctf analyze <workspace>")
 	}
 	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
 	if err != nil {
@@ -948,7 +983,7 @@ func (a *App) ctfAnalyze(ctx context.Context, args []string) error {
 		return err
 	}
 	goal := "Analyze CTF workspace " + rec.Name
-	fmt.Fprintf(a.out, "ctf analysis template created\nlegacy_task: %s\nworkspace: %s\nanalysis: %s\nanalysis_relative: %s\nstatus: template_only\nmodel_calls: 0\nnext: cyberagent thread create %q --workspace %s --profile code\n",
+	fmt.Fprintf(a.out, "ctf analysis template created\nlegacy_task: %s\nworkspace: %s\nanalysis: %s\nanalysis_relative: %s\nstatus: template_only\nmodel_calls: 0\nnext: universal-code thread create %q --workspace %s --profile code\n",
 		task.ID, rec.RootPath, analysisPath, filepath.ToSlash(relativeAnalysisPath), goal, rec.Name)
 	return nil
 }
@@ -963,7 +998,7 @@ func (a *App) ctfWriteup(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent ctf writeup <workspace>")
+		return errors.New("usage: universal-code ctf writeup <workspace>")
 	}
 	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
 	if err != nil {
@@ -980,14 +1015,14 @@ func (a *App) ctfWriteup(ctx context.Context, args []string) error {
 
 func (a *App) learnCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] != "ask" {
-		return errors.New(`usage: cyberagent learn ask "question"`)
+		return errors.New(`usage: universal-code learn ask "question"`)
 	}
 	fs := newFlagSet("learn ask", a.errOut)
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New(`usage: cyberagent learn ask "question"`)
+		return errors.New(`usage: universal-code learn ask "question"`)
 	}
 	resp, err := a.router.Chat(ctx, "learn", llm.ChatRequest{
 		Messages: []llm.Message{{Role: "user", Content: fs.Arg(0)}},
@@ -1042,7 +1077,7 @@ func (a *App) providerCommand(ctx context.Context, args []string) error {
 		return nil
 	case "qualify":
 		if len(args) != 2 {
-			return errors.New("usage: cyberagent provider qualify <route|provider/model>")
+			return errors.New("usage: universal-code provider qualify <route|provider/model>")
 		}
 		if err := a.ensureStore(); err != nil {
 			return err
@@ -1079,7 +1114,7 @@ func (a *App) providerCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 0 || strings.TrimSpace(*file) == "" {
-			return errors.New("usage: cyberagent provider price-import --file <path>")
+			return errors.New("usage: universal-code provider price-import --file <path>")
 		}
 		raw, err := os.ReadFile(strings.TrimSpace(*file))
 		if err != nil {
@@ -1164,7 +1199,7 @@ func (a *App) modelCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		if fs.NArg() != 2 {
-			return errors.New("usage: cyberagent model set <route> <provider/model>")
+			return errors.New("usage: universal-code model set <route> <provider/model>")
 		}
 		ref, err := llm.ParseModelRef(fs.Arg(1))
 		if err != nil {
@@ -1216,7 +1251,7 @@ func scriptTemplate(goal string, language string) string {
 	case "node", "javascript", "js":
 		return "// Template goal: " + sanitizeLine(goal) + "\nconsole.log(\"local script template\");\n"
 	default:
-		return "#!/usr/bin/env python3\n\"\"\"Local script template generated by Universal Code; no task has been performed.\"\"\"\n\nGOAL = " + fmt.Sprintf("%q", goal) + "\n\nif __name__ == \"__main__\":\n    print(\"local script template\")\n    print(f\"goal: {GOAL}\")\n"
+		return "#!/usr/bin/env python3\n\"\"\"Local script template generated by Universal-Code; no task has been performed.\"\"\"\n\nGOAL = " + fmt.Sprintf("%q", goal) + "\n\nif __name__ == \"__main__\":\n    print(\"local script template\")\n    print(f\"goal: {GOAL}\")\n"
 	}
 }
 

@@ -19,7 +19,7 @@ import (
 	"time"
 	"unsafe"
 
-	"cyberagent-workbench/internal/sandboxtest"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandboxtest"
 
 	"golang.org/x/sys/windows"
 )
@@ -42,9 +42,9 @@ func TestMain(m *testing.M) {
 }
 
 func windowsTestIsSandboxChild() bool {
-	if os.Getenv("TRAVERSE_BOARD_LOCAL_CHILD") != "" ||
-		os.Getenv("TRAVERSE_BOARD_TREE_CHILD") != "" ||
-		os.Getenv("TRAVERSE_BOARD_LIMIT_CHILD") != "" {
+	if os.Getenv("UNIVERSAL_CODE_LOCAL_CHILD") != "" ||
+		os.Getenv("UNIVERSAL_CODE_TREE_CHILD") != "" ||
+		os.Getenv("UNIVERSAL_CODE_LIMIT_CHILD") != "" {
 		return true
 	}
 	// Namespace subprocesses exercise only the OS lock. CI's parent TestMain
@@ -133,7 +133,7 @@ func TestWindowsLocalSandboxCloseInvalidatesCachedReadiness(t *testing.T) {
 }
 
 func TestWindowsLocalSandboxExecutesInDrydockAndDeniesHostAndNetwork(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_LOCAL_CHILD") == "1" {
+	if os.Getenv("UNIVERSAL_CODE_LOCAL_CHILD") == "1" {
 		t.Fatal("parent test unexpectedly entered child mode")
 	}
 	base := windowsTestTempDir(t)
@@ -143,7 +143,7 @@ func TestWindowsLocalSandboxExecutesInDrydockAndDeniesHostAndNetwork(t *testing.
 	if err := os.MkdirAll(drydock, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	userHome := filepath.Join(drydock, ".traverse-board", "home")
+	userHome := filepath.Join(drydock, ".universal-code", "home")
 	if err := os.MkdirAll(userHome, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestWindowsLocalSandboxExecutesInDrydockAndDeniesHostAndNetwork(t *testing.
 		t.Fatal(err)
 	}
 	defer udpListener.Close()
-	credentialTarget := "TraverseBoard.LocalSandbox.Test." + localFingerprint(t.Name())[:24]
+	credentialTarget := "UniversalCode.LocalSandbox.Test." + localFingerprint(t.Name())[:24]
 	if err := writeWindowsTestCredential(credentialTarget); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestWindowsLocalSandboxExecutesInDrydockAndDeniesHostAndNetwork(t *testing.
 		Network: NetworkScope{Mode: "disabled"},
 		Resources: ResourceLimits{CPUQuotaMillis: 1000, MemoryBytes: 256 * 1024 * 1024,
 			PIDs: 4, MaxOutputBytes: 1024 * 1024},
-		Environment: []EnvironmentBinding{{Name: "TRAVERSE_BOARD_LOCAL_CHILD",
+		Environment: []EnvironmentBinding{{Name: "UNIVERSAL_CODE_LOCAL_CHILD",
 			Source: EnvironmentLiteral, Value: "1"}},
 		Output: OutputSpec{CaptureStdout: true, CaptureStderr: true,
 			Paths: []string{"/workspace/child-proof.txt"}},
@@ -252,7 +252,7 @@ func TestWindowsLocalSandboxExecutesInDrydockAndDeniesHostAndNetwork(t *testing.
 	if entries, err := os.ReadDir(userHome); err != nil || len(entries) != 1 {
 		t.Fatalf("runtime polluted the project HOME: %v err=%v", entries, err)
 	}
-	if _, err := os.Lstat(filepath.Join(drydock, ".traverse-board", "tmp")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Lstat(filepath.Join(drydock, ".universal-code", "tmp")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("runtime created project tmp: %v", err)
 	}
 	if entries, err := os.ReadDir(ownerRoot); err != nil || len(entries) != 1 || entries[0].Name() != localOwnerLockName {
@@ -306,7 +306,7 @@ func TestWindowsLocalSandboxStreamsAndClosesStdin(t *testing.T) {
 	request := localWindowsTestRequest(t, backend, drydock, toolchainRoot,
 		"/test-toolchain", "/test-toolchain/"+filepath.ToSlash(filepath.Base(executable)),
 		[]string{"-test.run=^TestWindowsLocalSandboxStdinChild$"})
-	request.Manifest.Environment = []EnvironmentBinding{{Name: "TRAVERSE_BOARD_LOCAL_CHILD",
+	request.Manifest.Environment = []EnvironmentBinding{{Name: "UNIVERSAL_CODE_LOCAL_CHILD",
 		Source: EnvironmentLiteral, Value: "stdin"}}
 	request.StdinPipe = true
 	reader, writer := io.Pipe()
@@ -401,7 +401,7 @@ func TestWindowsLocalSandboxCompilesAndTestsInsideDrydock(t *testing.T) {
 }
 
 func TestWindowsLocalSandboxTimeoutAndCancellationReapProcessTree(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_TREE_CHILD") != "" {
+	if os.Getenv("UNIVERSAL_CODE_TREE_CHILD") != "" {
 		t.Fatal("parent test unexpectedly entered tree child mode")
 	}
 	for _, testCase := range []struct {
@@ -456,7 +456,7 @@ func TestWindowsLocalSandboxTimeoutAndCancellationReapProcessTree(t *testing.T) 
 				"/test-toolchain/"+filepath.ToSlash(filepath.Base(executable)),
 				[]string{"-test.run=^TestWindowsLocalSandboxTreeChild$", "--", pidPath})
 			request.Manifest.Environment = []EnvironmentBinding{{
-				Name: "TRAVERSE_BOARD_TREE_CHILD", Source: EnvironmentLiteral, Value: "root"}}
+				Name: "UNIVERSAL_CODE_TREE_CHILD", Source: EnvironmentLiteral, Value: "root"}}
 			// Both processes inherit Go race instrumentation in a -race run. The
 			// shared 256 MiB fixture budget stalls nested process startup even with
 			// the legacy HOME layout; memory-limit behavior has its own tests.
@@ -526,7 +526,7 @@ func TestWindowsLocalSandboxTimeoutAndCancellationReapProcessTree(t *testing.T) 
 }
 
 func TestWindowsLocalSandboxEnforcesOutputAndDiskWriteLimits(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_LIMIT_CHILD") != "" {
+	if os.Getenv("UNIVERSAL_CODE_LIMIT_CHILD") != "" {
 		t.Fatal("parent test unexpectedly entered limit child mode")
 	}
 	for _, testCase := range []struct {
@@ -565,7 +565,7 @@ func TestWindowsLocalSandboxEnforcesOutputAndDiskWriteLimits(t *testing.T) {
 				"/test-toolchain/"+filepath.ToSlash(filepath.Base(executable)),
 				[]string{"-test.run=^TestWindowsLocalSandboxLimitChild$"})
 			request.Manifest.Environment = []EnvironmentBinding{{
-				Name: "TRAVERSE_BOARD_LIMIT_CHILD", Source: EnvironmentLiteral,
+				Name: "UNIVERSAL_CODE_LIMIT_CHILD", Source: EnvironmentLiteral,
 				Value: testCase.mode}}
 			request.Manifest.Resources.MaxOutputBytes = 32 * 1024
 			request.MaxDiskWriteBytes = 64 * 1024
@@ -591,7 +591,7 @@ func TestWindowsLocalSandboxEnforcesOutputAndDiskWriteLimits(t *testing.T) {
 }
 
 func TestWindowsLocalSandboxLimitChild(t *testing.T) {
-	switch os.Getenv("TRAVERSE_BOARD_LIMIT_CHILD") {
+	switch os.Getenv("UNIVERSAL_CODE_LIMIT_CHILD") {
 	case "":
 		t.Skip("Local Sandbox resource limit child helper")
 	case "output":
@@ -601,7 +601,7 @@ func TestWindowsLocalSandboxLimitChild(t *testing.T) {
 		}
 	case "disk", "scratch":
 		path := "large-artifact.bin"
-		if os.Getenv("TRAVERSE_BOARD_LIMIT_CHILD") == "scratch" {
+		if os.Getenv("UNIVERSAL_CODE_LIMIT_CHILD") == "scratch" {
 			path = filepath.Join(os.Getenv("TEMP"), path)
 		}
 		file, err := os.Create(path)
@@ -1028,7 +1028,7 @@ func TestWindowsLocalSandboxRejectsUserAndCredentialBoundaryRoots(t *testing.T) 
 }
 
 func TestWindowsLocalSandboxTreeChild(t *testing.T) {
-	mode := os.Getenv("TRAVERSE_BOARD_TREE_CHILD")
+	mode := os.Getenv("UNIVERSAL_CODE_TREE_CHILD")
 	if mode == "" {
 		t.Skip("Local Sandbox tree child helper")
 	}
@@ -1052,7 +1052,7 @@ func TestWindowsLocalSandboxTreeChild(t *testing.T) {
 	}
 	command := exec.Command(os.Args[0], "-test.run=^TestWindowsLocalSandboxTreeChild$",
 		"--", pidPath)
-	command.Env = append(os.Environ(), "TRAVERSE_BOARD_TREE_CHILD=grandchild")
+	command.Env = append(os.Environ(), "UNIVERSAL_CODE_TREE_CHILD=grandchild")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
@@ -1077,7 +1077,7 @@ func assertWindowsProcessExited(t *testing.T, pid uint32) {
 }
 
 func TestWindowsLocalSandboxChildProbe(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_LOCAL_CHILD") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_LOCAL_CHILD") != "1" {
 		t.Skip("Local Sandbox child helper")
 	}
 	separator := -1
@@ -1188,7 +1188,7 @@ func TestWindowsLocalSandboxChildProbe(t *testing.T) {
 }
 
 func TestWindowsLocalSandboxStdinChild(t *testing.T) {
-	if os.Getenv("TRAVERSE_BOARD_LOCAL_CHILD") != "stdin" {
+	if os.Getenv("UNIVERSAL_CODE_LOCAL_CHILD") != "stdin" {
 		t.Skip("Local Sandbox stdin child helper")
 	}
 	payload, err := io.ReadAll(os.Stdin)
@@ -1288,7 +1288,7 @@ func windowsTestCrossDriveSentinel(t *testing.T, excludedVolume string) string {
 		if info, err := os.Stat(root); err != nil || !info.IsDir() {
 			continue
 		}
-		directory, err := os.MkdirTemp(root, "traverse-local-cross-drive-")
+		directory, err := os.MkdirTemp(root, "universal-code-local-cross-drive-")
 		if err != nil {
 			continue
 		}
@@ -1367,7 +1367,7 @@ func writeWindowsTestCredential(target string) error {
 	if err != nil {
 		return err
 	}
-	userPointer, err := windows.UTF16PtrFromString("TraverseBoardLocalSandboxTest")
+	userPointer, err := windows.UTF16PtrFromString("UniversalCodeLocalSandboxTest")
 	if err != nil {
 		return err
 	}

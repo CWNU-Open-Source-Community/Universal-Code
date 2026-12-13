@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 // CreateWorkspaceIfAbsent registers a new identity without changing any existing

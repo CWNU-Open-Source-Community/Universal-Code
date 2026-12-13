@@ -1,5 +1,7 @@
 # ADR 0135: Pre-1.0 Product Convergence Policy
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0135-pre-1-0-product-convergence.md)
+
 - Status: Accepted
 - Date: 2026-08-25
 - Scope: GitHub issue #155; documentation/governance policy only
@@ -9,7 +11,7 @@
 
 ## Context
 
-Traverse Board has accumulated a capable local-first control plane and also four
+Universal-Code has accumulated a capable local-first control plane and also four
 forms of pre-1.0 review pressure:
 
 1. schema v132 and the contiguous v1-to-v132 migration plan contain real audit,
@@ -23,7 +25,7 @@ forms of pre-1.0 review pressure:
    identity and replay checks, while their authority, write-ahead, receipt, recovery
    and cleanup semantics remain intentionally different; and
 4. Thread-first navigation now coexists with older Mission, Session, Task, WorkItem,
-   `cyberagent`, `.prayu`, and Prayu compatibility names.
+   `universal-code`, `.universal-code`, and Universal-Code compatibility names.
 
 Deleting migrations, building a universal operation framework, or globally replacing
 names would make the source look smaller while weakening compatibility and review.
@@ -57,7 +59,7 @@ Adopt the four tiers in the
 [Surface inventory](../convergence/surface-inventory.md):
 
 - **active:** Windows/macOS Desktop, the shared React Thread workbench,
-  `cyberagent` CLI, loopback HTTP/OpenAPI, and core capabilities reached through the
+  `universal-code` CLI, loopback HTTP/OpenAPI, and core capabilities reached through the
   same Go Application contract;
 - **maintenance-only:** Bubble Tea TUI, headless event/CI commands, and legacy
   Run/Session diagnostic views;
@@ -77,7 +79,7 @@ compatibility window, export and removal plan. Downgrade/removal requires a sepa
 decision; maintenance removal normally waits at least 90 days and two tagged
 prereleases. Protocol obligations survive a Surface tier change.
 
-[#163](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/163)
+[#163](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/163)
 implements drift/entry/exit enforcement. This ADR itself removes no feature.
 
 ## Decision B: Schema and protocol policy
@@ -99,11 +101,11 @@ internal durable, projection and ephemeral.
   authority versions fail closed.
 
 A consolidated latest-schema baseline for **proven empty new databases** is approved
-in principle under [#164](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/164).
+in principle under [#164](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/164).
 It is not a squash: old databases still traverse the legacy plan, and baseline output
 must be equivalent to representative upgraded fixtures in schema and invariants.
 
-[#167](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/167)
+[#167](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/167)
 adds a machine-readable family registry and drift check. No reader removal is
 approved by this ADR.
 
@@ -126,7 +128,7 @@ Domain packages continue to own:
 - database triggers proving cross-row lifecycle invariants.
 
 The only approved extraction is the pilot in
-[#165](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/165):
+[#165](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/165):
 a small immutable identity/replay validator with a versioned domain separator,
 length-delimited fingerprinting, normalized digests, and the shared
 same-key/same-request replay versus same-key/changed-request conflict rule. Two
@@ -151,8 +153,8 @@ qualified child/batch domain term, not another top-level entity. Agent is an act
 not a task or control plane.
 
 Presentation converges first through
-[#166](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/166).
-The `cyberagent` executable, Go module, `CYBERAGENT_*`, data paths, `.prayu` project
+[#166](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/166).
+The `universal-code` executable, Go module, `UNIVERSAL_CODE_*`, data paths, `.universal-code` project
 paths, API v1 routes/DTOs, database names, event/protocol IDs, package identities and
 historical artifacts remain compatibility identifiers. Cosmetic vocabulary does not
 select a Surface, permission, approval, Profile, lease, backend or capability.
@@ -191,7 +193,7 @@ Rejected. Its target and lease fields are valuable precisely because they are no
 optional. A generic state machine would either exclude important domains or hide
 their differences behind callbacks and unchecked JSON.
 
-### Global rename to Thread/Traverse Board
+### Global rename to Thread/Universal-Code
 
 Rejected. It would break durable identities, scripts, configs, credentials, package
 upgrades, API clients and historical evidence without improving the user model.

@@ -21,7 +21,7 @@ func sbxAcquireNamespaceNamedLock(appName string) (*sbxNamespaceLock, error) {
 	sid := user.User.Sid.String()
 	// Global avoids one controller per terminal session. The actual token SID
 	// avoids profile/environment/MSIX path redirection splitting the lock.
-	name := `Global\TraverseBoard-SBX-` + sbxDigest(sid, appName)
+	name := `Global\UniversalCode-SBX-` + sbxDigest(sid, appName)
 	pointer, err := windows.UTF16PtrFromString(name)
 	if err != nil {
 		return nil, errors.Join(ErrSBXOwnership, err)

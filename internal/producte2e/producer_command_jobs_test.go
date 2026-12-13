@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/packagede2e"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 )
 
 func TestValidateCommandJobsBindsSourceIdentityToExactDrydockRoot(t *testing.T) {

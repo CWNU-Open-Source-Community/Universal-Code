@@ -751,7 +751,7 @@ it("keeps the operation recoverable if persisting a verified unchanged result fa
 beforeEach(() => localStorage.setItem("universal-code.composer-plain-text", "true"));
 
 function render(ui: ReactElement, options?: RenderOptions) {
- window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+ window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
  const Wrapper=options?.wrapper;
  return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }

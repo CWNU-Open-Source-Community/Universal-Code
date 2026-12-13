@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/testfixtures/legacyskill"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/testfixtures/legacyskill"
 )
 
 func TestSchemaV183PreservesHistoricalCandidateReceiptsAndPendingRecovery(t *testing.T) {

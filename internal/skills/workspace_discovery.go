@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 const (

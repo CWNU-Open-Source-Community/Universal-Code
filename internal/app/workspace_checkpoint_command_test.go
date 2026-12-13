@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 func TestWorkspaceCheckpointCLIProvidesIdempotentCaptureTimelineAndPreview(t *testing.T) {
 	home := newCanonicalCLIHome(t)
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if stdout, stderr, code := executeTestCommand(t, "workspace", "init", "checkpoint-cli"); code != 0 || stderr != "" || !strings.Contains(stdout, "initialized") {
 		t.Fatalf("workspace init output=%q stderr=%q code=%d", stdout, stderr, code)
 	}
@@ -97,7 +97,7 @@ func TestWorkspaceCheckpointCLIProvidesIdempotentCaptureTimelineAndPreview(t *te
 	if _, stderr, code := executeTestCommand(t, "run", "start", runID); code != 0 {
 		t.Fatalf("start: %s", stderr)
 	}
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestWorkspaceCheckpointCLIProvidesIdempotentCaptureTimelineAndPreview(t *te
 }
 
 func TestWorkspaceCheckpointCLIRequiresExplicitMutationConfirmation(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "workspace", "checkpoint", "rewind",
 		"--run", "run-placeholder", "--checkpoint", "target",
 		"--expected-current", "current", "--operation-key", "op")

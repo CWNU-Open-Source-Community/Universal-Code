@@ -1,5 +1,7 @@
 # 第四批 UX 修复与验证：已有项目导入和本机模型接入
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_D_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-08，Asia/Hong_Kong。实施目录 `<workspace>`，分支 `codex/ux-journey-convergence`，基于 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。本批与前三批改动共同保存在未提交工作树；没有推送、PR 或发布。
@@ -85,7 +87,7 @@ go test -race ./internal/application ./internal/httpapi -run 'TestThreadModelRou
 
 ## 原生与其余未覆盖项
 
-Windows 主机已确认 WebView2 `152.0.4191.66`。本批 `go test -tags 'desktop,wv2runtime.error' -count=1 -v ./cmd/cyberagent-desktop -run '^TestInstalledWebView2RuntimeIntegrityWhenAvailable$'` 通过，包耗时 0.075s、无 skip；只说明已安装运行时完整性预检通过。桥接、安全 tag 和旧长名导入测试不能证明系统目录对话框实际出现。
+Windows 主机已确认 WebView2 `152.0.4191.66`。本批 `go test -tags 'desktop,wv2runtime.error' -count=1 -v ./cmd/universal-code-desktop -run '^TestInstalledWebView2RuntimeIntegrityWhenAvailable$'` 通过，包耗时 0.075s、无 skip；只说明已安装运行时完整性预检通过。桥接、安全 tag 和旧长名导入测试不能证明系统目录对话框实际出现。
 
 当前 CUA 的原生控制 API 不可用，本轮没有原生目录对话框 UI 演练或安装包验收。Desktop 空 home 会自动创建 `default` 项目，固定单实例锁也不按 home 隔离；后续原生走查需要验证实际选择的夹具项目，避免使用默认项目或已有进程替代验收。
 

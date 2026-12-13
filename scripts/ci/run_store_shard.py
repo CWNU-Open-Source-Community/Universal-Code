@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 PACKAGE = "./internal/store"
-IMPORT_PATH = "cyberagent-workbench/internal/store"
+IMPORT_PATH = "github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 TEST_NAME = re.compile(r"(?:Test|Example|Fuzz)[A-Za-z0-9_]*\Z", re.ASCII)
 
 

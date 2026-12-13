@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
 )
 
 var advancedHunkHeader = regexp.MustCompile(

@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestGitAdvancedCLIStatusPrintsJSONByDefault(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "git-status"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -48,7 +48,7 @@ func TestGitAdvancedCLIStatusPrintsJSONByDefault(t *testing.T) {
 }
 
 func TestGitAdvancedCLIRequiresExplicitCapabilityFlagsAndRejectsRawArgv(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "git-advanced", "status",
 		"--run", "run-placeholder"); code == 0 ||
 		!strings.Contains(stderr, "--enable-git-advanced") {
@@ -76,7 +76,7 @@ func TestGitAdvancedCLIStashPreviewIsNonAuthorizingAndConfirmedRunIsCheckpointed
 
 func testGitAdvancedCLIPermission(t *testing.T, mode string) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "git-advanced-cli"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -120,7 +120,7 @@ func testGitAdvancedCLIPermission(t *testing.T, mode string) {
 	if _, stderr, code = executeTestCommand(t, "run", "start", runID); code != 0 {
 		t.Fatalf("run start failed: %s", stderr)
 	}
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

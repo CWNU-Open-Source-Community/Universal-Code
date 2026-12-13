@@ -11,7 +11,7 @@ import (
 	"time"
 	"unsafe"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 
 	"golang.org/x/sys/windows"
 )

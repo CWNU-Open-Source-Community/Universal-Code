@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 func TestLegacyFileToolsRespectProjectExclusions(t *testing.T) {

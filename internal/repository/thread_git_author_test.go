@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 func isolateThreadGitIdentity(t *testing.T, root string, config string) string {

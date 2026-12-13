@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 type apiAgentBrowserTool struct {
@@ -87,10 +87,10 @@ func TestAPIServeWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 	defer provider.Close()
 
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", providerSecret)
-	t.Setenv("CYBERAGENT_ANTHROPIC_BASE_URL", provider.URL)
-	t.Setenv("CYBERAGENT_ANTHROPIC_MODEL", model)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", providerSecret)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_BASE_URL", provider.URL)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_MODEL", model)
 	t.Setenv("MIMO_API_KEY", "")
 	t.Setenv("DEEPSEEK_API_KEY", "")
 	t.Setenv(apiTokenEnvironment, readToken)
@@ -343,7 +343,7 @@ func writeAPIAgentBrowserAnthropicToolSSE(t *testing.T, writer http.ResponseWrit
 			"model": model, "usage": map[string]any{"input_tokens": 12, "output_tokens": 0}}},
 		map[string]any{"type": "content_block_start", "index": 0,
 			"content_block": map[string]any{"type": "tool_use", "id": "qualification-tool-1",
-				"name": "prayu_harness_echo", "input": map[string]any{}}},
+				"name": "universal_code_harness_echo", "input": map[string]any{}}},
 		map[string]any{"type": "content_block_delta", "index": 0,
 			"delta": map[string]any{"type": "input_json_delta", "partial_json": fmt.Sprintf(`{"nonce":"%s"}`, nonce)}},
 		map[string]any{"type": "content_block_stop", "index": 0},

@@ -10,8 +10,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 const (
@@ -168,7 +168,7 @@ func (p *Picker) Snapshot() string {
 	width := max(80, p.width)
 	height := max(16, p.height)
 	contentHeight := max(8, height-6)
-	header := headerStyle.Width(width).Render("Universal Code  " + string(p.view))
+	header := headerStyle.Width(width).Render("Universal-Code  " + string(p.view))
 	content := p.renderSessions(width-4, contentHeight-2)
 	if p.view == pickerRuns {
 		content = p.renderRuns(width-4, contentHeight-2)

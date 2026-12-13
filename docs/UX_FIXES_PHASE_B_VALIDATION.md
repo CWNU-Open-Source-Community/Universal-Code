@@ -1,5 +1,7 @@
 # 第二批 UX 修复与验证：审批、任务审阅、文件引用
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_FIXES_PHASE_B_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-08，Asia/Hong_Kong。实施目录 `<workspace>`，
@@ -51,7 +53,7 @@
 | 审批 Go race | application / httpapi 针对审批绑定、决策与预览通过；`go-approval-race.log` |
 | 交付 Go race | delivery 及现有当前版本验证场景通过；`go-delivery-race.log` |
 | 整个 HTTP 包 | 本批中途全包通过，52.884 秒；后续交付错误分类新增测试另行 race 通过。没有把中途结果说成最终整包重跑 |
-| Desktop 安全 tag | `go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/cyberagent-desktop ./internal/desktop ./internal/webui` 通过；`go-desktop.log` |
+| Desktop 安全 tag | `go test -tags "desktop,wv2runtime.error" -count=1 ./cmd/universal-code-desktop ./internal/desktop ./internal/webui` 通过；`go-desktop.log` |
 | 协议登记 | 同步，33 families / 1000 identifiers；`protocol-check.log` |
 | API 生成一致性 | 重生成 OpenAPI 和 schema.d.ts 前后哈希一致；`api-sync.log` |
 

@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 )
 
 const (
@@ -116,7 +116,7 @@ func (a *API) serveStandardCodeDelivery(writer http.ResponseWriter,
 	switch request.Method {
 	case http.MethodGet:
 		if !a.authorized(request, a.tokenHash) {
-			writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+			writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 			a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 				"valid bearer authorization is required"), http.StatusUnauthorized)
 			return
@@ -128,7 +128,7 @@ func (a *API) serveStandardCodeDelivery(writer http.ResponseWriter,
 		}
 	case http.MethodPost:
 		if !a.authorized(request, a.controlTokenHash) {
-			writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+			writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 			a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 				"valid control bearer authorization is required"), http.StatusUnauthorized)
 			return

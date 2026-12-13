@@ -8,19 +8,19 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // The original package contains the script and its native launch declaration.
 // Node is a locally installed interpreter; this test never installs dependencies.
 func TestNativeMCPOriginalScriptReachesGuardedProductionStdio(t *testing.T) {
-	node := os.Getenv("TRAVERSE_TEST_NODE_PATH")
+	node := os.Getenv("UNIVERSAL_CODE_TEST_NODE_PATH")
 	if node == "" {
 		var err error
 		node, err = exec.LookPath("node")

@@ -44,7 +44,7 @@ const preview = () => screen.findByRole("button", { name: "预览文件 粘贴�
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   localStorage.setItem("universal-code.composer-plain-text", "true");
   vi.stubGlobal("File", NodeFile); vi.stubGlobal("crypto", webcrypto);
 });

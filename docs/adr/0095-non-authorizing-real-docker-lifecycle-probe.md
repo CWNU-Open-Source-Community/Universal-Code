@@ -1,5 +1,7 @@
 # ADR 0095: Non-Authorizing Real Docker Lifecycle Probe
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0095-non-authorizing-real-docker-lifecycle-probe.md)
+
 Date: 2026-08-13
 
 ## Status
@@ -11,7 +13,7 @@ Accepted as a Sandbox engineering probe. It is not a product execution gate.
 The schema-v63 Docker start-gate review defined a future lifecycle but kept all
 start, process, output, and Artifact authority false. Later Sandbox work proved
 deterministic container configuration and never-started resource ownership, but
-Prayu had not exercised a real container process through start, wait, timeout,
+Universal-Code had not exercised a real container process through start, wait, timeout,
 cancellation, TERM/KILL escalation, and exact cleanup.
 
 The next safe step is to validate those daemon mechanics without exposing an
@@ -73,7 +75,7 @@ reviewed gate.
 
 ## Consequences
 
-Prayu now has a tested real-daemon lifecycle primitive on both fixed local
+Universal-Code now has a tested real-daemon lifecycle primitive on both fixed local
 endpoint classes, including Windows NPipe support, without weakening the public
 Sandbox boundary. The next Sandbox slice can focus on durable lifecycle
 ownership instead of rediscovering process termination behavior.

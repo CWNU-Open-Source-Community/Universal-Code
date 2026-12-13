@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tools"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 type fileOperationPolicy struct {
@@ -280,7 +280,7 @@ func TestFileOperationAutomaticSourceCannotSurviveChangedAuthority(t *testing.T)
 				sawStaging := false
 				if boundary == "staged_before_publication" {
 					f.policy.beforeCheck = func(tools.Call) {
-						staging, _ := filepath.Glob(filepath.Join(f.root, ".cyberagent-edit-*"))
+						staging, _ := filepath.Glob(filepath.Join(f.root, ".universal-code-edit-*"))
 						if len(staging) != 0 {
 							sawStaging, f.policy.deny = true, true
 						}
@@ -293,7 +293,7 @@ func TestFileOperationAutomaticSourceCannotSurviveChangedAuthority(t *testing.T)
 					}
 				} else {
 					prepared, err := fileedit.NewManager(f.state).PrepareProposal(t.Context(), fileedit.Proposal{
-						SessionID: f.scope.SessionID,
+						SessionID:   f.scope.SessionID,
 						WorkspaceID: f.scope.WorkspaceID, WorkspaceRoot: f.root, Path: "file.txt",
 						Operation: fileedit.OperationReplace, ProposedText: "after\n",
 						ExpectedOriginalHash: fileedit.HashText("before\n"),
@@ -308,11 +308,11 @@ func TestFileOperationAutomaticSourceCannotSurviveChangedAuthority(t *testing.T)
 							prepared.ID, prepared.SessionID, prepared.WorkspaceID, prepared.Operation,
 							prepared.Path, prepared.DestinationPath, prepared.OriginalHash, prepared.ProposedHash,
 							prepared.DestinationOriginalHash, prepared.DestinationProposedHash),
-						PermissionSnapshotID: f.scope.PermissionSnapshotID,
-						PermissionRevision:   f.scope.PermissionRevision,
-						ModeRevision:         f.scope.ModeRevision,
-						RuntimeEpoch:         f.scope.PermissionRuntimeEpoch,
-						RuntimeGeneration:    f.scope.PermissionGeneration,
+						PermissionSnapshotID:  f.scope.PermissionSnapshotID,
+						PermissionRevision:    f.scope.PermissionRevision,
+						ModeRevision:          f.scope.ModeRevision,
+						RuntimeEpoch:          f.scope.PermissionRuntimeEpoch,
+						RuntimeGeneration:     f.scope.PermissionGeneration,
 						RunAuthorizationFence: f.scope.RunAuthorizationFence,
 						CapabilityGeneration:  f.scope.CapabilityGeneration,
 						LeaseID:               f.scope.LeaseID,
@@ -354,7 +354,7 @@ func TestFileOperationAutomaticSourceCannotSurviveChangedAuthority(t *testing.T)
 				if data, err := os.ReadFile(path); err != nil || string(data) != "before\n" {
 					t.Fatalf("denied operation changed bytes: %q %v", data, err)
 				}
-				if staging, err := filepath.Glob(filepath.Join(f.root, ".cyberagent-edit-*")); err != nil || len(staging) != 0 {
+				if staging, err := filepath.Glob(filepath.Join(f.root, ".universal-code-edit-*")); err != nil || len(staging) != 0 {
 					t.Fatalf("staging was not settled: %v %v", staging, err)
 				}
 			})

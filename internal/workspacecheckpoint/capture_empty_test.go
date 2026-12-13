@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
 
 func TestCapturePersistsEmptyFileContentWithoutTreatingItAsMissing(t *testing.T) {

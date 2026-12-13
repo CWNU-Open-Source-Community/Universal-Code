@@ -4,9 +4,9 @@ import (
 	"context"
 	"math"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	terminalruntime "cyberagent-workbench/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
 )
 
 type DesktopTerminalSettingsConfirmer interface {

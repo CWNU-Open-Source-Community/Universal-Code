@@ -62,8 +62,8 @@ $manifestPath = Join-Path $outputRoot "portable-zip-manifest.json"
 $metadataPath = Join-Path $outputRoot "release-metadata.json"
 $sumsPath = Join-Path $outputRoot "verification-SHA256SUMS"
 $publicSumsPath = Join-Path $outputRoot "SHA256SUMS"
-$binaryPath = Join-Path $outputRoot "TraverseBoard.exe"
-$directBinaryPath = Join-Path $outputRoot "TraverseBoard.direct.exe"
+$binaryPath = Join-Path $outputRoot "Universal-Code.exe"
+$directBinaryPath = Join-Path $outputRoot "Universal-Code.direct.exe"
 $directSigningEvidencePath = Join-Path $outputRoot "direct-exe-signing.json"
 $sbomPath = Join-Path $outputRoot "sbom.json"
 $noticePath = Join-Path $outputRoot "NOTICE"
@@ -133,7 +133,7 @@ Assert-ReleaseCondition (Test-Path -LiteralPath $zipPath -PathType Leaf) `
     "Portable ZIP is missing: $zipName"
 
 $allowedContents = @(
-    "TraverseBoard.exe", "LOCAL-TEST-GUIDE.txt", "LICENSE", "README.md", "NOTICE",
+    "Universal-Code.exe", "LOCAL-TEST-GUIDE.txt", "LICENSE", "README.md", "NOTICE",
     "sbom.json", "release-metadata.json"
 )
 $contents = @($manifest.contents | ForEach-Object { [string]$_ })
@@ -198,7 +198,7 @@ Assert-ReleaseCondition ($manifest.zip_sha256 -ceq $zipHash -and
     $manifest.sbom_sha256 -ceq $sbomHash -and
     $manifest.notice_sha256 -ceq $noticeHash -and
     $metadata.sha256 -ceq $binaryHash) "Portable top-level hashes differ"
-Assert-ReleaseCondition ($actual["TraverseBoard.exe"].sha256 -ceq $binaryHash -and
+Assert-ReleaseCondition ($actual["Universal-Code.exe"].sha256 -ceq $binaryHash -and
     $actual["sbom.json"].sha256 -ceq $sbomHash -and
     $actual["NOTICE"].sha256 -ceq $noticeHash -and
     $actual["release-metadata.json"].sha256 -ceq $metadataHash) `
@@ -206,7 +206,7 @@ Assert-ReleaseCondition ($actual["TraverseBoard.exe"].sha256 -ceq $binaryHash -a
 
 $expectedSums = [System.Collections.Generic.Dictionary[string, string]]::new(
     [System.StringComparer]::Ordinal)
-$expectedSums.Add("TraverseBoard.exe", $binaryHash)
+$expectedSums.Add("Universal-Code.exe", $binaryHash)
 $expectedSums.Add($zipName, $zipHash)
 $expectedSums.Add("sbom.json", $sbomHash)
 $expectedSums.Add("NOTICE", $noticeHash)
@@ -238,7 +238,7 @@ if ($directBinaryPresent) {
         -ExpectedSignerSubject $ExpectedDirectSignerSubject `
         -ExpectedSignerThumbprint $ExpectedDirectSignerThumbprint `
         -VerifyOnly
-    $expectedPublicSums.Add("TraverseBoard.exe", (Get-SHA256 $directBinaryPath))
+    $expectedPublicSums.Add("Universal-Code.exe", (Get-SHA256 $directBinaryPath))
     $expectedPublicSums.Add("direct-exe-signing.json", (Get-SHA256 $directSigningEvidencePath))
     $directSigningEvidence = Get-Content -LiteralPath $directSigningEvidencePath -Raw |
         ConvertFrom-Json
@@ -256,7 +256,7 @@ if ($directBinaryPresent) {
     }
 }
 else {
-    $expectedPublicSums.Add("TraverseBoard.exe", $binaryHash)
+    $expectedPublicSums.Add("Universal-Code.exe", $binaryHash)
 }
 $expectedPublicSums.Add("sbom.json", $sbomHash)
 $expectedPublicSums.Add("NOTICE", $noticeHash)
@@ -293,7 +293,7 @@ if ($SmokeTest) {
     try {
         [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $smokeRoot)
         & (Join-Path $PSScriptRoot "smoke-desktop-operator-preview.ps1") `
-            -BinaryPath (Join-Path $smokeRoot "TraverseBoard.exe")
+            -BinaryPath (Join-Path $smokeRoot "Universal-Code.exe")
     }
     finally {
         $resolvedSmoke = [System.IO.Path]::GetFullPath($smokeRoot)

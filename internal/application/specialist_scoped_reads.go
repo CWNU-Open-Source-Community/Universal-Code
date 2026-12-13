@@ -1,9 +1,9 @@
 package application
 
 import (
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
 	"encoding/json"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func executeSpecialistScopedRead(root, workspaceID string, input toolgateway.SpecialistToolPayload, pathsJSON string, policy workspace.AgentCodePathPolicy) (any, error) {

@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const (
@@ -237,7 +237,7 @@ type Citation struct {
 
 // ProviderGroundedCitation is a durable source reference returned by a
 // qualified Provider-hosted search tool. It is deliberately not a Snapshot and
-// carries no claim that Traverse fetched, parsed, or independently verified the
+// carries no claim that Universal-Code fetched, parsed, or independently verified the
 // target page. It is persisted inside the immutable web_search operation.
 type ProviderGroundedCitation struct {
 	ProtocolVersion       string    `json:"protocol_version"`

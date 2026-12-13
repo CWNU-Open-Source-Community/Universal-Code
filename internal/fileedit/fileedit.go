@@ -14,11 +14,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 	// MaxDiffBytes bounds a persisted unified diff generated from two bounded
 	// file versions, including per-line prefixes and headers.
 	MaxDiffBytes            = 4*MaxContentBytes + 16*1024
-	stagingFilePrefix       = ".cyberagent-edit-"
+	stagingFilePrefix       = ".universal-code-edit-"
 	stagingCleanupScanLimit = 256
 	StagingCleanupGrace     = 15 * time.Minute
 )

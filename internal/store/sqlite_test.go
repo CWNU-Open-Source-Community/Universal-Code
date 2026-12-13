@@ -12,18 +12,18 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 
-	"cyberagent-workbench/internal/agent"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agent"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 
 	"github.com/mattn/go-sqlite3"
 )
@@ -33,7 +33,7 @@ func TestOpenCreatesPrivateSQLitePathOnUnix(t *testing.T) {
 		t.Skip("Windows permissions are controlled by ACLs")
 	}
 	directory := filepath.Join(t.TempDir(), "private", "runtime")
-	path := filepath.Join(directory, "cyberagent.db")
+	path := filepath.Join(directory, "universal-code.db")
 	st, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestConcurrentOpenRechecksMigrationLedgerAfterWriteLock(t *testing.T) {
 }
 
 func TestSQLiteStoreVersionedMigrationsAreIdempotent(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -675,7 +675,7 @@ func TestSQLiteStoreUpgradesSchemaV9ToNotesWithoutLosingWorkItems(t *testing.T) 
 }
 
 func TestSQLiteUpgradesV21MemoryRowsToOptionalAgentOwnership(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st := openHistoricalTestDatabase(t, filepath.Join(t.TempDir(), "seed.db"), 177)
 
 	t.Cleanup(func() { _ = st.Close() })
@@ -747,7 +747,7 @@ func TestSQLiteUpgradesV21MemoryRowsToOptionalAgentOwnership(t *testing.T) {
 }
 
 func TestSQLiteMigrationFailureRollsBackSchemaAndVersion(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -781,7 +781,7 @@ func TestSQLiteMigrationFailureRollsBackSchemaAndVersion(t *testing.T) {
 }
 
 func TestSQLiteStoreRejectsIllegalRunTransitionAtPersistenceBoundary(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -828,7 +828,7 @@ func TestSQLiteStoreRejectsIllegalRunTransitionAtPersistenceBoundary(t *testing.
 }
 
 func TestSQLiteStoreProjectsRunActivityAtomically(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -950,7 +950,7 @@ func TestSQLiteStoreProjectsRunActivityAtomically(t *testing.T) {
 }
 
 func TestSQLiteStoreTaskAndEvents(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -996,7 +996,7 @@ func TestSQLiteStoreTaskAndEvents(t *testing.T) {
 }
 
 func TestSQLiteStoreContextSummary(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1034,7 +1034,7 @@ func TestSQLiteStoreContextSummary(t *testing.T) {
 }
 
 func TestSQLiteStoreRedactsSensitiveContent(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1126,7 +1126,7 @@ func TestSQLiteStoreRedactsSensitiveContent(t *testing.T) {
 }
 
 func TestSQLiteStoreSessionsAndMessages(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1179,7 +1179,7 @@ func TestSQLiteStoreSessionsAndMessages(t *testing.T) {
 }
 
 func TestSQLiteStoreToolRuns(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1222,7 +1222,7 @@ func TestSQLiteStoreToolRuns(t *testing.T) {
 }
 
 func TestSQLiteStoreFileEdits(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1279,7 +1279,7 @@ func approveStoredProposal(t *testing.T, st *SQLiteStore, proposalID string, suf
 	return result.Approval
 }
 
-// A CYBERAGENT_HOME that points at a regular file must fail with the actual
+// A UNIVERSAL_CODE_HOME that points at a regular file must fail with the actual
 // condition: MkdirAll against an existing non-directory reports a misleading
 // Windows ENOENT ("path not found") even though the path exists.
 func TestOpenRejectsFileAsStoreDirectory(t *testing.T) {
@@ -1287,7 +1287,7 @@ func TestOpenRejectsFileAsStoreDirectory(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Open(filepath.Join(file, "cyberagent.db"))
+	_, err := Open(filepath.Join(file, "universal-code.db"))
 	if apperror.CodeOf(err) != apperror.CodeInvalidArgument ||
 		!strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("file store directory must be invalid-argument naming the condition: %v", err)

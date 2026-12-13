@@ -1,5 +1,7 @@
 # ADR 0066: Test-Only Analyzer Subprocess Conformance
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0066-test-only-analyzer-subprocess-conformance.md)
+
 - Status: Accepted
 - Date: 2026-07-21
 - Scope: inert executable identity, test-only Rust invocation, and cross-platform lifecycle evidence
@@ -70,7 +72,7 @@ path, parent-exit orphan detection and cleanup, malformed/future/wrong-analyzer 
 private stderr marker. It exists only in test binaries and is not a product analyzer. Both
 Linux and Windows run this gate in GitHub Actions; ordinary tests continue to run all Go
 helper/tree/privacy vectors while the real Rust vectors skip unless
-`CYBERAGENT_ANALYZER_CONFORMANCE_BINARY` is explicitly set by CI or a developer.
+`UNIVERSAL_CODE_ANALYZER_CONFORMANCE_BINARY` is explicitly set by CI or a developer.
 
 ## Security And Authority
 

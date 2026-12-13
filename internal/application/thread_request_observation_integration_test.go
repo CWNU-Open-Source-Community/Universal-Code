@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestThreadRequestObservationSealedFailureDoesNotRepeatCompletedTool(t *testing.T) {

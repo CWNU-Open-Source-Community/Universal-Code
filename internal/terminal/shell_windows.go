@@ -36,7 +36,7 @@ func resolveTerminalShell(id string) (ShellInfo, error) {
 	switch id {
 	case "pwsh":
 		shell.Name = "PowerShell 7"
-		if path := os.Getenv("CYBERAGENT_POWERSHELL_PATH"); path != "" {
+		if path := os.Getenv("UNIVERSAL_CODE_POWERSHELL_PATH"); path != "" {
 			if !strings.EqualFold(filepath.Base(path), "pwsh.exe") {
 				return ShellInfo{}, ErrTerminalBoundary
 			}

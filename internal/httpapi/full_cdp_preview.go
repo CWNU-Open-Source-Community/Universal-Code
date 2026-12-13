@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const (
@@ -52,7 +52,7 @@ func (a *API) serveFullCDPPreview(w http.ResponseWriter, r *http.Request, reques
 		token, method = a.tokenHash, http.MethodGet
 	}
 	if !a.authorized(r, token) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}
@@ -95,7 +95,7 @@ func (a *API) serveFullCDPPreview(w http.ResponseWriter, r *http.Request, reques
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("ETag", `"`+digest+`"`)
-		w.Header().Set("X-Cyberagent-Content-SHA256", digest)
+		w.Header().Set("X-Universal-Code-Content-SHA256", digest)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(value.PNG)
 		return

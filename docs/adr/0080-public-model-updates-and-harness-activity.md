@@ -1,5 +1,7 @@
 # ADR 0080: Public Model Updates And Harness Activity
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0080-public-model-updates-and-harness-activity.md)
+
 - Status: Accepted
 - Date: 2026-07-30
 - Scope: P13-A1, P13-A2, and P13-A3; no schema migration
@@ -21,7 +23,7 @@ A model-authored claim must also not be styled as a verified execution fact.
 
 ## Decision
 
-Prayu adds a read-only `run_activity.v1` projection over existing durable Run
+Universal-Code adds a read-only `run_activity.v1` projection over existing durable Run
 events. It has no migration and no mutation path.
 
 The projection accepts at most 100 source events, orders them by Run sequence,
@@ -63,7 +65,7 @@ be distinguished from Harness-verified results.
 
 ## Consequences
 
-- Prayu can provide a Codex-like public activity experience without claiming
+- Universal-Code can provide a Codex-like public activity experience without claiming
   access to private chain-of-thought.
 - Models that do not expose a provider-native public reasoning summary still
   produce useful public lifecycle messages through the existing root
@@ -91,7 +93,7 @@ the Go-generated OpenAPI contract.
 
 ## 中文结论
 
-Prayu 展示的不是模型私有思维链，而是“模型公开进度 + Harness 可验证事件”。
+Universal-Code 展示的不是模型私有思维链，而是“模型公开进度 + Harness 可验证事件”。
 模型公开文字只代表模型对用户的说明；工具、审批、文件和生命周期事实必须来自
 Go 持久事件。`run_activity.v1` 不透传原始 payload、Prompt、thinking、delta、
 工具参数或工具输出，并固定 `private_reasoning_included=false`。这个切片只增加

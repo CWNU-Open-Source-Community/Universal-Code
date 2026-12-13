@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestSARIFProjectionPreservesValidationTrustBoundary(t *testing.T) {
@@ -29,13 +29,13 @@ func TestSARIFProjectionPreservesValidationTrustBoundary(t *testing.T) {
 		t.Fatalf("unexpected SARIF envelope: %#v", decoded)
 	}
 	run := decoded.Runs[0]
-	if run.AutomationDetails.ID != "cyberagent/"+report.ID ||
-		run.Properties["cyberagentProjectionDigest"] != report.ProjectionDigest ||
-		run.Properties["cyberagentDraftCount"] != float64(1) ||
-		run.Properties["cyberagentValidatedCount"] != float64(1) ||
-		run.Properties["cyberagentAcceptedCount"] != float64(1) ||
-		run.Properties["cyberagentFixedCount"] != float64(1) ||
-		run.Properties["cyberagentRejectedCount"] != float64(1) {
+	if run.AutomationDetails.ID != "universal-code/"+report.ID ||
+		run.Properties["universalCodeProjectionDigest"] != report.ProjectionDigest ||
+		run.Properties["universalCodeDraftCount"] != float64(1) ||
+		run.Properties["universalCodeValidatedCount"] != float64(1) ||
+		run.Properties["universalCodeAcceptedCount"] != float64(1) ||
+		run.Properties["universalCodeFixedCount"] != float64(1) ||
+		run.Properties["universalCodeRejectedCount"] != float64(1) {
 		t.Fatalf("SARIF run metadata drifted: %#v", run)
 	}
 	var validatedFinding domain.Finding
@@ -47,7 +47,7 @@ func TestSARIFProjectionPreservesValidationTrustBoundary(t *testing.T) {
 	var result sarifResult
 	confirmedStatuses := map[string]int{}
 	for _, candidate := range run.Results {
-		status, _ := candidate.Properties["cyberagentFindingStatus"].(string)
+		status, _ := candidate.Properties["universalCodeFindingStatus"].(string)
 		confirmedStatuses[status]++
 		if status == string(domain.FindingStatusValidated) {
 			result = candidate
@@ -58,10 +58,10 @@ func TestSARIFProjectionPreservesValidationTrustBoundary(t *testing.T) {
 		confirmedStatuses[string(domain.FindingStatusFixed)] != 0 {
 		t.Fatalf("SARIF unresolved lifecycle projection drifted: %#v", confirmedStatuses)
 	}
-	if result.Properties["cyberagentValidationStatus"] != "validated" ||
-		result.Properties["cyberagentFindingStatus"] != "validated" ||
+	if result.Properties["universalCodeValidationStatus"] != "validated" ||
+		result.Properties["universalCodeFindingStatus"] != "validated" ||
 		result.PartialFingerprints["primaryLocationLineHash"] != validatedFinding.Fingerprint ||
-		result.PartialFingerprints["cyberagentFindingFingerprint"] != validatedFinding.Fingerprint {
+		result.PartialFingerprints["universalCodeFindingFingerprint"] != validatedFinding.Fingerprint {
 		t.Fatalf("SARIF result crossed its validation boundary: %#v", result)
 	}
 	if result.Kind != "fail" || result.Level != "error" || len(result.Locations) != 1 ||
@@ -77,7 +77,7 @@ func TestSARIFProjectionPreservesValidationTrustBoundary(t *testing.T) {
 		"PRIVATE-SARIF-NOTE", "PRIVATE-SARIF-REASON", "PRIVATE-REJECTED-REASON",
 		"PRIVATE-ACCEPTANCE-REASON", "PRIVATE-REMEDIATION-NOTE",
 		"PRIVATE-FIX-REASON",
-		"cyberagentArtifactEvidenceDigest", "baselineState", "suppressions",
+		"universalCodeArtifactEvidenceDigest", "baselineState", "suppressions",
 	} {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("SARIF leaked or fabricated %q: %s", forbidden, text)

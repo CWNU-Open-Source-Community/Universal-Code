@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 func preparationFixture(t *testing.T, npm bool) (projectprep.Plan, string) {
@@ -183,7 +183,7 @@ func TestProjectPreparationCommandUsesOnlySandboxFixedOfflinePresets(t *testing.
 				t.Fatalf("npm install %#v %v", npmSpec, err)
 			}
 			arguments := strings.Join(npmSpec.Arguments, " ")
-			for _, required := range []string{"--offline", "--ignore-scripts", "--bin-links=false", "--global=false", "--prefix=.", "--cache=../.traverse-preparation/"} {
+			for _, required := range []string{"--offline", "--ignore-scripts", "--bin-links=false", "--global=false", "--prefix=.", "--cache=../.universal-code-preparation/"} {
 				if !strings.Contains(arguments, required) {
 					t.Fatalf("fixed option missing %s: %s", required, arguments)
 				}

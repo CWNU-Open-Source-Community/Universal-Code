@@ -32,7 +32,7 @@ function setup() {
   </QueryClientProvider></LocaleProvider>;
   return { client, queries, ui, feedback };
 }
-beforeEach(() => localStorage.removeItem("prayu.locale.v1"));
+beforeEach(() => localStorage.removeItem("universal-code.locale.v1"));
 
 async function readyTests() {
   const button = await screen.findByRole("button", { name: "运行测试" });

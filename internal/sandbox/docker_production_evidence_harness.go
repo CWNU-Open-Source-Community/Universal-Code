@@ -16,7 +16,7 @@ const (
 	DockerProductionEvidenceHarnessReconciliationEmpty = "owned_scope_empty"
 	DockerProductionEvidenceHarnessResultCommitted     = "evidence_committed"
 
-	DockerProductionEvidenceHarnessLabelKey = "cyberagent.workbench.production-evidence-attempt"
+	DockerProductionEvidenceHarnessLabelKey = "universal-code.workbench.production-evidence-attempt"
 
 	DockerProductionEvidenceHarnessReconciliationReads = 1
 	DockerProductionEvidenceHarnessCaptureReads        = 4

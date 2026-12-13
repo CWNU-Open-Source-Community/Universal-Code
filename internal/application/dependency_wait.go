@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/waitgraph"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/waitgraph"
 )
 
 // DependencyWaitStore is the durable dependency boundary. Models may only
@@ -120,4 +120,3 @@ func (s *DependencyWaitService) Stalls(ctx context.Context, runID string,
 	diagnosis, err := s.store.DetectDependencyStalls(ctx, runID, time.Now().UTC())
 	return diagnosis, apperror.Normalize(err)
 }
-

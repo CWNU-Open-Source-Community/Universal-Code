@@ -1,5 +1,7 @@
 # 对话、Inspector 与统一设置：结构评估
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_SHARED_SHELL_SETTINGS_PROPOSAL.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-11。依据用户提供的四张原生截图及方案形成时的实施树源码。用户先要求分析并行视图/统一设置的合理性，随后提出重构旧 Inspector，使风格布局与新版一致，最后明确“开始重构吧”。**本方案的统一应用框架、主 Inspector 与设置现已实施并完成限定验收，详见 [实施验收与试用包](UX_SHARED_SHELL_VALIDATION.md)。** 以下原因和源码行号记录的是重构前状态，保留为设计依据，不能当作当前仍有两套应用入口。Windows 原生高 DPI、其他高级诊断子面板与完整产品剩余项仍按验收报告区分。
@@ -14,7 +16,7 @@
 
 1. `web/src/App.tsx:116` 根据 `/legacy` 路径切换 `V2WorkbenchEntry` 和 `ConnectedWorkbench`，是两套界面组件树。`web/src/v2/app.tsx:64` 的完整 Inspector 入口经 `web/src/legacy-route.ts:21` 执行同文档 pushState，换入旧壳；并非独立的新应用进程。
 2. `web/src/App.tsx:505` 的返回箭头在旧工作台 workspace 状态下直接禁用，仅 `setSurface("workspace")`；设置页的返回同样只退回旧工作台（562行）。这证实完整 Inspector 缺少显式返回新版对话的入口。新版轻量 Inspector 抽屉本身有关闭按钮，不能把抽屉和完整页面混为一谈。
-3. 两套设置分别为 `components/settings-view.tsx` 与 `v2/components/settings.tsx`。主题已共用 `lib/appearance.ts` 和 `prayu.theme`；重复的是入口、渲染与部分前端状态，不应另建配置存储。
+3. 两套设置分别为 `components/settings-view.tsx` 与 `v2/components/settings.tsx`。主题已共用 `lib/appearance.ts` 和 `universal-code.theme`；重复的是入口、渲染与部分前端状态，不应另建配置存储。
 4. 旧设置的语言使用 `useLocale/setLocale`，新版常规页直接显示“简体中文”，新版大量文案也是硬编码中文。统一时须处理语言能力一致性，不能只复制 English 按钮就声称完整双语。
 5. `web/src/v2/app.tsx:157` 的草稿属于 V2Workbench 的 React state。完整 Inspector 切换卸载该组件，具有丢失未发送草稿/新建对话临时选项的明确源码风险；本轮未在用户原生任务上制造草稿重现。修复范围应包括视图切换状态保留。
 

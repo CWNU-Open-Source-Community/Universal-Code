@@ -12,18 +12,18 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/toolbudget"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 )
 
 const (
@@ -497,7 +497,7 @@ func (m *Manager) handleSlash(ctx context.Context, sess Session, userMsg Message
 			text = fmt.Sprintf("Tool run %s authorized by an active Session grant and completed as a dry run: %s", run.ID, requested)
 			break
 		}
-		text = fmt.Sprintf("Tool run %s proposed: %s. Review with `cyberagent tool show %s`, approve with `cyberagent tool approve %s`, or deny with `cyberagent tool deny %s`.", run.ID, requested, run.ID, run.ID, run.ID)
+		text = fmt.Sprintf("Tool run %s proposed: %s. Review with `universal-code tool show %s`, approve with `universal-code tool approve %s`, or deny with `universal-code tool deny %s`.", run.ID, requested, run.ID, run.ID, run.ID)
 	default:
 		text = "Unknown slash command. Try /help."
 	}
@@ -619,12 +619,12 @@ func (m *Manager) handleWorkspaceWrite(ctx context.Context, sess Session, path s
 	case err != nil:
 		guidance = fmt.Sprintf("Approval lookup failed: %v.", err)
 	case record.RunID == "":
-		guidance = fmt.Sprintf("Apply with `cyberagent edit approve %s` or deny with `cyberagent edit deny %s`.", edit.ID, edit.ID)
+		guidance = fmt.Sprintf("Apply with `universal-code edit approve %s` or deny with `universal-code edit deny %s`.", edit.ID, edit.ID)
 	default:
-		guidance = fmt.Sprintf("Approve with `cyberagent edit review-approve %s %s`, then apply while the Run is running with `cyberagent edit apply %s %s --operation-key <key>`. Use a normalized UTF-8 operation key of 16-256 bytes without whitespace or control characters. Deny with `cyberagent edit review-deny %s %s`.",
+		guidance = fmt.Sprintf("Approve with `universal-code edit review-approve %s %s`, then apply while the Run is running with `universal-code edit apply %s %s --operation-key <key>`. Use a normalized UTF-8 operation key of 16-256 bytes without whitespace or control characters. Deny with `universal-code edit review-deny %s %s`.",
 			record.RunID, edit.ID, record.RunID, edit.ID, record.RunID, edit.ID)
 	}
-	response := fmt.Sprintf("File edit %s proposed for %s. Inspect with `cyberagent edit show %s`. %s\n\n%s",
+	response := fmt.Sprintf("File edit %s proposed for %s. Inspect with `universal-code edit show %s`. %s\n\n%s",
 		edit.ID, edit.Path, edit.ID, guidance, edit.Diff)
 	if edit.SecretsRedacted {
 		response += "\nSensitive values were redacted before the proposal was stored."
@@ -895,7 +895,7 @@ func (m *Manager) resolveModelRef(route string) (llm.ModelRef, error) {
 }
 
 func systemPrompt(sess Session) string {
-	return "You are Universal Code, a local-first coding agent. Prefer safe, scoped, auditable actions. " +
+	return "You are Universal-Code, a local-first coding agent. Prefer safe, scoped, auditable actions. " +
 		UntrustedContextPolicy + " CTF-specific solving is deferred unless explicitly requested."
 }
 

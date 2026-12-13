@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strconv"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // ReviewWriteOperation describes the frozen native request, not a grant. A
@@ -27,7 +27,7 @@ func ReviewWriteOperation(spec WriteSpec, preview WritePreview) (toolcontract.Op
 		target = pull + "/requested_reviewers"
 	}
 	op := toolcontract.Operation{ID: preview.ID, Kind: toolcontract.OperationToolCall,
-		ToolID: ApprovalToolName, Component: toolcontract.ComponentRef{PackageID: "traverse-board", ComponentID: "native-github"},
+		ToolID: ApprovalToolName, Component: toolcontract.ComponentRef{PackageID: "universal-code", ComponentID: "native-github"},
 		AdapterID: "native-github", AdapterRevision: "1",
 		InputFingerprint:      Fingerprint("review-write-input", string(raw), preview.ID, preview.ApprovalFingerprint, preview.IdempotencyMarker),
 		CapabilityFingerprint: spec.CapabilityGeneration,

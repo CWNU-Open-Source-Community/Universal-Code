@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestTaskConfigurationCreationReplayRestartAndSuccessor(t *testing.T) {
@@ -19,10 +19,10 @@ func TestTaskConfigurationCreationReplayRestartAndSuccessor(t *testing.T) {
 	workspace := saveRunCreationWorkspace(t, state)
 	write := func(content string) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Join(workspace.RootPath, ".prayu"), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Join(workspace.RootPath, ".universal-code"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(workspace.RootPath, ".prayu", "config.yaml"), []byte(content), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(workspace.RootPath, ".universal-code", "config.yaml"), []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -96,7 +96,7 @@ func TestTaskConfigurationCreationReplayRestartAndSuccessor(t *testing.T) {
 func TestTaskConfigurationRejectsWholeCreationAndDoesNotLeakDecodeErrors(t *testing.T) {
 	state := openRunCreationStore(t, filepath.Join(t.TempDir(), "reject.db"))
 	workspace := saveRunCreationWorkspace(t, state)
-	if err := os.MkdirAll(filepath.Join(workspace.RootPath, ".prayu"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace.RootPath, ".universal-code"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	for index, content := range []string{
@@ -106,7 +106,7 @@ func TestTaskConfigurationRejectsWholeCreationAndDoesNotLeakDecodeErrors(t *test
 		"protocol: project_config.v1\ntest_command_id: arbitrary_shell_command\n",
 		"protocol: project_config.v1\napi_key: sk-dont-project-this-secret\n",
 	} {
-		if err := os.WriteFile(filepath.Join(workspace.RootPath, ".prayu", "config.yaml"), []byte(content), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(workspace.RootPath, ".universal-code", "config.yaml"), []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
 		view, err := application.NewTaskConfigurationService(state).Preview(t.Context(), application.TaskConfigurationRequest{WorkspaceID: workspace.ID})

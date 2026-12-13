@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 
 	"github.com/creack/pty"
 )

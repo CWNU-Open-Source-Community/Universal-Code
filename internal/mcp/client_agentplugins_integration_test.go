@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // This is A's controlled shared fixture, not an upstream server integration.

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 const WorkflowVersion = "workflow.v1"

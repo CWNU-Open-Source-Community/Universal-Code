@@ -14,19 +14,19 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/githubreview"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type liveFollowupSettings struct{ db *sql.DB }
@@ -44,7 +44,7 @@ func (r liveFollowupSettings) GetProviderSetting(ctx context.Context, key string
 // Uses the production Thread executor, SQLite, GitHub client, model registry,
 // FileEdit and command runtime. The harness owns the final commit/push.
 func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
-	if os.Getenv("TRAVERSE_GITHUB_REPAIR_LIVE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_GITHUB_REPAIR_LIVE") != "1" {
 		t.Skip("explicit live GitHub/model repair not enabled")
 	}
 	ctx := t.Context()
@@ -52,7 +52,7 @@ func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
 		Protocol, Repository, Root, Base, Head, URL string
 		Number                                      int64
 	}
-	data, err := os.ReadFile(os.Getenv("TRAVERSE_GITHUB_LIVE_FIXTURE"))
+	data, err := os.ReadFile(os.Getenv("UNIVERSAL_CODE_GITHUB_LIVE_FIXTURE"))
 	if err != nil || json.Unmarshal(data, &fixture) != nil || fixture.Protocol != "github-followup-live-fixture.v1" || !strings.HasPrefix(fixture.Head, "Qiyuanqiii/pr-followup-live-head-") || fixture.Number <= 0 {
 		t.Fatal("invalid dedicated acceptance manifest")
 	}
@@ -70,7 +70,7 @@ func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
 	if command("git", "branch", "--show-current") != fixture.Head {
 		t.Fatal("fixture branch changed")
 	}
-	reportPath := os.Getenv("TRAVERSE_GITHUB_LIVE_REPORT")
+	reportPath := os.Getenv("UNIVERSAL_CODE_GITHUB_LIVE_REPORT")
 	if reportPath == "" {
 		t.Fatal("an evidence output path is required")
 	}
@@ -110,13 +110,13 @@ func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
 	}
 
 	// Read the user's existing model registry without opening a writable store.
-	settingsPath := os.Getenv("TRAVERSE_LIVE_MODEL_SETTINGS")
+	settingsPath := os.Getenv("UNIVERSAL_CODE_LIVE_MODEL_SETTINGS")
 	if settingsPath == "" {
 		home, e := os.UserHomeDir()
 		if e != nil {
 			t.Fatal(e)
 		}
-		settingsPath = filepath.Join(home, ".cyberagent-workbench", "cyberagent.db")
+		settingsPath = filepath.Join(home, ".universal-code", "universal-code.db")
 	}
 	source, err := sql.Open("sqlite3", "file:"+filepath.ToSlash(settingsPath)+"?mode=ro")
 	if err != nil {
@@ -130,7 +130,7 @@ func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
 	if err := registry.LoadRouteSettings(ctx, liveFollowupSettings{source}); err != nil {
 		t.Fatal(err)
 	}
-	modelRoute := os.Getenv("TRAVERSE_LIVE_MODEL_ROUTE")
+	modelRoute := os.Getenv("UNIVERSAL_CODE_LIVE_MODEL_ROUTE")
 	if modelRoute == "" {
 		modelRoute = "deepseek/deepseek-v4-flash"
 	}
@@ -160,14 +160,14 @@ func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
 			t.Fatalf("existing model qualification failed: %s", qualified.Status)
 		}
 	}
-	if err := os.MkdirAll(filepath.Join(fixture.Root, ".prayu"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(fixture.Root, ".universal-code"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	configText := "protocol: project_config.v1\nformat_command_id: format.go\ntest_command_id: test.go\nhooks:\n  after_edit_format: true\n  before_finish_test: true\n"
-	if err := os.WriteFile(filepath.Join(fixture.Root, ".prayu", "config.yaml"), []byte(configText), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(fixture.Root, ".universal-code", "config.yaml"), []byte(configText), 0600); err != nil {
 		t.Fatal(err)
 	}
-	oracles[".prayu/config.yaml"] = fileedit.HashText(configText)
+	oracles[".universal-code/config.yaml"] = fileedit.HashText(configText)
 	// The budget counts every repeated input, including tool schemas and hook
 	// continuations. Keep sufficient room for the whole repair, not one request.
 	budget := domain.Budget{MaxTurns: 4, MaxTokens: 300000, MaxToolCalls: 16}
@@ -179,7 +179,7 @@ func TestLivePRFollowupRepairsRealGitHubCI(t *testing.T) {
 	if err := st.SaveWorkspace(ctx, workspace); err != nil {
 		t.Fatal(err)
 	}
-	_, run, err := NewRunService(st).Create(ctx, CreateRunRequest{Goal: "Repair the Sum regression in this isolated acceptance PR. Only edit sum.go. Keep sum_test.go, go.mod, .github/workflows and .prayu unchanged. Use workspace_read, workspace_change and workspace_apply. The trusted project hooks run formatting and real go tests automatically. Finish after successful tests. The acceptance harness will commit and push after checking the FileEdit and test receipts. Do not run git, access credentials, post comments or merge.", Profile: "code", Surface: "code", Phase: "deliver", WorkspaceID: workspace.ID, ModelRoute: modelRoute, Interactive: true, Budget: budget, ProjectConfig: project})
+	_, run, err := NewRunService(st).Create(ctx, CreateRunRequest{Goal: "Repair the Sum regression in this isolated acceptance PR. Only edit sum.go. Keep sum_test.go, go.mod, .github/workflows and .universal-code unchanged. Use workspace_read, workspace_change and workspace_apply. The trusted project hooks run formatting and real go tests automatically. Finish after successful tests. The acceptance harness will commit and push after checking the FileEdit and test receipts. Do not run git, access credentials, post comments or merge.", Profile: "code", Surface: "code", Phase: "deliver", WorkspaceID: workspace.ID, ModelRoute: modelRoute, Interactive: true, Budget: budget, ProjectConfig: project})
 	if err != nil {
 		t.Fatal(err)
 	}

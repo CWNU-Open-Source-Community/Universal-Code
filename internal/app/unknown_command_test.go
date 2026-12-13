@@ -34,7 +34,7 @@ func TestUnknownCommandErrorIncludesSuggestionsAndHelp(t *testing.T) {
 	if !strings.Contains(err.Error(), "did you mean") || !strings.Contains(err.Error(), "workspace") {
 		t.Fatalf("error missing suggestion: %v", err)
 	}
-	if !strings.Contains(err.Error(), "cyberagent help") {
+	if !strings.Contains(err.Error(), "universal-code help") {
 		t.Fatalf("error missing help pointer: %v", err)
 	}
 }
@@ -45,7 +45,7 @@ func TestUnknownCommandErrorWithoutSuggestionsIncludesHelp(t *testing.T) {
 	if strings.Contains(err.Error(), "did you mean") {
 		t.Fatalf("nonsense input must not suggest: %v", err)
 	}
-	if !strings.Contains(err.Error(), "cyberagent help") {
+	if !strings.Contains(err.Error(), "universal-code help") {
 		t.Fatalf("error missing help pointer: %v", err)
 	}
 }

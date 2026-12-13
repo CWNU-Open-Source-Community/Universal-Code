@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"reflect"
 
-	"cyberagent-workbench/internal/analyzer"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/analyzer"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
 
 const embeddedAnalyzerToolName = "embedded_analyzer"

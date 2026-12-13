@@ -144,7 +144,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "cyberagent-analyzer-fixture"
+name = "universal-code-analyzer-fixture"
 version = "0.1.0"
 dependencies = [
  "base64",

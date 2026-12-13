@@ -31,9 +31,9 @@ CSS 使用 PostCSS 解析声明，记录 hex、rgb、hsl、white、black 的出�
 
 ## 材质约定
 
-- 强调操作使用不透明白色填充 `--prayu-primary-bg`，深色文字
-  `--prayu-primary-fg`，配合边缘高光、轻阴影和明确边框。hover 使用
-  `--prayu-primary-hover`。主按钮、图标槽和选中控件一起核对前景与背景。
+- 强调操作使用不透明白色填充 `--universal-code-primary-bg`，深色文字
+  `--universal-code-primary-fg`，配合边缘高光、轻阴影和明确边框。hover 使用
+  `--universal-code-primary-hover`。主按钮、图标槽和选中控件一起核对前景与背景。
 - light（浅色）使用白/浅灰面板；dark（深色）接替原 glass 的中性深灰玻璃材质，
   面板填充为 88–96%。glass 展示名称改为「雾透」，恢复 #295 前的灰蓝透色：
   窗口底色 14%、主面板 30%，侧栏保留淡青灰混色。持久化主题值保持不变。

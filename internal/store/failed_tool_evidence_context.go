@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 // FailedTurnWebToolEvidence reads only completed web calls bound to an exact

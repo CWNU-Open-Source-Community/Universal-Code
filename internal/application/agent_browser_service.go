@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 	"os"
 	"strings"
 )
@@ -572,13 +572,13 @@ func refreshBrowserModelTools(existing []llm.ToolSpec, c toolgateway.BrowserActi
 }
 
 // BrowserSessionLifetimeFromEnvironment reports the operator-selected browser
-// session lifetime in minutes (CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES).
+// session lifetime in minutes (UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES).
 // Values outside 5..1440 (or a malformed value) return 0, which keeps the
 // composition default (30 minutes). Long lifetimes matter for the takeover
 // mode: the session profile, including manual login state, is wiped when the
 // runtime deadline elapses.
 func BrowserSessionLifetimeFromEnvironment() time.Duration {
-	raw := strings.TrimSpace(os.Getenv("CYBERAGENT_BROWSER_SESSION_LIFETIME_MINUTES"))
+	raw := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_BROWSER_SESSION_LIFETIME_MINUTES"))
 	minutes, err := strconv.Atoi(raw)
 	if err != nil || minutes < 5 || minutes > 1440 {
 		return 0
@@ -592,8 +592,8 @@ func BrowserSessionLifetimeFromEnvironment() time.Duration {
 // window shares the same disposable session profile, so login state persists
 // for the session and dies with the profile at cleanup; it grants no
 // additional authority to the agent. Opt-in via
-// CYBERAGENT_BROWSER_HEADED=1|true at the composition root.
+// UNIVERSAL_CODE_BROWSER_HEADED=1|true at the composition root.
 func BrowserHeadedFromEnvironment() bool {
-	value := strings.ToLower(strings.TrimSpace(os.Getenv("CYBERAGENT_BROWSER_HEADED")))
+	value := strings.ToLower(strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_BROWSER_HEADED")))
 	return value == "1" || value == "true"
 }

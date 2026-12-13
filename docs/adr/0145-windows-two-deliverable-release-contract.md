@@ -1,5 +1,7 @@
 # ADR 0145: Windows Two-Deliverable Release Contract
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0145-windows-two-deliverable-release-contract.md)
+
 Date: 2026-08-27
 
 ## Status / 状态
@@ -13,12 +15,12 @@ code-signing identity has been obtained.
 成品，但不表示 Partner Center 已接受提交、Microsoft Store 认证已经通过，也不表示
 项目已经取得正式代码签名身份。
 
-[Issue #123](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/123) remains open.
+[Issue #123](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/123) remains open.
 Accepting this ADR or merging its repository implementation does not complete the issue. One real
 stable candidate must still pass the direct-EXE trust gate, Microsoft Store certification and live
 installed-package checks, and the exact lifecycle evidence gate.
 
-[Issue #123](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/123) 继续保持开启。
+[Issue #123](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/123) 继续保持开启。
 接受本 ADR 或合并仓库实现都不等于完成该 Issue；仍须由同一个真实稳定候选通过直发 EXE
 信任门、Microsoft Store 认证与实装包检查，以及精确生命周期证据门。
 
@@ -27,13 +29,13 @@ installed-package checks, and the exact lifecycle evidence gate.
 Earlier prereleases exposed a direct executable, a portable ZIP, a preview launcher, and several
 hash/report/manifest files together. That was useful for build and compatibility validation, but
 it made an ordinary user choose between implementation artifacts. The old
-`Start-Prayu-Operator-Preview.cmd` name also carried a retired display brand and suggested that a
-special launcher was required even though `TraverseBoard.exe` now owns the safe default startup.
+`Start-Universal-Code-Operator-Preview.cmd` name also carried a retired display brand and suggested that a
+special launcher was required even though `Universal-Code.exe` now owns the safe default startup.
 
 此前预发布同时展示直发 EXE、便携 ZIP、预览启动器以及多种 hash、报告与 manifest。
 这些内容适合构建和兼容性验证，却把实现细节变成了普通用户必须理解的选择。旧文件名
-`Start-Prayu-Operator-Preview.cmd` 还保留了已经停用的展示品牌，并让人误以为安全启动
-必须经过特殊脚本；实际上安全默认入口已经由 `TraverseBoard.exe` 自身负责。
+`Start-Universal-Code-Operator-Preview.cmd` 还保留了已经停用的展示品牌，并让人误以为安全启动
+必须经过特殊脚本；实际上安全默认入口已经由 `Universal-Code.exe` 自身负责。
 
 ## Decision / 决策
 
@@ -45,7 +47,7 @@ The Windows release surface has exactly two products:
    assigned by Partner Center and declares the real target architecture. Users obtain and update
    it through Microsoft Store. A repository-built MSIX, an Actions artifact, or a local sideload
    package is only a candidate until Partner Center accepts it and Store certification succeeds.
-2. **Direct `TraverseBoard.exe`.** The GitHub release executable is a self-contained application
+2. **Direct `Universal-Code.exe`.** The GitHub release executable is a self-contained application
    entry that starts by double-click. It requires no archive extraction, command script,
    command-line flag, or separately started backend. A stable direct-download release requires
    trusted Authenticode signing; any unsigned build must remain explicitly labelled as a
@@ -56,7 +58,7 @@ Windows 面向用户只保留两个成品：
 1. **Microsoft Store 成品。** Store MSIX 必须使用 Partner Center 分配的精确产品身份并
    声明真实目标架构，用户从 Microsoft Store 获取和更新。仓库本地生成的 MSIX、
    Actions artifact 或旁加载包在 Partner Center 接收且认证成功前都只是候选件。
-2. **可直接双击的 `TraverseBoard.exe`。** GitHub Release 中的 EXE 是完整应用入口，
+2. **可直接双击的 `Universal-Code.exe`。** GitHub Release 中的 EXE 是完整应用入口，
    无需解压、命令脚本、命令行参数或另行启动后端。稳定直发版本需要可信
    Authenticode 签名；未签名构建只能明确标为预发布候选，并可能触发 SmartScreen。
 
@@ -77,7 +79,7 @@ presented as the normal download or Store upload. `SHA256SUMS`, SBOM, NOTICE, re
 manifests, Standard Code reports, and GitHub attestation bundles are verification/provenance
 sidecars, not launch choices. A stable public Release also carries the exact signing request,
 `direct_exe_signing_handoff.v1`, and `direct_exe_signing.v1` as public verification sidecars. The
-signer-returned `TraverseBoard-signed.exe` is intake-only and is removed before publication. These
+signer-returned `UniversalCode-signed.exe` is intake-only and is removed before publication. These
 files may accompany a release without appearing as additional products.
 
 便携 ZIP 只在 CI、兼容性测试、packaged E2E 或可复现性检查需要精确容器时保留；它
@@ -85,34 +87,34 @@ files may accompany a release without appearing as additional products.
 NOTICE、release metadata、manifest、Standard Code 报告与 GitHub attestation bundle
 属于校验/来源证据，不是启动方式。稳定版公开 Release 还会把精确 signing request、
 `direct_exe_signing_handoff.v1` 与 `direct_exe_signing.v1` 作为公开验证 sidecar；签名者
-返回的 `TraverseBoard-signed.exe` 只用于受控接收，发布前必须移除。上述文件可以伴随
+返回的 `UniversalCode-signed.exe` 只用于受控接收，发布前必须移除。上述文件可以伴随
 Release 存在，但不能被描述成额外成品。
 
 ### 3. The command launcher is removed
 
-The old `Start-Prayu-Operator-Preview.cmd` helper is removed without a renamed replacement.
-Developers and users invoke `TraverseBoard.exe` directly, so a source helper cannot drift into a
+The old `Start-Universal-Code-Operator-Preview.cmd` helper is removed without a renamed replacement.
+Developers and users invoke `Universal-Code.exe` directly, so a source helper cannot drift into a
 third launch contract or hide required startup arguments. New packages carry no old-name alias.
 Historical release assets and their checksums remain immutable under the names they originally
 shipped.
 
-旧的 `Start-Prayu-Operator-Preview.cmd` 辅助脚本直接移除，不提供改名后的替代脚本。
-开发者与用户都直接运行 `TraverseBoard.exe`，避免源码 helper 漂移成第三套启动合同或
+旧的 `Start-Universal-Code-Operator-Preview.cmd` 辅助脚本直接移除，不提供改名后的替代脚本。
+开发者与用户都直接运行 `Universal-Code.exe`，避免源码 helper 漂移成第三套启动合同或
 掩盖必需参数。新包不携带旧名别名；历史 Release 资产及其校验和保持原样，不做追溯
 替换。
 
 ### 4. Compatibility identities remain deliberate
 
 This decision changes distribution presentation, not durable runtime identity. The Go module,
-CLI, `CYBERAGENT_*`, data home, protocols, credential discovery, and existing user state keep
+CLI, `UNIVERSAL_CODE_*`, data home, protocols, credential discovery, and existing user state keep
 their compatibility rules. Partner Center product identity values are injected exactly for the
 Store build; their eventual values and acceptance must be recorded as evidence rather than
-inferred from the legacy `PrayuDesktop` development identity.
+inferred from the legacy `UniversalCode` development identity.
 
-本决策改变的是分发展示，不迁移持久运行身份。Go module、CLI、`CYBERAGENT_*`、数据
+本决策改变的是分发展示，不迁移持久运行身份。Go module、CLI、`UNIVERSAL_CODE_*`、数据
 目录、协议、凭证发现和既有用户状态继续遵循兼容规则。Store 构建必须精确注入
 Partner Center 产品身份；其最终值与接收状态必须以证据记录，不能从旧的
-`PrayuDesktop` 开发 identity 推断。
+`UniversalCode` 开发 identity 推断。
 
 ## Consequences / 结果
 
@@ -149,7 +151,7 @@ Partner Center 产品身份；其最终值与接收状态必须以证据记录�
 
 ## Validation / 验证
 
-- A clean Windows machine can double-click the release `TraverseBoard.exe` without a ZIP, CMD,
+- A clean Windows machine can double-click the release `Universal-Code.exe` without a ZIP, CMD,
   flags, or separately started service.
 - The direct EXE and submitted Store candidate resolve to the same source revision and release
   evidence, with explicit pre-sign payload and post-sign artifact hashes.

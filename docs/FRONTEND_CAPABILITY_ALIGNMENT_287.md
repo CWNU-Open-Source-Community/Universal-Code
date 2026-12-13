@@ -14,7 +14,7 @@ isolated SQLite Run and obtains the response through the real Go HTTP handler.
 Only generated request and Run identities are normalized. Every public field is
 compared with the committed current fixture during normal Go tests. APIClient
 tests parse that same fixture, and optionally the freshly exported response via
-`TRAVERSE_TEST_READINESS_OUTPUT`. The original dated five-choice capture remains
+`UNIVERSAL_CODE_TEST_READINESS_OUTPUT`. The original dated five-choice capture remains
 unchanged as a negative current-contract specimen.
 
 Execution settings, Debug activation and CDP descriptions distinguish approval

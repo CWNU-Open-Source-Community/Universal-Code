@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/branding/traverse-board-mark.png" alt="Universal-Code Logo" width="140">
+  <img src="assets/branding/universal-code-mark.png" alt="Universal-Code Logo" width="140">
   <h1>Universal-Code</h1>
   <p><strong>面向本地项目的开源 AI 编程工作台</strong></p>
   <p>连接云端与本地大模型，在同一工作流中读写代码、运行终端命令、查阅资料并实时审阅 Diff 改动。</p>
@@ -38,7 +38,7 @@
 
 | 平台 | 下载与运行说明 |
 | :--- | :--- |
-| **Windows x64** | 下载 [TraverseBoard.exe](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe)，双击运行；需要 Edge WebView2 Runtime。详见 [Windows 下载说明](docs/windows-release.md)。 |
+| **Windows x64** | 下载 [Windows x64 EXE](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe)，双击运行；需要 Edge WebView2 Runtime。详见 [Windows 下载说明](docs/windows-release.md)。 |
 
 公开 Release 下载无需登录 GitHub，不受 Actions artifact 保留期限限制；可用同页的 [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) 核对文件。Windows EXE 未签名，首次启动可能被系统阻止。这是预览版，验证范围与已知问题以 Release 说明为准。
 <!-- public-downloads:end -->
@@ -59,7 +59,7 @@ Windows 在仓库根目录的 PowerShell 中运行：
 
 ```powershell
 .\scripts\build-desktop.ps1 -Version v1.0.0-dev
-.\build\desktop\TraverseBoard.exe
+.\build\desktop\Universal-Code.exe
 ```
 
 脚本会安装前端锁定依赖、检查并构建内嵌界面，再使用 Windows 所需的 Go 标签和链接参数生成桌面应用。

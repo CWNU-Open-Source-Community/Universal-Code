@@ -11,10 +11,10 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 type desktopSourceWiringTool struct {
@@ -85,9 +85,9 @@ func TestControlPlaneWiresDefaultSourceConnectorsIntoCurrentRunTools(t *testing.
 	}))
 	defer provider.Close()
 
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", providerSecret)
-	t.Setenv("CYBERAGENT_ANTHROPIC_BASE_URL", provider.URL)
-	t.Setenv("CYBERAGENT_ANTHROPIC_MODEL", model)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", providerSecret)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_BASE_URL", provider.URL)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_MODEL", model)
 	permissionCapabilities := domain.ExecutionPermissionRuntimeCapabilities{
 		OperatorApprovalEnabled: true,
 		DangerFullAccessEnabled: true,

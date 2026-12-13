@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
 )
 
 func TestCodeIntelCLIReportsReviewedMetadataAndQualificationWithoutLaunchDetails(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if stdout, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 || stderr != "" || !strings.Contains(stdout, "workspace demo initialized") {
 		t.Fatalf("initialize workspace: code=%d stdout=%s stderr=%s", code, stdout, stderr)
 	}
@@ -55,8 +55,8 @@ func TestCodeIntelCLIReportsReviewedMetadataAndQualificationWithoutLaunchDetails
 }
 
 func TestCodeIntelCLIRequiresAnExplicitConfiguration(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
-	t.Setenv("CYBERAGENT_CODE_INTEL_CONFIG", "")
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_CODE_INTEL_CONFIG", "")
 	stdout, stderr, code := executeTestCommand(t, "code-intel", "status")
 	if code == 0 || stdout != "" || !strings.Contains(stderr,
 		"no explicit code-intel config is selected") {

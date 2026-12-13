@@ -13,12 +13,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // Thread mutation previews keep their original bounds independently of repository review.
@@ -477,7 +477,7 @@ func (e *MutationExecutor) PrepareSelectedCommit(ctx context.Context, root strin
 	}
 	// A durable operation marker is part of the commit itself and is checked
 	// with the exact tree/parent/ref when an interrupted result is observed.
-	body := []byte(strings.TrimSpace(message) + "\n\nTraverse-Operation: " + marker + "\n")
+	body := []byte(strings.TrimSpace(message) + "\n\nUniversal-Code-Operation: " + marker + "\n")
 	currentAuthor, err := e.ReadCommitAuthor(ctx, root)
 	if err != nil {
 		return nil, err
@@ -558,7 +558,7 @@ func (p *PreparedSelectedCommit) Publish(ctx context.Context) error {
 		if old == "unborn" {
 			old = strings.Repeat("0", len(p.CommitOID))
 		}
-		if _, err := p.executor.threadGit(ctx, p.root, "", nil, "update-ref", "-m", "Traverse selected-file commit", "refs/heads/"+p.Branch, p.CommitOID, old); err != nil {
+		if _, err := p.executor.threadGit(ctx, p.root, "", nil, "update-ref", "-m", "Universal-Code selected-file commit", "refs/heads/"+p.Branch, p.CommitOID, old); err != nil {
 			return err
 		}
 	}
@@ -751,7 +751,7 @@ func (e *MutationExecutor) ObserveSelectedCommit(ctx context.Context, root strin
 		}
 	}
 	parentOK := len(parents) == 0 && p.ParentOID == "unborn" || len(parents) == 1 && parents[0] == p.ParentOID
-	return tree == p.TreeOID && parentOK && strings.HasSuffix(parts[1], "Traverse-Operation: "+p.Marker), nil
+	return tree == p.TreeOID && parentOK && strings.HasSuffix(parts[1], "Universal-Code-Operation: "+p.Marker), nil
 }
 
 func validGitOID(value string) bool {

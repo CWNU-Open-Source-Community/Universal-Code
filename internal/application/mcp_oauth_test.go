@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 func TestMCPOAuthServiceBindingCancellationAndSecretFreeStatus(t *testing.T) {

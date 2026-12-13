@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const ThreadContextCompactionRecoveryVersion = "thread_context_compaction_recovery.v1"

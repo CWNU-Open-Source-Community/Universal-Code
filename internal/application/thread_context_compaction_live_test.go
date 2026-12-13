@@ -17,15 +17,15 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 const liveCompactionPin = "所有后续答复使用中文，接口名 LegacyLookup 必须原样保留；只报告已知事实，不调用工具，不修改文件，不执行命令，不访问网络。"
@@ -119,13 +119,13 @@ func (p *liveCompactionTransport) RoundTrip(request *http.Request) (*http.Respon
 
 func configuredLiveCompactionRegistry(t *testing.T, ctx context.Context) *modelregistry.Registry {
 	t.Helper()
-	settingsPath := os.Getenv("TRAVERSE_LIVE_MODEL_SETTINGS")
+	settingsPath := os.Getenv("UNIVERSAL_CODE_LIVE_MODEL_SETTINGS")
 	if settingsPath == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			t.Fatal(err)
 		}
-		settingsPath = filepath.Join(home, ".cyberagent-workbench", "cyberagent.db")
+		settingsPath = filepath.Join(home, ".universal-code", "universal-code.db")
 	}
 	source, err := sql.Open("sqlite3", "file:"+filepath.ToSlash(settingsPath)+"?mode=ro")
 	if err != nil {
@@ -185,7 +185,7 @@ func TestLiveThreadCompactionQuality(t *testing.T) {
 		t.Skip("pass -live-compaction-quality to run the three cases against your configured DeepSeek account")
 	}
 	dir := t.TempDir()
-	if parent := os.Getenv("TRAVERSE_COMPACTION_QUALITY_DIR"); parent != "" {
+	if parent := os.Getenv("UNIVERSAL_CODE_COMPACTION_QUALITY_DIR"); parent != "" {
 		if err := os.MkdirAll(parent, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -231,12 +231,12 @@ func liveCompactionSummaryMarker(t *testing.T, summary contextmgr.Summary) strin
 // Manual triggering is deliberate; automatic pressure is covered separately by
 // TestThreadGeneratedCompactionDefaultTwoPassesKeepSourcesAndUsage.
 func TestLiveThreadThreeCompactionsPreservePinsAndUnfinishedWork(t *testing.T) {
-	if os.Getenv("TRAVERSE_CONTEXT_COMPACTION_LIVE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_CONTEXT_COMPACTION_LIVE") != "1" {
 		t.Skip("real-model compaction acceptance is opt-in")
 	}
-	reportPath := os.Getenv("TRAVERSE_CONTEXT_COMPACTION_LIVE_REPORT")
+	reportPath := os.Getenv("UNIVERSAL_CODE_CONTEXT_COMPACTION_LIVE_REPORT")
 	if reportPath == "" {
-		t.Fatal("TRAVERSE_CONTEXT_COMPACTION_LIVE_REPORT is required")
+		t.Fatal("UNIVERSAL_CODE_CONTEXT_COMPACTION_LIVE_REPORT is required")
 	}
 	if err := os.MkdirAll(filepath.Dir(reportPath), 0700); err != nil {
 		t.Fatal(err)
@@ -270,7 +270,7 @@ func TestLiveThreadThreeCompactionsPreservePinsAndUnfinishedWork(t *testing.T) {
 	}()
 
 	registry := configuredLiveCompactionRegistry(t, ctx)
-	modelRoute := os.Getenv("TRAVERSE_LIVE_MODEL_ROUTE")
+	modelRoute := os.Getenv("UNIVERSAL_CODE_LIVE_MODEL_ROUTE")
 	if modelRoute == "" {
 		modelRoute = "deepseek/deepseek-v4-flash"
 	}

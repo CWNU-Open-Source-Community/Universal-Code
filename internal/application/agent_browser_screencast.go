@@ -5,8 +5,8 @@ import (
 	"encoding/base64"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 )
 
 const AgentBrowserScreencastVersion = "agent_browser_screencast.v1"

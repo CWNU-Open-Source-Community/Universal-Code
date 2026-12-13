@@ -1,6 +1,6 @@
 package desktop
 
-import "cyberagent-workbench/internal/apperror"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 
 const DesktopSandboxRestartProtocolVersion = "desktop_sandbox_restart.v1"
 

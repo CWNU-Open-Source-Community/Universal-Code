@@ -1,10 +1,10 @@
 package httpapi
 
 import (
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/modelregistry"
 	"encoding/json"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 	"net/http"
 	"net/http/httptest"
 	"strings"

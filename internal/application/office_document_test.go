@@ -17,19 +17,19 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/threadtranscript"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestOfficeDocumentChatDelivery(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_OFFICE") != "1" {
+	if os.Getenv("UNIVERSAL_CODE_TEST_OFFICE") != "1" {
 		t.Skip("requires the optional Office engine")
 	}
 	ctx := t.Context()
@@ -169,7 +169,7 @@ func TestOfficeDocumentChatDelivery(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+readToken)
 		resp := httptest.NewRecorder()
 		api.ServeHTTP(resp, req)
-		if resp.Code != http.StatusOK || resp.Header().Get("X-Cyberagent-Content-SHA256") != f.SHA256 || !strings.HasPrefix(resp.Header().Get("Content-Disposition"), "attachment;") {
+		if resp.Code != http.StatusOK || resp.Header().Get("X-Universal-Code-Content-SHA256") != f.SHA256 || !strings.HasPrefix(resp.Header().Get("Content-Disposition"), "attachment;") {
 			t.Fatalf("download %s: %d %v", f.Name, resp.Code, resp.Header())
 		}
 		data := resp.Body.Bytes()

@@ -1,5 +1,7 @@
 # ADR 0089: Analyzer Durable Request, Intent, And Recovery Ledger
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0089-analyzer-durable-request-intent-and-recovery-ledger.md)
+
 - Status: Accepted
 - Date: 2026-08-05
 
@@ -92,7 +94,7 @@ gate does not claim another full-repository six-slice robustness run.
 
 ## Consequences
 
-Prayu now has durable one-shot and restart semantics without claiming process
+Universal-Code now has durable one-shot and restart semantics without claiming process
 readiness. The next Analyzer decision must select independently verifiable
 production OS sandbox evidence and exact process/recovery ownership. A real
 starter cannot be inferred from this ledger and remains separately gated.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func browserBatchCall(index int, name toolgateway.ToolName) llm.ToolCall {

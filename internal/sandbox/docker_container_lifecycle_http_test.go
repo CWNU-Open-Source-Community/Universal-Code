@@ -130,7 +130,7 @@ func (daemon *dockerLifecycleTestDaemon) inspectPayloadLocked(request *http.Requ
 	}
 	if daemon.unsafe {
 		config := document["Config"].(map[string]any)
-		config["Labels"] = map[string]string{"io.cyberagent.managed": "false"}
+		config["Labels"] = map[string]string{"io.universal-code.managed": "false"}
 	}
 	data, _ := json.Marshal(document)
 	return data, true
@@ -503,7 +503,7 @@ func TestDockerContainerLifecycleOwnedObserveRejectsPartialAndExtraLabelsWithout
 			delete(labels, DockerContainerLifecycleLabelIntent)
 		}},
 		{name: "extra label", mutate: func(labels map[string]string) {
-			labels["io.cyberagent.lifecycle.extra"] = "unexpected"
+			labels["io.universal-code.lifecycle.extra"] = "unexpected"
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -747,7 +747,7 @@ func TestDockerContainerLifecycleTerminationFenceSequenceMatchesDaemonRequests(t
 
 func TestDockerContainerLifecycleHTTPAllowlistIsClosed(t *testing.T) {
 	id := strings.Repeat("b", 64)
-	name := "cyberagent-" + strings.Repeat("a", 24)
+	name := "universal-code-" + strings.Repeat("a", 24)
 	allowed := []struct{ method, path, query string }{
 		{http.MethodGet, "/v1.40/containers/" + id + "/json", ""},
 		{http.MethodGet, "/v1.40/containers/" + name + "/json", ""},

@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const InstalledSkillSelectionPathTemplate = "/api/v1/runs/{run_id}/external-skills/select"

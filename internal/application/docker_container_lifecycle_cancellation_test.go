@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 // The real transport returns the pre-start observation after the daemon accepts

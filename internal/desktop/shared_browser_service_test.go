@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/desktopbrowser"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/desktopbrowser"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func newSharedBrowserStoreTest(t *testing.T) (*SharedBrowserService, string, string) {

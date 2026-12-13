@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 func (a *App) runProjectAction(ctx context.Context, args []string) error {
@@ -33,7 +33,7 @@ func (a *App) runProjectAction(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 || !domain.ValidAgentID(fs.Arg(0)) || (fs.Arg(1) != "test" && fs.Arg(1) != "format") {
-		return apperror.New(apperror.CodeInvalidArgument, "usage: cyberagent run project-action <run-id> test|format [--path <relative-file-or-package>] [--prepare] [--operation-key <key> --confirm-non-sandboxed-host-execution --enable-permission-control --enable-danger-full-access --confirm-execution --confirm-full]")
+		return apperror.New(apperror.CodeInvalidArgument, "usage: universal-code run project-action <run-id> test|format [--path <relative-file-or-package>] [--prepare] [--operation-key <key> --confirm-non-sandboxed-host-execution --enable-permission-control --enable-danger-full-access --confirm-execution --confirm-full]")
 	}
 	run, err := a.store.GetRun(ctx, fs.Arg(0))
 	if err != nil {

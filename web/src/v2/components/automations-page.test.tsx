@@ -14,7 +14,7 @@ vi.mock("../../components/scheduled-tasks-workspace", () => ({
 afterEach(() => { cleanup(); scheduledWorkspace.mockClear(); });
 
 it("opens the independent automation workspace with the exact initial run and conversation", () => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const threadExecution = vi.fn();
   const client = { hasThreadExecutionRead: true, threadExecution } as unknown as APIClient;
   const view = render(<LocaleProvider><V2AutomationsPage client={client} initialRunID="run-exact"

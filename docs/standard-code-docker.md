@@ -25,18 +25,18 @@ Set one exact, already-present image digest. The product readiness path only ins
 this digest and never pulls:
 
 ```powershell
-$env:CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST = "sha256:<64-lowercase-hex>"
+$env:UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST = "sha256:<64-lowercase-hex>"
 ```
 
 To build the repository fixture, first make the five exact base references named by
-`CYBERAGENT_STANDARD_CODE_{GO,NODE,PYTHON,RUST,BUN}_IMAGE_DIGEST` available in the
+`UNIVERSAL_CODE_STANDARD_CODE_{GO,NODE,PYTHON,RUST,BUN}_IMAGE_DIGEST` available in the
 fixed local Engine. Each value must be `name@sha256:<64-hex>`.
-`CYBERAGENT_STANDARD_CODE_BUN_IMAGE_DIGEST` must contain Bun **1.4.3** at
+`UNIVERSAL_CODE_STANDARD_CODE_BUN_IMAGE_DIGEST` must contain Bun **1.4.3** at
 `/usr/local/bin/bun`; the build checks the copied executable's version.
 The Node image must also contain Yarn **1.22.22** at `/opt/yarn-v1.22.22`.
 Also download the
 [pnpm 10.28.1 archive](https://registry.npmjs.org/pnpm/-/pnpm-10.28.1.tgz) and set
-`CYBERAGENT_STANDARD_CODE_PNPM_TARBALL` to that local file. The build verifies its
+`UNIVERSAL_CODE_STANDARD_CODE_PNPM_TARBALL` to that local file. The build verifies its
 fixed SHA-512 integrity before copying it; it does not download package managers.
 Then run:
 
@@ -47,9 +47,9 @@ powershell -ExecutionPolicy Bypass -File internal/sandbox/testdata/standard-code
 The script refuses missing/unpinned bases, disables build-step networking and pulling,
 chooses a random tag it owns, strips inherited environment, volume, and label config,
 and prints the exact digest for both product and opt-in test vars. After removing
-inherited labels, it sets `org.traverse-board.project-actions=1`,
-`org.traverse-board.project-preparation=1`, `org.traverse-board.pnpm-version=10.28.1`,
-`org.traverse-board.yarn-version=1.22.22`, and `org.traverse-board.bun-version=1.4.3`.
+inherited labels, it sets `org.universal-code.project-actions=1`,
+`org.universal-code.project-preparation=1`, `org.universal-code.pnpm-version=10.28.1`,
+`org.universal-code.yarn-version=1.22.22`, and `org.universal-code.bun-version=1.4.3`.
 The version labels enable pnpm, Yarn and Bun preparation; older images retain their existing
 npm/Go capabilities and request a rebuild for the missing package manager.
 
@@ -62,7 +62,7 @@ directories with significant spaces at either end of their names.
 Project action support adds the installed npm package and its `npm` launcher to
 the fixed Node toolchain, and exposes the Go distribution's `gofmt` as a fixed
 toolchain. Rebuild the fixture with the command above, replace
-`CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST` with the newly printed digest,
+`UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST` with the newly printed digest,
 and restart the application. Project actions inspect the exact image metadata;
 an older image without the fixed label keeps Go/Node test support but reports
 npm/gofmt unavailable with a rebuild instruction. This inspection starts no
@@ -80,7 +80,7 @@ After creating the Drydock and selecting the required Run profile/permission, pr
 the current exact generation and Checkpoint:
 
 ```powershell
-cyberagent run standard-code docker-readiness <run-id> `
+universal-code run standard-code docker-readiness <run-id> `
   --generation <n> --checkpoint <checkpoint-id> `
   --toolchain go --arg test --arg ./... --purpose "offline tests" `
   --enable-permission-control --enable-workspace-sandbox `
@@ -95,7 +95,7 @@ The following standalone CLI workflow is for Ask/Auto; these commands do not
 activate Full. Preparation creates the existing exact sandbox approval proposal:
 
 ```powershell
-cyberagent run standard-code docker-prepare <run-id> `
+universal-code run standard-code docker-prepare <run-id> `
   --generation <n> --checkpoint <checkpoint-id> `
   --toolchain go --arg test --arg ./... --purpose "offline tests" `
   --operation-key <prepare-key> `
@@ -107,7 +107,7 @@ Review the returned preparation with the existing `run sandbox request|review` f
 Then resupply the identical command and exact approved identities:
 
 ```powershell
-cyberagent run standard-code docker-execute <run-id> `
+universal-code run standard-code docker-execute <run-id> `
   --generation <n> --checkpoint <checkpoint-id> `
   --preparation <preparation-id> --approval <approval-id> `
   --toolchain go --arg test --arg ./... --purpose "offline tests" `

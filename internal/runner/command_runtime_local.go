@@ -26,7 +26,7 @@ func NormalizeLocalSandboxCommandRuntimeSpec(spec CommandRuntimeSpec, workspaceR
 	}
 	relative := resolved.Spec.WorkingDirectory
 	depth := 0
-	location := `TraverseWorkspace:\`
+	location := `UniversalCodeWorkspace:\`
 	if relative != "." {
 		depth = len(strings.Split(relative, "/"))
 		location += strings.ReplaceAll(relative, "/", `\`)
@@ -37,11 +37,11 @@ func NormalizeLocalSandboxCommandRuntimeSpec(spec CommandRuntimeSpec, workspaceR
 	bootstrap := fmt.Sprintf(`try {
   [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
   $OutputEncoding = [Console]::OutputEncoding
-  $__traverseWorkspaceRoot = [Environment]::CurrentDirectory
-  for ($__traverseLevel = 0; $__traverseLevel -lt %d; $__traverseLevel++) {
-    $__traverseWorkspaceRoot = [IO.Path]::GetDirectoryName($__traverseWorkspaceRoot)
+  $__universalCodeWorkspaceRoot = [Environment]::CurrentDirectory
+  for ($__universalCodeLevel = 0; $__universalCodeLevel -lt %d; $__universalCodeLevel++) {
+    $__universalCodeWorkspaceRoot = [IO.Path]::GetDirectoryName($__universalCodeWorkspaceRoot)
   }
-  $null = New-PSDrive -Name TraverseWorkspace -PSProvider FileSystem -Root $__traverseWorkspaceRoot -Scope Global -ErrorAction Stop
+  $null = New-PSDrive -Name UniversalCodeWorkspace -PSProvider FileSystem -Root $__universalCodeWorkspaceRoot -Scope Global -ErrorAction Stop
   Set-Location -LiteralPath '%s' -ErrorAction Stop
   if (([scriptblock]::Create('%s')).Ast.ParamBlock) {
     throw 'Inline param declarations require a project .ps1 file; invoke it with & ./script.ps1.'

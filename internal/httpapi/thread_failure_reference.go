@@ -1,6 +1,6 @@
 package httpapi
 
-import "cyberagent-workbench/internal/domain"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 
 // ThreadTurnFailureReferenceView identifies an existing sealed outcome. It is
 // display provenance, not permission to retry a tool or reopen the failed turn.

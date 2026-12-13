@@ -210,17 +210,17 @@ func dockerHostInputLabels(request DockerHostInputHandoffRequest, role string) m
 	for _, label := range request.WriteRequest.Spec.Labels {
 		labels[label.Name] = label.Value
 	}
-	labels["cyberagent.workbench.handoff.request"] = request.RequestFingerprint
-	labels["cyberagent.workbench.handoff.bundle"] = request.BundleReport.BundleDigest
-	labels["cyberagent.workbench.handoff.role"] = role
+	labels["universal-code.workbench.handoff.request"] = request.RequestFingerprint
+	labels["universal-code.workbench.handoff.bundle"] = request.BundleReport.BundleDigest
+	labels["universal-code.workbench.handoff.role"] = role
 	return labels
 }
 
 func dockerHostInputVolumeLabels(request DockerHostInputHandoffRequest) map[string]string {
 	return map[string]string{
-		"cyberagent.workbench.handoff.request": request.RequestFingerprint,
-		"cyberagent.workbench.handoff.bundle":  request.BundleReport.BundleDigest,
-		"cyberagent.workbench.handoff.role":    "host-input-volume",
+		"universal-code.workbench.handoff.request": request.RequestFingerprint,
+		"universal-code.workbench.handoff.bundle":  request.BundleReport.BundleDigest,
+		"universal-code.workbench.handoff.role":    "host-input-volume",
 	}
 }
 
@@ -530,7 +530,7 @@ func (transport dockerEngineContainerWriteTransport) doDockerHostInputHandoff(ct
 			DockerHostInputHandoffErrorInvalidBundle)
 	}
 	httpRequest.Header.Set("Accept", map[bool]string{true: "application/json", false: "*/*"}[wantJSON])
-	httpRequest.Header.Set("User-Agent", "cyberagent-workbench/docker-host-input-handoff-v1")
+	httpRequest.Header.Set("User-Agent", "github.com/CWNU-Open-Source-Community/Universal-Code/docker-host-input-handoff-v1")
 	if contentType != "" {
 		httpRequest.Header.Set("Content-Type", contentType)
 	}

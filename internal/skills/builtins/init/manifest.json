@@ -1,7 +1,7 @@
 {
   "protocol": "skill.v1",
   "name": "init",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Initialize or refresh AGENTS.md project instructions from repository evidence and observed build, test, and convention commands.",
   "profiles": [
     "code"
@@ -25,7 +25,7 @@
     "replace_file"
   ],
   "content_path": "SKILL.md",
-  "content_sha256": "399ea87eeb4b5016827820e38fa4064f3445668362b89f4d3973a985bf1781fd",
-  "content_bytes": 3760,
-  "content_token_upper_bound": 3760
+  "content_sha256": "75669baafcaf7fdf44b2df2eba4f9e4ac8d35bfc3ad26ce3777802af96dd2b8f",
+  "content_bytes": 3814,
+  "content_token_upper_bound": 3814
 }

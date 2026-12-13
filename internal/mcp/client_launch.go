@@ -16,7 +16,7 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // ResolveLaunch resolves only the declaration and the host's explicit context.

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func (a *App) runWake(ctx context.Context, args []string) (resultErr error) {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run wake schedule|show|cancel|consume")
+		return errors.New("usage: universal-code run wake schedule|show|cancel|consume")
 	}
 	service := application.NewRunWakeControlService(a.store)
 	switch args[0] {
@@ -34,7 +34,7 @@ func (a *App) runWake(ctx context.Context, args []string) (resultErr error) {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run wake schedule <run-id> --operation-key <key> [bounded retry options]")
+			return errors.New("usage: universal-code run wake schedule <run-id> --operation-key <key> [bounded retry options]")
 		}
 		result, err := service.Schedule(ctx, application.ScheduleRunWakeRequest{
 			Version: domain.RunWakeControlProtocolVersion, RunID: fs.Arg(0),
@@ -55,7 +55,7 @@ func (a *App) runWake(ctx context.Context, args []string) (resultErr error) {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run wake show <run-id>")
+			return errors.New("usage: universal-code run wake show <run-id>")
 		}
 		intent, found, err := service.Get(ctx, fs.Arg(0))
 		if err != nil {
@@ -77,7 +77,7 @@ func (a *App) runWake(ctx context.Context, args []string) (resultErr error) {
 			return err
 		}
 		if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-			return errors.New("usage: cyberagent run wake cancel <run-id> --operation-key <key>")
+			return errors.New("usage: universal-code run wake cancel <run-id> --operation-key <key>")
 		}
 		result, err := service.Cancel(ctx, application.CancelRunWakeRequest{
 			Version: domain.RunWakeControlProtocolVersion, RunID: fs.Arg(0),
@@ -106,7 +106,7 @@ func (a *App) runWake(ctx context.Context, args []string) (resultErr error) {
 			return err
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: cyberagent run wake consume <run-id> [--max-steps 1..8] [--operator <id>] [--enable-permission-control --enable-danger-full-access --confirm-full]")
+			return errors.New("usage: universal-code run wake consume <run-id> [--max-steps 1..8] [--operator <id>] [--enable-permission-control --enable-danger-full-access --confirm-full]")
 		}
 		capabilities := cliExecutionPermissionCapabilities(*enablePermissionControl, *enableFullAccess)
 		releaseFull, err := a.activateCLIInvocationFull(ctx, fs.Arg(0), capabilities, *confirmFull)

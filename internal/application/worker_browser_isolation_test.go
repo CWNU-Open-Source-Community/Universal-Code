@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 // Uses an owned headless browser, a local page and the production native worker
 // dispatch path. Opt-in follows the existing installed-browser acceptance tests.
 func TestExecutionWorkersRealBrowserRejectSiblingSnapshot(t *testing.T) {
-	if runtime.GOOS != "windows" || os.Getenv("TRAVERSE_TEST_AGENT_BROWSER") != "1" {
+	if runtime.GOOS != "windows" || os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER") != "1" {
 		t.Skip("opt-in real installed Windows browser")
 	}
 	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +38,7 @@ func TestExecutionWorkersRealBrowserRejectSiblingSnapshot(t *testing.T) {
 	}
 	sibling := workerIsolationSibling(t, st, run, first)
 	product := browserruntime.BrowserProductEdge
-	if configured := os.Getenv("TRAVERSE_TEST_AGENT_BROWSER_PRODUCT"); configured != "" {
+	if configured := os.Getenv("UNIVERSAL_CODE_TEST_AGENT_BROWSER_PRODUCT"); configured != "" {
 		product = browserruntime.BrowserProduct(configured)
 	}
 	browser := application.NewAgentBrowserService(st, application.AgentBrowserOptions{HomePath: t.TempDir(), Capabilities: caps, Headless: true, Product: product, SessionLifetime: 2 * time.Minute})

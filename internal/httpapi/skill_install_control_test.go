@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/plugins"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestSkillPackageInstallHTTPControlRegistersOnlyInertAuthority(t *testing.T) {
@@ -61,7 +61,7 @@ func TestSkillPackageInstallHTTPControlRegistersOnlyInertAuthority(t *testing.T)
 	}
 	installed := envelope.Data.Installation
 	if installed.State != "staged" || installed.Generation != 1 || len(installed.EnabledCapabilities) != 0 ||
-		installed.ID == "" || installed.Snapshot == nil || installed.Snapshot.Format != "traverse-skill" {
+		installed.ID == "" || installed.Snapshot == nil || installed.Snapshot.Format != "universal-code-skill" {
 		t.Fatalf("new import did not use inert Plugin staging: %+v", envelope.Data)
 	}
 	if strings.Contains(first.Body.String(), `"receipt"`) || strings.Contains(first.Body.String(), `"object_key"`) {

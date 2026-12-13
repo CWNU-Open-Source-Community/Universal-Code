@@ -7,12 +7,12 @@ import (
 	"slices"
 	"sort"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/officetools"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/officetools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type builtinSkillReadStore interface {
@@ -265,7 +265,7 @@ func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn dom
 			d, _ := toolgateway.AgentCodeToolDefinition(toolgateway.OfficeDocumentTool)
 			request.Tools = append(slices.Clone(request.Tools), llm.ToolSpec{Name: string(d.Name), Description: d.Description, Parameters: d.InputSchema})
 		} else {
-			restored = append(restored, llm.Message{Role: "system", Content: "The Office runtime is unavailable. The host operator can install it with cyberagent office install."})
+			restored = append(restored, llm.Message{Role: "system", Content: "The Office runtime is unavailable. The host operator can install it with universal-code office install."})
 		}
 	}
 	for _, item := range items {

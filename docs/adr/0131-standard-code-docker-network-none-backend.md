@@ -1,5 +1,7 @@
 # ADR 0131: Fixed Docker Network-None Backend for Standard Code
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0131-standard-code-docker-network-none-backend.md)
+
 - Status: Accepted
 - Date: 2026-08-23
 - Scope: GitHub Issue #133 and schema v128
@@ -41,7 +43,7 @@ readable as closed-stdin recovery evidence):
 - ordinary Standard Code fixes stdin closed; the Run-owned Command Runtime may bind
   only `closed|pipe`, with pipe selecting Docker's non-TTY stdin flags and an exact
   owned-container input attachment;
-- fixed `/traverse-board/standard-code-runner`, `/workspace`, `65532:65532`, read-only
+- fixed `/universal-code/standard-code-runner`, `/workspace`, `65532:65532`, read-only
   container root filesystem, `no-new-privileges`, all capabilities dropped, and init;
 - `network=none`, empty allowlist, fixed CPU/memory/PID/output limits, timeout, and
   TERM/KILL grace period; one fixed 128 MiB/16,384-inode cache tmpfs outside the host

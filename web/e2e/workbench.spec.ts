@@ -110,7 +110,7 @@ async function checkQuestionLayout(page: Page, select: Locator, info: TestInfo) 
     }
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });
-      await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", theme);
+      await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", theme);
       await expect(card).toBeInViewport({ ratio: 1 });
       await expect(composer).toBeInViewport({ ratio: 1 });
       const questionBox = (await card.boundingBox())!, composerBox = (await composer.boundingBox())!;
@@ -149,7 +149,7 @@ test("structured questions keep an unfinished custom answer across reload in the
   const select = await askOfficeFormat(page);
   const conversation = page.url();
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", "light");
   await select.selectOption({ label: "PDF" });
   await page.screenshot({ path: info.outputPath("inquiry-options.png"), animations: "disabled" });
   await select.selectOption({ label: "自行填写" });
@@ -182,7 +182,7 @@ test("structured questions keep an unfinished custom answer across reload in the
 });
 
 test("Office deliveries persist in the original conversation", async ({ page }, info) => {
-  test.skip(process.env.CYBERAGENT_TEST_OFFICE !== "1", "Requires the optional Office engine.");
+  test.skip(process.env.UNIVERSAL_CODE_TEST_OFFICE !== "1", "Requires the optional Office engine.");
   test.setTimeout(120_000);
   const select = await askOfficeFormat(page);
   const conversation = page.url();
@@ -323,14 +323,14 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await button("设置").click();
   await button("外观").click();
   await expect(button("速写本")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", "dark");
   expect(art.size).toBe(0);
   await button("速写本").click();
   await expect(button("速写本")).toHaveAttribute("aria-pressed", "true");
   await button("返回应用").click();
   await expect.poll(() => [...art].sort()).toEqual(["frame", "loupe"]);
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "sketchbook");
+  await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", "sketchbook");
   await reconnect(page);
   await button("新对话").click();
   await page.mouse.move(0, 0);
@@ -360,7 +360,7 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await button("设置").click();
   await button("外观").click();
   await button("系统").click();
-  await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", "dark");
   await button("返回应用").click();
   await expect(page.locator(".v2-new-conversation-body .v2-new-tools")).toBeVisible();
   await expect(draft).toHaveValue("保留这段草稿");
@@ -451,7 +451,7 @@ test("normal entry reads a real project file and retains the task after reload",
     const navigation = page.getByRole("navigation", { name: "任务工作区" });
     for (const colorScheme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme });
-      await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", colorScheme);
+      await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", colorScheme);
       const titleRow = (await heading.boundingBox())!;
       const toolRow = (await navigation.boundingBox())!;
       expect(toolRow.x).toBeGreaterThanOrEqual(titleRow.x + titleRow.width);
@@ -852,7 +852,7 @@ test("long file and proposal diff keep actions visible in a laptop window", asyn
   await diff.press("Enter");
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    await expect(page.locator("html")).toHaveAttribute("data-prayu-theme", theme);
+    await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", theme);
     await expect(editor.locator(".line-insert").first()).toBeVisible();
     for (const kind of ["insert", "delete"]) {
       for (const part of ["line", "char"]) {

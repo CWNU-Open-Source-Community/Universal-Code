@@ -1,5 +1,7 @@
 # ADR 0084: Windows WFP Browser Containment And Runtime Lifecycle
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0084-windows-wfp-browser-containment-and-runtime-lifecycle.md)
+
 Status: conditionally accepted
 
 Date: 2026-08-02
@@ -59,7 +61,7 @@ may start the restricted browser.
 
 ## Consequences
 
-Prayu now has a concrete OS-enforced containment mechanism and recoverable
+Universal-Code now has a concrete OS-enforced containment mechanism and recoverable
 lifecycle accounting, but not an operational built-in browser. An administrator
 must run the bounded probe, an independent reviewer must accept the evidence,
 and the same-executable process-wide effect must be resolved before C8C can be

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestApprovalContinuationFileDecisionReturnsToOriginalTask(t *testing.T) {
@@ -620,4 +620,3 @@ func TestApprovalContinuationBatchAppliesEarlierApprovedEditWhenFinalProposalDen
 		t.Fatalf("denied editB mutated disk: got=%q err=%v", gotB, readErr)
 	}
 }
-

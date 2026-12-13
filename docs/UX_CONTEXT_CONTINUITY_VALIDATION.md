@@ -1,5 +1,7 @@
 # 普通 Thread 长任务上下文连续性
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_CONTEXT_CONTINUITY_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-11。实施树：`<workspace>`，分支 `codex/ux-journey-convergence`，Git 基线 `15c399c8940aeb81d3c45bb0de96759b480d02c2`。包含此前未提交的 A–统一框架改动；本报告只说明本批上下文工作。
@@ -58,7 +60,7 @@
 
 ## 最终收尾
 
-最终整合回归（Go 临时目录为 `D:/Traverse-P-Temp`）：
+最终整合回归（Go 临时目录为 `D:/Universal-Code-P-Temp`）：
 
 ```powershell
 go test -race ./internal/application -run '^(TestRunSupervisor|TestSupervisor|TestThreadTurn|TestThreadContext|TestThreadModelSwitch|TestSessionRunChat|TestApprovalContinuation|TestRootProtocol|TestThreadContinuity|TestThreadTerminalComposer|TestThreadContinuation|TestConcurrentThreadContinuation|TestThreadSummary|TestContinuityCheckpoint)' -count=1 -json
@@ -71,6 +73,6 @@ go vet ./internal/application ./internal/contextmgr ./internal/store ./internal/
 
 最后只读复核发现跨内部工具段没有聚合新增的 ContextCompacted 标记。真实回归先复现“首段已经生成摘要、最终段却返回 false”，随后以四行聚合保留真实标志和最近摘要 ID；实际模型上下文一直保持。`go test -race ./internal/application -run '^TestThreadToolBoundary' -count=1 -v` 最终 6 个顶层全部通过，9.867s，记录在 `retention/boundary-compaction-race-final.log`；与上面200项不重复，子用例不再相加。其首次集合中的旧六工具 case 仍假设历史只有三条，已改为逐项验证新增两段工具证据及原用户/助手消息，未删除证据或放宽来源检查。该四行变更后补跑 application vet，退出 0（`vet-final-boundary.log`）。
 
-本地预览包：[TraverseBoard-UX-Context-Continuity.exe]（本地保留证据，未公开：`output/playwright/ux-context-continuity/TraverseBoard-UX-Context-Continuity.exe`），103905280 bytes，SHA256 `4c8f1fcebe6d3e967a3de254c801980e6a33bbf15d525141f2c3aa595b400f0e`，版本 `v0.1.0-ux-context-continuity-preview`。
+本地预览包：[UniversalCode-UX-Context-Continuity.exe]（本地保留证据，未公开：`output/playwright/ux-context-continuity/UniversalCode-UX-Context-Continuity.exe`），103905280 bytes，SHA256 `4c8f1fcebe6d3e967a3de254c801980e6a33bbf15d525141f2c3aa595b400f0e`，版本 `v0.1.0-ux-context-continuity-preview`。
 
 `native-build-result.json` 记录构建退出 0；`native-artifact-validation.json` 核验全部 18 项通过。1654 个生产源码/资源输入在构建前后哈希一致，116 个前端资源完整嵌入，入口沿用已验收 `index-b8IzWfGl.js`。Windows GUI 子系统、asInvoker/DPI manifest 和 15 个图标通过静态检查。没有启动程序，不将此称为原生高 DPI 渲染实测；未覆盖旧包，没有提交、推送、合并或正式发布。

@@ -19,16 +19,16 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	reporting "cyberagent-workbench/internal/report"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	reporting "github.com/CWNU-Open-Source-Community/Universal-Code/internal/report"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 var runIDPattern = regexp.MustCompile(`run-[0-9]{14}-[a-f0-9]{12}`)
@@ -65,7 +65,7 @@ func TestPlanDeliveryCLITextIsSingleLine(t *testing.T) {
 }
 
 func TestSpecialistCLIParsesToolsAfterPositionalIdentity(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	for _, args := range [][]string{
 		{"run", "specialist-step", "missing-run-for-parser", "--agent", "admitted-child", "--operation-key", "cli-tools-parse-0001", "--tools"},
 		{"run", "delegation", "schedule", "missing-proposal-for-parser", "--operation-key", "cli-tools-parse-0002", "--tools"},
@@ -81,13 +81,13 @@ func TestSpecialistCLIParsesToolsAfterPositionalIdentity(t *testing.T) {
 func TestCLIHelpListsRunGraphAndLease(t *testing.T) {
 	stdout, stderr, code := executeTestCommand(t, "help")
 	if code != 0 || stderr != "" || !strings.Contains(stdout, "checkpoint|graph|lease|finish") ||
-		!strings.Contains(stdout, "cyberagent report show") {
+		!strings.Contains(stdout, "universal-code report show") {
 		t.Fatalf("run graph or lease is missing from help: stdout=%s stderr=%s code=%d", stdout, stderr, code)
 	}
 }
 
 func TestScheduledJobCLIStartsReadOnlyAndSupportsStructuredShow(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"schedule a bounded monitor", "--profile", "code", "--surface", "code",
 		"--phase", "plan", "--max-turns", "4")
@@ -116,7 +116,7 @@ func TestScheduledJobCLIStartsReadOnlyAndSupportsStructuredShow(t *testing.T) {
 }
 
 func TestRunModeCLISelectsShowsAndChangesPhase(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"plan cyber work", "--profile", "review", "--surface", "cyber",
 		"--phase", "plan", "--max-turns", "3")
@@ -158,7 +158,7 @@ func TestRunModeCLISelectsShowsAndChangesPhase(t *testing.T) {
 }
 
 func TestRunCapabilityReadinessCLIEmitsStrictNonAuthorizingProjection(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"inspect capability readiness", "--profile", "code", "--surface", "code",
 		"--phase", "deliver", "--max-turns", "3")
@@ -195,7 +195,7 @@ func TestRunCapabilityReadinessCLIEmitsStrictNonAuthorizingProjection(t *testing
 }
 
 func TestRunExecutionProfileCLISelectsWithoutGrantingExecution(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"choose a bounded execution environment", "--max-turns", "2")
 	if code != 0 || stderr != "" {
@@ -228,7 +228,7 @@ func TestRunExecutionProfileCLISelectsWithoutGrantingExecution(t *testing.T) {
 }
 
 func TestRunExecutionInteractionCLIRequiresExplicitOperatorBoundaries(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"choose an execution interaction boundary", "--max-turns", "2")
 	if code != 0 || stderr != "" {
@@ -306,7 +306,7 @@ func TestRunExecutionInteractionCLIRequiresExplicitOperatorBoundaries(t *testing
 
 func TestRunExecutionPermissionCLIRequiresRuntimeGateAndExactConfirmation(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"choose an execution permission boundary", "--max-turns", "2")
 	if code != 0 || stderr != "" {
@@ -348,7 +348,7 @@ func TestRunExecutionPermissionCLIRequiresRuntimeGateAndExactConfirmation(t *tes
 			t.Fatalf("retired argument %s changed events: before=%q after=%q stderr=%q code=%d",
 				retired, initialEvents, currentEvents, stderr, code)
 		}
-		st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+		st, err := store.Open(filepath.Join(home, "universal-code.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -377,7 +377,7 @@ func TestRunExecutionPermissionCLIRequiresRuntimeGateAndExactConfirmation(t *tes
 		"--confirm-danger-full-access", "--confirm-debug-access"} {
 		if stdout, stderr, code := executeTestCommand(t, "run", "execution-permission", "set",
 			runID, "full", "--operation-key", "cli-retired-confirmation", retired); code != 2 || stdout != "" ||
-			!strings.Contains(stderr, "usage: cyberagent run execution-permission ") {
+			!strings.Contains(stderr, "usage: universal-code run execution-permission ") {
 			t.Fatalf("retired confirmation %s stdout=%q stderr=%q code=%d", retired, stdout, stderr, code)
 		}
 		assertRejectedWithoutEffects(retired)
@@ -478,7 +478,7 @@ func TestRunExecutionPermissionCLIRequiresRuntimeGateAndExactConfirmation(t *tes
 
 func TestRunCommandPlanExposesOnlyClosedNonStartingEnvelope(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init",
 		"command-plan-demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
@@ -528,7 +528,7 @@ func TestRunCommandPlanExposesOnlyClosedNonStartingEnvelope(t *testing.T) {
 }
 
 func TestRetiredProposalCLIRejectsNewReviewAndOnceExecution(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	for _, args := range [][]string{{"run", "command-proposal", "review", "old", "approve"}, {"run", "host-command-proposal", "review", "old", "approve"}, {"once-command", "run", "old"}} {
 		if _, stderr, code := executeTestCommand(t, args...); code == 0 || strings.TrimSpace(stderr) == "" {
 			t.Fatalf("retired execution accepted: %v %d %s", args, code, stderr)
@@ -544,7 +544,7 @@ func TestRunCommandExecuteIsConfirmedAuditedAndExactlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init",
 		"command-execute-demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
@@ -611,7 +611,7 @@ func TestRunCommandExecuteIsConfirmedAuditedAndExactlyOnce(t *testing.T) {
 
 func TestRunHostExecuteRequiresFullAccessAndIsExactlyOnce(t *testing.T) {
 	home := newCanonicalCLIHome(t)
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "host-execute-demo"); code != 0 {
 		t.Fatal(stderr)
 	}
@@ -655,7 +655,7 @@ func TestRunHostExecuteRequiresFullAccessAndIsExactlyOnce(t *testing.T) {
 	if _, stderr, code := executeTestCommand(t, append(base, "--arg", "different")...); code == 0 || !strings.Contains(stderr, "another request") {
 		t.Fatal("conflicting request accepted", code, stderr)
 	}
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,7 +666,7 @@ func TestRunHostExecuteRequiresFullAccessAndIsExactlyOnce(t *testing.T) {
 	}
 	for _, flag := range []string{"--confirm-danger-full-access", "--enable-debug-maximum-access"} {
 		if stdout, stderr, code := executeTestCommand(t, append(base, flag)...); code != 2 || stdout != "" ||
-			!strings.Contains(stderr, "usage: cyberagent run host-execute ") {
+			!strings.Contains(stderr, "usage: universal-code run host-execute ") {
 			t.Fatal("retired flag was not rejected", flag, code, stdout, stderr)
 		}
 		current, err := state.ListCommandRuntimeJobs(t.Context(), runner.CommandRuntimeListFilter{RunID: runID, Limit: 10})
@@ -677,7 +677,7 @@ func TestRunHostExecuteRequiresFullAccessAndIsExactlyOnce(t *testing.T) {
 }
 
 func TestReportCheckRejectsOutputFormatBeforeLookup(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "report", "check",
 		"report-"+strings.Repeat("a", 64), "--format", "yaml")
 	if code == 0 || !strings.Contains(stderr, "format must be text, json, or github") ||
@@ -689,7 +689,7 @@ func TestReportCheckRejectsOutputFormatBeforeLookup(t *testing.T) {
 
 func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "fanout-demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -897,7 +897,7 @@ func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) 
 			sarifJSON, stderr, code)
 	}
 	sarifResult := sarifReport.Runs[0].Results[0]
-	if sarifResult.Properties["cyberagentValidationStatus"] != "validated" ||
+	if sarifResult.Properties["universalCodeValidationStatus"] != "validated" ||
 		sarifResult.Kind != "fail" || sarifResult.Level != "note" {
 		t.Fatalf("validated-only SARIF boundary drifted: %#v", sarifResult)
 	}
@@ -988,8 +988,8 @@ func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) 
 	if code != 0 || stderr != "" ||
 		json.Unmarshal([]byte(acceptedSARIF), &sarifReport) != nil ||
 		len(sarifReport.Runs) != 1 || len(sarifReport.Runs[0].Results) != 1 ||
-		sarifReport.Runs[0].Results[0].Properties["cyberagentFindingStatus"] != "accepted" ||
-		sarifReport.Runs[0].Results[0].Properties["cyberagentValidationStatus"] != "validated" {
+		sarifReport.Runs[0].Results[0].Properties["universalCodeFindingStatus"] != "accepted" ||
+		sarifReport.Runs[0].Results[0].Properties["universalCodeValidationStatus"] != "validated" {
 		t.Fatalf("accepted SARIF projection failed output=%s stderr=%s code=%d",
 			acceptedSARIF, stderr, code)
 	}
@@ -1145,7 +1145,7 @@ func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) 
 }
 
 func TestRunGraphShowsDurableRootProjection(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	stdout, stderr, code := executeTestCommand(t, "run", "create", "graph root", "--profile", "code")
 	if code != 0 {
 		t.Fatalf("run create failed: stderr=%s", stderr)
@@ -1164,7 +1164,7 @@ func TestRunGraphShowsDurableRootProjection(t *testing.T) {
 
 func TestRunDelegationReviewCLIIsExplicitAndIdempotent(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	stdout, stderr, code := executeTestCommand(t, "run", "create", "review delegation",
 		"--profile", "code", "--max-turns", "8", "--max-tokens", "2000")
 	if code != 0 {
@@ -1177,7 +1177,7 @@ func TestRunDelegationReviewCLIIsExplicitAndIdempotent(t *testing.T) {
 	if _, stderr, code = executeTestCommand(t, "run", "start", runID); code != 0 {
 		t.Fatalf("run start failed: %s", stderr)
 	}
-	st, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1251,7 +1251,7 @@ func TestRunDelegationReviewCLIIsExplicitAndIdempotent(t *testing.T) {
 		!strings.Contains(stderr, "already approved") {
 		t.Fatalf("second decision did not conflict: stderr=%s code=%d", stderr, code)
 	}
-	st, err = store.Open(filepath.Join(home, "cyberagent.db"))
+	st, err = store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1364,7 +1364,7 @@ func TestRunDelegationReviewCLIIsExplicitAndIdempotent(t *testing.T) {
 }
 
 func TestExecuteContextCancelsProviderAndPersistsFailure(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	entered := make(chan struct{})
 	noncePattern := regexp.MustCompile(`[a-f0-9]{32}`)
 	var requestCount atomic.Int32
@@ -1394,7 +1394,7 @@ func TestExecuteContextCancelsProviderAndPersistsFailure(t *testing.T) {
 				partial, _ := json.Marshal(`{"nonce":"` + nonce + `"}`)
 				payloads = []string{
 					`{"type":"message_start","message":{"model":"test-model","usage":{"input_tokens":1,"output_tokens":0}}}`,
-					`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"probe-call","name":"prayu_harness_echo","input":{}}}`,
+					`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"probe-call","name":"universal_code_harness_echo","input":{}}}`,
 					`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":` + string(partial) + `}}`,
 					`{"type":"content_block_stop","index":0}`,
 					`{"type":"message_delta","usage":{"output_tokens":1}}`,
@@ -1486,7 +1486,7 @@ func TestExecuteContextCancelsProviderAndPersistsFailure(t *testing.T) {
 }
 
 func TestSessionWriteApprovalGuidance(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "files"); code != 0 {
 		t.Fatal(stderr)
 	}
@@ -1530,7 +1530,7 @@ func TestSessionWriteApprovalGuidance(t *testing.T) {
 }
 
 func TestRunCLIEndToEndLifecycle(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -1618,7 +1618,7 @@ func TestRunCLIEndToEndLifecycle(t *testing.T) {
 }
 
 func TestRunCLIAdaptsLegacyTaskIdempotently(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	createdTask, stderr, code := executeTestCommand(t, "script", "new", "adapter smoke", "--workspace", "adapter-demo")
 	if code != 0 {
 		t.Fatalf("script new failed: %s", stderr)
@@ -1646,9 +1646,9 @@ func TestRunCLIAdaptsLegacyTaskIdempotently(t *testing.T) {
 }
 
 func TestCLIStableExitCodesPreserveErrorText(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "run", "show")
-	if code != 2 || stderr != "error: usage: cyberagent run show <run-id>\n" {
+	if code != 2 || stderr != "error: usage: universal-code run show <run-id>\n" {
 		t.Fatalf("unexpected invalid argument result code=%d stderr=%q", code, stderr)
 	}
 	_, stderr, code = executeTestCommand(t, "run", "show", "run-missing")
@@ -1658,7 +1658,7 @@ func TestCLIStableExitCodesPreserveErrorText(t *testing.T) {
 }
 
 func TestRunCLISupervisorStepAndCheckpoint(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "run", "checkpoint", "run-missing")
 	if code != 3 {
 		t.Fatalf("unexpected missing checkpoint result code=%d stderr=%s", code, stderr)
@@ -1707,7 +1707,7 @@ func TestRunCLISupervisorStepAndCheckpoint(t *testing.T) {
 }
 
 func TestRunCLIExecuteAndFinalize(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create", "execute cli smoke", "--profile", "code", "--max-turns", "3", "--max-tokens", "1000", "--timeout", "30s")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -1758,7 +1758,7 @@ func TestRunCLIExecuteAndFinalize(t *testing.T) {
 }
 
 func TestRunCreateAcceptsBrowserOriginsAndFailsClosed(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "run", "create",
 		"scoped browser preview", "--profile", "code", "--surface", "code",
 		"--phase", "plan", "--browser-origin", "HTTPS://Example.com",

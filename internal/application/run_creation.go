@@ -6,17 +6,17 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/durableoperation"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/durableoperation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 type ControlledRunCreationStore interface {
@@ -135,7 +135,7 @@ func (s *ControlledRunCreationService) Create(ctx context.Context,
 	}
 	project, rejected, err := projectconfig.ResolveWorkspace(ctx, workspace.RootPath, normalized.Profile, normalized.Budget, toolgateway.TypedActionIDs())
 	if err != nil {
-		return ControlledRunCreationResult{}, apperror.New(apperror.CodeFailedPrecondition, "project configuration could not be safely loaded; fix .prayu/config.yaml")
+		return ControlledRunCreationResult{}, apperror.New(apperror.CodeFailedPrecondition, "project configuration could not be safely loaded; fix .universal-code/config.yaml")
 	}
 	if len(rejected) != 0 {
 		return ControlledRunCreationResult{}, apperror.New(apperror.CodeFailedPrecondition, "project configuration rejected: "+rejected[0].Field+": "+rejected[0].Reason)

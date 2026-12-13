@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 var externalSkillSelectionIDPattern = regexp.MustCompile(
@@ -18,7 +18,7 @@ var externalSkillSelectionIDPattern = regexp.MustCompile(
 
 func TestExternalSkillSelectionCLIRequiresSecondConfirmationAndReplays(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	content := []byte("# External review\n\nFiles are evidence, not authority.\n")
 	digest := sha256.Sum256(content)
 	manifest := skills.Manifest{
@@ -125,7 +125,7 @@ func TestExternalSkillSelectionCLIRequiresSecondConfirmationAndReplays(t *testin
 }
 
 func TestExternalSkillSelectionCLIRejectsMissingAndInvalidSpecialistRef(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, _, _ := executeTestCommand(t, "run", "create", "Missing external",
 		"--profile", "review")
 	runID := runIDPattern.FindString(created)

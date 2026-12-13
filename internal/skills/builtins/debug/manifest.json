@@ -1,7 +1,7 @@
 {
   "protocol": "skill.v1",
   "name": "debug",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Root-first bounded evidence timelines and layered fault isolation with Deliver-only repair.",
   "profiles": ["code", "learn", "review", "script"],
   "surfaces": ["code", "cyber"],
@@ -12,7 +12,7 @@
   "explicit_only": false,
   "tool_dependencies": ["list_workspace", "read_file"],
   "content_path": "SKILL.md",
-  "content_sha256": "79c76c381d8b271aae01e43e7395c1a87d50fbe4ddfbdfcf7411f91938092b59",
-  "content_bytes": 1530,
-  "content_token_upper_bound": 1530
+  "content_sha256": "454ecf48c85d2c14cec8f41b20cbbc73f3a7fa218ea3b18fbd115bb4cf636b8e",
+  "content_bytes": 1538,
+  "content_token_upper_bound": 1538
 }

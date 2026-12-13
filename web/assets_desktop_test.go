@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/webui"
-	webassets "cyberagent-workbench/web"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webui"
+	webassets "github.com/CWNU-Open-Source-Community/Universal-Code/web"
 )
 
 func TestEmbeddedProductionUIBundleLoadsApprovedFontsAndNotices(t *testing.T) {

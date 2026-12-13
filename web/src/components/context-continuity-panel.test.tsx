@@ -34,7 +34,7 @@ describe("ContextContinuityPanel", () => {
     await user.selectOptions(screen.getByLabelText("Memory scope"), "user");
     resolveExport(exported);
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
-      expect.stringMatching(/^prayu-project-memory-\d{4}-\d{2}-\d{2}\.json$/),
+      expect.stringMatching(/^universal-code-project-memory-\d{4}-\d{2}-\d{2}\.json$/),
       "application/json", `${JSON.stringify(exported, null, 2)}\n`));
   });
 
@@ -108,7 +108,7 @@ describe("ContextContinuityPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: "Export" }));
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
-      expect.stringMatching(/^prayu-project-memory-\d{4}-\d{2}-\d{2}\.json$/),
+      expect.stringMatching(/^universal-code-project-memory-\d{4}-\d{2}-\d{2}\.json$/),
       "application/json", `${JSON.stringify(exported, null, 2)}\n`));
   });
 

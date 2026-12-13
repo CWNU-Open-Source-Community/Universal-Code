@@ -18,7 +18,7 @@ function show(client: Partial<APIClient>, unread = false, onReadStateChange?: (i
   return invalidation;
 }
 
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "en-US"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "en-US"));
 
 it.each([false, true])("allows read-only connections to mark a chat read=%s with the keyboard", async (unread) => {
   const user = userEvent.setup();

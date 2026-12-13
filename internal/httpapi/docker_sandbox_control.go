@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 const (
@@ -180,7 +180,7 @@ func (a *API) serveDockerSandboxReadiness(writer http.ResponseWriter,
 	request *http.Request, requestID string,
 ) {
 	if !a.authorized(request, a.tokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(writer, requestID,
 			apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"),
 			http.StatusUnauthorized)
@@ -303,7 +303,7 @@ func (a *API) serveDockerSandboxStatus(writer http.ResponseWriter,
 	request *http.Request, requestID string,
 ) {
 	if !a.authorized(request, a.tokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(writer, requestID,
 			apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"),
 			http.StatusUnauthorized)
@@ -347,7 +347,7 @@ func (a *API) authorizeDockerSandboxControl(writer http.ResponseWriter,
 		return "", false
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid control bearer authorization is required"), http.StatusUnauthorized)
 		return "", false

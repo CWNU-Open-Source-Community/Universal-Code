@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type stubStore struct {
@@ -82,7 +82,7 @@ func TestMCPHandshakeGatesAndCapabilities(t *testing.T) {
 	}
 	// The dispatched responses may interleave; assert on the joined stream.
 	joined := strings.Join(responses[2:], "\n")
-	for _, want := range []string{"read_file", "list_workspace", "cyberagent://run/summary", "{}"} {
+	for _, want := range []string{"read_file", "list_workspace", "universal-code://run/summary", "{}"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("catalog/ping response missing %q: %s", want, joined)
 		}
@@ -130,7 +130,7 @@ func TestMCPToolCallForwardsAndAudits(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"README.md"}}}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"shell","arguments":{"command":"whoami"}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"cyberagent://run/summary"}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"universal-code://run/summary"}}`,
 	)
 	joined := strings.Join(responses, "\n")
 	if !strings.Contains(joined, "\"isError\"") == false && !strings.Contains(joined, "\"content\"") {
@@ -139,7 +139,7 @@ func TestMCPToolCallForwardsAndAudits(t *testing.T) {
 	if !strings.Contains(joined, "tool not found in this server") {
 		t.Fatalf("undeclared tool was accepted: %v", responses)
 	}
-	if !strings.Contains(joined, "cyberagent://run/summary") {
+	if !strings.Contains(joined, "universal-code://run/summary") {
 		t.Fatalf("resource read missing: %v", responses)
 	}
 	store.mu.Lock()

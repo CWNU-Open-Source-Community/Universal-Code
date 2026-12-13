@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	"cyberagent-workbench/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
 )
 
 func (g *Gateway) Artifacts() *artifact.Manager {

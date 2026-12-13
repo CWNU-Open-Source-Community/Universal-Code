@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$BinaryPath = "build/desktop/TraverseBoard.exe",
+    [string]$BinaryPath = "build/desktop/Universal-Code.exe",
     [ValidateRange(3, 60)][int]$StartupTimeoutSeconds = 15,
     [string]$OutputPath = ""
 )
@@ -12,7 +12,7 @@ Reproducible Windows Desktop pre-release test matrix (issue #55).
 .DESCRIPTION
 Collects the environment (OS, WebView2 runtime, DPI, monitor layout), then runs
 the automatable scenarios — cold start, second instance yield, force-kill/reopen
-with data retention — against an isolated CYBERAGENT_HOME. Every path, API key,
+with data retention — against an isolated UNIVERSAL_CODE_HOME. Every path, API key,
 and chat-content-bearing string is redacted before output; no screenshot is
 captured without an operator decision. The manual UI/DPI checklist remains in
 docs/DESKTOP_TEST_MATRIX.md.
@@ -223,14 +223,14 @@ Add-Result "candidate_provenance" ($(if ($releaseMetadataValid) { "pass" } else 
 # ---- Scenarios ----
 $temporaryRoot = Join-Path $repositoryRoot ".tmp"
 $isolatedHome = Join-Path $temporaryRoot ("desktop-test-matrix-" + [guid]::NewGuid().ToString("N"))
-$database = Join-Path $isolatedHome "cyberagent.db"
+$database = Join-Path $isolatedHome "universal-code.db"
 [System.IO.Directory]::CreateDirectory($isolatedHome) | Out-Null
-$previousHome = $env:CYBERAGENT_HOME
+$previousHome = $env:UNIVERSAL_CODE_HOME
 $primary = $null
 $second = $null
 $startedProcessIDs = [System.Collections.Generic.List[int]]::new()
 try {
-    $env:CYBERAGENT_HOME = $isolatedHome
+    $env:UNIVERSAL_CODE_HOME = $isolatedHome
 
     # S1 cold start
     $primary = Start-Process -FilePath $binary -PassThru
@@ -378,7 +378,7 @@ try {
         })
 }
 finally {
-    $env:CYBERAGENT_HOME = $previousHome
+    $env:UNIVERSAL_CODE_HOME = $previousHome
     foreach ($process in @($second, $primary)) {
         if ($null -ne $process) {
             $process.Refresh()

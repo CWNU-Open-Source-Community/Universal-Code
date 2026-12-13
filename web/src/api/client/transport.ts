@@ -98,11 +98,11 @@ export class APITransport {
         throw new APIRequestError(payload.error.message, payload.error.code, response.status,
           payload.request_id);
       }
-      throw new APIRequestError("Universal Code read request failed", "INVALID_RESPONSE", response.status,
+      throw new APIRequestError("Universal-Code read request failed", "INVALID_RESPONSE", response.status,
         response.headers.get("x-request-id") || "");
     }
     if (!isSuccessEnvelope<T>(payload)) {
-      throw new APIRequestError("Universal Code API returned an invalid read envelope", "INVALID_RESPONSE",
+      throw new APIRequestError("Universal-Code API returned an invalid read envelope", "INVALID_RESPONSE",
         response.status, response.headers.get("x-request-id") || "");
     }
     return payload.data;
@@ -136,11 +136,11 @@ export class APITransport {
           payload.error.turn_failed === true ? true : undefined, payload.error.turn_failure,
           payload.error.revision_unchanged);
       }
-      throw new APIRequestError("Universal Code control request failed", "INVALID_RESPONSE", response.status,
+      throw new APIRequestError("Universal-Code control request failed", "INVALID_RESPONSE", response.status,
         response.headers.get("x-request-id") || "");
     }
     if (!isSuccessEnvelope<T>(payload)) {
-      throw new APIRequestError("Universal Code API returned an invalid control envelope", "INVALID_RESPONSE",
+      throw new APIRequestError("Universal-Code API returned an invalid control envelope", "INVALID_RESPONSE",
         response.status, response.headers.get("x-request-id") || "");
     }
     return payload.data;
@@ -172,11 +172,11 @@ export class APITransport {
       if (isErrorEnvelope(payload)) {
         throw new APIRequestError(payload.error.message, payload.error.code, response.status, payload.request_id);
       }
-      throw new APIRequestError("Universal Code API request failed", "INVALID_RESPONSE", response.status,
+      throw new APIRequestError("Universal-Code API request failed", "INVALID_RESPONSE", response.status,
         response.headers.get("x-request-id") || "");
     }
     if (!isSuccessEnvelope<T>(payload)) {
-      throw new APIRequestError("Universal Code API returned an invalid envelope", "INVALID_RESPONSE", response.status,
+      throw new APIRequestError("Universal-Code API returned an invalid envelope", "INVALID_RESPONSE", response.status,
         response.headers.get("x-request-id") || "");
     }
     return payload;
@@ -187,7 +187,7 @@ export class APITransport {
     if (isErrorEnvelope(payload)) {
       return new APIRequestError(payload.error.message, payload.error.code, response.status, payload.request_id);
     }
-    return new APIRequestError("Universal Code API request failed", "INVALID_RESPONSE", response.status,
+    return new APIRequestError("Universal-Code API request failed", "INVALID_RESPONSE", response.status,
       response.headers.get("x-request-id") || "");
   }
 

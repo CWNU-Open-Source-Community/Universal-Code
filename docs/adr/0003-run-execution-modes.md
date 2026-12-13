@@ -1,13 +1,15 @@
 # ADR 0003: Go-owned Run Execution Modes
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0003-run-execution-modes.md)
+
 - Status: Accepted
 - Date: 2026-07-13
 
 ## Context / 背景
 
-CyberAgent Workbench needs a product-level switch between coding work and authorized cyber work, plus an explicit planning stage before delivery. Treating either switch as a prompt-only convention would make recovery ambiguous and could accidentally imply permissions that were never granted.
+Universal-Code needs a product-level switch between coding work and authorized cyber work, plus an explicit planning stage before delivery. Treating either switch as a prompt-only convention would make recovery ambiguous and could accidentally imply permissions that were never granted.
 
-CyberAgent Workbench 需要在编程工作与经授权的网络安全工作之间切换，同时支持先规划、后交付。若只用提示词约定这些状态，重启恢复会产生歧义，也可能让模型误以为模式名称本身授予了权限。
+Universal-Code 需要在编程工作与经授权的网络安全工作之间切换，同时支持先规划、后交付。若只用提示词约定这些状态，重启恢复会产生歧义，也可能让模型误以为模式名称本身授予了权限。
 
 ## Decision / 决策
 

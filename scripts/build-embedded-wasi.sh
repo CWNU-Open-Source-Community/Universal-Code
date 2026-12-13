@@ -24,5 +24,5 @@ rustup target add wasm32-wasip1 --toolchain 1.97.1
 (
   cd -- "$repo_root/analyzers"
   cargo +1.97.1 build --locked --target wasm32-wasip1 \
-    --package cyberagent-analyzer-fixture --release
+    --package universal-code-analyzer-fixture --release
 )

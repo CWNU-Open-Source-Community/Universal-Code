@@ -1,21 +1,19 @@
 <!-- windows-two-deliverable-contract.v1 -->
 
-# Traverse Board {{VERSION}}
+# Universal-Code {{VERSION}}
 
 ## Windows 下载 / Windows downloads
 
 本版本面向 Windows 用户只定义两个成品：
 
-1. 从本 GitHub Release 下载唯一的直发入口 `TraverseBoard.exe`，直接双击启动；无需 ZIP、
-   CMD、PowerShell、命令行参数或单独启动后端。新版本不交付
-   `Start-Prayu-Operator-Preview.cmd` 或任何改名后的 Start helper。
+1. 从本 GitHub Release 下载唯一的直发入口 `Universal-Code.exe`，直接双击启动；无需 ZIP、
+   CMD、PowerShell、命令行参数或单独启动后端。
 2. Microsoft Store 安装；只有 Store 页面明确显示本版本且认证完成时才可视为可用。
 
 This version defines exactly two Windows user products:
 
-1. Download the sole direct entry, `TraverseBoard.exe`, from this GitHub Release and double-click
-   it. No ZIP, CMD, PowerShell, command-line flag, or separately started backend is required. New
-   releases ship neither `Start-Prayu-Operator-Preview.cmd` nor a renamed Start helper.
+1. Download the sole direct entry, `Universal-Code.exe`, from this GitHub Release and double-click
+   it. No ZIP, CMD, PowerShell, command-line flag, or separately started backend is required.
 2. Install from Microsoft Store. It is available only when the Store listing explicitly shows
    this version and certification has completed.
 
@@ -23,13 +21,13 @@ This version defines exactly two Windows user products:
 
 `SHA256SUMS`、SBOM、NOTICE、release metadata、Standard Code 报告、签名证据与 attestation
 bundle 是伴随验证材料，不是额外产品或启动入口。稳定版公开 signing request、handoff
-与验证结果 sidecar；签名者返回的 `TraverseBoard-signed.exe` 仅用于受控接收，不作为第二个
+与验证结果 sidecar；签名者返回的 `Universal-Code-signed.exe` 仅用于受控接收，不作为第二个
 EXE 发布。Development MSIX、内部 portable ZIP 和 `.msixupload` 不面向普通用户发布。
 
 `SHA256SUMS`, SBOM, NOTICE, release metadata, Standard Code reports, signing evidence, and
 attestation bundles are verification sidecars, not additional products or launch entries. A stable
 release publicly retains the signing request, handoff, and verified result sidecars; the
-signer-returned `TraverseBoard-signed.exe` is intake-only and is not a second published EXE. The
+signer-returned `Universal-Code-signed.exe` is intake-only and is not a second published EXE. The
 development MSIX, internal portable ZIP, and `.msixupload` are not published for ordinary users.
 
 Microsoft Store 的最终可用性、隐私政策、年龄分级与中英文 listing 以该版本 Store 页面为

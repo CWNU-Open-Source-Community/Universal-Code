@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const RunBrowserCDPPermissionControlPathTemplate = "/api/v1/runs/{run_id}/browser-cdp-permission"
@@ -46,7 +46,7 @@ func (a *API) serveRunBrowserCDPPermissionControl(writer http.ResponseWriter,
 		return
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(writer, requestID,
 			apperror.New(apperror.CodePolicyDenied,
 				"valid control bearer authorization is required"),

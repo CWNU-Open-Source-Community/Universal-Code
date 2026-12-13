@@ -9,7 +9,7 @@ import (
 	"math"
 	"os"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const DesktopTerminalSettingsVersion = "desktop_terminal_settings.v1"

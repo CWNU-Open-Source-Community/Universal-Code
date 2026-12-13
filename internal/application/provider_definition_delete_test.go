@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 type definitionDeleteStore struct {
@@ -49,8 +49,8 @@ func definitionDeleteFixture(t *testing.T) (*ProviderDefinitionService, *definit
 	*definitionDeleteCredentials, *modelregistry.Registry, ProviderDefinitionDeleteRequest,
 ) {
 	t.Helper()
-	for _, name := range []string{"MIMO_API_KEY", "DEEPSEEK_API_KEY", "CYBERAGENT_ANTHROPIC_API_KEY",
-		"CYBERAGENT_OPENAI_API_KEY", "CYBERAGENT_OLLAMA_BASE_URL"} {
+	for _, name := range []string{"MIMO_API_KEY", "DEEPSEEK_API_KEY", "UNIVERSAL_CODE_ANTHROPIC_API_KEY",
+		"UNIVERSAL_CODE_OPENAI_API_KEY", "UNIVERSAL_CODE_OLLAMA_BASE_URL"} {
 		t.Setenv(name, "")
 	}
 	settings := &definitionDeleteStore{providerDefinitionMemoryStore: newProviderDefinitionMemoryStore()}

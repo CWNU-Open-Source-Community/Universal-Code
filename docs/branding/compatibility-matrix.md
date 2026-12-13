@@ -1,146 +1,42 @@
-# 品牌兼容与迁移矩阵 / Branding Compatibility and Migration Matrix
+# Universal-Code 升级指南 · Upgrade guide
 
-Status: **Accepted implementation boundary**
+本次升级会更换命令、环境变量、接口和数据路径。已发布的安装包和历史记录保持原值。操作前关闭桌面端、CLI、API 服务及其子进程，备份完整数据目录和项目设置。完成迁移后再启动其他实例。
 
-本矩阵区分四类对象：可直接改变的展示文案、需要同步更新的规范地址、必须保留的兼容
-标识，以及只有独立版本化迁移才能改变的身份。任何阶段都禁止全局替换品牌字符串。
+## 新版名称
 
-## 1. 展示与规范地址
+| 用途 | 当前约定 |
+| --- | --- |
+| 产品和桌面程序 | Universal-Code · `Universal-Code.exe` |
+| 命令和源码 | `universal-code` · `./cmd/universal-code` · `./cmd/universal-code-desktop` |
+| Go 模块 | `github.com/CWNU-Open-Source-Community/Universal-Code` |
+| 用户目录和数据库 | `~/.universal-code/` · `universal-code.db` |
+| 项目配置 | `.universal-code/config.yaml`、`instructions.md`、`instructions.ignore`、`rules/` |
+| 进程变量 | `UNIVERSAL_CODE_HOME`、`UNIVERSAL_CODE_*` |
+| HTTP | `X-Universal-Code-API-Version`、`X-Universal-Code-Content-SHA256`、`X-Universal-Code-Evidence-Untrusted` |
+| MCP | `universal-code://run/summary`、`universal-code://run/activity` |
+| Web | `universal-code-web`、`universal-code.*` |
 
-| Surface | Previous | Accepted target | First-phase rule |
-|---|---|---|---|
-| Product hero/About | `Prayu` | locale-aware `Traverse Board` / `针路簿`; full bilingual hero | Approved |
-| Go user-visible product name | `internal/buildinfo.ProductName = Prayu` | `Traverse Board` | Change with focused Go/UI tests |
-| React wordmark/title/ARIA | `Prayu` | Responsive locale-aware display name | Keep technical and accessibility subtitles |
-| Windows display name | `Prayu` | `Traverse Board` | Display fields may change; package identities do not |
-| GitHub repository slug | `CTF-CyberAgent-Workbench` | `Traverse-Board` | Settings change after exact URL audit |
-| README clone/cd commands | Old repository slug | New canonical slug | Update immediately after GitHub rename |
-| Badges and canonical links | Old repository slug | New canonical slug | Do not rely on redirects as canonical docs |
-| Issue templates / SECURITY links | Old repository slug | New canonical slug | Update and verify every link |
-| SARIF information URI | Old repository URL | New canonical repository URL | URI-only change; do not rename SARIF schema fields blindly |
+## 迁移现有项目
 
-GitHub redirects old web and Git transport locations after a rename, but the old repository
-name must not be reused. Existing local clones should update `origin` explicitly. The full
-name `Traverse Board · 针路簿` is not a valid GitHub repository slug because the slug is
-ASCII-only and cannot contain spaces, the middle dot, or Chinese characters.
+1. **先备份**。在旧版本中结束活动任务，关闭工具和沙箱。保留数据库及其日志、工作区、附件、浏览器数据和加密配置。旧沙箱仍有未完成的权限恢复记录时，用旧版完成清理。
+2. **选择用户目录**。默认目录在首次启动时自动迁移。用过自定义目录，或目录中存在绑定绝对路径的受管 Git 工作树时，先将 `UNIVERSAL_CODE_HOME` 指向该目录的绝对路径以便原地升级。更新脚本、环境变量和服务配置。
+3. **迁移项目设置**。在可信的本地终端中进入项目根目录，执行下方命令。存在嵌套设置时，分别在对应目录执行。命令只移动所选目录的配置文件夹，重复执行安全。只读配置预览不会代为写入。
+4. **检查结果**。打开已有任务，核对工作区、附件、模型连接和主题。遇到两个目录或数据库同时存在时停止。备份双方后显式选择要使用的目录，避免把空库覆盖到旧库上。
 
-## 2. 第一阶段保持不变的兼容标识
+```sh
+universal-code project-config migrate .
+universal-code project-config validate .universal-code/config.yaml
+```
 
-| Identifier | Current value/example | Why it remains |
-|---|---|---|
-| CLI executable | `cyberagent` | Scripts, docs, automation, operator muscle memory |
-| Desktop Go entry | `cmd/cyberagent-desktop` | Internal build contract; Windows public filename is migrated by ADR 0125 |
-| Go module | `cyberagent-workbench` | Import/build identity |
-| Process/data home | `.cyberagent-workbench`, `CYBERAGENT_HOME` | Existing user state and recovery |
-| Environment variables | `CYBERAGENT_*` | Provider/runtime configuration compatibility |
-| HTTP/OpenAPI protocol names | Existing routes, DTOs, headers and versions | API compatibility and generated clients |
-| SQLite schema | Existing table/column/version names | Durable state and recovery |
-| Protocol IDs | `workspace-checkpoint.v1`, `code-intel-lsp.v1`, etc. | Persisted and external contracts |
-| Credential targets | Existing CyberAgent/Prayu target identifiers | Existing secrets must remain discoverable |
-| Windows class/interop names | Existing compatibility values | OS integration and tests |
-| Project configuration path | `.prayu/config.yaml` | Public per-project configuration contract |
-| Project instruction paths | `.prayu/instructions.md`, `.prayu/rules/**` | Discovery order and fingerprints |
-| Browser storage keys | `prayu.*` | Existing UI preferences |
-| CSS/component internals | `prayu-*`, `PrayuBrand` | Non-user-visible; churn has no migration value |
-| npm package name | `prayu-web` | Build-only package identity |
-| Historical/local MSIX identity | `PrayuDesktop` | Preserve existing local-test evidence; it is not proof of the Partner Center identity |
-| Microsoft Store MSIX identity | Exact Partner Center-assigned values | ADR 0145 Store submission identity; value and acceptance must be read back, never guessed |
-| Historical artifact names | `Prayu-portable-*`, `PrayuDesktop.msix`, `Start-Prayu-*` | Published Release assets stay immutable; they are not current product naming guidance |
-| Current Windows Start helper | none | ADR 0145 makes direct `TraverseBoard.exe` the source and release entry |
+只有存在配置文件时才需要第二条命令。升级前后都不要把数据目录、密钥或浏览器资料提交到 Git。Windows 凭据由当前用户的系统凭据管理器处理，复制数据库不会把它们带到其他设备。
 
-An internal identifier may retain an old brand indefinitely if changing it creates risk but no
-user benefit. Documentation must identify it as a compatibility identifier, not unfinished
-duplicate branding.
+## Integrations and recovery
 
-### Windows published executable (`v0.1.0-rc.2`)
+Stop all writers and back up the complete data directory before switching builds.
+For a custom installation, set `UNIVERSAL_CODE_HOME` to its absolute location.
+Run `universal-code project-config migrate .` in each directory with existing project settings.
+Update scripts, provider variables, clients and the [MCP configuration](../../configs/mcp-client.example.json).
+HTTP resource routes remain under `/api/v1`. Regenerate clients from the [OpenAPI document](../openapi.json).
 
-[ADR 0125](../adr/0125-traverse-board-windows-executable-name.md) separately approves
-`TraverseBoard.exe` as the public Windows executable filename. The build output, portable ZIP,
-operator-preview launcher, MSIX executable declaration, checksums, manifests, smoke tests, and
-tagged Release asset move together. New packages do not carry a duplicate
-`cyberagent-desktop.exe`; historical releases retain their immutable original contents.
-
-This filename migration does not rename `cmd/cyberagent-desktop`, the `cyberagent` CLI, the Go
-module, data/configuration paths, environment variables, protocols or the `PrayuDesktop` MSIX identity.
-
-[ADR 0145](../adr/0145-windows-two-deliverable-release-contract.md) later narrows the current
-Windows user-facing release surface to a Store-certified package and a directly double-clickable
-`TraverseBoard.exe`. The portable ZIP and provenance sidecars are internal validation/evidence.
-There is no current source Start helper; the historical `Start-Prayu-Operator-Preview.cmd` is not
-published in new user-facing packages.
-
-## 3. Later migration requirements
-
-### `.prayu` project files
-
-A future path rename needs a versioned dual-read migration, deterministic precedence when both
-locations exist, conflict rejection, stable fingerprint tests, ignore-file parity, and an
-explicit retirement window. A one-release global rename is not acceptable.
-
-### Windows MSIX identity
-
-Changing the package identity creates a new installed application rather than a display-only rename.
-It requires a separate ADR, clean-install and upgrade/downgrade/uninstall matrices, data-root and
-credential discovery tests, signing decisions, and explicit handling of side-by-side
-old/new installations. ADR 0145 is the separate decision for a Store-bound MSIX: its manifest
-must take the exact identity assigned by Partner Center, while the literal `PrayuDesktop`
-development identity remains historical/local unless Partner Center assigns that same value.
-ADR 0110 remains authoritative for compatible per-user install/data lifecycle, not as evidence
-that Store identity, certification, or signing has been granted.
-
-### Historical artifact names and current launcher
-
-The published `v0.1.0-rc.1` prerelease contains
-`Prayu-portable-v0.1.0-rc.1-windows-amd64.zip` plus checksums, SBOM, metadata, and manifests.
-Those immutable historical assets keep their original names; changing a release title or replacing
-an asset would not rename already downloaded files and could make provenance less clear. Future
-artifact naming must update workflows, packaging scripts, checksums, SBOM metadata, verification
-scripts, README patterns, Windows guides, and smoke tests in one reviewed change. ADR 0125
-is the scoped exception for the Windows executable inside and alongside those artifacts. ADR 0145
-removes the current helper without a renamed replacement and forbids publishing launch scripts as
-new user-facing assets. Package identity remains a separate decision from artifact filename.
-
-### CLI, module, environment and data directories
-
-These are not part of the presentation migration. If ever changed, use aliases or dual lookup,
-deprecation warnings, restart/recovery tests, credential tests, and an explicitly versioned major
-migration. Do not couple them to README or UI copy.
-
-## 4. Accepted execution sequence
-
-1. **Owner decision:** record the approved bilingual mark, GitHub slug, compatibility policy, and
-   acceptance of the known cross-domain naming risk.
-2. **Documentation presentation:** merge a small brand hero and architecture-metaphor section into
-   the existing Chinese and English READMEs; never replace the full READMEs with the v1 draft.
-   Prepare canonical URLs, badges, templates, security links, SARIF URI, and clone instructions
-   against the approved slug in the same review branch.
-3. **UI presentation:** change display strings through the Go-owned product name and responsive
-   brand component; keep first-use technical subtitles and run desktop/mobile visual tests.
-4. **Packaging display:** change only display fields unless a separate identity ADR is
-   approved.
-5. **Validation and review:** publish the exact branch only after tests, link/manifest checks,
-   responsive visual review, and a classified compatibility inventory pass.
-6. **Repository rename:** change GitHub settings last, verify old/new redirects and canonical
-   metadata, update local remotes, and do not reuse the old slug.
-7. **Compatibility migration:** defer indefinitely or deliver as an independently versioned major
-   change with dual-read/rollback evidence.
-
-## 5. Required verification
-
-- exact repository-wide inventory classified as display, canonical URL, compatibility, test,
-  generated output, or historical evidence;
-- Chinese/English README parity and link validation;
-- no OpenAPI, SQLite or protocol diff during presentation phases;
-- focused Go buildinfo/CLI/TUI/Desktop tests;
-- React unit tests, strict TypeScript, production build and accessibility-name checks;
-- 1440×900, 1024×768, 390×844 and mixed-DPI visual checks for full/compact/icon brand variants;
-- Windows portable/MSIX packaging verification when their display fields change;
-- clean worktree and exact diff review before any GitHub settings change.
-
-## 6. Rollback boundary
-
-Before the GitHub rename, rollback is an ordinary code/doc revert. After the GitHub rename,
-GitHub can rename the repository again, but canonical links and external caches may diverge.
-Therefore the settings change is last and performed only after the code/docs change is ready to
-merge. User data, package identities and compatibility paths are never part of
-that rollback.
+If conversion stops, preserve both copies and inspect the reported conflict. A migration lock can indicate a running instance or an interrupted upgrade. Check the files and make a backup before recovering an interrupted operation.
+For rollback, restore the pre-upgrade build and matching backup together. Reconnect providers through the system credential manager if needed.

@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/privatefile"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/privatefile"
 )
 
 const storedPrefix = "uc-mcp-oauth-file-v1:"

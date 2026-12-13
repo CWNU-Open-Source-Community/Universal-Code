@@ -10,7 +10,7 @@ import (
 )
 
 func TestStandardCodeDockerCLIHasNoImageOrDockerArgumentEscapeHatch(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	t.Setenv(standardCodeDockerImageEnvironment, "")
 	base := []string{"run", "standard-code", "docker-readiness",
 		"standard-code-run-1", "--generation", "1", "--checkpoint",
@@ -25,7 +25,7 @@ func TestStandardCodeDockerCLIHasNoImageOrDockerArgumentEscapeHatch(t *testing.T
 		"--mount", "--network", "--env", "--docker-flag"} {
 		args := append(append([]string(nil), base...), escape, "attacker-controlled")
 		_, stderr, code = executeTestCommand(t, args...)
-		if code != 2 || !strings.Contains(stderr, "usage: cyberagent run standard-code") {
+		if code != 2 || !strings.Contains(stderr, "usage: universal-code run standard-code") {
 			t.Fatalf("CLI accepted backend escape %s: code=%d stderr=%s",
 				escape, code, stderr)
 		}
@@ -33,7 +33,7 @@ func TestStandardCodeDockerCLIHasNoImageOrDockerArgumentEscapeHatch(t *testing.T
 }
 
 func TestStandardCodeDockerExecuteRequiresAllProcessGates(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	args := []string{"run", "standard-code", "docker-execute",
 		"standard-code-run-1", "--generation", "1", "--checkpoint",
 		"standard-code-checkpoint-1", "--toolchain", "rust", "--purpose",
@@ -51,7 +51,7 @@ func TestStandardCodePresetCLIUsesOneStrictNonAuthorizingResult(t *testing.T) {
 		t.Skip("git is unavailable")
 	}
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "standard-code-cli"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -103,11 +103,11 @@ func TestStandardCodePresetCLIUsesOneStrictNonAuthorizingResult(t *testing.T) {
 }
 
 func TestStandardCodePauseAndConfigureCLIRequiresRunIdentity(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "run", "standard-code",
 		"pause-and-configure", "--operation-key", "standard-code-pause-missing-run-0001",
 		"--enable-permission-control", "--enable-workspace-sandbox")
-	if code != 2 || !strings.Contains(stderr, "usage: cyberagent run standard-code") {
+	if code != 2 || !strings.Contains(stderr, "usage: universal-code run standard-code") {
 		t.Fatalf("missing pause Run was accepted: code=%d stderr=%s", code, stderr)
 	}
 }

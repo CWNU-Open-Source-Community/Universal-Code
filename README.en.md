@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/branding/traverse-board-mark.png" alt="Universal-Code Logo" width="140">
+  <img src="assets/branding/universal-code-mark.png" alt="Universal-Code Logo" width="140">
   <h1>Universal-Code</h1>
   <p><strong>Open-source AI coding workbench for local projects</strong></p>
   <p>Connect cloud or local LLMs to read and edit code, run terminal commands, research docs, and review diffs with safety controls.</p>
@@ -38,7 +38,7 @@ Current public preview: [**v1.0.0-preview.20261020**](https://github.com/CWNU-Op
 
 | OS | Download and launch |
 | :--- | :--- |
-| **Windows x64** | Download [TraverseBoard.exe](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe) and double-click it. Edge WebView2 Runtime is required. See the [Windows download guide](docs/windows-release.md). |
+| **Windows x64** | Download [Windows x64 EXE](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/TraverseBoard.exe) and double-click it. Edge WebView2 Runtime is required. See the [Windows download guide](docs/windows-release.md). |
 
 Public Release downloads require no GitHub login and are not subject to Actions artifact retention limits. Verify downloads against [SHA256SUMS](https://github.com/CWNU-Open-Source-Community/Universal-Code/releases/download/v1.0.0-preview.20261020/SHA256SUMS) on the same release. The Windows EXE is unsigned, so the OS may block the first launch. This is a preview; see the release notes for verified scope and known issues.
 <!-- public-downloads:end -->
@@ -59,7 +59,7 @@ On Windows, run in PowerShell from the repository root:
 
 ```powershell
 .\scripts\build-desktop.ps1 -Version v1.0.0-dev
-.\build\desktop\TraverseBoard.exe
+.\build\desktop\Universal-Code.exe
 ```
 
 The script installs locked frontend dependencies, checks and builds the embedded UI, and applies the Windows build tags and linker options.

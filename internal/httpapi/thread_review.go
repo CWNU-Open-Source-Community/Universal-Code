@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const ThreadReviewPathTemplate = "/api/v1/threads/{thread_id}/review"

@@ -1,5 +1,7 @@
 # ADR 0143: Packaged Standard Code security matrix
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0143-standard-code-packaged-security-matrix.md)
+
 - Status: Accepted
 - Date: 2026-08-26
 
@@ -10,7 +12,7 @@ recovery cases and 73 Local/Docker executions. The existing packaged bootstrap
 proved ZIP identity, deterministic fixtures, startup, restart, and owned
 cleanup, but deliberately reported zero evidenced attack cases. Unit tests and
 direct sandbox calls cannot close that gap: release evidence must enter through
-the exact `TraverseBoard.exe` candidate and the public Go-owned Standard Code
+the exact `Universal-Code.exe` candidate and the public Go-owned Standard Code
 tool path.
 
 The matrix also crosses process failure. Renderer detach, normal Desktop exit,

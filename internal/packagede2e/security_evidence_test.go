@@ -124,7 +124,7 @@ func validSecurityEvidenceReportBeforeFinalize(t *testing.T) StandardCodeSecurit
 	report := StandardCodeSecurityEvidence{
 		Candidate: SecurityCandidateEvidence{
 			SourceCommit: strings.Repeat("a", 40), ExecutableSHA256: strings.Repeat("b", 64),
-			ArchiveSHA256: strings.Repeat("c", 64), ArchiveName: "Prayu-portable-v0.1.0-windows-amd64.zip",
+			ArchiveSHA256: strings.Repeat("c", 64), ArchiveName: "Universal-Code-portable-v0.1.0-windows-amd64.zip",
 			FixtureSHA256: definition.ManifestSHA256, AttackMatrixSHA256: definition.MatrixSHA256,
 			OperatingSystem: runtime.GOOS, OSVersion: "test-os-build", Architecture: runtime.GOARCH,
 		},

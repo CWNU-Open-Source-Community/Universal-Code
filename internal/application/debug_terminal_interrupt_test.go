@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/policy"
-	terminalruntime "cyberagent-workbench/internal/terminal"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 func grantDebugTerminalInterruptFixture(t *testing.T, f debugTerminalAgentFixture) DebugTerminalAgentInputBinding {

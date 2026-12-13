@@ -1,5 +1,7 @@
 # ADR 0027: Non-Authorizing Docker Production Evidence Ledger
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0027-non-authorizing-docker-production-evidence-ledger.md)
+
 ## Status
 
 Accepted for schema v65. This decision defines a durable machine-capture
@@ -14,7 +16,7 @@ schema v65 建立不可变的 `sandbox_docker_production_evidence.v1` 账本。G
 不能上传检查结论、JSON 报告、socket、路径、镜像、容器 ID 或 daemon 原始响应。
 
 当前 Windows 只记录 `unsupported_platform`；Linux 未显式 opt-in 时记录
-`opt_in_required`，设置 `CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1` 后也只记录
+`opt_in_required`，设置 `UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1` 后也只记录
 `harness_pending`。三种状态都不打开 socket、不调用 Docker CLI、不发网络请求、
 不创建进程。Application 还会拒绝任何声称 `capture_complete` 或
 `real_daemon_contacted=true` 的采集结果，直到后续切片先实现写前 attempt、租约和

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func (a *App) threadCommand(ctx context.Context, args []string) error {
@@ -66,7 +66,7 @@ func (a *App) threadCreate(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() == 0 {
-		return errors.New(`usage: cyberagent thread create "goal" [--workspace <name>] [--profile code|review|learn|script] [--surface code|cyber] [--phase plan|deliver] [--json]`)
+		return errors.New(`usage: universal-code thread create "goal" [--workspace <name>] [--profile code|review|learn|script] [--surface code|cyber] [--phase plan|deliver] [--json]`)
 	}
 	workspaceID := ""
 	var effective *projectconfig.Effective
@@ -143,7 +143,7 @@ func (a *App) threadList(ctx context.Context, service *application.ThreadService
 		return err
 	}
 	if fs.NArg() != 0 || *limit <= 0 || *limit > 1000 {
-		return errors.New("usage: cyberagent thread list [--status active|archived|deleted] [--include-deleted] [--title-query <text>] [--pinned true|false] [--limit <1..1000>] [--json]")
+		return errors.New("usage: universal-code thread list [--status active|archived|deleted] [--include-deleted] [--title-query <text>] [--pinned true|false] [--limit <1..1000>] [--json]")
 	}
 	status := domain.ThreadStatus(strings.TrimSpace(*statusValue))
 	if status != "" && !domain.ValidThreadStatus(status) {
@@ -189,7 +189,7 @@ func (a *App) threadShow(ctx context.Context, service *application.ThreadService
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent thread show <thread-id> [--json]")
+		return errors.New("usage: universal-code thread show <thread-id> [--json]")
 	}
 	threadRecord, err := service.Get(ctx, fs.Arg(0))
 	if err != nil {
@@ -229,7 +229,7 @@ func (a *App) threadSend(ctx context.Context, service *application.ThreadService
 		return err
 	}
 	if fs.NArg() < 2 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New(`usage: cyberagent thread send <thread-id> "message" --operation-key <key> [--json]`)
+		return errors.New(`usage: universal-code thread send <thread-id> "message" --operation-key <key> [--json]`)
 	}
 	result, err := service.Submit(ctx, application.SubmitThreadMessageRequest{
 		Version: domain.ThreadMessageProtocolVersion, ThreadID: fs.Arg(0),
@@ -259,7 +259,7 @@ func (a *App) threadHistory(ctx context.Context, service *application.ThreadServ
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent thread history <thread-id> [--all] [--json]")
+		return errors.New("usage: universal-code thread history <thread-id> [--all] [--json]")
 	}
 	messages, err := service.Messages(ctx, fs.Arg(0), *all, 0, 1000)
 	if err != nil {
@@ -287,7 +287,7 @@ func (a *App) threadRename(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() < 2 {
-		return errors.New(`usage: cyberagent thread rename <thread-id> "new title" [--json]`)
+		return errors.New(`usage: universal-code thread rename <thread-id> "new title" [--json]`)
 	}
 	threadRecord, err := a.store.RenameThread(ctx, fs.Arg(0),
 		strings.Join(fs.Args()[1:], " "))
@@ -312,7 +312,7 @@ func (a *App) threadPin(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent thread pin <thread-id> [--pinned true|false] [--json]")
+		return errors.New("usage: universal-code thread pin <thread-id> [--pinned true|false] [--json]")
 	}
 	pinned := strings.TrimSpace(*pinnedValue)
 	if pinned != "true" && pinned != "false" {
@@ -344,7 +344,7 @@ func (a *App) threadLifecycle(ctx context.Context, service *application.ThreadSe
 		return err
 	}
 	if fs.NArg() != 1 || *expectedVersion <= 0 || strings.TrimSpace(*operationKey) == "" {
-		return fmt.Errorf("usage: cyberagent thread %s <thread-id> --expected-version <n> --operation-key <key> [--operator <id>] [--json]", action)
+		return fmt.Errorf("usage: universal-code thread %s <thread-id> --expected-version <n> --operation-key <key> [--operator <id>] [--json]", action)
 	}
 	threadRecord, err := service.Transition(ctx, fs.Arg(0),
 		domain.ThreadLifecycleAction(action), *expectedVersion, *operator, *operationKey)
@@ -367,7 +367,7 @@ func (a *App) threadExport(ctx context.Context, service *application.ThreadServi
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent thread export <thread-id>")
+		return errors.New("usage: universal-code thread export <thread-id>")
 	}
 	value, err := service.Export(ctx, fs.Arg(0))
 	if err != nil {

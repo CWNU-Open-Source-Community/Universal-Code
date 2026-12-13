@@ -10,15 +10,15 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 type CommandRuntimeStore interface {
@@ -1365,7 +1365,7 @@ func commandRuntimeError(err error) error {
 	switch {
 	case errors.Is(err, runner.ErrCommandRuntimeLocalPowerShell):
 		return apperror.Wrap(apperror.CodeFailedPrecondition,
-			"Windows 隔离工作区需要 PowerShell 7。请在启动服务的环境中将 CYBERAGENT_POWERSHELL_PATH 配置为已安装的 pwsh.exe 完整路径，然后重启服务；当前命令尚未启动。", err)
+			"Windows 隔离工作区需要 PowerShell 7。请在启动服务的环境中将 UNIVERSAL_CODE_POWERSHELL_PATH 配置为已安装的 pwsh.exe 完整路径，然后重启服务；当前命令尚未启动。", err)
 	case errors.Is(err, runner.ErrCommandRuntimeBoundary):
 		return apperror.Wrap(apperror.CodeInvalidArgument,
 			"command runtime boundary rejected the request", err)

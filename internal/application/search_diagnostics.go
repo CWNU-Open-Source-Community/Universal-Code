@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 const SearchDiagnosticsProtocolVersion = "search_diagnostics.v1"
@@ -114,9 +114,9 @@ func (s *ProviderSearchReadinessService) Check(ctx context.Context, threadID str
 	var items []webevidence.ProviderResult
 	var probeErr error
 	if native, ok := selection.Provider.(webevidence.NativeSearchProvider); ok {
-		items, probeErr = native.CheckSearchConnection(probeCtx, "Traverse Board", 1, authority)
+		items, probeErr = native.CheckSearchConnection(probeCtx, "Universal-Code", 1, authority)
 	} else {
-		items, probeErr = selection.Provider.Search(probeCtx, "Traverse Board", 1, authority)
+		items, probeErr = selection.Provider.Search(probeCtx, "Universal-Code", 1, authority)
 	}
 	result.CheckedAt = time.Now().UTC()
 	if probeErr != nil {

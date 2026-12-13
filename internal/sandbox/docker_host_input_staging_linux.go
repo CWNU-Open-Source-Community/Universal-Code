@@ -547,12 +547,12 @@ func verifyPinnedHostInputStat(entry *pinnedHostInputEntry) error {
 }
 
 func createSealableHostInputMemfd() (*os.File, error) {
-	fd, err := unix.MemfdCreate("cyberagent-host-inputs",
+	fd, err := unix.MemfdCreate("universal-code-host-inputs",
 		unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
 	if err != nil {
 		return nil, newDockerHostInputStagingError(DockerHostInputStagingErrorUnsupported)
 	}
-	file := os.NewFile(uintptr(fd), "cyberagent-host-inputs")
+	file := os.NewFile(uintptr(fd), "universal-code-host-inputs")
 	if file == nil {
 		_ = unix.Close(fd)
 		return nil, newDockerHostInputStagingError(DockerHostInputStagingErrorSealFailed)

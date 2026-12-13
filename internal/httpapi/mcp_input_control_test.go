@@ -2,8 +2,8 @@ package httpapi
 
 import (
 	"context"
-	"cyberagent-workbench/internal/mcp"
 	"errors"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 	"net/http/httptest"
 	"strings"
 	"testing"

@@ -22,10 +22,35 @@ class DownloadDocsTest(unittest.TestCase):
             path.write_text((docs.ROOT / name).read_text(encoding="utf-8"), encoding="utf-8")
         self.version = docs.check(self.root)
         self.release = {"tag_name": self.version, "draft": False, "assets": [
-            {"name": name, "state": "uploaded", "size": 1} for name in ("TraverseBoard.exe", "SHA256SUMS")]}
+            {"name": name, "state": "uploaded", "size": 1} for name in docs.required_assets(self.version)]}
 
     def test_published_release_and_assets_match(self):
         self.assertEqual(docs.check(self.root, release=self.release), self.version)
+
+    def test_only_the_published_preview_uses_the_historical_executable(self):
+        preview = "v1.0.0-preview.20261020"
+        historical = "TraverseBoard.exe"
+        current = "Universal-Code.exe"
+        originals = {name: (self.root / name).read_text(encoding="utf-8") for name in docs.DOCUMENTS}
+        for tag, expected, wrong in ((preview, historical, current),
+                                     (preview + ".1", current, historical),
+                                     ("v1.0.0", current, historical)):
+            with self.subTest(tag=tag):
+                release = copy.deepcopy(self.release)
+                release["tag_name"] = tag
+                release["assets"][0]["name"] = expected
+                for name, original in originals.items():
+                    text = original.replace(self.version, tag).replace(docs.required_assets(self.version)[0], expected)
+                    (self.root / name).write_text(text, encoding="utf-8")
+                self.assertEqual(docs.check(self.root, tag, release), tag)
+                release["assets"][0]["name"] = wrong
+                with self.assertRaisesRegex(ValueError, "missing the Windows EXE"):
+                    docs.check(self.root, tag, release)
+                path = self.root / "README.md"
+                with path.open("a", encoding="utf-8") as handle:
+                    handle.write(f"\n[Extra]({docs.REPOSITORY}/releases/download/{tag}/{wrong})\n")
+                with self.assertRaisesRegex(ValueError, "unexpected Windows executable"):
+                    docs.check(self.root, tag)
 
     def test_each_stale_translation_or_platform_guide_is_rejected(self):
         for name in docs.DOCUMENTS:
@@ -60,7 +85,7 @@ class DownloadDocsTest(unittest.TestCase):
         for name in docs.DOCUMENTS:
             path = self.root / name
             original = path.read_text(encoding="utf-8")
-            for asset in ("TraverseBoard.exe", "SHA256SUMS"):
+            for asset in docs.required_assets(self.version):
                 with self.subTest(name=name, asset=asset):
                     path.write_text(original.replace("/" + asset + ")", "/missing)"), encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, "download link is missing"):

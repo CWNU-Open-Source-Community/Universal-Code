@@ -73,7 +73,7 @@ beforeAll(() => Object.defineProperties(Range.prototype, {
   getClientRects: { configurable: true, value: () => [] },
   getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
 }));
-beforeEach(() => { localStorage.clear(); localStorage.setItem("prayu.locale.v1", "zh-CN"); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem("universal-code.locale.v1", "zh-CN"); });
 afterEach(cleanup);
 
 it.each([true, false])("recalls complete saved prompts and restores the managed draft in plain mode %s", async (plain) => {

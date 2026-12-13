@@ -53,12 +53,12 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 		"name: ${{ needs.dependency-boundaries.outputs.artifact_name }}-direct-exe-signing-request",
 		"direct-exe-signing-request.json",
 		"-SigningRequestPath build/signing/direct-exe-signing-request.json",
-		"TraverseBoard-signed.exe",
+		"Universal-Code-signed.exe",
 		"direct-exe-signing-handoff.json",
 		"Stage prerelease direct executable",
 		"Stage trusted stable direct executable",
 		"Reverify staged direct executable",
-		"TraverseBoard.direct.exe",
+		"Universal-Code.direct.exe",
 		"direct-exe-signing.json",
 		"VerifyOnly = $true",
 		"Package Partner Center-bound Store upload",
@@ -110,7 +110,7 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 	for _, forbidden := range []string{"continue-on-error: true", "|| true", "waiver: true",
 		`"--latest"`, "MSIX_CERTIFICATE_BASE64", "MSIX_CERTIFICATE_PASSWORD",
 		"A stable direct EXE release requires a valid Authenticode signature",
-		"Get-AuthenticodeSignature -LiteralPath build/desktop/TraverseBoard.exe"} {
+		"Get-AuthenticodeSignature -LiteralPath build/desktop/Universal-Code.exe"} {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("release workflow contains fail-open construct %q", forbidden)
 		}
@@ -172,7 +172,7 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 	for _, value := range []string{
 		"needs.dependency-boundaries.outputs.signing_prepare == 'true'",
 		"-PrepareSigningRequest",
-		"build/desktop/TraverseBoard.exe",
+		"build/desktop/Universal-Code.exe",
 		"build/desktop/release-metadata.json",
 		"build/desktop/direct-exe-signing-request.json",
 	} {
@@ -181,7 +181,7 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 		}
 	}
 	for _, forbiddenSigningResult := range []string{
-		"TraverseBoard-signed.exe", "direct-exe-signing-handoff.json",
+		"Universal-Code-signed.exe", "direct-exe-signing-handoff.json",
 		"standard-code-product-e2e.json", "standard-code-security-evidence.json",
 		"sbom.json", "NOTICE",
 	} {
@@ -218,7 +218,7 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 			"build/desktop/direct-exe-signing-request.json",
 			"build/desktop/direct-exe-signing-handoff.json",
 			"build/desktop/direct-exe-signing.json",
-			"build/desktop/TraverseBoard.direct.exe",
+			"build/desktop/Universal-Code.direct.exe",
 		} {
 			if !strings.Contains(block, retained) {
 				t.Fatalf("%s artifact does not retain %q", artifactContract.name, retained)
@@ -235,7 +235,7 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 	}
 	publicAssets := text[assetStart : assetStart+assetEndOffset]
 	for _, publicAsset := range []string{
-		`"build/public/TraverseBoard.exe"`,
+		`"build/public/Universal-Code.exe"`,
 		`"build/desktop/direct-exe-signing.json"`,
 		`"build/desktop/direct-exe-signing-request.json"`,
 		`"build/desktop/direct-exe-signing-handoff.json"`,
@@ -245,9 +245,9 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 			t.Fatalf("public release asset construction is missing %q", publicAsset)
 		}
 	}
-	for _, internalOnly := range []string{"Prayu-portable-", "portable-zip-manifest.json",
-		"msix-manifest.json", ".msixupload", ".msix\"", "build/desktop/TraverseBoard.exe",
-		"TraverseBoard.direct.exe", "TraverseBoard-signed.exe"} {
+	for _, internalOnly := range []string{"Universal-Code-portable-", "portable-zip-manifest.json",
+		"msix-manifest.json", ".msixupload", ".msix\"", "build/desktop/Universal-Code.exe",
+		"Universal-Code.direct.exe", "Universal-Code-signed.exe"} {
 		if strings.Contains(publicAssets, internalOnly) {
 			t.Fatalf("internal Windows candidate leaked into public release assets: %q", internalOnly)
 		}
@@ -271,7 +271,7 @@ func TestDesktopReleaseWorkflowWiresEvidenceAndReverifiesBeforePublish(t *testin
 		}
 	}
 	if !strings.Contains(publishJob,
-		"foreach ($intakeOnly in @('TraverseBoard-signed.exe'))") {
+		"foreach ($intakeOnly in @('Universal-Code-signed.exe'))") {
 		t.Fatal("stable publication does not clean up exactly the renamed signed-EXE intake asset")
 	}
 	cleanupStart := strings.Index(publishJob, "$release =")

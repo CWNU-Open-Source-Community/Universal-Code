@@ -1,5 +1,7 @@
 # ADR 0204: exec signal interruption
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0204-exec-signal-interruption.md)
+
 - Status: Proposed
 - Date: 2026-11-10
 - Scope: CLI surfaces and interruption semantics
@@ -9,9 +11,9 @@
 
 ## Problem
 
-The graceful interruption behavior for `cyberagent exec` exists only as an
+The graceful interruption behavior for `universal-code exec` exists only as an
 accident of process wiring. The CLI binary's root context is already signal
-aware (`cmd/cyberagent/main.go` wraps `context.Background()` in
+aware (`cmd/universal-code/main.go` wraps `context.Background()` in
 `signal.NotifyContext` before `app.ExecuteContext`), so the production entry
 point inherits a clean cancellation through the ordinary turn machinery —
 recorded durably and already regression-tested through `run step`

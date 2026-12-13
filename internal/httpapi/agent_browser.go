@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 const AgentBrowserStatusPathTemplate = "/api/v1/runs/{run_id}/agent-browser"
@@ -279,7 +279,7 @@ func (a *API) serveAgentBrowserScreenshot(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.Header().Set("ETag", `"`+digest+`"`)
-	w.Header().Set("X-CyberAgent-Content-SHA256", digest)
+	w.Header().Set("X-Universal-Code-Content-SHA256", digest)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)

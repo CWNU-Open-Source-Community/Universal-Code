@@ -18,8 +18,8 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"cyberagent-workbench/internal/hostproxy"
-	"cyberagent-workbench/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hostproxy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 
 	"golang.org/x/sys/windows"
 )
@@ -57,7 +57,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellPinsHostSelection(t *testing.T) 
 	for _, name := range []string{"pwsh.exe", "powershell.exe"} {
 		t.Run(name, func(t *testing.T) {
 			executable := commandRuntimeTestPowerShellImage(t, t.TempDir(), name)
-			t.Setenv("CYBERAGENT_POWERSHELL_PATH", executable)
+			t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", executable)
 			resolved, err := NormalizeCommandRuntimeSpec(commandRuntimeTestPowerShellSpec(), t.TempDir())
 			if err != nil {
 				t.Fatal(err)
@@ -76,7 +76,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellPinsHostSelection(t *testing.T) 
 					resolved.ExecutablePath, resolved.ExecutableSHA256, resolved.CanonicalArgv)
 			}
 			for _, entry := range resolved.Environment {
-				if strings.HasPrefix(strings.ToUpper(entry), "CYBERAGENT_POWERSHELL_PATH=") {
+				if strings.HasPrefix(strings.ToUpper(entry), "UNIVERSAL_CODE_POWERSHELL_PATH=") {
 					t.Fatal("host runtime selection leaked into the child environment")
 				}
 			}
@@ -99,7 +99,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellPinsHostSelection(t *testing.T) 
 				}
 			}
 			spec := commandRuntimeTestPowerShellSpec()
-			spec.Environment = []CommandRuntimeEnvironment{{Name: "CYBERAGENT_POWERSHELL_PATH", Value: executable}}
+			spec.Environment = []CommandRuntimeEnvironment{{Name: "UNIVERSAL_CODE_POWERSHELL_PATH", Value: executable}}
 			if _, err := NormalizeCommandRuntimeSpec(spec, t.TempDir()); !errors.Is(err, ErrCommandRuntimeBoundary) {
 				t.Fatalf("per-command host runtime configuration was accepted: %v", err)
 			}
@@ -191,7 +191,7 @@ func TestCommandRuntimeWindowsStaticProxyFallbackIsHostOnly(t *testing.T) {
 
 func TestCommandRuntimeManagerBindsComplexSystemProxyOnlyForHost(t *testing.T) {
 	executable := commandRuntimeTestPowerShellImage(t, t.TempDir(), "powershell.exe")
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", executable)
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", executable)
 	workspace := t.TempDir()
 	config := hostproxy.Config{UpstreamURL: "http://127.0.0.1:7890",
 		Bypass: "localhost;<local>;10.*;*.corp"}
@@ -223,7 +223,7 @@ func TestCommandRuntimeManagerBindsComplexSystemProxyOnlyForHost(t *testing.T) {
 		t.Fatalf("host bridge environment was not bound: %q", first.Environment)
 	}
 	wantRoute, err := hostproxy.Fingerprint(config)
-	if err != nil || get(first.Environment, "CYBERAGENT_HOST_PROXY_ROUTE_SHA256") != wantRoute {
+	if err != nil || get(first.Environment, "UNIVERSAL_CODE_HOST_PROXY_ROUTE_SHA256") != wantRoute {
 		t.Fatal("host route fingerprint was not bound")
 	}
 	second, err := manager.NormalizeCommandRuntimeSpec(spec, workspace)
@@ -240,14 +240,14 @@ func TestCommandRuntimeManagerBindsComplexSystemProxyOnlyForHost(t *testing.T) {
 		Value: "http://127.0.0.1:9000"}}
 	explicit, err := manager.NormalizeCommandRuntimeSpec(spec, workspace)
 	if err != nil || get(explicit.Environment, "HTTPS_PROXY") != "http://127.0.0.1:9000" ||
-		get(explicit.Environment, "CYBERAGENT_HOST_PROXY_ROUTE_SHA256") != "" {
+		get(explicit.Environment, "UNIVERSAL_CODE_HOST_PROXY_ROUTE_SHA256") != "" {
 		t.Fatalf("explicit proxy did not win: %v", err)
 	}
 	spec.Environment = []CommandRuntimeEnvironment{}
 	spec.Network = CommandRuntimeNetworkDisabled
 	disabled, err := manager.NormalizeCommandRuntimeSpec(spec, workspace)
 	if err != nil || get(disabled.Environment, "HTTPS_PROXY") != "" ||
-		get(disabled.Environment, "CYBERAGENT_HOST_PROXY_ROUTE_SHA256") != "" {
+		get(disabled.Environment, "UNIVERSAL_CODE_HOST_PROXY_ROUTE_SHA256") != "" {
 		t.Fatalf("disabled network received bridge: %v", err)
 	}
 }
@@ -315,7 +315,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellInvalidDoesNotFallback(t *testin
 		{"not native", textImage, ErrCommandRuntimeBoundary},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			t.Setenv("CYBERAGENT_POWERSHELL_PATH", test.path)
+			t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", test.path)
 			if _, err := NormalizeCommandRuntimeSpec(commandRuntimeTestPowerShellSpec(), root); !errors.Is(err, test.want) {
 				t.Fatalf("invalid explicit runtime fell back or returned wrong error: %v", err)
 			}
@@ -326,7 +326,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellInvalidDoesNotFallback(t *testin
 func TestCommandRuntimeWindowsExplicitPowerShellRejectsWorkspaceAndAlias(t *testing.T) {
 	root := t.TempDir()
 	executable := commandRuntimeTestPowerShellImage(t, root, "pwsh.exe")
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", executable)
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", executable)
 	if _, err := NormalizeCommandRuntimeSpec(commandRuntimeTestPowerShellSpec(), root); !errors.Is(err, ErrCommandRuntimeBoundary) {
 		t.Fatalf("project executable selected as runtime: %v", err)
 	}
@@ -346,7 +346,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellRejectsWorkspaceAndAlias(t *test
 		if _, err := os.Stat(filepath.Join(link, "pwsh.exe")); err != nil {
 			t.Fatalf("ancestor alias does not reach the test executable: %v", err)
 		}
-		t.Setenv("CYBERAGENT_POWERSHELL_PATH", filepath.Join(link, "pwsh.exe"))
+		t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", filepath.Join(link, "pwsh.exe"))
 		if _, err := NormalizeCommandRuntimeSpec(commandRuntimeTestPowerShellSpec(), root); !errors.Is(err, ErrCommandRuntimeBoundary) && !errors.Is(err, ErrCommandRuntimeUnavailable) {
 			t.Fatalf("runtime alias bypassed the project boundary: %v", err)
 		}
@@ -354,7 +354,7 @@ func TestCommandRuntimeWindowsExplicitPowerShellRejectsWorkspaceAndAlias(t *test
 }
 
 func TestCommandRuntimeWindowsPowerShellDefaultDoesNotUsePath(t *testing.T) {
-	t.Setenv("CYBERAGENT_POWERSHELL_PATH", "")
+	t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", "")
 	before, beforeErr := resolveCommandRuntimeShell(CommandRuntimePowerShell)
 	pathRoot := t.TempDir()
 	commandRuntimeTestPowerShellImage(t, pathRoot, "pwsh.exe")
@@ -449,7 +449,7 @@ func TestCommandRuntimeWindowsPowerShell5PowerShell7AndGitBashSmoke(t *testing.T
 			if test.profile == CommandRuntimePowerShell {
 				// Normalize the selected shell's actual launch environment instead
 				// of replacing a different shell's executable after fingerprinting.
-				t.Setenv("CYBERAGENT_POWERSHELL_PATH", test.executable)
+				t.Setenv("UNIVERSAL_CODE_POWERSHELL_PATH", test.executable)
 			}
 			resolved, err := NormalizeCommandRuntimeSpec(CommandRuntimeSpec{
 				Version: CommandRuntimeProtocolVersion, Profile: test.profile,

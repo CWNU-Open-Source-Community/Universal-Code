@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("uploads original bytes with control authority and validates the immutable receipt", async () => {
   const fetcher = vi.fn(async () => new Response(JSON.stringify({ version: "api.v1", data: { image: metadata }, request_id: "image-upload" }),
-    { status: 200, headers: { "Content-Type": "application/json", "X-CyberAgent-API-Version": "api.v1" } }));
+    { status: 200, headers: { "Content-Type": "application/json", "X-Universal-Code-API-Version": "api.v1" } }));
   vi.stubGlobal("fetch", fetcher);
   const file = new File([bytes], "截图.png", { type: "image/png" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.buffer });
@@ -30,7 +30,7 @@ it("uploads original bytes with control authority and validates the immutable re
 
 it("downloads with read authority and refuses corrupted bytes even when headers match", async () => {
   const headers = { "content-type": metadata.mime_type, "content-length": String(metadata.byte_size),
-    etag: `"${metadata.sha256}"`, "x-cyberagent-content-sha256": metadata.sha256 };
+    etag: `"${metadata.sha256}"`, "x-universal-code-content-sha256": metadata.sha256 };
   const fetcher = vi.fn().mockResolvedValueOnce(new Response(bytes, { headers }))
     .mockResolvedValueOnce(new Response(new Uint8Array(bytes.length), { headers }));
   vi.stubGlobal("fetch", fetcher);
@@ -42,7 +42,7 @@ it("downloads with read authority and refuses corrupted bytes even when headers 
 
 it("rejects an upload receipt from another workspace instead of showing its image", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ version: "api.v1", data: { image: { ...metadata, workspace_id: "other-workspace" } }, request_id: "wrong-image" }),
-    { headers: { "Content-Type": "application/json", "X-CyberAgent-API-Version": "api.v1" } })));
+    { headers: { "Content-Type": "application/json", "X-Universal-Code-API-Version": "api.v1" } })));
   const file = new File([bytes], "截图.png", { type: "image/png" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.buffer });
   await expect(new APIClient("read", "/api/v1", "write").uploadWorkspaceImage("workspace-1", file, "original-upload-key"))
@@ -51,7 +51,7 @@ it("rejects an upload receipt from another workspace instead of showing its imag
 
 it("observes an original image upload with read authority and rejects foreign or malformed receipts", async () => {
   const response = (data: unknown) => new Response(JSON.stringify({ version: "api.v1", data, request_id: "image-observation" }),
-    { headers: { "Content-Type": "application/json", "X-CyberAgent-API-Version": "api.v1" } });
+    { headers: { "Content-Type": "application/json", "X-Universal-Code-API-Version": "api.v1" } });
   const fetcher = vi.fn().mockResolvedValueOnce(response({ state: "stored", image: metadata }))
     .mockResolvedValueOnce(response({ state: "not_received" }))
     .mockResolvedValueOnce(response({ state: "stored", image: { ...metadata, workspace_id: "other-workspace" } }))

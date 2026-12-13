@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/workspacecheckpoint"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
 
 func TestWorkspaceCheckpointBoundaryConcurrentCompletionReplays(t *testing.T) {
@@ -395,7 +395,7 @@ func TestWorkspaceCheckpointServiceForkCreatesIndependentWorktreeAndRun(t *testi
 	}()
 	if result.Run.ID == fixture.run.ID || result.Workspace.ID == "workspace-checkpoint" ||
 		filepath.Dir(destination) != filepath.Dir(fixture.root) ||
-		!strings.HasPrefix(filepath.Base(destination), "prayu-fork-") ||
+		!strings.HasPrefix(filepath.Base(destination), "universal-code-fork-") ||
 		result.Run.Status != domain.RunCreated || result.Checkpoint.RunID != result.Run.ID ||
 		result.Checkpoint.ManifestSHA256 != boundary.After.ManifestSHA256 ||
 		result.Transaction.Status != workspacecheckpoint.TransactionCompleted ||

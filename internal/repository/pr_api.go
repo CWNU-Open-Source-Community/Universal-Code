@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const MaxPRAPIResponseBytes = 64 * 1024

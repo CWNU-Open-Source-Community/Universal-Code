@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 const WorkspaceImportProtocolVersion = "desktop_workspace_import.v1"

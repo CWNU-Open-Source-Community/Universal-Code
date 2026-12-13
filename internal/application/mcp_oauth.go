@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/mcpoauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcpoauth"
 )
 
 func oauthBinding(b MCPCredentialBinding) mcpoauth.Binding {

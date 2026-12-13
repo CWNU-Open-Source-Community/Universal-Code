@@ -3,7 +3,7 @@ package skills
 import (
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // CatalogPublisher is a trusted (or revoked) publisher identity bound to an

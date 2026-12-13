@@ -1,5 +1,7 @@
 # ADR 0157: Runtime scratch outside the project and saved report output
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0157-runtime-scratch-and-saved-delivery-output.md)
+
 Date: 2026-09-09. Status: implemented; final acceptance is recorded
 in `../UX_FIXES_PHASE_N_VALIDATION.md`.
 
@@ -30,7 +32,7 @@ journal its removal identity before granting access. Measure project and scratch
 writes together. Cleanup must reap descendants and reject replacement/reparse
 paths. Retain old v1/v2 owner recovery without granting it new deletion authority.
 
-Do not exclude `.traverse-board` paths from Git diffs or checkpoints. They can
+Do not exclude `.universal-code` paths from Git diffs or checkpoints. They can
 contain user files. Do not delete old caches or reseal historical report receipts.
 This keeps new behavior clear without inventing a migration that guesses file
 ownership from names.

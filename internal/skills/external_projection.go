@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 const ExternalSkillProjectionProtocolVersion = "external_skill_projection.v1"

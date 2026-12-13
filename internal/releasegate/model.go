@@ -19,8 +19,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/packagede2e"
-	"cyberagent-workbench/internal/producte2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/producte2e"
 )
 
 const (

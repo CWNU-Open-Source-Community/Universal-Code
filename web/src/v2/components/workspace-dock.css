@@ -4,7 +4,7 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-  background: var(--prayu-surface-solid);
+  background: var(--universal-code-surface-solid);
   color: var(--v2-ink);
   border-left: 1px solid var(--v2-border);
   position: relative;
@@ -79,7 +79,7 @@
   min-height: 46px;
   padding: 6px min(12px, 2.5%);
   border-bottom: 1px solid var(--v2-border);
-  background: color-mix(in srgb, var(--v2-control) 52%, var(--prayu-surface-solid));
+  background: color-mix(in srgb, var(--v2-control) 52%, var(--universal-code-surface-solid));
   flex-shrink: 0;
   min-width: 0;
 }
@@ -113,7 +113,7 @@
   min-width: 0;
   max-width: min(200px, 100%);
   height: 32px;
-  border-radius: var(--prayu-radius-control, 10px);
+  border-radius: var(--universal-code-radius-control, 10px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--v2-muted);
@@ -127,7 +127,7 @@
 }
 
 .v2-workspace-tab-item[data-active="true"] {
-  background: var(--prayu-surface-solid);
+  background: var(--universal-code-surface-solid);
   border-color: var(--v2-border);
   color: var(--v2-ink);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
@@ -142,7 +142,7 @@
   height: 100%;
   padding: 0 4px 0 10px;
   border: 0;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -212,7 +212,7 @@
 }
 
 .v2-workspace-tabbar :is(.v2-workspace-tab-trigger, .v2-workspace-tab-close):focus-visible {
-  outline: 2px solid var(--prayu-focus);
+  outline: 2px solid var(--universal-code-focus);
   outline-offset: -2px;
 }
 
@@ -225,7 +225,7 @@
   height: 30px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
   color: var(--v2-muted);
   cursor: pointer;
@@ -291,7 +291,7 @@
   border-radius: 5px;
   background: rgb(255 255 255 / 14%);
   color: #e4e4e7;
-  font-family: var(--prayu-font-ui);
+  font-family: var(--universal-code-font-ui);
   font-size: 11px;
   font-weight: 500;
 }
@@ -305,8 +305,8 @@
   padding: 4px;
   border: 1px solid var(--v2-border-strong);
   border-radius: 12px;
-  background: var(--prayu-panel-strong);
-  box-shadow: var(--prayu-elevation-floating);
+  background: var(--universal-code-panel-strong);
+  box-shadow: var(--universal-code-elevation-floating);
   display: grid;
   gap: 2px;
   z-index: 35;
@@ -321,7 +321,7 @@
   min-height: 34px;
   padding: 6px 10px;
   border: 0;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
   color: var(--v2-ink);
   font: inherit;
@@ -395,7 +395,7 @@
   min-height: 30px;
   max-width: 100%;
   padding: 4px 10px;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   line-height: 1.4;
   white-space: normal;
 }
@@ -422,7 +422,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  background: color-mix(in srgb, var(--v2-warning, #f59e0b) 12%, var(--prayu-surface-solid));
+  background: color-mix(in srgb, var(--v2-warning, #f59e0b) 12%, var(--universal-code-surface-solid));
   border-bottom: 1px solid color-mix(in srgb, var(--v2-warning, #f59e0b) 28%, var(--v2-border));
   color: var(--v2-ink);
   font-size: 12px;
@@ -436,8 +436,8 @@
   max-width: 100%;
   padding: 5px 12px;
   border: 1px solid var(--v2-border);
-  border-radius: var(--prayu-radius-control, 10px);
-  background: var(--prayu-surface-solid);
+  border-radius: var(--universal-code-radius-control, 10px);
+  background: var(--universal-code-surface-solid);
   color: var(--v2-ink);
   font: inherit;
   line-height: 1.4;
@@ -452,7 +452,7 @@
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
   color: var(--v2-muted);
   cursor: pointer;
@@ -475,7 +475,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .v2-workspace-add-menu { animation: v2-workspace-menu-in var(--prayu-motion-fast, 120ms) ease-out; }
+  .v2-workspace-add-menu { animation: v2-workspace-menu-in var(--universal-code-motion-fast, 120ms) ease-out; }
   @keyframes v2-workspace-menu-in {
     from { opacity: 0; transform: translateY(-3px); }
     to { opacity: 1; transform: translateY(0); }

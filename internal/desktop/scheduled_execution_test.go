@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/httpapi"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 )
 
 // Exercises the real desktop composition and HTTP controls with a deterministic
@@ -53,9 +53,9 @@ func TestControlPlaneAutomaticScheduleExecutesWithoutRendererAndDoesNotReplayOnR
 		}
 	}))
 	defer provider.Close()
-	t.Setenv("CYBERAGENT_ANTHROPIC_API_KEY", "scheduled-desktop-secret")
-	t.Setenv("CYBERAGENT_ANTHROPIC_BASE_URL", provider.URL)
-	t.Setenv("CYBERAGENT_ANTHROPIC_MODEL", model)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_API_KEY", "scheduled-desktop-secret")
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_BASE_URL", provider.URL)
+	t.Setenv("UNIVERSAL_CODE_ANTHROPIC_MODEL", model)
 	root := t.TempDir()
 	config := ControlPlaneConfig{
 		DatabasePath: filepath.Join(root, "automatic.db"), HomePath: root,

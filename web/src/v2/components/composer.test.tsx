@@ -13,7 +13,7 @@ import { fullPermissionNotReadyMessage } from "../../lib/local-ui-message";
 
 const client = {} as APIClient;
 const workspaces: WorkspaceView[] = [
-  { id: "workspace-1", name: "Traverse Board", created_at: "2026-08-29T00:00:00Z" },
+  { id: "workspace-1", name: "Universal-Code", created_at: "2026-08-29T00:00:00Z" },
 ];
 
 type ComposerSubmit = ComponentProps<typeof V2Composer>["onSubmit"];
@@ -275,7 +275,7 @@ it("switches composer controls and the open add menu without changing the draft 
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider, ...options });
 }
 

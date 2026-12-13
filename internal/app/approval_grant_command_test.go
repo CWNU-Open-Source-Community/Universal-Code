@@ -9,7 +9,7 @@ import (
 var grantIDPattern = regexp.MustCompile(`grant-[0-9]{14}-[a-f0-9]{12}`)
 
 func TestApprovalGrantCLIControlsSessionAuthorizationAndToolBudget(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "grant-cli"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}

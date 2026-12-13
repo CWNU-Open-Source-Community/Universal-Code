@@ -153,7 +153,7 @@ func TestCommandRuntimePlatformPythonVenvRejectsAliasReplacement(t *testing.T) {
 
 func commandRuntimePythonVenvFixture(t *testing.T) (CommandRuntimeResolvedSpec, string) {
 	t.Helper()
-	python := os.Getenv("TRAVERSE_TEST_PYTHON_PATH")
+	python := os.Getenv("UNIVERSAL_CODE_TEST_PYTHON_PATH")
 	if python == "" {
 		var err error
 		python, err = exec.LookPath("python3")

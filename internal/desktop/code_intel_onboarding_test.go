@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/codeintel"
-	"cyberagent-workbench/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
 )
 
 func TestDesktopCodeIntelManagedOnboardingAndExplicitReadOnlyPriority(t *testing.T) {

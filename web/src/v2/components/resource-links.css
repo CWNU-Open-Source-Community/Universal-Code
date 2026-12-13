@@ -1,10 +1,10 @@
 .v2-resource-link { color: var(--v2-accent, #4264b5); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
 .v2-resource-link > svg { display: inline; width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; flex: none; }
 .v2-shell .v2-narrative a.v2-resource-link { color: #4264b5; background: transparent; border: 0; text-decoration-style: dotted; text-decoration-color: currentColor; }
-:root[data-prayu-theme="dark"] .v2-shell .v2-narrative a.v2-resource-link { color: #9db9ff; }
+:root[data-universal-code-theme="dark"] .v2-shell .v2-narrative a.v2-resource-link { color: #9db9ff; }
 .v2-resource-link:focus-visible { outline: 2px solid var(--v2-accent, #4264b5); outline-offset: 3px; border-radius: 3px; }
 .v2-resource-link.v2-file-link { display: inline; background: none; border: 0; padding: 0; margin: 0; font: inherit; }
-.v2-resource-menu, .v2-link-preview { position: fixed; z-index: 1200; box-sizing: border-box; color: var(--v2-ink, #242629); border: 1px solid var(--v2-border, #ddd); background: color-mix(in srgb, var(--v2-main-surface, #fff) 92%, transparent); backdrop-filter: blur(24px); box-shadow: 0 12px 36px #0002, 0 2px 6px #0001; font: 13px/1.5 var(--prayu-font-ui, system-ui, sans-serif); animation: v2-resource-enter 100ms ease-out; }
+.v2-resource-menu, .v2-link-preview { position: fixed; z-index: 1200; box-sizing: border-box; color: var(--v2-ink, #242629); border: 1px solid var(--v2-border, #ddd); background: color-mix(in srgb, var(--v2-main-surface, #fff) 92%, transparent); backdrop-filter: blur(24px); box-shadow: 0 12px 36px #0002, 0 2px 6px #0001; font: 13px/1.5 var(--universal-code-font-ui, system-ui, sans-serif); animation: v2-resource-enter 100ms ease-out; }
 .v2-resource-menu { width: 248px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; border-radius: 14px; padding: 6px; }
 .v2-resource-menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 7px; padding: 9px 12px; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .v2-resource-menu button:hover, .v2-resource-menu button:focus-visible { background: var(--v2-control-hover, #eee); outline: none; }

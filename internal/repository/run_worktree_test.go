@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 func TestCaptureDrydockDeliveryPreservesLongRuntimeAndUserPaths(t *testing.T) {
@@ -32,7 +32,7 @@ func TestCaptureDrydockDeliveryPreservesLongRuntimeAndUserPaths(t *testing.T) {
 	runDrydockDeliveryGit(t, root, "commit", "-q", "-m", "baseline")
 	base := runDrydockDeliveryGit(t, root, "rev-parse", "HEAD")
 	paths := []string{
-		".traverse-board/home/AppData/Local/Packages/traverseboard.local." + strings.Repeat("a", 64) + "/AC/Microsoft/PowerShell/StartupProfileData-NonInteractive",
+		".universal-code/home/AppData/Local/Packages/universalcode.local." + strings.Repeat("a", 64) + "/AC/Microsoft/PowerShell/StartupProfileData-NonInteractive",
 		"user-files/" + strings.Repeat("b", 100) + "/" + strings.Repeat("c", 100) + "/result.txt",
 	}
 	content := []byte("preserve this content\n")

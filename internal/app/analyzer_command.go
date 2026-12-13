@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 func (a *App) analyzerCommand(ctx context.Context, args []string) error {
@@ -39,7 +39,7 @@ func (a *App) analyzerExecute(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 || *runID == "" || (*textInput == "") == (*fileInput == "") {
-		return errors.New("usage: cyberagent analyzer execute --run <id> (--text <value> | --file <workspace-relative-path>) --confirm RUN-EMBEDDED-ANALYZER [--media-type <type>] [--json]")
+		return errors.New("usage: universal-code analyzer execute --run <id> (--text <value> | --file <workspace-relative-path>) --confirm RUN-EMBEDDED-ANALYZER [--media-type <type>] [--json]")
 	}
 	result, err := application.NewEmbeddedAnalyzerExecutionService(a.store).Execute(ctx,
 		application.EmbeddedAnalyzerExecutionRequest{

@@ -12,15 +12,15 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/executionauth"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/redact"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/session"
-	terminalruntime "cyberagent-workbench/internal/terminal"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 const (

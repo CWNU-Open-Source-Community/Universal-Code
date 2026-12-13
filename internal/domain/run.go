@@ -56,7 +56,7 @@ type RunConfig struct {
 	ModelRoute      string  `json:"model_route"`
 	Interactive     bool    `json:"interactive"`
 	RequestedBudget *Budget `json:"requested_budget,omitempty"`
-	// ProjectConfig is the immutable narrowing-only .prayu snapshot pinned at
+	// ProjectConfig is the immutable narrowing-only .universal-code snapshot pinned at
 	// Run creation. Editing the project file later never changes this Run.
 	ProjectConfig            json.RawMessage `json:"project_config,omitempty"`
 	ProjectConfigFingerprint string          `json:"project_config_fingerprint,omitempty"`

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
 )
 
 func manualConfigDescriptor(t *testing.T) ServerDescriptor {

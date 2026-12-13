@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
 )
 
 func TestSchemaV82UpgradePreservesAndFoldsLegacySummary(t *testing.T) {

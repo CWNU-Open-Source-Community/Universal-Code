@@ -3,7 +3,7 @@ export interface TypographySettings {
   codeSize: number;
 }
 
-export const typographyStorageKey = "prayu.typography.v1";
+export const typographyStorageKey = "universal-code.typography.v1";
 export const defaultTypography: Readonly<TypographySettings> = Object.freeze({ messageSize: 16, codeSize: 15 });
 export const typographyLimits = { messageSize: { min: 12, max: 24 }, codeSize: { min: 10, max: 24 } } as const;
 
@@ -25,8 +25,8 @@ export function readTypography(): TypographySettings {
 
 export function applyTypography(settings: TypographySettings): void {
   const next = normalizeTypography(settings);
-  document.documentElement.style.setProperty("--prayu-message-size", `${next.messageSize}px`);
-  document.documentElement.style.setProperty("--prayu-code-size", `${next.codeSize}px`);
+  document.documentElement.style.setProperty("--universal-code-message-size", `${next.messageSize}px`);
+  document.documentElement.style.setProperty("--universal-code-code-size", `${next.codeSize}px`);
 }
 
 export function saveTypography(settings: TypographySettings): TypographySettings {

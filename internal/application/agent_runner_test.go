@@ -11,21 +11,21 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/contextmgr"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
 )
 
 func TestAgentRunnerCompletesOneTurnAndEnforcesBudget(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +455,7 @@ func TestAgentRunnerFailsBeforeProviderWhenSelectedSkillRegistryIsUnavailable(t 
 }
 
 func TestAgentRunnerInjectsOnlyActiveWorkItemsIntoModelContext(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -532,7 +532,7 @@ func TestAgentRunnerInjectsOnlyActiveWorkItemsIntoModelContext(t *testing.T) {
 }
 
 func TestAgentRunnerInjectsOnlyNotesVisibleToRoot(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -641,7 +641,7 @@ func TestAgentRunnerInjectsOnlyNotesVisibleToRoot(t *testing.T) {
 }
 
 func TestAgentRunnerCommitsBoundedRootInboxContextExactlyOnce(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -767,7 +767,7 @@ func TestAgentRunnerCommitsBoundedRootInboxContextExactlyOnce(t *testing.T) {
 }
 
 func TestAgentRunnerRepairsFinishWhileWorkItemsRemainActive(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -819,7 +819,7 @@ func TestAgentRunnerRepairsFinishWhileWorkItemsRemainActive(t *testing.T) {
 }
 
 func TestAgentRunnerStoreRejectsWorkItemCreatedDuringModelCall(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -878,7 +878,7 @@ func TestAgentRunnerStoreRejectsWorkItemCreatedDuringModelCall(t *testing.T) {
 }
 
 func TestAgentRunnerRecoversStartedTurnAcrossStoreRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -943,7 +943,7 @@ func TestAgentRunnerRecoversStartedTurnAcrossStoreRestart(t *testing.T) {
 }
 
 func TestAgentRunnerRecoversCustomPendingInputAcrossStoreRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -1001,7 +1001,7 @@ func TestAgentRunnerRecoversCustomPendingInputAcrossStoreRestart(t *testing.T) {
 }
 
 func TestAgentRunnerRejectsConflictingRecoveredInput(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1035,7 +1035,7 @@ func TestAgentRunnerRejectsConflictingRecoveredInput(t *testing.T) {
 }
 
 func TestAgentRunnerBoundsAndRedactsCustomInputBeforeCheckpoint(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1246,7 +1246,7 @@ func TestSupervisorModelTerminalReplayDoesNotDoubleChargeBudget(t *testing.T) {
 }
 
 func TestSupervisorProtocolFailureReplayIsAtomicAndIdempotent(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1478,7 +1478,7 @@ func TestAgentRunnerAuditsCancellationDuringProviderCall(t *testing.T) {
 }
 
 func TestAgentRunnerRejectsNonAllowlistedToolCallsWithoutExecution(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1536,7 +1536,7 @@ func TestAgentRunnerRejectsNonAllowlistedToolCallsWithoutExecution(t *testing.T)
 }
 
 func TestAgentRunnerCancellationBeforeBeginDoesNotCheckpoint(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1564,7 +1564,7 @@ func TestAgentRunnerCancellationBeforeBeginDoesNotCheckpoint(t *testing.T) {
 }
 
 func TestAgentRunnerRedactsImmediateAndPersistedResponse(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1614,7 +1614,7 @@ func TestAgentRunnerRedactsImmediateAndPersistedResponse(t *testing.T) {
 }
 
 func TestAgentRunnerRejectsNilProviderResponse(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1639,7 +1639,7 @@ func TestAgentRunnerRejectsNilProviderResponse(t *testing.T) {
 }
 
 func TestAgentRunnerTracksAndEnforcesTokenBudget(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1680,7 +1680,7 @@ func TestAgentRunnerTracksAndEnforcesTokenBudget(t *testing.T) {
 }
 
 func TestAgentRunnerEnforcesPersistedExecutionTimeout(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1718,7 +1718,7 @@ func TestAgentRunnerEnforcesPersistedExecutionTimeout(t *testing.T) {
 }
 
 func TestAgentRunnerAppliesRemainingExecutionDeadline(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1758,7 +1758,7 @@ func TestAgentRunnerAppliesRemainingExecutionDeadline(t *testing.T) {
 }
 
 func TestAgentRunnerFinalizationIsAtomicAndIdempotent(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1869,7 +1869,7 @@ func TestAgentRunnerTerminalCommitRevokesRuntimeAuthority(t *testing.T) {
 }
 
 func TestAgentRunnerExecuteStopsAtBoundedStepLimit(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1904,7 +1904,7 @@ func TestAgentRunnerExecuteStopsAtBoundedStepLimit(t *testing.T) {
 }
 
 func TestAgentRunnerRootFinishCommitsTurnAndTerminalStateAtomically(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1985,7 +1985,7 @@ func TestAgentRunnerRootFinishCommitsTurnAndTerminalStateAtomically(t *testing.T
 }
 
 func TestAgentRunnerRootWaitPausesAndResumesAtNextTurn(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -2071,7 +2071,7 @@ func TestAgentRunnerRootWaitPausesAndResumesAtNextTurn(t *testing.T) {
 }
 
 func TestAgentRunnerRepairsMalformedRootActionOnce(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2131,7 +2131,7 @@ func TestAgentRunnerRepairsMalformedRootActionOnce(t *testing.T) {
 }
 
 func TestAgentRunnerSeparatesRepairTransportAttemptsFromGlobalSequence(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2192,7 +2192,7 @@ func TestAgentRunnerSeparatesRepairTransportAttemptsFromGlobalSequence(t *testin
 }
 
 func TestAgentRunnerFailsAfterSecondMalformedRootAction(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2228,7 +2228,7 @@ func TestAgentRunnerFailsAfterSecondMalformedRootAction(t *testing.T) {
 }
 
 func TestAgentRunnerChargesInvalidResponseBeforeRepairBudgetCheck(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "cyberagent.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2256,7 +2256,7 @@ func TestAgentRunnerChargesInvalidResponseBeforeRepairBudgetCheck(t *testing.T) 
 }
 
 func TestAgentRunnerResumesPendingProtocolRepairAfterRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -2303,7 +2303,7 @@ func TestAgentRunnerResumesPendingProtocolRepairAfterRestart(t *testing.T) {
 }
 
 func TestAgentRunnerDoesNotRetryExhaustedProtocolRepairAfterRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -2355,7 +2355,7 @@ func TestAgentRunnerDoesNotRetryExhaustedProtocolRepairAfterRestart(t *testing.T
 }
 
 func TestAgentRunnerPersistsProtocolRepairWhenCancelledAfterResponse(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -2642,7 +2642,7 @@ func (*retrySequenceProvider) SupportsJSONMode(string) bool { return true }
 
 func newRetrySupervisor(t *testing.T, provider llm.Provider) (string, *store.SQLiteStore, domain.Run, *application.AgentRunner) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "cyberagent.db")
+	path := filepath.Join(t.TempDir(), "universal-code.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)

@@ -1,37 +1,37 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import {
-  applyPrayuGlassSettings,
-  applyPrayuTheme,
-  defaultPrayuGlassSettings,
-  defaultPrayuReviewColors,
-  initializePrayuAppearance,
-  prayuGlassPresets,
-  readPrayuGlassSettings,
-  readPrayuReviewColors,
-  readPrayuTheme,
-  readPrayuThemePreference,
-  resetPrayuGlassSettings,
-  resetPrayuReviewColors,
-  savePrayuReviewColors,
-  usePrayuTheme,
+  applyUniversalCodeGlassSettings,
+  applyUniversalCodeTheme,
+  defaultUniversalCodeGlassSettings,
+  defaultUniversalCodeReviewColors,
+  initializeUniversalCodeAppearance,
+  universalCodeGlassPresets,
+  readUniversalCodeGlassSettings,
+  readUniversalCodeReviewColors,
+  readUniversalCodeTheme,
+  readUniversalCodeThemePreference,
+  resetUniversalCodeGlassSettings,
+  resetUniversalCodeReviewColors,
+  saveUniversalCodeReviewColors,
+  useUniversalCodeTheme,
 } from "./appearance";
 
-describe("Prayu appearance", () => {
+describe("Universal-Code appearance", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    delete document.documentElement.dataset.prayuTheme;
-    delete document.documentElement.dataset.prayuGlassMode;
+    delete document.documentElement.dataset.universalCodeTheme;
+    delete document.documentElement.dataset.universalCodeGlassMode;
     document.documentElement.style.colorScheme = "";
-    document.documentElement.style.removeProperty("--prayu-glass-blur");
-    document.documentElement.style.removeProperty("--prayu-glass-frost");
-    document.documentElement.style.removeProperty("--prayu-glass-brightness-white");
-    document.documentElement.style.removeProperty("--prayu-glass-glow");
-    document.documentElement.style.removeProperty("--prayu-diff-add");
-    document.documentElement.style.removeProperty("--prayu-diff-delete");
+    document.documentElement.style.removeProperty("--universal-code-glass-blur");
+    document.documentElement.style.removeProperty("--universal-code-glass-frost");
+    document.documentElement.style.removeProperty("--universal-code-glass-brightness-white");
+    document.documentElement.style.removeProperty("--universal-code-glass-glow");
+    document.documentElement.style.removeProperty("--universal-code-diff-add");
+    document.documentElement.style.removeProperty("--universal-code-diff-delete");
   });
 
   afterEach(() => {
-    applyPrayuTheme("dark", false);
+    applyUniversalCodeTheme("dark", false);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -44,37 +44,37 @@ describe("Prayu appearance", () => {
     const previousRuntime = window.runtime;
     window.runtime = { WindowSetLightTheme: light, WindowSetDarkTheme: dark };
     try {
-      expect(readPrayuThemePreference()).toBe("system");
-      applyPrayuTheme("system");
-      expect(window.localStorage.getItem("prayu.theme")).toBe("system");
-      expect(document.documentElement.dataset.prayuTheme).toBe("light");
+      expect(readUniversalCodeThemePreference()).toBe("system");
+      applyUniversalCodeTheme("system");
+      expect(window.localStorage.getItem("universal-code.theme")).toBe("system");
+      expect(document.documentElement.dataset.universalCodeTheme).toBe("light");
       expect(light).toHaveBeenCalledOnce();
-      const { result, unmount } = renderHook(usePrayuTheme);
+      const { result, unmount } = renderHook(useUniversalCodeTheme);
       expect(result.current).toBe("light");
 
       media.matches = false;
       await act(async () => { media.dispatchEvent(new Event("change")); });
       await waitFor(() => expect(result.current).toBe("dark"));
-      expect(readPrayuTheme()).toBe("dark");
-      expect(readPrayuThemePreference()).toBe("system");
-      expect(document.documentElement.dataset.prayuTheme).toBe("dark");
+      expect(readUniversalCodeTheme()).toBe("dark");
+      expect(readUniversalCodeThemePreference()).toBe("system");
+      expect(document.documentElement.dataset.universalCodeTheme).toBe("dark");
       expect(document.documentElement.style.colorScheme).toBe("dark");
       expect(dark).toHaveBeenCalledOnce();
       unmount();
 
-      initializePrayuAppearance();
+      initializeUniversalCodeAppearance();
       light.mockClear();
       media.matches = true;
       media.dispatchEvent(new Event("change"));
-      expect(document.documentElement.dataset.prayuTheme).toBe("light");
+      expect(document.documentElement.dataset.universalCodeTheme).toBe("light");
       expect(light).toHaveBeenCalledOnce();
 
       for (const theme of ["sketchbook", "glass", "dark", "light"] as const) {
-        applyPrayuTheme(theme);
+        applyUniversalCodeTheme(theme);
         media.matches = !media.matches;
         media.dispatchEvent(new Event("change"));
-        expect(document.documentElement.dataset.prayuTheme).toBe(theme);
-        expect(readPrayuThemePreference()).toBe(theme);
+        expect(document.documentElement.dataset.universalCodeTheme).toBe(theme);
+        expect(readUniversalCodeThemePreference()).toBe(theme);
       }
     } finally {
       window.runtime = previousRuntime;
@@ -85,37 +85,37 @@ describe("Prayu appearance", () => {
     vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
     const runtime = { WindowSetLightTheme: vi.fn(), WindowSetDarkTheme: vi.fn() };
     vi.stubGlobal("runtime", runtime);
-    applyPrayuTheme("sketchbook");
-    expect(window.localStorage.getItem("prayu.theme")).toBe("sketchbook");
-    expect(readPrayuTheme()).toBe("sketchbook");
+    applyUniversalCodeTheme("sketchbook");
+    expect(window.localStorage.getItem("universal-code.theme")).toBe("sketchbook");
+    expect(readUniversalCodeTheme()).toBe("sketchbook");
     expect(runtime.WindowSetLightTheme).toHaveBeenCalledOnce();
 
-    applyPrayuTheme("system", false);
-    expect(document.documentElement.dataset.prayuTheme).toBe("dark");
+    applyUniversalCodeTheme("system", false);
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("dark");
     expect(runtime.WindowSetDarkTheme).toHaveBeenCalledOnce();
-    initializePrayuAppearance();
-    expect(document.documentElement.dataset.prayuTheme).toBe("sketchbook");
+    initializeUniversalCodeAppearance();
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("sketchbook");
     expect(document.documentElement.style.colorScheme).toBe("light");
     expect(runtime.WindowSetLightTheme).toHaveBeenCalledTimes(2);
   });
 
   it("persists and restores mist with default Mica parameters", () => {
-    applyPrayuTheme("glass");
+    applyUniversalCodeTheme("glass");
 
-    expect(document.documentElement.dataset.prayuTheme).toBe("glass");
-    expect(document.documentElement.dataset.prayuGlassMode).toBe("mica");
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
     expect(document.documentElement.style.colorScheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-blur")).toBe("5px");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-frost")).toBe("0.4");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-brightness-white")).toBe("0");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-glow")).toBe("0");
-    expect(window.localStorage.getItem("prayu.theme")).toBe("glass");
-    expect(readPrayuTheme()).toBe("glass");
-    expect(readPrayuGlassSettings()).toEqual(defaultPrayuGlassSettings);
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("5px");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.4");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("0");
+    expect(window.localStorage.getItem("universal-code.theme")).toBe("glass");
+    expect(readUniversalCodeTheme()).toBe("glass");
+    expect(readUniversalCodeGlassSettings()).toEqual(defaultUniversalCodeGlassSettings);
   });
 
   it("clamps, persists, and resets glass material parameters", () => {
-    const updated = applyPrayuGlassSettings({
+    const updated = applyUniversalCodeGlassSettings({
       mode: "compat",
       blur: 48,
       frost: 45,
@@ -130,20 +130,20 @@ describe("Prayu appearance", () => {
       brightness: 75,
       glow: true,
     });
-    expect(document.documentElement.dataset.prayuGlassMode).toBe("compat");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-blur")).toBe("40px");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-frost")).toBe("0.9");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-brightness-white")).toBe("0.5");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-glow")).toBe("1");
-    expect(readPrayuGlassSettings()).toEqual(updated);
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("compat");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("40px");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.9");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0.5");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("1");
+    expect(readUniversalCodeGlassSettings()).toEqual(updated);
 
-    applyPrayuGlassSettings(prayuGlassPresets.clear);
-    expect(readPrayuGlassSettings()).toMatchObject({ blur: 0, frost: 8, brightness: 50 });
+    applyUniversalCodeGlassSettings(universalCodeGlassPresets.clear);
+    expect(readUniversalCodeGlassSettings()).toMatchObject({ blur: 0, frost: 8, brightness: 50 });
 
-    const reset = resetPrayuGlassSettings();
-    expect(reset).toEqual(defaultPrayuGlassSettings);
-    expect(document.documentElement.dataset.prayuGlassMode).toBe("mica");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-blur")).toBe("5px");
+    const reset = resetUniversalCodeGlassSettings();
+    expect(reset).toEqual(defaultUniversalCodeGlassSettings);
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("5px");
   });
 
   it("keeps appearance changes non-blocking when storage is unavailable", () => {
@@ -151,54 +151,54 @@ describe("Prayu appearance", () => {
       throw new DOMException("storage disabled", "SecurityError");
     });
 
-    expect(() => applyPrayuTheme("glass")).not.toThrow();
-    expect(() => applyPrayuGlassSettings({ blur: 12, frost: 45 })).not.toThrow();
-    expect(document.documentElement.dataset.prayuTheme).toBe("glass");
-    expect(document.documentElement.style.getPropertyValue("--prayu-glass-blur")).toBe("12px");
-    expect(() => savePrayuReviewColors("glass", { add: "#66ccff" })).not.toThrow();
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#66ccff");
+    expect(() => applyUniversalCodeTheme("glass")).not.toThrow();
+    expect(() => applyUniversalCodeGlassSettings({ blur: 12, frost: 45 })).not.toThrow();
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("12px");
+    expect(() => saveUniversalCodeReviewColors("glass", { add: "#66ccff" })).not.toThrow();
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#66ccff");
   });
 
   it("applies and remembers review colors per theme", () => {
-    applyPrayuTheme("dark");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#7ee787");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-delete")).toBe("#ffa198");
+    applyUniversalCodeTheme("dark");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#7ee787");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-delete")).toBe("#ffa198");
 
-    const saved = savePrayuReviewColors("dark", { add: "#66CCFF" });
+    const saved = saveUniversalCodeReviewColors("dark", { add: "#66CCFF" });
     expect(saved).toEqual({ add: "#66ccff", remove: "#ffa198" });
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#66ccff");
-    expect(JSON.parse(window.localStorage.getItem("prayu.reviewColors") ?? "{}")).toEqual({
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#66ccff");
+    expect(JSON.parse(window.localStorage.getItem("universal-code.reviewColors") ?? "{}")).toEqual({
       dark: { add: "#66ccff", remove: "#ffa198" },
     });
 
-    applyPrayuTheme("light");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#1a7f37");
-    applyPrayuTheme("dark");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#66ccff");
+    applyUniversalCodeTheme("light");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#1a7f37");
+    applyUniversalCodeTheme("dark");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#66ccff");
 
-    const reset = resetPrayuReviewColors("dark");
+    const reset = resetUniversalCodeReviewColors("dark");
     expect(reset).toEqual({ add: "#7ee787", remove: "#ffa198" });
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#7ee787");
-    expect(window.localStorage.getItem("prayu.reviewColors")).toBeNull();
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#7ee787");
+    expect(window.localStorage.getItem("universal-code.reviewColors")).toBeNull();
   });
 
   it("normalizes stored review colors and ignores unusable values", () => {
-    window.localStorage.setItem("prayu.reviewColors", JSON.stringify({
+    window.localStorage.setItem("universal-code.reviewColors", JSON.stringify({
       light: { add: "#ABCDEF", remove: "red" },
       dark: "not-an-object",
       glass: { add: 42, remove: "#112233" },
     }));
-    const colors = readPrayuReviewColors();
+    const colors = readUniversalCodeReviewColors();
     expect(colors.light).toEqual({ add: "#abcdef", remove: "#cf222e" });
     expect(colors.dark).toEqual({ add: "#7ee787", remove: "#ffa198" });
     expect(colors.glass).toEqual({ add: "#3e7659", remove: "#112233" });
 
-    applyPrayuTheme("dark");
-    expect(savePrayuReviewColors("dark", { add: "invalid", remove: "#445566" }))
+    applyUniversalCodeTheme("dark");
+    expect(saveUniversalCodeReviewColors("dark", { add: "invalid", remove: "#445566" }))
       .toEqual({ add: "#7ee787", remove: "#445566" });
 
-    window.localStorage.setItem("prayu.reviewColors", "{");
-    expect(readPrayuReviewColors()).toEqual(defaultPrayuReviewColors);
+    window.localStorage.setItem("universal-code.reviewColors", "{");
+    expect(readUniversalCodeReviewColors()).toEqual(defaultUniversalCodeReviewColors);
   });
 
   it("saves and resets Sketchbook colors without changing existing theme overrides", () => {
@@ -207,36 +207,36 @@ describe("Prayu appearance", () => {
       dark: { add: "#aaffaa" },
       glass: { remove: "#993311" },
     };
-    window.localStorage.setItem("prayu.reviewColors", JSON.stringify(previous));
-    applyPrayuTheme("light");
-    applyPrayuTheme("sketchbook", false);
+    window.localStorage.setItem("universal-code.reviewColors", JSON.stringify(previous));
+    applyUniversalCodeTheme("light");
+    applyUniversalCodeTheme("sketchbook", false);
     const style = document.documentElement.style;
-    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#326747");
-    expect(style.getPropertyValue("--prayu-diff-delete")).toBe("#a23d38");
-    savePrayuReviewColors("sketchbook", { add: "#123456" });
-    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#123456");
+    expect(style.getPropertyValue("--universal-code-diff-add")).toBe("#326747");
+    expect(style.getPropertyValue("--universal-code-diff-delete")).toBe("#a23d38");
+    saveUniversalCodeReviewColors("sketchbook", { add: "#123456" });
+    expect(style.getPropertyValue("--universal-code-diff-add")).toBe("#123456");
 
-    applyPrayuTheme("light");
-    expect(style.getPropertyValue("--prayu-diff-add")).toBe(previous.light.add);
-    applyPrayuTheme("sketchbook");
-    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#123456");
-    resetPrayuReviewColors("sketchbook");
-    expect(style.getPropertyValue("--prayu-diff-add")).toBe("#326747");
-    expect(JSON.parse(window.localStorage.getItem("prayu.reviewColors") ?? "{}")).toEqual(previous);
+    applyUniversalCodeTheme("light");
+    expect(style.getPropertyValue("--universal-code-diff-add")).toBe(previous.light.add);
+    applyUniversalCodeTheme("sketchbook");
+    expect(style.getPropertyValue("--universal-code-diff-add")).toBe("#123456");
+    resetUniversalCodeReviewColors("sketchbook");
+    expect(style.getPropertyValue("--universal-code-diff-add")).toBe("#326747");
+    expect(JSON.parse(window.localStorage.getItem("universal-code.reviewColors") ?? "{}")).toEqual(previous);
   });
 
   it("switches review colors when the system theme changes", async () => {
     const media = Object.assign(new EventTarget(), { matches: true });
     vi.stubGlobal("matchMedia", vi.fn(() => media));
-    savePrayuReviewColors("light", { add: "#123456" });
-    applyPrayuTheme("system");
-    expect(document.documentElement.dataset.prayuTheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#123456");
+    saveUniversalCodeReviewColors("light", { add: "#123456" });
+    applyUniversalCodeTheme("system");
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#123456");
 
     media.matches = false;
     await act(async () => { media.dispatchEvent(new Event("change")); });
-    expect(document.documentElement.dataset.prayuTheme).toBe("dark");
-    expect(document.documentElement.style.getPropertyValue("--prayu-diff-add")).toBe("#7ee787");
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("dark");
+    expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#7ee787");
   });
 });
 

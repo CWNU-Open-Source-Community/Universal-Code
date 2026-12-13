@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 func TestHarnessQualificationKimiFourRequestsPreserveOrdinaryHistory(t *testing.T) {
@@ -117,7 +117,7 @@ func TestHarnessQualificationKimiFourRequestsPreserveOrdinaryHistory(t *testing.
 					}
 					args, _ := json.Marshal(map[string]string{"nonce": nonces[requests-1]})
 					emit(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": fmt.Sprintf("native-probe-%d", requests), "type": "function",
-						"function": map[string]string{"name": "prayu_harness_echo", "arguments": string(args)}}}}, "tool_calls")
+						"function": map[string]string{"name": "universal_code_harness_echo", "arguments": string(args)}}}}, "tool_calls")
 				} else {
 					if len(body.Tools) != 0 || string(body.ResponseFormat) != `{"type":"json_object"}` {
 						t.Error("ordinary qualification escaped native strict JSON scope")
@@ -132,13 +132,13 @@ func TestHarnessQualificationKimiFourRequestsPreserveOrdinaryHistory(t *testing.
 				_, _ = io.WriteString(w, "data: [DONE]\n\n")
 			}))
 			defer server.Close()
-			values := map[string]string{"CYBERAGENT_OPENAI_API_KEY": "fixture", "CYBERAGENT_OPENAI_BASE_URL": endpoint, "CYBERAGENT_OPENAI_MODEL": "kimi-k3"}
+			values := map[string]string{"UNIVERSAL_CODE_OPENAI_API_KEY": "fixture", "UNIVERSAL_CODE_OPENAI_BASE_URL": endpoint, "UNIVERSAL_CODE_OPENAI_MODEL": "kimi-k3"}
 			registry := New(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
 			ref := llm.ModelRef{Provider: "openai", Model: "kimi-k3"}
 			if !registry.kimiHistoryProbes[ref] {
 				t.Fatal("K3 plan was not frozen at construction")
 			}
-			values["CYBERAGENT_OPENAI_BASE_URL"] = "https://example.test/v1"
+			values["UNIVERSAL_CODE_OPENAI_BASE_URL"] = "https://example.test/v1"
 			target, _ := url.Parse(server.URL)
 			provider, err := llm.NewOpenAICompatibleProvider(llm.OpenAICompatibleConfig{Name: "openai", BaseURL: endpoint, APIKey: "fixture", DefaultModel: "kimi-k3",
 				HTTPClient: &http.Client{Transport: geminiHarnessTransport(func(request *http.Request) (*http.Response, error) {

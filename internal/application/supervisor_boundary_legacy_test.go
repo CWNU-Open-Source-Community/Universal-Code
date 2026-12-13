@@ -3,12 +3,12 @@ package application
 // Frozen fixed-cap projection retained solely as an offline counterfactual.
 // Production capacity is calculated after the complete request is prepared.
 import (
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/session"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 	"sort"
 	"strings"
 )

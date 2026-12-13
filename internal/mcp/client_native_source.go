@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // NativeClientProtocolVersion describes a host registration by acquired source

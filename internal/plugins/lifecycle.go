@@ -2,7 +2,7 @@ package plugins
 
 import (
 	"context"
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 type History struct {

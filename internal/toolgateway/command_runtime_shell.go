@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sort"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 const DefaultCommandRuntimeForegroundMillis = 10_000

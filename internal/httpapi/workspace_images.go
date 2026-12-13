@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/imageattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/imageattachment"
 )
 
 const WorkspaceImageUploadVersion = "workspace_image_upload.v1"
@@ -134,7 +134,7 @@ func (a *API) serveWorkspaceImage(writer http.ResponseWriter, request *http.Requ
 		writer.Header().Set("Content-Type", image.MIMEType)
 		writer.Header().Set("Content-Length", strconv.Itoa(image.ByteSize))
 		writer.Header().Set("ETag", `"`+image.SHA256+`"`)
-		writer.Header().Set("X-Cyberagent-Content-SHA256", image.SHA256)
+		writer.Header().Set("X-Universal-Code-Content-SHA256", image.SHA256)
 		writer.Header().Set("Cache-Control", "no-store")
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write(data)

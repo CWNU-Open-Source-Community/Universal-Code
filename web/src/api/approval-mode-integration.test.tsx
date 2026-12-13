@@ -8,10 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { APIClient } from "./client";
 import { V2PermissionControl } from "../v2/components/permission-control";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.removeItem("prayu.locale.v1"); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.removeItem("universal-code.locale.v1"); });
 
 function states() {
-  const path = process.env.TRAVERSE_TEST_APPROVAL_MODE_OUTPUT;
+  const path = process.env.UNIVERSAL_CODE_TEST_APPROVAL_MODE_OUTPUT;
   if (path) return JSON.parse(readFileSync(path, "utf8"));
   const permission = { thread_id: "thread-1", protocol_version: "thread_execution_permission.v2", revision: 1,
     mode: "ask", approval_mode: "ask", full_activation: "inactive", policy_version: "execution_permission_policy.v2",
@@ -118,6 +118,6 @@ describe("actual permission API to shared selector", () => {
 
 // Use the same explicit locale boundary as the real application.
 function render(ui: ReactNode) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider });
 }

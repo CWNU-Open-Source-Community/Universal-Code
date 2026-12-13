@@ -1,5 +1,7 @@
 # ADR 0097: macOS Desktop Portable Build
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0097-macos-desktop-portable-build.md)
+
 Date: 2026-08-14
 
 ## Status
@@ -8,7 +10,7 @@ Superseded by [ADR 0213](0213-retire-macos-preview.md).
 
 ## Context
 
-The Desktop shell has been Windows-only since ADR 0034: cmd/cyberagent-desktop
+The Desktop shell has been Windows-only since ADR 0034: cmd/universal-code-desktop
 compiled exclusively under "windows && desktop && wv2runtime.error", packaged as
 an unsigned portable .exe, and every platform seam (WebView2 prerequisite
 probe, native startup-failure dialog, workspace launcher discovery, ConPTY
@@ -27,7 +29,7 @@ weaker replacements.
 
 ## Decision
 
-1. Split cmd/cyberagent-desktop by build tag:
+1. Split cmd/universal-code-desktop by build tag:
    - "desktop" holds the shared shell: capability flags, in-process API
      handler, bridge wiring, and the Wails application options.
    - "windows && desktop && wv2runtime.error" keeps the WebView2 prerequisite
@@ -63,7 +65,7 @@ weaker replacements.
    from ADR 0072 is unchanged. No registry, shell, environment, or arbitrary
    argument is involved.
 5. scripts/build-desktop-darwin.sh produces an unsigned, ad-hoc-signed
-   build/desktop/Prayu.app from a checked-in packaging/macos/Info.plist
+   build/desktop/Universal-Code.app from a checked-in packaging/macos/Info.plist
    template, bundles the operator-preview .command launcher and bilingual
    local test guide, pins version/revision/source-date/CGO metadata, supports
    the same consecutive-build SHA-256 reproducibility check as the Windows
@@ -89,7 +91,7 @@ weaker replacements.
 
 ## Consequences
 
-- "go test -tags desktop ./cmd/cyberagent-desktop" now passes on macOS, and the
+- "go test -tags desktop ./cmd/universal-code-desktop" now passes on macOS, and the
   same shared tests run on both platforms; Windows-specific behavior stays
   under "windows && desktop && wv2runtime.error".
 - macOS gets a runnable local operator-preview .app with the same Go-owned

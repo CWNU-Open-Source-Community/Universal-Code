@@ -1,6 +1,6 @@
 package httpapi
 
-import "cyberagent-workbench/internal/domain"
+import "github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 
 func approvalFullActivation(mode domain.RunExecutionPermissionMode, active bool, runtime domain.ExecutionPermissionRuntimeCapabilities) (string, string) {
 	if !runtime.Allows(domain.RunExecutionPermissionFull) {

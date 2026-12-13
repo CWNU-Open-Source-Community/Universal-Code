@@ -37,8 +37,8 @@ func TestWindowsTerminalShellIgnoresRedirectedSystemRoot(t *testing.T) {
 }
 
 func TestWindowsConPTYOptIn(t *testing.T) {
-	if os.Getenv("CYBERAGENT_TEST_WINDOWS_CONPTY") != "1" {
-		t.Skip("set CYBERAGENT_TEST_WINDOWS_CONPTY=1 to run the real ConPTY smoke test")
+	if os.Getenv("UNIVERSAL_CODE_TEST_WINDOWS_CONPTY") != "1" {
+		t.Skip("set UNIVERSAL_CODE_TEST_WINDOWS_CONPTY=1 to run the real ConPTY smoke test")
 	}
 	manager, err := NewPlatformManager(nil)
 	if err != nil {
@@ -52,7 +52,7 @@ func TestWindowsConPTYOptIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const marker = "PRAYU_CONPTY_OK"
+	const marker = "UNIVERSAL_CODE_CONPTY_OK"
 	if _, err := manager.WriteUser(context.Background(), UserInputRequest{
 		SessionID:   session.ID,
 		Data:        []byte("Write-Output '" + marker + "'; exit\r"),

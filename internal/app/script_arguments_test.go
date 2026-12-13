@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestScriptRunPreservesArgumentsAfterEndOfOptions(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -26,7 +26,7 @@ func TestScriptRunPreservesArgumentsAfterEndOfOptions(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("script proposal failed: code=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

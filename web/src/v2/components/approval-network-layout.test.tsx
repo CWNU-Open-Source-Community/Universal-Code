@@ -11,7 +11,7 @@ import { browserCDPQueryKey } from "./browser-cdp-control";
 import { V2Composer } from "./composer";
 import { V2Settings } from "./settings";
 
-afterEach(() => { cleanup(); window.localStorage.removeItem("prayu.locale.v1"); });
+afterEach(() => { cleanup(); window.localStorage.removeItem("universal-code.locale.v1"); });
 
 function control(threadID: string): ThreadExecutionPermissionControlView {
   return {
@@ -47,7 +47,7 @@ function runDetail(runID: string): RunDetailView {
 }
 
 function install(variant: "composer" | "settings" = "settings") {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const get = vi.fn(async (path: string) => {
     if (path.startsWith("/threads/")) return { thread: { id: path.split("/").at(-1), workspace_id: "workspace-1" },

@@ -86,7 +86,7 @@ it("hides statistics before any activity, including unsupported older servers", 
 });
 
 it("uses the selected interface language", () => {
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   show(statistics());
   expect(screen.getByRole("group", { name: "Conversation statistics" })).toBeInTheDocument();
   expect(screen.getByText("2 inputs · 56 steps")).toBeInTheDocument();

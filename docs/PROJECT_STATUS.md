@@ -1,5 +1,7 @@
 # Project Status
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/PROJECT_STATUS.md)
+
 > 2026-12-13 · [ADR 0213](adr/0213-retire-macos-preview.md) retires the macOS preview.
 > Earlier checkpoints below describe the platform coverage at those revisions.
 
@@ -24,7 +26,7 @@
 > 2026-10-15 #348 按任务选择 Skill：任务配置同时列出合格的旧 Registry 包、
 > 新导入 Plugin 的版本化 Skill 和原生 SKILL.md 组件。候选按工作区、surface、phase
 > 与 Profile 核验，发送前通过 `external-skills/select` 绑定精确安装和组件；无须修改
-> `.prayu/config.yaml`。原生引用沿用 `skill_read` 的精确 pin，保留真实名称和可空版本。
+> `.universal-code/config.yaml`。原生引用沿用 `skill_read` 的精确 pin，保留真实名称和可空版本。
 > SQLite v197 支持同 Plugin 多组件，迁移测试确认旧行、rowid、指纹与重放保持不变。
 > 自动发现、模式限制、不可信上下文确认和现有预算继续生效。见 [ADR 0189](adr/0189-installed-skill-selection-control.md)。
 > 真实浏览器已完成新 ZIP 导入/审查/启用/选择，以及原生组件手动选择；两次任务均将
@@ -204,7 +206,7 @@ Complete saved output is distinguished from its inline preview, and a new
 explicit user message can request a fresh verification while automatic retry
 limits remain enforced. The actual second Job completes in 998 ms; the final
 report is passed/verified/current, including the deliberately changed user file
-under `.traverse-board/home`. The original source and earlier reports remain
+under `.universal-code/home`. The original source and earlier reports remain
 unchanged. Historical resume checkpoints below do not describe the current
 schema or replace these scoped validation records.
 These are uncommitted local changes, not a mainline release or completion claim.
@@ -402,7 +404,7 @@ tags、OpenAPI/TypeScript 确定性生成、290 项 Web 测试、production buil
 在同一事务中 drop/recreate 正式 trigger；其他未知 checksum、错名、缺口或更高版本继续拒绝。
 定向测试固定正式/旧 checksum、重建真实 trigger 差异、验证 Workspace 保留、schema v125、
 trigger canonicalization 与 `PRAGMA integrity_check`。已发布 rc.2 资产保持不可变；修复需要新的
-prerelease。便携 ZIP 仅免安装，默认仍复用 `%USERPROFILE%\.cyberagent-workbench`。
+prerelease。便携 ZIP 仅免安装，默认仍复用 `%USERPROFILE%\.universal-code`。
 
 本地验证已通过专项升级测试、完整 `internal/store`、前端 289 项测试、Desktop Go/Wails 测试及
 生产标签 EXE 构建。该 EXE 对真实旧 v97 数据库副本完成启动与 v125 升级；原数据库 hash 保持
@@ -458,7 +460,7 @@ tracked/untracked/ignored clean，prune 只接受产品登记的 missing entry�
 每次测试后、切换 commit 前再次复核。保护分支、shared-upstream rebase、detached rewrite、
 force/reset-hard/clean-force、hook/helper/custom driver/raw argv 默认不可达。
 
-CLI `cyberagent git-advanced`、read/control bearer OpenAPI、React/Desktop 高级 Git 面板与
+CLI `universal-code git-advanced`、read/control bearer OpenAPI、React/Desktop 高级 Git 面板与
 startup reconciliation 共用一个 Application 服务；公共 DTO 隐藏 lease ID、host path 和 raw
 持久 JSON。`review` 1.4.0 与 `focused-checks` 1.1.0 已消费完整 merge-base diff、stable hunk、
 base/ours/theirs、worktree 与 recovery evidence，旧 1.3.0/1.0.0 exact bytes 已归档。协议、操作
@@ -709,7 +711,7 @@ Workspace/root 和确定性包指纹。`proposed -> approved -> imported` / `rej
 
 当前单切片检查点是 issue #48 的 Ollama 本地 Provider 与能力探测（ADR 0100）。
 新增无凭证的 loopback-only `ollama` Provider：只接受显式配置的 `http` loopback
-endpoint（`CYBERAGENT_OLLAMA_BASE_URL` + `CYBERAGENT_OLLAMA_MODEL`），拒绝非
+endpoint（`UNIVERSAL_CODE_OLLAMA_BASE_URL` + `UNIVERSAL_CODE_OLLAMA_MODEL`），拒绝非
 loopback、HTTPS、URL 凭证/query/fragment、路径前缀、redirect 与代理 transport；
 使用原生 `/api/tags`、`/api/chat`（含 NDJSON 流式）与 `/api/show` 能力探测，
 tools/vision/JSON/context 能力未知一律按不支持处理，no-tool 模型绝不收到 Tool
@@ -769,7 +771,7 @@ transaction. The fixed transport admits only attach and exact output archive;
 the v98 service itself remained unwired from CLI/HTTP/Desktop. See ADR 0098.
 
 The previous single-slice checkpoint was the macOS Desktop portable build at
-unchanged schema v97. cmd/cyberagent-desktop is now split by build tag:
+unchanged schema v97. cmd/universal-code-desktop is now split by build tag:
 shared shell code under "desktop", Windows-only WebView2/Acrylic/registry
 launcher code under "windows && desktop && wv2runtime.error", and a new
 "darwin && desktop" port. macOS uses bundled WKWebView (no runtime
@@ -778,7 +780,7 @@ escaped best-effort osascript dialog, and launches workspace launchers only
 through the fixed /usr/bin/open with a validated .app set. Windows-only
 seams (Credential Manager, ConPTY terminal, Safe Web/WFP, controlled host
 execution) fail closed on macOS. scripts/build-desktop-darwin.sh emits an
-ad-hoc-signed, un-notarized build/desktop/Prayu.app with reproducible
+ad-hoc-signed, un-notarized build/desktop/Universal-Code.app with reproducible
 metadata and a compat check script; CI gains a desktop-macos job; the
 renderer reserves the native traffic-light titlebar space; and the cgo
 compile/link deployment target is pinned to the Go 11.0 minimum.
@@ -1090,7 +1092,7 @@ Settings page without combining their authority. It is Run-scoped, uses the
 existing Go HTTP/OpenAPI controls, and is inert when no Run is selected.
 Settings now reuses the 232-420 px accessible workbench resizer. The Windows
 Wails shell uses native Acrylic with a transparent WebView. D1-UX11 adds a
-CSS/React Prayu app mark plus persisted light/dark/transparent-glass appearance
+CSS/React Universal-Code app mark plus persisted light/dark/transparent-glass appearance
 tokens. Idle controls are transparent, hover is translucent, and selected
 navigation/segmented controls are opaque white. The image wordmark and legacy
 orange-brush gradients, clipping paths, and pseudo-elements are deleted.
@@ -1107,16 +1109,16 @@ Current database schema is v91. Schema v85 remains the browser acceptance/lease/
 
 Schema v63 remains the blocked Docker Sandbox start-gate review; schemas v48-v68 keep container-process execution disabled. The separate P12-B executor starts only four closed operator-confirmed native templates, and P12-D only lets the root Agent propose those same templates. P12-E does not turn either path into a general model Shell: the only arbitrary host execution is the operator-only v90 CLI, and Debug Agent input has no model/product route. Schema v91 records browser-CDP ceilings; the non-schema P11-C5-C7 runtime core is separately unreachable from every product surface until network containment passes. ADR 0072 separately permits the operator to open one recognized external application for an exact Workspace; that is also not an Agent execution bridge. ADR 0024 through ADR 0083 record the current Skill, Sandbox, Desktop, runtime, analyzer, browser, workbench, model-Harness, interaction, terminal, permission, presentation, activity, fixed-proposal, host-execution, CDP-permission, and restricted-runtime boundaries.
 
-Traverse Board · 针路簿 is a local-first Go agent runtime for coding and controlled cyber-oriented work. The CLI-first implementation has resumable Runs, a durable root Agent Coordinator, bounded review-gated Specialist delegation, a separate read-only 1/2/4/6 Fan-out pool, persisted sessions and model calls, context compaction, WorkItems/Notes/Artifacts, a unified Tool Gateway, embedded and inert user Skills, Finding/Evidence/Report lifecycles with SARIF/CI output, loopback HTTP/SSE/OpenAPI, a Run-first TUI, a React/Vite console, and a Windows Wails shell with independently gated Run/Session/Plan/approval, FileEdit proposal/review/apply, Provider credentials, foreground/bounded wake, inert Skills, actions/evidence, and navigation. The `cyberagent` CLI and other established CyberAgent/Prayu identifiers remain compatibility contracts. Core delegation remains capped at two children and only the original application operator can schedule it; models, ordinary tools, HTTP, and the Desktop native bridge cannot autonomously spawn or schedule children.
+Universal-Code is a local-first Go agent runtime for coding and controlled cyber-oriented work. The CLI-first implementation has resumable Runs, a durable root Agent Coordinator, bounded review-gated Specialist delegation, a separate read-only 1/2/4/6 Fan-out pool, persisted sessions and model calls, context compaction, WorkItems/Notes/Artifacts, a unified Tool Gateway, embedded and inert user Skills, Finding/Evidence/Report lifecycles with SARIF/CI output, loopback HTTP/SSE/OpenAPI, a Run-first TUI, a React/Vite console, and a Windows Wails shell with independently gated Run/Session/Plan/approval, FileEdit proposal/review/apply, Provider credentials, foreground/bounded wake, inert Skills, actions/evidence, and navigation. The `universal-code` CLI and other established Universal-Code/Universal-Code identifiers remain compatibility contracts. Core delegation remains capped at two children and only the original application operator can schedule it; models, ordinary tools, HTTP, and the Desktop native bridge cannot autonomously spawn or schedule children.
 
 Enterprise capability boundary: Repository support is a bounded local read path for state,
 redacted Diff, history, exact commit detail/file preview, and commit comparison; it has no
-Git mutation, remote authentication, or PR workflow. There is no `.opencode/` or `.prayu/`
+Git mutation, remote authentication, or PR workflow. There is no `.opencode/` or `.universal-code/`
 project-configuration loader yet. External Skills use a content-addressed inert package Registry,
 not a general executable plugin or MCP runtime. Separate read/control bearer capabilities,
 operator approvals/audit, and Windows Credential Manager provide local authorization and secret
 storage, not organizational identity: users, teams, OIDC/SAML/SSO, RBAC/ABAC, service accounts,
-central revocation, and multi-tenancy remain future work. Any future `.prayu/` contract must treat
+central revocation, and multi-tenancy remain future work. Any future `.universal-code/` contract must treat
 repository configuration as untrusted evidence that may narrow but never widen global policy.
 
 Schemas v48-v68 form the current Sandbox chain: strict Manifest preparation, exact approval and disabled candidates, generation-fenced lifecycle recovery, fixed threat checks, simulation evidence, read-only Docker observation, deterministic plans, never-started rehearsals, sealed host-input capture and handoff, read-only runtime-input projection, retained-resource cleanup, a blocked start-gate review, non-authorizing execution-profile selection, production-evidence receipts and recoverable attempts, the bounded opt-in Linux read-only daemon harness, and an immutable operator receipt review. These records, including an accepted v68 receipt, grant no execution authority. Local and container-process execution remain disabled, and TypeScript, future Rust analyzers, Skills, models, documents, and approval facts cannot bypass Go Policy, Scope, budgets, or the Tool Gateway.
@@ -1157,11 +1159,11 @@ Schema v57 implements that independent capture gate without opening start. `Dock
 
 Schema v58 closes the remaining post-stage/pre-intent recovery downgrade for new attempts without opening a Docker operation. Application derives an immutable host-input requirement before daemon stage and commits it atomically with the attempt, first lease, and audit events. The fact binds required/confirmed choice, attempt, plan, Run, Mission, Workspace, requester, digest-only operation identity, complete authority fingerprints, and bounded input counts. Recovery treats it as authoritative: required capture proceeds without resubmitted staging flags, false cannot be widened, and completion cannot pass without matching v57 evidence. Go and SQLite independently enforce binding, immutability, and completion/staging gates; legacy v57 attempts are not backfilled with invented operator intent. Queries and events remain metadata-only. The audit rejected direct archive upload into the read-only target and added no archive, volume, start, exec, pull, build, export, or Artifact capability. The bundle remains daemon-unconsumed; schema v59 is reserved for a daemon-owned carrier, exact readback, removal, and final read-only attachment. See ADR 0018.
 
-Schema v59 implements that separate handoff without opening start. Every new attempt receives an immutable handoff requirement with its v58 requirement before daemon stage. A write-ahead intent binds the exact v57 bundle, stopped target, lease generation, plan, requester, and authority before a fixed archive/volume operation can occur. The Linux-only, default-disabled transport uses Docker API `1.40`, deterministic resource names, one local volume, one never-started writable carrier, and only `/cyberagent-input/bundle.tar`. It verifies exact daemon readback, removes the carrier and original stopped target, inspects a never-started target with the volume read-only, then removes target and volume. Manifest mounts cannot overlap the reserved destination. Exact crash residue converges; foreign collisions fail closed; early failure cleanup deletes only exact owned resources. SQLite gates required cleanup/completion on the immutable result. CLI list/show remains metadata-only, while start, exec, attach, pull/build, network mutation, export, backend, execution, and Artifact authority remain false. See ADR 0019.
+Schema v59 implements that separate handoff without opening start. Every new attempt receives an immutable handoff requirement with its v58 requirement before daemon stage. A write-ahead intent binds the exact v57 bundle, stopped target, lease generation, plan, requester, and authority before a fixed archive/volume operation can occur. The Linux-only, default-disabled transport uses Docker API `1.40`, deterministic resource names, one local volume, one never-started writable carrier, and only `/universal-code-input/bundle.tar`. It verifies exact daemon readback, removes the carrier and original stopped target, inspects a never-started target with the volume read-only, then removes target and volume. Manifest mounts cannot overlap the reserved destination. Exact crash residue converges; foreign collisions fail closed; early failure cleanup deletes only exact owned resources. SQLite gates required cleanup/completion on the immutable result. CLI list/show remains metadata-only, while start, exec, attach, pull/build, network mutation, export, backend, execution, and Artifact authority remain false. See ADR 0019.
 
-Schema v60 adds an operator-confirmed runtime-input projection plan without a Docker transport. Application revalidates v48-v59, recompiles the exact Manifest and v54 specification, and recaptures the sealed input through the v57 provider. Its report, digest, length, counts, and Artifact payload must match v57/v59. Go accepts only byte-for-byte canonical PAX tar, requires directory roots for the first read-only-mount profile, maps Artifacts to fixed `/cyberagent-input/artifacts`, and compiles one relative archive per target. Future volume identity includes the immutable handoff fingerprint, preventing identical cross-Run inputs from colliding. SQLite atomically stores operator confirmation, digest-only ordered items, aggregate completion, operation, and event. CLI plan/list/show is metadata-only. Raw targets, host paths, file names/content, volume names, and archive bytes are transient; status remains `compiled_not_applied` and every daemon/start/exec/export/backend/execution/Artifact flag is false. See ADR 0020.
+Schema v60 adds an operator-confirmed runtime-input projection plan without a Docker transport. Application revalidates v48-v59, recompiles the exact Manifest and v54 specification, and recaptures the sealed input through the v57 provider. Its report, digest, length, counts, and Artifact payload must match v57/v59. Go accepts only byte-for-byte canonical PAX tar, requires directory roots for the first read-only-mount profile, maps Artifacts to fixed `/universal-code-input/artifacts`, and compiles one relative archive per target. Future volume identity includes the immutable handoff fingerprint, preventing identical cross-Run inputs from colliding. SQLite atomically stores operator confirmation, digest-only ordered items, aggregate completion, operation, and event. CLI plan/list/show is metadata-only. Raw targets, host paths, file names/content, volume names, and archive bytes are transient; status remains `compiled_not_applied` and every daemon/start/exec/export/backend/execution/Artifact flag is false. See ADR 0020.
 
-Schema v61 adds a second, dual-confirmed application gate. An immutable intent plus independent generation lease commits before daemon mutation and binds the exact v60 projection, v59 handoff, attempt, plan, Manifest, endpoint, requester, and operation digest. Application revalidates the complete v48-v60 chain, recompiles the exact specification, resolves the output bind again, recaptures the sealed bundle, and requires an identical projection compilation. The fixed local-Unix Docker transport creates deterministic local volumes and never-started carriers, uploads only at `/cyberagent-input`, reads every archive back for complete semantic verification, removes carriers, and creates one final target with all input volumes read-only/`NoCopy` and the reviewed output bind as its sole writable mount. Exact owned residue converges; foreign collisions are never deleted. Current-generation fencing, typed failures, released-generation resume, independent bounded cleanup, and a pre-expiry cleanup reserve cover recovery. Operation replay returns durable metadata without recapture or daemon contact. Tables, events, and CLI omit raw paths, targets, names, IDs, archives, sockets, keys, and lease identities. Status is `volumes_applied_target_never_started`; start, exec, export, backend, execution, and Artifact authority remain false. Windows returns unsupported. See ADR 0021.
+Schema v61 adds a second, dual-confirmed application gate. An immutable intent plus independent generation lease commits before daemon mutation and binds the exact v60 projection, v59 handoff, attempt, plan, Manifest, endpoint, requester, and operation digest. Application revalidates the complete v48-v60 chain, recompiles the exact specification, resolves the output bind again, recaptures the sealed bundle, and requires an identical projection compilation. The fixed local-Unix Docker transport creates deterministic local volumes and never-started carriers, uploads only at `/universal-code-input`, reads every archive back for complete semantic verification, removes carriers, and creates one final target with all input volumes read-only/`NoCopy` and the reviewed output bind as its sole writable mount. Exact owned residue converges; foreign collisions are never deleted. Current-generation fencing, typed failures, released-generation resume, independent bounded cleanup, and a pre-expiry cleanup reserve cover recovery. Operation replay returns durable metadata without recapture or daemon contact. Tables, events, and CLI omit raw paths, targets, names, IDs, archives, sockets, keys, and lease identities. Status is `volumes_applied_target_never_started`; start, exec, export, backend, execution, and Artifact authority remain false. Windows returns unsupported. See ADR 0021.
 
 Schema v62 adds a third, separately authorized retained-resource lifecycle. Read-only inspection reconstructs the exact descriptor from the completed v61 result and current v48-v61 authority without recapturing input, then classifies the target and every volume as exact-owned, absent, or foreign. Complete read-only/`NoCopy` evidence requires the exact never-started target and all volumes. Cleanup requires its own operator and daemon-write confirmations, persists an immutable intent and generation lease before Docker access, preflights every resource before any DELETE, rejects a foreign collision with zero DELETE, removes the target by inspected ID before exact volumes, and rechecks total absence. Typed failure release, takeover, stale-worker fencing, undeletable leases, active-window timestamps, semantic replay, immutable SQL, metadata privacy, and Windows unsupported behavior are covered. Events and CLI retain no names, IDs, paths, sockets, raw keys, or private lease identities. Success is only `exact_owned_resources_absent`; start, exec, export, backend, execution, and Artifact authority remain false. See ADR 0022.
 
@@ -1179,7 +1181,7 @@ The Bubble Tea entry surface is now Run-first. Its picker uses bounded Store pag
 
 Current product priority: mature the V2 run-centric, resumable Agent Harness and the general-purpose Code workflow described in ADR 0002 and `docs/TASK_BOOK.md`. CTF-specific solving and offensive automation are outside the active roadmap; only generic extension seams remain for a separately reviewed future add-on.
 
-Canonical remote: `https://github.com/Qiyuanqiii/Traverse-Board`. Group work into three focused slices, then run an integrated functional gate, review the combined diff, update project memory, commit, push, and verify CI. Every second batch, after six slices, adds the complete race/static/vulnerability/dependency/privacy robustness gate. This repository currently develops directly on `main`; do not create a branch or pull request unless the user explicitly requests one.
+Canonical remote: `https://github.com/CWNU-Open-Source-Community/Universal-Code`. Group work into three focused slices, then run an integrated functional gate, review the combined diff, update project memory, commit, push, and verify CI. Every second batch, after six slices, adds the complete race/static/vulnerability/dependency/privacy robustness gate. This repository currently develops directly on `main`; do not create a branch or pull request unless the user explicitly requests one.
 
 Use these files first when resuming:
 
@@ -1352,7 +1354,7 @@ Use these files first when resuming:
 - `web/src/components/run-permission-settings.tsx`
 - `web/src/components/settings-view.tsx`
 - `web/src/lib/appearance.ts`
-- `cmd/cyberagent-desktop/main_windows.go`
+- `cmd/universal-code-desktop/main_windows.go`
 - `internal/app/run_command.go`
 - `docs/adr/0075-execution-interaction-trust-model.md`
 - `docs/adr/0076-controlled-windows-execution-and-user-terminal.md`
@@ -1418,7 +1420,7 @@ Completed:
 - Bounded read-only `/api/v1/runs/{run_id}/events/poll` for non-streaming embedded renderers, returning real SSE-compatible frames, the same Run-bound high-water cursor, strict contiguous sequences, `limit+1` continuation detection, and no synthetic renderer event source.
 - Mock plus environment-backed Anthropic-compatible Providers, one Go-owned model Registry, persisted routes, and redacted no-probe availability.
 - CGO-backed SQLite store using `github.com/mattn/go-sqlite3`.
-- Workspace layout under `~/.cyberagent-workbench`.
+- Workspace layout under `~/.universal-code`.
 - Script, CTF, learn, provider, model, and context commands.
 - Persisted sessions with `session create/list/send/history`.
 - Slash commands: `/help`, `/compact`, `/model`, `/workspace`, `/ls`, `/read`, `/run`.
@@ -1491,7 +1493,7 @@ Completed:
 - Session messages, assistant-output policy decisions, ToolRun policy/status changes, and FileEdit status changes project into the append-only Run timeline.
 - Activity records and projected events commit atomically, repeated saves do not duplicate events, and Store rejects cross-workspace projection.
 - Added stable `apperror` codes with compatible Go wrapping, CLI exit codes, and future HTTP status mappings while preserving current error text.
-- Added `cyberagent headless events` with bounded 100-row reads, a 10,000-event hard cap, strict sequence/record validation, resumable `--after-sequence`, optional `--follow`/poll/timeout, NDJSON-only stdout, a final `stream.end`, and stable terminal/bound/deadline exits. It reads the existing Store and cannot execute or mutate a Run.
+- Added `universal-code headless events` with bounded 100-row reads, a 10,000-event hard cap, strict sequence/record validation, resumable `--after-sequence`, optional `--follow`/poll/timeout, NDJSON-only stdout, a final `stream.end`, and stable terminal/bound/deadline exits. It reads the existing Store and cannot execute or mutate a Run.
 - Added schema v4 `legacy_task_runs` with unique Task, Mission, and Run identities.
 - Added `run adapt-task <task-id>` and a transactional TaskAdapter that creates one Session/Mission/Run plus `legacy.task_adapted`, or returns the existing mapping.
 - Concurrent and repeated adaptation converges on one Run; historical Task status is audit data and never starts execution implicitly.
@@ -1704,80 +1706,80 @@ Latest verified commands:
 
 ```powershell
 go test ./...
-go run ./cmd/cyberagent api openapi
-go run ./cmd/cyberagent api openapi --output docs/openapi.json
-curl.exe -N -H "Authorization: Bearer $env:CYBERAGENT_API_TOKEN" http://127.0.0.1:8765/api/v1/runs/<run-id>/events/stream
-go run ./cmd/cyberagent run create "review this workspace" --workspace demo --profile review --max-turns 15
-go run ./cmd/cyberagent skill select <run-id> review --operation-key <stable-key> --token-budget 4096
-go run ./cmd/cyberagent skill selection <run-id>
-go run ./cmd/cyberagent run start <run-id>
-go run ./cmd/cyberagent run step <run-id>
-go run ./cmd/cyberagent run execute <run-id> --max-steps 2
-go run ./cmd/cyberagent run execute <run-id> --max-steps 2 --finish --summary "planning complete"
-go run ./cmd/cyberagent run finish <run-id> --summary "review complete"
-go run ./cmd/cyberagent run fail <run-id> --reason "blocked by provider"
-go run ./cmd/cyberagent run checkpoint <run-id>
-go run ./cmd/cyberagent run lease <run-id>
-go run ./cmd/cyberagent run usage <run-id>
-go run ./cmd/cyberagent tool schema
-go run ./cmd/cyberagent tool schema work_item_create
-go run ./cmd/cyberagent tool invoke work_item_create --run <run-id> --operation-key <stable-key> --payload-file C:\temp\work-item.json
-go run ./cmd/cyberagent tool invoke note_create --run <run-id> --operation-key <stable-key> --payload-file C:\temp\note.json
-go run ./cmd/cyberagent run pause <run-id>
-go run ./cmd/cyberagent run resume <run-id>
-go run ./cmd/cyberagent run cancel <run-id>
-go run ./cmd/cyberagent run show <run-id>
-go run ./cmd/cyberagent run events <run-id> --follow
-go run ./cmd/cyberagent todo create <run-id> "inspect parser" --priority high --acceptance "tests pass"
-go run ./cmd/cyberagent todo create <run-id> "write tests" --depends-on <work-id>
-go run ./cmd/cyberagent todo list <run-id> --status pending,blocked
-go run ./cmd/cyberagent todo show <work-id>
-go run ./cmd/cyberagent todo block <work-id> --reason "waiting for fixture"
-go run ./cmd/cyberagent todo reopen <work-id>
-go run ./cmd/cyberagent todo complete <work-id>
-go run ./cmd/cyberagent note create <run-id> "parser decision" --content "Use strict JSON" --category decision --pin
-go run ./cmd/cyberagent note create <run-id> "fixture evidence" --content-file C:\temp\note.txt --tag parser --source docs/spec.md --evidence evidence-1
-go run ./cmd/cyberagent note list <run-id> --status active --category decision,summary --tag parser
-go run ./cmd/cyberagent note show <note-id>
-go run ./cmd/cyberagent note update <note-id> --content "Revised decision" --version 1
-go run ./cmd/cyberagent note archive <note-id>
-go run ./cmd/cyberagent note restore <note-id>
-go run ./cmd/cyberagent workspace init demo
-go run ./cmd/cyberagent workspace tree demo --depth 2
-go run ./cmd/cyberagent workspace read demo README.md
-go run ./cmd/cyberagent workspace read demo env.txt
-go run ./cmd/cyberagent edit propose --workspace demo --path README.md --content "# Demo updated"
-go run ./cmd/cyberagent edit list --workspace demo --status proposed
-go run ./cmd/cyberagent edit show <edit-id>
-go run ./cmd/cyberagent edit approve <edit-id>
-go run ./cmd/cyberagent context compact --workspace demo --task task-demo --message "user: imported a Flask session CTF" --message "assistant: classified likely cookie signing" --message "tool: read app.py and config.py" --message "user: asked for next exploit step" --message "assistant: keep actions scoped and generate verifier"
-go run ./cmd/cyberagent context show --task task-demo
-go run ./cmd/cyberagent session create --workspace demo --title "Agent basics" --route learn
-go run ./cmd/cyberagent session send <session-id> "hello, summarize your current capabilities"
-go run ./cmd/cyberagent session send <session-id> "/model script"
-go run ./cmd/cyberagent session send <session-id> "/ls ."
-go run ./cmd/cyberagent session send <session-id> "/read README.md"
-go run ./cmd/cyberagent session send <session-id> "/read env.txt"
-go run ./cmd/cyberagent session send <session-id> "/write README.md # Session proposal"
-go run ./cmd/cyberagent session send <session-id> "/run echo hello"
-go run ./cmd/cyberagent session history <session-id> --all
-go run ./cmd/cyberagent provider test mimo/mimo-v2.5-pro
-go run ./cmd/cyberagent provider test deepseek/deepseek-v4-flash
-go run ./cmd/cyberagent session send <session-id> "/model mimo/mimo-v2.5-pro"
-go run ./cmd/cyberagent session send <session-id> "/model deepseek/deepseek-v4-flash"
-go run ./cmd/cyberagent session send <session-id> "/run echo hello"
-go run ./cmd/cyberagent tool list --session <session-id>
-go run ./cmd/cyberagent tool show <tool-run-id>
-go run ./cmd/cyberagent approval list --run <run-id> --status pending
-go run ./cmd/cyberagent approval show <approval-id>
-go run ./cmd/cyberagent approval grant create --session <session-id> --tool shell --reason "trusted build commands"
-go run ./cmd/cyberagent approval grant list --run <run-id> --status active
-go run ./cmd/cyberagent approval grant revoke <grant-id> --reason "phase complete"
-go run ./cmd/cyberagent tool approve <tool-run-id>
-go run ./cmd/cyberagent artifact list --run <run-id> --stream stdout
-go run ./cmd/cyberagent artifact show <artifact-id>
-go run ./cmd/cyberagent artifact read <artifact-id> --max-bytes 65536
-go run ./cmd/cyberagent artifact verify <artifact-id>
+go run ./cmd/universal-code api openapi
+go run ./cmd/universal-code api openapi --output docs/openapi.json
+curl.exe -N -H "Authorization: Bearer $env:UNIVERSAL_CODE_API_TOKEN" http://127.0.0.1:8765/api/v1/runs/<run-id>/events/stream
+go run ./cmd/universal-code run create "review this workspace" --workspace demo --profile review --max-turns 15
+go run ./cmd/universal-code skill select <run-id> review --operation-key <stable-key> --token-budget 4096
+go run ./cmd/universal-code skill selection <run-id>
+go run ./cmd/universal-code run start <run-id>
+go run ./cmd/universal-code run step <run-id>
+go run ./cmd/universal-code run execute <run-id> --max-steps 2
+go run ./cmd/universal-code run execute <run-id> --max-steps 2 --finish --summary "planning complete"
+go run ./cmd/universal-code run finish <run-id> --summary "review complete"
+go run ./cmd/universal-code run fail <run-id> --reason "blocked by provider"
+go run ./cmd/universal-code run checkpoint <run-id>
+go run ./cmd/universal-code run lease <run-id>
+go run ./cmd/universal-code run usage <run-id>
+go run ./cmd/universal-code tool schema
+go run ./cmd/universal-code tool schema work_item_create
+go run ./cmd/universal-code tool invoke work_item_create --run <run-id> --operation-key <stable-key> --payload-file C:\temp\work-item.json
+go run ./cmd/universal-code tool invoke note_create --run <run-id> --operation-key <stable-key> --payload-file C:\temp\note.json
+go run ./cmd/universal-code run pause <run-id>
+go run ./cmd/universal-code run resume <run-id>
+go run ./cmd/universal-code run cancel <run-id>
+go run ./cmd/universal-code run show <run-id>
+go run ./cmd/universal-code run events <run-id> --follow
+go run ./cmd/universal-code todo create <run-id> "inspect parser" --priority high --acceptance "tests pass"
+go run ./cmd/universal-code todo create <run-id> "write tests" --depends-on <work-id>
+go run ./cmd/universal-code todo list <run-id> --status pending,blocked
+go run ./cmd/universal-code todo show <work-id>
+go run ./cmd/universal-code todo block <work-id> --reason "waiting for fixture"
+go run ./cmd/universal-code todo reopen <work-id>
+go run ./cmd/universal-code todo complete <work-id>
+go run ./cmd/universal-code note create <run-id> "parser decision" --content "Use strict JSON" --category decision --pin
+go run ./cmd/universal-code note create <run-id> "fixture evidence" --content-file C:\temp\note.txt --tag parser --source docs/spec.md --evidence evidence-1
+go run ./cmd/universal-code note list <run-id> --status active --category decision,summary --tag parser
+go run ./cmd/universal-code note show <note-id>
+go run ./cmd/universal-code note update <note-id> --content "Revised decision" --version 1
+go run ./cmd/universal-code note archive <note-id>
+go run ./cmd/universal-code note restore <note-id>
+go run ./cmd/universal-code workspace init demo
+go run ./cmd/universal-code workspace tree demo --depth 2
+go run ./cmd/universal-code workspace read demo README.md
+go run ./cmd/universal-code workspace read demo env.txt
+go run ./cmd/universal-code edit propose --workspace demo --path README.md --content "# Demo updated"
+go run ./cmd/universal-code edit list --workspace demo --status proposed
+go run ./cmd/universal-code edit show <edit-id>
+go run ./cmd/universal-code edit approve <edit-id>
+go run ./cmd/universal-code context compact --workspace demo --task task-demo --message "user: imported a Flask session CTF" --message "assistant: classified likely cookie signing" --message "tool: read app.py and config.py" --message "user: asked for next exploit step" --message "assistant: keep actions scoped and generate verifier"
+go run ./cmd/universal-code context show --task task-demo
+go run ./cmd/universal-code session create --workspace demo --title "Agent basics" --route learn
+go run ./cmd/universal-code session send <session-id> "hello, summarize your current capabilities"
+go run ./cmd/universal-code session send <session-id> "/model script"
+go run ./cmd/universal-code session send <session-id> "/ls ."
+go run ./cmd/universal-code session send <session-id> "/read README.md"
+go run ./cmd/universal-code session send <session-id> "/read env.txt"
+go run ./cmd/universal-code session send <session-id> "/write README.md # Session proposal"
+go run ./cmd/universal-code session send <session-id> "/run echo hello"
+go run ./cmd/universal-code session history <session-id> --all
+go run ./cmd/universal-code provider test mimo/mimo-v2.5-pro
+go run ./cmd/universal-code provider test deepseek/deepseek-v4-flash
+go run ./cmd/universal-code session send <session-id> "/model mimo/mimo-v2.5-pro"
+go run ./cmd/universal-code session send <session-id> "/model deepseek/deepseek-v4-flash"
+go run ./cmd/universal-code session send <session-id> "/run echo hello"
+go run ./cmd/universal-code tool list --session <session-id>
+go run ./cmd/universal-code tool show <tool-run-id>
+go run ./cmd/universal-code approval list --run <run-id> --status pending
+go run ./cmd/universal-code approval show <approval-id>
+go run ./cmd/universal-code approval grant create --session <session-id> --tool shell --reason "trusted build commands"
+go run ./cmd/universal-code approval grant list --run <run-id> --status active
+go run ./cmd/universal-code approval grant revoke <grant-id> --reason "phase complete"
+go run ./cmd/universal-code tool approve <tool-run-id>
+go run ./cmd/universal-code artifact list --run <run-id> --stream stdout
+go run ./cmd/universal-code artifact show <artifact-id>
+go run ./cmd/universal-code artifact read <artifact-id> --max-bytes 65536
+go run ./cmd/universal-code artifact verify <artifact-id>
 ```
 
 Expected context behavior:
@@ -1792,7 +1794,7 @@ Expected context behavior:
 - MiMo live smoke passed with env-only key and `mimo-v2.5-pro`; no key is stored by the application.
 - DeepSeek live smoke passed with an env-only key and `deepseek-v4-flash` through both non-streaming provider health and RunSupervisor SSE paths; durable events contained model metadata/counters without the key.
 - Tool proposal smoke passed: proposed shell command, dry-run approval completion, policy-denied risky command.
-- Durable approval smoke passed in an isolated `CYBERAGENT_HOME`: pending lookup, approval detail, dry-run completion, approved lookup, and `approval.requested/decided` Run events all matched one proposal. Restart integration tests recover the same immutable review key without duplicate decision events.
+- Durable approval smoke passed in an isolated `UNIVERSAL_CODE_HOME`: pending lookup, approval detail, dry-run completion, approved lookup, and `approval.requested/decided` Run events all matched one proposal. Restart integration tests recover the same immutable review key without duplicate decision events.
 - Session Grant/tool-budget smoke passed across separate CLI processes: active Shell authorization completed as dry-run, revocation restored per-call proposals, a new grant did not override dangerous-command Policy denial, and `run usage` reached the configured limit. Store tests prove exact scope, terminal/archived denial, grant-key conflict, v11-to-v12 preservation, atomic concurrent saturation, and one exhaustion event.
 - TUI snapshot smoke passed with existing session history, selected proposed tool run, status line, and keyboard help rendered from SQLite.
 - TUI picker smoke passed for empty state, existing session list, and direct session snapshot.
@@ -1804,7 +1806,7 @@ Expected context behavior:
 - Redaction smoke passed: runtime-created token-shaped content is redacted from `workspace read`, session `/read`, and session history.
 - File edit unit tests passed for existing-file replacement, new-file creation, traversal rejection, stale proposal rejection, secret redaction, safe redacted diff fallback, and approval integrity checks.
 - SQLite file edit persistence and filtering tests passed; store-boundary redaction recomputes the proposed-content hash.
-- CLI file edit smoke passed in an isolated `CYBERAGENT_HOME`: propose/show/list/approve changed the file only after approval; session `/write` produced a persisted diff and denial left the file unchanged.
+- CLI file edit smoke passed in an isolated `UNIVERSAL_CODE_HOME`: propose/show/list/approve changed the file only after approval; session `/write` produced a persisted diff and denial left the file unchanged.
 - `go vet ./...` and targeted `go test -race` for `fileedit`, `store`, `session`, and `tools` passed.
 - Repository token-prefix scan returned `NO_TOKEN_PATTERN_IN_REPO`.
 - Mission/Run CLI smoke passed in an isolated home: create, ordered events, start, pause, resume, cancel, show, filtered list, legacy provider command, and cleanup all succeeded.
@@ -1879,7 +1881,7 @@ Expected context behavior:
 - The schema v34 read-only Fan-out execution gate adds strict `readonly_fanout_report.v1`, `readonly_fanout_executions`, execution shards, conservative model-call reservations, shard-scoped findings, a digest-only operation ledger, and explicit `run fanout execute/execution`. Under one Run lease it rebuilds the complete v33 manifest, then reopens every file through Go `os.Root` and rechecks regular-file identity, byte count, and SHA-256 before dispatch. Verified source input is held only in memory and credential-redacted before a tool-free JSON-mode request. Go runs exactly the planned 1/2/4/6 workers, cancels siblings on first error, waits for durable terminal shards, and exposes no Shell, file-write, process, network, external-tool, or recursive-spawn capability. New lease generations abandon uncertain calls, preserve their token/time reservations, reset only running shards, and fence old workers; completed shards are never repeated. `RunAgentUsage` now reconciles root, Specialist, and Fan-out usage, and Specialist schedule snapshots persist the Fan-out component. Relative manifest paths and strict report/finding results remain in local SQLite for recovery and audit, while raw source, absolute workspace roots, operation keys, and report/finding content stay out of Run events. Tests cover six-call overlap, success/replay, zero-call budget denial, one-failure/five-cancellation cleanup, stale-lease fencing, conservative crash charges, same-key convergence, v33 migration, the CLI lifecycle, metadata-only events, and an unchanged root-only Agent graph. The audit found no unresolved high/medium issue and fixed three low-risk code defects: random execution IDs were removed from replay intent, Specialist schedule snapshots gained compatible Fan-out usage columns, and non-completed terminal executions can no longer claim every shard completed. A final documentation audit also corrected one overbroad persistence claim. Full tests, full-repository race tests, vet, clean staticcheck, module verification/tidy diff, credential scanning, and `govulncheck` pass with zero reachable vulnerabilities. An isolated real-binary tier-six CLI smoke also completes six shards, replays with zero duplicate calls, reports unified usage, and preserves a root-only Agent graph.
 - The schema v35 Finding/Evidence/Report slice adds generic bounded domain types, exact-fact fingerprints, conservative duplicate-confidence selection, deterministic IDs/projection digests, `finding_reports/findings/finding_evidence`, metadata-only `report.generated`, and `run fanout report` plus `report show`. A writer transaction creates a private `building` aggregate and can generate it only after SQLite rechecks the completed v34 source, grouped/source counts, severity totals, and contiguous Finding/Evidence ordinals; generated rows are immutable. Each source remains `model_assertion` Evidence bound to its source fingerprint and shard report digest, and every Finding remains `draft`. Markdown neutralizes model markup and hostile backticks; JSON and Markdown are byte-stable across replay and make no Provider call. Tests cover exact deduplication, severity disagreement preservation, minimum confidence, rendering injection safety, v34 migration, zero-finding reports, ten rounds of eight callers across two SQLite Stores, one event/projection, direct mutation denial, content-free events, and CLI generate/replay/show. The audit found no unresolved high/medium issue and fixed three low-risk issues: write-lock acquisition now precedes transactional reads to avoid SQLite lock upgrades, ordering compares path/line before the digest, and Markdown code spans plus Evidence ordinal checks handle hostile names and direct SQL drift. An isolated real-binary smoke completes plan/execute/report, byte-identical JSON replay, Markdown reload, one report event, and a root-only Agent graph before cleaning its runtime. Full tests, full-repository race tests, vet, clean staticcheck, module verification/tidy diff, formatting, credential/documentation scans, and `govulncheck` pass with zero reachable vulnerabilities.
 - The schema v36 Artifact-backed validation slice adds immutable `finding_artifact_evidence` and `finding_validation_decisions`, separate digest-only operation ledgers, metadata-only `finding.evidence_attached`/`finding.validation_decided`, and `report finding attach/validate/reject/verify`. The Store rereads and hash-validates the full same-Run Artifact, then snapshots size, MIME, stream, tool, source, SHA-256, and redaction metadata. SQLite freezes all Run Artifacts plus evidence/decision/operation rows. Validation requires at least one Artifact Evidence record; rejection may have zero. A decision freezes the ordered Evidence count/digest, blocks later attachment, and leaves the v35 source Finding and projection digest untouched. Eight calls across two Stores converge to one evidence and one decision; changed intent, cross-Run evidence, evidence-free validation, post-decision attachment, and second decisions fail with stable typed errors. Tests cover zero-evidence rejection, legacy-tamper detection, v35 migration, raw-key and narrative non-persistence in events, Markdown injection safety, and the complete CLI workflow. The audit found no unresolved high/medium issue and fixed one low-risk semantic omission by freezing and displaying the Artifact `redacted` flag. Full tests, full-repository race tests, `go vet`, clean `staticcheck`, module verification/tidy diff, and `govulncheck` pass with zero reachable vulnerabilities.
-- The trust-aware SARIF/CI slice initially added no migration or mutable state. `report show --format sarif` produces deterministic OASIS SARIF 2.1.0 using five stable severity rules, workspace-relative escaped paths, and the v35 Finding fingerprint. Schema v37 now projects only confirmed unresolved `validated/accepted` Findings into `results`; all status counts remain run metadata, while Artifact bodies, Evidence notes, operator reasons, and Evidence-set digests are excluded. `cyberagentValidationStatus` preserves the validation decision and `cyberagentFindingStatus` carries the current lifecycle. `report check` defaults to validated/high, includes accepted unresolved items, admits drafts only under explicit `active`, never matches fixed/rejected, writes text or JSON before returning stable exit code 4, and supports `none` for non-blocking inspection. The original audit fixed one medium-risk interoperability issue: draft/rejected OASIS `review/pass` results could still appear as GitHub alerts because Code Scanning ignores unsupported `result.kind`. Three low-risk robustness fixes reject non-canonical public `GatePolicy` values instead of failing open, propagate text-output errors, and remove the unnecessary Evidence-set digest from public output.
+- The trust-aware SARIF/CI slice initially added no migration or mutable state. `report show --format sarif` produces deterministic OASIS SARIF 2.1.0 using five stable severity rules, workspace-relative escaped paths, and the v35 Finding fingerprint. Schema v37 now projects only confirmed unresolved `validated/accepted` Findings into `results`; all status counts remain run metadata, while Artifact bodies, Evidence notes, operator reasons, and Evidence-set digests are excluded. `universal-codeValidationStatus` preserves the validation decision and `universal-codeFindingStatus` carries the current lifecycle. `report check` defaults to validated/high, includes accepted unresolved items, admits drafts only under explicit `active`, never matches fixed/rejected, writes text or JSON before returning stable exit code 4, and supports `none` for non-blocking inspection. The original audit fixed one medium-risk interoperability issue: draft/rejected OASIS `review/pass` results could still appear as GitHub alerts because Code Scanning ignores unsupported `result.kind`. Three low-risk robustness fixes reject non-canonical public `GatePolicy` values instead of failing open, propagate text-output errors, and remove the unnecessary Evidence-set digest from public output.
 - The schema v37 Finding-remediation gate adds immutable acceptance, remediation Evidence, and fix decisions plus separate digest-only operation ledgers and metadata-only `finding.accepted`, `finding.remediation_evidence_attached`, and `finding.fixed` events. Acceptance requires and freezes an exact validated decision. Remediation Evidence must use a different same-Run Artifact whose durable `artifact.created` sequence is strictly after the acceptance event; neither validation Evidence nor a pre-acceptance Artifact can be reused. Fix requires at least one remediation record and freezes its ordered count and domain-separated digest. The source v35 Finding and projection digest remain unchanged. Two SQLite connections with eight simultaneous callers converge to one acceptance, Evidence, fix, operation row, and event at each phase; the convergence test passed ten consecutive runs. Tests also cover changed intent, missing Evidence, post-fix append, v36 preservation, raw-key/narrative isolation, direct SQL immutability, full Markdown/JSON/SARIF/gate semantics, and an end-to-end CLI lifecycle. The audit found no unresolved high/medium issue and fixed three low-risk consistency defects: SQLite triggers now pin decision/Evidence timestamp order, shared mutation errors no longer mislabel every lifecycle failure as validation, and SARIF separates the actual validation status from the current Finding status. Uncached full tests, full-repository race detection, `go vet`, clean `staticcheck`, module verification/tidy diff, credential/runtime-artifact scans, and `govulncheck` all pass with zero reachable vulnerabilities. An isolated real binary created a schema v37 runtime, completed report validation/acceptance/fresh remediation/fix, verified fixed status, emitted zero SARIF results, passed the CI gate, observed exactly one event of each new type, and removed its temporary runtime.
 - The schema v38 operator-scheduling gate adds immutable request, selected-target, digest-only operation, and schedule-attempt mapping ledgers plus metadata-only `agent.operator_schedule_requested`. Only the operator recorded by an applied v32 application may request one or two of its instructed ready children. The service rechecks current Policy before each not-yet-terminal execution and then reuses the existing lease-fenced scheduler, aggregate root/Specialist/Fan-out budgets, sibling cancellation, model-call accounting, and maximum 32 rounds. Pending requests reserve their targets from ordinary internal scheduling. Same-key concurrent calls across two SQLite Stores converge to one request and one schedule; changed intent conflicts, a new key creates an explicit continuation, and an expired running attempt is abandoned and recovered under the same request with the next ordinal. Targeted tests cover eight callers, exact model/Attempt counts, unauthorized operators, Policy denial with zero request state, raw-key/event isolation, SQL immutability, v37 migration, real CLI schedule/replay/continue/show, and ordinary-tool bypass rejection; the eight-caller convergence test passed ten consecutive runs. The code audit found no unresolved high/medium issue. Uncached full tests, full-repository race detection, `go vet`, clean `staticcheck`, module verification/tidy diff, credential/runtime-artifact scans, and `govulncheck` all pass with zero reachable vulnerabilities. An isolated real binary registered only mock, initialized a workspace, created and listed a schema v38 Run, and removed its temporary runtime.
 - The GitHub Actions annotation slice adds no migration or Store write. `GateResult` now retains an in-memory, JSON-hidden snapshot of the exact Findings selected by the existing status/severity policy; consistency validation rejects mismatched counts, nonmatching lifecycle states, duplicate Finding IDs, invalid paths/lines, and more than the report-wide 192-Finding bound. `report check --format github` renders those snapshots as official `notice/warning/error` workflow commands with deterministic file/line/title/status/category/ID/fingerprint metadata, while preserving the existing pass/fail exit. Properties escape `%`, CR/LF, colon, and comma; command data escapes `%` and CR/LF; other C0/DEL controls become visible text, so hostile model output cannot add a second workflow command or manipulate terminal presentation. Tests cover JSON compatibility, exact selected ordering/counts, private validation/acceptance/remediation narrative isolation, hostile property/data/control injection, all severity mappings, the 192/193 boundary, passing zero output, validated CLI failure annotations, and fixed zero annotations. The focused audit fixed two low-risk boundaries by pinning the public GateResult Finding cap and neutralizing residual terminal controls; no unresolved high/medium issue remains. Uncached full tests, full-repository race detection, `go vet`, clean `staticcheck`, module verification/tidy diff, credential/runtime-artifact scans, and `govulncheck` all pass with zero reachable vulnerabilities. An isolated real binary registered only mock, accepted `github` before Store lookup, rejected unknown formats before lookup, initialized a workspace, created a Run, and removed its temporary runtime.
@@ -1982,7 +1984,7 @@ GitHub Actions run `29538732903` passed implementation commit `3e52b7d`; Go/Linu
 
 ## Schema v67 Bounded Linux Read-Only Docker Evidence Harness
 
-Schema v67 adds immutable harness intent, reconciliation, and result records behind the v66 attempt and current-generation control checkpoint. The intent reconstructs the exact blocked review, container plan, pre-existing OCI digest, local-Unix endpoint, attempt-label selector, operator, and zero mutation authority. A Linux product collector is enabled only when `CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE=1` is present. It first executes an exact label-filtered `/containers/json` GET and requires an empty owned scope, persists that daemon-aware reconciliation, then calls `/_ping`, `/version`, `/info`, and exact digest image inspect in order.
+Schema v67 adds immutable harness intent, reconciliation, and result records behind the v66 attempt and current-generation control checkpoint. The intent reconstructs the exact blocked review, container plan, pre-existing OCI digest, local-Unix endpoint, attempt-label selector, operator, and zero mutation authority. A Linux product collector is enabled only when `UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE=1` is present. It first executes an exact label-filtered `/containers/json` GET and requires an empty owned scope, persists that daemon-aware reconciliation, then calls `/_ping`, `/version`, `/info`, and exact digest image inspect in order.
 
 The transport has no pull/create/start/exec/remove/delete method, ignores `DOCKER_HOST`, disables redirects and proxies, limits responses to 2 MiB, caps each call at four seconds, and remains inside the v66 30-second attempt deadline. Duplicate JSON, mismatched labels, duplicate resource IDs, non-local endpoint changes, foreign/pre-existing owned resources, malformed metadata, or digest mismatch fail closed. Resource IDs are transiently fingerprinted; sockets, daemon payloads, image repository names, paths, raw operation keys, and private lease identities do not persist.
 
@@ -2008,7 +2010,7 @@ The independent audit fixed stored request-fingerprint drift by binding it in SQ
 
 Schema v69 adds immutable installation operations/intents/results and removal operations/tombstones. Raw operation keys are stored only as domain-separated digests. Deferred foreign keys and reciprocal triggers require each operation/root pair to commit atomically, and all rows reject update/delete. A same-key retry recovers an intent that committed before object publication; changed intent conflicts, and independent SQLite connections converge on one installation and result.
 
-The local object store writes only strictly validated deterministic archives below `$CYBERAGENT_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`. Its interface exposes `Put` and `Verify`, not execute or delete. Publication uses an exclusive same-directory temporary file, file sync, atomic hard link, and full readback. Existing and newly published objects must match byte count, archive SHA-256, strict ZIP structure, semantic package fingerprint, and stable file identity. Symlinks, replacement, corruption, forged receipts, and cancellation fail closed.
+The local object store writes only strictly validated deterministic archives below `$UNIVERSAL_CODE_HOME/skill-registry/objects/sha256/<prefix>/<digest>.zip`. Its interface exposes `Put` and `Verify`, not execute or delete. Publication uses an exclusive same-directory temporary file, file sync, atomic hard link, and full readback. Existing and newly published objects must match byte count, archive SHA-256, strict ZIP structure, semantic package fingerprint, and stable file identity. Symlinks, replacement, corruption, forged receipts, and cancellation fail closed.
 
 CLI `skill import` requires an explicit surface, stable operation key, and `--confirm-untrusted-skill`; `skill installed`, `installed show`, and `remove` expose bounded metadata. Built-in names are reserved. Code and Cyber catalogs are separate; Cyber accepts exactly `script`. All external packages are `operator_installed_untrusted`, and all import command/network/Provider, tool-grant, Run-selection, and context-injection fields are false. Removal appends a tombstone and retains the object. At the v69 boundary external packages were not loadable; schema v70 now adds a separate explicit Run decision without changing import authority. ADR 0031 records the storage boundary.
 
@@ -2136,7 +2138,7 @@ At the D1-A delivery point the bridge was not registered in CLI startup, HTTP/Op
 
 ## Non-Schema Desktop D0-A Embedded Read-First Shell
 
-Wails v2.13.0 is pinned as a direct dependency and `cmd/cyberagent-desktop` is a Windows-only `desktop` build. A production Vite bundle is compiled into the binary and validated by the new `webui.LoadEmbeddedFS` snapshot boundary. The Wails AssetServer calls the existing Go `httpapi.API` Handler directly, so the desktop opens no listening port and does not duplicate API, Policy, SQLite, or redaction logic. The adapter clones requests, pins loopback Host/RemoteAddr, and narrowly normalizes the empty-root and no-body GET forms observed in Wails v2.13.
+Wails v2.13.0 is pinned as a direct dependency and `cmd/universal-code-desktop` is a Windows-only `desktop` build. A production Vite bundle is compiled into the binary and validated by the new `webui.LoadEmbeddedFS` snapshot boundary. The Wails AssetServer calls the existing Go `httpapi.API` Handler directly, so the desktop opens no listening port and does not duplicate API, Policy, SQLite, or redaction logic. The adapter clones requests, pins loopback Host/RemoteAddr, and narrowly normalizes the empty-root and no-body GET forms observed in Wails v2.13.
 
 The entire renderer binding allowlist contains exactly three methods: memory-only connection bootstrap, native `.zip` selection, and one-time package preview. It accepts no path, bytes, URL, command, Scope, Policy decision, or authority field. Tokens are generated per process, validated, distinct, and absent from storage/logs/registry. The default launch is read-only; `--enable-profile-control` adds only the existing v64 control route and `--enable-run-creation` independently adds only the v72 closed creation route. Process, Shell, Docker, package installation, renderer path input, and capability authority remain false.
 
@@ -2253,7 +2255,7 @@ capped at 128 KiB. The DTO never includes the host root and marks every projecti
 `context_provenance.v1` with `instruction_authorized=false`. React's Files tab accepts
 only the exact current-parent/name child path and renders file text without Markdown.
 
-D1-W1 adds reproducible linker metadata, `cyberagent doctor portable`, double-build
+D1-W1 adds reproducible linker metadata, `universal-code doctor portable`, double-build
 SHA-256 verification, and a PowerShell 5.1-compatible Windows checklist for PE
 signature/machine/executable flags, zero COFF timestamp, metadata/hash binding,
 `-trimpath`, Go module identity, and the no-installer/no-registry/no-startup/no-update
@@ -3032,7 +3034,7 @@ future, malformed, oversized, or authority-widening input fails closed without r
 parser details. The package imports no product process starter.
 
 P10-A2 adds the first Rust workspace and the development-only
-`cyberagent-analyzer-fixture`. The locked Rust 1.97.1 tool accepts one bounded stdin JSON
+`universal-code-analyzer-fixture`. The locked Rust 1.97.1 tool accepts one bounded stdin JSON
 request and emits one bounded stdout JSON envelope containing only media type, byte count,
 SHA-256, UTF-8, and line-count metadata. Its input has no path, URL, command, environment,
 credential, model, Run, Session, network, persistence, or authority field, and the output
@@ -3083,15 +3085,15 @@ issues. No known
 unresolved high/medium issue exists on an enabled path. Schema/OpenAPI remain v84 and
 75/83/182. ADR 0063 is authoritative.
 
-## D1-UX1/UX2/UX3: Prayu Brand And Dual-Surface Desktop Shell
+## D1-UX1/UX2/UX3: Universal-Code Brand And Dual-Surface Desktop Shell
 
-D1-UX1 centralizes the user-visible product name as Prayu across Go build information,
+D1-UX1 centralizes the user-visible product name as Universal-Code across Go build information,
 CLI/TUI/Desktop labels, generated workspace text, Agent prompts, React metadata, and the
-connection gate. The `cyberagent` command, Go module, data directory, environment names,
+connection gate. The `universal-code` command, Go module, data directory, environment names,
 HTTP compatibility headers, credential targets, OpenAPI identity, SARIF identity, and
 Windows class name remain unchanged to avoid a destructive compatibility migration.
 
-D1-UX2 installs the exact supplied workspace background and Prayu wordmark plus a separately
+D1-UX2 installs the exact supplied workspace background and Universal-Code wordmark plus a separately
 generated and approved Settings background. Workspace content is
 a cream 90%-opaque surface. Selected tasks, Runs, and Settings rows share a warm dark base,
 orange icon and CSS brush, and cream text. D1-UX3 adds real Settings navigation, bounded

@@ -4,8 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 // hookRegistrations merges enabled plugin hook declarations with the

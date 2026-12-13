@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
 )
 
 func seedWorkspaceSkill(t *testing.T, name string) string {
 	t.Helper()
-	home := os.Getenv("CYBERAGENT_HOME")
+	home := os.Getenv("UNIVERSAL_CODE_HOME")
 	root := filepath.Join(home, "workspaces", name)
 	skillMD := filepath.Join(root, "skills", "recon-notes", "SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(skillMD), 0o700); err != nil {
@@ -28,7 +28,7 @@ func seedWorkspaceSkill(t *testing.T, name string) string {
 }
 
 func TestSkillDiscoverCLIReportsUntrustedCandidates(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "discover-demo"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init failed: stderr=%q code=%d", stderr, code)
 	}
@@ -61,7 +61,7 @@ func TestSkillDiscoverCLIReportsUntrustedCandidates(t *testing.T) {
 }
 
 func TestSkillDiscoverCLITextKeepsUntrustedBoundary(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "discover-text"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init failed: stderr=%q code=%d", stderr, code)
 	}
@@ -85,7 +85,7 @@ func TestSkillDiscoverCLITextKeepsUntrustedBoundary(t *testing.T) {
 }
 
 func TestSkillDiscoverCLIIgnoresMissingRootQuietly(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "discover-empty"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init failed: stderr=%q code=%d", stderr, code)
 	}
@@ -99,9 +99,9 @@ func TestSkillDiscoverCLIIgnoresMissingRootQuietly(t *testing.T) {
 }
 
 func TestSkillDiscoverCLIRequiresWorkspace(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "skill", "discover")
-	if code == 0 || !strings.Contains(stderr, "usage: cyberagent skill discover --workspace <name>") {
+	if code == 0 || !strings.Contains(stderr, "usage: universal-code skill discover --workspace <name>") {
 		t.Fatalf("missing workspace must return usage: stderr=%q code=%d", stderr, code)
 	}
 	_, stderr, code = executeTestCommand(t, "skill", "discover", "--workspace", "missing-workspace")
@@ -112,7 +112,7 @@ func TestSkillDiscoverCLIRequiresWorkspace(t *testing.T) {
 
 func TestSkillDiscoverCLIEscapesControlsAndRedactsDisplayOnly(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "discover-escape"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init failed: stderr=%q code=%d", stderr, code)
 	}
@@ -161,7 +161,7 @@ func TestSkillDiscoverCLIQuotesWorkspacePathsWithSpaces(t *testing.T) {
 	if err := os.MkdirAll(spacedHome, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CYBERAGENT_HOME", spacedHome)
+	t.Setenv("UNIVERSAL_CODE_HOME", spacedHome)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "spaced-ws"); code != 0 || stderr != "" {
 		t.Fatalf("workspace init failed: stderr=%q code=%d", stderr, code)
 	}
@@ -171,7 +171,7 @@ func TestSkillDiscoverCLIQuotesWorkspacePathsWithSpaces(t *testing.T) {
 		t.Fatalf("skill discover failed: stdout=%q stderr=%q code=%d", stdout, stderr, code)
 	}
 	expectedDir := filepath.Join(spacedHome, "workspaces", "spaced-ws", "skills", "recon-notes")
-	if strings.Contains(stdout, "next: cyberagent skill import-dir "+expectedDir+" ") {
+	if strings.Contains(stdout, "next: universal-code skill import-dir "+expectedDir+" ") {
 		t.Fatalf("unquoted path with spaces breaks skill import-dir argument parsing:\n%s", stdout)
 	}
 	if got := quoteDiscoveryShellPath(`/tmp/work dir/skills/recon-notes`, "linux"); got != `'/tmp/work dir/skills/recon-notes'` {

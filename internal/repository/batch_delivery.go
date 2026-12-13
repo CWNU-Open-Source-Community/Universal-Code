@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 const (
@@ -413,7 +413,7 @@ func RunBatchValidation(ctx context.Context, root, baseCommit string,
 	var args []string
 	workingRoot := root
 	environment := batchValidationEnvironment(filepath.Join(os.TempDir(),
-		"cyberagent-batch-validation-cache"))
+		"universal-code-batch-validation-cache"))
 	switch requirement.Kind {
 	case domain.BatchValidationGitDiffCheck:
 		executable, err = exec.LookPath("git")
@@ -452,7 +452,7 @@ func RunBatchValidation(ctx context.Context, root, baseCommit string,
 	if err != nil {
 		return result, err
 	}
-	cacheRoot := filepath.Join(os.TempDir(), "cyberagent-batch-validation-cache")
+	cacheRoot := filepath.Join(os.TempDir(), "universal-code-batch-validation-cache")
 	if err := os.MkdirAll(cacheRoot, 0o700); err != nil {
 		return result, errors.New("batch validation cache is unavailable")
 	}
@@ -666,8 +666,8 @@ func MergeBatchDeliveryStep(ctx context.Context, integrationRoot, expectedBranch
 		_ = runBatchGitMutation(context.WithoutCancel(ctx), gitPath, root, "reset", "--hard", expectedPreHead)
 		return "", false, fmt.Errorf("batch merge diff check failed: %w", err)
 	}
-	if err := runBatchGitMutation(ctx, gitPath, root, "-c", "user.name=CyberAgent Reviewer",
-		"-c", "user.email=reviewer@cyberagent.invalid", "commit", "--no-gpg-sign", "-m", message); err != nil {
+	if err := runBatchGitMutation(ctx, gitPath, root, "-c", "user.name=Universal-Code Reviewer",
+		"-c", "user.email=reviewer@universal-code.invalid", "commit", "--no-gpg-sign", "-m", message); err != nil {
 		_ = runBatchGitMutation(context.WithoutCancel(ctx), gitPath, root, "merge", "--abort")
 		_ = runBatchGitMutation(context.WithoutCancel(ctx), gitPath, root, "reset", "--hard", expectedPreHead)
 		return "", false, fmt.Errorf("batch merge commit failed: %w", err)
@@ -719,10 +719,10 @@ func VerifyBatchMergeCommit(ctx context.Context, integrationRoot, expectedBranch
 	parents := strings.Fields(strings.TrimSpace(string(parts[0])))
 	message := fmt.Sprintf("merge batch delivery task %d", ordinal)
 	if len(parents) != 2 || parents[0] != expectedPreHead || parents[1] != childHead ||
-		strings.TrimSpace(string(parts[2])) != "CyberAgent Reviewer" ||
-		strings.TrimSpace(string(parts[3])) != "reviewer@cyberagent.invalid" ||
-		strings.TrimSpace(string(parts[4])) != "CyberAgent Reviewer" ||
-		strings.TrimSpace(string(parts[5])) != "reviewer@cyberagent.invalid" ||
+		strings.TrimSpace(string(parts[2])) != "Universal-Code Reviewer" ||
+		strings.TrimSpace(string(parts[3])) != "reviewer@universal-code.invalid" ||
+		strings.TrimSpace(string(parts[4])) != "Universal-Code Reviewer" ||
+		strings.TrimSpace(string(parts[5])) != "reviewer@universal-code.invalid" ||
 		strings.TrimSpace(string(parts[6])) != message {
 		return errors.New("recovered batch merge commit identity changed")
 	}

@@ -22,8 +22,8 @@ STORE_CAPABILITY_CONFORMANCE = "TestSQLiteStoreSatisfiesEveryProbedCapability"
 # The desktop build tag hides this command from the Linux package graph.
 # The releasegate tests read both generated resource objects directly.
 WINDOWS_DESKTOP_RESOURCES = (
-    "cmd/cyberagent-desktop/traverse_board_windows_amd64.syso",
-    "cmd/cyberagent-desktop/traverse_board_windows_arm64.syso",
+    "cmd/universal-code-desktop/universal_code_windows_amd64.syso",
+    "cmd/universal-code-desktop/universal_code_windows_arm64.syso",
 )
 # Tests also read inputs outside their package. Keep these known consumers
 # explicit: they affect tests, without propagating production import edges.

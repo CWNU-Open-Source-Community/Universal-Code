@@ -162,9 +162,9 @@ if (-not $outputRoot.StartsWith($repositoryPrefix,
     throw "MSIX output directory must remain inside the repository"
 }
 
-$binaryPath = Join-Path $outputRoot "TraverseBoard.exe"
+$binaryPath = Join-Path $outputRoot "Universal-Code.exe"
 $releaseMetadataPath = Join-Path $outputRoot "release-metadata.json"
-$directArtifactPath = Join-Path $outputRoot "TraverseBoard.direct.exe"
+$directArtifactPath = Join-Path $outputRoot "Universal-Code.direct.exe"
 $directSigningRequestPath = Join-Path $outputRoot "direct-exe-signing-request.json"
 $directSigningHandoffPath = Join-Path $outputRoot "direct-exe-signing-handoff.json"
 $directSigningEvidencePath = Join-Path $outputRoot "direct-exe-signing.json"
@@ -174,7 +174,7 @@ $visualAssetHelperPath = Join-Path $repositoryRoot "scripts/windows-visual-asset
 $priConfigPath = Join-Path $repositoryRoot "packaging/windows/priconfig.xml"
 $storeRunbookRelativePath = "packaging/windows/STORE-SUBMISSION.md"
 $storeRunbookPath = Join-Path $repositoryRoot $storeRunbookRelativePath
-$runFullTrustJustification = "Traverse Board is a packaged classic Win32 local development workbench. runFullTrust launches the primary desktop process and, only after the user explicitly selects and trusts a workspace and approves the relevant permission, invokes local developer tools. It runs as the current user, requests no administrator elevation, installs no service or driver, does not modify system security policy, and does not declare allowElevation."
+$runFullTrustJustification = "Universal-Code is a packaged classic Win32 local development workbench. runFullTrust launches the primary desktop process and, only after the user explicitly selects and trusts a workspace and approves the relevant permission, invokes local developer tools. It runs as the current user, requests no administrator elevation, installs no service or driver, does not modify system security policy, and does not declare allowElevation."
 $isStore = $Distribution -ceq "MicrosoftStore"
 $isStoreContractTest = $isStore -and [bool]$ContractTest
 $isStoreSubmission = $isStore -and -not $isStoreContractTest
@@ -213,7 +213,7 @@ foreach ($booleanField in @("modified", "reproducibility_checked", "reproducible
     }
 }
 $binaryHash = Get-SHA256 $binaryPath
-if ([string]$releaseMetadata.binary_name -cne "TraverseBoard.exe" -or
+if ([string]$releaseMetadata.binary_name -cne "Universal-Code.exe" -or
     [string]$releaseMetadata.target_os -cne "windows" -or
     [string]$releaseMetadata.target_arch -cne $expectedGoArch -or
     [string]$releaseMetadata.sha256 -cne $binaryHash) {
@@ -221,7 +221,7 @@ if ([string]$releaseMetadata.binary_name -cne "TraverseBoard.exe" -or
 }
 $peArchitecture = Get-PEProcessorArchitecture $binaryPath
 if ($peArchitecture -cne $ProcessorArchitecture) {
-    throw "MSIX ProcessorArchitecture does not match the TraverseBoard.exe PE machine type"
+    throw "MSIX ProcessorArchitecture does not match the Universal-Code.exe PE machine type"
 }
 
 $directArtifactPresent = Test-Path -LiteralPath $directArtifactPath -PathType Leaf
@@ -229,7 +229,7 @@ $directEvidencePresent = Test-Path -LiteralPath $directSigningEvidencePath -Path
 if ($directArtifactPresent -ne $directEvidencePresent) {
     throw "Direct-download artifact and signing evidence must be staged together"
 }
-$directArtifactName = "TraverseBoard.exe"
+$directArtifactName = "Universal-Code.exe"
 $directArtifactHash = $binaryHash
 $directSigningEvidenceName = ""
 $directSigningEvidenceHash = ""
@@ -412,7 +412,7 @@ if ($isStore) {
     if (-not $identitySupplied) {
         throw "Microsoft Store packaging requires the exact Partner Center identity values"
     }
-    if ($PackageIdentityName -ieq "PrayuDesktop" -or $PackagePublisher -ieq "CN=Prayu") {
+    if ($PackageIdentityName -ieq "UniversalCode" -or $PackagePublisher -ieq "CN=UniversalCode") {
         throw "Microsoft Store packaging rejects the checked-in development identity"
     }
     if (-not [string]::IsNullOrWhiteSpace($CertificatePath)) {
@@ -443,13 +443,13 @@ $publisherDisplayNode.InnerText = $PublisherDisplayName
 
 $safeVersion = $Version -replace '[^0-9A-Za-z._-]', '_'
 $msixName = if ($isStore) {
-    "TraverseBoard_$safeVersion" + "_$ProcessorArchitecture.msix"
+    "Universal-Code_$safeVersion" + "_$ProcessorArchitecture.msix"
 }
 else {
-    "PrayuDesktop.msix"
+    "Universal-Code.msix"
 }
 $msixUploadName = if ($isStore) {
-    "TraverseBoard_$safeVersion" + "_$ProcessorArchitecture.msixupload"
+    "Universal-Code_$safeVersion" + "_$ProcessorArchitecture.msixupload"
 }
 else {
     ""
@@ -471,7 +471,7 @@ $priAuditRoot = Join-Path $outputRoot (".msix-pri-audit-" + [guid]::NewGuid().To
 [System.IO.Directory]::CreateDirectory((Join-Path $staging "Assets")) | Out-Null
 [System.IO.Directory]::CreateDirectory($priAuditRoot) | Out-Null
 try {
-    Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $staging "TraverseBoard.exe")
+    Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $staging "Universal-Code.exe")
     $stagedManifestPath = Join-Path $staging "AppxManifest.xml"
     Write-ManifestXML -Document $manifestDocument -Path $stagedManifestPath
     foreach ($asset in $sourceVisualAssetInventory) {
@@ -540,7 +540,7 @@ try {
     & $makeappx unpack /p $msixPath /d $unpackRoot /o
     if ($LASTEXITCODE -ne 0) { throw "makeappx unpack verification failed" }
     $unpackedManifestPath = Join-Path $unpackRoot "AppxManifest.xml"
-    $unpackedBinaryPath = Join-Path $unpackRoot "TraverseBoard.exe"
+    $unpackedBinaryPath = Join-Path $unpackRoot "Universal-Code.exe"
     if (-not (Test-Path -LiteralPath $unpackedManifestPath -PathType Leaf) -or
         -not (Test-Path -LiteralPath $unpackedBinaryPath -PathType Leaf)) {
         throw "MSIX verification could not recover its manifest and executable"
@@ -631,7 +631,7 @@ try {
         package_identity_name = $PackageIdentityName
         package_publisher = $PackagePublisher
         publisher_display_name = $PublisherDisplayName
-        binary_name = "TraverseBoard.exe"
+        binary_name = "Universal-Code.exe"
         binary_sha256 = $binaryHash
         direct_download_name = $directArtifactName
         direct_download_sha256 = $directArtifactHash

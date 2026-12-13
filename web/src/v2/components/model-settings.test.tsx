@@ -91,8 +91,8 @@ describe("V2 model settings", () => {
     const openAIButton = screen.getByRole("button", { name: /OpenAI，GPT-5/u });
     const icon = within(openAIButton).getByTestId("openai-mark");
     expect(icon.closest(".v2-model-card-icon")).toHaveAttribute("aria-hidden", "true");
-    expect(modelCardIconRule).toContain("background: var(--prayu-primary-bg)");
-    expect(modelCardIconRule).toContain("color: var(--prayu-primary-fg)");
+    expect(modelCardIconRule).toContain("background: var(--universal-code-primary-bg)");
+    expect(modelCardIconRule).toContain("color: var(--universal-code-primary-fg)");
     expect(modelStyles).toMatch(/\.v2-model-card-icon svg\s*\{\s*color: currentColor/u);
   });
 
@@ -104,7 +104,7 @@ describe("V2 model settings", () => {
     expect(modelCardRule).toContain("background-clip: padding-box");
     expect(modelCardRule).toContain("min-height: 54px");
     expect(modelCardRule).toContain("overflow: hidden");
-    expect(modelCardIconRule).toContain("border-radius: var(--prayu-radius-control)");
+    expect(modelCardIconRule).toContain("border-radius: var(--universal-code-radius-control)");
     expect(modelCardIconRule).toContain("overflow: hidden");
   });
 
@@ -163,7 +163,7 @@ describe("V2 model settings", () => {
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const Wrapper = options?.wrapper;
   return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }

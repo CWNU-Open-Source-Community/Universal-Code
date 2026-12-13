@@ -46,7 +46,7 @@ durable operation kernel.
   kinds; it does not open transactions, grant authority, or prove backend cleanup.
 - Domain packages continue to own state machines, transactions, authority snapshots,
   WAL placement, receipts, recovery, cleanup, triggers, and public errors.
-- [#165](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/165)
+- [#165](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/165)
   may extract only a small immutable identity/replay validator: versioned domain
   separator, length-delimited hashing, normalized operation digest/request
   fingerprint, and the `same/same=replay`, `same/different=conflict` decision.

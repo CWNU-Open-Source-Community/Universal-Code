@@ -9,8 +9,8 @@ import (
 	"net/url"
 	"strconv"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 const threadTranscriptCursorVersion = 1

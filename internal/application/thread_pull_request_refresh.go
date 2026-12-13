@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/githubreview"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/githubreview"
 )
 
 // Refresh does actual network reads. Snapshot failures remain failures; a local

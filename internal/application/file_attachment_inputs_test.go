@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func attachmentZipFixture(t *testing.T) []byte {
@@ -107,8 +107,8 @@ func TestCommandRuntimeReadsActualSentZipAndExcludesQueuedUploads(t *testing.T) 
 	if runtime.GOOS != "windows" {
 		t.Skip("actual PowerShell 7 Windows command runtime")
 	}
-	if !strings.EqualFold(filepath.Base(os.Getenv("CYBERAGENT_POWERSHELL_PATH")), "pwsh.exe") {
-		t.Skip("configure CYBERAGENT_POWERSHELL_PATH for the actual PowerShell 7 archive regression")
+	if !strings.EqualFold(filepath.Base(os.Getenv("UNIVERSAL_CODE_POWERSHELL_PATH")), "pwsh.exe") {
+		t.Skip("configure UNIVERSAL_CODE_POWERSHELL_PATH for the actual PowerShell 7 archive regression")
 	}
 	ctx := t.Context()
 	st, run, root, lease, capabilities := newCommandRuntimeTestRuntime(t, ctx)
@@ -158,7 +158,7 @@ func TestCommandRuntimeReadsActualSentZipAndExcludesQueuedUploads(t *testing.T) 
 		t.Fatal(err)
 	}
 	destination := t.TempDir()
-	script := "$p=Join-Path $env:TRAVERSE_ATTACHMENTS_DIR '" + set.Files[0].RelativePath + "'; (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash; Expand-Archive -LiteralPath $p -DestinationPath '" + strings.ReplaceAll(destination, "'", "''") + "'; Get-Content -Raw -Encoding utf8 -LiteralPath '" + strings.ReplaceAll(filepath.Join(destination, "note.txt"), "'", "''") + "'"
+	script := "$p=Join-Path $env:UNIVERSAL_CODE_ATTACHMENTS_DIR '" + set.Files[0].RelativePath + "'; (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash; Expand-Archive -LiteralPath $p -DestinationPath '" + strings.ReplaceAll(destination, "'", "''") + "'; Get-Content -Raw -Encoding utf8 -LiteralPath '" + strings.ReplaceAll(filepath.Join(destination, "note.txt"), "'", "''") + "'"
 	maxBytes := 4096
 	input := toolgateway.CommandRuntimeInput{Version: toolgateway.CommandRuntimeToolProtocolVersion, Action: toolgateway.CommandRuntimeActionRun, FailurePolicy: toolgateway.CommandRuntimeFailFast, MaxBytes: &maxBytes, Commands: []runner.CommandRuntimeSpec{{Version: runner.CommandRuntimeProtocolVersion, Profile: runner.CommandRuntimePowerShell, Script: script, WorkingDirectory: ".", Environment: []runner.CommandRuntimeEnvironment{}, StdinPolicy: runner.CommandRuntimeStdinClosed, CloseInitialStdin: true, TimeoutMilliseconds: 10000, Output: runner.CommandRuntimeOutputPolicy{InlineBytes: 4096, ArtifactBytes: 4096}, Network: runner.CommandRuntimeNetworkDisabled, Credentials: runner.CommandRuntimeCredentialsNone, Purpose: "read and extract the exact sent ZIP in an isolated test directory"}}}
 	scope := commandRuntimeTestScope(t, ctx, st, service, run, root, lease, "original-zip-command")

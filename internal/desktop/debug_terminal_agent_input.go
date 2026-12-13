@@ -3,9 +3,9 @@ package desktop
 import (
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
 )
 
 const DesktopDebugTerminalAgentInputProtocolVersion = "desktop_debug_terminal_agent_input.v1"

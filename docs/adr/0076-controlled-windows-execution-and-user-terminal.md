@@ -1,5 +1,7 @@
 # ADR 0076: Controlled Windows Execution And User Terminal
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0076-controlled-windows-execution-and-user-terminal.md)
+
 - Status: Accepted
 - Date: 2026-07-27
 - Scope: P12-B1, P12-B2, and P12-B3 on schema v87
@@ -21,12 +23,12 @@ Shell.
 
 ## Decision
 
-Prayu implements three separate authorities. They cannot substitute for each
+Universal-Code implements three separate authorities. They cannot substitute for each
 other.
 
 ### P12-B1: Four operator-only one-shot templates
 
-`cyberagent run command-execute` accepts only:
+`universal-code run command-execute` accepts only:
 
 - `git-status`
 - `git-diff-check`
@@ -144,7 +146,7 @@ switch surface, but no such renderer lease/switch route exists in this batch.
 
 The WTS subscription has a readiness handshake. If the terminal-enabled Desktop
 cannot install the host-boundary monitor, startup fails closed. Host-boundary
-events revoke Agent input but do not destroy the user terminal or the Prayu
+events revoke Agent input but do not destroy the user terminal or the Universal-Code
 window.
 
 ## Consequences

@@ -4,12 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalModeControlProps } from "./approval-mode-contract";
 import { V2ApprovalModeControl } from "./approval-mode-control";
-import { LocaleProvider, useLocale, type PrayuLocale } from "../../lib/locale";
+import { LocaleProvider, useLocale, type UniversalCodeLocale } from "../../lib/locale";
 
-afterEach(() => { cleanup(); window.localStorage.removeItem("prayu.locale.v1"); });
+afterEach(() => { cleanup(); window.localStorage.removeItem("universal-code.locale.v1"); });
 
-function render(ui: ReactNode, locale: PrayuLocale = "zh-CN") {
-  window.localStorage.setItem("prayu.locale.v1", locale);
+function render(ui: ReactNode, locale: UniversalCodeLocale = "zh-CN") {
+  window.localStorage.setItem("universal-code.locale.v1", locale);
   return renderComponent(ui, { wrapper: LocaleProvider });
 }
 

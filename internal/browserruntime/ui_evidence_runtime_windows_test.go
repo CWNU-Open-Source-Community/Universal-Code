@@ -23,12 +23,12 @@ import (
 	"time"
 	"unsafe"
 
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
-const uiEvidenceRuntimeSmokeEnvironment = "CYBERAGENT_UI_EVIDENCE_SMOKE"
+const uiEvidenceRuntimeSmokeEnvironment = "UNIVERSAL_CODE_UI_EVIDENCE_SMOKE"
 
 type uiEvidenceSmokeArtifact struct {
 	File        string                 `json:"file"`
@@ -105,7 +105,7 @@ type uiEvidenceSmokeStartupDiagnostic struct {
 // closed CDP transport against a real engine and a deterministic loopback page.
 func TestInstalledEdgeUIEvidenceHeadlessMatrixAndRegression(t *testing.T) {
 	if os.Getenv(uiEvidenceRuntimeSmokeEnvironment) != "1" {
-		t.Skip("set CYBERAGENT_UI_EVIDENCE_SMOKE=1 to exercise real Edge UI evidence")
+		t.Skip("set UNIVERSAL_CODE_UI_EVIDENCE_SMOKE=1 to exercise real Edge UI evidence")
 	}
 
 	commit, dirtyDigest, clean := uiEvidenceSmokeSourceBinding(t)
@@ -853,7 +853,7 @@ func verifyUIEvidenceSmokeTextCaptures(t *testing.T, client *restrictedCDPClient
 
 func uiEvidenceSmokeArtifactDirectory(t *testing.T) string {
 	t.Helper()
-	directory := strings.TrimSpace(os.Getenv("CYBERAGENT_UI_EVIDENCE_ARTIFACT_DIR"))
+	directory := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_UI_EVIDENCE_ARTIFACT_DIR"))
 	if directory == "" {
 		return t.TempDir()
 	}

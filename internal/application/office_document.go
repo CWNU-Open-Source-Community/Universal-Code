@@ -8,13 +8,13 @@ import (
 	"slices"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/officetools"
-	"cyberagent-workbench/internal/runmutation"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/officetools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func officeSkillInContext(items []skills.ContextItem) bool {
@@ -97,7 +97,7 @@ func (e *AgentCodeToolExecutor) officeDocument(ctx context.Context, scope toolga
 	}
 	runtime, err := officetools.OpenDefault()
 	if err != nil {
-		return output, apperror.Wrap(apperror.CodeFailedPrecondition, "install the Office runtime with cyberagent office install", err)
+		return output, apperror.Wrap(apperror.CodeFailedPrecondition, "install the Office runtime with universal-code office install", err)
 	}
 	name := path.Base(input.Path)
 	var data []byte

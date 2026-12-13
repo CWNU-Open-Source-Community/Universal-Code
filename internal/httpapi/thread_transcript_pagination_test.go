@@ -4,8 +4,8 @@ import (
 	"net/url"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 func TestThreadTranscriptCursorRestoresA10000ItemWindow(t *testing.T) {

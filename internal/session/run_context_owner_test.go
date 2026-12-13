@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 type contextOwnerExecutor struct{ managed bool }

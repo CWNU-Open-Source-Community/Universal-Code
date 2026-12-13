@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func TestWorkspaceImportRegistersAndReplaysWithoutDirectoryWritesOrAuthority(t *testing.T) {

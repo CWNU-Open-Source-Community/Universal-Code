@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/executionauth"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/tools"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tools"
 )
 
 type mcpApprovalStore interface {
@@ -35,15 +35,15 @@ type mcpApprovalStore interface {
 }
 
 type mcpApprovalSource struct {
-	worker     *domain.SpecialistToolCall
+	worker         *domain.SpecialistToolCall
 	actorSessionID string
-	call       domain.SupervisorToolCall
-	authority  mcp.SupervisorCallAuthority
-	payload    toolgateway.MCPToolCallPayload
-	permission domain.RunExecutionPermissionSnapshot
-	server     mcp.ServerRecord
-	run        domain.Run
-	started    bool
+	call           domain.SupervisorToolCall
+	authority      mcp.SupervisorCallAuthority
+	payload        toolgateway.MCPToolCallPayload
+	permission     domain.RunExecutionPermissionSnapshot
+	server         mcp.ServerRecord
+	run            domain.Run
+	started        bool
 }
 
 func mcpApprovalUnavailable(message string) error {

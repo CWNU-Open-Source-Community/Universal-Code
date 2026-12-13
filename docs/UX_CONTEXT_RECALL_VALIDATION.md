@@ -1,5 +1,7 @@
 # 长任务上下文：原历史回读与摘要提交边界
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_CONTEXT_RECALL_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-12。工作树：`<workspace>`。本批沿用 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)，落实 [开源选型建议](UX_CONTEXT_OPEN_SOURCE_OPTIONS.md) 的第一阶段。以下只说明本批能力，不能据此宣称整个项目已达到 Codex/Claude Code 的长任务可靠性。
@@ -40,7 +42,7 @@
 
 ## 交付状态
 
-本批第一阶段完成。[Windows 本地预览包]（本地保留证据，未公开：`output/playwright/ux-context-recall/delivery-final/TraverseBoard-UX-Context-Recall.exe`），105476096 B，SHA256 `61ae9be39705b767f3bcdf2883014a41fed28eb61ea390afb398dd7cc66cdfb0`。主代理独立读取包的大小/哈希一致，38 个分工源码清单条目一致；[独立核对记录]（本地保留证据，未公开：`output/playwright/ux-context-recall/root-artifact-verification.json`）。
+本批第一阶段完成。[Windows 本地预览包]（本地保留证据，未公开：`output/playwright/ux-context-recall/delivery-final/UniversalCode-UX-Context-Recall.exe`），105476096 B，SHA256 `61ae9be39705b767f3bcdf2883014a41fed28eb61ea390afb398dd7cc66cdfb0`。主代理独立读取包的大小/哈希一致，38 个分工源码清单条目一致；[独立核对记录]（本地保留证据，未公开：`output/playwright/ux-context-recall/root-artifact-verification.json`）。
 
 构建 exit 0，20 项静态检查通过，1795 个源码/嵌入输入稳定，116 个资源字节精确嵌入；JS `index-CyPNLtJm.js`、CSS `index-BEMq2-co.css`。LLM/工具目录包检查与六个相关 Go 包的 vet 通过。EXE 未启动，静态 manifest 的 PerMonitorV2 声明不等于真实高 DPI 验收。本批没有启动服务；构建进程正常退出。Go 缓存与临时目录均位于 D 盘。
 

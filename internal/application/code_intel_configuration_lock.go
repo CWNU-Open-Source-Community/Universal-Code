@@ -4,7 +4,7 @@ import (
 	"errors"
 	"os"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 // This persistent, empty sidecar carries only an OS advisory lock. Closing the

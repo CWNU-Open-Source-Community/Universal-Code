@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 type browserActionExecutorStub struct {
@@ -25,7 +25,7 @@ func (s *browserActionExecutorStub) ExecuteBrowserAction(_ context.Context,
 	s.lastTool = name
 	s.lastPayload = append(json.RawMessage(nil), payload...)
 	return BrowserActionExecutionResult{Content: `{"protocol_version":"browser_status_result.v1","page":"AKIAABCDEFGHIJKLMNOP"}`,
-		Metadata: map[string]string{"artifact_locator": "workspace:///.cyberagent-workbench/browser-artifacts/run-browser-1/image.png"}}, nil
+		Metadata: map[string]string{"artifact_locator": "workspace:///.universal-code/browser-artifacts/run-browser-1/image.png"}}, nil
 }
 
 func testBrowserActionCapabilityContext() BrowserActionCapabilityContext {

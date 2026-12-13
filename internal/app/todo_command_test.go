@@ -9,7 +9,7 @@ import (
 var workItemIDPattern = regexp.MustCompile(`work-[0-9]{14}-[a-f0-9]{12}`)
 
 func TestTodoCLIEndToEndWorkBoard(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	createdRun, stderr, code := executeTestCommand(t, "run", "create", "todo cli work board", "--profile", "code")
 	if code != 0 {
 		t.Fatalf("run create failed: %s", stderr)
@@ -112,9 +112,9 @@ func TestTodoCLIEndToEndWorkBoard(t *testing.T) {
 }
 
 func TestTodoCLIHelpAndValidation(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	help, stderr, code := executeTestCommand(t, "help")
-	if code != 0 || stderr != "" || !strings.Contains(help, "cyberagent todo create|list|show|update") {
+	if code != 0 || stderr != "" || !strings.Contains(help, "universal-code todo create|list|show|update") {
 		t.Fatalf("todo command missing from help output=%s stderr=%s code=%d", help, stderr, code)
 	}
 	if _, stderr, code := executeTestCommand(t, "todo", "list", "run-missing", "--status", "not-real"); code != 2 || !strings.Contains(stderr, "invalid plan item status") {
@@ -127,10 +127,10 @@ func TestTodoCLIHelpAndValidation(t *testing.T) {
 // dispatchable subcommands, and following the old text hit
 // `unknown todo subcommand`.
 func TestTodoTransitionUsageUsesSubcommandNames(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	for _, sub := range []string{"complete", "cancel", "block", "start"} {
 		_, stderr, code := executeTestCommand(t, "todo", sub)
-		if code != 2 || !strings.Contains(stderr, "usage: cyberagent todo "+sub+" <work-id>") {
+		if code != 2 || !strings.Contains(stderr, "usage: universal-code todo "+sub+" <work-id>") {
 			t.Fatalf("todo %s usage must reference its own subcommand: stderr=%q code=%d", sub, stderr, code)
 		}
 	}

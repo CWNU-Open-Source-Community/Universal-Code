@@ -8,17 +8,17 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestRunProjectActionPreparesPinnedSpecWithoutStartingAJob(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "project-actions"); code != 0 {
 		t.Fatal(stderr)
 	}
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestRunProjectActionPreparesPinnedSpecWithoutStartingAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	filename := filepath.Join(workspace.RootPath, ".prayu", "config.yaml")
+	filename := filepath.Join(workspace.RootPath, ".universal-code", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestRunProjectActionPreparesPinnedSpecWithoutStartingAJob(t *testing.T) {
 	if _, stderr, code := executeTestCommand(t, "run", "project-action", runID, "format", "--path", "private/example.go", "--prepare"); code == 0 || !strings.Contains(stderr, "excluded") {
 		t.Fatalf("excluded format prepared %d %s", code, stderr)
 	}
-	state, err = store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err = store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

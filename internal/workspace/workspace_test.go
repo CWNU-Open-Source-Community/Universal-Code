@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestWorkspaceInitCreatesExpectedLayout(t *testing.T) {

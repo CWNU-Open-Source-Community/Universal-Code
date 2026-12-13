@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestThreadCompactCLINoopUsesCurrentThreadAndDurableKey(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	created, stderr, code := executeTestCommand(t, "thread", "create", "CLI 上下文压缩", "--profile", "review")
 	if code != 0 || stderr != "" {
 		t.Fatalf("create=%s %s %d", created, stderr, code)

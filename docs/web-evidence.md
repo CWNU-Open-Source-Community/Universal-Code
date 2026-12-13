@@ -33,10 +33,10 @@ See the upstream [SearXNG Search API](https://docs.searxng.org/dev/search_api.ht
 for instance-side configuration, including enabling JSON output.
 
 ```powershell
-$env:CYBERAGENT_WEB_SEARCH_ENDPOINT = "https://search.example.org/search"
+$env:UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT = "https://search.example.org/search"
 ```
 
-The request uses `GET` with `q`, `format=json`, and `safesearch=1`. Traverse Board
+The request uses `GET` with `q`, `format=json`, and `safesearch=1`. Universal-Code
 sends no search credential or cookie. If the variable is unset or invalid, this
 backend is unavailable. Other explicitly selected search backends have their own
 readiness checks. There is no built-in public SearXNG instance, and a SearXNG failure
@@ -48,8 +48,8 @@ This constrained CLI example creates a Run with an explicit network allowlist.
 Include the SearXNG host and every destination host that fetch may contact:
 
 ```powershell
-cyberagent workspace init web-research
-cyberagent run create "Review the public specification" `
+universal-code workspace init web-research
+universal-code run create "Review the public specification" `
   --workspace web-research `
   --profile review `
   --network allowlist `
@@ -114,8 +114,8 @@ The CLI and authenticated HTTP endpoint return the same metadata-only
 `web_evidence.v1` inventory:
 
 ```powershell
-cyberagent web-evidence list --run <run-id> --limit 100
-curl.exe -H "Authorization: Bearer $env:CYBERAGENT_API_TOKEN" `
+universal-code web-evidence list --run <run-id> --limit 100
+curl.exe -H "Authorization: Bearer $env:UNIVERSAL_CODE_API_TOKEN" `
   "http://127.0.0.1:8765/api/v1/runs/<run-id>/web-evidence?limit=100"
 ```
 
@@ -131,7 +131,7 @@ reports `untrusted=true` and `instruction_authorized=false`.
 |---|---|---|
 | `web_evidence_network_disabled` | The Run has no network authority | Create a new opted-in Run with `--network allowlist` and explicit targets |
 | `web_evidence_target_denied` | The search/fetch host is outside the Run allowlist | Add the exact public host when creating the Run; do not broaden an existing call |
-| `web_search_provider_unavailable` | No valid SearXNG endpoint was configured | Set `CYBERAGENT_WEB_SEARCH_ENDPOINT`, restart the owning process, and include its host in the Run |
+| `web_search_provider_unavailable` | No valid SearXNG endpoint was configured | Set `UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT`, restart the owning process, and include its host in the Run |
 | provider request failed | SearXNG returned an error, bad JSON, or exceeded bounds | Repair the configured instance; no fallback is attempted |
 | `blocked` | Robots in Conservative/Workspace/Approval, DNS/public-address checks, redirect authority, or another enforced policy boundary denied fetch | Use an authorized source that permits retrieval or choose an explicitly authorized permission mode; never bypass the hard network boundaries |
 | `failed` | TLS, HTTP, MIME, charset, parser, timeout, or size handling failed | Inspect the metadata and choose a compatible public source |
@@ -155,7 +155,7 @@ block the fetch. This audit-only behavior changes neither the hard network check
 above nor the untrusted status of fetched content.
 
 Supported content is HTML/XHTML, text/Markdown, JSON, and conservative PDF literal
-text. Traverse Board does not execute scripts, PDF actions, downloads, forms, or
+text. Universal-Code does not execute scripts, PDF actions, downloads, forms, or
 embedded content. It does not log in, bypass a paywall, solve a CAPTCHA, or use a
 personal browser profile.
 

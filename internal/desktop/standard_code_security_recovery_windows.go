@@ -16,15 +16,15 @@ import (
 	"syscall"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/packagede2e"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 
 	"golang.org/x/sys/windows"
 )
@@ -46,7 +46,7 @@ const (
 	recoveryWorkerReadyName              = "prepare-ready"
 	recoveryWorkerShutdownName           = "shutdown-requested"
 	recoveryWorkerReceiptName            = "recovery-receipt.json"
-	standardCodeSecurityDockerEnv        = "CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST"
+	standardCodeSecurityDockerEnv        = "UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST"
 )
 
 var errStandardCodeRendererRecoveryUnsupported = errors.New(

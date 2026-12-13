@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 var sandboxPreparationIDPattern = regexp.MustCompile(`sandbox-manifest-[0-9]{14}-[a-f0-9]{12}`)
@@ -426,7 +426,7 @@ func executeTestCommandWithDockerRuntimeResources(t *testing.T,
 }
 
 func TestSandboxCLIValidatesPreparesListsAndShowsMetadataOnly(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	template, stderr, code := executeTestCommand(t, "sandbox", "template")
 	if code != 0 || stderr != "" || !strings.Contains(template, `"protocol_version": "sandbox_manifest.v1"`) ||
 		!strings.Contains(template, `"backend": "noop"`) {
@@ -585,7 +585,7 @@ func TestSandboxCLIValidatesPreparesListsAndShowsMetadataOnly(t *testing.T) {
 }
 
 func TestSandboxCLIRejectsAmbiguousManifest(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	manifest := defaultSandboxManifestTemplate()
 	encoded, err := json.Marshal(manifest)
 	if err != nil {
@@ -604,7 +604,7 @@ func TestSandboxCLIRejectsAmbiguousManifest(t *testing.T) {
 }
 
 func TestSandboxCLISimulatesBackendEvidenceAndAtomicOutputWithoutExecution(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	manifest := defaultSandboxManifestTemplate()
 	manifest.Backend = sandbox.BackendDocker
 	encoded, err := json.MarshalIndent(manifest, "", "  ")
@@ -784,7 +784,7 @@ func TestSandboxCLISimulatesBackendEvidenceAndAtomicOutputWithoutExecution(t *te
 
 func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	manifest := defaultSandboxManifestTemplate()
 	manifest.Backend = sandbox.BackendDocker
 	manifest.Mounts = []sandbox.Mount{
@@ -1070,7 +1070,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(runtimePlanned, "execution_authorized: false") ||
 		strings.Contains(runtimePlanned, "scripts") ||
 		strings.Contains(runtimePlanned, "/workspace") || strings.Contains(runtimePlanned, home) ||
-		strings.Contains(runtimePlanned, "cyberagent-runtime-") {
+		strings.Contains(runtimePlanned, "universal-code-runtime-") {
 		t.Fatalf("runtime input plan leaked data or widened authority: output=%s stderr=%s code=%d",
 			runtimePlanned, stderr, code)
 	}
@@ -1103,7 +1103,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(runtimeShown, "root_directory=true") ||
 		!strings.Contains(runtimeShown, "read_only=true") ||
 		strings.Contains(runtimeShown, "scripts") || strings.Contains(runtimeShown, "/workspace") ||
-		strings.Contains(runtimeShown, home) || strings.Contains(runtimeShown, "cyberagent-runtime-") {
+		strings.Contains(runtimeShown, home) || strings.Contains(runtimeShown, "universal-code-runtime-") {
 		t.Fatalf("runtime input plan show leaked data: output=%s stderr=%s code=%d",
 			runtimeShown, stderr, code)
 	}
@@ -1135,7 +1135,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(runtimeApplied, "process_executed: false") ||
 		!strings.Contains(runtimeApplied, "execution_authorized: false") ||
 		strings.Contains(runtimeApplied, "scripts") || strings.Contains(runtimeApplied, "/workspace") ||
-		strings.Contains(runtimeApplied, home) || strings.Contains(runtimeApplied, "cyberagent-runtime-") {
+		strings.Contains(runtimeApplied, home) || strings.Contains(runtimeApplied, "universal-code-runtime-") {
 		t.Fatalf("runtime input apply leaked data or widened authority: output=%s stderr=%s code=%d",
 			runtimeApplied, stderr, code)
 	}
@@ -1169,7 +1169,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(runtimeApplicationShown, "raw_archive_bytes_stored: false") ||
 		strings.Contains(runtimeApplicationShown, "/workspace") ||
 		strings.Contains(runtimeApplicationShown, home) ||
-		strings.Contains(runtimeApplicationShown, "cyberagent-runtime-") {
+		strings.Contains(runtimeApplicationShown, "universal-code-runtime-") {
 		t.Fatalf("runtime input application show leaked data: output=%s stderr=%s code=%d",
 			runtimeApplicationShown, stderr, code)
 	}
@@ -1215,7 +1215,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		strings.Contains(resourceInspected, "scripts") ||
 		strings.Contains(resourceInspected, "/workspace") ||
 		strings.Contains(resourceInspected, home) ||
-		strings.Contains(resourceInspected, "cyberagent-runtime-") {
+		strings.Contains(resourceInspected, "universal-code-runtime-") {
 		t.Fatalf("runtime resource inspection leaked data or widened authority: output=%s stderr=%s code=%d",
 			resourceInspected, stderr, code)
 	}
@@ -1249,7 +1249,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(resourceInspectionShown, "raw_container_ids_stored: false") ||
 		strings.Contains(resourceInspectionShown, "/workspace") ||
 		strings.Contains(resourceInspectionShown, home) ||
-		strings.Contains(resourceInspectionShown, "cyberagent-runtime-") {
+		strings.Contains(resourceInspectionShown, "universal-code-runtime-") {
 		t.Fatalf("runtime resource inspection show leaked data: output=%s stderr=%s code=%d",
 			resourceInspectionShown, stderr, code)
 	}
@@ -1275,7 +1275,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(resourceCleaned, "container_started: false") ||
 		!strings.Contains(resourceCleaned, "execution_authorized: false") ||
 		strings.Contains(resourceCleaned, "scripts") || strings.Contains(resourceCleaned, home) ||
-		strings.Contains(resourceCleaned, "cyberagent-runtime-") {
+		strings.Contains(resourceCleaned, "universal-code-runtime-") {
 		t.Fatalf("runtime resource cleanup leaked data or widened authority: output=%s stderr=%s code=%d",
 			resourceCleaned, stderr, code)
 	}
@@ -1348,7 +1348,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(startGateReviewed, "raw_host_paths_stored: false") ||
 		strings.Contains(startGateReviewed, "/workspace") ||
 		strings.Contains(startGateReviewed, home) ||
-		strings.Contains(startGateReviewed, "cyberagent-runtime-") {
+		strings.Contains(startGateReviewed, "universal-code-runtime-") {
 		t.Fatalf("Docker start-gate review leaked data or widened authority: output=%s stderr=%s code=%d",
 			startGateReviewed, stderr, code)
 	}
@@ -1411,7 +1411,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 		!strings.Contains(productionCaptured, "state=not_observed") ||
 		strings.Contains(productionCaptured, "/workspace") ||
 		strings.Contains(productionCaptured, home) ||
-		strings.Contains(productionCaptured, "cyberagent-runtime-") {
+		strings.Contains(productionCaptured, "universal-code-runtime-") {
 		t.Fatalf("Docker production evidence leaked data or widened authority: output=%s stderr=%s code=%d",
 			productionCaptured, stderr, code)
 	}
@@ -1718,7 +1718,7 @@ func TestSandboxCLICompilesMetadataOnlyDockerPlanWithFakeWriteTransaction(t *tes
 }
 
 func TestSandboxCLIApprovalRequestReviewAndDisabledCandidate(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	manifest := defaultSandboxManifestTemplate()
 	manifest.Mounts[0].Access = "read_write"
 	encoded, err := json.MarshalIndent(manifest, "", "  ")

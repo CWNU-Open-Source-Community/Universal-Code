@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func ensureProjectlessWorkspaceUnusedTx(ctx context.Context, tx *sql.Tx, workspaceID string) error {

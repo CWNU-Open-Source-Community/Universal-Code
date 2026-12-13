@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const (
@@ -155,7 +155,7 @@ func (a *API) serveControlledCommandProposal(
 	}
 	if !a.authorized(request, a.tokenHash) {
 		writer.Header().Set("WWW-Authenticate",
-			`Bearer realm="CyberAgent API"`)
+			`Bearer realm="Universal-Code API"`)
 		a.writeError(writer, requestID,
 			apperror.New(apperror.CodePolicyDenied,
 				"valid bearer authorization is required"),

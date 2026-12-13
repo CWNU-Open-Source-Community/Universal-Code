@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 // Classify only from the exact attempt's last model terminal event. Earlier

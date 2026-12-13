@@ -15,9 +15,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://github.com/CWNU-Open-Source-Community/Universal-Code"
 DOCUMENTS = ("README.md", "README.en.md", "docs/windows-release.md")
-REQUIRED_ASSETS = ("TraverseBoard.exe", "SHA256SUMS")
 START, END = "<!-- public-downloads:start -->", "<!-- public-downloads:end -->"
 VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?"
+
+
+def required_assets(version):
+    # Published assets are immutable. This exception belongs to one tag only.
+    executable = "TraverseBoard.exe" if version == "v1.0.0-preview.20261020" else "Universal-Code.exe"
+    return executable, "SHA256SUMS"
 
 
 def require(condition, message):
@@ -26,6 +31,7 @@ def require(condition, message):
 
 
 def check(root, version=None, release=None, allow_draft=False):
+    linked_assets = {}
     for name in DOCUMENTS:
         text = (root / name).read_text(encoding="utf-8")
         require(text.count(START) == text.count(END) == 1,
@@ -45,9 +51,14 @@ def check(root, version=None, release=None, allow_draft=False):
                                     prefix + "download/" + version + "/"))
                     or url == prefix + "tag/" + version for url in urls),
                 f"{name}: stale, unpinned or foreign Release URL")
-        for asset in REQUIRED_ASSETS:
+        required = required_assets(version)
+        for asset in required:
             require(f"{prefix}download/{version}/{asset})" in block,
                     f"{name}: {asset} download link is missing")
+        linked = set(re.findall(re.escape(prefix + "download/" + version + "/") + r"([^\s)<>#]+)", text))
+        require(all(asset == required[0] for asset in linked if asset.lower().endswith(".exe")),
+                f"{name}: unexpected Windows executable link")
+        linked_assets[name] = linked
 
     if release is not None:
         require(release.get("tag_name") == version, "Release tag differs from download documentation")
@@ -58,12 +69,12 @@ def check(root, version=None, release=None, allow_draft=False):
         require(len(names) == len(set(names)), "Release contains duplicate asset names")
         available = {asset["name"] for asset in assets
                      if asset.get("state") == "uploaded" and asset.get("size", 0) > 0}
-        require(set(REQUIRED_ASSETS) <= available,
+        require(set(required) <= available,
                 "Release is missing the Windows EXE or SHA256SUMS")
-        for name in DOCUMENTS:
-            text = (root / name).read_text(encoding="utf-8")
-            linked = re.findall(re.escape(prefix + "download/" + version + "/") + r"([^\s)<>#]+)", text)
-            require(set(linked) <= available, f"{name}: linked asset is absent from the Release")
+        require(all(asset == required[0] for asset in names if asset.lower().endswith(".exe")),
+                "Release contains an unexpected Windows executable")
+        for name, linked in linked_assets.items():
+            require(linked <= available, f"{name}: linked asset is absent from the Release")
     return version
 
 

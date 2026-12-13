@@ -20,7 +20,7 @@ function setup(threadID = "", initialMode: WebAccessMode = "rules", initialTarge
     redraw: (mode: WebAccessMode, targets: string[] = []) => view.rerender(tree(mode, targets)) };
 }
 
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "zh-CN"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "zh-CN"));
 
 it("configures new conversations without requiring an open task and exposes all five modes", async () => {
   const fixture = setup(); const user = userEvent.setup();

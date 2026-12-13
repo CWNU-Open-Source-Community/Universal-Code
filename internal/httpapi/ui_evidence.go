@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/uievidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/uievidence"
 )
 
 const MaxUIEvidenceRequestBodyBytes = 512 * 1024
@@ -110,7 +110,7 @@ func (a *API) serveUIEvidenceRead(writer http.ResponseWriter, request *http.Requ
 	requestID string, route uiEvidenceRoute,
 ) {
 	if !a.authorized(request, a.tokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid bearer authorization is required"), http.StatusUnauthorized)
 		return
@@ -211,7 +211,7 @@ func (a *API) serveUIEvidenceMutation(writer http.ResponseWriter, request *http.
 		return
 	}
 	if !a.authorized(request, a.controlTokenHash) {
-		writer.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent Control API"`)
+		writer.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code Control API"`)
 		a.writeError(writer, requestID, apperror.New(apperror.CodePolicyDenied,
 			"valid control bearer authorization is required"), http.StatusUnauthorized)
 		return
@@ -291,8 +291,8 @@ func writeUIEvidenceArtifact(writer http.ResponseWriter, artifact uievidence.Art
 	writer.Header().Set("Content-Length", strconv.FormatInt(metadata.Bytes, 10))
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("ETag", `"`+metadata.SHA256+`"`)
-	writer.Header().Set("X-CyberAgent-Content-SHA256", metadata.SHA256)
-	writer.Header().Set("X-CyberAgent-Evidence-Untrusted", "true")
+	writer.Header().Set("X-Universal-Code-Content-SHA256", metadata.SHA256)
+	writer.Header().Set("X-Universal-Code-Evidence-Untrusted", "true")
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write(artifact.Content)
 }

@@ -23,7 +23,7 @@ class ClassifyPathsTests(unittest.TestCase):
 
     def test_frontend_and_documentation_do_not_start_backend_or_native_matrix(self):
         for paths in ([b"web/src/v2/styles.css"], [b"web/package-lock.json"],
-                      [b"web/public/traverse-board-favicon-32.png", b"docs/architecture.md"]):
+                      [b"web/public/universal-code-favicon-32.png", b"docs/architecture.md"]):
             with self.subTest(paths=paths):
                 self.assertEqual(self.enabled(paths), {"web", "journeys"})
         self.assertEqual(self.enabled([b"README.md", b"docs/ci.md"]), set())
@@ -51,8 +51,8 @@ class ClassifyPathsTests(unittest.TestCase):
     def test_screenshot_documentation_keeps_other_input_checks(self):
         screenshot = b"docs/acceptance/browser-viewer/after.png"
         for paths, affected in (
-                ([b"assets/branding/traverse-board-mark.png"], ()),
-                ([b"web/public/traverse-board-favicon-32.png"], ()),
+                ([b"assets/branding/universal-code-mark.png"], ()),
+                ([b"web/public/universal-code-favicon-32.png"], ()),
                 ([b"internal/workspace/testdata/reference.png"], ("project/internal/workspace",)),
                 ([b"internal/domain/run.go"], ("project/internal/domain", "project/internal/store")),
                 ([b"docs/openapi.json"], ()),
@@ -137,7 +137,7 @@ class ClassifyPathsTests(unittest.TestCase):
 class GoPlanClassificationTests(unittest.TestCase):
     def classify(self, *paths):
         root = Path("fixture-repo").absolute()
-        module = "cyberagent-workbench"
+        module = "github.com/CWNU-Open-Source-Community/Universal-Code"
         records = []
         for directory, imports in (
                 ("internal/agentpackages", []), ("internal/mcp", []), ("internal/plugins", []),
@@ -159,8 +159,8 @@ class GoPlanClassificationTests(unittest.TestCase):
 
     def test_windows_desktop_resources_select_brand_tests_and_native_packaging(self):
         # The Linux package graph has no desktop-tagged command.
-        amd64 = b"cmd/cyberagent-desktop/traverse_board_windows_amd64.syso"
-        arm64 = b"cmd/cyberagent-desktop/traverse_board_windows_arm64.syso"
+        amd64 = b"cmd/universal-code-desktop/universal_code_windows_amd64.syso"
+        arm64 = b"cmd/universal-code-desktop/universal_code_windows_arm64.syso"
         native = {"backend", "native", "packaging"}
         for paths, expected in (
                 ((amd64,), native),
@@ -170,15 +170,15 @@ class GoPlanClassificationTests(unittest.TestCase):
                 checks, plan = self.classify(*paths)
                 self.assertEqual(checks, expected)
                 self.assertFalse(plan["full"])
-                self.assertEqual(plan["test"], ["cyberagent-workbench/internal/releasegate"])
+                self.assertEqual(plan["test"], ["github.com/CWNU-Open-Source-Community/Universal-Code/internal/releasegate"])
                 self.assertEqual(plan["production_affected"], [])
                 self.assertEqual(plan["fallback_reasons"], [])
 
     def test_known_desktop_resource_does_not_mask_unowned_inputs(self):
-        known = b"cmd/cyberagent-desktop/traverse_board_windows_amd64.syso"
-        for other in (b"cmd/cyberagent-desktop/traverse_board_windows_386.syso",
-                      known + b".bak", b"cmd/cyberagent-desktop/main.go",
-                      b"cmd/other/traverse_board_windows_amd64.syso"):
+        known = b"cmd/universal-code-desktop/universal_code_windows_amd64.syso"
+        for other in (b"cmd/universal-code-desktop/universal_code_windows_386.syso",
+                      known + b".bak", b"cmd/universal-code-desktop/main.go",
+                      b"cmd/other/universal_code_windows_amd64.syso"):
             with self.subTest(other=other):
                 checks, plan = self.classify(known, other)
                 self.assertEqual(checks, set(CHECKS))
@@ -189,18 +189,18 @@ class GoPlanClassificationTests(unittest.TestCase):
     def test_indirect_dto_change_keeps_openapi_golden_without_full_httpapi_suite(self):
         checks, plan = self.classify(b"internal/application/github_review_service.go")
         self.assertEqual(checks, {"backend", "journeys"})
-        self.assertIn("cyberagent-workbench/internal/httpapi", plan["compile"])
-        self.assertNotIn("cyberagent-workbench/internal/httpapi", plan["test"])
-        self.assertEqual(plan["integrations"], [{"package": "cyberagent-workbench/internal/httpapi",
+        self.assertIn("github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi", plan["compile"])
+        self.assertNotIn("github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi", plan["test"])
+        self.assertEqual(plan["integrations"], [{"package": "github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi",
                          "run": "^(TestOpenAPIGoldenDocumentMatchesGoDTOs)$"}])
 
     def test_snapshot_only_runs_targeted_go_golden_and_web_api_check(self):
         checks, plan = self.classify(b"docs/openapi.json")
         self.assertEqual(checks, {"backend", "web", "journeys"})
         self.assertFalse(plan["full"])
-        self.assertEqual(plan["affected"], ["cyberagent-workbench/internal/httpapi"])
+        self.assertEqual(plan["affected"], ["github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"])
         self.assertEqual(plan["test"], [])
-        self.assertEqual(plan["integrations"], [{"package": "cyberagent-workbench/internal/httpapi",
+        self.assertEqual(plan["integrations"], [{"package": "github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi",
                          "run": "^(TestOpenAPIGoldenDocumentMatchesGoDTOs)$"}])
 
     def test_shared_launch_fixture_reaches_mcp_but_ordinary_fixture_stays_local(self):
@@ -210,7 +210,7 @@ class GoPlanClassificationTests(unittest.TestCase):
                 checks, plan = self.classify(f"internal/agentpackages/testdata/{directory}/mcp.json".encode())
                 self.assertEqual(checks, {"backend"})
                 self.assertFalse(plan["full"])
-                self.assertEqual(plan["test"], ["cyberagent-workbench/" + p for p in consumers])
+                self.assertEqual(plan["test"], ["github.com/CWNU-Open-Source-Community/Universal-Code/" + p for p in consumers])
                 self.assertEqual(plan["production_affected"], [])
 
     def test_skill_creator_shared_subtree_activates_store_shards_but_pins_remain_local(self):
@@ -218,14 +218,14 @@ class GoPlanClassificationTests(unittest.TestCase):
             b"internal/agentpackages/testdata/upstream/anthropic-skill-creator/skills/skill-creator/SKILL.md")
         self.assertEqual(checks, {"backend", "store", "journeys"})
         self.assertTrue(plan["store_affected"])
-        self.assertNotIn("cyberagent-workbench/internal/store", plan["test"] + plan["compile"])
+        self.assertNotIn("github.com/CWNU-Open-Source-Community/Universal-Code/internal/store", plan["test"] + plan["compile"])
         self.assertEqual(plan["production_affected"], [])
-        self.assertEqual(plan["integrations"], [{"package": "cyberagent-workbench/internal/application",
+        self.assertEqual(plan["integrations"], [{"package": "github.com/CWNU-Open-Source-Community/Universal-Code/internal/application",
                          "run": "^(TestPortableSkillUpstreamImportReadResourceAndRestart|"
                                 + runner.STORE_CAPABILITY_CONFORMANCE + ")$"}])
         checks, plan = self.classify(b"internal/agentpackages/testdata/upstream/pins.json")
         self.assertEqual(checks, {"backend"})
-        self.assertEqual(plan["test"], ["cyberagent-workbench/internal/agentpackages"])
+        self.assertEqual(plan["test"], ["github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"])
 
 
 @patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""})
@@ -331,7 +331,7 @@ class WorkflowGateTests(unittest.TestCase):
             (b"cmd/workbenchjourney/main.go", {"web-build"}),
             (b"internal/codeintel/runtime.go", {"code-intel-lsp"}),
             (b"scripts/build-desktop.ps1", {"desktop"}),
-            (b"cmd/cyberagent-desktop/traverse_board_windows_arm64.syso", {"desktop"}),
+            (b"cmd/universal-code-desktop/universal_code_windows_arm64.syso", {"desktop"}),
             (b"analyzers/src/lib.rs", {"rust", "desktop"}),
             (b".github/workflows/ci.yml", optional),
         )

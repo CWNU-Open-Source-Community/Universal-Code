@@ -10,19 +10,19 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/standardcode"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcode"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
-const standardCodeDockerImageEnvironment = "CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST"
+const standardCodeDockerImageEnvironment = "UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST"
 
 func (a *App) runStandardCode(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: cyberagent run standard-code preset|pause-and-configure|docker-readiness|docker-prepare|docker-execute|docker-cancel|docker-recover")
+		return errors.New("usage: universal-code run standard-code preset|pause-and-configure|docker-readiness|docker-prepare|docker-execute|docker-cancel|docker-recover")
 	}
 	switch args[0] {
 	case "preset", "pause-and-configure":
@@ -75,7 +75,7 @@ func (a *App) runStandardCodePreset(ctx context.Context, command string,
 				strings.TrimSpace(*goal) != ""))))
 	if targetInvalid || strings.TrimSpace(*operationKey) == "" ||
 		!*permissionControl || !*workspaceSandbox {
-		return errors.New("usage: cyberagent run standard-code " + command +
+		return errors.New("usage: universal-code run standard-code " + command +
 			" [<run-id>] --operation-key <key> [--workspace <name> --goal <text>] [--backend auto|local|docker] --enable-permission-control --enable-workspace-sandbox [--enable-docker-execution] [--confirm-workspace-trust --expected-trust-digest <sha256>] [--json]")
 	}
 	runID := ""
@@ -265,7 +265,7 @@ func (a *App) runStandardCodeBoundCommand(ctx context.Context, action string,
 		*timeout < time.Second || *timeout%time.Second != 0 ||
 		!*permissionControl || !*workspaceSandbox ||
 		(action == "docker-execute" && !*dockerEnabled) {
-		return errors.New("usage: cyberagent run standard-code " + action +
+		return errors.New("usage: universal-code run standard-code " + action +
 			" <run-id> --generation <n> --checkpoint <id> --toolchain go|node|python|rust --purpose <text> [--arg <value> ...] [--cwd <relative-path>] [--timeout <duration>] --enable-permission-control --enable-workspace-sandbox [--enable-docker-execution]")
 	}
 	command := standardcode.Command{ProtocolVersion: standardcode.CommandProtocolVersion,
@@ -331,7 +331,7 @@ func (a *App) runStandardCodeCancel(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run standard-code docker-cancel <admission-id> --operation-key <key> [--operator <id>]")
+		return errors.New("usage: universal-code run standard-code docker-cancel <admission-id> --operation-key <key> [--operator <id>]")
 	}
 	service, err := a.newStandardCodeDockerService(false, false, false)
 	if err != nil {
@@ -353,7 +353,7 @@ func (a *App) runStandardCodeRecover(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 0 {
-		return errors.New("usage: cyberagent run standard-code docker-recover")
+		return errors.New("usage: universal-code run standard-code docker-recover")
 	}
 	service, err := a.newStandardCodeDockerService(false, false, false)
 	if err != nil {

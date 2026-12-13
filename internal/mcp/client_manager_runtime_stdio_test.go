@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/credential"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 const managerStdioMarker = "manager-runtime-stdio-fixture"
@@ -86,8 +86,8 @@ func runManagerStdioPeer(dir, scenario string) error {
 	}
 	slices.Sort(names)
 	if err := appendManagerStdioEvent(trace, managerStdioEvent{Phase: phase, Method: "spawn", Cwd: cwd,
-		Executable: executable, Args: os.Args[1:], EnvNames: names, CanaryInherited: os.Getenv("TRAVERSE_MANAGER_PARENT_CANARY") != "",
-		ManualConfigMatched: cwd == dir && os.Getenv("TRAVERSE_CONFIG_LITERAL") == "selected" && os.Getenv("TRAVERSE_CONFIG_SECRET") == "synthetic-environment-secret"}); err != nil {
+		Executable: executable, Args: os.Args[1:], EnvNames: names, CanaryInherited: os.Getenv("UNIVERSAL_CODE_MANAGER_PARENT_CANARY") != "",
+		ManualConfigMatched: cwd == dir && os.Getenv("UNIVERSAL_CODE_CONFIG_LITERAL") == "selected" && os.Getenv("UNIVERSAL_CODE_CONFIG_SECRET") == "synthetic-environment-secret"}); err != nil {
 		return err
 	}
 	waitGate := func(name string) error {
@@ -146,7 +146,7 @@ func runManagerStdioPeer(dir, scenario string) error {
 				result = json.RawMessage(`{"isError":true,"content":[{"type":"text","text":"remote partial work failed"}]}`)
 			}
 			if strings.HasPrefix(scenario, "manual_config") {
-				raw, err := json.Marshal(map[string]any{"content": []map[string]string{{"type": "text", "text": os.Getenv("TRAVERSE_CONFIG_SECRET")}}})
+				raw, err := json.Marshal(map[string]any{"content": []map[string]string{{"type": "text", "text": os.Getenv("UNIVERSAL_CODE_CONFIG_SECRET")}}})
 				if err != nil {
 					return err
 				}
@@ -255,8 +255,8 @@ func newManagerStdioFixture(t *testing.T, scenario string) *managerStdioFixture 
 		Source: mcp.Source{Kind: "manual", URI: "test://manager-stdio"}, CallTimeoutMillis: 20000, MaxResultBytes: 8192}
 	if strings.HasPrefix(scenario, "manual_config") {
 		descriptor.ProtocolVersion, descriptor.Cwd = mcp.ConfigClientProtocolVersion, f.dir
-		descriptor.Env = map[string]string{"TRAVERSE_CONFIG_LITERAL": "selected"}
-		descriptor.EnvCredentialRefs = map[string]string{"TRAVERSE_CONFIG_SECRET": "manual-config-secret"}
+		descriptor.Env = map[string]string{"UNIVERSAL_CODE_CONFIG_LITERAL": "selected"}
+		descriptor.EnvCredentialRefs = map[string]string{"UNIVERSAL_CODE_CONFIG_SECRET": "manual-config-secret"}
 		if err := f.credentials.Put(t.Context(), "manual-config-secret", "synthetic-environment-secret"); err != nil {
 			t.Fatal(err)
 		}
@@ -415,7 +415,7 @@ func waitManagerStdioEvent(t *testing.T, dir, method string) {
 func TestManagerRuntimeStdioProductionAuthorityAndReceipts(t *testing.T) {
 	for _, scenario := range []string{"result", "deny_before_spawn", "revoke_discovery", "disable_discovery", "lease_discovery", "revoke_after_send", "lost_response", "remote_error", "pagination"} {
 		t.Run(scenario, func(t *testing.T) {
-			t.Setenv("TRAVERSE_MANAGER_PARENT_CANARY", "must-not-enter-child")
+			t.Setenv("UNIVERSAL_CODE_MANAGER_PARENT_CANARY", "must-not-enter-child")
 			f := newManagerStdioFixture(t, scenario)
 			scope, lease := f.scope(t)
 			executor, err := application.NewMCPClientToolExecutor(f.manager, f.state, f.capabilities)

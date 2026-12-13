@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 func (s *CommandRuntimeService) projectPreparationReady(ctx context.Context, ecosystem ...string) error {

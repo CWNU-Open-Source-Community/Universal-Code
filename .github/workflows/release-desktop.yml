@@ -131,7 +131,7 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "msix_version=$msixVersion" >> $env:GITHUB_OUTPUT
           "revision=$revision" >> $env:GITHUB_OUTPUT
-          "artifact_name=TraverseBoard-windows-release-$artifactVersion" >> $env:GITHUB_OUTPUT
+          "artifact_name=Universal-Code-windows-release-$artifactVersion" >> $env:GITHUB_OUTPUT
           "prerelease=$($isPrerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           "phase=$phase" >> $env:GITHUB_OUTPUT
           "signing_prepare=$($signingPrepare.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
@@ -232,15 +232,15 @@ jobs:
           cargo +1.97.1 metadata --locked --format-version 1 --manifest-path analyzers/Cargo.toml >/dev/null
           ./scripts/build-embedded-wasi.sh
           cmp --silent \
-            analyzers/target/wasm32-wasip1/release/cyberagent-analyzer-fixture.wasm \
-            internal/analyzer/embedded/cyberagent-analyzer-fixture.wasm
+            analyzers/target/wasm32-wasip1/release/universal-code-analyzer-fixture.wasm \
+            internal/analyzer/embedded/universal-code-analyzer-fixture.wasm
 
   portable-zip:
     name: Windows dual-product candidate
     needs: dependency-boundaries
     runs-on: windows-latest
     env:
-      TRAVERSE_BOARD_LOCAL_SANDBOX_TEST_HOST_PREP: '1'
+      UNIVERSAL_CODE_LOCAL_SANDBOX_TEST_HOST_PREP: '1'
       STORE_PACKAGE_IDENTITY_NAME: ${{ vars.STORE_PACKAGE_IDENTITY_NAME }}
       STORE_PACKAGE_PUBLISHER: ${{ vars.STORE_PACKAGE_PUBLISHER }}
       STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
@@ -373,7 +373,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           path: |
-            build/desktop/TraverseBoard.exe
+            build/desktop/Universal-Code.exe
             build/desktop/release-metadata.json
             build/desktop/direct-exe-signing-request.json
 
@@ -413,7 +413,7 @@ jobs:
           if ($stable) {
             $required += @(
               "direct-exe-signing-request.json",
-              "TraverseBoard-signed.exe",
+              "Universal-Code-signed.exe",
               "direct-exe-signing-handoff.json"
             )
           }
@@ -424,7 +424,7 @@ jobs:
           foreach ($name in $required) {
             $matches = @($assets | Where-Object { [string]$_.name -ceq $name })
             $maximumSize = switch ($name) {
-              "TraverseBoard-signed.exe" { 536870912 }
+              "Universal-Code-signed.exe" { 536870912 }
               "direct-exe-signing-request.json" { 1048576 }
               "direct-exe-signing-handoff.json" { 1048576 }
               default { 4194304 }
@@ -464,12 +464,12 @@ jobs:
             gh release download $env:RELEASE_VERSION `
               --repo $env:GITHUB_REPOSITORY `
               --pattern 'direct-exe-signing-request.json' `
-              --pattern 'TraverseBoard-signed.exe' `
+              --pattern 'Universal-Code-signed.exe' `
               --pattern 'direct-exe-signing-handoff.json' `
               --dir build/signing
             if ($LASTEXITCODE -ne 0) { throw "Stable signing handoff download failed" }
             $request = Get-Item -LiteralPath build/signing/direct-exe-signing-request.json -Force
-            $signed = Get-Item -LiteralPath build/signing/TraverseBoard-signed.exe -Force
+            $signed = Get-Item -LiteralPath build/signing/Universal-Code-signed.exe -Force
             $handoff = Get-Item -LiteralPath build/signing/direct-exe-signing-handoff.json -Force
             foreach ($item in @($request, $signed, $handoff)) {
               if ($item.PSIsContainer -or
@@ -520,7 +520,7 @@ jobs:
           ./scripts/stage-direct-exe.ps1 `
             -Channel stable `
             -SigningRequestPath build/signing/direct-exe-signing-request.json `
-            -SignedArtifactPath build/signing/TraverseBoard-signed.exe `
+            -SignedArtifactPath build/signing/Universal-Code-signed.exe `
             -SigningHandoffPath build/signing/direct-exe-signing-handoff.json `
             -ExpectedVersion '${{ needs.dependency-boundaries.outputs.version }}' `
             -ExpectedRevision '${{ needs.dependency-boundaries.outputs.revision }}' `
@@ -562,9 +562,9 @@ jobs:
             -Distribution MicrosoftStore `
             -ContractTest `
             -Version 1.0.0.0 `
-            -PackageIdentityName TraverseBoard.CI.Contract `
-            -PackagePublisher 'CN=Traverse Board CI Contract' `
-            -PublisherDisplayName 'Traverse Board CI Contract'
+            -PackageIdentityName UniversalCode.CI.Contract `
+            -PackagePublisher 'CN=Universal-Code CI Contract' `
+            -PublisherDisplayName 'Universal-Code CI Contract'
           ./scripts/verify-msix.ps1 -Action inspect
 
       - name: Restore development MSIX evidence after synthetic Store check
@@ -592,12 +592,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            build/desktop/TraverseBoard.exe
-            build/desktop/TraverseBoard.direct.exe
+            build/desktop/Universal-Code.exe
+            build/desktop/Universal-Code.direct.exe
             build/desktop/direct-exe-signing.json
             build/desktop/direct-exe-signing-request.json
             build/desktop/direct-exe-signing-handoff.json
-            build/desktop/Prayu-portable-*.zip
+            build/desktop/Universal-Code-portable-*.zip
             build/desktop/SHA256SUMS
             build/desktop/verification-SHA256SUMS
             build/desktop/portable-zip-manifest.json
@@ -627,10 +627,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           path: |
-            build/desktop/TraverseBoard.exe
-            build/desktop/TraverseBoard.direct.exe
+            build/desktop/Universal-Code.exe
+            build/desktop/Universal-Code.direct.exe
             build/desktop/direct-exe-signing.json
-            build/desktop/PrayuDesktop.msix
+            build/desktop/Universal-Code.msix
             build/desktop/msix-manifest.json
             build/desktop/release-metadata.json
 
@@ -642,16 +642,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            build/desktop/TraverseBoard.exe
-            build/desktop/TraverseBoard.direct.exe
+            build/desktop/Universal-Code.exe
+            build/desktop/Universal-Code.direct.exe
             build/desktop/direct-exe-signing.json
             build/desktop/direct-exe-signing-request.json
             build/desktop/direct-exe-signing-handoff.json
-            build/desktop/TraverseBoard_${{ env.STORE_PACKAGE_VERSION }}_x64.msix
-            build/desktop/TraverseBoard_${{ env.STORE_PACKAGE_VERSION }}_x64.msixupload
+            build/desktop/Universal-Code_${{ env.STORE_PACKAGE_VERSION }}_x64.msix
+            build/desktop/Universal-Code_${{ env.STORE_PACKAGE_VERSION }}_x64.msixupload
             build/desktop/msix-manifest.json
             build/desktop/release-metadata.json
-            build/desktop/Prayu-portable-*.zip
+            build/desktop/Universal-Code-portable-*.zip
             build/desktop/portable-zip-manifest.json
             build/desktop/standard-code-packaged-e2e.json
             build/desktop/standard-code-product-e2e.json
@@ -728,7 +728,7 @@ jobs:
             -Raw | ConvertFrom-Json
           $archive = Join-Path build/desktop ([string]$manifest.zip_name)
           go run ./cmd/releasegate `
-            --binary build/desktop/TraverseBoard.exe `
+            --binary build/desktop/Universal-Code.exe `
             --archive $archive `
             --portable-manifest build/desktop/portable-zip-manifest.json `
             --release-metadata build/desktop/release-metadata.json `
@@ -762,10 +762,10 @@ jobs:
           IS_PRERELEASE: ${{ needs.portable-zip.outputs.prerelease }}
         run: |
           New-Item -ItemType Directory -Force -Path build/attestation-subjects | Out-Null
-          Copy-Item -LiteralPath build/desktop/TraverseBoard.direct.exe `
-            -Destination build/attestation-subjects/TraverseBoard.exe
+          Copy-Item -LiteralPath build/desktop/Universal-Code.direct.exe `
+            -Destination build/attestation-subjects/Universal-Code.exe
           $directHash = (Get-FileHash -Algorithm SHA256 `
-            -LiteralPath build/attestation-subjects/TraverseBoard.exe).Hash.ToLowerInvariant()
+            -LiteralPath build/attestation-subjects/Universal-Code.exe).Hash.ToLowerInvariant()
           "direct_sha256=$directHash" >> $env:GITHUB_OUTPUT
           if ($env:IS_PRERELEASE -ceq 'false') {
             $storeEvidence = Get-Content -LiteralPath build/store/msix-manifest.json `
@@ -796,13 +796,13 @@ jobs:
         id: direct_provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-path: build/attestation-subjects/TraverseBoard.exe
+          subject-path: build/attestation-subjects/Universal-Code.exe
 
       - name: Attest direct EXE SBOM
         id: direct_sbom
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-path: build/attestation-subjects/TraverseBoard.exe
+          subject-path: build/attestation-subjects/Universal-Code.exe
           sbom-path: build/desktop/sbom.json
 
       - name: Attest Store upload provenance
@@ -900,8 +900,8 @@ jobs:
           $entries = [System.Collections.Generic.List[object]]::new()
           $entries.Add((New-AttestationEntry `
             -Kind direct_exe_provenance `
-            -SubjectPath build/attestation-subjects/TraverseBoard.exe `
-            -SubjectName TraverseBoard.exe `
+            -SubjectPath build/attestation-subjects/Universal-Code.exe `
+            -SubjectName Universal-Code.exe `
             -SubjectHash $env:DIRECT_SHA256 `
             -SourceBundle $env:DIRECT_PROVENANCE_BUNDLE `
             -BundleName direct-exe-provenance.bundle.json `
@@ -909,8 +909,8 @@ jobs:
             -AttestationURL $env:DIRECT_PROVENANCE_URL))
           $entries.Add((New-AttestationEntry `
             -Kind direct_exe_sbom `
-            -SubjectPath build/attestation-subjects/TraverseBoard.exe `
-            -SubjectName TraverseBoard.exe `
+            -SubjectPath build/attestation-subjects/Universal-Code.exe `
+            -SubjectName Universal-Code.exe `
             -SubjectHash $env:DIRECT_SHA256 `
             -SourceBundle $env:DIRECT_SBOM_BUNDLE `
             -BundleName direct-exe-sbom.bundle.json `
@@ -1046,7 +1046,7 @@ jobs:
             -Raw | ConvertFrom-Json
           $archive = Join-Path build/desktop ([string]$manifest.zip_name)
           go run ./cmd/releasegate `
-            --binary build/desktop/TraverseBoard.exe `
+            --binary build/desktop/Universal-Code.exe `
             --archive $archive `
             --portable-manifest build/desktop/portable-zip-manifest.json `
             --release-metadata build/desktop/release-metadata.json `
@@ -1089,9 +1089,9 @@ jobs:
             throw "Artifact attestation index release identity is invalid"
           }
           New-Item -ItemType Directory -Force -Path build/public | Out-Null
-          Copy-Item -LiteralPath build/desktop/TraverseBoard.direct.exe `
-            -Destination build/public/TraverseBoard.exe
-          $directHash = Get-SHA256 build/public/TraverseBoard.exe
+          Copy-Item -LiteralPath build/desktop/Universal-Code.direct.exe `
+            -Destination build/public/Universal-Code.exe
+          $directHash = Get-SHA256 build/public/Universal-Code.exe
           if ([string]$index.direct_exe_sha256 -cne $directHash) {
             throw "Attestation index differs from the staged direct EXE"
           }
@@ -1147,8 +1147,8 @@ jobs:
                 [string]$entry.attestation_url -notmatch '^https://github\.com/') {
               throw "Artifact attestation entry metadata is invalid"
             }
-            $subjectPath = 'build/public/TraverseBoard.exe'
-            $subjectName = 'TraverseBoard.exe'
+            $subjectPath = 'build/public/Universal-Code.exe'
+            $subjectName = 'Universal-Code.exe'
             $subjectHash = $directHash
             if ($kind -ceq 'store_msixupload_provenance') {
               $subjectPath = $storePath
@@ -1195,7 +1195,7 @@ jobs:
           IS_PRERELEASE: ${{ needs.portable-zip.outputs.prerelease }}
         run: |
           $assets = @(
-            "build/public/TraverseBoard.exe",
+            "build/public/Universal-Code.exe",
             "build/desktop/direct-exe-signing.json",
             "build/public/SHA256SUMS",
             "build/desktop/release-metadata.json",
@@ -1276,6 +1276,10 @@ jobs:
           if ([regex]::IsMatch($renderedNotes, '\{\{[^{}\r\n]+\}\}')) {
             throw "Windows release notes contain an unexpanded placeholder"
           }
+          if (-not $renderedNotes.Contains('`Universal-Code.exe`') -or
+              $renderedNotes -match '(?i)Start-[^\r\n]*\.cmd') {
+            throw "Windows release notes must identify the sole direct executable without a launcher"
+          }
           $renderedNotes = $renderedNotes.Replace("`r`n", "`n").TrimEnd([char[]]"`r`n")
           $notesPath = 'build/public/windows-release-notes.md'
           [System.IO.File]::WriteAllText(
@@ -1289,7 +1293,7 @@ jobs:
             throw "The candidate evidence Draft Release is no longer available"
           }
           if ($env:IS_PRERELEASE -ceq 'false') {
-            foreach ($intakeOnly in @('TraverseBoard-signed.exe')) {
+            foreach ($intakeOnly in @('Universal-Code-signed.exe')) {
               gh release delete-asset $env:RELEASE_VERSION $intakeOnly `
                 --repo $env:GITHUB_REPOSITORY --yes
               if ($LASTEXITCODE -ne 0) {
@@ -1328,7 +1332,7 @@ jobs:
             "release", "edit", $env:RELEASE_VERSION,
             "--repo", $env:GITHUB_REPOSITORY,
             "--verify-tag", "--draft=false",
-            "--title", "Traverse Board Desktop $env:RELEASE_VERSION",
+            "--title", "Universal-Code Desktop $env:RELEASE_VERSION",
             "--notes-file", $notesPath
           )
           $publish += "--prerelease=${{ needs.portable-zip.outputs.prerelease }}"

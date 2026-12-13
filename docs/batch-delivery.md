@@ -160,7 +160,7 @@ Review 会再次读取 exact receipt head，重新计算完整 diff/call-chain�
 只有 API 进程持有 control token，并同时满足以下启动条件，且每次执行时关联 Run 仍是 `running`、当前为现代 Full 且进程内激活仍有效，才会接纳这两种验证：
 
 ```powershell
-cyberagent api serve `
+universal-code api serve `
   --enable-permission-control `
   --enable-danger-full-access `
   --enable-batch-validation-execution

@@ -1,5 +1,5 @@
 import type { SessionMessageControlView, ThreadMessageControlView } from "../api/types";
-import { readPrayuLocale } from "../lib/locale";
+import { readUniversalCodeLocale } from "../lib/locale";
 import { useConnectionStore } from "../state/connection";
 import { readV2Route } from "./navigation";
 
@@ -55,7 +55,7 @@ export function notifyTurnReply(result: ThreadMessageControlView | SessionMessag
   const route = readV2Route(window.location.hash, window.location.pathname);
   if (mode === "background" && document.visibilityState === "visible" && document.hasFocus() &&
     route.kind === "thread" && route.threadID === result.thread.id && !route.section) return;
-  const english = readPrayuLocale() === "en-US";
+  const english = readUniversalCodeLocale() === "en-US";
   showTurnNotification(english ? "Universal-Code · Reply ready" : "Universal-Code · 新回复已就绪",
     result.thread.title, result.thread.id);
 }

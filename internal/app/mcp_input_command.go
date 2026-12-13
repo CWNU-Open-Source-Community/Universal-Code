@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 // The CLI talks to the live host; a second process cannot recover pending

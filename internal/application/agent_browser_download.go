@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 )
 
 // agentBrowserDownloadReader is the narrow runtime surface for the operator

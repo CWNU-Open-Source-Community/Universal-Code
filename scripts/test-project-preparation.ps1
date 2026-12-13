@@ -55,8 +55,8 @@ function Write-JSON([string]$Path, [object]$Value) {
 }
 
 function Commit-Fixture([string]$Root, [string]$TestID) {
-    Write-Text (Join-Path $Root '.gitignore') "node_modules/`ndist/`n.traverse-preparation/`n"
-    Write-Text (Join-Path $Root '.prayu/config.yaml') "protocol: project_config.v1`ntest_command_id: $TestID`n"
+    Write-Text (Join-Path $Root '.gitignore') "node_modules/`ndist/`n.universal-code-preparation/`n"
+    Write-Text (Join-Path $Root '.universal-code/config.yaml') "protocol: project_config.v1`ntest_command_id: $TestID`n"
     & git -C $Root init --initial-branch=main --quiet
     if ($LASTEXITCODE -ne 0) { throw 'Fixture Git initialization failed' }
     & git -C $Root config core.autocrlf false
@@ -210,9 +210,9 @@ $api = [Uri]$ApiURL
 if ($api.Scheme -notin @('http', 'https') -or $api.Host -notin @('127.0.0.1', 'localhost', '::1') -or $api.UserInfo -or $api.Query -or $api.Fragment) {
     throw '-ApiURL must identify the authenticated loopback API'
 }
-$readToken = [Environment]::GetEnvironmentVariable('CYBERAGENT_API_READ_TOKEN', 'Process')
-if (-not $readToken) { $readToken = [Environment]::GetEnvironmentVariable('CYBERAGENT_API_TOKEN', 'Process') }
-$controlToken = [Environment]::GetEnvironmentVariable('CYBERAGENT_API_CONTROL_TOKEN', 'Process')
+$readToken = [Environment]::GetEnvironmentVariable('UNIVERSAL_CODE_API_READ_TOKEN', 'Process')
+if (-not $readToken) { $readToken = [Environment]::GetEnvironmentVariable('UNIVERSAL_CODE_API_TOKEN', 'Process') }
+$controlToken = [Environment]::GetEnvironmentVariable('UNIVERSAL_CODE_API_CONTROL_TOKEN', 'Process')
 if (-not $readToken -or -not $controlToken -or $readToken -eq $controlToken) { throw 'Separate API read and control tokens are required in the process environment' }
 if (-not $ReportPath) { $ReportPath = Join-Path $repositoryRoot ('build/project-preparation-acceptance/result-' + [guid]::NewGuid().ToString('N') + '.json') }
 $checks = [Collections.Generic.List[object]]::new()

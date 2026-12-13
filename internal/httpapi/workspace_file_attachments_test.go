@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 func TestWorkspaceFileAttachmentHTTPUploadLookupDownloadAndGates(t *testing.T) {
@@ -36,7 +36,7 @@ func TestWorkspaceFileAttachmentHTTPUploadLookupDownloadAndGates(t *testing.T) {
 		t.Fatalf("lookup %#v", obs)
 	}
 	response = performSessionMessageRequest(t, api, http.MethodGet, path+"/"+uploaded.Attachment.ID+"/content", testAccessToken, "", "", nil)
-	if response.Code != 200 || !bytes.Equal(response.Body.Bytes(), raw) || response.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "attachment;") || response.Header().Get("X-Cyberagent-Content-SHA256") != uploaded.Attachment.SHA256 {
+	if response.Code != 200 || !bytes.Equal(response.Body.Bytes(), raw) || response.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "attachment;") || response.Header().Get("X-Universal-Code-Content-SHA256") != uploaded.Attachment.SHA256 {
 		t.Fatalf("raw download %d %v", response.Code, response.Header())
 	}
 	for _, readPath := range []string{path + "/request", path + "/" + uploaded.Attachment.ID, path + "/" + uploaded.Attachment.ID + "/content"} {

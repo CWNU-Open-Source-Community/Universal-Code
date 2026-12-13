@@ -1,8 +1,8 @@
 package application
 
 import (
-	"cyberagent-workbench/internal/domain"
 	"database/sql"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"testing"
 	"time"
 )

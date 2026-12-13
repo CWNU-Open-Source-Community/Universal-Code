@@ -19,17 +19,17 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 )
 
 // This opt-in verifier executes only the fixture created below. The operator
 // supplies absolute paths; product preparation never falls back to host tools.
-// Set TRAVERSE_PNPM_TEST_NODE and TRAVERSE_PNPM_TEST_CLI (pnpm 10.28.1's CLI JS
+// Set UNIVERSAL_CODE_PNPM_TEST_NODE and UNIVERSAL_CODE_PNPM_TEST_CLI (pnpm 10.28.1's CLI JS
 // file), then run go test ./internal/dependencycache -run TestPNPMNativeWorkspacePreparation -v.
 func TestPNPMNativeWorkspacePreparation(t *testing.T) {
-	node, cli := os.Getenv("TRAVERSE_PNPM_TEST_NODE"), os.Getenv("TRAVERSE_PNPM_TEST_CLI")
+	node, cli := os.Getenv("UNIVERSAL_CODE_PNPM_TEST_NODE"), os.Getenv("UNIVERSAL_CODE_PNPM_TEST_CLI")
 	if node == "" || cli == "" {
-		t.Skip("set TRAVERSE_PNPM_TEST_NODE and TRAVERSE_PNPM_TEST_CLI to opt into native pnpm verification")
+		t.Skip("set UNIVERSAL_CODE_PNPM_TEST_NODE and UNIVERSAL_CODE_PNPM_TEST_CLI to opt into native pnpm verification")
 	}
 	for _, tool := range []string{node, cli} {
 		if info, err := os.Stat(tool); !filepath.IsAbs(tool) || err != nil || !info.Mode().IsRegular() {

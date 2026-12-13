@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 func writeConfig(t *testing.T, dir, content string) string {

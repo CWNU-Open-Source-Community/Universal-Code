@@ -3,7 +3,7 @@
 - Vocabulary version: `canonical-vocabulary.v1`
 - Evidence baseline: `main@0751fadbe74feb7640750e4944643e14c41acaa2`
 - Authority: [ADR 0135](../adr/0135-pre-1-0-product-convergence.md)
-- Builds on: [ADR 0124](../adr/0124-traverse-board-branding-migration.md),
+- Builds on: [ADR 0124](../adr/0124-previous-branding-decision.md),
   [ADR 0132](../adr/0132-thread-identity-run-succession.md), and
   [ADR 0134](../adr/0134-unified-thread-transcript.md)
 
@@ -34,48 +34,9 @@ semantic distinctions above.
 | `/runs/{id}` and `/sessions/{id}` | Diagnostic and compatibility routes | Link from advanced diagnostics, not primary task navigation | Supported throughout API v1; Thread remains canonical URL |
 | `cyber` / `ctf` Surface or mode labels | Early compatibility/extension skeleton | Do not imply autonomous offensive features or a second product | Read existing configs/rows; new core UX does not promote them |
 
-## Brand and technical compatibility identifiers
+## Universal-Code identity
 
-| Identifier | Canonical user message | Retention rule |
-| --- | --- | --- |
-| `Traverse Board · 针路簿` | Product name | Canonical display brand |
-| `cyberagent` | “Traverse Board CLI (`cyberagent`)” on first use | Active CLI compatibility identity; no rename without a separate major migration ADR, aliases, and script fixtures |
-| `cyberagent-workbench` | Technical Go module identity | Indefinite compatibility; not user-facing branding debt |
-| `CYBERAGENT_*`, `CYBERAGENT_HOME`, `.cyberagent-workbench` | “Traverse Board compatibility environment/data identity” in migration docs | Indefinite until an explicit dual-lookup migration proves credential/data/restart behavior |
-| `.prayu/config.yaml`, `.prayu/instructions.md`, `.prayu/rules/**` | “Traverse Board project configuration (`.prayu/...`)” on first use | External durable path; rename requires dual-read, precedence/conflict rules and retirement window |
-| `Prayu`, `PrayuDesktop`, `prayu.*`, `prayu-web` | Historical display or package/storage compatibility identity | Keep where package/install/browser/build compatibility requires it; do not revive as a second product |
-| `TraverseBoard.exe` | Windows public executable | Canonical from ADR 0125; historical release assets remain immutable |
-
-## Compatibility periods
-
-- **UI and ordinary documentation:** converge through
-  [#166](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/166).
-  Copy can change immediately because it does not change identity or authority.
-- **CLI help:** add canonical explanations first. Existing executable, commands,
-  flags, and machine-readable fields remain until a separate ADR provides aliases,
-  two tagged prereleases and at least 90 days of deprecation.
-- **HTTP/OpenAPI v1:** `/threads` is canonical. Existing `/runs`, `/sessions`, DTO
-  fields and enum/protocol values remain for all of API v1. Removal requires an API
-  major version, dual-client fixtures, export path, and the same minimum deprecation
-  window.
-- **SQLite and event identities:** retain indefinitely unless a semantic schema
-  change—not presentation preference—requires a versioned migration. Cosmetic table,
-  column, event, operation separator, or fingerprint renames are prohibited.
-- **Exported/package protocols:** follow their external-durable protocol retirement
-  rule; a UI alias cannot shorten it.
-
-## Migration order
-
-1. Publish this glossary and annotate Product Scope/architecture references.
-2. Change ordinary React/Desktop copy, navigation, empty states and accessibility
-   names to Thread/Run/Step/Tool Item/Workspace; retain advanced diagnostic labels.
-3. Align CLI help and human-readable errors while preserving commands, flags, exit
-   codes and machine fields.
-4. Align user documentation, examples, logs and event descriptions; do not rename
-   stable event types or JSON keys.
-5. Add API aliases only when a concrete user need exists; keep API v1 readers/routes.
-6. Consider persistent identity changes only in a separate semantic migration with
-   backup, fixtures, dual-read, rollback and authority-equivalence proof.
+Use the [current naming and migration table](../branding/compatibility-matrix.md) for executable names, client settings and public fields. [ADR 0214](../adr/0214-universal-code-identity.md) supersedes the earlier transition plan. Immutable receipts and previously applied database migrations retain their original bytes.
 
 ## Copy and error rules
 

@@ -2,7 +2,7 @@ package application
 
 import (
 	"context"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // A committed submission has already passed the prompt boundary. Retries must

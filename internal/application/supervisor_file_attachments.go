@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func (s *AgentRunner) supervisorMessagesWithOriginalFiles(ctx context.Context, turn domain.SupervisorTurn, messages []llm.Message, runtime supervisorCommandRuntimeTools) ([]llm.Message, error) {
@@ -54,7 +54,7 @@ func (s *AgentRunner) supervisorMessagesWithOriginalFiles(ctx context.Context, t
 		note += fmt.Sprintf("Coverage: %d earlier original files are outside this bounded input set. Their saved bytes and history are unchanged. Ask the operator to attach an earlier file again when it is needed; do not claim to read omitted files from this manifest.\n", set.OmittedCount)
 	}
 	if supportsOriginalAttachmentInputs(runtime.Adapter) {
-		note += "The currently offered command_runtime tools provide these exact original bytes through the fixed TRAVERSE_ATTACHMENTS_DIR environment variable. Join that directory with each relative_path; in PowerShell use Join-Path $env:TRAVERSE_ATTACHMENTS_DIR '<relative_path>'. The host path is injected by the runtime, never supplied in command environment. Use existing authorized commands to inspect or extract only when the task needs it. For temporary extraction use the runtime TEMP/TMP directory; do not extract into the source repository unless the user requested that edit. Local Sandbox mounts the original inputs read-only; native Full Access retains its existing host permissions and is not a read-only OS sandbox.\n"
+		note += "The currently offered command_runtime tools provide these exact original bytes through the fixed UNIVERSAL_CODE_ATTACHMENTS_DIR environment variable. Join that directory with each relative_path; in PowerShell use Join-Path $env:UNIVERSAL_CODE_ATTACHMENTS_DIR '<relative_path>'. The host path is injected by the runtime, never supplied in command environment. Use existing authorized commands to inspect or extract only when the task needs it. For temporary extraction use the runtime TEMP/TMP directory; do not extract into the source repository unless the user requested that edit. Local Sandbox mounts the original inputs read-only; native Full Access retains its existing host permissions and is not a read-only OS sandbox.\n"
 	} else {
 		note += "No currently offered command runtime supports original attachment access for this execution mode/backend. The originals remain saved and downloadable, but no usable shell path is claimed in this request. Do not fabricate a read or silently change execution permissions.\n"
 	}

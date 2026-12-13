@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 // A legacy queued attachment could already have a Session evidence row before

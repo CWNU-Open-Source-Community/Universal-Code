@@ -7,9 +7,9 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 )
 
 const standardCodeDeliverySelect = `SELECT payload_json FROM standard_code_deliveries`

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileattachment"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileattachment"
 	"mime"
 )
 
@@ -121,7 +121,7 @@ func (a *API) serveWorkspaceFileAttachment(writer http.ResponseWriter, request *
 		writer.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": image.Name}))
 		writer.Header().Set("Content-Length", strconv.Itoa(image.ByteSize))
 		writer.Header().Set("ETag", `"`+image.SHA256+`"`)
-		writer.Header().Set("X-Cyberagent-Content-SHA256", image.SHA256)
+		writer.Header().Set("X-Universal-Code-Content-SHA256", image.SHA256)
 		writer.Header().Set("Cache-Control", "no-store")
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write(data)

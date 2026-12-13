@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
 )
 
 func TestSchemaV229PreservesHookAuditsAndAcceptsCapOutcome(t *testing.T) {

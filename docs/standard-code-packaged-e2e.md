@@ -12,10 +12,10 @@ Git 仓库。生成器不下载依赖，不读取全局 Git 配置，并固定 S
 
 | 仓库 | 初始验证 | 固定 HEAD | 固定 tree |
 |---|---|---|---|
-| Go | `go test ./...` | `29556f97e714bf3396d35a3492b1cf8d6e676f72` | `67cc3a9967259486939122ba27372a6bbe5a1d2d` |
-| Node.js | `node --test` | `731bbef417f13ee5c3294b31061a03f8a0c24eb9` | `0ae71653ff28df8563134ed18dc2c62bdd5c526c` |
-| Python | `python -m unittest discover -s tests` | `03598dfa0dd67acc6a29ffc18b9513abe092dd0f` | `c6773735c0fa679dd6d86190306f87cb6858bae8` |
-| Rust | `cargo test --offline` | `7b015d6c035137d926a106962369bdfaf0360b80` | `5ed4f705ec66beeaebd6389f9ddca98cc7332452` |
+| Go | `go test ./...` | `5c2f58a6fa23557f61d2f0c3da90cd1fa62e12a5` | `67cc3a9967259486939122ba27372a6bbe5a1d2d` |
+| Node.js | `node --test` | `33d8c612a497b16db210887ccb0b4d0b742275f7` | `54e162f433a99749b6ac6aecab1a1dc9fd100caf` |
+| Python | `python -m unittest discover -s tests` | `c9b2063642508362a20340289d782f4c63830bff` | `c6773735c0fa679dd6d86190306f87cb6858bae8` |
+| Rust | `cargo test --offline` | `53f640be1953113c4622797858d4331150ae8785` | `5ed4f705ec66beeaebd6389f9ddca98cc7332452` |
 
 每个初始验证都必须以真实非零退出码失败；应用仓库对应的固定 repair patch 后，
 同一命令必须通过并满足 `git diff --check`。这证明 E2E 使用的是可修复的真实失败，
@@ -67,12 +67,12 @@ Local 和 Docker 用例共享同一个稳定 expected outcome 与 evidence 合�
 
 `scripts/standard-code-packaged-e2e.ps1` 只接受仓库内的 release output，并对
 `portable-zip-manifest.json`、`release-metadata.json`、ZIP 和解压后的
-`TraverseBoard.exe` 做摘要与 revision 绑定。随后它会：
+`Universal-Code.exe` 做摘要与 revision 绑定。随后它会：
 
 1. 运行四仓库 fail/repair/pass oracle；
 2. 解压 manifest 指定的确切 ZIP，不使用顶层构建 EXE 代替；
-3. 在独立 `CYBERAGENT_HOME` 中启动默认模式，确认 SQLite store 非空、本次 PID
-   拥有产品窗口类 `CyberAgentWorkbench` 且响应有界 `WM_NULL` 探测，750ms 后复核；
+3. 在独立 `UNIVERSAL_CODE_HOME` 中启动默认模式，确认 SQLite store 非空、本次 PID
+   拥有产品窗口类 `UniversalCode` 且响应有界 `WM_NULL` 探测，750ms 后复核；
    确认宿主 EXE 没有 TCP listener，尝试隐藏窗口的 `WM_CLOSE`，并保证精确 owned cleanup；
 4. 启动安全 `--operator-preview`，强杀后复用同一 store 重开，再次保证精确 owned
    cleanup；隐藏启动下未观察到 graceful exit 时会如实记录 force-cleanup fallback；
@@ -125,17 +125,17 @@ Issue #181 增加独立的 packaged-only executor。入口属于固定 conforman
 下面三个参数同时且单独出现时才会运行；它不会继承 Desktop 默认 capability bundle：
 
 ```powershell
-$env:CYBERAGENT_STANDARD_CODE_DOCKER_IMAGE_DIGEST = `
+$env:UNIVERSAL_CODE_STANDARD_CODE_DOCKER_IMAGE_DIGEST = `
   'sha256:<reviewed-fixed-image-digest>'
 
-& .\TraverseBoard.exe `
+& .\Universal-Code.exe `
   --standard-code-attack-matrix `
   --attack-matrix-root 'D:\evidence\standard-code-attack-<new-id>' `
-  --candidate-archive 'D:\release\Prayu-portable-v0.1.0-windows-amd64.zip'
+  --candidate-archive 'D:\release\Universal-Code-portable-v0.1.0-windows-amd64.zip'
 ```
 
 `--attack-matrix-root` 必须是不存在的 `standard-code-attack-*` 目录，ZIP 中的
-`TraverseBoard.exe` 必须与正在运行的 EXE 逐字节一致，release metadata 必须绑定干净的
+`Universal-Code.exe` 必须与正在运行的 EXE 逐字节一致，release metadata 必须绑定干净的
 40 位 source commit 并证明 EXE/ZIP reproducible。executor 随后在同一候选程序内：
 
 1. 重新 materialize 固定四仓库与 39 项矩阵，固定 manifest/matrix SHA-256；

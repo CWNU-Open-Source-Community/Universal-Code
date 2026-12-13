@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/codeintel"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/codeintel"
 )
 
 type codeIntelSourceFake struct {

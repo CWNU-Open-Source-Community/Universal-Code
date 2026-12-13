@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/outputsafe"
-	"cyberagent-workbench/internal/packagede2e"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/outputsafe"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 
 	"golang.org/x/sys/windows"
 )
@@ -92,7 +92,7 @@ func TestStandardCodeSecurityRecoveryDirectoryNamesAreBoundAndDistinct(t *testin
 }
 
 func TestSetStandardCodeSecurityEnvironmentRestoresHostState(t *testing.T) {
-	const name = "TRAVERSE_BOARD_ISSUE181_ENVIRONMENT_TEST"
+	const name = "UNIVERSAL_CODE_ISSUE181_ENVIRONMENT_TEST"
 	t.Cleanup(func() { _ = os.Unsetenv(name) })
 	if err := os.Setenv(name, "original"); err != nil {
 		t.Fatal(err)

@@ -53,7 +53,7 @@ it("allows background windows and settings, and localizes notification text", ()
   expect(notifications).toHaveLength(1);
   vi.mocked(document.hasFocus).mockReturnValue(true);
   window.history.replaceState(null, "", "#/threads/thread-one/settings/general");
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   notifyTurnReply(reply());
   expect(notifications[1].title).toBe("Universal-Code · Reply ready");
 });

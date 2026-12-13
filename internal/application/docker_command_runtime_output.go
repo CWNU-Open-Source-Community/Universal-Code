@@ -10,10 +10,10 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/standardcode"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcode"
 )
 
 // This key and collector exist only for one live Command Runtime request.
@@ -183,7 +183,7 @@ func dockerOutputDiagnostic(notices []string) string {
 	if len(notices) == 0 {
 		return ""
 	}
-	return "\n[Traverse Docker output] " + strings.Join(notices, " ") + "\n"
+	return "\n[Universal-Code Docker output] " + strings.Join(notices, " ") + "\n"
 }
 
 func dockerOutputPrefix(value string, maximum int) string {

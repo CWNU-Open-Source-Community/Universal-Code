@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 // The operation-key contract (normalized UTF-8, 16-256 bytes, no

@@ -1,7 +1,7 @@
 package domain
 
 import (
-	"cyberagent-workbench/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
 	"time"
 )
 

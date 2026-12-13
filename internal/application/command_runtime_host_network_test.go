@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestFullAccessHostCommandNetworkRunsOnceAndRejectsOldGrant(t *testing.T) {
@@ -111,12 +111,12 @@ func TestFullAccessHostCommandNetworkRunsOnceAndRejectsOldGrant(t *testing.T) {
 	if err != nil || listErr != nil || before.ResultJSON != after.ResultJSON || requests.Load() != 1 || len(jobs) != 1 || jobs[0].ID != result.Jobs[0].ID {
 		t.Fatalf("network replay duplicated or changed receipt: %v %v", err, listErr)
 	}
-	if os.Getenv("TRAVERSE_HOST_NETWORK_SMOKE") == "1" {
+	if os.Getenv("UNIVERSAL_CODE_HOST_NETWORK_SMOKE") == "1" {
 		gitInput := input
 		gitInput.Commands = append([]runner.CommandRuntimeSpec(nil), input.Commands...)
-		gitInput.Commands[0].Script = "git ls-remote https://github.com/CWNU-Open-Source-Community/Traverse-Board.git HEAD"
+		gitInput.Commands[0].Script = "git ls-remote https://github.com/CWNU-Open-Source-Community/Universal-Code.git HEAD"
 		gitInput.Commands[0].Purpose = "read a public Git HEAD through the host proxy"
-		if proxy := os.Getenv("TRAVERSE_HOST_NETWORK_SMOKE_PROXY"); proxy != "" {
+		if proxy := os.Getenv("UNIVERSAL_CODE_HOST_NETWORK_SMOKE_PROXY"); proxy != "" {
 			gitInput.Commands[0].Environment = []runner.CommandRuntimeEnvironment{
 				{Name: "HTTP_PROXY", Value: proxy},
 				{Name: "HTTPS_PROXY", Value: proxy},
@@ -137,7 +137,7 @@ func TestFullAccessHostCommandNetworkRunsOnceAndRejectsOldGrant(t *testing.T) {
 				switch strings.ToUpper(name) {
 				case "HTTPS_PROXY":
 					bridgeURL = value
-				case "CYBERAGENT_HOST_PROXY_ROUTE_SHA256":
+				case "UNIVERSAL_CODE_HOST_PROXY_ROUTE_SHA256":
 					routeDigest = value
 				}
 			}

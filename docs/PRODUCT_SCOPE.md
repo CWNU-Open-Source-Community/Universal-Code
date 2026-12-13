@@ -1,4 +1,4 @@
-# Traverse Board · 针路簿产品范围 / Product Scope
+# Universal-Code产品范围 / Product Scope
 
 更新日期 / Last updated: 2026-08-25
 
@@ -8,7 +8,7 @@ This document is the authority for current product scope. If a historical task, 
 
 ## 当前核心 / Active Core
 
-针路簿当前开发的是通用、本地优先的 AI Agent Harness 与 Code Agent 产品面：
+Universal-Code当前开发的是通用、本地优先的 AI Agent Harness 与 Code Agent 产品面：
 
 - Thread、Run、Step/Tool Item、Run-local Session、检查点、恢复、取消、预算和事件流；
 - Provider 路由、资格校验、公开流式回复、上下文压缩和结构化记忆；
@@ -30,7 +30,7 @@ The active product is a general-purpose, local-first AI Agent Harness and Code A
 
 | Tier | 当前范围 / Current scope |
 |---|---|
-| Active | Windows Desktop、React Thread 工作台、`cyberagent` CLI、loopback HTTP/OpenAPI，以及通过同一 Go Application 合同进入的核心能力 |
+| Active | Windows Desktop、React Thread 工作台、`universal-code` CLI、loopback HTTP/OpenAPI，以及通过同一 Go Application 合同进入的核心能力 |
 | Maintenance-only | Bubble Tea TUI、headless event/CI 命令、旧 Run/Session 诊断视图；只做安全、兼容、数据丢失和严重缺陷修复 |
 | Extension-only | MCP、Plugin/Hook、第三方 Skill、Rust/WASI Analyzer、CTF/cyber add-on skeleton；扩展合同受支持，但不是核心发布依赖 |
 | Deferred | hosted/multi-tenant、Linux/mobile/editor 原生全客户端、公开扩展市场与自主攻防包 |

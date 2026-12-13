@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
 )
 
 // CommandServiceReadiness is a point-in-time observation, not a network grant

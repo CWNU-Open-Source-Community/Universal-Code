@@ -1,5 +1,7 @@
 # 活动与执行记录状态：呈现收敛验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_STATUS_PRESENTATION_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-12，Asia/Hong_Kong。实施树：`<workspace>`。用户在区分 Thread 续聊与 Run 生命周期后，明确要求“按你说的，更改呈现”。本批是呈现修正，不是重新实施任务恢复或后端连续性。
@@ -36,7 +38,7 @@
 
 ## 本地包与收尾
 
-最终 [TraverseBoard-UX-Status-Presentation.exe]（本地保留证据，未公开：`output/playwright/ux-status-presentation/delivery-final/TraverseBoard-UX-Status-Presentation.exe`），104962560B，SHA256 `0c3bae2872d1ae7a49447b32d370855f08aa02251b523b59270f8ff1ea401f6d`。版本 `v0.1.0-ux-status-presentation`，07:37本地构建退出0；20项静态通过，1736源码输入构建前后不变、116前端资产精确内嵌。root另行运行验证并保存 `delivery-final/root-independent-artifact-validation.json`，结果及SHA一致。EXE没有启动，这是未提交本地预览，不是签名发布。
+最终 [UniversalCode-UX-Status-Presentation.exe]（本地保留证据，未公开：`output/playwright/ux-status-presentation/delivery-final/UniversalCode-UX-Status-Presentation.exe`），104962560B，SHA256 `0c3bae2872d1ae7a49447b32d370855f08aa02251b523b59270f8ff1ea401f6d`。版本 `v0.1.0-ux-status-presentation`，07:37本地构建退出0；20项静态通过，1736源码输入构建前后不变、116前端资产精确内嵌。root另行运行验证并保存 `delivery-final/root-independent-artifact-validation.json`，结果及SHA一致。EXE没有启动，这是未提交本地预览，不是签名发布。
 
 初版 `delivery-verified` 已用 `SUPERSEDED.md` 标明缺少末轮附件提示修正；其包与日志保留，不能作为本批最终试用包。
 

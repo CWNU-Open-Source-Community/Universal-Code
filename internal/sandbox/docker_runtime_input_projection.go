@@ -24,7 +24,7 @@ const (
 	DockerRuntimeInputProjectionTrustClass          = "handoff_bound_projection_plan_unapplied"
 	DockerRuntimeInputProjectionKindManifestMount   = "manifest_directory_mount"
 	DockerRuntimeInputProjectionKindArtifacts       = "input_artifact_directory"
-	DockerRuntimeArtifactTarget                     = "/cyberagent-input/artifacts"
+	DockerRuntimeArtifactTarget                     = "/universal-code-input/artifacts"
 	MaxDockerRuntimeInputProjections                = MaxMounts + 1
 )
 
@@ -899,11 +899,11 @@ func dockerRuntimeInputProjectionVolumeName(manifestFingerprint, runtimeBindingF
 ) string {
 	seed := fingerprint("sandbox_docker_runtime_input_volume.v1", manifestFingerprint,
 		runtimeBindingFingerprint, bundleDigest, kind, strconv.Itoa(mountOrdinal), target)
-	return "cyberagent-runtime-" + seed[:24]
+	return "universal-code-runtime-" + seed[:24]
 }
 
 func validDockerRuntimeInputVolumeName(value string) bool {
-	const prefix = "cyberagent-runtime-"
+	const prefix = "universal-code-runtime-"
 	if len(value) != len(prefix)+24 || !strings.HasPrefix(value, prefix) {
 		return false
 	}

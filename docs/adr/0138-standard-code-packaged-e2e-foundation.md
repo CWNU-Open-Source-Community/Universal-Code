@@ -1,5 +1,7 @@
 # ADR 0138: Hash-Bound Standard Code Packaged E2E Foundation
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0138-standard-code-packaged-e2e-foundation.md)
+
 - Status: Accepted
 - Date: 2026-08-25
 - Scope: GitHub Issue #140 foundation; no schema change
@@ -38,7 +40,7 @@ offline dependency settings and bounded output/time.
 
 The Windows packaged harness consumes the release manifest rather than choosing an
 EXE by glob. It verifies the ZIP and extracted EXE hashes, uses an isolated
-`CYBERAGENT_HOME`, launches both conservative default mode and safe
+`UNIVERSAL_CODE_HOME`, launches both conservative default mode and safe
 `--operator-preview`, checks store startup, no host TCP listener, kill/reopen,
 an attempted hidden-window close with exact force-cleanup fallback, fixture
 immutability, synthetic-secret non-persistence, and owned candidate cleanup. It

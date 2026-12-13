@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/plugins"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/plugins"
 )
 
 func TestPortableSkillCLIUpgradeDisableThenEnableAndReplay(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	directory := filepath.Join(t.TempDir(), "cli-upgrade")
 	if err := os.Mkdir(directory, 0700); err != nil {
 		t.Fatal(err)

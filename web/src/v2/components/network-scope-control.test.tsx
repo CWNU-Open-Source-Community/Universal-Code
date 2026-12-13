@@ -9,11 +9,11 @@ function render(ui: ReactElement) {
   return renderComponent(<LocaleProvider>{ui}</LocaleProvider>);
 }
 
-beforeEach(() => localStorage.setItem("prayu.locale.v1", "zh-CN"));
+beforeEach(() => localStorage.setItem("universal-code.locale.v1", "zh-CN"));
 
 describe("V2NetworkScopeControl", () => {
   it("keeps web access approval explicit in English and preserves exact domains", async () => {
-    localStorage.setItem("prayu.locale.v1", "en-US");
+    localStorage.setItem("universal-code.locale.v1", "en-US");
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<V2NetworkScopeControl mode="rules" onChange={onChange} targets={[]} />);

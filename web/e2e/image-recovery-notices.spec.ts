@@ -35,7 +35,7 @@ for (const mode of ["single", "mixed"] as const) {
       return { imageKey, image, creationKey, creation };
     }, { workspaceID, mixed: mode === "mixed" });
     for (const theme of ["light", "dark"] as const) {
-      await page.evaluate((value) => localStorage.setItem("prayu.theme", value), theme);
+      await page.evaluate((value) => localStorage.setItem("universal-code.theme", value), theme);
       await page.reload(); await connect();
       await expect(page.getByRole("button", { name: "丢弃记录", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();

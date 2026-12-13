@@ -2,8 +2,8 @@ package toolgateway
 
 import (
 	"context"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 	"os"
 	"path/filepath"
 	"strings"

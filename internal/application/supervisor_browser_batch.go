@@ -3,8 +3,8 @@ package application
 import (
 	"fmt"
 
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // Validate only newly prepared calls, after their schemas and current authority

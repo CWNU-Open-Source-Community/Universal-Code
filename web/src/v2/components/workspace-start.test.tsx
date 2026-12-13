@@ -14,7 +14,7 @@ vi.mock("../../lib/desktop-bridge", () => ({
 }));
 afterEach(cleanup);
 beforeEach(() => {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   vi.clearAllMocks();
   vi.mocked(desktop.desktopWorkspaceImportEnabled).mockReturnValue(false);
 });
@@ -43,7 +43,7 @@ it("explains unavailable import and restores keyboard focus without allowing cre
 });
 
 it("creates with an explicit name and source folder only after the final confirmation", async () => {
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   const importer = vi.fn().mockResolvedValue({ workspace });
   const onSelect = show({ hasWorkspaceImport: true, importWorkspace: importer });
   const user = userEvent.setup();

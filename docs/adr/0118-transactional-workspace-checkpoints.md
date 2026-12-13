@@ -1,5 +1,7 @@
 # ADR 0118: 事务化 Workspace Checkpoint、Rewind 与 Fork / Transactional Workspace Checkpoints, Rewind, and Fork
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0118-transactional-workspace-checkpoints.md)
+
 Date: 2026-08-19
 
 ## Status / 状态
@@ -171,7 +173,7 @@ in-flight writer.
   and confirmation, Undo/Redo/Rewind, manual capture, and Fork name/branch fields.
   React neither submits nor receives an absolute worktree path; Go derives a
   deterministic absent sibling from the trusted source root and operation digest.
-- CLI exposes `cyberagent workspace checkpoint timeline|capture|preview|rewind|undo|redo|fork`.
+- CLI exposes `universal-code workspace checkpoint timeline|capture|preview|rewind|undo|redo|fork`.
 - OpenAPI exposes GET/POST timeline/capture plus `/preview`, `/rewind`, `/undo`,
   `/redo`, and `/fork`. Mutations require the control bearer and explicit
   confirmation; timeline uses the read bearer.

@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cyberagent-workbench/internal/rootfs"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 // Docker resolves fixed image executables without consulting the host PATH.

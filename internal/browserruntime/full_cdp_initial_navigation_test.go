@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 type initialNavigationStarter struct {

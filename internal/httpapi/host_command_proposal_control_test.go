@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 type hostCommandProposalControllerStub struct {
@@ -70,7 +70,7 @@ func testHostCommandProposalView(t *testing.T, runID, missionID, sessionID,
 		ExecutablePath:    `C:\Program Files\Go\bin\go.exe`,
 		ExecutableSHA256:  strings.Repeat("a", 64),
 		Argv:              []string{"test", "./internal/application"},
-		WorkingDirectory:  `D:\GitProjects\Prayu`,
+		WorkingDirectory:  `D:\GitProjects\Universal-Code`,
 		EnvironmentPolicy: runner.HostEnvironmentPolicy,
 		EnvironmentKeys:   []string{"PATH", "SYSTEMROOT"},
 		EnvironmentSHA256: strings.Repeat("b", 64),

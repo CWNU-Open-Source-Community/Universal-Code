@@ -11,16 +11,16 @@ import (
 	"path/filepath"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
-	"cyberagent-workbench/internal/standardcode"
-	"cyberagent-workbench/internal/toolcontract"
-	"cyberagent-workbench/internal/workspace"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcode"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 // Only the application installs this selector. Recipes never choose an adapter
@@ -272,7 +272,7 @@ func (s *GitAdvancedService) gitAdvancedProfileAllowed(profile domain.RunExecuti
 }
 
 func gitBisectHostEnvironment(resolved *runner.CommandRuntimeResolvedSpec) error {
-	cacheRoot := filepath.Join(os.TempDir(), "cyberagent-git-bisect-cache")
+	cacheRoot := filepath.Join(os.TempDir(), "universal-code-git-bisect-cache")
 	if err := os.MkdirAll(cacheRoot, 0700); err != nil {
 		return errors.New("Git bisect recipe cache is unavailable")
 	}

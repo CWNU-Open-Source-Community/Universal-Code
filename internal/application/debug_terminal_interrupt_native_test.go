@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/outputsafe"
-	terminalruntime "cyberagent-workbench/internal/terminal"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/outputsafe"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestDebugTerminalInterruptForegroundHelper(t *testing.T) {
@@ -33,8 +33,8 @@ func TestDebugTerminalInterruptForegroundHelper(t *testing.T) {
 func TestDebugTerminalInterruptNativeForegroundPreservesShell(t *testing.T) {
 	switch runtime.GOOS {
 	case "windows":
-		if os.Getenv("CYBERAGENT_TEST_WINDOWS_CONPTY") != "1" {
-			t.Skip("set CYBERAGENT_TEST_WINDOWS_CONPTY=1 to run the real ConPTY interrupt test")
+		if os.Getenv("UNIVERSAL_CODE_TEST_WINDOWS_CONPTY") != "1" {
+			t.Skip("set UNIVERSAL_CODE_TEST_WINDOWS_CONPTY=1 to run the real ConPTY interrupt test")
 		}
 	case "linux":
 	default:

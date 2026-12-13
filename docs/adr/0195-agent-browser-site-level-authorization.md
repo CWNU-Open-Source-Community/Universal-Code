@@ -1,5 +1,7 @@
 # ADR 0195: Agent browser site-level authorization for Ask and Auto
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0195-agent-browser-site-level-authorization.md)
+
 - Status: Proposed
 - Date: 2026-11-05
 - Scope: agent browser session authority and runtime navigation controls
@@ -118,7 +120,7 @@ Full CDP products.
 - Explicit block lists (the deny half of Codex's per-site allow/block model):
   unnecessary — navigation outside the declared allow set already fails closed, so a
   block list adds no enforcement the default-deny set does not already provide.
-- Origins from project config: rejected — `.prayu` is untrusted input and must never
+- Origins from project config: rejected — `.universal-code` is untrusted input and must never
   widen runtime reach; only an operator surface may declare origins.
 - Per-navigation operator approval for every request: rejected — unusable for real
   workflows; per-origin declaration plus per-origin additions is the granularity the

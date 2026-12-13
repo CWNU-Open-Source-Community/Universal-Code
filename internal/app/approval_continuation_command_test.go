@@ -13,16 +13,16 @@ import (
 	"sync"
 	"testing"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 type cliApprovalProvider struct {
@@ -140,7 +140,7 @@ func newCLIApprovalFixtureWithPermission(t *testing.T, home string,
 	continuation *llm.ChatResponse, permission domain.RunExecutionPermissionMode,
 ) cliApprovalFixture {
 	t.Helper()
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func decideCLIApprovalFixture(t *testing.T, fixture cliApprovalFixture,
 
 func TestCLIApprovalCompletedContinuationReplaysWithoutModelOrTool(t *testing.T) {
 	home := newCanonicalCLIHome(t)
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	fixture := newCLIApprovalFixture(t, home,
 		cliApprovalTextResponse(t, "reviewed source observed"))
 	defer fixture.state.Close()
@@ -317,7 +317,7 @@ func TestCLIApprovalCompletedContinuationReplaysWithoutModelOrTool(t *testing.T)
 
 func TestCLIApprovalDenyContinuesOnceAndReplaysAcrossApps(t *testing.T) {
 	home := newCanonicalCLIHome(t)
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	fixture := newCLIApprovalFixture(t, home,
 		cliApprovalTextResponse(t, "denial observed"))
 	defer fixture.state.Close()
@@ -359,7 +359,7 @@ func TestCLIApprovalContinuationRequiresInvocationFullConfirmation(t *testing.T)
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			fixture := newCLIApprovalFixtureWithPermission(t, home,
 				cliApprovalTextResponse(t, "exact denial observed"), test.permission)
 			defer fixture.state.Close()
@@ -453,7 +453,7 @@ func TestCLIApprovalDoesNotWakePausedOrCancelledRun(t *testing.T) {
 	for _, status := range []domain.RunStatus{domain.RunPaused, domain.RunCancelled} {
 		t.Run(string(status), func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			continuation := cliApprovalTextResponse(t, "must not be used")
 			if status == domain.RunPaused {
 				continuation = nil
@@ -506,9 +506,9 @@ func TestCLIFileReviewKeepsExactDecisionSeparateFromContinuationFull(t *testing.
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			home := newCanonicalCLIHome(t)
-			t.Setenv("CYBERAGENT_HOME", home)
+			t.Setenv("UNIVERSAL_CODE_HOME", home)
 			runID := createCLIAgentBrowserRun(t, home, domain.RunExecutionPermissionFull, domain.BrowserNetworkOff)
-			state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+			state, err := store.Open(filepath.Join(home, "universal-code.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

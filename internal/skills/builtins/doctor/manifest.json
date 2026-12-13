@@ -1,7 +1,7 @@
 {
   "protocol": "skill.v1",
   "name": "doctor",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Read-only Plan diagnostics for providers, harnesses, workspaces, sandboxes, scopes, tools, and Skills.",
   "profiles": ["code", "learn", "review", "script"],
   "surfaces": ["code", "cyber"],
@@ -12,7 +12,7 @@
   "explicit_only": false,
   "tool_dependencies": ["list_workspace", "read_file"],
   "content_path": "SKILL.md",
-  "content_sha256": "664ea5ebaa053f03951419bc64f2fd64434a5f6b56d45c8997bbbfd5fc0d35f1",
-  "content_bytes": 1046,
-  "content_token_upper_bound": 1046
+  "content_sha256": "1f91fadfe85f36d77f6368b3a58b03b93738ded76b4d0be4adb4110c5e71f2d0",
+  "content_bytes": 1054,
+  "content_token_upper_bound": 1054
 }

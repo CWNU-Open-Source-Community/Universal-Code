@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 func TestSpecialistTaskBriefOperationProtocolRejectsAmbiguityAndUnknownVersions(t *testing.T) {

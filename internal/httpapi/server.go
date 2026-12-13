@@ -20,29 +20,29 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/approval"
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/browserruntime"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/hooks"
-	"cyberagent-workbench/internal/idgen"
-	"cyberagent-workbench/internal/modelregistry"
-	"cyberagent-workbench/internal/operationreceipt"
-	"cyberagent-workbench/internal/operatoraction"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/threadtranscript"
-	"cyberagent-workbench/internal/toolbudget"
-	"cyberagent-workbench/internal/toolgateway"
-	"cyberagent-workbench/internal/verification"
-	"cyberagent-workbench/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operationreceipt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/operatoraction"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
 const (
@@ -1599,7 +1599,7 @@ func (a *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	}
 	if !a.authorized(request, a.tokenHash) {
 
-		tracked.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		tracked.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(tracked, requestID,
 			apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"),
 			http.StatusUnauthorized)
@@ -1780,7 +1780,7 @@ func setSecurityHeaders(header http.Header, requestID string) {
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("X-Frame-Options", "DENY")
-	header.Set("X-CyberAgent-API-Version", Version)
+	header.Set("X-Universal-Code-API-Version", Version)
 	header.Set("X-Request-ID", requestID)
 }
 
@@ -1800,7 +1800,7 @@ func setUISecurityHeaders(header http.Header, requestID string, styleNonce strin
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("X-Frame-Options", "DENY")
-	header.Set("X-CyberAgent-UI-Version", "web-ui.v1")
+	header.Set("X-Universal-Code-UI-Version", "web-ui.v1")
 	header.Set("X-Request-ID", requestID)
 }
 

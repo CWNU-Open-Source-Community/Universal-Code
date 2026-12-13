@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 // The verification receipt stays intact. Remove only exact copies of its

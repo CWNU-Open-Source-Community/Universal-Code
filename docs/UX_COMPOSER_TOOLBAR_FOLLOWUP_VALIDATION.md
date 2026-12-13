@@ -1,5 +1,7 @@
 # 工具栏模型可读性与分行补齐
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_COMPOSER_TOOLBAR_FOLLOWUP_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 2026-09-12。**本批模型可读性、容器分行和字重补齐已完成，17 项回归、最终构建与浏览器复验通过，Toolbar-V2 已产出，现场已收尾。**
@@ -67,7 +69,7 @@
 
 随后移除全部响应覆写、重载并连接真实 API，模型恢复原 `composer-input-model`。900/320px 的添加与权限菜单、新对话网络范围均在视口内；新对话计划、网络、项目选择、模型文字同为13px/500；Inspector往返原草稿保持，POST 0。见 [真实接口恢复记录](../output/playwright/ux-composer-toolbar-followup/browser-restore-results.log)。
 
-本地试用包：[TraverseBoard-UX-Composer-Toolbar-V2.exe](../output/playwright/ux-composer-toolbar-followup/delivery-final/TraverseBoard-UX-Composer-Toolbar-V2.exe)，105370624 字节，SHA-256 `7413329f5192350157401a426cd2e77a240d126f7da5d77801f538bdcb2de0a4`。20 项静态检查通过、1786 源码输入构建前后不变、116 资产精确嵌入；Windows GUI、PerMonitorV2、asInvoker、图标与生产构建标记均核对。见 [静态审计](../output/playwright/ux-composer-toolbar-followup/delivery-final/native-artifact-validation.json)及[根代理独立 SHA](../output/playwright/ux-composer-toolbar-followup/delivery-final/root-artifact-check.json)。**最终 EXE 未启动；V2 包包含本批补修，旧 Toolbar.exe 不包含。**
+本地试用包：[UniversalCode-UX-Composer-Toolbar-V2.exe](../output/playwright/ux-composer-toolbar-followup/delivery-final/UniversalCode-UX-Composer-Toolbar-V2.exe)，105370624 字节，SHA-256 `7413329f5192350157401a426cd2e77a240d126f7da5d77801f538bdcb2de0a4`。20 项静态检查通过、1786 源码输入构建前后不变、116 资产精确嵌入；Windows GUI、PerMonitorV2、asInvoker、图标与生产构建标记均核对。见 [静态审计](../output/playwright/ux-composer-toolbar-followup/delivery-final/native-artifact-validation.json)及[根代理独立 SHA](../output/playwright/ux-composer-toolbar-followup/delivery-final/root-artifact-check.json)。**最终 EXE 未启动；V2 包包含本批补修，旧 Toolbar.exe 不包含。**
 
 浏览器已正常关闭，见 [browser-close.log](../output/playwright/ux-composer-toolbar-followup/browser-close.log)。15:15 +08 按路径、SHA、启动时间与端口核对归属后，只停本批 API84968；18900/18901/18902 均无监听，Provider 本批从未启动，fixture构建残留0。停前/停后及相对本批基线46/46表全同，2仓库/4文件、原7输入/8业务wire/唯一Job/旧模式2次及原Run paused-deliver rev3全部保持，live9项0/FK0。见 [最终审计](../output/playwright/ux-composer-toolbar-followup/final-audit.md)与[收尾结果](../output/playwright/ux-composer-toolbar-followup/api/cleanup-result.json)。数据、profile、缓存、失败证据与旧包都保留，没有提交、推送或发布。
 

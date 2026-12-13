@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/hooks"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
 )
 
 func seedScriptHook(t *testing.T, id string) {
 	t.Helper()
-	home := os.Getenv("CYBERAGENT_HOME")
+	home := os.Getenv("UNIVERSAL_CODE_HOME")
 	hooksDir := filepath.Join(home, "hooks.d")
 	if err := os.MkdirAll(hooksDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func seedScriptHook(t *testing.T, id string) {
 }
 
 func TestHooksListReportsOperatorScriptHooks(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	seedScriptHook(t, "smoke-hook")
 	stdout, stderr, code := executeTestCommand(t, "hooks", "list")
 	if code != 0 || stderr != "" {
@@ -62,7 +62,7 @@ func TestHooksListReportsOperatorScriptHooks(t *testing.T) {
 }
 
 func TestHooksListJSONRoundTrips(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	seedScriptHook(t, "smoke-hook")
 	stdout, stderr, code := executeTestCommand(t, "hooks", "list", "--json")
 	if code != 0 || stderr != "" {
@@ -78,7 +78,7 @@ func TestHooksListJSONRoundTrips(t *testing.T) {
 }
 
 func TestHooksListEmptyConfiguration(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	stdout, stderr, code := executeTestCommand(t, "hooks", "list")
 	if code != 0 || stderr != "" {
 		t.Fatalf("hooks list failed: stderr=%q code=%d", stderr, code)
@@ -89,7 +89,7 @@ func TestHooksListEmptyConfiguration(t *testing.T) {
 }
 
 func TestHooksListRejectsUnknownSubcommand(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "hooks")
 	if code == 0 || !strings.Contains(stderr, "hooks subcommand is required") {
 		t.Fatalf("bare hooks must return the subcommand requirement: stderr=%q code=%d", stderr, code)
@@ -101,19 +101,19 @@ func TestHooksListRejectsUnknownSubcommand(t *testing.T) {
 }
 
 func TestHooksValidateRejectsExtraArguments(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "hooks", "validate", "hooks.d")
-	if code != 2 || !strings.Contains(stderr, "usage: cyberagent hooks validate") {
+	if code != 2 || !strings.Contains(stderr, "usage: universal-code hooks validate") {
 		t.Fatalf("extra arguments must be a usage error with exit code 2: stderr=%q code=%d", stderr, code)
 	}
 }
 
 func TestHooksCommandsRejectRelativeHome(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("CYBERAGENT_HOME", "relative")
+	t.Setenv("UNIVERSAL_CODE_HOME", "relative")
 	for _, command := range []string{"list", "validate"} {
 		stdout, stderr, code := executeTestCommand(t, "hooks", command)
-		if code != 2 || stdout != "" || !strings.Contains(stderr, "CYBERAGENT_HOME must be an absolute path") {
+		if code != 2 || stdout != "" || !strings.Contains(stderr, "UNIVERSAL_CODE_HOME must be an absolute path") {
 			t.Fatalf("hooks %s with relative home: exit %d, stdout %q, stderr %q", command, code, stdout, stderr)
 		}
 	}
@@ -122,7 +122,7 @@ func TestHooksCommandsRejectRelativeHome(t *testing.T) {
 func TestHooksCommandsReturnTextOutputErrors(t *testing.T) {
 	for _, command := range []string{"list", "validate"} {
 		t.Run(command, func(t *testing.T) {
-			t.Setenv("CYBERAGENT_HOME", t.TempDir())
+			t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 			reader, writer := io.Pipe()
 			reader.Close()
 			defer writer.Close()
@@ -135,7 +135,7 @@ func TestHooksCommandsReturnTextOutputErrors(t *testing.T) {
 }
 
 func TestHooksValidateReportsValidConfiguration(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	seedScriptHook(t, "validate-hook")
 	stdout, stderr, code := executeTestCommand(t, "hooks", "validate")
 	if code != 0 || stderr != "" {
@@ -148,9 +148,9 @@ func TestHooksValidateReportsValidConfiguration(t *testing.T) {
 }
 
 func TestHooksValidateRejectsDriftedScript(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	seedScriptHook(t, "drift-hook")
-	home := os.Getenv("CYBERAGENT_HOME")
+	home := os.Getenv("UNIVERSAL_CODE_HOME")
 	script := filepath.Join(home, "hooks.d", "drift-hook.py")
 	if err := os.WriteFile(script, []byte("print(2)\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -162,8 +162,8 @@ func TestHooksValidateRejectsDriftedScript(t *testing.T) {
 }
 
 func TestHooksValidateRejectsMalformedDeclaration(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
-	hooksDir := filepath.Join(os.Getenv("CYBERAGENT_HOME"), "hooks.d")
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
+	hooksDir := filepath.Join(os.Getenv("UNIVERSAL_CODE_HOME"), "hooks.d")
 	if err := os.MkdirAll(hooksDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestHooksValidateRejectsMalformedDeclaration(t *testing.T) {
 
 func TestHooksCommandsRejectDuplicateIdentities(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	seedScriptHook(t, "same-id")
 	dir := filepath.Join(home, "hooks.d")
 	declaration, err := os.ReadFile(filepath.Join(dir, "same-id.json"))
@@ -197,7 +197,7 @@ func TestHooksCommandsRejectDuplicateIdentities(t *testing.T) {
 }
 
 func TestHooksValidateMissingDirectoryIsValid(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	stdout, stderr, code := executeTestCommand(t, "hooks", "validate")
 	if code != 0 || stderr != "" {
 		t.Fatalf("missing hooks.d must be valid: stderr=%q code=%d", stderr, code)

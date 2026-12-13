@@ -3,7 +3,7 @@
 .v2-dialog.v2-project-dialog h2 { font-size: 21px; line-height: 1.4; }
 .v2-project-dialog-body { padding: 8px 24px 24px; }
 .v2-project-name { align-items: center; background: var(--v2-main-surface); border: 1px solid var(--v2-border-strong); border-radius: 12px; display: flex; gap: 14px; padding: 13px 15px; }
-.v2-project-name:focus-within { border-color: var(--prayu-focus); outline: 2px solid color-mix(in srgb, var(--prayu-focus) 20%, transparent); outline-offset: 1px; }
+.v2-project-name:focus-within { border-color: var(--universal-code-focus); outline: 2px solid color-mix(in srgb, var(--universal-code-focus) 20%, transparent); outline-offset: 1px; }
 .v2-project-name svg { flex-shrink: 0; }
 .v2-project-name input { background: transparent; border: 0; color: var(--v2-ink); font: inherit; min-width: 0; padding: 0; width: 100%; }
 .v2-project-name input:focus-visible { outline: none; }
@@ -31,6 +31,6 @@
   .v2-project-dialog-body { padding: 8px 18px 20px; }
   .v2-dialog.v2-project-dialog footer { padding: 8px 18px 18px; }
 }
-.v2-dialog.v2-project-dialog footer button.primary { background: var(--v2-ink); border-color: transparent; box-shadow: none; color: var(--prayu-surface-solid); }
-.v2-dialog.v2-project-dialog footer button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--v2-ink) 85%, var(--prayu-surface-solid)); }
+.v2-dialog.v2-project-dialog footer button.primary { background: var(--v2-ink); border-color: transparent; box-shadow: none; color: var(--universal-code-surface-solid); }
+.v2-dialog.v2-project-dialog footer button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--v2-ink) 85%, var(--universal-code-surface-solid)); }
 .v2-dialog.v2-project-dialog button:disabled { cursor: default; opacity: .45; }

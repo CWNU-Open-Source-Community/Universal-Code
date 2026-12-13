@@ -1,5 +1,7 @@
 # ADR 0086: Analyzer Signed Provenance, Scope Approval, And Test Sandbox Conformance
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0086-analyzer-signed-provenance-scope-approval-and-test-sandbox-conformance.md)
+
 - Status: Accepted
 - Date: 2026-08-04
 
@@ -21,7 +23,7 @@ release metadata and digests. It binds the analyzer, release channel and
 version, target GOOS/GOARCH, executable and format evidence, signer identity,
 source repository, source revision, and build recipe. The caller supplies the
 exact statement, Ed25519 public key, and detached signature. Verification uses
-the fixed `cyberagent-workbench/analyzer-provenance/v1\x00` signing domain and
+the fixed `github.com/CWNU-Open-Source-Community/Universal-Code/analyzer-provenance/v1\x00` signing domain and
 rebuilds the existing release candidate before accepting the signature.
 
 `analyzer_provenance_verification.v1` stores only bounded metadata and digests;

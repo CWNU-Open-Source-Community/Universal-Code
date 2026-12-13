@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
 // ChildTaskReviewStore persists operator review decisions over child task
@@ -51,4 +51,3 @@ func (s *ChildTaskReviewService) Get(ctx context.Context, proposalID string,
 	proposal, found, err := s.store.GetChildTaskProposal(ctx, proposalID)
 	return proposal, found, apperror.Normalize(err)
 }
-

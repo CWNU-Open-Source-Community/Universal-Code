@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/executionauth"
-	terminalruntime "cyberagent-workbench/internal/terminal"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/executionauth"
+	terminalruntime "github.com/CWNU-Open-Source-Community/Universal-Code/internal/terminal"
 )
 
 type TerminalSessionInventory interface {

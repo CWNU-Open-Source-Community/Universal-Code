@@ -32,7 +32,7 @@ const (
 	DockerProductionEvidencePlatformUnsupported = "unsupported"
 	DockerProductionEvidenceEndpointNone        = "none"
 
-	DockerProductionEvidenceOptInEnv  = "CYBERAGENT_DOCKER_PRODUCTION_EVIDENCE"
+	DockerProductionEvidenceOptInEnv  = "UNIVERSAL_CODE_DOCKER_PRODUCTION_EVIDENCE"
 	MaxDockerProductionEvidencePerRun = 32
 
 	dockerProductionEvidenceHarnessCallTimeout = 4 * time.Second

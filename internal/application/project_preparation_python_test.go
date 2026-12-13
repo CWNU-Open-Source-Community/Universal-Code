@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/projectconfig"
-	"cyberagent-workbench/internal/projectprep"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 const preparationPythonLock = "lock-version='1.0'\ncreated-by='fixture'\n[[packages]]\nname='six'\nversion='1.17.0'\n[[packages.wheels]]\nurl='https://files.pythonhosted.org/six-1.17.0-py2.py3-none-any.whl'\nhashes={sha256='4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274'}\n"
@@ -33,7 +33,7 @@ func TestProjectPreparationPythonCommandBoundary(t *testing.T) {
 	if err != nil || spec.Executable != "/opt/toolchains/python/usr-local/bin/python3" || len(spec.Arguments) != len(program)+5 || spec.Arguments[0] != "-I" || spec.Arguments[len(program)] != "/workspace/" || spec.Network != runner.CommandRuntimeNetworkDisabled || spec.Credentials != runner.CommandRuntimeCredentialsNone {
 		t.Fatalf("Python install boundary %+v %v", spec, err)
 	}
-	if !strings.Contains(spec.Arguments[len(program)+4], ".traverse-preparation/") || strings.Contains(spec.Arguments[len(program)+4], root) {
+	if !strings.Contains(spec.Arguments[len(program)+4], ".universal-code-preparation/") || strings.Contains(spec.Arguments[len(program)+4], root) {
 		t.Fatal("Python installer escaped its task-private guest directory")
 	}
 	test, err := PrepareProjectPreparationTestCommand(plan, docker, root)

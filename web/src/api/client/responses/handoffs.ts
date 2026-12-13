@@ -415,7 +415,7 @@ export async function parseCodeHandoffExport(value: unknown, runID: string,
       throw new APIRequestError("Code handoff JSON export escaped its source binding",
         "INVALID_RESPONSE", 502);
     }
-  } else if (!value.content.startsWith("# CyberAgent Code Handoff\n") ||
+  } else if (!value.content.startsWith("# Universal-Code Code Handoff\n") ||
     !value.content.includes(`Source event high-water: \`${value.source_event_sequence}\``) ||
     !value.content.includes("Coverage:") ||
     !value.content.includes("Receipt metadata reviews:")) {

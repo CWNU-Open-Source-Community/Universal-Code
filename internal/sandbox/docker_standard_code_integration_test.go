@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const dockerStandardCodeIntegrationImageEnv = "CYBERAGENT_STANDARD_CODE_DOCKER_TEST_IMAGE_DIGEST"
+const dockerStandardCodeIntegrationImageEnv = "UNIVERSAL_CODE_STANDARD_CODE_DOCKER_TEST_IMAGE_DIGEST"
 
 // Build the fixed image with testdata/standard-code-docker/build-fixture.ps1.
 // The opt-in test uses only the fixed local Engine transport and the same

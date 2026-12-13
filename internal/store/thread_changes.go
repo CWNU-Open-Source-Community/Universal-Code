@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"cyberagent-workbench/internal/events"
-	"cyberagent-workbench/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 // ListThreadReplyFileEditEvents reads a proven task ending and its applied

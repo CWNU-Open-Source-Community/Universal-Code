@@ -68,7 +68,7 @@ it("retains the original source when a refreshed patch replaces or removes the s
 });
 
 it("offers English inline comments only on actual diff lines", async () => {
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   const add = vi.fn().mockReturnValue("added");
   renderComponent(<LocaleProvider><ReviewDiff patch={patch} source="source" onAddComment={add} /></LocaleProvider>);
   expect(screen.getAllByRole("button", { name: /^Comment on/ })).toHaveLength(4);
@@ -116,7 +116,7 @@ it("toggles wrapping with the keyboard without changing source text, line refere
 });
 
 it("offers the English wrap control without a feedback callback", async () => {
-  localStorage.setItem("prayu.locale.v1", "en-US");
+  localStorage.setItem("universal-code.locale.v1", "en-US");
   renderComponent(<LocaleProvider><ReviewDiff patch={patch} source="read-only diff" /></LocaleProvider>);
   const toggle = screen.getByRole("button", { name: "Wrap long lines" });
   await userEvent.setup().click(toggle);
@@ -223,7 +223,7 @@ it("shows trailing non-hunk file metadata without adding it to another file's qu
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {
-  localStorage.setItem("prayu.locale.v1", "zh-CN");
+  localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const Wrapper = options?.wrapper;
   return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }

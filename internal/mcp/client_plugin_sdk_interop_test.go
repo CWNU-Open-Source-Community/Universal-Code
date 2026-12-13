@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/computeruse"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/computeruse"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const sdkSharedFixtureEnv = "TRAVERSE_MCP_SDK_SHARED_FIXTURE"
+const sdkSharedFixtureEnv = "UNIVERSAL_CODE_MCP_SDK_SHARED_FIXTURE"
 
 // A's shared manifest launches helper.exe with ordinary plugin arguments, not
 // Go test flags. The copied test executable therefore enters the SDK server

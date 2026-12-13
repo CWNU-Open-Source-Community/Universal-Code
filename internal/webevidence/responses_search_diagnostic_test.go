@@ -36,7 +36,7 @@ func TestResponsesSearchDiagnosticOneRequestAndHTTPFailures(t *testing.T) {
 					t.Fatal(err)
 				}
 				tools := body["tools"].([]any)
-				if body["input"] != "Traverse Board" || body["model"] != "remote-search-model" || body["tool_choice"] != "required" ||
+				if body["input"] != "Universal-Code" || body["model"] != "remote-search-model" || body["tool_choice"] != "required" ||
 					body["max_tool_calls"] != float64(1) || body["store"] != false || tools[0].(map[string]any)["type"] != nativeSearchTool {
 					t.Fatalf("protected request shape changed: %#v", body)
 				}
@@ -51,7 +51,7 @@ func TestResponsesSearchDiagnosticOneRequestAndHTTPFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = provider.CheckSearchConnection(t.Context(), "Traverse Board", 1, responsesSearchAuthority())
+			_, err = provider.CheckSearchConnection(t.Context(), "Universal-Code", 1, responsesSearchAuthority())
 			var diagnostic *SearchDiagnosticError
 			if requests != 1 || !errors.As(err, &diagnostic) || diagnostic.RequestNotAttempted || diagnostic.Code != tc.code || diagnostic.HTTPStatus != tc.status ||
 				diagnostic.RetryAfter != tc.headers.Get("Retry-After") || diagnostic.RateLimitReset != tc.headers.Get("X-RateLimit-Reset") ||
@@ -104,7 +104,7 @@ func TestResponsesSearchDiagnosticBypassesNegativeCacheAndUsesCachedVariant(t *t
 					t.Fatalf("ordinary Search bypassed negative cache: requests=%d err=%v", requests, err)
 				}
 			}
-			results, err := provider.CheckSearchConnection(t.Context(), "Traverse Board", 1, responsesSearchAuthority())
+			results, err := provider.CheckSearchConnection(t.Context(), "Universal-Code", 1, responsesSearchAuthority())
 			if err != nil || requests != 1 || len(results) != 1 {
 				t.Fatalf("requests=%d results=%#v err=%v", requests, results, err)
 			}
@@ -138,7 +138,7 @@ func TestResponsesSearchDiagnosticRejectsUnauthorizedOrChangedShapeWithoutHTTP(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = provider.CheckSearchConnection(t.Context(), "Traverse Board", 1, tc.authority)
+			_, err = provider.CheckSearchConnection(t.Context(), "Universal-Code", 1, tc.authority)
 			var diagnostic *SearchDiagnosticError
 			if requests != 0 || !errors.As(err, &diagnostic) || !diagnostic.RequestNotAttempted || diagnostic.Code != tc.code {
 				t.Fatalf("requests=%d diagnostic=%#v err=%v", requests, diagnostic, err)
@@ -171,7 +171,7 @@ func TestResponsesSearchDiagnosticTimeoutAndCredentialRotation(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			_, err = provider.CheckSearchConnection(ctx, "Traverse Board", 1, responsesSearchAuthority())
+			_, err = provider.CheckSearchConnection(ctx, "Universal-Code", 1, responsesSearchAuthority())
 			var diagnostic *SearchDiagnosticError
 			if requests != 1 || !errors.As(err, &diagnostic) || diagnostic.RequestNotAttempted || diagnostic.Code != wantCode {
 				t.Fatalf("requests=%d diagnostic=%#v err=%v", requests, diagnostic, err)
@@ -197,7 +197,7 @@ func TestResponsesSearchDiagnosticCancelledBeforeSending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = provider.CheckSearchConnection(ctx, "Traverse Board", 1, responsesSearchAuthority())
+	_, err = provider.CheckSearchConnection(ctx, "Universal-Code", 1, responsesSearchAuthority())
 	var diagnostic *SearchDiagnosticError
 	if requests != 0 || !errors.As(err, &diagnostic) || diagnostic.Code != "network" || !diagnostic.RequestNotAttempted {
 		t.Fatalf("requests=%d diagnostic=%#v err=%v", requests, diagnostic, err)

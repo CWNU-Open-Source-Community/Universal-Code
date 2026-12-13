@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type PrayuLocale = "zh-CN" | "en-US";
+export type UniversalCodeLocale = "zh-CN" | "en-US";
 export type LocaleText = (chinese: string, english: string) => string;
 
-const localeStorageKey = "prayu.locale.v1";
+const localeStorageKey = "universal-code.locale.v1";
 
-export function readPrayuLocale(): PrayuLocale {
+export function readUniversalCodeLocale(): UniversalCodeLocale {
   if (typeof window === "undefined") return "zh-CN";
   try {
     return window.localStorage.getItem(localeStorageKey) === "en-US" ? "en-US" : "zh-CN";
@@ -14,25 +14,20 @@ export function readPrayuLocale(): PrayuLocale {
   }
 }
 
-export function applyPrayuLocale(locale: PrayuLocale) {
+function applyUniversalCodeLocale(locale: UniversalCodeLocale) {
   document.documentElement.lang = locale;
-  document.documentElement.dataset.prayuLocale = locale;
-  try {
-    window.localStorage.setItem(localeStorageKey, locale);
-  } catch {
-    // Language selection remains usable when browser storage is unavailable.
-  }
+  document.documentElement.dataset.universalCodeLocale = locale;
 }
 
-export function initializePrayuLocale(): PrayuLocale {
-  const locale = readPrayuLocale();
-  applyPrayuLocale(locale);
+export function initializeUniversalCodeLocale(): UniversalCodeLocale {
+  const locale = readUniversalCodeLocale();
+  applyUniversalCodeLocale(locale);
   return locale;
 }
 
 type LocaleContextValue = {
-  locale: PrayuLocale;
-  setLocale: (locale: PrayuLocale) => void;
+  locale: UniversalCodeLocale;
+  setLocale: (locale: UniversalCodeLocale) => void;
   t: (chinese: string, english: string) => string;
 };
 
@@ -45,11 +40,19 @@ const LocaleContext = createContext<LocaleContextValue>({
 });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<PrayuLocale>(readPrayuLocale);
-  useEffect(() => applyPrayuLocale(locale), [locale]);
+  const [locale, setCurrentLocale] = useState<UniversalCodeLocale>(readUniversalCodeLocale);
+  useEffect(() => applyUniversalCodeLocale(locale), [locale]);
   const value = useMemo<LocaleContextValue>(() => ({
     locale,
-    setLocale,
+    setLocale(next) {
+      setCurrentLocale(next);
+      // Persist only an explicit choice so a startup fallback cannot mask a failed migration.
+      try {
+        window.localStorage.setItem(localeStorageKey, next);
+      } catch {
+        // Language selection remains usable when browser storage is unavailable.
+      }
+    },
     t: (chinese, english) => locale === "zh-CN" ? chinese : english,
   }), [locale]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

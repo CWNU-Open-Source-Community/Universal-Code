@@ -1,5 +1,7 @@
 # ADR 0129: Run-Owned Drydock Workspaces and Workspace Trust
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0129-run-owned-drydock-workspaces.md)
+
 - Status: Accepted
 - Date: 2026-08-22
 - Scope: GitHub Issue #131 and schema v127
@@ -26,7 +28,7 @@ row, dedicated local branch, ownership generation, and current Git binding.
 
 The Application service accepts no arbitrary Git argv or destination path for create,
 use, delivery, or cleanup. Creation uses the existing closed advanced-Git worktree
-templates under the CLI-fixed `$CYBERAGENT_HOME/drydocks`. The limits are 64 active Drydocks in one
+templates under the CLI-fixed `$UNIVERSAL_CODE_HOME/drydocks`. The limits are 64 active Drydocks in one
 installation, eight for one repository, a seven-day default lifetime, and a thirty-day
 maximum lifetime.
 

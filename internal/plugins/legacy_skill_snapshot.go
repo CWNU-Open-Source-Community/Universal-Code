@@ -8,9 +8,9 @@ import (
 	"reflect"
 	"sort"
 
-	"cyberagent-workbench/internal/agentpackages"
-	"cyberagent-workbench/internal/skills"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agentpackages"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/skills"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // CaptureLegacySkill uses the existing strict Skill codec, including signature

@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"cyberagent-workbench/internal/protocolregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/protocolregistry"
 )
 
 var gitObjectIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{40,64}$`)

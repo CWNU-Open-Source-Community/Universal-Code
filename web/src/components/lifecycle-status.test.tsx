@@ -8,7 +8,7 @@ import { LifecycleStatusBadge, LifecycleStatusLabel } from "./lifecycle-status";
 import { RunControlPanel } from "./run-workspace";
 
 it("distinguishes record state from a real running tool without changing failures or approval", () => {
-  localStorage.removeItem("prayu.locale.v1");
+  localStorage.removeItem("universal-code.locale.v1");
   render(<LocaleProvider>
     <LifecycleStatusBadge status="running" />
     <LifecycleStatusLabel status="active" kind="session" />

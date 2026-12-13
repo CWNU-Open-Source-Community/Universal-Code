@@ -24,12 +24,12 @@ const (
 
 // Generated from the full magnifying-glass illustration, including both COFF
 // resources with the shared PerMonitorV2/asInvoker manifest.
-const approvedBrandDerivativeSetSHA256 = "1d71779a12722592e3ce595db240f8118dbc3f336419e125c0be5b7edd1432ee"
+const approvedBrandDerivativeSetSHA256 = "0394c514bac3c696be60265ef52e378d1bef24a8cb0361502f69a6f64ccc0c41"
 
 func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 	t.Parallel()
 	root := filepath.Clean(filepath.Join("..", ".."))
-	masterPath := filepath.Join(root, "assets", "branding", "traverse-board-mark.png")
+	masterPath := filepath.Join(root, "assets", "branding", "universal-code-mark.png")
 	master := readTestFile(t, masterPath)
 	sum := sha256.Sum256(master)
 	if got := hex.EncodeToString(sum[:]); got != approvedBrandMasterSHA256 {
@@ -41,8 +41,8 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 		path string
 		size int
 	}{
-		{filepath.Join("web", "src", "assets", "traverse-board-mark.png"), 512},
-		{filepath.Join("web", "public", "traverse-board-favicon-32.png"), 32},
+		{filepath.Join("web", "src", "assets", "universal-code-mark.png"), 512},
+		{filepath.Join("web", "public", "universal-code-favicon-32.png"), 32},
 		{filepath.Join("web", "public", "apple-touch-icon.png"), 180},
 		{filepath.Join("packaging", "windows", "Assets", "StoreLogo.png"), 50},
 		{filepath.Join("packaging", "windows", "Assets", "Square44x44Logo.png"), 44},
@@ -68,13 +68,13 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 	}
 
 	generatedPaths := []string{
-		filepath.Join("web", "src", "assets", "traverse-board-mark.png"),
-		filepath.Join("web", "public", "traverse-board-favicon-32.png"),
+		filepath.Join("web", "src", "assets", "universal-code-mark.png"),
+		filepath.Join("web", "public", "universal-code-favicon-32.png"),
 		filepath.Join("web", "public", "apple-touch-icon.png"),
 		filepath.Join("packaging", "windows", "StoreListingIcon.png"),
-		filepath.Join("packaging", "windows", "TraverseBoard.ico"),
-		filepath.Join("cmd", "cyberagent-desktop", "traverse_board_windows_amd64.syso"),
-		filepath.Join("cmd", "cyberagent-desktop", "traverse_board_windows_arm64.syso"),
+		filepath.Join("packaging", "windows", "Universal-Code.ico"),
+		filepath.Join("cmd", "universal-code-desktop", "universal_code_windows_amd64.syso"),
+		filepath.Join("cmd", "universal-code-desktop", "universal_code_windows_arm64.syso"),
 	}
 	windowsAssets, err := os.ReadDir(filepath.Join(root, "packaging", "windows", "Assets"))
 	if err != nil {
@@ -115,15 +115,15 @@ func TestApprovedBrandMasterAndPlatformAssetsStaySynchronized(t *testing.T) {
 func TestWindowsIconContainerAndExecutableResourcesStaySynchronized(t *testing.T) {
 	t.Parallel()
 	root := filepath.Clean(filepath.Join("..", ".."))
-	ico := readTestFile(t, filepath.Join(root, "packaging", "windows", "TraverseBoard.ico"))
+	ico := readTestFile(t, filepath.Join(root, "packaging", "windows", "Universal-Code.ico"))
 	if len(ico) < 6 || binary.LittleEndian.Uint16(ico[0:2]) != 0 ||
 		binary.LittleEndian.Uint16(ico[2:4]) != 1 {
-		t.Fatal("TraverseBoard.ico has an invalid ICONDIR header")
+		t.Fatal("Universal-Code.ico has an invalid ICONDIR header")
 	}
 	wantSizes := []int{16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256}
 	count := int(binary.LittleEndian.Uint16(ico[4:6]))
 	if count != len(wantSizes) || len(ico) < 6+16*count {
-		t.Fatalf("TraverseBoard.ico entry count = %d, want %d", count, len(wantSizes))
+		t.Fatalf("Universal-Code.ico entry count = %d, want %d", count, len(wantSizes))
 	}
 
 	type resource struct {
@@ -133,11 +133,11 @@ func TestWindowsIconContainerAndExecutableResourcesStaySynchronized(t *testing.T
 	}
 	resources := []resource{
 		{
-			path:    filepath.Join("cmd", "cyberagent-desktop", "traverse_board_windows_amd64.syso"),
+			path:    filepath.Join("cmd", "universal-code-desktop", "universal_code_windows_amd64.syso"),
 			machine: 0x8664,
 		},
 		{
-			path:    filepath.Join("cmd", "cyberagent-desktop", "traverse_board_windows_arm64.syso"),
+			path:    filepath.Join("cmd", "universal-code-desktop", "universal_code_windows_arm64.syso"),
 			machine: 0xaa64,
 		},
 	}
@@ -163,7 +163,7 @@ func TestWindowsIconContainerAndExecutableResourcesStaySynchronized(t *testing.T
 			t.Fatalf("ICO entry %d points outside the file", index)
 		}
 		pngBytes := ico[dataOffset : dataOffset+length]
-		assertBrandPNG(t, "TraverseBoard.ico", pngBytes, image.Pt(wantSize, wantSize))
+		assertBrandPNG(t, "Universal-Code.ico", pngBytes, image.Pt(wantSize, wantSize))
 		for _, current := range resources {
 			if !bytes.Contains(current.data, pngBytes) {
 				t.Fatalf("%s does not embed ICO entry %d (%dpx)", current.path, index, wantSize)
@@ -176,7 +176,7 @@ func TestSmallPlatformIconsKeepReadableArtwork(t *testing.T) {
 	t.Parallel()
 	root := filepath.Clean(filepath.Join("..", ".."))
 	for _, relative := range []string{
-		"web/public/traverse-board-favicon-32.png",
+		"web/public/universal-code-favicon-32.png",
 		"packaging/windows/Assets/Square44x44Logo.targetsize-16.png",
 		"packaging/windows/Assets/Square44x44Logo.targetsize-32.png",
 		"packaging/windows/Assets/Square44x44Logo.png",

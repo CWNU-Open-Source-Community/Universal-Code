@@ -28,7 +28,7 @@
   min-height: 26px;
   padding: 3px 6px;
   border: 0;
-  border-radius: var(--prayu-radius-inner, 8px);
+  border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -55,8 +55,8 @@
   margin-inline: auto;
   padding: 10px 12px;
   border: 1px solid var(--v2-border);
-  border-radius: var(--prayu-radius-control, 10px);
-  background: var(--prayu-surface-solid);
+  border-radius: var(--universal-code-radius-control, 10px);
+  background: var(--universal-code-surface-solid);
   color: var(--v2-ink);
   line-height: 1.6;
   overflow-wrap: anywhere;

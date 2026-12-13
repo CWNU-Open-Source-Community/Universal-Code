@@ -8,7 +8,7 @@ certification make that candidate a Microsoft Store product.
 ## 1. Record the exact Partner Center values
 
 Copy these values verbatim from **Partner Center > Product management > Product identity** into
-GitHub repository variables. Do not infer them from the checked-in `PrayuDesktop` development
+GitHub repository variables. Do not infer them from the checked-in `UniversalCode` development
 identity, normalize punctuation, or paste signing secrets.
 
 | Repository variable | Partner Center value |
@@ -49,14 +49,14 @@ languages before finalization.
 
 ## 2. Bind the protected direct-EXE signer
 
-The reproducible `build/desktop/TraverseBoard.exe` is the unsigned payload shared with the Store
+The reproducible `build/desktop/Universal-Code.exe` is the unsigned payload shared with the Store
 MSIX. Run the release workflow with `phase=prepare` for the stable version; its isolated signing
 request artifact contains the payload, release metadata, and `direct-exe-signing-request.json`.
 A protected external signer signs that exact request payload and returns these three Draft Release
 intake assets for a stable tag:
 
 - `direct-exe-signing-request.json` (unchanged from the prepare artifact);
-- `TraverseBoard-signed.exe`;
+- `Universal-Code-signed.exe`;
 - `direct-exe-signing-handoff.json` using `direct_exe_signing_handoff.v1`.
 
 The handoff records the signing-request SHA-256, release version/revision, pre-sign payload SHA-256, post-sign artifact
@@ -72,8 +72,8 @@ directory/alignment, and appended certificate table. It then emits `direct_exe_s
 both hashes. On the final stable GitHub Release, `direct-exe-signing-request.json`,
 `direct-exe-signing-handoff.json`, and `direct-exe-signing.json` are deliberately public,
 hash-bound verification sidecars. The handoff therefore must contain no secret or private signing
-material. `TraverseBoard-signed.exe` is an intake-only filename; the workflow removes it before
-publication and publishes the verified bytes once, as the sole direct entry `TraverseBoard.exe`.
+material. `Universal-Code-signed.exe` is an intake-only filename; the workflow removes it before
+publication and publishes the verified bytes once, as the sole direct entry `Universal-Code.exe`.
 Every later verifier repeats the full policy instead of trusting derived JSON. An unsigned
 prerelease instead records `trusted_release=false`; it cannot be promoted as a stable trusted
 release.
@@ -83,12 +83,12 @@ release.
 Run the Windows release workflow from the exact source revision. When all six repository
 variables are present, the retained Actions artifact contains:
 
-- `TraverseBoard_<store-version>_<architecture>.msixupload`, for Partner Center;
+- `Universal-Code_<store-version>_<architecture>.msixupload`, for Partner Center;
 - the corresponding `.msix`, for inspection only;
 - `msix-manifest.json`, which binds Store identity, architecture, source revision, marketing
-  version, package hashes, and the exact direct-download `TraverseBoard.exe` hash;
+  version, package hashes, and the exact direct-download `Universal-Code.exe` hash;
 - `release-metadata.json`, whose hash and provenance are bound by the MSIX evidence;
-- `TraverseBoard.direct.exe` and `direct-exe-signing.json`, which bind the Store payload hash to
+- `Universal-Code.direct.exe` and `direct-exe-signing.json`, which bind the Store payload hash to
   the final public-EXE hash without pretending the signed and unsigned files are byte-identical;
 - the retained signing request and handoff, which let a later verifier repeat the exact signer,
   SHA-256, RFC 3161, source, payload, timestamp and service-receipt checks;
@@ -96,11 +96,10 @@ variables are present, the retained Actions artifact contains:
   aggregate Standard Code release gate. `msix-manifest.json` hashes this exact inventory and the
   verifier reruns the aggregate gate before accepting a real Store submission candidate.
 
-The public GitHub Release contains the sole direct entry `TraverseBoard.exe` and its public
+The public GitHub Release contains the sole direct entry `Universal-Code.exe` and its public
 verification sidecars, including the stable signing request/handoff/evidence. It does not publish
-the intake-only `TraverseBoard-signed.exe`, internal ZIP, development MSIX, Store upload,
-`Start-Prayu-Operator-Preview.cmd`, a renamed Start helper, or any command launcher as an
-additional user product.
+the intake-only `Universal-Code-signed.exe`, internal ZIP, development MSIX, Store upload,
+or any command launcher as an additional user product.
 
 Microsoft Store candidates must remain unsigned by the repository: Microsoft re-signs accepted
 packages after certification. A repository PFX is neither required nor accepted by the Store
@@ -127,7 +126,7 @@ MSIX. Do not rename a portable ZIP to `.msixupload`.
 
 Use this statement when Partner Center asks why the package declares `runFullTrust`:
 
-> Traverse Board is a packaged classic Win32 local development workbench. runFullTrust launches
+> Universal-Code is a packaged classic Win32 local development workbench. runFullTrust launches
 > the primary desktop process and, only after the user explicitly selects and trusts a workspace
 > and approves the relevant permission, invokes local developer tools. It runs as the current
 > user, requests no administrator elevation, installs no service or driver, does not modify
@@ -140,7 +139,7 @@ Use this statement when Partner Center asks why the package declares `runFullTru
 
 For non-PR release runs, the narrowly permissioned attestation job generates:
 
-- SLSA build provenance for the final public `TraverseBoard.exe`;
+- SLSA build provenance for the final public `Universal-Code.exe`;
 - a CycloneDX SBOM attestation for that same EXE digest;
 - SLSA build provenance for the exact `.msixupload` when a real Store candidate exists.
 
@@ -167,7 +166,7 @@ Record all of the following before marking the Store deliverable complete:
   Store/Partner Center readback set that includes the age-rating result;
 - SHA-256 and offline verification result for the exact GitHub attestation index and bundles;
 - a live `Get-AppxPackage`/`Get-AppxPackageManifest` readback proving the exact identity, version,
-  architecture, `SignatureKind=Store`, healthy package status and installed `TraverseBoard.exe`
+  architecture, `SignatureKind=Store`, healthy package status and installed `Universal-Code.exe`
   hash. Partner Center does not document a developer download for a post-certification signed
   MSIX, so the verifier uses the authoritative installed-package classification instead of
   inventing such an artifact.
@@ -250,7 +249,7 @@ to cryptographic proof.
 An Actions success, a generated `.msixupload`, or a locally unpacked package is not Store
 certification evidence.
 
-[Issue #123](https://github.com/CWNU-Open-Source-Community/Traverse-Board/issues/123) remains open
+[Issue #123](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/123) remains open
 until one real stable candidate passes both the public direct-EXE trust gate and this installed
 Store completion gate. Merging the workflow, producing candidate JSON, or completing only one
 distribution route does not close it.

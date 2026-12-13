@@ -14,9 +14,9 @@
 .v2-task-delivery button:hover:enabled { background: var(--v2-control-hover); }
 .v2-task-delivery button:active:enabled { background: color-mix(in srgb, var(--v2-accent) 10%, var(--v2-control-hover)); }
 .v2-task-delivery strong, .v2-task-delivery h2, .v2-task-delivery h3 { font-weight: 600; }
-.v2-task-delivery .v2-delivery-primary { background: var(--prayu-primary-bg); border-color: var(--prayu-primary-border); color: var(--prayu-primary-fg); box-shadow: 0 2px 8px var(--prayu-primary-shadow); }
+.v2-task-delivery .v2-delivery-primary { background: var(--universal-code-primary-bg); border-color: var(--universal-code-primary-border); color: var(--universal-code-primary-fg); box-shadow: 0 2px 8px var(--universal-code-primary-shadow); }
 .v2-task-delivery .v2-delivery-primary:hover:enabled,
-.v2-task-delivery .v2-delivery-primary:active:enabled { background: var(--prayu-primary-hover); color: var(--prayu-primary-fg); }
+.v2-task-delivery .v2-delivery-primary:active:enabled { background: var(--universal-code-primary-hover); color: var(--universal-code-primary-fg); }
 .v2-delivery-heading, .v2-delivery-change > header, .v2-delivery-checks article > div, .v2-delivery-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .v2-delivery-heading { justify-content: space-between; }
 .v2-delivery-summary, .v2-delivery-change, .v2-delivery-checks article, .v2-git-preview, .v2-delivery-operation { border: 1px solid var(--v2-border); border-radius: 12px; padding: 16px; min-width: 0; }
@@ -28,8 +28,8 @@
 .v2-delivery-checks { display: grid; gap: 10px; }
 .v2-delivery-checks article { display: grid; gap: 8px; }
 .v2-delivery-freshness { border-radius: 5px; padding: 1px 6px; background: var(--v2-control-hover); }
-.v2-delivery-freshness.current { color: var(--prayu-success); }
-.v2-delivery-freshness.stale { color: var(--prayu-warning); }
+.v2-delivery-freshness.current { color: var(--universal-code-success); }
+.v2-delivery-freshness.stale { color: var(--universal-code-warning); }
 .v2-delivery-change strong { overflow-wrap: anywhere; }
 .v2-delivery-change-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; max-width: 100%; }
 .v2-delivery-change-actions > button { justify-content: center; }
@@ -49,8 +49,8 @@
 .v2-delivery-diff.is-wrapped .v2-diff-line { min-width: 0; }
 .v2-delivery-diff.is-wrapped .v2-diff-line code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .v2-delivery-diff.is-wrapped .v2-diff-line-ref { align-items: start; }
-.v2-diff-line.add { background: color-mix(in srgb, var(--prayu-diff-add) var(--prayu-diff-add-strength, 14%), transparent); }
-.v2-diff-line.remove { background: color-mix(in srgb, var(--prayu-diff-delete) var(--prayu-diff-delete-strength, 12%), transparent); }
+.v2-diff-line.add { background: color-mix(in srgb, var(--universal-code-diff-add) var(--universal-code-diff-add-strength, 14%), transparent); }
+.v2-diff-line.remove { background: color-mix(in srgb, var(--universal-code-diff-delete) var(--universal-code-diff-delete-strength, 12%), transparent); }
 .v2-task-delivery .v2-diff-line-ref { display: inline-grid; grid-template-columns: 36px 36px; flex-shrink: 0; border: 0; border-right: 1px solid var(--v2-border); border-radius: 0; background: transparent; padding: 0 4px; margin-right: 8px; min-height: 24px; font: inherit; color: var(--v2-muted); text-align: right; }
 .v2-task-delivery label { display: grid; gap: 6px; }
 .v2-task-delivery input, .v2-task-delivery select, .v2-task-delivery textarea { width: 100%; min-width: 0; padding: 8px 10px; font: inherit; }
@@ -67,7 +67,7 @@
 .v2-review-body .v2-delivery-details > summary { color: var(--v2-muted); }
 .v2-delivery-details[open] > dl { margin-top: 10px; }
 .v2-task-overview > .v2-delivery-summary { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--v2-border); border-radius: 0; gap: 6px; overflow-wrap: anywhere; }
-.v2-delivery-summary > p[role="status"] { color: var(--prayu-task-attention); }
+.v2-delivery-summary > p[role="status"] { color: var(--universal-code-task-attention); }
 .v2-overview-location ~ details { font-size: 13px; }
 .v2-delivery-checks-group { display: grid; gap: 8px; margin-top: 4px; }
 .v2-delivery-checks-group > h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--v2-muted); }

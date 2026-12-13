@@ -1,12 +1,14 @@
 # ADR 0001: Go Is the Sole Control Plane
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0001-go-control-plane.md)
+
 Date: 2026-07-10
 
 Status: Accepted
 
 ## Context
 
-CyberAgent Workbench may grow from a Go CLI/TUI into a multi-language product:
+Universal-Code may grow from a Go CLI/TUI into a multi-language product:
 
 - Go for the agent runtime, security policy, local API, persistence, model access, workspace control, and sandbox orchestration.
 - Rust for deterministic binary, object-file, archive, and packet-capture analysis.

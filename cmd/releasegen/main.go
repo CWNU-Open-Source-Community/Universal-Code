@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/buildinfo"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/buildinfo"
 )
 
 type module struct {
@@ -89,7 +89,7 @@ var zipTimestamp = time.Unix(315532800, 0).UTC() // 1980-01-01, the ZIP DOS mini
 func main() {
 	outDir := flag.String("out", "build/desktop", "output directory for sbom.json and NOTICE")
 	appVersion := flag.String("version", "v1.0.0", "application version for the SBOM component")
-	pkg := flag.String("pkg", "./cmd/cyberagent-desktop", "Go package whose build list the SBOM covers")
+	pkg := flag.String("pkg", "./cmd/universal-code-desktop", "Go package whose build list the SBOM covers")
 	buildTags := flag.String("tags", "desktop,production,wv2runtime.error", "Go build tags for the dependency list")
 	sourceRoot := flag.String("source-root", ".", "repository root containing bundled asset notices")
 	zipSource := flag.String("zip", "", "if set, create a deterministic ZIP of this directory into --out/<zip-name>")
@@ -278,8 +278,8 @@ func buildSBOM(modules []module, appVersion string) ([]byte, error) {
 		"metadata": map[string]any{
 			"component": map[string]any{
 				"type":    "application",
-				"bom-ref": "pkg:golang/cyberagent-workbench@" + appVersion,
-				"name":    "cyberagent-workbench",
+				"bom-ref": "pkg:golang/github.com/CWNU-Open-Source-Community/Universal-Code@" + appVersion,
+				"name":    "github.com/CWNU-Open-Source-Community/Universal-Code",
 				"version": appVersion,
 			},
 		},

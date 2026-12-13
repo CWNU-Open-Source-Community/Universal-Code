@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
 type geminiHarnessTransport func(*http.Request) (*http.Response, error)
@@ -108,7 +108,7 @@ func TestHarnessQualificationGeminiTwoNativeRoundsActualHTTP(t *testing.T) {
 					}
 					arguments := `{"nonce":"` + nonces[requests-1] + `"}`
 					emit(map[string]any{"role": "assistant", "content": "I will echo the nonce.", "tool_calls": []any{map[string]any{
-						"index": 0, "id": fmt.Sprintf("qualification-native-%d", requests), "type": "function", "function": map[string]string{"name": "prayu_harness_echo", "arguments": arguments[:10]}}}}, "")
+						"index": 0, "id": fmt.Sprintf("qualification-native-%d", requests), "type": "function", "function": map[string]string{"name": "universal_code_harness_echo", "arguments": arguments[:10]}}}}, "")
 					emit(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "function": map[string]string{"arguments": arguments[10:]}}}}, "")
 					tool := map[string]any{"index": 0}
 					if !omitSecondSignature || requests != 2 {
@@ -125,13 +125,13 @@ func TestHarnessQualificationGeminiTwoNativeRoundsActualHTTP(t *testing.T) {
 				_, _ = io.WriteString(w, "data: [DONE]\n\n")
 			}))
 			defer server.Close()
-			values := map[string]string{"CYBERAGENT_OPENAI_API_KEY": "fixture", "CYBERAGENT_OPENAI_BASE_URL": endpoint, "CYBERAGENT_OPENAI_MODEL": model}
+			values := map[string]string{"UNIVERSAL_CODE_OPENAI_API_KEY": "fixture", "UNIVERSAL_CODE_OPENAI_BASE_URL": endpoint, "UNIVERSAL_CODE_OPENAI_MODEL": model}
 			registry := New(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
 			ref := llm.ModelRef{Provider: "openai", Model: model}
 			if !registry.geminiSequentialProbes[ref] {
 				t.Fatal("configured Google endpoint did not freeze its sequential probe plan")
 			}
-			values["CYBERAGENT_OPENAI_BASE_URL"] = "https://example.test/v1"
+			values["UNIVERSAL_CODE_OPENAI_BASE_URL"] = "https://example.test/v1"
 			target, _ := url.Parse(server.URL)
 			provider, err := llm.NewOpenAICompatibleProvider(llm.OpenAICompatibleConfig{Name: "openai", BaseURL: endpoint, DefaultModel: model, APIKey: "fixture",
 				HTTPClient: &http.Client{Transport: geminiHarnessTransport(func(request *http.Request) (*http.Response, error) {
@@ -205,12 +205,12 @@ func TestGeminiFrozenEnvironmentEndpointNormalization(t *testing.T) {
 		"https://generativelanguage.googleapis.com:443/v1beta/openai/",
 	} {
 		t.Run(endpoint, func(t *testing.T) {
-			values := map[string]string{"CYBERAGENT_OPENAI_API_KEY": "fixture", "CYBERAGENT_OPENAI_BASE_URL": endpoint, "CYBERAGENT_OPENAI_MODEL": "gemini-3.7-flash"}
+			values := map[string]string{"UNIVERSAL_CODE_OPENAI_API_KEY": "fixture", "UNIVERSAL_CODE_OPENAI_BASE_URL": endpoint, "UNIVERSAL_CODE_OPENAI_MODEL": "gemini-3.7-flash"}
 			registry := New(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
 			if !registry.geminiSequentialProbes[llm.ModelRef{Provider: "openai", Model: "gemini-3.7-flash"}] {
 				t.Fatal("provider-normalized endpoint did not freeze the sequential probe")
 			}
-			values["CYBERAGENT_OPENAI_BASE_URL"] = "https://example.test/v1"
+			values["UNIVERSAL_CODE_OPENAI_BASE_URL"] = "https://example.test/v1"
 			if !registry.geminiSequentialProbes[llm.ModelRef{Provider: "openai", Model: "gemini-3.7-flash"}] {
 				t.Fatal("mutable environment changed the frozen probe plan")
 			}

@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/mcp"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 func TestManualConfigRuntimeSubprocessReceivesReviewedConfiguration(t *testing.T) {
-	t.Setenv("TRAVERSE_MANAGER_PARENT_CANARY", "must-not-enter-child")
+	t.Setenv("UNIVERSAL_CODE_MANAGER_PARENT_CANARY", "must-not-enter-child")
 	f := newManagerStdioFixture(t, "manual_config_result")
 	for _, event := range managerStdioEvents(t, f.dir, "review") {
 		if event.Method == "spawn" && (!event.ManualConfigMatched || event.CanaryInherited) {

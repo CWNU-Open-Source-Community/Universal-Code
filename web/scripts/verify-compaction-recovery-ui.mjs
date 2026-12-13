@@ -18,7 +18,7 @@ import "/src/styles.css";
 import "/src/v2/styles.css";
 import "/src/v2/components/thread-context.css";
 const params = new URLSearchParams(location.search);
-document.documentElement.dataset.prayuTheme = params.get("theme") || "dark";
+document.documentElement.dataset.universalCodeTheme = params.get("theme") || "dark";
 const now = "2026-10-18T07:10:00Z";
 const result = { version: "thread_context_compaction.v1", thread_id: "thread-1", run_id: "previous-run", session_id: "session-1",
   status: "completed", summary_id: 12, removed_messages: 38, preserved_messages: 6, source_sha256: "a".repeat(64), generated: true, replayed: false };

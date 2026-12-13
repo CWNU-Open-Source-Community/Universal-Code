@@ -89,7 +89,7 @@ Add-Check "sha256_binding" $(if ($metadata.sha256 -eq $sha256) { "pass" } else {
     "binary SHA-256 matches release metadata"
 
 $expectedIconPath = Join-Path (Split-Path -Parent $PSScriptRoot) `
-    "web/public/traverse-board-favicon-32.png"
+    "web/public/universal-code-favicon-32.png"
 $embeddedIconMatches = $false
 $iconCheckPath = Join-Path $packageRoot (".embedded-icon-" + [guid]::NewGuid().ToString("N") + ".png")
 if (Test-Path -LiteralPath $expectedIconPath -PathType Leaf) {
@@ -115,7 +115,7 @@ if (Test-Path -LiteralPath $expectedIconPath -PathType Leaf) {
     }
 }
 Add-Check "pe_icon_resource" $(if ($embeddedIconMatches) { "pass" } else { "fail" }) `
-    "PE embeds the exact approved 32px Traverse Board icon resource"
+    "PE embeds the exact approved 32px Universal-Code icon resource"
 Add-Check "release_identity" $(if ($metadata.protocol_version -eq "portable_release_metadata.v1" -and
     $metadata.app_version -match '^v[0-9]+\.[0-9]+\.[0-9]+' -and
     $metadata.revision -match '^[0-9a-f]{40}$' -and
@@ -138,12 +138,12 @@ Add-Check "non_installing_boundary" $(if (-not $metadata.installer_included -and
     -not $metadata.registry_writes -and -not $metadata.startup_task -and
     -not $metadata.auto_update_enabled) { "pass" } else { "fail" }) `
     "build has no installer, registry, startup-task, or auto-update authority"
-Add-Check "direct_executable_entry" $(if ($metadata.binary_name -ceq "TraverseBoard.exe" -and
+Add-Check "direct_executable_entry" $(if ($metadata.binary_name -ceq "Universal-Code.exe" -and
     -not [bool]$metadata.operator_preview_included -and
     [string]::IsNullOrEmpty([string]$metadata.operator_preview_launcher_name) -and
     [string]::IsNullOrEmpty([string]$metadata.operator_preview_launcher_sha256) -and
     $generatedLaunchers.Count -eq 0) { "pass" } else { "fail" }) `
-    "TraverseBoard.exe is the only generated launch entry; no Start script is required"
+    "Universal-Code.exe is the only generated launch entry; no Start script is required"
 Add-Check "local_test_guide" $(if ($guideExists -and
     $metadata.local_test_guide_sha256 -eq $guideHash) { "pass" } else { "fail" }) `
     "portable package contains the hash-bound bilingual local test guide"
@@ -154,7 +154,7 @@ $moduleOutput = @(& go version -m $binary 2>&1)
 $moduleExit = $LASTEXITCODE
 $moduleText = $moduleOutput -join "`n"
 Add-Check "go_build_metadata" $(if ($moduleExit -eq 0 -and
-    $moduleText.Contains("cyberagent-workbench") -and
+    $moduleText.Contains("github.com/CWNU-Open-Source-Community/Universal-Code") -and
     $moduleText.Contains("-trimpath=true") -and $metadata.trimpath) { "pass" } else { "fail" }) `
     "Go module identity and trimpath are embedded"
 

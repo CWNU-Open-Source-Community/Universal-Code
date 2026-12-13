@@ -8,22 +8,22 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/agent"
-	"cyberagent-workbench/internal/llm"
-	"cyberagent-workbench/internal/policy"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/agent"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func TestScriptNewPrintsWorkspaceRelativeRunPath(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	stdout, stderr, code := executeTestCommand(t,
 		"script", "new", "relative path", "--workspace", "demo", "--language", "python",
 	)
 	if code != 0 || !strings.Contains(stdout, "script template created") ||
 		!strings.Contains(stdout, "script_relative: scripts/") || !strings.Contains(stdout, ".py") ||
 		!strings.Contains(stdout, "status: template_only") || !strings.Contains(stdout, "model_calls: 0") ||
-		!strings.Contains(stdout, "next: cyberagent thread create") || strings.Contains(stdout, "completed") {
+		!strings.Contains(stdout, "next: universal-code thread create") || strings.Contains(stdout, "completed") {
 		t.Fatalf("script new did not expose a runnable relative path: code=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
 }
@@ -99,7 +99,7 @@ func assertTemplateOnlyOutput(t *testing.T, output string) {
 	t.Helper()
 	if !strings.Contains(output, "status: template_only") ||
 		!strings.Contains(output, "model_calls: 0") ||
-		!strings.Contains(output, "next: cyberagent thread create") ||
+		!strings.Contains(output, "next: universal-code thread create") ||
 		strings.Contains(output, "completed") {
 		t.Fatalf("command did not report template-only semantics: %s", output)
 	}
@@ -122,7 +122,7 @@ func assertLegacyTaskPending(t *testing.T, st *store.SQLiteStore, output string)
 
 func TestScriptRunCreatesAuditedDryRunWithoutLocalExecution(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -197,7 +197,7 @@ func TestScriptRunCreatesAuditedDryRunWithoutLocalExecution(t *testing.T) {
 
 func TestScriptRunPersistsPolicyDenialWithoutExecution(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -235,7 +235,7 @@ func TestScriptRunPersistsPolicyDenialWithoutExecution(t *testing.T) {
 
 func TestScriptRunIdempotentReplayDoesNotDuplicateRunOrBudgetCharge(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -293,7 +293,7 @@ func TestScriptRunIdempotentReplayDoesNotDuplicateRunOrBudgetCharge(t *testing.T
 
 func TestScriptRunRejectsUnscopedAndEscapingPathsBeforeRunCreation(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CYBERAGENT_HOME", home)
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
 	if _, stderr, code := executeTestCommand(t, "workspace", "init", "demo"); code != 0 {
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
@@ -329,7 +329,7 @@ func TestScriptRunRejectsUnscopedAndEscapingPathsBeforeRunCreation(t *testing.T)
 }
 
 func TestToolListRejectsUnknownStatus(t *testing.T) {
-	t.Setenv("CYBERAGENT_HOME", t.TempDir())
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	_, stderr, code := executeTestCommand(t, "tool", "list", "--status", "invented")
 	if code != 2 || !strings.Contains(stderr, "invalid tool proposal status") {
 		t.Fatalf("unknown tool status was not rejected: code=%d stderr=%s", code, stderr)

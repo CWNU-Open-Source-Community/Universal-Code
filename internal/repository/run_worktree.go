@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"cyberagent-workbench/internal/gitadvanced"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/workspaceidentity"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 // RunWorktreeExecutor composes the closed advanced-Git Worktree templates with

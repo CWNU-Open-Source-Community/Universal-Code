@@ -48,10 +48,10 @@ preference grants no runtime authority.
 Read-only and capture operations:
 
 ```powershell
-cyberagent workspace checkpoint timeline --run <run-id> --limit 100
-cyberagent workspace checkpoint capture --run <run-id> `
+universal-code workspace checkpoint timeline --run <run-id> --limit 100
+universal-code workspace checkpoint capture --run <run-id> `
   --operation-key checkpoint-before-refactor --title "Before parser refactor"
-cyberagent workspace checkpoint preview --run <run-id> `
+universal-code workspace checkpoint preview --run <run-id> `
   --checkpoint <target-checkpoint-id> --expected-current <current-checkpoint-id>
 ```
 
@@ -59,15 +59,15 @@ Confirmed restore uses the process flags matching the Run's current permission.
 For an `ask` or `auto` Run:
 
 ```powershell
-cyberagent workspace checkpoint rewind --run <run-id> `
+universal-code workspace checkpoint rewind --run <run-id> `
   --checkpoint <target-checkpoint-id> --expected-current <current-checkpoint-id> `
   --operation-key rewind-parser-1 --confirm --enable-permission-control
 
-cyberagent workspace checkpoint undo --run <run-id> `
+universal-code workspace checkpoint undo --run <run-id> `
   --expected-current <current-checkpoint-id> --operation-key undo-parser-1 `
   --confirm --enable-permission-control
 
-cyberagent workspace checkpoint redo --run <run-id> `
+universal-code workspace checkpoint redo --run <run-id> `
   --expected-current <current-checkpoint-id> --operation-key redo-parser-1 `
   --confirm --enable-permission-control
 ```
@@ -80,7 +80,7 @@ Fork requires an absent destination under an existing real parent directory and 
 new valid Git branch:
 
 ```powershell
-cyberagent workspace checkpoint fork --run <run-id> `
+universal-code workspace checkpoint fork --run <run-id> `
   --checkpoint <target-checkpoint-id> --expected-current <current-checkpoint-id> `
   --operation-key fork-parser-1 --workspace-name parser-fork `
   --workspace-root D:\worktrees\parser-fork --branch codex/parser-fork `
@@ -90,7 +90,7 @@ cyberagent workspace checkpoint fork --run <run-id> `
 
 `--workspace-root` is an operator-only CLI input. HTTP/Desktop Fork requests do
 not accept an absolute host path: Go deterministically selects an absent sibling
-named `prayu-fork-<operation-digest-prefix>` from the trusted source Workspace.
+named `universal-code-fork-<operation-digest-prefix>` from the trusted source Workspace.
 The renderer receives only the new Workspace/Run IDs and never the root path.
 For crash recovery, SQLite privately retains the normalized destination and branch
 on the prepared Fork transaction. Those fields have no JSON representation and are

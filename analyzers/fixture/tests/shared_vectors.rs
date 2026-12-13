@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use cyberagent_analyzer_fixture::{
+use serde::Deserialize;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use universal_code_analyzer_fixture::{
     ALL_ERROR_CODES, ARCHIVE_ANALYZER_NAME, ARCHIVE_INVENTORY_PROTOCOL_VERSION, ArchiveInventory,
     ArchiveRiskCode, ERROR_PROTOCOL_VERSION, EXIT_INTERNAL, EXIT_REJECTED, EXIT_SUCCESS,
     ErrorEnvelope, FIXTURE_ANALYZER_NAME, MAX_ARCHIVE_COMPRESSION_RATIO_MILLI,
@@ -11,9 +14,6 @@ use cyberagent_analyzer_fixture::{
     MIN_RESULT_ENVELOPE_BYTES, MIN_TIMEOUT_MILLISECONDS, REQUEST_PROTOCOL_VERSION,
     RESULT_PROTOCOL_VERSION, ResultEnvelope, evaluate,
 };
-use serde::Deserialize;
-use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 const GOLDEN_PROTOCOL: &str = "analyzer_protocol_golden_vectors.v1";
 const ARCHIVE_GOLDEN_PROTOCOL: &str = "archive_inventory_golden_vectors.v1";

@@ -1,5 +1,7 @@
 # 生成式摘要接入与验收
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_GENERATIVE_COMPACTION_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-13。当前状态：**生成式摘要接入、定向验收及本地预览包已完成。** 本文件不作为整项目完成或真实模型效果声明。
@@ -38,7 +40,7 @@
 
 ## 本地试用包
 
-[TraverseBoard-UX-Context-Generated.exe]（本地保留证据，未公开：`output/playwright/ux-context-generated/delivery-final/TraverseBoard-UX-Context-Generated.exe`），版本 `v0.1.0-ux-context-generated`，105696256 字节，SHA256 `7d18a3798dcab7a4074e311ea3e751dfe8f3fe0fff345785528350c2235bbc60`。
+[UniversalCode-UX-Context-Generated.exe]（本地保留证据，未公开：`output/playwright/ux-context-generated/delivery-final/UniversalCode-UX-Context-Generated.exe`），版本 `v0.1.0-ux-context-generated`，105696256 字节，SHA256 `7d18a3798dcab7a4074e311ea3e751dfe8f3fe0fff345785528350c2235bbc60`。
 
 `delivery-final/native-build-result.json`：构建 exit0；`native-artifact-validation.json`：20项静态检查通过、1802源码/嵌入输入构建前后不变、116项dist资产精确嵌入。入口 JS/CSS 与最终web构建一致。root独立从磁盘核包大小与SHA，见 `root-package-check.json`；原大量dirty保留，结束834项。没有启动EXE或产品服务，不将PE的PerMonitorV2配置、静态资源核验称为原生目视/重启验收。当前运行实例如果使用旧包，不会自动获得这些修改。
 

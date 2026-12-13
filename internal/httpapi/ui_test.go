@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"cyberagent-workbench/internal/webui"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webui"
 )
 
 func TestWebUIReusesLoopbackBoundaryWithoutWeakeningAPIAuthorization(t *testing.T) {
@@ -23,7 +23,7 @@ func TestWebUIReusesLoopbackBoundaryWithoutWeakeningAPIAuthorization(t *testing.
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		writer.WriteHeader(http.StatusOK)
 		if request.Method == http.MethodGet {
-			_, _ = io.WriteString(writer, "<!doctype html><title>CyberAgent</title>")
+			_, _ = io.WriteString(writer, "<!doctype html><title>Universal-Code</title>")
 		}
 	})
 	api, err := New(fixture.store, Config{AccessToken: testAccessToken, UIHandler: ui})
@@ -33,12 +33,12 @@ func TestWebUIReusesLoopbackBoundaryWithoutWeakeningAPIAuthorization(t *testing.
 
 	root := performRequest(t, api, http.MethodGet, "/", "",
 		"127.0.0.1:8765", "127.0.0.1:45000", nil)
-	if root.Code != http.StatusOK || !strings.Contains(root.Body.String(), "CyberAgent") || uiCalls.Load() != 1 {
+	if root.Code != http.StatusOK || !strings.Contains(root.Body.String(), "Universal-Code") || uiCalls.Load() != 1 {
 		t.Fatalf("anonymous loopback UI failed: status=%d calls=%d body=%q",
 			root.Code, uiCalls.Load(), root.Body.String())
 	}
 	assertUISecurityHeaders(t, root, "")
-	if root.Header().Get("X-CyberAgent-API-Version") != "" {
+	if root.Header().Get("X-Universal-Code-API-Version") != "" {
 		t.Fatal("UI response was mislabeled as an API response")
 	}
 	history := performRequest(t, api, http.MethodGet, "/history", "",
@@ -63,7 +63,7 @@ func TestWebUIReusesLoopbackBoundaryWithoutWeakeningAPIAuthorization(t *testing.
 
 func TestWebUIBundleRejectsRemovedLegacyRoutes(t *testing.T) {
 	fixture := newAPIFixture(t)
-	const indexBody = `<!doctype html><title>CyberAgent</title>`
+	const indexBody = `<!doctype html><title>Universal-Code</title>`
 	bundle, err := webui.LoadEmbeddedFS(fstest.MapFS{
 		"dist/index.html":               &fstest.MapFile{Data: []byte(indexBody)},
 		"dist/assets/index-AbCd1234.js": &fstest.MapFile{Data: []byte("document.body.dataset.ready = 'yes';")},
@@ -218,7 +218,7 @@ func TestWebUIStyleNonceMatchesIndexAndChangesPerResponse(t *testing.T) {
 		}
 		if response.Code != wantStatus ||
 			response.Header().Get("Content-Security-Policy") != "default-src 'none'; frame-ancestors 'none'" ||
-			response.Header().Get("X-CyberAgent-UI-Version") != "" {
+			response.Header().Get("X-Universal-Code-UI-Version") != "" {
 			t.Fatalf("UI nonce changed API authorization or policy: status=%d headers=%#v", response.Code, response.Header())
 		}
 	}
@@ -272,7 +272,7 @@ func assertUISecurityHeaders(t *testing.T, response *httptest.ResponseRecorder, 
 		header.Get("Referrer-Policy") != "no-referrer" ||
 		header.Get("Cross-Origin-Opener-Policy") != "same-origin" ||
 		header.Get("Cross-Origin-Resource-Policy") != "same-origin" ||
-		header.Get("X-CyberAgent-UI-Version") != "web-ui.v1" || header.Get("X-Request-ID") == "" {
+		header.Get("X-Universal-Code-UI-Version") != "web-ui.v1" || header.Get("X-Request-ID") == "" {
 		t.Fatalf("missing or unsafe UI security headers: %#v", header)
 	}
 }

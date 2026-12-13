@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
 const runWakeConsumptionSelect = `SELECT id, protocol_version, intent_id, run_id,

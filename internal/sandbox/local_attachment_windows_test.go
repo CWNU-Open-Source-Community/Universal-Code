@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 func TestWindowsLocalSandboxAttachmentZipUsesReadOnlyInputAndPrivateScratch(t *testing.T) {
@@ -69,7 +69,7 @@ func TestWindowsLocalSandboxAttachmentZipUsesReadOnlyInputAndPrivateScratch(t *t
 	toolchain := windowsTestCanonicalRoot(t, filepath.Dir(executable))
 	request := localWindowsTestRequest(t, backend, drydock, toolchain, "/tools", "/tools/"+filepath.Base(executable),
 		[]string{"-test.run=^TestWindowsLocalSandboxAttachmentChild$", "--", "/attachments/original.zip"})
-	request.Manifest.Environment = []EnvironmentBinding{{Name: "TRAVERSE_BOARD_LOCAL_CHILD", Source: EnvironmentLiteral, Value: "attachment"}}
+	request.Manifest.Environment = []EnvironmentBinding{{Name: "UNIVERSAL_CODE_LOCAL_CHILD", Source: EnvironmentLiteral, Value: "attachment"}}
 	pathSHA, _ := LocalHostPathDigest(inputRoot)
 	request.ToolchainInputs = append(request.ToolchainInputs, LocalToolchainInput{ID: "sent-attachment-manifest", Root: inputRoot, VirtualRoot: LocalAttachmentVirtualRoot, RootSHA256: pathSHA, DataOnly: true})
 	result, err := backend.Run(t.Context(), request)
@@ -94,7 +94,7 @@ func TestWindowsLocalSandboxAttachmentZipUsesReadOnlyInputAndPrivateScratch(t *t
 }
 
 func TestWindowsLocalSandboxAttachmentChild(t *testing.T) {
-	mode := os.Getenv("TRAVERSE_BOARD_LOCAL_CHILD")
+	mode := os.Getenv("UNIVERSAL_CODE_LOCAL_CHILD")
 	if mode != "attachment" && mode != "attachment-unbound" {
 		t.Skip("AppContainer child only")
 	}
@@ -232,7 +232,7 @@ func TestWindowsLocalSandboxAttachmentPowerShellZipUsesFixedDirectory(t *testing
 	if err := os.WriteFile(filepath.Join(inputs, "original.zip"), raw.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	script := `Expand-Archive -LiteralPath "$env:TRAVERSE_ATTACHMENTS_DIR/original.zip" -DestinationPath "$env:TEMP/e"; Get-Content -LiteralPath "$env:TEMP/e/answer.txt" -Raw -Encoding utf8`
+	script := `Expand-Archive -LiteralPath "$env:UNIVERSAL_CODE_ATTACHMENTS_DIR/original.zip" -DestinationPath "$env:TEMP/e"; Get-Content -LiteralPath "$env:TEMP/e/answer.txt" -Raw -Encoding utf8`
 	resolved, err := runner.NormalizeLocalSandboxCommandRuntimeSpec(runner.CommandRuntimeSpec{
 		Version: runner.CommandRuntimeProtocolVersion, Profile: runner.CommandRuntimePowerShell,
 		Script: script, WorkingDirectory: ".", Environment: []runner.CommandRuntimeEnvironment{},

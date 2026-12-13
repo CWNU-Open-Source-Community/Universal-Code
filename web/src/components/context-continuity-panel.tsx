@@ -202,7 +202,7 @@ export function ContextContinuityPanel({ client, runID, sessionID, workspaceID, 
     // response), not the selector state at click time: the operator may switch
     // scope while the export request is in flight.
     onSuccess: (value) => downloadJSON(
-      `prayu-${value.scope}-memory-${new Date().toISOString().slice(0, 10)}.json`, value),
+      `universal-code-${value.scope}-memory-${new Date().toISOString().slice(0, 10)}.json`, value),
   });
 
   const treeNodes = treeQuery.data?.nodes ?? [];

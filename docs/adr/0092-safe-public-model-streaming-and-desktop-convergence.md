@@ -1,5 +1,7 @@
 # ADR 0092: Safe Public Model Streaming And Desktop Convergence
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0092-safe-public-model-streaming-and-desktop-convergence.md)
+
 - Status: Accepted
 - Date: 2026-08-09
 - Scope: P13-B1, P13-B2, and P13-B3; no schema migration
@@ -14,7 +16,7 @@ tool data, or text that later fails the root protocol.
 
 ## Decision
 
-Prayu parses only the top-level JSON string fields of the in-flight
+Universal-Code parses only the top-level JSON string fields of the in-flight
 `root_lifecycle.v1` object. A provisional message becomes visible only after
 the exact protocol version and a valid root action are known. Unknown,
 duplicate, nested, fenced, invalid UTF-8, invalid escape, policy-rejected, or
@@ -51,7 +53,7 @@ projection.
 - A 404 after a previously observed snapshot means finalization, not deletion
   of the already displayed safe text.
 - Providers remain responsible for supporting the selected streaming
-  transport, but no provider-specific raw reasoning format becomes a Prayu
+  transport, but no provider-specific raw reasoning format becomes a Universal-Code
   contract.
 
 ## Verification

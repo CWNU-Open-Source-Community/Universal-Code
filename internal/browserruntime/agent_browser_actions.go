@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
 // These are trusted, fixed observation functions evaluated in an isolated
@@ -55,7 +55,7 @@ func (r *AgentBrowserRuntime) world(ctx context.Context) (int64, error) {
 	var result struct {
 		ID int64 `json:"executionContextId"`
 	}
-	err := r.call(ctx, "Page.createIsolatedWorld", map[string]any{"frameId": frame, "worldName": "traverse-agent-observer", "grantUniveralAccess": false}, &result)
+	err := r.call(ctx, "Page.createIsolatedWorld", map[string]any{"frameId": frame, "worldName": "universal-code-agent-observer", "grantUniveralAccess": false}, &result)
 	return result.ID, err
 }
 func (r *AgentBrowserRuntime) observe(ctx context.Context, backend, world int64, function string, out any) error {

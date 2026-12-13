@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 const MCPInputsPathTemplate = "/api/v1/runs/{run_id}/mcp-inputs"

@@ -1,6 +1,6 @@
 export type Density = "comfortable" | "compact";
 
-const densityStorageKey = "prayu.ui-density";
+const densityStorageKey = "universal-code.ui-density";
 
 export function readDensity(): Density {
   if (typeof window === "undefined") return "comfortable";

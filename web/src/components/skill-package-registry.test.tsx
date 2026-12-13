@@ -38,7 +38,7 @@ function inventory(items: SkillPackageInventoryView["items"]): SkillPackageInven
 }
 
 function mount(source: SkillPackageRegistrySource, enabled = true) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });

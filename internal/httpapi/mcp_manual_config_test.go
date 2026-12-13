@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cyberagent-workbench/internal/mcp"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
 )
 
 func TestManualMCPConfigurationHTTPRegistrationPreservesReviewedFields(t *testing.T) {

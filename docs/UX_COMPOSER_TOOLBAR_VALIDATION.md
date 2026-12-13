@@ -1,5 +1,7 @@
 # 输入工具栏收敛：实施与验证记录
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/UX_COMPOSER_TOOLBAR_VALIDATION.md)
+
 > 历史批次记录：状态仅对应文内日期。当前验收边界见 [公开审阅说明](UX_PUBLIC_REVIEW_STATUS.md)；本地日志、截图与安装包未纳入公开分支。
 
 日期：2026-09-12。状态：**本批工具栏实现、定向测试、最终浏览器验收、Windows 本地预览构建及现场收尾已完成。原生窗口等未验边界见末节。**
@@ -79,7 +81,7 @@
 
 ## 5. Windows 预览与收尾
 
-最终本地试用包：[TraverseBoard-UX-Composer-Toolbar.exe](../output/playwright/ux-composer-toolbar/delivery-final/TraverseBoard-UX-Composer-Toolbar.exe)，105,368,064 字节，SHA-256 `6d33cb2fb90bcd3150313451831d9ebf4cd48d500cbb4583bc06de9de1ccfeba`。根代理独立读取文件大小和 SHA，与构建审计一致，见 [root-artifact-check.json](../output/playwright/ux-composer-toolbar/delivery-final/root-artifact-check.json)。
+最终本地试用包：[UniversalCode-UX-Composer-Toolbar.exe](../output/playwright/ux-composer-toolbar/delivery-final/UniversalCode-UX-Composer-Toolbar.exe)，105,368,064 字节，SHA-256 `6d33cb2fb90bcd3150313451831d9ebf4cd48d500cbb4583bc06de9de1ccfeba`。根代理独立读取文件大小和 SHA，与构建审计一致，见 [root-artifact-check.json](../output/playwright/ux-composer-toolbar/delivery-final/root-artifact-check.json)。
 
 构建 exit 0；20 项静态检查通过，1786 个源码输入构建前后无变化、116 个 dist 资源逐字节嵌入。包含最终 JS/CSS，PE 为 Windows GUI，清单声明 PerMonitorV2、asInvoker，含 15 个图标，不带 DevTools 构建标签。见 [构建结果](../output/playwright/ux-composer-toolbar/delivery-final/native-build-result.json)和[静态审计](../output/playwright/ux-composer-toolbar/delivery-final/native-artifact-validation.json)。**最终 EXE 没有启动；这是未提交的本地预览，不是签名发布，也不等于实际高 DPI/Windows 窗口验收。**
 

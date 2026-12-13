@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolgateway"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 type supervisorReceiptProposal struct {

@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

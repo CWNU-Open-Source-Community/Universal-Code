@@ -1,5 +1,7 @@
 # ADR 0035: Desktop Lifecycle And Event Resumption Hardening
 
+> Terminology updated for Universal-Code. [Original record](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/44fbd9e7b84b60441a668ec360b7c4e260dead55/docs/adr/0035-desktop-lifecycle-and-event-resumption.md)
+
 ## Status
 
 Accepted as non-schema Desktop D0-B. SQLite remains at schema v71. This slice
@@ -113,7 +115,7 @@ memory, absence of browser storage, cancellation, and Desktop-only navigation
 blocking. Ordinary browser SSE and navigation remain unchanged.
 
 A secure unsigned GUI was built and smoke-tested on Windows 11 Pro x64
-10.0.26200 with an isolated `CYBERAGENT_HOME`. The primary process stayed live,
+10.0.26200 with an isolated `UNIVERSAL_CODE_HOME`. The primary process stayed live,
 a second process exited successfully and yielded to it, forced termination left
 the SQLite database reopenable, and no Desktop process remained afterward.
 Windows 10 real-machine validation remains a D0 release-matrix item and is not

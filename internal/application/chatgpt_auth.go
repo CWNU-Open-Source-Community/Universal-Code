@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/chatgptauth"
-	"cyberagent-workbench/internal/modelregistry"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/chatgptauth"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 	"github.com/google/uuid"
 )
 

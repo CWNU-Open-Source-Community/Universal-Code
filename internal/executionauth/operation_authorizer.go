@@ -9,8 +9,8 @@ import (
 	"slices"
 	"sync"
 
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/toolcontract"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
 // BoundApproval is evidence resolved by the host from its existing approval

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 const ProjectHooksPathTemplate = "/api/v1/threads/{thread_id}/project-hooks"
@@ -41,7 +41,7 @@ func (a *API) serveProjectHooks(w http.ResponseWriter, r *http.Request, requestI
 		method, token = http.MethodPost, a.controlTokenHash
 	}
 	if !a.authorized(r, token) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="CyberAgent API"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Universal-Code API"`)
 		a.writeError(w, requestID, apperror.New(apperror.CodePolicyDenied, "valid bearer authorization is required"), http.StatusUnauthorized)
 		return
 	}

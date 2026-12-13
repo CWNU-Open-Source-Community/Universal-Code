@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cyberagent-workbench/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 )
 
 type memoryStore struct {
@@ -86,7 +86,7 @@ func TestManagerProposeAndApproveExistingFile(t *testing.T) {
 	if string(after) != "# New\n\nBody\n" {
 		t.Fatalf("unexpected applied content: %q", after)
 	}
-	if leftovers, err := filepath.Glob(filepath.Join(root, ".cyberagent-edit-*")); err != nil || len(leftovers) != 0 {
+	if leftovers, err := filepath.Glob(filepath.Join(root, ".universal-code-edit-*")); err != nil || len(leftovers) != 0 {
 		t.Fatalf("atomic replacement leftovers=%v err=%v", leftovers, err)
 	}
 }

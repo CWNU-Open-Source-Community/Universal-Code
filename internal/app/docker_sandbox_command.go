@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"cyberagent-workbench/internal/apperror"
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 )
 
 type dockerSandboxCapabilityFlags struct {
@@ -94,7 +94,7 @@ func (a *App) runDockerSandboxReadiness(ctx context.Context, args []string) erro
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" {
-		return errors.New("usage: cyberagent run sandbox docker-readiness <plan-id> --manifest-file <manifest.json> [process capability flags]")
+		return errors.New("usage: universal-code run sandbox docker-readiness <plan-id> --manifest-file <manifest.json> [process capability flags]")
 	}
 	manifest, err := readSandboxManifest(*manifestPath)
 	if err != nil {
@@ -134,7 +134,7 @@ func (a *App) runDockerSandboxAdmit(ctx context.Context, args []string) error {
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 		strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run sandbox docker-admit <plan-id> --manifest-file <manifest.json> --operation-key <key> --enable-docker-execution --enable-permission-control [permission capability flags] [--operator <id>]")
+		return errors.New("usage: universal-code run sandbox docker-admit <plan-id> --manifest-file <manifest.json> --operation-key <key> --enable-docker-execution --enable-permission-control [permission capability flags] [--operator <id>]")
 	}
 	manifest, err := readSandboxManifest(*manifestPath)
 	if err != nil {
@@ -190,7 +190,7 @@ func (a *App) runDockerSandboxStart(ctx context.Context, args []string) error {
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*manifestPath) == "" ||
 		strings.TrimSpace(*admissionKey) == "" || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run sandbox docker-start <plan-id> --manifest-file <manifest.json> --admission-operation-key <key> --operation-key <key> --enable-docker-execution --enable-permission-control [permission capability flags] [--operator <id>]")
+		return errors.New("usage: universal-code run sandbox docker-start <plan-id> --manifest-file <manifest.json> --admission-operation-key <key> --operation-key <key> --enable-docker-execution --enable-permission-control [permission capability flags] [--operator <id>]")
 	}
 	manifest, err := readSandboxManifest(*manifestPath)
 	if err != nil {
@@ -244,7 +244,7 @@ func (a *App) runDockerSandboxCancel(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 || strings.TrimSpace(*operationKey) == "" {
-		return errors.New("usage: cyberagent run sandbox docker-cancel <admission-id> --operation-key <key> [--operator <id>]")
+		return errors.New("usage: universal-code run sandbox docker-cancel <admission-id> --operation-key <key> [--operator <id>]")
 	}
 	service, err := a.newDockerSandboxService(false,
 		domain.ExecutionPermissionRuntimeCapabilities{})
@@ -270,7 +270,7 @@ func (a *App) runDockerSandboxStatus(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: cyberagent run sandbox docker-status <admission-id>")
+		return errors.New("usage: universal-code run sandbox docker-status <admission-id>")
 	}
 	service, err := a.newDockerSandboxService(false,
 		domain.ExecutionPermissionRuntimeCapabilities{})

@@ -78,11 +78,11 @@ if ($Action -eq 'Close') {
     $closedJSON | Set-Content -LiteralPath (Join-Path $EvidenceRoot 'closure.json') -Encoding utf8
     return
 }
-$env:TRAVERSE_GITHUB_REPAIR_LIVE = '1'
-$env:TRAVERSE_GITHUB_LIVE_FIXTURE = $manifestPath
-$env:TRAVERSE_GITHUB_LIVE_REPORT = Join-Path $EvidenceRoot 'repair.json'
-if (Test-Path -LiteralPath $env:TRAVERSE_GITHUB_LIVE_REPORT) {
-    Copy-Item -LiteralPath $env:TRAVERSE_GITHUB_LIVE_REPORT -Destination (Join-Path $EvidenceRoot ('repair-previous-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.json'))
+$env:UNIVERSAL_CODE_GITHUB_REPAIR_LIVE = '1'
+$env:UNIVERSAL_CODE_GITHUB_LIVE_FIXTURE = $manifestPath
+$env:UNIVERSAL_CODE_GITHUB_LIVE_REPORT = Join-Path $EvidenceRoot 'repair.json'
+if (Test-Path -LiteralPath $env:UNIVERSAL_CODE_GITHUB_LIVE_REPORT) {
+    Copy-Item -LiteralPath $env:UNIVERSAL_CODE_GITHUB_LIVE_REPORT -Destination (Join-Path $EvidenceRoot ('repair-previous-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.json'))
 }
 Push-Location (Join-Path $PSScriptRoot '..')
 try {

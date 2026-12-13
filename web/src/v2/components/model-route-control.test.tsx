@@ -535,6 +535,6 @@ it("switches the open model menus while retaining route identities and requiring
 });
 
 function render(ui: ReactElement) {
-  window.localStorage.setItem("prayu.locale.v1", "zh-CN");
+  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider });
 }

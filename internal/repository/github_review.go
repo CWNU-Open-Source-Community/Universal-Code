@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"cyberagent-workbench/internal/gitadvanced"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/gitadvanced"
 )
 
 // CaptureReviewDiffEvidence renders the exact committed merge-base diff used

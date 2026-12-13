@@ -1,5 +1,5 @@
 [package]
-name = "cyberagent-analyzer-fixture"
+name = "universal-code-analyzer-fixture"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

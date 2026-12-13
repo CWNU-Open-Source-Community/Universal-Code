@@ -32,7 +32,7 @@ class PRGateTests(unittest.TestCase):
                 (b"cmd/workbenchjourney/main.go", (), ("web-build",)),
                 (b"internal/codeintel/runtime.go", (), ("code-intel-lsp",)),
                 (b"analyzers/src/lib.rs", (), ("rust", "desktop")),
-                (b"cmd/cyberagent/main.go", (), ("desktop",)),
+                (b"cmd/universal-code/main.go", (), ("desktop",)),
                 (b"internal/uievidence/run.go", ("project/internal/uievidence",), ("ui-evidence-windows",))):
             with self.subTest(path=path):
                 needs = needs_for(classify_paths([path], affected), selected)

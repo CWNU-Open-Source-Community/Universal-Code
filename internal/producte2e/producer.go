@@ -16,17 +16,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cyberagent-workbench/internal/application"
-	"cyberagent-workbench/internal/commandruntimeadapter"
-	"cyberagent-workbench/internal/domain"
-	"cyberagent-workbench/internal/fileedit"
-	"cyberagent-workbench/internal/packagede2e"
-	"cyberagent-workbench/internal/repository"
-	"cyberagent-workbench/internal/runner"
-	"cyberagent-workbench/internal/runworktree"
-	"cyberagent-workbench/internal/session"
-	"cyberagent-workbench/internal/standardcodedelivery"
-	"cyberagent-workbench/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/commandruntimeadapter"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/repository"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 const maximumManualEvidenceBytes int64 = 128 << 20
@@ -184,7 +184,7 @@ func Produce(ctx context.Context, options ProduceOptions) (Report, error) {
 }
 
 func openProductStore(home string) (*productStore, error) {
-	state, err := store.Open(filepath.Join(home, "cyberagent.db"))
+	state, err := store.Open(filepath.Join(home, "universal-code.db"))
 	if err != nil {
 		return nil, fmt.Errorf("open candidate store: %w", err)
 	}
@@ -468,7 +468,7 @@ func validateLaunchRecord(path, candidate string) error {
 	}
 	if record.ProtocolVersion != "standard_code_product_launch.v1" ||
 		record.CandidateSHA256 != candidate || record.ExecutableSHA256 != candidate ||
-		record.ExecutableName != "TraverseBoard.exe" ||
+		record.ExecutableName != "Universal-Code.exe" ||
 		len(record.Arguments) != 0 || record.ProcessID <= 0 || record.StartedAt.IsZero() {
 		return errors.New("zero-argument launch record is invalid or candidate-mismatched")
 	}
@@ -810,7 +810,7 @@ func productHome(value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	database, err := regularFile(filepath.Join(path, "cyberagent.db"))
+	database, err := regularFile(filepath.Join(path, "universal-code.db"))
 	if err != nil || filepath.Dir(database) != path {
 		return "", errors.New("candidate home has no regular product database")
 	}

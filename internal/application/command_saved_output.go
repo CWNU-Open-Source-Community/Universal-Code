@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 
-	"cyberagent-workbench/internal/artifact"
-	"cyberagent-workbench/internal/runner"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 )
 
 type commandSavedOutputStore interface {
