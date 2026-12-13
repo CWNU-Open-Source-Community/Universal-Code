@@ -21,16 +21,20 @@ func testKeys(_ context.Context, _, _ string, publish func(credential.Store) err
 }
 
 func TestPrepareRefusesUnsafeMigrationWithoutChangingSource(t *testing.T) {
-	for _, tc := range []string{"busy", "lock", "database-conflict", "home-conflict", "late-conflict", "new-wal", "corrupt", "session", "worktree", "linked-file", "linked-directory", "hardlink", "credential-failure", "cancelled"} {
+	for _, tc := range []string{"busy", "busy-wal", "lock", "database-conflict", "home-conflict", "late-conflict", "new-wal", "corrupt", "session", "worktree", "linked-file", "linked-directory", "hardlink", "credential-failure", "cancelled"} {
 		t.Run(tc, func(t *testing.T) {
 			old, home := testPaths(t)
 			path := filepath.Join(old, oldDatabase)
 			db := database(t, path)
 			query(t, db, "CREATE TABLE original (value TEXT); INSERT INTO original VALUES ('original')")
-			if tc == "busy" {
-				query(t, db, "BEGIN IMMEDIATE")
-			} else if err := db.Close(); err != nil {
-				t.Fatal(err)
+			busy := tc == "busy" || tc == "busy-wal"
+			if tc == "busy-wal" {
+				query(t, db, "PRAGMA journal_mode=WAL")
+			}
+			if !busy {
+				if err := db.Close(); err != nil {
+					t.Fatal(err)
+				}
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -90,8 +94,15 @@ func TestPrepareRefusesUnsafeMigrationWithoutChangingSource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// Closing the ReadFile descriptor releases this process's POSIX
+			// record locks on Linux. Take the SQLite lock after the snapshot.
+			if busy {
+				query(t, db, "BEGIN IMMEDIATE")
+			}
 			if err := prepare(ctx, home, true, keys); err == nil {
 				t.Fatal("unsafe migration succeeded")
+			} else if busy && !strings.Contains(err.Error(), "cannot safely open") {
+				t.Fatalf("expected a database lock conflict, got %v", err)
 			}
 			after, err := os.ReadFile(path)
 			if err != nil || !bytes.Equal(before, after) {

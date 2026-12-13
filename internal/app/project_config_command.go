@@ -10,10 +10,14 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
+const projectConfigUsage = "universal-code project-config show <config-path> [--profile <p> --max-turns <n> --max-tool-calls <n>]\n" +
+	"  universal-code project-config validate <config-path>\n" +
+	"  universal-code project-config migrate <directory>"
+
 // Only the explicit migrate subcommand can move project settings.
 func (a *App) projectConfigCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: universal-code project-config show|validate <config-path> or migrate <directory>")
+		return errors.New("usage: " + projectConfigUsage)
 	}
 	switch args[0] {
 	case "migrate":

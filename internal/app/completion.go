@@ -51,7 +51,7 @@ var commandTable = []commandSpec{
 	{"office", "Install the optional Office document engine", "universal-code office install"},
 	{"once-command", "List once-command proposals for a run (legacy)", "universal-code once-command proposals <run-id>"},
 	{"plugin", "Stage, review, trust, and roll back plugins", "universal-code plugin stage|import-url|import-git|list|show|review|rollback|trust-publisher|revoke-publisher|stage-mcp"},
-	{"project-config", "Inspect or migrate project settings", "universal-code project-config show|validate <path> [--profile <p> --max-turns <n> --max-tool-calls <n>]"},
+	{"project-config", "Inspect or migrate project settings", projectConfigUsage},
 	{"provider", "List, test, and qualify model providers and import pricing", "universal-code provider list|test|qualify|price-import|price-list"},
 	{"report", "Show reports, findings, and checks", "universal-code report show|finding|check"},
 	{"run", "Create, inspect, and drive execution runs", "universal-code run create|adapt-task|list|show|mode|phase|execution-profile|execution-interaction|execution-permission|browser-cdp-permission|capability-readiness|command-plan|command-execute|host-execute|project-action|command-proposal|events|usage|start|step|execute|checkpoint|graph|lease|finish|fail|pause|resume|cancel|delegations|delegation|specialist-step|plans|plan|delivery|steer|fanouts|fanout|sandbox|standard-code|wake|schedule"},
