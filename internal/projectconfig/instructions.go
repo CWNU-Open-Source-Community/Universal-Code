@@ -662,6 +662,32 @@ func loadInstructionIgnore(ctx context.Context, root string) ([]string, *Ignored
 }
 
 func ignoredInstructionPath(value string, patterns []string) bool {
+	if len(patterns) == 0 {
+		return false
+	}
+	if matchesInstructionIgnore(value, patterns) {
+		return true
+	}
+	if !strings.Contains(value, ConfigDirName+"/") {
+		return false
+	}
+	// A parent ignore file may cover nested settings. Apply the same matcher
+	// to the former path without rewriting globs or resolving a file there.
+	parts := strings.Split(value, "/")
+	for i, part := range parts[:len(parts)-1] {
+		if part != ConfigDirName {
+			continue
+		}
+		parts[i] = previousConfigDir
+		if matchesInstructionIgnore(strings.Join(parts, "/"), patterns) {
+			return true
+		}
+		parts[i] = part
+	}
+	return false
+}
+
+func matchesInstructionIgnore(value string, patterns []string) bool {
 	for _, pattern := range patterns {
 		if matched, _ := path.Match(pattern, value); matched {
 			return true

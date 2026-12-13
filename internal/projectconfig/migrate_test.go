@@ -1,10 +1,14 @@
 package projectconfig
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
 func TestMigrateDirectoryPreservesNarrowingAndInstructions(t *testing.T) {
@@ -55,5 +59,63 @@ func TestMigrateDirectoryRejectsConflictsAndLinks(t *testing.T) {
 	}
 	if moved, err := MigrateDirectory(t.Context(), elsewhere); moved || err == nil {
 		t.Fatal("accepted symlink")
+	}
+}
+
+func TestMigrationPreservesRootNestedAndPinnedExclusions(t *testing.T) {
+	root := t.TempDir()
+	ctx := t.Context()
+	const config = "# keep my formatting\nprotocol: project_config.v1\nexclude_paths: ['.prayu/private', 'pkg/.prayu/secrets/**', '**/.pr[ae]yu/hide', '.universal-code/new']\n"
+	const ignore = "# local only\r\n.prayu/instructions.md\r\npkg/.pr*yu/rules/private-*.md\r\n.prayu/rules/.universal-code/hidden.md\r\n.prayu[/]rules/local.md\r\n"
+	writeInstruction(t, root, previousConfigDir+"/config.yaml", config)
+	writeInstruction(t, root, previousConfigDir+"/instructions.ignore", ignore)
+	writeInstruction(t, root, previousConfigDir+"/instructions.md", "private root")
+	writeInstruction(t, root, previousConfigDir+"/rules/local.md", "private local")
+	writeInstruction(t, root, previousConfigDir+"/rules/"+ConfigDirName+"/hidden.md", "private subtree")
+	writeInstruction(t, root, "pkg/"+previousConfigDir+"/rules/private-only.md", "private nested")
+	writeInstruction(t, root, "pkg/"+previousConfigDir+"/rules/public.md", "public")
+	for _, dir := range []string{root, filepath.Join(root, "pkg")} {
+		if ok, err := MigrateDirectory(ctx, dir); err != nil || !ok {
+			t.Fatalf("migrate: %v %v", ok, err)
+		}
+	}
+	for file, want := range map[string]string{ConfigFileName: config, InstructionIgnoreFile: ignore} {
+		if got, err := os.ReadFile(filepath.Join(root, ConfigDirName, file)); err != nil || string(got) != want {
+			t.Fatalf("%s was rewritten: %v", file, err)
+		}
+	}
+	cfg, found, err := LoadWorkspace(ctx, root)
+	if err != nil || !found {
+		t.Fatalf("load migrated configuration: %v", err)
+	}
+	policy := workspaceidentity.PathPolicy{ExcludePaths: cfg.ExcludePaths}
+	for _, path := range []string{".universal-code/private/notes.txt", "pkg/.universal-code/secrets/file",
+		"pkg/.universal-code/hide", ".universal-code/new", ".prayu/private/notes.txt"} {
+		if err := policy.Check(path); err == nil {
+			t.Errorf("lost exclusion for %s", path)
+		}
+	}
+	for _, path := range []string{".universal-code/public", ".universal-code-copy/private", "pkg/other/secrets/file"} {
+		if err := policy.Check(path); err != nil {
+			t.Errorf("unrelated %s was excluded: %v", path, err)
+		}
+	}
+	if workspaceidentity.MatchPath(".prayu/private", ".universal-code/private") {
+		t.Fatal("a normal search glob must not acquire an alias")
+	}
+	snapshot, err := DiscoverInstructions(ctx, root, "pkg")
+	if err != nil || len(snapshot.Sources) != 1 || snapshot.Sources[0].Path != "pkg/.universal-code/rules/public.md" {
+		t.Fatalf("expected only public guidance, got %d sources: %v", len(snapshot.Sources), err)
+	}
+
+	// A successor run can still use the snapshot pinned before migration.
+	old := Effective{Protocol: ProtocolVersion, ExcludePaths: []string{"**/.prayu/private"}}
+	raw, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned, err := PathPolicy(domain.RunConfig{ProjectConfig: raw, ProjectConfigFingerprint: old.Fingerprint()})
+	if err != nil || pinned.Check("pkg/.universal-code/private/notes.txt") == nil {
+		t.Fatalf("pinned denial lost: %v", err)
 	}
 }

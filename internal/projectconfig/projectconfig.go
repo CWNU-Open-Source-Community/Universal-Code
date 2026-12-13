@@ -24,7 +24,8 @@ import (
 const (
 	ProtocolVersion     = "project_config.v1"
 	ConfigFileName      = "config.yaml"
-	ConfigDirName       = ".universal-code"
+	previousConfigDir   = workspaceidentity.PreviousProjectConfigDirectory
+	ConfigDirName       = workspaceidentity.ProjectConfigDirectory
 	MaxConfigBytes      = 64 * 1024
 	MaxYAMLNodes        = 4096
 	MaxYAMLDepth        = 32

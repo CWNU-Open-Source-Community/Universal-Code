@@ -129,6 +129,11 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 		if err := rows.Err(); err != nil {
 			return err
 		}
+		if field.table == "workspaces" && len(changes) > 0 {
+			if err := checkCheckpointRoots(ctx, tx, changes); err != nil {
+				return err
+			}
+		}
 		for previous, next := range changes {
 			_, err := tx.ExecContext(ctx, "UPDATE "+field.table+" SET "+field.column+"=? WHERE "+field.column+"=?"+condition, next, previous)
 			if err != nil {
@@ -137,4 +142,32 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// A checkpoint binds both the absolute root and its filesystem identity.
+// Keep its workspace in place rather than invalidating Undo/Redo or re-signing
+// an old restore target. External workspace roots are unaffected.
+func checkCheckpointRoots(ctx context.Context, tx *sql.Tx, moving map[string]string) error {
+	var present bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_schema
+		WHERE type = 'table' AND name = 'workspace_checkpoints')`).Scan(&present)
+	if err != nil || !present {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT w.root_path FROM workspaces w
+		JOIN workspace_checkpoints c ON c.workspace_id = w.id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var root string
+		if err := rows.Scan(&root); err != nil {
+			return err
+		}
+		if _, changing := moving[root]; changing {
+			return errors.New("a workspace with checkpoints is bound to its original path")
+		}
+	}
+	return rows.Err()
 }

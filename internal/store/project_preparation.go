@@ -103,7 +103,7 @@ func (s *SQLiteStore) InterruptStaleProjectPreparation(ctx context.Context, expe
 }
 
 func (s *SQLiteStore) BeginProjectPreparation(ctx context.Context, o domain.ProjectPreparationOperation) (domain.ProjectPreparationOperation, bool, error) {
-	if err := o.Validate(); err != nil {
+	if err := o.ValidateForAdmission(); err != nil {
 		return o, false, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

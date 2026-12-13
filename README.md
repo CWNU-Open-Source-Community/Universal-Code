@@ -34,7 +34,7 @@ Set-Location Universal-Code
 .\scripts\build-desktop.ps1 -Version v1.0.0-dev
 ```
 
-**首次启动新版前**，已有用户请退出旧版并备份完整数据目录和项目设置。新版会自动迁移默认数据目录。如果你使用自定义目录，或原数据目录里有受管 Git 工作树，请在启动前将 `UNIVERSAL_CODE_HOME` 设为原目录的绝对路径，以便原地升级。
+**首次启动新版前**，已有用户请退出旧版并备份完整数据目录和项目设置。新版会自动迁移默认数据目录。如果你使用自定义目录，或原数据目录里有受管 Git 工作树或保存了检查点的工作区，请在启动前将 `UNIVERSAL_CODE_HOME` 设为原目录的绝对路径，以便原地升级。
 
 - 运行 `.\build\desktop\Universal-Code.exe` 启动桌面端。
 - 需要命令行时，在仓库根目录运行 `go install ./cmd/universal-code`，确认 Go 安装命令行程序的目录（通常为 `$HOME\go\bin`）已加入 `PATH`。打开旧项目前，请在每个含旧项目设置的目录执行 `universal-code project-config migrate .`。权限限制、凭据和接口变更见[升级指南](docs/branding/compatibility-matrix.md)。

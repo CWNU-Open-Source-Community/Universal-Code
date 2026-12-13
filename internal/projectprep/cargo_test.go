@@ -23,7 +23,13 @@ checksum = '4a5f13b858c8d314ee3e8f639011f7ccefe71f97f96e50151fb991f267928e2c'
 `
 
 func TestCargoPreparationBindsExplicitRootMembersAndArtifacts(t *testing.T) {
-	root := fixture(t, map[string]string{"repo/Cargo.toml": "[workspace]\nmembers=['crates/*']\n", "repo/crates/app/Cargo.toml": "[package]\nname='app'\nversion='0.1.0'\n[dependencies]\nitoa='=1.0.15'\n", "repo/Cargo.lock": cargoLockFixture})
+	root := fixture(t, map[string]string{
+		"repo/Cargo.toml":            "[workspace]\nmembers=['crates/**']\n",
+		"repo/crates/app/Cargo.toml": "[package]\nname='app'\nversion='0.1.0'\n[dependencies]\nitoa='=1.0.15'\n",
+		"repo/Cargo.lock":            cargoLockFixture,
+		"repo/crates/.traverse-preparation/fixture/cargo-vendor/Cargo.toml":       "cached manifest",
+		"repo/crates/.universal-code-preparation/fixture/cargo-vendor/Cargo.toml": "cached manifest",
+	})
 	plan, err := projectprep.Detect(t.Context(), root, "repo")
 	if err != nil || !plan.Ready || plan.Target != "repo" || plan.WorkspaceRoot != "" || len(plan.Lockfiles) != 2 || len(plan.Packages) != 1 || plan.Packages[0].URL != "https://static.crates.io/crates/itoa/itoa-1.0.15.crate" || plan.Test.ID != "test.rust" {
 		t.Fatalf("plan=%+v %v", plan, err)

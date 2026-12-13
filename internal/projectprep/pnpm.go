@@ -628,7 +628,7 @@ func workspaceMembers(reader fileReader, root string, patterns []string, manager
 		if current == root {
 			return nil
 		}
-		if entry.Name() == "node_modules" || entry.Name() == ".git" || entry.Name() == ".universal-code-preparation" {
+		if entry.Name() == "node_modules" || entry.Name() == ".git" || isStageRoot(entry.Name()) {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}

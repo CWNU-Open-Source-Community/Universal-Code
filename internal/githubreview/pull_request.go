@@ -53,10 +53,16 @@ func (d PullRequestDraft) Validate() error {
 		len([]rune(d.Title)) > 256 || len(d.Body) > 24*1024 || !utf8.ValidString(d.Title) || !utf8.ValidString(d.Body) || strings.ContainsRune(d.Body, 0) || strings.ContainsAny(d.Title, "\r\n\x00") {
 		return errors.New("draft pull request intent is invalid")
 	}
+	if strings.Contains(d.Body, pullRequestMarkerPrefix) || strings.Contains(d.Body, legacyPullRequestMarkerPrefix) {
+		return errors.New("draft pull request body contains a reserved marker")
+	}
 	return nil
 }
 
-const pullRequestMarkerPrefix = "<!-- universal-code-pr:"
+const (
+	pullRequestMarkerPrefix       = "<!-- universal-code-pr:"
+	legacyPullRequestMarkerPrefix = "<!-- traverse-board-pr:"
+)
 
 func draftMarker(d PullRequestDraft) string { return pullRequestMarkerPrefix + d.Marker + " -->" }
 
@@ -173,8 +179,10 @@ func (c *Client) ObserveDraft(ctx context.Context, d PullRequestDraft) (PullRequ
 		return PullRequest{}, false, err
 	}
 	var found *pullResponse
+	current := draftMarker(d)
+	legacy := legacyPullRequestMarkerPrefix + d.Marker + " -->"
 	for i := range raw {
-		if strings.Contains(raw[i].Body, draftMarker(d)) {
+		if strings.Contains(raw[i].Body, current) || strings.Contains(raw[i].Body, legacy) {
 			if found != nil {
 				return PullRequest{}, false, &Error{Code: FailureConflict, Message: "Multiple pull requests contain the original operation marker"}
 			}

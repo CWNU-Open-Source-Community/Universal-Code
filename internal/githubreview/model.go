@@ -673,7 +673,7 @@ func (s WriteSpec) Validate() error {
 		len([]rune(s.ValidationSummary)) > MaxValidationSummaryRunes || len(s.Reviewers) > 32 {
 		return errors.New("GitHub review write specification is invalid")
 	}
-	if strings.Contains(s.Body, "<!-- universal-code-github-review:") ||
+	if strings.Contains(s.Body, idempotencyMarkerPrefix) || strings.Contains(s.Body, legacyIdempotencyMarkerPrefix) ||
 		redact.String(s.Body) != s.Body || redact.String(s.LocalChangeSummary) != s.LocalChangeSummary ||
 		redact.String(s.ValidationSummary) != s.ValidationSummary {
 		return errors.New("GitHub review write text contains a reserved marker or secret-shaped material")
@@ -739,6 +739,10 @@ func (p WritePreview) Validate() error {
 }
 
 func NewWritePreview(spec WriteSpec, now time.Time) (WritePreview, error) {
+	return newWritePreview(spec, now, currentMarkerPrefix)
+}
+
+func newWritePreview(spec WriteSpec, now time.Time, markerPrefix string) (WritePreview, error) {
 	spec.Normalize()
 	if err := spec.Validate(); err != nil {
 		return WritePreview{}, err
@@ -760,7 +764,7 @@ func NewWritePreview(spec WriteSpec, now time.Time) (WritePreview, error) {
 		Reviewers:          append([]string(nil), spec.Reviewers...),
 		LocalChangeSummary: spec.LocalChangeSummary,
 		ValidationSummary:  spec.ValidationSummary,
-		IdempotencyMarker:  "universal-code-" + intent[:32], CreatedAt: now.UTC()}
+		IdempotencyMarker:  markerPrefix + intent[:32], CreatedAt: now.UTC()}
 	preview.ApprovalFingerprint = Fingerprint("github-review-approval", preview.ID,
 		preview.IdempotencyMarker, spec.CapabilityGeneration, spec.Identity.HeadSHA,
 		bodyDigest, spec.LocalChangeSummary, spec.ValidationSummary)

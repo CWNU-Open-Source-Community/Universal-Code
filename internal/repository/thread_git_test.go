@@ -101,6 +101,68 @@ func TestThreadGitSelectedCommitPreservesUnrelatedStagingAndExactBytes(t *testin
 	}
 }
 
+func TestThreadGitObserveLegacySelectedCommit(t *testing.T) {
+	root := threadGitFixture(t)
+	ctx := t.Context()
+	if err := os.WriteFile(filepath.Join(root, "chosen.txt"), []byte("changed\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	executor, err := NewMutationExecutor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := executor.ReviewSelected(ctx, root, []string{"chosen.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := executor.PrepareSelectedCommit(ctx, root, review, "historical change", strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	const body = "historical change\n\n"
+	current, legacy := "Universal-Code-Operation: "+p.Marker, "Traverse-Operation: "+p.Marker
+	if msg := threadGitTestCommand(t, root, "show", "-s", "--format=%B", p.CommitOID); msg != body+current {
+		t.Fatalf("new commit message=%q", msg)
+	}
+	commit := func(message string) string {
+		t.Helper()
+		return threadGitTestCommand(t, root, "commit-tree", p.TreeOID, "-p", p.ParentOID, "-m", message)
+	}
+	p.CommitOID = commit(body + legacy)
+	if err := p.Publish(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := executor.ObserveSelectedCommit(ctx, root, *p); err != nil || !ok {
+		t.Fatalf("exact legacy observation=%v %v", ok, err)
+	}
+	for name, change := range map[string]func(*PreparedSelectedCommit){
+		"marker": func(q *PreparedSelectedCommit) { q.Marker = strings.Repeat("b", 64) },
+		"parent": func(q *PreparedSelectedCommit) { q.ParentOID = "unborn" },
+		"tree":   func(q *PreparedSelectedCommit) { q.TreeOID = p.ParentOID },
+		"ref":    func(q *PreparedSelectedCommit) { q.CommitOID = p.ParentOID },
+	} {
+		wrong := *p
+		change(&wrong)
+		if ok, err := executor.ObserveSelectedCommit(ctx, root, wrong); err != nil || ok {
+			t.Fatalf("wrong %s observation=%v %v", name, ok, err)
+		}
+	}
+	for _, trailer := range []string{"inline " + legacy, "inline " + current, legacy + "\nmore text", legacy + "x"} {
+		wrong := *p
+		wrong.CommitOID = commit(body + trailer)
+		threadGitTestCommand(t, root, "update-ref", "HEAD", wrong.CommitOID)
+		if ok, err := executor.ObserveSelectedCommit(ctx, root, wrong); err != nil || ok {
+			t.Fatalf("invalid trailer %q observation=%v %v", trailer, ok, err)
+		}
+	}
+	threadGitTestCommand(t, root, "update-ref", "HEAD", p.CommitOID)
+	threadGitTestCommand(t, root, "update-index", "--assume-unchanged", "other.txt")
+	if ok, err := executor.ObserveSelectedCommit(ctx, root, *p); err != nil || ok {
+		t.Fatalf("changed index observation=%v %v", ok, err)
+	}
+}
+
 func TestThreadGitTrackedContentDriftAndLinkedWorktree(t *testing.T) {
 	root := threadGitFixture(t)
 	linked := filepath.Join(t.TempDir(), "linked")

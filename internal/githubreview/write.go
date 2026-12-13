@@ -14,7 +14,12 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolcontract"
 )
 
-const idempotencyMarkerPrefix = "<!-- universal-code-github-review:"
+const (
+	currentMarkerPrefix           = "universal-code-"
+	legacyMarkerPrefix            = "prayu-"
+	idempotencyMarkerPrefix       = "<!-- " + currentMarkerPrefix + "github-review:"
+	legacyIdempotencyMarkerPrefix = "<!-- " + legacyMarkerPrefix + "github-review:"
+)
 
 func (c *Client) ExecuteWrite(ctx context.Context, spec WriteSpec,
 	preview WritePreview, guards ...toolcontract.DispatchGuard,
@@ -72,7 +77,7 @@ func (c *Client) ExecuteWrite(ctx context.Context, spec WriteSpec,
 		recovered.Status = ReceiptRecovered
 		recovered.Identity = current
 		recovered.TargetID = preview.TargetID
-		recovered.IdempotencyMarker = preview.IdempotencyMarker
+		recovered.IdempotencyMarker = firstNonEmpty(recovered.IdempotencyMarker, preview.IdempotencyMarker)
 		recovered.Recovered = true
 		recovered.StartedAt = started
 		recovered.CompletedAt = c.now().UTC()
@@ -101,13 +106,19 @@ func (c *Client) ExecuteWrite(ctx context.Context, spec WriteSpec,
 func (c *Client) RecoverWrite(ctx context.Context, spec WriteSpec,
 	preview WritePreview,
 ) (WriteReceipt, error) {
+	spec.Reviewers = slices.Clone(spec.Reviewers)
 	started := c.now().UTC()
 	receipt := WriteReceipt{ProtocolVersion: ReceiptProtocolVersion,
 		ID: "ghr-" + Fingerprint("receipt", preview.ID)[:32], PreviewID: preview.ID,
 		Operation: preview.Operation, Status: ReceiptFailed, Identity: preview.Identity,
 		TargetID: preview.TargetID, IdempotencyMarker: preview.IdempotencyMarker,
 		StartedAt: started}
-	if err := validateWriteBinding(spec, preview); err != nil {
+	// Only observation can use a pre-rename preview and its original approval digest.
+	prefix := currentMarkerPrefix
+	if strings.HasPrefix(preview.IdempotencyMarker, legacyMarkerPrefix) {
+		prefix = legacyMarkerPrefix
+	}
+	if err := validateWritePreview(spec, preview, prefix); err != nil {
 		return completeWriteError(receipt, err, c.now().UTC()), err
 	}
 	current, err := c.readCurrentIdentity(ctx, spec.Identity.Repository,
@@ -134,7 +145,7 @@ func (c *Client) RecoverWrite(ctx context.Context, spec WriteSpec,
 	recovered.Status = ReceiptRecovered
 	recovered.Identity = current
 	recovered.TargetID = preview.TargetID
-	recovered.IdempotencyMarker = preview.IdempotencyMarker
+	recovered.IdempotencyMarker = firstNonEmpty(recovered.IdempotencyMarker, preview.IdempotencyMarker)
 	recovered.Recovered = true
 	recovered.StartedAt = started
 	recovered.CompletedAt = c.now().UTC()
@@ -158,12 +169,20 @@ func completeWriteError(receipt WriteReceipt, err error,
 }
 
 func validateWriteBinding(spec WriteSpec, preview WritePreview) error {
+	return validateWritePreview(spec, preview, currentMarkerPrefix)
+}
+
+func validateWritePreview(spec WriteSpec, preview WritePreview, markerPrefix string) error {
 	spec.Normalize()
 	if spec.Validate() != nil || preview.Validate() != nil {
 		return errors.New("GitHub review write binding is invalid")
 	}
-	expected, err := NewWritePreview(spec, preview.CreatedAt)
+	expected, err := newWritePreview(spec, preview.CreatedAt, markerPrefix)
 	if err != nil || expected.ID != preview.ID ||
+		expected.Operation != preview.Operation || expected.Identity != preview.Identity ||
+		expected.Credential != preview.Credential || expected.BodySummary != preview.BodySummary ||
+		expected.ReviewEvent != preview.ReviewEvent || !slices.Equal(expected.Reviewers, preview.Reviewers) ||
+		expected.LocalChangeSummary != preview.LocalChangeSummary || expected.ValidationSummary != preview.ValidationSummary ||
 		expected.ApprovalFingerprint != preview.ApprovalFingerprint ||
 		expected.IdempotencyMarker != preview.IdempotencyMarker ||
 		expected.BodySHA256 != preview.BodySHA256 || expected.TargetID != preview.TargetID ||
@@ -223,6 +242,19 @@ func compareWriteIdentity(expected, current PullRequestIdentity) error {
 
 func markerFor(preview WritePreview) string {
 	return idempotencyMarkerPrefix + preview.IdempotencyMarker + " -->"
+}
+
+// The intent ID survived the rename. A fresh preview must also recognize a
+// previously posted legacy marker, while an old preview can only attest its own.
+func observedWriteMarker(body string, preview WritePreview) string {
+	if strings.HasPrefix(preview.IdempotencyMarker, currentMarkerPrefix) && strings.Contains(body, markerFor(preview)) {
+		return preview.IdempotencyMarker
+	}
+	legacy := legacyMarkerPrefix + strings.TrimPrefix(preview.ID, "ghw-")
+	if strings.Contains(body, legacyIdempotencyMarkerPrefix+legacy+" -->") {
+		return legacy
+	}
+	return ""
 }
 
 func outboundBody(spec WriteSpec, preview WritePreview) string {
@@ -372,10 +404,9 @@ const threadReconcileQuery = `query($id:ID!,$cursor:String){node(id:$id){... on 
 func (c *Client) reconcileWrite(ctx context.Context, spec WriteSpec,
 	preview WritePreview,
 ) (WriteReceipt, bool, error) {
-	marker := markerFor(preview)
 	switch spec.Operation {
 	case WriteReply, WriteResolve, WriteUnresolve:
-		return c.reconcileThreadWrite(ctx, spec, marker)
+		return c.reconcileThreadWrite(ctx, spec, preview)
 	case WriteSubmitReview:
 		reviews, page, err := fetchArrayPages[reviewResponse](c, ctx,
 			repositoryAPIPath(spec.Identity.Repository)+"/pulls/"+
@@ -385,8 +416,8 @@ func (c *Client) reconcileWrite(ctx context.Context, spec WriteSpec,
 			return WriteReceipt{}, false, err
 		}
 		for _, review := range reviews {
-			if strings.Contains(review.Body, marker) {
-				return WriteReceipt{ResultID: firstNonEmpty(review.NodeID,
+			if marker := observedWriteMarker(review.Body, preview); marker != "" {
+				return WriteReceipt{IdempotencyMarker: marker, ResultID: firstNonEmpty(review.NodeID,
 					strconv.FormatInt(review.ID, 10))}, true, nil
 			}
 		}
@@ -421,7 +452,7 @@ func (c *Client) reconcileWrite(ctx context.Context, spec WriteSpec,
 }
 
 func (c *Client) reconcileThreadWrite(ctx context.Context, spec WriteSpec,
-	marker string,
+	preview WritePreview,
 ) (WriteReceipt, bool, error) {
 	var cursor any
 	for page := 0; page < MaxPages; page++ {
@@ -459,8 +490,8 @@ func (c *Client) reconcileThreadWrite(ctx context.Context, spec WriteSpec,
 			return WriteReceipt{}, false, nil
 		}
 		for _, comment := range data.Node.Comments.Nodes {
-			if strings.Contains(comment.Body, marker) {
-				return WriteReceipt{ResultID: comment.ID,
+			if marker := observedWriteMarker(comment.Body, preview); marker != "" {
+				return WriteReceipt{ResultID: comment.ID, IdempotencyMarker: marker,
 					ResultURL: safeGitHubURL(comment.URL)}, true, nil
 			}
 		}

@@ -3,6 +3,7 @@ package sandbox
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -166,6 +167,73 @@ func TestSBXNamespaceRecoverySkipsInactiveJournals(t *testing.T) {
 			defer fake.mu.Unlock()
 			if len(fake.calls) != before {
 				t.Fatal("inactive recovery or shutdown reached daemon")
+			}
+		})
+	}
+}
+
+func TestSBXNamespaceRecoveryReadsOnlyCompletedLegacyRecords(t *testing.T) {
+	owner, fake, request := sbxFixture(t)
+	idle := sbxNamespaceRecoveryBackend(t, owner.config, fake)
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	record := sbxNamespaceRecoveryRecord(request, "removed")
+	record.AppName, record.Name = "traverse-runtime", "traverse-sbx-"+strings.Repeat("c", 32)
+	if err := idle.save(record); !errors.Is(err, ErrSBXOwnership) {
+		t.Fatalf("legacy identity accepted for writing: %v", err)
+	}
+	encode := func(phase, id string, removed bool) string {
+		t.Helper()
+		r := record
+		r.Phase, r.ID, r.Removed = phase, id, removed
+		raw, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	removed := encode("removed", record.ID, true)
+	unused := encode("unused", "", false)
+	path := filepath.Join(idle.config.JournalRoot, record.OperationDigest+".json")
+	for _, test := range []struct {
+		name, data string
+		accept     bool
+	}{
+		{"removed", removed, true},
+		{"unused", unused, true},
+		{"reserved", encode("reserved", "", false), false},
+		{"created", encode("created", record.ID, false), false},
+		{"dispatching", encode("dispatching", record.ID, false), false},
+		{"current app", strings.Replace(removed, record.AppName, SBXAppName, 1), false},
+		{"current name", strings.Replace(removed, "traverse-sbx-", sbxSandboxPrefix, 1), false},
+		{"bad nonce", strings.Replace(removed, record.Name, "traverse-sbx-"+strings.Repeat("C", 32), 1), false},
+		{"bad version", strings.Replace(removed, record.Version, "other", 1), false},
+		{"bad fingerprint", strings.Replace(removed, record.RequestFingerprint, "other", 1), false},
+		{"wrong file", strings.Replace(removed, record.OperationDigest, sbxDigest("another"), 1), false},
+		{"unconfirmed removal", encode("removed", record.ID, false), false},
+		{"missing removed ID", encode("removed", "", true), false},
+		{"bad removed ID", encode("removed", "other", true), false},
+		{"unused with ID", encode("unused", record.ID, false), false},
+		{"unused marked removed", encode("unused", "", true), false},
+		{"unused without flag", strings.Replace(unused, `,"removed":false`, "", 1), false},
+		{"null ID", strings.Replace(unused, `"id":""`, `"id":null`, 1), false},
+		{"duplicate phase", strings.Replace(unused, `"phase"`, `"phase":"reserved","phase"`, 1), false},
+		{"mixed app fields", strings.Replace(unused, `"app_name"`, `"APP_NAME":"`+SBXAppName+`","app_name"`, 1), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := os.WriteFile(path, []byte(test.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			err := idle.RecoverStartup(t.Context())
+			if test.accept && err != nil || !test.accept && !errors.Is(err, ErrSBXOwnership) {
+				t.Fatalf("recovery error=%v, accept=%v", err, test.accept)
+			}
+			if idle.namespaceLock != nil || fake.count("ls") != 0 || fake.count("rm") != 0 || len(fake.calls) != 0 {
+				t.Fatal("legacy journal reached the current namespace or daemon")
+			}
+			if after, err := os.ReadFile(path); err != nil || string(after) != test.data {
+				t.Fatalf("legacy journal changed: %v", err)
 			}
 		})
 	}
