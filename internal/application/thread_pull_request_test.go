@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -284,5 +285,32 @@ func TestThreadPullRequestQualificationPreservesExactRemoteFailure(t *testing.T)
 	}
 	if _, found, _ := f.state.GetRemoteOperation(t.Context(), "thread-pr-"+threadPRKey(f.threadID, f.request.OperationKey)); found {
 		t.Fatal("failed qualification reserved creation")
+	}
+}
+
+func TestThreadPullRequestReadsStoredMarkerExample(t *testing.T) {
+	f := newThreadPRFixture(t)
+	result := f.previewAndApprove(t)
+	row, found, err := f.state.GetRemoteOperation(t.Context(), result.Preview.OperationID)
+	if err != nil || !found {
+		t.Fatalf("missing draft: %v", err)
+	}
+	p, authority, err := decodeThreadPRIntent(row.SpecJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Draft.Body = "Example: <!-- universal-code-pr:example -->"
+	p.ApprovalFingerprint = threadPRFingerprint(p, authority)
+	encoded, err := json.Marshal(threadPRStoredIntent{ThreadPullRequestPreview: p, AuthorityFingerprint: authority})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row.SpecJSON, row.RequestFingerprint = string(encoded), p.ApprovalFingerprint
+	got, err := f.service.intent(t.Context(), f.threadID, row)
+	if err != nil || got.Draft.Body != p.Draft.Body || got.ApprovalFingerprint != p.ApprovalFingerprint {
+		t.Fatalf("stored draft unavailable: %v", err)
+	}
+	if got.Draft.Validate() == nil || f.remote.creates != 0 {
+		t.Fatal("stored example enabled a new write")
 	}
 }

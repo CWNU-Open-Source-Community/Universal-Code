@@ -119,3 +119,22 @@ func TestMigrationPreservesRootNestedAndPinnedExclusions(t *testing.T) {
 		t.Fatalf("pinned denial lost: %v", err)
 	}
 }
+
+func TestMigrationKeepsIgnoreAcrossMultipleRenamedDirectories(t *testing.T) {
+	root := t.TempDir()
+	const rules = ".prayu/rules/.prayu/rules/private.md" + "\n" +
+		".prayu[/]rules/.universal-code/rules/.pr*yu/rules/mixed.md" + "\n"
+	writeInstruction(t, root, ".prayu/instructions.ignore", rules)
+	writeInstruction(t, root, ".prayu/rules/.prayu/rules/private.md", "private")
+	writeInstruction(t, root, ".prayu/rules/.prayu/rules/.prayu/rules/mixed.md", "mixed")
+	writeInstruction(t, root, ".prayu/rules/.prayu/rules/public.md", "public")
+	for _, dir := range []string{".", ".universal-code/rules", ".universal-code/rules/.universal-code/rules"} {
+		if ok, err := MigrateDirectory(t.Context(), filepath.Join(root, dir)); err != nil || !ok {
+			t.Fatalf("migrate %s: %v", dir, err)
+		}
+	}
+	snapshot, err := DiscoverInstructions(t.Context(), root, ".")
+	if err != nil || len(snapshot.Sources) != 1 || snapshot.Sources[0].Path != ".universal-code/rules/.universal-code/rules/public.md" {
+		t.Fatalf("expected only public guidance, got %d sources: %v", len(snapshot.Sources), err)
+	}
+}

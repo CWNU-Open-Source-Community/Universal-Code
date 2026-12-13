@@ -147,6 +147,22 @@ func TestGitHubReviewLedgerPersistsMetadataWithoutCredentialAndFencesWrites(t *t
 		RunID:               run.ID, SessionID: run.SessionID, WorkspaceID: workspace.ID,
 		ConnectionID: connection.ID, Preview: preview, Spec: spec,
 		Status: githubreview.OperationProposed, CreatedAt: now}
+	// A stored body may include a marker example that new writes must reject.
+	quoted := record
+	quoted.Spec.Body = "Discussion: <!-- prayu-github-review:example -->"
+	quoted.Preview.BodySummary = quoted.Spec.Body
+	quoted.Preview.BodySHA256 = githubreview.Fingerprint("body", quoted.Spec.Body)
+	quoted.Preview.ID = "ghw-5425386a70430d17f653b8be819f70e3"
+	quoted.Preview.IdempotencyMarker = "universal-code-5425386a70430d17f653b8be819f70e3"
+	quoted.Preview.ApprovalFingerprint = "2b62a22d02a474e943cd55cf592b7021d69a8cc95f33e57d0dc422096934cc12"
+	quoted.ID, quoted.ApprovalFingerprint = quoted.Preview.ID, quoted.Preview.ApprovalFingerprint
+	quoted.RequestFingerprint = githubreview.Fingerprint("request", quoted.ID)
+	if err := validateGitHubReviewWriteRecord(quoted, false); err != nil {
+		t.Fatalf("previously allowed review text blocked ledger reads: %v", err)
+	}
+	if err := validateGitHubReviewWriteRecord(quoted, true); err == nil {
+		t.Fatal("reserved marker was admitted for a new write")
+	}
 	created, replayed, err := state.CreateGitHubReviewWrite(ctx, record)
 	if err != nil || replayed || created.Status != githubreview.OperationProposed {
 		t.Fatalf("create GitHub review write: %v replayed=%t %#v", err, replayed, created)

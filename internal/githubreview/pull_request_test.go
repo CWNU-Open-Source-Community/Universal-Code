@@ -168,6 +168,8 @@ func TestDraftRecoveryRequiresOneExactMarker(t *testing.T) {
 			client, ref := newPATTestClient(t, server)
 			repo, _ := ParseRepository("acme/widget")
 			d := PullRequestDraft{Repository: repo, Credential: ref, HeadBranch: "feature/pr", HeadSHA: strings.Repeat("2", 40), BaseBranch: "main", BaseSHA: strings.Repeat("1", 40), Title: "draft", Marker: marker}
+			// Older drafts could quote either marker prefix in their own text.
+			d.Body = "Example: <!-- universal-code-pr:example -->"
 			pr, found, err := client.ObserveDraft(t.Context(), d)
 			var typed *Error
 			if found != tc.found || found && pr.Number != 17 || tc.conflict != (err != nil) ||

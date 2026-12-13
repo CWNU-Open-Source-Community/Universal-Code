@@ -113,12 +113,7 @@ func (c *Client) RecoverWrite(ctx context.Context, spec WriteSpec,
 		Operation: preview.Operation, Status: ReceiptFailed, Identity: preview.Identity,
 		TargetID: preview.TargetID, IdempotencyMarker: preview.IdempotencyMarker,
 		StartedAt: started}
-	// Only observation can use a pre-rename preview and its original approval digest.
-	prefix := currentMarkerPrefix
-	if strings.HasPrefix(preview.IdempotencyMarker, legacyMarkerPrefix) {
-		prefix = legacyMarkerPrefix
-	}
-	if err := validateWritePreview(spec, preview, prefix); err != nil {
+	if err := validateWritePreview(spec, preview, true); err != nil {
 		return completeWriteError(receipt, err, c.now().UTC()), err
 	}
 	current, err := c.readCurrentIdentity(ctx, spec.Identity.Repository,
@@ -169,16 +164,23 @@ func completeWriteError(receipt WriteReceipt, err error,
 }
 
 func validateWriteBinding(spec WriteSpec, preview WritePreview) error {
-	return validateWritePreview(spec, preview, currentMarkerPrefix)
+	return validateWritePreview(spec, preview, false)
 }
 
-func validateWritePreview(spec WriteSpec, preview WritePreview, markerPrefix string) error {
+func validateWritePreview(spec WriteSpec, preview WritePreview, observationOnly bool) error {
 	spec.Normalize()
-	if spec.Validate() != nil || preview.Validate() != nil {
+	validate, prefix := spec.Validate, currentMarkerPrefix
+	if observationOnly {
+		validate = spec.ValidateForObservation
+		if strings.HasPrefix(preview.IdempotencyMarker, legacyMarkerPrefix) {
+			prefix = legacyMarkerPrefix
+		}
+	}
+	if validate() != nil || preview.Validate() != nil {
 		return errors.New("GitHub review write binding is invalid")
 	}
-	expected, err := newWritePreview(spec, preview.CreatedAt, markerPrefix)
-	if err != nil || expected.ID != preview.ID ||
+	expected := buildWritePreview(spec, preview.CreatedAt, prefix)
+	if expected.ID != preview.ID ||
 		expected.Operation != preview.Operation || expected.Identity != preview.Identity ||
 		expected.Credential != preview.Credential || expected.BodySummary != preview.BodySummary ||
 		expected.ReviewEvent != preview.ReviewEvent || !slices.Equal(expected.Reviewers, preview.Reviewers) ||

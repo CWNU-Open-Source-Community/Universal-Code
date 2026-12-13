@@ -709,11 +709,15 @@ func addGitHubReviewListJSONBytes(total, next int) (int, error) {
 }
 
 func validateGitHubReviewWriteRecord(record githubreview.WriteRecord, creating bool) error {
+	validateSpec := record.Spec.ValidateForObservation
+	if creating {
+		validateSpec = record.Spec.Validate
+	}
 	if strings.TrimSpace(record.ID) == "" || record.ProtocolVersion != githubreview.WriteProtocolVersion ||
 		len(record.OperationKeySHA256) != 64 || len(record.RequestFingerprint) != 64 ||
 		len(record.ApprovalFingerprint) != 64 || strings.TrimSpace(record.RunID) == "" ||
 		strings.TrimSpace(record.SessionID) == "" || strings.TrimSpace(record.WorkspaceID) == "" ||
-		strings.TrimSpace(record.ConnectionID) == "" || record.Spec.Validate() != nil ||
+		strings.TrimSpace(record.ConnectionID) == "" || validateSpec() != nil ||
 		record.Preview.Validate() != nil || record.Spec.Operation != record.Preview.Operation ||
 		record.CreatedAt.IsZero() {
 		return errors.New("GitHub review write record identity is invalid")

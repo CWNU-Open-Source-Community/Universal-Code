@@ -232,3 +232,30 @@ func writePullFixture(now time.Time, base, head string) map[string]any {
 		"head": map[string]any{"ref": "feature", "sha": head,
 			"repo": map[string]any{"full_name": "fork/widget"}}}
 }
+
+func TestStoredReviewQuotingRetiredMarkerIsObservationOnly(t *testing.T) {
+	client, spec, preview, counts := reviewWriteDispatchFixture(t, WriteReply, "success")
+	// This review was accepted between the rename and reserving both prefixes.
+	spec.Body = "Discussion: <!-- prayu-github-review:example -->"
+	preview.BodySummary = spec.Body
+	preview.ID = "ghw-225cdb56d8cf552c846367637ec78247"
+	preview.IdempotencyMarker = "universal-code-225cdb56d8cf552c846367637ec78247"
+	preview.ApprovalFingerprint = "8c8b966c26f45a89c13377352e76f9c82e0172e612e0bca138183cf27702aae0"
+	preview.BodySHA256 = "1cc6e2f38cc5fd0821abb2309aea3b85db52f1949654fea24b10fac9cac6ada1"
+	if _, err := NewWritePreview(spec, preview.CreatedAt); err == nil {
+		t.Fatal("admitted a new review quoting a reserved marker")
+	}
+	if _, err := client.ExecuteWrite(t.Context(), spec, preview); err == nil || counts.requests.Load() != 0 {
+		t.Fatalf("historical text reached dispatch: %v", err)
+	}
+	body := spec.Body + "\n\n" + markerFor(preview)
+	counts.existingBody.Store(&body)
+	r, err := client.RecoverWrite(t.Context(), spec, preview)
+	if err != nil || !r.Recovered || r.IdempotencyMarker != preview.IdempotencyMarker || counts.mutations.Load() != 0 {
+		t.Fatalf("historical review not observed: %v %#v", err, r)
+	}
+	spec.Body += " changed"
+	if _, err := client.RecoverWrite(t.Context(), spec, preview); err == nil {
+		t.Fatal("accepted changed review text")
+	}
+}

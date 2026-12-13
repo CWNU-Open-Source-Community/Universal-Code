@@ -47,14 +47,20 @@ type PullRequestDraft struct {
 }
 
 func (d PullRequestDraft) Validate() error {
+	if strings.Contains(d.Body, pullRequestMarkerPrefix) || strings.Contains(d.Body, legacyPullRequestMarkerPrefix) {
+		return errors.New("draft pull request body contains a reserved marker")
+	}
+	return d.ValidateForObservation()
+}
+
+// ValidateForObservation preserves text accepted before draft markers became
+// reserved. A new preview or dispatch must still use Validate.
+func (d PullRequestDraft) ValidateForObservation() error {
 	if d.Repository.Validate() != nil || d.Credential.Validate() != nil || !validRef(d.HeadBranch) ||
 		!validRef(d.BaseBranch) || d.HeadBranch == d.BaseBranch || !validObjectID(d.HeadSHA) ||
 		!validObjectID(d.BaseSHA) || !validDigest(d.Marker) || strings.TrimSpace(d.Title) == "" ||
 		len([]rune(d.Title)) > 256 || len(d.Body) > 24*1024 || !utf8.ValidString(d.Title) || !utf8.ValidString(d.Body) || strings.ContainsRune(d.Body, 0) || strings.ContainsAny(d.Title, "\r\n\x00") {
 		return errors.New("draft pull request intent is invalid")
-	}
-	if strings.Contains(d.Body, pullRequestMarkerPrefix) || strings.Contains(d.Body, legacyPullRequestMarkerPrefix) {
-		return errors.New("draft pull request body contains a reserved marker")
 	}
 	return nil
 }
@@ -171,7 +177,7 @@ func (c *Client) GetPullRequest(ctx context.Context, repo RepositoryIdentity, nu
 // ObserveDraft only reads. A missing marker is unknown, never permission to
 // retry a POST. A later push/close may change head/state without undoing creation.
 func (c *Client) ObserveDraft(ctx context.Context, d PullRequestDraft) (PullRequest, bool, error) {
-	if err := d.Validate(); err != nil {
+	if err := d.ValidateForObservation(); err != nil {
 		return PullRequest{}, false, err
 	}
 	raw, err := c.listBranchPulls(ctx, d.Repository, d.HeadBranch, d.BaseBranch, "all", d.Credential)

@@ -666,6 +666,15 @@ func (s *WriteSpec) Normalize() {
 }
 
 func (s WriteSpec) Validate() error {
+	if strings.Contains(s.Body, idempotencyMarkerPrefix) || strings.Contains(s.Body, legacyIdempotencyMarkerPrefix) {
+		return errors.New("GitHub review write text contains a reserved marker")
+	}
+	return s.ValidateForObservation()
+}
+
+// ValidateForObservation permits marker examples in previously stored text.
+// Recovery still checks the exact body digest and original approval binding.
+func (s WriteSpec) ValidateForObservation() error {
 	if s.ProtocolVersion != WriteProtocolVersion || !s.Operation.Valid() ||
 		s.Identity.Validate() != nil || s.Credential.Validate() != nil ||
 		!validDigest(s.CapabilityGeneration) || len([]byte(s.Body)) > MaxTextBytes ||
@@ -673,10 +682,9 @@ func (s WriteSpec) Validate() error {
 		len([]rune(s.ValidationSummary)) > MaxValidationSummaryRunes || len(s.Reviewers) > 32 {
 		return errors.New("GitHub review write specification is invalid")
 	}
-	if strings.Contains(s.Body, idempotencyMarkerPrefix) || strings.Contains(s.Body, legacyIdempotencyMarkerPrefix) ||
-		redact.String(s.Body) != s.Body || redact.String(s.LocalChangeSummary) != s.LocalChangeSummary ||
+	if redact.String(s.Body) != s.Body || redact.String(s.LocalChangeSummary) != s.LocalChangeSummary ||
 		redact.String(s.ValidationSummary) != s.ValidationSummary {
-		return errors.New("GitHub review write text contains a reserved marker or secret-shaped material")
+		return errors.New("GitHub review write text contains secret-shaped material")
 	}
 	switch s.Operation {
 	case WriteReply:
@@ -739,14 +747,14 @@ func (p WritePreview) Validate() error {
 }
 
 func NewWritePreview(spec WriteSpec, now time.Time) (WritePreview, error) {
-	return newWritePreview(spec, now, currentMarkerPrefix)
-}
-
-func newWritePreview(spec WriteSpec, now time.Time, markerPrefix string) (WritePreview, error) {
 	spec.Normalize()
 	if err := spec.Validate(); err != nil {
 		return WritePreview{}, err
 	}
+	return buildWritePreview(spec, now, currentMarkerPrefix), nil
+}
+
+func buildWritePreview(spec WriteSpec, now time.Time, markerPrefix string) WritePreview {
 	bodyDigest := ""
 	if spec.Body != "" {
 		bodyDigest = Fingerprint("body", spec.Body)
@@ -768,7 +776,7 @@ func newWritePreview(spec WriteSpec, now time.Time, markerPrefix string) (WriteP
 	preview.ApprovalFingerprint = Fingerprint("github-review-approval", preview.ID,
 		preview.IdempotencyMarker, spec.CapabilityGeneration, spec.Identity.HeadSHA,
 		bodyDigest, spec.LocalChangeSummary, spec.ValidationSummary)
-	return preview, nil
+	return preview
 }
 
 type ReceiptStatus string

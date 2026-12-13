@@ -662,32 +662,6 @@ func loadInstructionIgnore(ctx context.Context, root string) ([]string, *Ignored
 }
 
 func ignoredInstructionPath(value string, patterns []string) bool {
-	if len(patterns) == 0 {
-		return false
-	}
-	if matchesInstructionIgnore(value, patterns) {
-		return true
-	}
-	if !strings.Contains(value, ConfigDirName+"/") {
-		return false
-	}
-	// A parent ignore file may cover nested settings. Apply the same matcher
-	// to the former path without rewriting globs or resolving a file there.
-	parts := strings.Split(value, "/")
-	for i, part := range parts[:len(parts)-1] {
-		if part != ConfigDirName {
-			continue
-		}
-		parts[i] = previousConfigDir
-		if matchesInstructionIgnore(strings.Join(parts, "/"), patterns) {
-			return true
-		}
-		parts[i] = part
-	}
-	return false
-}
-
-func matchesInstructionIgnore(value string, patterns []string) bool {
 	for _, pattern := range patterns {
 		if matched, _ := path.Match(pattern, value); matched {
 			return true
@@ -700,8 +674,53 @@ func matchesInstructionIgnore(value string, patterns []string) bool {
 		if strings.HasSuffix(pattern, "/") && strings.HasPrefix(value, strings.TrimSuffix(pattern, "/")+"/") {
 			return true
 		}
+		if strings.Contains(value, ConfigDirName+"/") && matchesMigratedInstruction(pattern, value) {
+			return true
+		}
 	}
 	return false
+}
+
+// Match each directory independently so mixed, nested migrations never need
+// an exponential list of former paths. Only an ignore rule gets this alias.
+func matchesMigratedInstruction(pattern, value string) bool {
+	// A slash can be matched literally or by a class such as [/]. Keep each
+	// possible remaining pattern once. Ignore files disallow backslash escapes.
+	patterns := map[string]bool{pattern: true}
+	for {
+		name, rest, isDir := strings.Cut(value, "/")
+		next := make(map[string]bool)
+		for pattern := range patterns {
+			if !isDir {
+				if ok, _ := path.Match(pattern, name); ok {
+					return true
+				}
+				continue
+			}
+			for i, ch := range pattern {
+				if ch != '/' && ch != ']' {
+					continue
+				}
+				// Let path.Match decide whether this token can consume the
+				// separator, including a slash inside a character class.
+				prefix := pattern[:i+1]
+				ok, err := path.Match(prefix, name+"/")
+				if !ok && name == ConfigDirName {
+					ok, _ = path.Match(prefix, previousConfigDir+"/")
+				}
+				if ok {
+					next[pattern[i+1:]] = true
+				}
+				if ch == '/' && err == nil {
+					break // a complete, literal separator cannot be skipped
+				}
+			}
+		}
+		if len(next) == 0 {
+			return false
+		}
+		patterns, value = next, rest
+	}
 }
 
 func instructionConflicts(sources []InstructionSource) []InstructionConflict {
