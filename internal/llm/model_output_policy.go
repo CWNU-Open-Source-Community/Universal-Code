@@ -42,14 +42,40 @@ func httpModelContextWindow(baseURL, model, transport string, runtime HTTPProvid
 	if strings.EqualFold(endpoint.Hostname(), "api.openai.com") {
 		pathOK := (transport == HarnessTransportOpenAIResponses && (path == "" || path == "/v1" || path == "/v1/responses")) ||
 			(transport == HarnessTransportOpenAIChatCompletions && (path == "" || path == "/v1" || path == "/v1/chat/completions"))
-		if pathOK && (wireModel == "gpt-6-astra" || wireModel == "gpt-6.1-sol" || wireModel == "gpt-6-luna") {
-			// Official catalog checked 2026-10-01: developers.openai.com/api/docs/models.
+		if pathOK && (wireModel == "gpt-6-astra" || wireModel == "gpt-6.1-sol" || wireModel == "gpt-6-luna" ||
+			wireModel == "gpt-6.3-astra" || wireModel == "gpt-6.2-astra" || wireModel == "gpt-6.2-sol") {
+			// Official catalog and release notes checked 2026-12-13:
+			// developers.openai.com/api/docs/models and openai.com/index/introducing-gpt-6-3-astra.
+			// The advertised 1,050,000-token window is capped at the 272,000-token
+			// long-context repricing threshold, so planned input never bills the whole
+			// request at long-context rates. Operators can raise it through
+			// advanced_config.model_context_windows.
 			// 16384 is our local request default, not a provider default.
-			return ContextWindow{ProtocolVersion: ContextWindowProtocolVersion, WindowTokens: 1_050_000,
+			return ContextWindow{ProtocolVersion: ContextWindowProtocolVersion, WindowTokens: 272_000,
 				SafetyMarginTokens: DefaultContextSafetyTokens, DefaultOutputTokens: 16_384,
 				MaxOutputTokens: 128_000, Source: "local_model_default"}
 		}
 		return DefaultContextWindow()
+	}
+	if strings.EqualFold(endpoint.Hostname(), "generativelanguage.googleapis.com") {
+		if transport != HarnessTransportOpenAIChatCompletions || path != "/v1beta/openai/chat/completions" {
+			return DefaultContextWindow()
+		}
+		window := 0
+		switch wireModel {
+		case "gemini-4-carbon", "gemini-4-neon":
+			// Long-context rates start above 512,000 tokens; Hydrogen is priced
+			// flat across its 1M window.
+			window = 512_000
+		case "gemini-4-hydrogen":
+			window = 1_000_000
+		default:
+			return DefaultContextWindow()
+		}
+		// 8192 is our local request default, not a provider default.
+		return ContextWindow{ProtocolVersion: ContextWindowProtocolVersion, WindowTokens: window,
+			SafetyMarginTokens: DefaultContextSafetyTokens, DefaultOutputTokens: 8_192,
+			MaxOutputTokens: 65_536, Source: "local_model_default"}
 	}
 	if !strings.EqualFold(endpoint.Hostname(), "api.deepseek.com") {
 		return DefaultContextWindow()

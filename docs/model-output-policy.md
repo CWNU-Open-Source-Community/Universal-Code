@@ -8,16 +8,37 @@ model. It is independent of file edit size; no new per-edit limit is imposed.
 - Anthropic Messages requires a positive `max_tokens`. The adapter uses the
   known model default or the conservative policy for an unknown model.
 - Exact official OpenAI Chat/Responses endpoints and `gpt-6-astra`,
-  `gpt-6.1-sol`, `gpt-6-luna` use a 1,050,000-token local window and
-  128,000-token maximum based on the [official catalog](https://developers.openai.com/api/docs/models),
-  checked 2026-10-01. The 16,384-token default is an application choice and
-  is sent explicitly, even without a Run budget. It is not an upstream default.
+  `gpt-6.1-sol`, `gpt-6-luna`, `gpt-6.3-astra`, `gpt-6.2-astra`,
+  `gpt-6.2-sol` use a 272,000-token local window and 128,000-token maximum.
+  These models advertise a 1,050,000-token window in the
+  [official catalog](https://developers.openai.com/api/docs/models), but a request
+  with more than 272,000 input tokens bills the whole request at long-context
+  rates (input and cache rates double, output costs 1.5 times), checked
+  2026-12-13 against the
+  [GPT-6.2 Sol model page](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
+  The local window therefore stops at that threshold; raise it through
+  `advanced_config.model_context_windows` when the surcharge is acceptable.
+  The 16,384-token default is an application choice and is sent explicitly,
+  even without a Run budget. It is not an upstream default.
+- The ChatGPT account (subscription) provider reuses the same Responses endpoint
+  but keeps the plan defaults: `gpt-6.1-sol` and `gpt-6.2-sol` use a
+  500,000-token local window, because plan usage is not billed per token and
+  OpenAI announced on 2026-10-12 that Sol's plan default context is 500,000
+  tokens without a subscription long-context surcharge. Astra and Luna keep the
+  272,000-token window; the output limits are unchanged.
+- The exact official Gemini OpenAI-compatible endpoint uses a 512,000-token
+  local window for `gemini-4-carbon` and `gemini-4-neon`, and 1,000,000 tokens
+  for `gemini-4-hydrogen`, which is priced flat across its 1M window. Both use a
+  65,536-token maximum and an 8,192-token local default. Unknown Gemini models,
+  other paths and other transports stay conservative.
 - Exact official DeepSeek Chat/Messages endpoints and documented Flash/Pro IDs
   use the published model metadata. Non-thinking defaults to 8192 tokens;
   thinking defaults to 65536. Existing reasoning options are read, never enabled
   or increased by this policy. This metadata was verified on 2026-09-29 against
   [the official API](https://api-docs.deepseek.com/api/create-chat-completion/) and
   [model specifications](https://api-docs.deepseek.com/quick_start/pricing/).
+  DeepSeek publishes one rate per token with peak/off-peak hours and no
+  long-context tier (checked 2026-12-13), so the 1,000,000-token window is kept.
 - A positive call limit is preserved, capped by model capacity and any remaining
   Run token budget. A monetary budget always requires an explicit wire limit
   before reserving cost. Ordinary unknown/zero remote usage remains conservative.

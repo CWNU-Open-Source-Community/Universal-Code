@@ -1958,13 +1958,13 @@ universal-code ctf writeup baby-web
 ```powershell
 universal-code provider list
 universal-code provider test
-universal-code provider test mimo/mimo-v2.5-pro
-universal-code provider test deepseek/deepseek-v4-flash
-universal-code provider test openai/gpt-4.1-mini
+universal-code provider test mimo/mimo-v2.6-pro
+universal-code provider test deepseek/deepseek-flash
+universal-code provider test openai/gpt-6.3-astra
 universal-code provider test ollama/llama3.2:3b
 universal-code provider qualify script
-universal-code provider qualify mimo/mimo-v2.5-pro
-universal-code provider qualify openai/gpt-4.1-mini
+universal-code provider qualify mimo/mimo-v2.6-pro
+universal-code provider qualify openai/gpt-6.3-astra
 universal-code provider qualify ollama/llama3.2:3b
 universal-code provider price-list
 universal-code provider price-import --file configs/prices.example.json
@@ -1986,7 +1986,7 @@ Price entries accept optional `cache_read_per_million_micros`, `cache_creation_p
 
 The existing Run overview displays recorded input/output and cache categories plus the local monetary estimate, open reservations, remaining budget, and unpriced-call count. Costs are recorded only for Runs with an enabled monetary budget. These figures support the local budget ledger; use the provider's bill to confirm actual charges.
 
-The optional `mimo`, `deepseek`, `anthropic`, and `openai` Providers load credentials from the process environment first and may then use the Go-owned system credential store. OpenAI-compatible configuration uses `UNIVERSAL_CODE_OPENAI_API_KEY`, `UNIVERSAL_CODE_OPENAI_BASE_URL`, `UNIVERSAL_CODE_OPENAI_MODEL`, and the optional `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS`; the base URL and model default to `https://api.openai.com` and `gpt-4.1-mini`. Its strict Chat Completions profile defaults to a 60-second total HTTP deadline, follows no redirects, sends only `Authorization`, `Content-Type`, and `Accept`, and accepts no caller- or repository-supplied custom headers or compatibility fields. The OS credential name is `openai`. Do not use generic `OPENAI_*` variables for this adapter.
+The optional `mimo`, `deepseek`, `anthropic`, and `openai` Providers load credentials from the process environment first and may then use the Go-owned system credential store. OpenAI-compatible configuration uses `UNIVERSAL_CODE_OPENAI_API_KEY`, `UNIVERSAL_CODE_OPENAI_BASE_URL`, `UNIVERSAL_CODE_OPENAI_MODEL`, and the optional `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS`; the base URL and model default to `https://api.openai.com` and `gpt-6.3-astra`. Its strict Chat Completions profile defaults to a 60-second total HTTP deadline, follows no redirects, sends only `Authorization`, `Content-Type`, and `Accept`, and accepts no caller- or repository-supplied custom headers or compatibility fields. The OS credential name is `openai`. Do not use generic `OPENAI_*` variables for this adapter.
 
 ### Provider request total timeout
 
@@ -2044,7 +2044,7 @@ Anthropic, and Ollama; `-short` skips this long test for focused checks.
 
 Windows stores exact supported keys in Credential Manager; non-Windows has no plaintext-file fallback. Credential status and mutation never return plaintext. Desktop and API control planes atomically reload a new Registry generation after a successful change; a host without the reload dependency reports `restart_required: true`. Base URLs must be absolute HTTPS URLs unless they target an exact loopback host over HTTP; embedded credentials, query strings, fragments, and redirects are rejected. API keys are bounded normalized UTF-8 without whitespace or control characters. [`../configs/models.yaml`](../configs/models.yaml) is a documentation-only, non-secret example and is not loaded at runtime; repository or Workspace content cannot configure a Provider endpoint, header, or key.
 
-For an opt-in live smoke, set the three `UNIVERSAL_CODE_OPENAI_*` variables in the current process, then use the exact configured model reference. With the default model, run `universal-code provider test openai/gpt-4.1-mini` followed by `universal-code provider qualify openai/gpt-4.1-mini`; if `UNIVERSAL_CODE_OPENAI_MODEL` has another value, replace `gpt-4.1-mini` in both commands with that exact value. These commands make real, potentially billable network calls and are never part of the default test suite. Use a local mock endpoint for automated smoke tests. Neither command prints the API key, configured endpoint, prompts, response text, Tool arguments, raw deltas, or raw errors; unset the key after the manual check.
+For an opt-in live smoke, set the three `UNIVERSAL_CODE_OPENAI_*` variables in the current process, then use the exact configured model reference. With the default model, run `universal-code provider test openai/gpt-6.3-astra` followed by `universal-code provider qualify openai/gpt-6.3-astra`; if `UNIVERSAL_CODE_OPENAI_MODEL` has another value, replace `gpt-6.3-astra` in both commands with that exact value. These commands make real, potentially billable network calls and are never part of the default test suite. Use a local mock endpoint for automated smoke tests. Neither command prints the API key, configured endpoint, prompts, response text, Tool arguments, raw deltas, or raw errors; unset the key after the manual check.
 
 The optional keyless `ollama` Provider connects only to an explicitly configured loopback endpoint. Configuration is `UNIVERSAL_CODE_OLLAMA_BASE_URL` (loopback `http` only; the default is `http://127.0.0.1:11434`) plus `UNIVERSAL_CODE_OLLAMA_MODEL`, the exact model used for route selection; neither variable has an implicit enablement, so the provider stays `not_configured` and `not_configured` without both. Non-loopback hosts, HTTPS, URL credentials, queries, fragments, path prefixes, redirects, and proxy-bearing transports are rejected. The provider uses the native `/api/tags` model list, `/api/chat` (including NDJSON streaming), and `/api/show` capability probe; tools, vision, JSON, and context-window capabilities stay unknown — and therefore unsupported — until the daemon reports them, and a no-tool model never receives tool schemas. Prompt/response usage falls back to a conservative character-based estimate when the daemon omits token counts. Universal-Code never installs Ollama, pulls a model, scans the LAN, or modifies a system service; an unreachable daemon surfaces the stable `network` diagnostic with the explainable "service is unreachable" message.
 
@@ -2121,8 +2121,8 @@ universal-code session send <session-id> "summarize your current capabilities"
 universal-code session send <run-session-id> "queue this exactly once" --operation-key <stable-key>
 universal-code session send <session-id> "/help"
 universal-code session send <session-id> "/model script"
-universal-code session send <session-id> "/model mimo/mimo-v2.5-pro"
-universal-code session send <session-id> "/model deepseek/deepseek-v4-flash"
+universal-code session send <session-id> "/model mimo/mimo-v2.6-pro"
+universal-code session send <session-id> "/model deepseek/deepseek-flash"
 universal-code session send <session-id> "/compact"
 universal-code session send <session-id> "/ls ."
 universal-code session send <session-id> "/read README.md"

@@ -42,7 +42,7 @@ function modelDisplayName(model: string): string {
   if (deepseek) return ["DeepSeek", deepseek[1].toUpperCase(), variants(deepseek[2].split("-").filter(Boolean))].filter(Boolean).join(" ");
   const gpt = /^gpt-(\d+(?:\.\d+)?o?)((?:-[a-z0-9.]+)*)$/iu.exec(basename);
   if (gpt) return [`GPT-${gpt[1]}`, variants(gpt[2].split("-").filter(Boolean))].filter(Boolean).join(" ");
-  const claude = /^claude-(sonnet|opus|haiku)-(\d{1,2})(?:-(\d{1,2}))?((?:-[a-z0-9.]+)*)$/iu.exec(basename);
+  const claude = /^claude-(sonnet|opus|haiku|fable)-(\d{1,2})(?:-(\d{1,2}))?((?:-[a-z0-9.]+)*)$/iu.exec(basename);
   if (claude) {
     const suffix = claude[4].split("-").filter(Boolean);
     // Only the known Claude snapshot position may omit a valid calendar date.

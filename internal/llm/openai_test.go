@@ -728,6 +728,34 @@ func TestOpenAICompatibleProviderHarnessAndConfiguration(t *testing.T) {
 	}
 }
 
+func TestOpenAICompatibleProviderFallsBackToCurrentDefaultModel(t *testing.T) {
+	var captured openAIChatRequest
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if err := json.NewDecoder(request.Body).Decode(&captured); err != nil {
+			t.Error(err)
+			return
+		}
+		_, _ = writer.Write([]byte(`{"id":"chatcmpl-safe","model":"gpt-6.3-astra",
+			"choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],
+			"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
+	}))
+	defer server.Close()
+	provider, err := NewOpenAICompatibleProvider(OpenAICompatibleConfig{
+		Name: "openai", BaseURL: server.URL, APIKey: "test-secret",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Chat(t.Context(), ChatRequest{
+		Messages: []Message{{Role: "user", Content: "status"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if captured.Model != "gpt-6.3-astra" {
+		t.Fatalf("default model = %q", captured.Model)
+	}
+}
+
 func newTestOpenAIProvider(t *testing.T, baseURL string) *OpenAICompatibleProvider {
 	t.Helper()
 	provider, err := NewOpenAICompatibleProvider(OpenAICompatibleConfig{

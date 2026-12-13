@@ -52,9 +52,9 @@ describe("provider model planning policies", () => {
     } } })).toBeUndefined();
   });
 
-  it.each(["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna"])("shows runtime-aligned local defaults only for exact official OpenAI model %s", (model) => {
+  it.each(["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"])("shows runtime-aligned local defaults only for exact official OpenAI model %s", (model) => {
     const known = inheritedProviderModelPolicy("https://api.openai.com/v1/responses", "openai_responses", model, {});
-    expect(known).toEqual({ source: "known", explicitDefault: true, policy: { window_tokens: 1050000, default_output_tokens: 16384, max_output_tokens: 128000 } });
+    expect(known).toEqual({ source: "known", explicitDefault: true, policy: { window_tokens: 272000, default_output_tokens: 16384, max_output_tokens: 128000 } });
     for (const endpoint of ["https://gateway.example/v1/responses", "https://api.openai.com.evil.example/v1/responses",
       "https://api.openai.com:8443/v1/responses", "https://api.openai.com/other", "http://api.openai.com/v1/responses",
       "https://api.openai.com/other/../v1/responses", "https://api.openai.com/responses"]) {
@@ -70,6 +70,21 @@ describe("provider model planning policies", () => {
     const result = inheritedProviderModelPolicy("https://api.deepseek.com/v1/chat/completions", "openai_chat_completions", "deepseek-v4-flash", { request_body: body });
     expect(result).toEqual({ source: "known", policy: { window_tokens: 1000000, default_output_tokens: output, max_output_tokens: 393216 } });
   });
+
+  it.each([["gemini-4-carbon", 512000], ["gemini-4-neon", 512000], ["gemini-4-hydrogen", 1000000]])(
+    "caps the exact official Gemini endpoint for %s", (model, window) => {
+      const known = inheritedProviderModelPolicy("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "openai_chat_completions", model, {});
+      expect(known).toEqual({ source: "known", explicitDefault: true, policy: { window_tokens: window, default_output_tokens: 8192, max_output_tokens: 65536 } });
+      for (const endpoint of ["https://gateway.example/v1beta/openai/chat/completions",
+        "https://generativelanguage.googleapis.com.example.org/v1beta/openai/chat/completions",
+        "https://generativelanguage.googleapis.com:8443/v1beta/openai/chat/completions",
+        "http://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent"]) {
+        expect(inheritedProviderModelPolicy(endpoint, "openai_chat_completions", model, {}).source).toBe("fallback");
+      }
+      expect(inheritedProviderModelPolicy("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "openai_responses", model, {}).source).toBe("fallback");
+      expect(inheritedProviderModelPolicy("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "openai_chat_completions", `${model}-future`, {}).source).toBe("fallback");
+    });
 
   it("keeps unrecognized metadata and unsupported DeepSeek transports conservative", () => {
     for (const [endpoint, transport, model, config] of [

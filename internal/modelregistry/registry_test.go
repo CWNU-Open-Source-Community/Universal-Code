@@ -71,6 +71,41 @@ func (w *orderedRouteWriter) SetProviderSetting(_ context.Context, key string, v
 	return nil
 }
 
+func TestBuiltInProviderDefaultsUseCurrentModels(t *testing.T) {
+	secret := "sk-" + strings.Repeat("z", 48)
+	values := map[string]string{
+		"MIMO_API_KEY":                     secret,
+		"DEEPSEEK_API_KEY":                 secret,
+		"UNIVERSAL_CODE_ANTHROPIC_API_KEY": secret,
+		"UNIVERSAL_CODE_OPENAI_API_KEY":    secret,
+	}
+	registry := New(func(name string) (string, bool) {
+		value, found := values[name]
+		return value, found
+	})
+	want := map[string]string{
+		"mimo":      "mimo-v2.6-pro",
+		"deepseek":  "deepseek-flash",
+		"anthropic": "claude-opus-5-5",
+		"openai":    "gpt-6.3-astra",
+	}
+	for _, provider := range registry.Snapshot().Providers {
+		expected, found := want[provider.Name]
+		if !found {
+			continue
+		}
+		delete(want, provider.Name)
+		if provider.Status != ProviderAvailable || len(provider.Models) != 1 ||
+			provider.Models[0] != expected {
+			t.Fatalf("provider %s status=%s models=%v, want %s", provider.Name,
+				provider.Status, provider.Models, expected)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing built-in providers: %v", want)
+	}
+}
+
 func TestRegistryBuildsRedactedEnvironmentAvailabilityAndRoutes(t *testing.T) {
 	secret := "sk-" + strings.Repeat("z", 48)
 	values := map[string]string{

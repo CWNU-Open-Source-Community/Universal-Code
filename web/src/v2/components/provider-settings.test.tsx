@@ -387,7 +387,7 @@ describe("V2 custom Provider settings", () => {
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(controls.upsertProviderDefinition).toHaveBeenCalledTimes(1));
     expect(controls.upsertProviderDefinition.mock.calls[0][1].definition.advanced_config.model_context_windows).toEqual({
-      "gpt-6-astra": { window_tokens: 1050000, default_output_tokens: 16384, max_output_tokens: 64000 },
+      "gpt-6-astra": { window_tokens: 272000, default_output_tokens: 16384, max_output_tokens: 64000 },
     });
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });

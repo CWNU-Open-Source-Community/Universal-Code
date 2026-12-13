@@ -48,6 +48,29 @@ func newChatGPTTestProvider(t *testing.T, runtime *chatGPTTestRuntime,
 	return provider
 }
 
+func TestChatGPTSubscriptionModelContextWindows(t *testing.T) {
+	provider := newChatGPTTestProvider(t, &chatGPTTestRuntime{token: "fixture"},
+		func(*http.Request) (*http.Response, error) {
+			t.Fatal("context window resolution must not send a request")
+			return nil, nil
+		})
+	for model, window := range map[string]int{
+		"gpt-6.1-sol": 500_000, "gpt-6.2-sol": 500_000,
+		"gpt-6.3-astra": 272_000, "gpt-6.2-astra": 272_000,
+		"gpt-6-astra": 272_000, "gpt-6-luna": 272_000,
+	} {
+		got := provider.ModelContextWindow(model)
+		if got.Validate() != nil || got.Source != "local_model_default" ||
+			got.WindowTokens != window || got.DefaultOutputTokens != 16_384 ||
+			got.MaxOutputTokens != 128_000 {
+			t.Fatalf("subscription window for %s = %#v, want %d", model, got, window)
+		}
+	}
+	if unknown := provider.ModelContextWindow("gpt-fixture"); unknown.Source != "conservative_default" {
+		t.Fatalf("unknown model received a local default: %#v", unknown)
+	}
+}
+
 func chatGPTTestSSE(items ...map[string]any) string {
 	var stream strings.Builder
 	write := func(event map[string]any) {

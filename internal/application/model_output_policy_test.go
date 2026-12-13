@@ -69,7 +69,7 @@ func TestLocalOpenAIDefaultPreservesHistoryBudget(t *testing.T) {
 				t.Fatal(err)
 			}
 			window := provider.ModelContextWindow(model)
-			if window.Source != "local_model_default" || window.WindowTokens != 1_050_000 ||
+			if window.Source != "local_model_default" || window.WindowTokens != 272_000 ||
 				window.DefaultOutputTokens != 16_384 || window.MaxOutputTokens != 128_000 {
 				t.Fatalf("fixture lost the actual local OpenAI policy: %+v", window)
 			}
