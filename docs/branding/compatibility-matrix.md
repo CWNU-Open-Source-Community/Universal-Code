@@ -14,6 +14,7 @@
 | 进程变量 | `UNIVERSAL_CODE_HOME`、`UNIVERSAL_CODE_*` |
 | HTTP | `X-Universal-Code-API-Version`、`X-Universal-Code-Content-SHA256`、`X-Universal-Code-Evidence-Untrusted` |
 | MCP | `universal-code://run/summary`、`universal-code://run/activity` |
+| 内置模拟模型 | `mock/mock-universal-code`，已保存的默认路由会自动迁移，历史任务保留执行时的模型记录 |
 | Web | `universal-code-web`、`universal-code.*` |
 
 ## 迁移现有项目

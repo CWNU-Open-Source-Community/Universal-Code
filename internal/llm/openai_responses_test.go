@@ -41,7 +41,7 @@ func TestOpenAIResponsesProviderMapsToolLoopAndKeepsStoreDisabled(t *testing.T) 
 			{Role: "assistant", ToolCalls: []ToolCall{{ID: "call_old", Name: "read_file",
 				Arguments: json.RawMessage(`{"path":"go.mod"}`)}}},
 			{Role: "user", ToolResults: []ToolResult{{ToolCallID: "call_old",
-				Content: `{"content":"module traverse"}`}}},
+				Content: `{"content":"module github.com/CWNU-Open-Source-Community/Universal-Code"}`}}},
 		},
 		Tools: []ToolSpec{{Name: "read_file", Description: "Read a file",
 			Parameters: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}`)}},

@@ -40,5 +40,9 @@ func universalCodeIdentityStatements() []string {
 	if len(statements) != 10 {
 		panic("v242 requires the frozen skill import and selection guards")
 	}
-	return statements
+	// Update only saved route preferences. Historical run/session records,
+	// qualification receipts and third-party model names retain their values.
+	return append(statements, `UPDATE provider_setting SET value = 'mock/mock-universal-code'
+		WHERE key IN ('route.code','route.ctf','route.learn','route.review','route.script')
+			AND value = 'mock/mock-cyber-agent'`)
 }

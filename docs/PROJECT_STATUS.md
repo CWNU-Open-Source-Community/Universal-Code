@@ -3416,7 +3416,7 @@ requesters. Existing Runs migrate to `preview/untrusted` without fabricated
 authority or events. Every durable row fixes Agent input, network, process
 execution, capability grants, and execution authorization to false.
 
-P12-A2 adds a process-local `executionauth.Broker` for Debug/Cyber Agent terminal
+P12-A2 adds a process-local `executionauth.Broker` for Debug/Cyber terminal
 input. Each random bearer is exact-bound to Workspace, Run, terminal session,
 interaction snapshot ID/revision, and interaction mode; only its SHA-256 digest
 indexes memory. A lease lasts from 15 seconds to 15 minutes, can be revoked by

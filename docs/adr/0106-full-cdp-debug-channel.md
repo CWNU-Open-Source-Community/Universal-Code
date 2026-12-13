@@ -22,7 +22,7 @@ CDP sub-permission is enabled, the process installed the dedicated Full CDP
 start/Profile/transport gates, and the caller supplies an exact per-call confirmation.
 Full CDP defaults on when a Thread enters Full Access or Debug, may be disabled
 independently in either mode, and is forced off below those execution ceilings.
-This sub-permission applies only to a Traverse-managed isolated built-in browser;
+This sub-permission applies only to a Universal-Code-managed isolated built-in browser;
 it cannot attach to the Wails WebView or the user's system Chrome, and changing
 the switch never starts a browser.
 It binds the Run, Workspace, accepted

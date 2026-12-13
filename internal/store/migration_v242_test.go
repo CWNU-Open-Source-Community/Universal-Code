@@ -48,3 +48,38 @@ func TestSchemaV242PreservesInputEvidenceAndRetiresOldMount(t *testing.T) {
 		t.Fatal("rewrote the signed mount of an existing projection")
 	}
 }
+
+func TestSchemaV242MovesOnlyBuiltInMockRoutes(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "routes.db")
+	st := openHistoricalTestDatabase(t, path, 241)
+	const old = "mock/mock-cyber-agent"
+	values := map[string]string{
+		"route.review": old, "route.code": old, "route.ctf": old,
+		"route.script": "mock/mock-code", "route.learn": "custom/mock-cyber-agent",
+		"other.setting": old,
+	}
+	for key, value := range values {
+		if err := st.SetProviderSetting(ctx, key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	next, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	for key, want := range values {
+		switch key {
+		case "route.code", "route.ctf", "route.review":
+			want = "mock/mock-universal-code"
+		}
+		got, found, err := next.GetProviderSetting(ctx, key)
+		if err != nil || !found || got != want {
+			t.Errorf("%s = %q, want %q (found=%v, err=%v)", key, got, want, found, err)
+		}
+	}
+}

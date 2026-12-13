@@ -120,7 +120,7 @@ DELETE /sandbox/<owned-random-name>?force=true&expected_id=<recorded-UUID>&delet
 调用方提供的地址、HTTP 参数、认证信息、策略或其他 sbx namespace。
 
 Windows 客户端固定连接
-`\\.\pipe\docker_kaname_sandboxes-traverse-runtime_sandboxd`。连接只授予
+`\\.\pipe\docker_kaname_sandboxes-universal-code-sbx_sandboxd`。连接只授予
 Identification 级别，让 daemon 核对用户身份而不能代入客户端权限进行宿主操作。
 客户端没有网络 proxy 或 redirect，响应、时间和错误输出均有界；不向产品投影原始
 daemon payload。删除前检查实际 daemon 为发行版 `v0.47.0`、API `0.38.0`、

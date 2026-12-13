@@ -18,7 +18,8 @@ Previous commands, environment-based runtime lookups and header aliases are reti
   that would silently discard existing restrictions or follow a link.
 - Move the seven owned browser preferences at startup. A current setting wins.
   Failed writes leave the source available for retry.
-- SQLite v242 accepts new mount paths and new skill formats. Previously applied
+- SQLite v242 updates saved routes for the built-in mock model, and accepts
+  new mount paths and new skill formats. Previously applied
   SQL, recorded fingerprints, old skill content and signed manifest bytes stay
   reproducible. API views map stored skill formats to the current public name.
 - Keep protocol retirement records, published checksums and original release URLs.

@@ -538,7 +538,7 @@ func migrationPlan() []migration {
 		migration{Version: 239, Name: "Widen supervisor tool batch position and round limits", Statements: supervisorToolThroughputMigrationStatements(), DisableForeignKeys: true},
 		migration{Version: 240, Name: "Conversation tools and turn deliverables", Statements: conversationToolMigrationStatements(), DisableForeignKeys: true},
 		migration{Version: 241, Name: "Native coding turn replay", Statements: supervisorCodingReplayStatements},
-		migration{Version: 242, Name: "Universal-Code input mounts and skill receipts", Statements: universalCodeIdentityStatements()})
+		migration{Version: 242, Name: "Universal-Code input mounts, skill receipts and model routes", Statements: universalCodeIdentityStatements()})
 }
 
 func (s *SQLiteStore) SaveWorkspace(ctx context.Context, rec WorkspaceRecord) error {

@@ -238,7 +238,7 @@ func buildRegistry(ctx context.Context, lookup EnvironmentLookup,
 		router: router,
 		providers: []ProviderAvailability{{
 			Name: "mock", Kind: ProviderKindLocal, Status: ProviderAvailable,
-			Models:           []string{"mock-code", "mock-cyber-agent", "mock-fast"},
+			Models:           []string{"mock-code", "mock-fast", llm.DefaultMockModel},
 			CredentialSource: "none", NetworkRequired: false,
 		}},
 		available: map[string]struct{}{"mock": {}}, lookup: lookup,

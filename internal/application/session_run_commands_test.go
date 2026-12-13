@@ -134,8 +134,8 @@ func TestRunBoundSessionCompactGuidesToThreadControl(t *testing.T) {
 }
 
 func TestUnboundSessionModelStillSwitchesWithRunExecutor(t *testing.T) {
-	st, _, manager := sessionCommandFixture(t, llm.NewDefaultRouter(), "mock/mock-cyber-agent")
-	sess, err := manager.Create(t.Context(), "", "Legacy route switch", "mock/mock-cyber-agent")
+	st, _, manager := sessionCommandFixture(t, llm.NewDefaultRouter(), "mock/mock-universal-code")
+	sess, err := manager.Create(t.Context(), "", "Legacy route switch", "mock/mock-universal-code")
 	if err != nil {
 		t.Fatal(err)
 	}

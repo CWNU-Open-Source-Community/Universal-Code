@@ -230,7 +230,7 @@ func TestReadOnlyFanoutRecoveryFencesOldLeaseAndChargesUnknownCall(t *testing.T)
 			converged, replayed, err)
 	}
 	started, err := st.StartReadOnlyFanoutExecutionShard(ctx, oldLease, executionID, 1,
-		"mock", "mock-cyber-agent", strings.Repeat("b", 64), 100, 512, 1000)
+		"mock", "mock-universal-code", strings.Repeat("b", 64), 100, 512, 1000)
 	if err != nil || started.Status != domain.ReadOnlyFanoutExecutionShardRunning {
 		t.Fatalf("start failed: %#v err=%v", started, err)
 	}
@@ -262,7 +262,7 @@ func TestReadOnlyFanoutRecoveryFencesOldLeaseAndChargesUnknownCall(t *testing.T)
 		t.Fatalf("unknown call reservation was not charged: %#v err=%v", usage, err)
 	}
 	if _, err := st.StartReadOnlyFanoutExecutionShard(ctx, oldLease, executionID, 1,
-		"mock", "mock-cyber-agent", strings.Repeat("c", 64), 100, 512, 1000); apperror.CodeOf(err) != apperror.CodeConflict {
+		"mock", "mock-universal-code", strings.Repeat("c", 64), 100, 512, 1000); apperror.CodeOf(err) != apperror.CodeConflict {
 		t.Fatalf("stale lease was not fenced: code=%s err=%v", apperror.CodeOf(err), err)
 	}
 	current, err := st.CancelReadOnlyFanoutExecutionRemainder(ctx, newLease,

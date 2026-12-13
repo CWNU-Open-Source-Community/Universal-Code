@@ -11,7 +11,7 @@ import (
 
 func TestAutomaticThreadTurnPreservesCompletedRunWorkingDirectory(t *testing.T) {
 	f := newDrydockApplicationFixture(t, "automatic working directory")
-	_, run, err := NewRunService(f.state).Create(t.Context(), CreateRunRequest{Goal: "continue existing PR", Profile: "code", Surface: "code", Phase: "deliver", WorkspaceID: f.workspace.ID, ModelRoute: "mock/mock-cyber-agent", Interactive: true, Budget: domain.Budget{MaxTurns: 8, MaxTokens: 100_000, MaxToolCalls: 32}})
+	_, run, err := NewRunService(f.state).Create(t.Context(), CreateRunRequest{Goal: "continue existing PR", Profile: "code", Surface: "code", Phase: "deliver", WorkspaceID: f.workspace.ID, ModelRoute: "mock/mock-universal-code", Interactive: true, Budget: domain.Budget{MaxTurns: 8, MaxTokens: 100_000, MaxToolCalls: 32}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestAutomaticThreadTurnPreservesCompletedRunWorkingDirectory(t *testing.T) 
 	if _, err := NewRunService(f.state).Complete(t.Context(), f.run.ID); err != nil {
 		t.Fatal(err)
 	}
-	router := llm.NewRouter(llm.ModelRef{Provider: "mock", Model: "mock-cyber-agent"})
+	router := llm.NewRouter(llm.ModelRef{Provider: "mock", Model: "mock-universal-code"})
 	router.RegisterProvider(llm.NewMockProvider())
 	turns := NewThreadTurnService(f.state, NewRunLifecycleControlService(f.state), NewRunExecutionHandoffService(f.state, router, policy.NewDefaultChecker()).WithRunWorktree(f.service))
 	result, err := turns.ExecuteAutomatic(t.Context(), ExecuteThreadTurnRequest{Version: domain.ThreadMessageProtocolVersion, ThreadID: domain.InitialThreadID(f.run.ID), Content: "Continue the PR verification in the existing working directory", OperationKey: "automatic-workspace-0001", RequestedBy: "pr_followup"})

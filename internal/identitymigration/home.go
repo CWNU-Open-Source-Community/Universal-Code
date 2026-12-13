@@ -30,7 +30,7 @@ type migrateKeys func(context.Context, string, string, func(credential.Store) er
 // An explicitly configured directory is upgraded in place.
 func Prepare(ctx context.Context, home string, useDefault bool) error {
 	if useDefault && strings.TrimSpace(os.Getenv("CYBERAGENT_HOME")) != "" {
-		return errors.New("CYBERAGENT_HOME is retired; set UNIVERSAL_CODE_HOME to your previous directory to upgrade it in place, or unset CYBERAGENT_HOME to use the default Home")
+		return errors.New("previous Home override detected: set UNIVERSAL_CODE_HOME to the absolute path of your existing data directory to upgrade in place, or remove the previous override to use the default Home")
 	}
 	return prepare(ctx, home, useDefault, credential.Migrate)
 }

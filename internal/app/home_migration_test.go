@@ -26,6 +26,9 @@ func TestHomeMigrationRequiresExplicitReplacementOfOldEnvironment(t *testing.T) 
 	if code := ExecuteContext(t.Context(), []string{"workspace", "list"}, &out, &stderr); code == 0 || !strings.Contains(stderr.String(), "UNIVERSAL_CODE_HOME") {
 		t.Fatalf("CLI ignored migration error: %d %s", code, stderr.String())
 	}
+	if strings.Contains(stderr.String(), "CYBERAGENT_HOME") {
+		t.Fatal("CLI displayed a retired variable name")
+	}
 	if _, err := os.Lstat(want); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("CLI created an empty Home before resolving the conflict")
 	}

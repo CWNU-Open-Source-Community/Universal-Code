@@ -1,11 +1,11 @@
 models:
   default_provider: mock
-  default_model: mock-cyber-agent
+  default_model: mock-universal-code
 
 routing:
   ctf:
     provider: mock
-    model: mock-cyber-agent
+    model: mock-universal-code
   script:
     provider: mock
     model: mock-code
@@ -17,7 +17,7 @@ routing:
     model: mock-code
   review:
     provider: mock
-    model: mock-cyber-agent
+    model: mock-universal-code
 
 providers:
   mock:

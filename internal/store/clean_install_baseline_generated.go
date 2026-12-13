@@ -6,5 +6,5 @@ const (
 	cleanInstallBaselineSchemaVersion       = 242
 	cleanInstallBaselineSQLSHA256           = "ee0c7d72600a2656e85cee0dd31a9dc3454f337c4019d545a664fca5db8d25fe"
 	cleanInstallBaselineSchemaSHA256        = "75a1a2a13d59e73275939f94f69a45d503cb87b64dfe0bb8e237440ea7a2cf59"
-	cleanInstallBaselineMigrationPlanSHA256 = "06574b4618f09df7d14238db0f7e9644df693e78aada883711e582e08676e9b0"
+	cleanInstallBaselineMigrationPlanSHA256 = "90ea8137dee902d5aebd3bfe719af373ab54bcead2ed914ae2980e3c57fedf19"
 )
