@@ -280,7 +280,9 @@ describe("V2 general settings", () => {
         threadID="thread-current" workspaces={[]} />
     </QueryClientProvider>);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("中文界面使用 HarmonyOS Sans Fonts；完整许可文本随软件发布。")).toBeVisible();
     const licenseButton = screen.getByRole("button", { name: "查看许可" });
+    expect(licenseButton).toBeVisible();
     await user.click(licenseButton);
     const dialog = screen.getByRole("dialog", { name: "HarmonyOS Sans Fonts 许可" });
     expect(await within(dialog).findByText(/THIS HARMONYOS SANS FONTS LICENSE AGREEMENT/u))

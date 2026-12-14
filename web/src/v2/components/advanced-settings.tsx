@@ -138,7 +138,8 @@ export function V2AboutSettings({ client, desktop }: { client: APIClient; deskto
         : <AboutSettings desktop={desktop} health={health.data} />}
     <section className="v2-settings-section" aria-label={t("许可和服务", "Licensing and service")}>
       <div className="v2-setting-row">
-        <div><strong>HarmonyOS Sans Fonts</strong></div>
+        <div><strong>{t("第三方字体", "Third-party fonts")}</strong>
+          <span>{t("中文界面使用 HarmonyOS Sans Fonts；完整许可文本随软件发布。", "Chinese text uses HarmonyOS Sans Fonts. The full license is bundled with the app.")}</span></div>
         <div className="v2-setting-value"><FontLicenseControl /></div>
       </div>
       <div className="v2-setting-row">
