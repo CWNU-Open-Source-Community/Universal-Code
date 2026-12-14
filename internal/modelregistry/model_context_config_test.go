@@ -99,3 +99,31 @@ func TestOfficialModelOutputDefaultIncludesConfiguredReasoning(t *testing.T) {
 		}
 	}
 }
+
+func TestDeepSeekResponsesWindowFollowsWireModelAndReasoning(t *testing.T) {
+	for _, tc := range []struct {
+		model, effort string
+		wantOutput    int
+	}{
+		{"deepseek-v4-flash", "none", 8192},
+		{"deepseek-flash", "none", 8192},
+		{"deepseek-v4-pro", "high", 65536},
+		{"deepseek-v4-pro", "max", 131072},
+	} {
+		d := validCustomDefinition("https://api.deepseek.com/responses")
+		d.Transport = ProviderTransportOpenAIResponses
+		d.AdvancedConfig = json.RawMessage(`{"model_mapping":{"acme-code":"` + tc.model + `"},"request_body":{"reasoning":{"effort":"` + tc.effort + `"}}}`)
+		runtime, err := newProviderRequestRuntime(d, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		provider, err := llm.NewOpenAIResponsesProvider(llm.OpenAIResponsesConfig{Name: d.ID, BaseURL: d.EndpointURL, DefaultModel: d.DefaultModel, Runtime: runtime})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := provider.ModelContextWindow(d.DefaultModel)
+		if w.WindowTokens != 1_000_000 || w.DefaultOutputTokens != tc.wantOutput || w.MaxOutputTokens != 393216 {
+			t.Errorf("wire model %s, effort %s: %+v", tc.model, tc.effort, w)
+		}
+	}
+}

@@ -33,12 +33,12 @@ model. It is independent of file edit size; no new per-edit limit is imposed.
   1,000,000 tokens, which Google documents as priced flat across its 1M window.
   Both use a 65,536-token maximum and an 8,192-token local default. Unknown
   Gemini models, other paths and other transports stay conservative.
-- Exact official DeepSeek Chat/Messages endpoints and documented Flash/Pro IDs
-  use the published model metadata. Non-thinking defaults to 8192 tokens;
-  thinking defaults to 65536. Existing reasoning options are read, never enabled
-  or increased by this policy. This metadata was verified on 2026-09-29 against
-  [the official API](https://api-docs.deepseek.com/api/create-chat-completion/) and
-  [model specifications](https://api-docs.deepseek.com/quick_start/pricing/).
+- Official DeepSeek Chat, Messages and [Responses](https://api-docs.deepseek.com/guides/responses_api/)
+  endpoints use the [published Flash and Pro limits](https://api-docs.deepseek.com/quick_start/pricing/)
+  of 1,000,000 tokens of context and up to 393,216 tokens of output. The local
+  output reservation is 8,192 tokens with thinking off, 65,536 with thinking on
+  and 131,072 at maximum effort. Responses reads `reasoning.effort` from the
+  existing request options. The policy preserves saved aliases and reasoning settings.
   DeepSeek publishes one rate per token with peak/off-peak hours and no
   long-context tier (checked 2026-12-13), so the 1,000,000-token window is kept.
 - A positive call limit is preserved, capped by model capacity and any remaining

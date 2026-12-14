@@ -61,7 +61,13 @@ func (r *providerRequestRuntime) ModelOutputOptions() (thinking, reasoningEffort
 			thinking = "unknown"
 		}
 	}
-	if raw, found := r.body["reasoning_effort"]; found {
+	raw, found := r.body["reasoning_effort"]
+	if r.transport == ProviderTransportOpenAIResponses {
+		// Responses expresses the same output preference as reasoning.effort.
+		options, _ := r.body["reasoning"].(map[string]any)
+		raw, found = options["effort"]
+	}
+	if found {
 		reasoningEffort, _ = raw.(string)
 		switch reasoningEffort {
 		case "none", "low", "minimal", "medium", "high", "xhigh", "max":

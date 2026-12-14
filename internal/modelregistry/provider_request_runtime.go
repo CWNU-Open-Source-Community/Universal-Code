@@ -23,6 +23,7 @@ import (
 // payload. Other advanced JSON remains inert operator-owned extension data.
 type providerRequestRuntime struct {
 	providerID     string
+	transport      string
 	endpoint       string
 	credential     credentialLookup
 	headers        map[string]any
@@ -77,6 +78,7 @@ func newProviderRequestRuntime(definition ProviderDefinition,
 	}
 	runtime := &providerRequestRuntime{
 		providerID:     definition.ID,
+		transport:      definition.Transport,
 		endpoint:       definition.EndpointURL,
 		credential:     credentials,
 		headers:        map[string]any{},
