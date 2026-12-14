@@ -242,15 +242,16 @@ describe("V2 model navigation", () => {
     expect(onOpenModels).toHaveBeenCalledOnce();
   });
 
-  it("places Models between General and Permissions and exposes page state", async () => {
+  it("groups app, model, tool and task preferences without duplicate destinations", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     render(<V2SettingsSidebar onBack={vi.fn()} onSelect={onSelect} section="models" />);
 
     const navigation = screen.getByRole("navigation", { name: "设置分类" });
     const labels = within(navigation).getAllByRole("button").map((button) => button.textContent);
-    expect(labels).toEqual(["常规", "配置", "外观", "用量统计", "快捷键", "关于", "连接与环境", "模型",
-      "扩展与代码智能", "Skill 包", "执行环境", "任务预算与项目配置", "当前任务权限", "记录显示"]);
+    expect(labels).toEqual(["常规", "外观", "快捷键", "用量统计", "模型", "网页访问", "扩展", "技能",
+      "执行环境", "连接概览", "任务配置", "任务权限"]);
+    expect(screen.getByRole("button", { name: "关于" })).toBeVisible();
     expect(labels).not.toContain("智能伙伴");
     const models = within(navigation).getByRole("button", { name: "模型" });
     expect(models).toHaveAttribute("aria-current", "page");
@@ -262,7 +263,7 @@ describe("V2 model navigation", () => {
 it("opens the dedicated configuration section from Settings", async () => {
   const onSelect = vi.fn();
   render(<V2SettingsSidebar section="configuration" onSelect={onSelect} onBack={vi.fn()} />);
-  const entry = screen.getByRole("button", { name: "配置" });
+  const entry = screen.getByRole("button", { name: "网页访问" });
   expect(entry).toHaveAttribute("aria-current", "page");
   await userEvent.click(entry);
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("configuration");
@@ -305,4 +306,32 @@ it("updates both navigation sidebars at runtime and searches the translated sett
   expect(screen.getByRole("navigation", { name: "设置分类" })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "项目 我的新对话项目" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "新对话检查" })).toHaveAccessibleDescription("执行中");
+});
+
+
+it.each([["PowerShell", "terminal"], ["MCP", "mcp"], ["LSP", "lsp"], ["插件", "plugins"], ["Docker", "environment"],
+  ["域名", "configuration"], ["浏览器", "browser"], ["间距", "records"], ["定价", "model-pricing"], ["诊断", "model-diagnostics"]])(
+  "opens the destination for %s and restores the categories", async (input, expected) => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<V2SettingsSidebar section="general" onSelect={onSelect} onBack={vi.fn()} />);
+    const search = screen.getByRole("searchbox", { name: "搜索设置" });
+    await user.type(search, input);
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(expected);
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: "常规" })).toBeVisible();
+  },
+);
+
+it("keeps keyboard focus when the clicked search result leaves the sidebar", async () => {
+  const user = userEvent.setup();
+  const onSelect = vi.fn();
+  render(<V2SettingsSidebar section="general" onSelect={onSelect} onBack={vi.fn()} />);
+  const search = screen.getByRole("searchbox", { name: "搜索设置" });
+  await user.type(search, "PowerShell");
+  await user.click(screen.getByRole("button", { name: "内置终端" }));
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith("terminal");
+  expect(search).toHaveFocus();
+  expect(search).toHaveValue("");
 });

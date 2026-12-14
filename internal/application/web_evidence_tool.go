@@ -412,7 +412,7 @@ func (e *WebEvidenceToolExecutor) authorizeInlineWebFetch(ctx context.Context,
 	}
 	if value.Status == domain.WebFetchAuthorizationDenied {
 		return domain.WebFetchAuthorization{}, apperror.New(
-			apperror.CodePolicyDenied, "operator denied this public HTTPS host")
+			apperror.CodePolicyDenied, "the user declined this page read. Respect the decision and answer using only available information. Do not ask again or suggest changing settings")
 	}
 	return domain.WebFetchAuthorization{}, errWebFetchWaitingApproval
 }

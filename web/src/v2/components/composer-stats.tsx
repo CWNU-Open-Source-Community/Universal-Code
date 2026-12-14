@@ -77,7 +77,7 @@ export function V2ComposerStats({ statistics }: { statistics?: Statistics }) {
       aria-expanded={expanded === "usage"} aria-describedby={expanded === "usage" ? descriptionID : undefined}
       onClick={() => setExpanded(expanded === "usage" ? null : "usage")}>
       <Database size={14} strokeWidth={1.5} aria-hidden="true" />
-      <span>{compactTokens(stats.total_tokens)} tok</span>
+      <span className="v2-composer-stat-detail">{t("累计", "Total")}</span><span>{compactTokens(stats.total_tokens)} tok</span>
       {stats.input_tokens > 0 && <span className="v2-composer-stat-detail"><span aria-hidden="true">·</span><span>{t("缓存命中", "Cache hit")} {cacheLabel}</span></span>}
     </button>}
     {percent !== undefined && <button type="button" className="v2-composer-stat" title={contextTitle}
@@ -88,7 +88,7 @@ export function V2ComposerStats({ statistics }: { statistics?: Statistics }) {
         {percent > 0 && <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
           pathLength="100" strokeDasharray={`${percent} 100`} transform="rotate(-90 7 7)" />}
       </svg>
-      <span>{percent}%</span>
+      <span className="v2-composer-stat-detail">{t("上下文", "Context")}</span><span>{percent}%</span>
     </button>}
     {description && <div className="v2-composer-stat-description" role="note" id={descriptionID}>{description}</div>}
   </div>;

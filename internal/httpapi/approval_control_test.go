@@ -350,3 +350,32 @@ func TestApprovalHTTPControlCapabilityIsIndependentAndRequiresController(t *test
 		t.Fatalf("valid Web fetch scheduler config api=%#v err=%v", configured, err)
 	}
 }
+
+func TestOperatorWebFetchApprovalsSeparateAutomaticHandoffFromRecovery(t *testing.T) {
+	now := time.Now().UTC()
+	before := now.Add(-time.Minute)
+	decisions := []domain.WebFetchAuthorization{
+		{ApprovalID: "first", Scope: domain.WebFetchAuthorizationThread, Status: domain.WebFetchAuthorizationApproved, DecidedAt: &before},
+		{ApprovalID: "second", Scope: domain.WebFetchAuthorizationOnce, Status: domain.WebFetchAuthorizationConsumed, DecidedAt: &now},
+	}
+	for _, tc := range []struct {
+		name              string
+		active, scheduled bool
+		elapsed           time.Duration
+		want              int
+	}{
+		{"scheduler starting", false, true, time.Second, 0},
+		{"worker executing after both decisions", true, true, time.Minute, 0},
+		{"manual only while active", true, false, time.Minute, 0},
+		{"interrupted worker", false, true, time.Minute, 1},
+		{"no scheduler", false, false, 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pending := []approval.Record{{ID: "second"}, {ID: "unrelated", Status: approval.StatusPending}}
+			kept, offered := operatorWebFetchApprovals(pending, decisions, tc.active, tc.scheduled, now.Add(tc.elapsed))
+			if len(kept) != 1 || kept[0].ID != "unrelated" || len(offered) != tc.want || len(offered) > 0 && offered[0].ApprovalID != "second" {
+				t.Fatalf("pending=%v offered=%v", kept, offered)
+			}
+		})
+	}
+}

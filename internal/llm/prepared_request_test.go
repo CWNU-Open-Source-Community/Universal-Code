@@ -98,7 +98,16 @@ func TestOfficialMetadataRequiresExactModelAndEndpoint(t *testing.T) {
 		{"http://127.0.0.1:1234", "deepseek-v4-flash", HarnessTransportAnthropicMessages, false},
 		{"https://api.deepseek.com.example.invalid/anthropic", "deepseek-v4-flash", HarnessTransportAnthropicMessages, false},
 		{"https://api.deepseek.com/anthropic", "unknown-alias", HarnessTransportAnthropicMessages, false},
-		{"https://api.deepseek.com/v1/responses", "deepseek-flash", HarnessTransportOpenAIResponses, false},
+		{"https://api.deepseek.com/responses", "deepseek-v4-flash", HarnessTransportOpenAIResponses, true},
+		{"https://api.deepseek.com/v1/responses", "deepseek-flash", HarnessTransportOpenAIResponses, true},
+		{"https://api.deepseek.com/v1", "deepseek-v4-pro", HarnessTransportOpenAIResponses, true},
+		{"https://api.deepseek.com", "deepseek-flash", HarnessTransportOpenAIResponses, true},
+		{"https://api.deepseek.com/responses", "unknown", HarnessTransportOpenAIResponses, false},
+		{"https://api.deepseek.com/other/responses", "deepseek-v4-flash", HarnessTransportOpenAIResponses, false},
+		{"https://api.deepseek.com/v1/chat/completions", "deepseek-flash", HarnessTransportOpenAIResponses, false},
+		{"https://api.deepseek.com/responses", "deepseek-flash", HarnessTransportOpenAIChatCompletions, false},
+		{"https://api.deepseek.com.proxy.invalid/responses", "deepseek-flash", HarnessTransportOpenAIResponses, false},
+		{"https://api.deepseek.com:8443/responses", "deepseek-flash", HarnessTransportOpenAIResponses, false},
 	} {
 		w := httpModelContextWindow(tc.url, tc.model, tc.transport, nil, true)
 		if (w.Source == "provider_model_metadata") != tc.known {

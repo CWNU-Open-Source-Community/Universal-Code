@@ -95,6 +95,40 @@ function typedDetail(kind: "web_search" | "web_fetch" | "file_read" | "file_edit
 
 describe("V2ActivityGroup", () => {
   it.each([
+    { statuses: ["running"], label: "正在搜索" },
+    { statuses: ["completed", "pending"], label: "正在搜索 · 1/2" },
+    { statuses: ["cancelled", "cancelled"], label: "搜索已停止" },
+    { statuses: ["completed", "cancelled"], label: "搜索已停止 · 已完成 1/2" },
+    { statuses: ["completed", "failed"], label: "部分搜索失败" },
+    { statuses: ["failed"], label: "搜索失败" },
+    { statuses: ["completed"], label: "联网搜索" },
+    { statuses: ["completed", "completed"], label: "联网搜索 · 2 次" },
+  ])("labels web search using settled calls: $label", ({ statuses, label }) => {
+    const items: ThreadTranscriptActivityItem[] = statuses.map((status, i) => ({
+      version: "thread_transcript.v1", id: `event-${i}`, canonical_id: `search-${i}`,
+      run_id: "run-1", run_ordinal: 1, sequence: i + 1, kind: "tool_call", source: "harness",
+      activity_type: "search", stage: status === "pending" || status === "running" ? "started" : "result",
+      title: "Search", detail: "web_search", tool_name: "web_search", status,
+      verifiable: true, instruction_authorized: false, provisional: false, durable: true,
+      created_at: "2026-09-12T04:55:23Z",
+    }));
+    const entry = projectThreadNarrative(items)[0];
+    if (entry.kind !== "activity") throw new Error("missing search activity");
+    const view = renderActivity({} as APIClient, entry);
+    expect(view.container.querySelector("summary")?.textContent).toBe(label);
+    expect(view.container.querySelector("details")?.open).toBe(statuses.includes("failed"));
+  });
+
+  it.each([["completed", "正在搜索"], ["cancelled", "搜索已停止"]])(
+    "does not count %s live arguments as a completed query", (status, label) => {
+      const item = { ...activity().items[0], webSearch: true as const, provisional: true, status,
+        detailAvailable: false, detailRef: undefined };
+      const view = renderActivity({} as APIClient, activity({ activity: "search", items: [item] }));
+      expect(view.container.querySelector("summary")?.textContent).toBe(label);
+    },
+  );
+
+  it.each([
     ["Host · Full Access", "宿主网络未隔离"],
     ["Workspace Sandbox", "无网络"],
     ["Legacy execution boundary", "网络隔离未确认"],
@@ -720,6 +754,53 @@ describe("V2ActivityGroup", () => {
     expect(await screen.findByText(`${label} · inspect`)).toBeInTheDocument();
     expect(screen.getByText(expected)).toBeInTheDocument();
     expect(screen.queryByText(/payload_json/u)).not.toBeInTheDocument();
+  });
+
+  it("shows a blocked page instead of reporting a completed read", async () => {
+    const detail = typedDetail("web_fetch");
+    if (detail.kind !== "web_fetch") throw new Error("expected fetch fixture");
+    Object.assign(detail.web_fetch, { operation: "抓取网页", state: "blocked", http_status: 0,
+      robots: "unknown", robots_policy: "enforce", citeable: false });
+    const threadActivityDetail = vi.fn().mockResolvedValue({
+      version: "thread_activity_detail.v2", activity_ref: "blocked-read", run_id: "run-1",
+      tools: [{ name: "web_fetch", label: "网页读取", agent_id: "agent-root", agent_role: "root",
+        agent_label: "Root Agent", status: "completed", duration_milliseconds: 20, detail }],
+    });
+    renderActivity({ threadActivityDetail } as unknown as APIClient, activity({
+      activity: "read", status: "blocked", items: [{ title: "抓取受阻", detail: "safe summary", status: "blocked",
+        provisional: false, detailRef: "blocked-read", detailAvailable: true }],
+    }));
+    const url = await screen.findByText("https://example.com/reference");
+    const card = url.closest("article")!;
+    expect(card).toHaveTextContent("受阻");
+    expect(card).toHaveTextContent("未能核实抓取规则");
+    expect(card).not.toHaveTextContent(/已完成|结果来自外部来源|HTTP 0/);
+  });
+
+  it("keeps a stopped search closed and neutral, including its recorded execution detail", async () => {
+    const detail = typedDetail("web_search");
+    if (detail.kind !== "web_search") throw new Error("expected search fixture");
+    Object.assign(detail.web_search, { source_count: 0, sources: [], citeable: false });
+    Object.assign(detail.web_search.boundary, { error_code: "CANCELLED", failure_reason: "工具调用未完成" });
+    const threadActivityDetail = vi.fn().mockResolvedValue({
+      version: "thread_activity_detail.v2", activity_ref: "stopped-search", run_id: "run-1",
+      tools: [{ name: "web_search", label: "联网搜索", agent_id: "agent-root", agent_role: "root",
+        agent_label: "Root Agent", status: "failed", duration_milliseconds: 20, detail }],
+    });
+    const ui = renderActivity({ threadActivityDetail } as unknown as APIClient, activity({
+      activity: "read", status: "cancelled", items: [{ title: "联网搜索", detail: "", status: "cancelled",
+        provisional: false, detailRef: "stopped-search", detailAvailable: true }],
+    }));
+    expect(ui.container.querySelector("details")).not.toHaveAttribute("open");
+    expect(threadActivityDetail).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.click(screen.getByText("读取"));
+    await user.click(screen.getByLabelText("查看联网搜索的执行详情"));
+    const card = (await screen.findByText("联网搜索 · inspect")).closest("article");
+    expect(card).toHaveTextContent("已取消");
+    expect(card).toHaveTextContent("safe-target");
+    expect(card).not.toHaveTextContent(/失败|CANCELLED|工具调用未完成|待验证|未取得搜索结果|结果来自外部来源/);
+    expect(ui.container.querySelector(".is-failed")).toBeNull();
   });
 
   it.each(["failed", "completed"] as const)("describes a %s search with no sources using its actual outcome", async (status) => {

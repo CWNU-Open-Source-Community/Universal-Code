@@ -4,6 +4,7 @@ import type { RunView, TaskBudgetSettings, TaskConfigurationView, TaskSkillCandi
 import { normalizedTaskBudget } from "../../api/task-configuration";
 import { useLocale } from "../../lib/locale";
 import type { ProjectSkillChoice } from "../../api/project-skills";
+import { SettingsDialog } from "./settings-ui";
 import "./task-configuration.css";
 
 export interface TaskConfigurationProps {
@@ -45,13 +46,14 @@ type SkillReadState = { key: string; client: APIClient; items?: TaskSkillCandida
 export function TaskConfiguration({ client, workspaceID, profile = "code", surface = "code", phase = "deliver", budget, onBudgetChange, onValidityChange, projectSkills, onProjectSkillsChange, run, disabled }: TaskConfigurationProps) {
   const { t, locale } = useLocale();
   const localizedFields = fields.map((field) => ({ ...field, label: t(field.label[0], field.label[1]), placeholder: t(field.placeholder[0], field.placeholder[1]) }));
-  const sourceLabels: Record<string, string> = { default: t("产品默认", "Product defaults"), operator: t("任务设置", "Task settings"), project: t("项目收窄", "Project restrictions"), snapshot: t("已有执行快照", "Existing run snapshot") };
+  const sourceLabels: Record<string, string> = { default: t("产品默认", "Product defaults"), operator: t("任务设置", "Task settings"), project: t("项目限制", "Project restrictions"), snapshot: t("执行快照", "Existing run snapshot") };
   const fieldLabels: Record<string, string> = {
     ...Object.fromEntries(localizedFields.map((field) => [`budget.${field.key}`, field.label])),
     read_only: t("项目只读", "Read-only project"), allowed_profiles: t("允许的任务类型", "Allowed task types"), exclude_paths: t("排除路径", "Excluded paths"), skill_suggestions: t("技能建议", "Skill suggestions"),
     test_command_id: t("测试动作", "Test action"), format_command_id: t("格式化动作", "Format action"), project_config: t("项目配置文件", "Project configuration file"),
   };
   const errorLabel = (message: string) => t(message, errorEnglish[message] ?? message);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [skillState, setSkillState] = useState<SkillReadState>({ key: "", client });
   const [state, setState] = useState<ReadState>({ key: "", client });
@@ -126,33 +128,98 @@ export function TaskConfiguration({ client, workspaceID, profile = "code", surfa
     onBudgetChange?.(Object.keys(next).length ? next : undefined);
   }
 
+  const editable = !run && Boolean(onBudgetChange);
+  const accepted = view && view.project_disposition !== "rejected" ? view : undefined;
+  const sourceOf = (key: keyof TaskBudgetSettings) => accepted?.sources.find((source) => source.field === "budget." + key)?.source;
+  const limit = (key: keyof TaskBudgetSettings) => accepted?.budget[key] || t("不限制", "Unlimited");
+  const project = accepted?.project;
+  const showSkills = Boolean(!run && onProjectSkillsChange && (suggestedRefs.length > 0 || installedRefs.length > 0 ||
+    installedError || currentSkills?.unavailableCount || (skillPickerEnabled && !currentSkills?.items)));
+
+  const showProject = project && (project.read_only || project.allowed_profiles.length > 0 || project.excluded_path_count > 0 ||
+    (project.skill_suggestion_count > 0 && !showSkills) || project.test_command_id || project.format_command_id);
   return <section className="v2-task-configuration" aria-label={t("任务预算与项目配置", "Task budget and project configuration")}>
-    <header><h2>{run ? t("本次执行配置", "Configuration for this run") : t("执行预算", "Execution budget")}</h2><button type="button" disabled={!workspaceID || Boolean(inputError) || current?.loading} onClick={() => setRefresh((value) => value + 1)}>{t("重新读取", "Refresh")}</button></header>
-    {run && <p>{t("显示创建本次执行时保存的配置。", "Shows the configuration saved when this run was created.")}</p>}
-    {!run && onBudgetChange ? <fieldset disabled={disabled} className="v2-task-budget-fields"><legend className="sr-only">{t("预算设置", "Budget settings")}</legend>{localizedFields.map((field) => <label key={field.key}><span>{field.label}</span>
-      <input aria-label={field.label} type="number" min={field.min} max={field.max} step={field.step} placeholder={field.placeholder}
-        value={Number.isNaN(budget?.[field.key]) ? "" : budget?.[field.key] ?? ""} onChange={(event) => change(field.key, event.target.value, event.target.validity.badInput)} />
-    </label>)}<button type="button" onClick={() => onBudgetChange(undefined)}>{t("恢复默认预算", "Restore default budget")}</button></fieldset> : null}
-    <p className="v2-task-configuration-help">{t("费用上限按模型价格快照估算，实际费用以供应商账单为准。", "Cost limits use the model’s pricing snapshot. Check your provider bill for actual charges.")}</p>
-    {!workspaceID ? <p role="status">{t("选择工作区后可读取项目配置。", "Select a workspace to read project configuration.")}</p> : inputError ? <p role="alert">{errorLabel(inputError)}</p> : current?.error ? <p role="alert">{errorLabel(current.error)}</p> : !view ? <p role="status">{t("正在读取配置…", "Reading configuration…")}</p> : <>
-      {view.project_disposition === "rejected" ? <div role="alert"><strong>{t("项目配置已拒绝，无法创建任务。", "Project configuration was rejected; task creation is blocked.")}</strong><ul>{view.rejections.map((rejection, index) => <li key={`${rejection.field}-${index}`}>{fieldLabels[rejection.field] ?? rejection.field}{t("：", ": ")}{rejection.reason}</li>)}</ul><p>{t("请修正 .universal-code/config.yaml 后重新读取。", "Fix .universal-code/config.yaml, then refresh.")}</p></div> : <>
-        <h3>{run ? t("已保存的执行上限", "Saved execution limits") : t("生效的执行上限", "Effective execution limits")}</h3><dl>{localizedFields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{view.budget[field.key] || t("不限制", "Unlimited")}<small>{sourceLabels[view.sources.find((source) => source.field === `budget.${field.key}`)?.source ?? "snapshot"]}</small></dd></div>)}</dl>
-        <h3>{t("项目配置", "Project configuration")}</h3><p>{view.project_disposition === "absent" ? view.sources.some((source) => source.source === "snapshot") ? t("未保存项目配置，使用已有执行快照。", "No project configuration is saved; the existing run snapshot applies.") : t("未发现项目配置，使用任务设置与产品默认值。", "No project configuration was found; task settings and product defaults apply.") : t("已应用 .universal-code/config.yaml 的预算与任务类型收窄设置。", "Budget and task type restrictions from .universal-code/config.yaml have been applied.")}</p>
-        {view.project ? <dl><div><dt>{fieldLabels.read_only}</dt><dd>{view.project.read_only ? t("已开启", "Enabled") : t("未额外限制", "No additional restriction")}</dd></div><div><dt>{fieldLabels.allowed_profiles}</dt><dd>{view.project.allowed_profiles.length ? view.project.allowed_profiles.join(locale === "zh-CN" ? "、" : ", ") : t("未额外限制", "No additional restriction")}</dd></div><div><dt>{fieldLabels.exclude_paths}</dt><dd>{view.project.excluded_path_count}{t(" 项", " items")}<small>{t("已应用于文件工具的读取、搜索和修改", "Applied to file-tool reads, searches and edits")}</small></dd></div><div><dt>{fieldLabels.skill_suggestions}</dt><dd>{view.project.skill_suggestion_count}{t(" 项", " items")}<small>{t("由你选择已有的准确版本，首条消息前核对；不会自动安装", "Choose exact available versions; checked before the first message, without automatic installation")}</small></dd></div>
-          {view.project.test_command_id ? <div><dt>{fieldLabels.test_command_id}</dt><dd>{view.project.test_command_id}</dd></div> : null}{view.project.format_command_id ? <div><dt>{fieldLabels.format_command_id}</dt><dd>{view.project.format_command_id}{view.project.read_only && <small>{t("只读项目无法格式化文件", "Formatting is unavailable in read-only projects")}</small>}</dd></div> : null}</dl> : null}
-        {!run && onProjectSkillsChange && (suggestedRefs.length > 0 || skillPickerEnabled) && <fieldset className="v2-task-skill-choices" disabled={disabled}><legend>{t("选择本次任务的技能建议", "Select Skill recommendations for this task")}</legend>
-          {!suggestedRefs.length && <p>{t("该项目没有技能建议。", "This project has no Skill recommendations.")}</p>}
+    <header className="v2-settings-heading">
+      <h2>{run ? t("本次执行配置", "Configuration for this run") : t("执行预算", "Execution budget")}</h2>
+      <div className="v2-settings-actions">
+        {workspaceID && <button className="v2-settings-button" type="button" disabled={Boolean(inputError) || current?.loading}
+          onClick={() => setRefresh((value) => value + 1)}>{t("重新读取", "Refresh")}</button>}
+        {editable && !disabled && budget && <button className="v2-settings-button" type="button"
+          onClick={() => onBudgetChange?.(undefined)}>{t("恢复默认预算", "Restore default budget")}</button>}
+      </div>
+    </header>
+    {editable && workspaceID && <fieldset disabled={disabled} className="v2-task-budget-fields">
+      <legend className="sr-only">{t("预算设置", "Budget settings")}</legend>
+      {localizedFields.map((field) => {
+        const restricted = sourceOf(field.key) === "project";
+        const preview = restricted ? t("项目限制为 ", "Project limit ") + limit(field.key)
+          : field.key === "max_cost_usd" ? t("按模型价格估算。", "Estimated from model prices.") : undefined;
+        return <label key={field.key} className="v2-setting-row">
+          <div><strong>{field.label}</strong>{preview && <span id={"budget-note-" + field.key}>{preview}</span>}</div>
+          <input aria-label={field.label} aria-describedby={preview ? "budget-note-" + field.key : undefined}
+            type="number" min={field.min} max={field.max} step={field.step} placeholder={field.placeholder}
+            value={Number.isNaN(budget?.[field.key]) ? "" : budget?.[field.key] ?? ""}
+            onChange={(event) => change(field.key, event.target.value, event.target.validity.badInput)} />
+        </label>;
+      })}
+    </fieldset>}
+    {!workspaceID ? <p role="status">{t("选择工作区后可设置预算。", "Choose a workspace to set a budget.")}</p>
+      : inputError ? <p role="alert">{errorLabel(inputError)}</p>
+        : current?.error ? <p role="alert">{errorLabel(current.error)}</p>
+          : !view ? <p role="status">{t("正在读取配置…", "Reading configuration…")}</p>
+            : view.project_disposition === "rejected" && <div role="alert">
+              <strong>{t("项目配置已拒绝，无法创建任务。", "The project configuration blocks task creation.")}</strong>
+              <ul>{view.rejections.map((rejection, index) => <li key={rejection.field + index}>
+                {fieldLabels[rejection.field] ?? rejection.field} · {rejection.reason}</li>)}</ul>
+              <p>{t("请修正 .universal-code/config.yaml 后重新读取。", "Fix .universal-code/config.yaml and refresh.")}</p>
+            </div>}
+    {accepted && <>
+      {!editable && <dl className="v2-task-limits">{localizedFields.map((field) => <div key={field.key}>
+        <dt>{field.label}</dt><dd>{limit(field.key)}</dd></div>)}</dl>}
+      <div className="v2-settings-actions">
+        <button className="v2-settings-button" onClick={() => setSourcesOpen(true)} type="button">
+          {t("配置来源", "Configuration sources")}</button>
+      </div>
+      {showProject && <section className="v2-settings-section">
+        <h2>{t("项目配置", "Project configuration")}</h2>
+        <dl className="v2-task-limits">
+          {project.read_only && <div><dt>{fieldLabels.read_only}</dt><dd>{t("已开启", "Enabled")}</dd></div>}
+          {project.allowed_profiles.length > 0 && <div><dt>{fieldLabels.allowed_profiles}</dt>
+            <dd>{project.allowed_profiles.join(locale === "zh-CN" ? "、" : ", ")}</dd></div>}
+          {project.excluded_path_count > 0 && <div><dt>{fieldLabels.exclude_paths}</dt>
+            <dd>{project.excluded_path_count}{t(" 项", " items")}</dd></div>}
+          {project.skill_suggestion_count > 0 && !showSkills && <div><dt>{fieldLabels.skill_suggestions}</dt>
+            <dd>{project.skill_suggestion_count}{t(" 项", " items")}</dd></div>}
+          {project.test_command_id && <div><dt>{fieldLabels.test_command_id}</dt><dd>{project.test_command_id}</dd></div>}
+          {project.format_command_id && <div><dt>{fieldLabels.format_command_id}</dt><dd>{project.format_command_id}
+            {project.read_only && <small>{t("只读项目无法格式化文件", "Unavailable in read-only projects")}</small>}</dd></div>}
+        </dl>
+      </section>}
+      {showSkills && onProjectSkillsChange && <fieldset className="v2-task-skill-choices" disabled={disabled}>
+          <legend>{t("任务技能", "Task skills")}</legend>
           {suggestedRefs.map((ref) => <label key={ref}><input type="checkbox" checked={selectedRefs.includes(ref)} onChange={(event) => chooseRefs(event.target.checked ? [...selectedRefs, ref] : selectedRefs.filter((item) => item !== ref))} />{ref}</label>)}
           {installedRefs.filter((ref) => !suggestedRefs.includes(ref)).length > 0 && <h4>{t("已安装的技能包", "Installed Skill packages")}</h4>}
           {installedItems.filter((item) => !suggestedRefs.includes(item.ref)).map((item) => <label key={item.ref}><input type="checkbox" checked={selectedRefs.includes(item.ref)} onChange={(event) => chooseRefs(event.target.checked ? [...selectedRefs, item.ref] : selectedRefs.filter((ref) => ref !== item.ref))} />{item.version ? `${item.name}@${item.version.length > 80 ? `${item.version.slice(0, 80)}…` : item.version}` : item.name}</label>)}
           {installedError !== "" && <p role="alert">{errorLabel(installedError)}</p>}
           {skillPickerEnabled && !currentSkills?.items && !installedError && <p role="status">{t("正在读取可选技能…", "Reading available Skills…")}</p>}
-          {currentSkills?.unavailableCount ? <p>{t("部分已安装技能不适用于当前任务，或其保留文件无法核验。", "Some installed Skills are incompatible with this task or their retained files could not be verified.")}</p> : null}
-          {selectedRefs.length > 0 && <label><input type="checkbox" checked={projectSkills?.confirmUntrustedContext ?? false} onChange={(event) => onProjectSkillsChange({ refs: selectedRefs, confirmUntrustedContext: event.target.checked, ...(projectSkills?.source === "installed" ? { source: "installed" as const } : {}) })} />{t("确认使用所选技能上下文；外部技能内容是不可信资料，不授予权限", "Use selected Skill context; external content is untrusted and grants no permission")}</label>}
+          {currentSkills?.unavailableCount ? <p>{t("部分技能与任务不匹配或未通过文件校验。", "Some installed Skills are incompatible with this task or their retained files could not be verified.")}</p> : null}
+          {selectedRefs.length > 0 && <label><input type="checkbox" checked={projectSkills?.confirmUntrustedContext ?? false} onChange={(event) => onProjectSkillsChange({ refs: selectedRefs, confirmUntrustedContext: event.target.checked, ...(projectSkills?.source === "installed" ? { source: "installed" as const } : {}) })} />{t("确认使用所选技能上下文。外部内容不受信任，也不授予权限。", "Use the selected skills as context. External content is untrusted and grants no permissions.")}</label>}
         </fieldset>}
         {!run && selectedRefs.some((ref) => !routeAdmits(ref)) && <p role="alert">{t("保存的技能已不在当前可选列表中，请重新选择。", "Saved Skills are no longer selectable here. Select again.")} <button type="button" onClick={() => onProjectSkillsChange?.({ refs: [], confirmUntrustedContext: false })}>{t("清除技能选择", "Clear Skill choices")}</button></p>}
-        <details><summary>{t("字段来源与配置指纹", "Field sources and configuration fingerprints")}</summary><ul>{view.sources.map((source) => <li key={source.field}>{fieldLabels[source.field]}{t("：", ": ")}{sourceLabels[source.source]}</li>)}</ul><p>{t("配置指纹", "Configuration fingerprint")} <code>{view.fingerprint}</code></p>{view.project_fingerprint ? <p>{t("项目快照指纹", "Project snapshot fingerprint")} <code>{view.project_fingerprint}</code></p> : null}</details>
-      </>}
+      <SettingsDialog open={sourcesOpen} title={t("配置来源", "Configuration sources")} onClose={() => setSourcesOpen(false)}>
+        <dl className="v2-settings-facts v2-task-sources">
+          {localizedFields.map((field) => {
+            const source = sourceOf(field.key);
+            return <div key={field.key}><dt>{field.label}</dt><dd>{limit(field.key)}
+              {source && <small>{sourceLabels[source]}</small>}</dd></div>;
+          })}
+          {accepted.sources.filter(({ field }) => !field.startsWith("budget.")).map((source) => <div key={source.field}>
+            <dt>{fieldLabels[source.field] ?? source.field}</dt><dd>{sourceLabels[source.source]}</dd></div>)}
+          {accepted.fingerprint && <div><dt>{t("配置指纹", "Configuration fingerprint")}</dt><dd><code>{accepted.fingerprint}</code></dd></div>}
+          {accepted.project_fingerprint && <div><dt>{t("项目快照指纹", "Project snapshot fingerprint")}</dt>
+            <dd><code>{accepted.project_fingerprint}</code></dd></div>}
+        </dl>
+      </SettingsDialog>
     </>}
   </section>;
 }

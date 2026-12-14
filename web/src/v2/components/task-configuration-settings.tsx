@@ -41,11 +41,11 @@ export function TaskConfigurationSettings({ client, threadID, sourceRunID, draft
   const pinned = Boolean(threadID || sourceRunID);
   const source = threadID ? thread : standaloneRun;
   const workspaceID = threadID ? detail?.thread.workspace_id ?? "" : directRun?.mission.workspace_id ?? "";
-  return <><h1>{t("任务预算与项目配置", "Task budget and project configuration")}</h1>
+  return <><header className="v2-settings-heading"><h1>{t("任务配置", "Task configuration")}</h1></header>
     {pinned ? run && workspaceID ? <TaskConfiguration key={`run:${run.id}`} client={client} workspaceID={workspaceID} run={run} />
       : <div className="v2-notice" role={source.isPending ? "status" : "alert"}>
-        {source.isPending ? t("正在核对任务与执行配置来源…", "Checking the task and execution source…") : source.isError ? t("无法读取所选执行的配置来源，请重试。", "Could not read the selected execution source. Try again.")
-          : t("所选执行或其工作区尚未找到。请返回任务，重新选择执行记录后读取配置。", "The selected execution or workspace was not found. Return to the task, select a run, and read its configuration again.")}
+        {source.isPending ? t("正在读取执行配置…", "Checking the task and execution source…") : source.isError ? t("无法读取所选执行的配置。", "Could not read the selected execution source. Try again.")
+          : t("所选执行或其工作区尚未找到。请返回任务选择其他记录。", "Run or workspace not found. Choose another run in the task.")}
         {!source.isPending && <button onClick={() => void source.refetch()} type="button">{t("重新读取执行配置", "Read execution configuration again")}</button>}
       </div>
       : <TaskConfiguration key={`draft:${draftWorkspaceID}`} client={client} workspaceID={draftWorkspaceID} profile="code" phase={draftPhase}

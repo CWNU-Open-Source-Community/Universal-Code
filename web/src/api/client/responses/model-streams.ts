@@ -4,6 +4,7 @@ import {
   hasExactKeys,
   hasOnlyKeys,
   isRecord,
+  maxSupervisorExecutionRounds,
   safeBoundedCount,
   safePositiveInteger,
   validDate,
@@ -71,7 +72,7 @@ export function parsePublicModelStream(value: unknown,
     !boundedIdentity(call.provider) || !boundedIdentity(call.model) ||
     !safePositiveInteger(call.model_attempt) || !safePositiveInteger(call.transport_attempt) ||
     !safePositiveInteger(call.max_attempts) || call.transport_attempt > call.max_attempts ||
-    !safeBoundedCount(call.protocol_repair, 1) || !safeBoundedCount(call.tool_round, 4) ||
+    !safeBoundedCount(call.protocol_repair, 1) || !safeBoundedCount(call.tool_round, maxSupervisorExecutionRounds) ||
     !safeBoundedCount(call.stream_chunks, 64 * 1024) ||
     !safeBoundedCount(call.stream_bytes, 64 * 1024) ||
     typeof call.cancel_requested !== "boolean" || !validDate(call.started_at)) {

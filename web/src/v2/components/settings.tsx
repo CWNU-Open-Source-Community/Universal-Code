@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, ArrowRight, BookOpen, Search, Trash2, X } from "lucide-react";
+import { ArchiveRestore, ArrowRight, Blocks, Box, Cpu, Globe, History, Search, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadView, WebAccessMode, WorkspaceView } from "../../api/types";
 import {
@@ -24,36 +23,29 @@ import {
   type UniversalCodeTheme,
   type UniversalCodeThemePreference,
 } from "../../lib/appearance";
-import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
+import { settingsCategory, type V2SettingsSection } from "../settings-navigation";
 import { v2QueryKeys } from "../query-keys";
-import type { V2SettingsSection } from "./sidebar";
+import { modelDisplayName, useConversationModels } from "../conversation-models";
+import { SettingsDialog } from "./settings-ui";
 import { V2ConfirmDialog } from "./dialog";
-import { V2ModelSettings, type V2ModelProviderPreset } from "./model-settings";
-import {
-  localizedModelProviderPresets,
-  type V2ConfiguredModelProviderPreset,
-} from "./model-provider-presets";
-import { V2PermissionControl } from "./permission-control";
-import { V2AdvancedPermissionSettings } from "./permission-advanced-settings";
-import { useProviderCredentials, V2ProviderSettings } from "./provider-settings";
+import { ModelSettingsPage } from "./model-settings-page";
+import { PermissionSettings } from "./permission-settings";
 import { saveChatPreferences, useChatPreferences, type SendPreference } from "../chat-preferences";
 import { V2KeyboardSettings } from "./keyboard-settings";
 import { V2NotificationSettings } from "./notification-settings";
 import { V2ProjectlessDirectorySettings } from "./projectless-directory-settings";
+import { webAccessModeLabel } from "./web-access-mode";
 import { V2WebAccessSettings } from "./web-access-settings";
 import { TypographySettingsPanel } from "./typography-settings";
 import { desktopBridgeAvailable } from "../../lib/desktop-bridge";
 import { useLocale } from "../../lib/locale";
 import type { ProjectSkillChoice } from "../../api/project-skills";
-import { ModelAvailabilitySettings } from "../../components/model-availability-dialog";
-import { V2AboutSettings, V2ExtensionSettings, V2RecordPreferences, V2SkillSettings } from "./advanced-settings";
+import { ConnectionCheck, V2AboutSettings, V2ExtensionSettings, V2RecordPreferences, V2SkillSettings } from "./advanced-settings";
 import "./secondary-page.css";
 import "./settings.css";
 
 const TaskConfigurationSettings = lazy(() => import("./task-configuration-settings").then((module) => ({ default: module.TaskConfigurationSettings })));
-const SandboxEnvironmentPanel = lazy(() => import("../../components/sandbox-environment-panel").then((module) => ({ default: module.SandboxEnvironmentPanel })));
-const VerificationSettingsPanel = lazy(() => import("../../components/verification-settings-panel").then((module) => ({ default: module.VerificationSettingsPanel })));
-const TerminalSettingsPanel = lazy(() => import("../../components/terminal-settings-panel").then((module) => ({ default: module.TerminalSettingsPanel })));
+const EnvironmentSettings = lazy(() => import("./environment-settings").then((module) => ({ default: module.EnvironmentSettings })));
 const UsageSettings = lazy(() => import("./usage-settings").then((module) => ({ default: module.UsageSettings })));
 
 function SettingRow({ title, detail, children }: { title: string; detail?: string; children: React.ReactNode }) {
@@ -61,7 +53,9 @@ function SettingRow({ title, detail, children }: { title: string; detail?: strin
     <div className="v2-setting-value">{children}</div></div>;
 }
 
-function ConnectionsSettings({ client, threadID, sourceRunID, onSelect, onOpenGithubReview, onOpenTask }: {
+function ConnectionsSettings({ client, threadID, sourceRunID, onSelect, onOpenGithubReview, onOpenTask,
+  workspaces, draftWorkspaceID, defaultWebAccessMode }: {
+  workspaces: WorkspaceView[]; draftWorkspaceID?: string; defaultWebAccessMode: WebAccessMode;
   client: APIClient; threadID: string; sourceRunID?: string; onSelect: (section: V2SettingsSection) => void;
   onOpenGithubReview?: (runID: string) => void; onOpenTask?: (workspaceID?: string) => void;
 }) {
@@ -72,119 +66,71 @@ function ConnectionsSettings({ client, threadID, sourceRunID, onSelect, onOpenGi
   const run = sourceRunID ? detail?.runs.find((item) => item.run.id === sourceRunID)?.run
     ?? (detail?.active_run?.id === sourceRunID ? detail.active_run : detail?.last_run?.id === sourceRunID ? detail.last_run : undefined)
     : detail?.active_run ?? detail?.last_run;
-  return <><h1>{t("连接与环境", "Connections & environment")}</h1>
-    <section className="v2-connection-task" aria-label={t("当前任务", "Current task")}>
-      <strong>{threadID ? detail?.thread.title || t("当前任务", "Current task") : t("当前未打开任务", "No task is open")}</strong>
-      {onOpenTask && <button onClick={() => onOpenTask()} type="button">
-        {threadID ? t("返回任务", "Return to task") : t("开始任务", "Start a task")}<ArrowRight aria-hidden="true" size={15} /></button>}
-    </section>
+  const { catalog, defaultModel } = useConversationModels(client, true);
+  const modelSummary = !client.hasModelControl ? undefined
+    : catalog.isError ? t("读取失败", "Couldn’t load models")
+    : catalog.isPending ? t("正在读取…", "Loading…")
+    : defaultModel ? t("新对话", "New chats") + " · " + modelDisplayName(defaultModel.model)
+    : t("暂无可用模型", "No available models");
+  const [showRecord, setShowRecord] = useState(false);
+  const workspace = workspaces.find(({ id }) => id === (threadID ? detail?.thread.workspace_id : draftWorkspaceID));
+  const link = (id: V2SettingsSection, Icon: typeof Cpu, name: string, value?: string) =>
+    <button onClick={() => onSelect(id)} type="button">
+      <Icon aria-hidden="true" size={17} /><span>{name}{value && <small>{value}</small>}</span>
+      <ArrowRight aria-hidden="true" size={15} /></button>;
+  return <>
+    <header className="v2-settings-heading"><h1>{t("连接概览", "Connections")}</h1>
+      <div className="v2-settings-actions">
+        <ConnectionCheck client={client} />
+        {onOpenTask && <button className="v2-settings-button is-primary" onClick={() => onOpenTask()} type="button">
+          {threadID ? t("返回任务", "Return to task") : t("开始任务", "Start a task")}<ArrowRight aria-hidden="true" size={15} /></button>}
+      </div>
+    </header>
     <nav className="v2-connection-navigation" aria-label={t("连接与环境设置", "Connection and environment settings")}>
-      <section aria-labelledby="connection-task-preparation"><h2 id="connection-task-preparation">{t("任务准备", "Task preparation")}</h2>
-        <button onClick={() => onSelect("models")} type="button"><strong>{t("模型连接", "Model connections")}</strong><ArrowRight aria-hidden="true" size={16} /></button>
-        <button onClick={() => onSelect("task-configuration")} type="button"><strong>{t("任务预算与项目配置", "Task budget & project configuration")}</strong><ArrowRight aria-hidden="true" size={16} /></button>
+      <section aria-labelledby="connection-tools"><h2 id="connection-tools">{t("工具与环境", "Tools and environment")}</h2>
+        {link("models", Cpu, t("模型连接", "Model connections"), modelSummary)}
+        {link("configuration", Globe, t("网页访问", "Web access"),
+          t("新对话", "New chats") + " · " + webAccessModeLabel(defaultWebAccessMode, t))}
+        {link("extensions", Blocks, t("扩展", "Extensions"), workspace?.name ??
+          (!threadID && !draftWorkspaceID && workspaces.length ? t("全部工作区", "All workspaces") : undefined))}
+        {link("environment", Box, t("执行环境", "Execution environment"))}
       </section>
-      <section aria-labelledby="connection-task-tools"><h2 id="connection-task-tools">{t("工具与协作", "Tools & collaboration")}</h2>
-        <button onClick={() => onSelect("extensions")} type="button"><strong>{t("扩展与代码智能", "Extensions & code intelligence")}</strong><ArrowRight aria-hidden="true" size={16} /></button>
-        <button disabled={!run?.id || !onOpenGithubReview} onClick={() => { if (run?.id) onOpenGithubReview?.(run.id); }} type="button">
-          <span><strong>{t("GitHub 连接与审阅", "GitHub connections & review")}</strong>
-            {!run?.id && <small>{!threadID ? t("请先打开一个任务。", "Open a task first.")
-              : thread.isPending ? t("正在读取任务记录…", "Loading task records…") : thread.isError ? t("任务记录读取失败，请重试。", "Couldn’t load task records. Retry below.")
-                : t("请在任务中选择一条执行记录。", "Select a run in the task.")}</small>}</span><ArrowRight aria-hidden="true" size={16} /></button>
-      </section>
-      <section aria-labelledby="connection-task-environment"><h2 id="connection-task-environment">{t("运行设置", "Runtime settings")}</h2>
-        <button onClick={() => onSelect("environment")} type="button"><strong>{t("执行环境设置", "Execution environment settings")}</strong><ArrowRight aria-hidden="true" size={16} /></button>
-        <button onClick={() => onSelect("permissions")} type="button"><strong>{t("任务权限", "Task permissions")}</strong><ArrowRight aria-hidden="true" size={16} /></button>
-        <button onClick={() => onSelect("about")} type="button"><strong>{t("应用连接与诊断", "App connection & diagnostics")}</strong><ArrowRight aria-hidden="true" size={16} /></button>
+      <section aria-labelledby="connection-task"><h2 id="connection-task">{detail?.thread.title || t("任务", "Task")}</h2>
+        {link("task-configuration", SlidersHorizontal, t("任务配置", "Task configuration"))}
+        {threadID && link("permissions", ShieldCheck, t("任务权限", "Task permissions"))}
+        {run && onOpenGithubReview && <button onClick={() => onOpenGithubReview(run.id)} type="button">
+          <History aria-hidden="true" size={17} /><span>{t("GitHub 连接与审阅", "GitHub connections & review")}</span>
+          <ArrowRight aria-hidden="true" size={15} /></button>}
+        {threadID && thread.isPending && <p role="status">{t("正在读取任务…", "Loading task…")}</p>}
+        {threadID && thread.isError && <p role="alert">{t("无法读取任务。", "Couldn’t load the task.")}
+          <button className="v2-setting-link" onClick={() => void thread.refetch()} type="button">{t("重新读取任务", "Reload task")}</button></p>}
+        {sourceRunID && detail && !run && <p role="alert">{t("找不到这次运行，无法打开对应的 GitHub 审阅。", "This run is unavailable. Its GitHub review cannot be opened.")}</p>}
       </section>
     </nav>
-    {threadID && thread.isError && <button className="v2-setting-link" onClick={() => void thread.refetch()} type="button">{t("重新读取任务", "Reload task")}</button>}
-    {run && <details className="v2-connection-record"><summary>{t("查看任务记录", "View task records")}</summary>
-      <dl><div><dt>{t("任务 ID", "Task ID")}</dt><dd>{threadID}</dd></div><div><dt>{t("执行 ID", "Run ID")}</dt><dd>{run.id}</dd></div></dl></details>}
+    {run && <button className="v2-settings-button" onClick={() => setShowRecord(true)} type="button">
+      {t("查看任务和执行 ID", "View task and run IDs")}</button>}
+    {run && <SettingsDialog title={t("任务和执行 ID", "Task and run IDs")} open={showRecord} onClose={() => setShowRecord(false)}>
+      <dl className="v2-settings-facts"><div><dt>{t("任务 ID", "Task ID")}</dt><dd>{threadID}</dd></div>
+        <div><dt>{t("执行 ID", "Run ID")}</dt><dd>{run.id}</dd></div></dl></SettingsDialog>}
   </>;
 }
 
-function FontLicenseControl() {
-  const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const [license, setLicense] = useState("");
-  const [error, setError] = useState("");
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const close = () => setOpen(false);
-  const dialogRef = useModalFocusTrap<HTMLElement>(open, close, false, undefined, {
-    isolateBackground: true,
-    returnFocusRef: triggerRef,
-  });
-
-  useEffect(() => {
-    if (!open || license) return;
-    const controller = new AbortController();
-    setError("");
-    void fetch("/licenses/HarmonyOS-Sans.txt", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const content = await response.text();
-        if (!content.includes("HarmonyOS Sans Fonts License Agreement")) {
-          throw new Error("Invalid license text");
-        }
-        setLicense(content);
-      })
-      .catch((reason: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(reason instanceof Error ? reason.message : "Unable to read license text");
-      });
-    return () => controller.abort();
-  }, [license, open]);
-
-  return <>
-    <button className="v2-setting-link" onClick={() => setOpen(true)} ref={triggerRef}
-      type="button">{t("查看许可", "View license")}</button>
-    {open && createPortal(<div className="v2-overlay" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) close();
-    }} role="presentation">
-      <section aria-labelledby="v2-font-license-title" aria-modal="true"
-        className="v2-dialog v2-license-dialog" ref={dialogRef} role="dialog" tabIndex={-1}>
-        <header><span><BookOpen aria-hidden="true" size={17} /></span>
-          <h2 id="v2-font-license-title">{t("HarmonyOS Sans Fonts 许可", "HarmonyOS Sans Fonts license")}</h2>
-          <button aria-label={t("关闭许可", "Close license")} onClick={close} type="button"><X aria-hidden="true" size={16} /></button>
-        </header>
-        <div aria-live="polite" className="v2-license-content">
-          {!license && !error && <p>{t("正在读取随软件发布的许可文本…", "Loading the license bundled with the app…")}</p>}
-          {error && <p role="alert">{t("无法读取许可文本：", "Unable to read license text: ")}{error}</p>}
-          {license && <pre>{license}</pre>}
-        </div>
-        <footer><button onClick={close} type="button">{t("关闭", "Close")}</button></footer>
-      </section>
-    </div>, document.body)}
-  </>;
-}
-
-function GeneralSettings({ client, threadID, workspaces, onPermissions }: {
-  client: APIClient;
-  threadID: string;
-  workspaces: WorkspaceView[];
-  onPermissions: () => void;
-}) {
+function GeneralSettings({ client }: { client: APIClient }) {
   const { locale, setLocale, t } = useLocale();
   const { send } = useChatPreferences();
   const [saveError, setSaveError] = useState(false);
   return <>
-    <h1>{t("常规", "General")}</h1>
-    <section className="v2-settings-section" aria-label={t("常规", "General")}>
+    <header className="v2-settings-heading"><h1>{t("常规", "General")}</h1></header>
+    <section className="v2-settings-section v2-general" aria-label={t("常规", "General")}>
       <div className="v2-settings-card">
-        <SettingRow title={t("项目", "Projects")}>
-          <span>{t(`${workspaces.length} 个已加载项目`, `Loaded projects: ${workspaces.length}`)}</span>
-        </SettingRow>
         <SettingRow title={t("语言", "Language")}>
           <div className="v2-setting-segmented" role="group" aria-label={t("界面语言", "Interface language")}>
             <button aria-pressed={locale === "zh-CN"} onClick={() => setLocale("zh-CN")} type="button">中文</button>
             <button aria-pressed={locale === "en-US"} onClick={() => setLocale("en-US")} type="button">English</button>
           </div>
         </SettingRow>
-        <SettingRow title={t("当前任务权限", "Current task permissions")} detail={threadID ? undefined : t("请先打开一个对话。", "Open a chat first.")}>
-          <button className="v2-setting-link" aria-label={t("管理当前任务权限", "Manage current task permissions")} disabled={!threadID}
-            onClick={onPermissions} type="button">{t("管理", "Manage")}</button>
-        </SettingRow>
-        <SettingRow title={t("发送消息", "Send messages")} detail={t("Shift+Enter 始终换行，Ctrl／⌘+Enter 始终发送。列表和代码块中 Enter 继续编辑。", "Shift+Enter always adds a line; Ctrl/⌘+Enter always sends. Enter continues editing lists and code blocks.")}>
+        <SettingRow title={t("发送消息", "Send messages")} detail={send === "modifier"
+          ? undefined : t("Shift + Enter 换行，列表和代码块内按 Enter 继续编辑。", "Shift + Enter adds a line. Enter continues lists and code blocks.")}>
           <select aria-label={t("Enter 发送偏好", "Enter send preference")} value={send} onChange={(event) => {
             try { saveChatPreferences({ send: event.target.value as SendPreference }); setSaveError(false); }
             catch { setSaveError(true); }
@@ -195,13 +141,10 @@ function GeneralSettings({ client, threadID, workspaces, onPermissions }: {
           </select>
         </SettingRow>
         {saveError && <p role="alert">{t("发送偏好未能保存，请检查本机存储后重试。", "Could not save the send preference. Check local storage and try again.")}</p>}
-        <SettingRow title={t("第三方字体", "Third-party fonts")} detail={t("中文界面使用 HarmonyOS Sans Fonts；完整许可文本随软件发布。", "Chinese text uses HarmonyOS Sans Fonts. The full license is bundled with the app.")}>
-          <FontLicenseControl />
-        </SettingRow>
       </div>
+      <V2NotificationSettings />
+      <V2ProjectlessDirectorySettings client={client} />
     </section>
-    <V2ProjectlessDirectorySettings client={client} />
-    <V2NotificationSettings />
   </>;
 }
 
@@ -283,8 +226,9 @@ function AppearanceSettings() {
   const isDefaultReviewColors =
     reviewColors.add === defaultUniversalCodeReviewColors[appliedTheme].add &&
     reviewColors.remove === defaultUniversalCodeReviewColors[appliedTheme].remove;
-  return <><h1>{t("外观", "Appearance")}</h1><section className="v2-settings-section"><h2>{t("主题与材质", "Theme & materials")}</h2>
-    <div className="v2-settings-card">
+  return <>
+    <header className="v2-settings-heading"><h1>{t("外观", "Appearance")}</h1></header>
+    <section className="v2-settings-section" aria-label={t("主题", "Theme")}>
       <div className="v2-theme-options" role="group" aria-label={t("应用主题", "App theme")}>
         {(["system", ...universalCodeThemes] as const).map((option) => <button aria-pressed={theme === option}
           key={option} onClick={() => select(option)} type="button">
@@ -294,31 +238,11 @@ function AppearanceSettings() {
           </span>
           <strong>{themeLabels[option]}</strong>
         </button>)}</div>
-    </div></section>
-    <section className="v2-settings-section" aria-label={t("审阅配色", "Review colors")}>
-      <h2>{t("审阅配色", "Review colors")}</h2>
-      <div className="v2-settings-card">
-        <SettingRow title={t("新增色", "Added color")}>
-          <label className="v2-review-color-control">
-            <input type="color" aria-label={t("新增色", "Added color")} value={reviewColors.add}
-              onChange={(event) => updateReviewColor("add", event.currentTarget.value)} />
-            <code>{reviewColors.add.toUpperCase()}</code>
-          </label>
-        </SettingRow>
-        <SettingRow title={t("删除色", "Removed color")}>
-          <label className="v2-review-color-control">
-            <input type="color" aria-label={t("删除色", "Removed color")} value={reviewColors.remove}
-              onChange={(event) => updateReviewColor("remove", event.currentTarget.value)} />
-            <code>{reviewColors.remove.toUpperCase()}</code>
-          </label>
-        </SettingRow>
-        <SettingRow title={t("配色默认值", "Color defaults")} detail={t("仅重置当前主题的配色。", "Applies to the current theme.")}>
-          <button className="v2-setting-link" disabled={isDefaultReviewColors} onClick={resetReviewColors} type="button">{t("恢复默认", "Reset to defaults")}</button>
-        </SettingRow>
-      </div>
     </section>
     {theme === "glass" && <section className="v2-settings-section" aria-label={t("雾透玻璃参数", "Mist glass tuning")}>
-      <h2>{t("雾透材质", "Mist material")}</h2>
+      <header className="v2-settings-heading"><h2>{t("雾透材质", "Mist material")}</h2>
+        <button className="v2-setting-link" disabled={isDefaultGlass} onClick={resetGlass} type="button">{t("还原默认值", "Reset material")}</button>
+      </header>
       <div className="v2-settings-card v2-glass-settings-card">
         <SettingRow title={t("玻璃模式", "Glass mode")}>
           <div className="v2-setting-segmented" role="group" aria-label={t("玻璃模式", "Glass mode")}>
@@ -361,57 +285,27 @@ function AppearanceSettings() {
           <button aria-checked={glass.glow} aria-label={t("氛围光斑", "Ambient glows")} className="v2-cdp-switch"
             onClick={() => updateGlass({ glow: !glass.glow })} role="switch" type="button"><i /></button>
         </SettingRow>
-        <SettingRow title={t("默认参数", "Default settings")}>
-          <button className="v2-setting-link" disabled={isDefaultGlass} onClick={resetGlass} type="button">{t("还原默认值", "Reset to defaults")}</button>
-        </SettingRow>
       </div>
     </section>}
-    <TypographySettingsPanel /></>;
-}
-
-function ModelSettingsPage({ client, initialAdvancedOpen = false, prepareForDraft = false,
-  setupToken = "", onModelReady }: {
-  client: APIClient; initialAdvancedOpen?: boolean; prepareForDraft?: boolean;
-  setupToken?: string;
-  onModelReady?: (token: string, definition: Pick<ProviderDefinitionView, "id" | "default_model">) => void;
-}) {
-  const { t } = useLocale();
-  const [selected, setSelected] = useState<V2ConfiguredModelProviderPreset | null>(null);
-  const [advancedOpen, setAdvancedOpen] = useState(initialAdvancedOpen);
-  useEffect(() => { if (initialAdvancedOpen) setAdvancedOpen(true); }, [initialAdvancedOpen]);
-  const [returnProviderID, setReturnProviderID] = useState<string>();
-  const credentials = useProviderCredentials(client);
-  const presets = useMemo<V2ConfiguredModelProviderPreset[]>(() =>
-    localizedModelProviderPresets(t).map((preset) => ({ ...preset,
-      credentialConfigured: credentials.configured.get(preset.id) })),
-  [credentials.configured, t]);
-
-  const selectPreset = (catalogPreset: V2ModelProviderPreset) => {
-    const preset = presets.find((candidate) => candidate.id === catalogPreset.id);
-    if (!preset) return;
-    setSelected(preset);
-  };
-
-  const advancedPanel = <section className="v2-model-advanced">
-      <button aria-expanded={advancedOpen} className="v2-model-advanced-toggle"
-        onClick={() => setAdvancedOpen((open) => !open)} type="button">
-        {t("默认模型与价格", "Default model and pricing")}
-      </button>
-      {advancedOpen && <ModelAvailabilitySettings client={client} />}
-    </section>;
-
-  if (selected) {
-    return <>{initialAdvancedOpen && advancedPanel}
-      <V2ProviderSettings client={client} initialPreset={selected.draft}
-        onExit={() => { setReturnProviderID(selected.id); setSelected(null); }} prepareForDraft={prepareForDraft}
-        onReady={(definition) => onModelReady?.(setupToken, definition)} /></>;
-  }
-
-  return <>
-    <V2ModelSettings client={client} onSelectPreset={selectPreset} presets={presets}
-      initialFocusID={returnProviderID} credentialsLoading={credentials.loading} credentialError={credentials.error}
-      prepareForDraft={prepareForDraft} onReady={(source) => onModelReady?.(setupToken, source)} />
-    {advancedPanel}
+    <TypographySettingsPanel />
+    <section className="v2-settings-section" aria-label={t("审阅配色", "Review colors")}>
+      <header className="v2-settings-heading"><h2>{t("审阅配色", "Review colors")}</h2>
+        <button className="v2-setting-link" disabled={isDefaultReviewColors} onClick={resetReviewColors} type="button">{t("恢复默认", "Reset colors")}</button>
+      </header>
+      {(["add", "remove"] as const).map((key) => {
+        const label = key === "add" ? t("新增色", "Added color") : t("删除色", "Removed color");
+        return <div key={key} className="v2-setting-row v2-review-color-row">
+          <div><strong>{label}</strong></div>
+          <code className="v2-review-sample" aria-hidden="true" style={{ color: reviewColors[key] }}>
+            {key === "add" ? "+ return true" : "− return false"}</code>
+          <label className="v2-review-color-control">
+            <input type="color" aria-label={label} value={reviewColors[key]}
+              onChange={(event) => updateReviewColor(key, event.currentTarget.value)} />
+            <code>{reviewColors[key].toUpperCase()}</code>
+          </label>
+        </div>;
+      })}
+    </section>
   </>;
 }
 
@@ -442,10 +336,14 @@ function ArchivedSettings({ client, onOpenThread }: { client: APIClient; onOpenT
     .map((thread) => [thread.id, thread])).values()], [query.data]);
   const threads = useMemo(() => loaded.filter((thread) => !normalized ||
     thread.title.toLocaleLowerCase().includes(normalized)), [normalized, loaded]);
-  return <><h1>{t("已归档的聊天", "Archived chats")}</h1>
-    <label className="v2-archive-search"><Search aria-hidden="true" size={15} />
+  const failure = transition.isError ? (transition.error instanceof Error
+    ? transition.error.message : t("更新归档状态失败", "Unable to update archive status")) : undefined;
+  return <>
+    <header className="v2-settings-heading"><h1>{t("已归档的聊天", "Archived chats")}</h1>
+      {(loaded.length > 0 || search) && <label className="v2-archive-search"><Search aria-hidden="true" size={15} />
       <input aria-label={t("搜索已归档的聊天", "Search archived chats")} onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("搜索已归档的聊天", "Search archived chats")} type="search" value={search} /></label>
+        placeholder={t("搜索已归档的聊天", "Search archived chats")} type="search" value={search} /></label>}
+    </header>
     {query.hasNextPage && <p className="v2-history-scope">{t(`仅搜索已加载的 ${loaded.length} 条聊天。`, `Search covers the ${loaded.length} loaded chats.`)}</p>}
     <div className="v2-archive-list">
       {query.isLoading && <p>{t("正在加载…", "Loading…")}</p>}
@@ -462,16 +360,16 @@ function ArchivedSettings({ client, onOpenThread }: { client: APIClient; onOpenT
           <ArchiveRestore aria-hidden="true" size={15} />{t("取消归档", "Unarchive")}</button>
         <button aria-label={t(`删除 ${thread.title}`, `Delete ${thread.title}`)} className="danger"
           disabled={!client.hasThreadControl || transition.isPending}
-          onClick={() => setDeleteCandidate(thread)} type="button"><Trash2 aria-hidden="true" size={15} />{t("删除", "Delete")}</button></div>
+          onClick={() => { transition.reset(); setDeleteCandidate(thread); }} type="button"><Trash2 aria-hidden="true" size={15} />{t("删除", "Delete")}</button></div>
       </article>)}</div>
     {query.hasNextPage && <button className="v2-load-history" disabled={query.isFetchingNextPage}
       onClick={() => void query.fetchNextPage()} type="button">
       {query.isFetchingNextPage ? t("正在加载…", "Loading…") : t("加载更早归档", "Load older archives")}</button>}
-    {transition.isError && <p className="v2-inline-error" role="alert">{transition.error instanceof Error
-      ? transition.error.message : t("更新归档状态失败", "Unable to update archive status")}</p>}
-    <V2ConfirmDialog busy={transition.isPending} confirmLabel={t("删除", "Delete")} danger
-      description={t("此对话会从产品列表中删除；底层审计记录仍按项目保留策略保存。", "This conversation will be removed from the app list. Audit records are retained under the project's retention policy.")}
-      onCancel={() => setDeleteCandidate(null)} onConfirm={() => deleteCandidate &&
+    {failure && !deleteCandidate && <p className="v2-inline-error" role="alert">{failure}</p>}
+    <V2ConfirmDialog busy={transition.isPending} confirmLabel={t("删除", "Delete")} danger error={failure}
+      description={t('将从聊天列表删除「' + (deleteCandidate?.title ?? "") + '」。审计记录按项目策略保留。',
+        'Remove “' + (deleteCandidate?.title ?? "") + '” from the chat list. The project retention policy still applies to audit records.')}
+      onCancel={() => { setDeleteCandidate(null); transition.reset(); }} onConfirm={() => deleteCandidate &&
         transition.mutate({ thread: deleteCandidate, action: "delete" })}
       open={Boolean(deleteCandidate)} title={t("删除已归档的聊天", "Delete archived chat")} />
   </>;
@@ -510,31 +408,34 @@ export function V2Settings({ client, section, threadID, workspaces, onSelectSect
 }) {
   const { t } = useLocale();
   const scrollRef = useRef<HTMLElement>(null);
+  const category = settingsCategory(section);
+  const modelPanel = section === "model-pricing" ? "pricing" : section === "model-diagnostics" ? "diagnostics" : undefined;
   useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const root = scrollRef.current;
+    if (!root) return;
+    root.scrollTop = 0;
+    if (section === "records") root.querySelector(".v2-record-preferences")?.scrollIntoView?.({ block: "nearest" });
   }, [section]);
 
   return <main className="v2-settings-main v2-settings-scroll v2-page-scroll" ref={scrollRef}>
     <div className={`v2-settings-content v2-page-column${section === "usage" ? " v2-usage-content" : ""}`}>
-      {section === "general" && <GeneralSettings client={client} onPermissions={() => onSelectSection("permissions")}
-        threadID={threadID} workspaces={workspaces} />}
-      {section === "configuration" && <V2WebAccessSettings mode={defaultWebAccessMode} targets={defaultWebAccessTargets}
+      {section === "general" && <GeneralSettings client={client} />}
+      {section === "configuration" && <V2WebAccessSettings client={client} mode={defaultWebAccessMode} targets={defaultWebAccessTargets}
+        onOpenModels={() => onSelectSection("models")}
         onChange={onDefaultWebAccessChange} hasThread={Boolean(threadID)}
-        onOpenPermissions={() => onSelectSection("permissions")} onOpenEnvironment={() => onSelectSection("environment")} />}
-      {section === "permissions" && <><h1>{t("权限", "Permissions")}</h1>
-        <section className="v2-settings-section"><h2>{t("任务权限", "Task permissions")}</h2>
-          <V2PermissionControl client={client} threadID={threadID} variant="settings" />
-        </section>
-        <V2AdvancedPermissionSettings client={client} threadID={threadID} workspaces={workspaces}
-          draftWorkspaceID={draftWorkspaceID} onOpenModelSettings={() => onSelectSection("models")} /></>}
-      {section === "appearance" && <AppearanceSettings />}
+        onOpenPermissions={() => onSelectSection("task-web")} />}
+      {category === "permissions" && <PermissionSettings key={section} client={client} threadID={threadID} workspaces={workspaces}
+        draftWorkspaceID={draftWorkspaceID} onOpenModelSettings={() => onSelectSection("models")} onOpenTask={onOpenHistory}
+        initialTab={section === "task-web" ? "web" : section === "execution" || section === "browser" || section === "services" ? section : "approval"} />}
+      {category === "appearance" && <><AppearanceSettings /><V2RecordPreferences onOpenHistory={onOpenHistory} /></>}
       {section === "usage" && <Suspense fallback={<p role="status">{t("正在加载用量统计…", "Loading usage…")}</p>}>
         <UsageSettings client={client} threadID={threadID} onOpenThread={onOpenThread} />
       </Suspense>}
-      {section === "environment" && <><h1>{t("执行环境设置", "Execution environment settings")}</h1>
-        <Suspense fallback={<p role="status">{t("正在加载执行环境设置…", "Loading execution environment settings…")}</p>}><SandboxEnvironmentPanel client={client} />
-          <TerminalSettingsPanel /><VerificationSettingsPanel client={client} /></Suspense></>}
+      {category === "environment" && <Suspense fallback={<p role="status">{t("正在加载执行环境…", "Loading environment…")}</p>}>
+        <EnvironmentSettings client={client} key={section} initialTab={section === "terminal" || section === "verification" ? section : "runtime"} />
+      </Suspense>}
       {section === "connections" && <ConnectionsSettings client={client} threadID={threadID} sourceRunID={sourceRunID}
+        workspaces={workspaces} draftWorkspaceID={draftWorkspaceID} defaultWebAccessMode={defaultWebAccessMode}
         onOpenGithubReview={onOpenGithubReview} onOpenTask={onOpenTask} onSelect={onSelectSection} />}
       {section === "task-configuration" && <Suspense fallback={<p role="status">{t("正在加载任务配置…", "Loading task configuration…")}</p>}>
         <TaskConfigurationSettings client={client} threadID={threadID} sourceRunID={sourceRunID} draftWorkspaceID={draftWorkspaceID} draftPhase={draftPhase}
@@ -542,21 +443,16 @@ export function V2Settings({ client, section, threadID, workspaces, onSelectSect
           draftProjectSkills={draftProjectSkills} onDraftProjectSkillsChange={onDraftProjectSkillsChange} />
       </Suspense>}
       {section === "archived" && <ArchivedSettings client={client} onOpenThread={onOpenThread} />}
-      {(section === "models" || section === "advanced-models") &&
-        <ModelSettingsPage client={client} initialAdvancedOpen={section === "advanced-models"}
+      {category === "models" &&
+        <ModelSettingsPage client={client} initialPanel={modelPanel} key={modelPanel} initialAdvancedOpen={section === "advanced-models"}
           prepareForDraft={prepareModelForDraft} setupToken={modelSetupToken}
           onModelReady={onModelReady} />}
-      {(section === "extensions" || section === "plugins") && <V2ExtensionSettings client={client} onOpenTask={onOpenTask}
+      {category === "extensions" && <V2ExtensionSettings client={client} onOpenTask={onOpenTask} draftWorkspaceID={draftWorkspaceID}
+        initialTab={section === "plugins" || section === "lsp" ? section : "mcp"}
         threadID={threadID} workspaces={workspaces} />}
       {section === "skills" && <V2SkillSettings client={client} desktop={desktop} />}
       {section === "about" && <V2AboutSettings client={client} desktop={desktop} />}
-      {(section === "shortcuts" || section === "keyboard") && <div className="v2-shared-settings">
-        <V2KeyboardSettings />
-      </div>}
-      {section === "records" && <V2RecordPreferences onOpenHistory={onOpenHistory} />}
-      {!(["general", "permissions", "appearance", "archived", "models", "records", "extensions", "plugins",
-        "skills", "advanced-models", "about", "shortcuts", "keyboard", "connections", "task-configuration", "environment", "configuration", "usage"] as V2SettingsSection[])
-        .includes(section) && <p role="alert">{t("设置项不可用。", "This setting is unavailable.")}</p>}
+      {category === "shortcuts" && <V2KeyboardSettings />}
     </div>
   </main>;
 }

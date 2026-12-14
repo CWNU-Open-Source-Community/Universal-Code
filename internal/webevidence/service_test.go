@@ -291,6 +291,11 @@ func TestServiceRequiresFetchBeforeSameRunCitationAndReplays(t *testing.T) {
 		t.Fatalf("fetch replay=%#v calls=%d err=%v", fetchReplay, fetcher.calls, err)
 	}
 
+	// A one-time grant does not enable network access after the fetch.
+	scope.Authority = NetworkAuthority{Mode: "disabled"}
+	if _, err := service.Fetch(ctx, scope, FetchRequest{SourceID: fetch.Source.ID}, "refetch-disabled"); apperror.CodeOf(err) != apperror.CodeFailedPrecondition || fetcher.calls != 1 {
+		t.Fatalf("new fetch should still be blocked: calls=%d err=%v", fetcher.calls, err)
+	}
 	now = now.Add(25 * time.Hour)
 	citation, err := service.Cite(ctx, scope, CiteRequest{SourceID: fetch.Source.ID,
 		SnapshotID: fetch.Snapshot.ID, Claim: "The measured value is 42.",
@@ -397,7 +402,7 @@ func TestServicePersistsProviderGroundedCitationsWithoutDirectFetchAuthority(t *
 	provider := &fakeGroundedSearchProvider{fakeSearchProvider: &fakeSearchProvider{
 		name: "provider_native:responses", endpoint: "https://api.provider.com/v1/responses",
 		results: []ProviderResult{{URL: "https://docs.example.net/grounded",
-			Title: "Grounded source", Snippet: "Provider-hosted result"}},
+			Title: "Grounded source", Snippet: "Provider-hosted result", PublishedAt: "2024-02-29"}},
 	}}
 	providerAuthority := NetworkAuthority{Mode: "allowlist",
 		AllowedTargets: []string{"api.provider.com"}}
@@ -420,7 +425,7 @@ func TestServicePersistsProviderGroundedCitationsWithoutDirectFetchAuthority(t *
 	}
 	stub := result.Sources[0]
 	citation := stub.ProviderGroundedCitation
-	if citation == nil || citation.Validate() != nil || !stub.Citeable ||
+	if stub.PublishedAt != "2024-02-29" || citation == nil || citation.Validate() != nil || !stub.Citeable ||
 		stub.Provenance != ProviderGroundedProvenance || stub.LocallyVerified ||
 		!stub.Untrusted || stub.InstructionAuthorized || citation.LocallyVerified ||
 		!citation.ProviderQualified || citation.ProviderBinding != scope.ProviderFingerprint {
@@ -433,8 +438,25 @@ func TestServicePersistsProviderGroundedCitationsWithoutDirectFetchAuthority(t *
 	replayed, err := service.Search(t.Context(), scope,
 		SearchRequest{Query: "grounded evidence", Limit: 1}, "provider-grounded-operation")
 	if err != nil || !replayed.Replayed || provider.calls != 1 ||
-		replayed.Sources[0].ProviderGroundedCitation.ID != citation.ID {
+		replayed.Sources[0].PublishedAt != stub.PublishedAt || replayed.Sources[0].ProviderGroundedCitation.ID != citation.ID {
 		t.Fatalf("grounded replay=%#v calls=%d err=%v", replayed, provider.calls, err)
+	}
+	// A new operation may see a revised page. Its date must not come from the
+	// original immutable source, or become attached to the older receipt.
+	provider.results[0].PublishedAt = "2024-03-01T08:30:00+08:00"
+	revised, err := service.Search(t.Context(), scope, SearchRequest{Query: "revised edition", Limit: 1}, "second-edition")
+	if err != nil || len(revised.Sources) != 1 || revised.Sources[0].SourceID != stub.SourceID ||
+		revised.Sources[0].PublishedAt != provider.results[0].PublishedAt || stub.PublishedAt != "2024-02-29" {
+		t.Fatalf("wrong edition date: %#v, %v", revised, err)
+	}
+	key, _ := ScopedOperationKeyDigest(scope.RunID, "second-edition")
+	revised.Sources[0].PublishedAt = "yesterday"
+	if validateStoredSearchResult(scope.RunID, key, revised) == nil {
+		t.Fatal("accepted a relative age on replay")
+	}
+	revised.Sources[0].PublishedAt = ""
+	if err := validateStoredSearchResult(scope.RunID, key, revised); err != nil {
+		t.Fatalf("legacy receipt without publication date: %v", err)
 	}
 }
 
@@ -557,6 +579,8 @@ func TestServicePersistsPartialBlockedAndFailedFetchEvidence(t *testing.T) {
 			Robots: "allowed", Parsed: ParsedDocument{Title: "Partial page", Body: "bounded text",
 				MIME: "application/pdf", Charset: "binary", Partial: true}, Truncated: true}},
 			wantState: SourcePartial},
+		{name: "unverified", backend: &scriptedFetchBackend{err: errRobotsUnverified},
+			wantState: SourceBlocked, wantCode: "robots_unverified"},
 		{name: "blocked", backend: &scriptedFetchBackend{err: errors.New("web fetch blocked by robots policy")},
 			wantState: SourceBlocked, wantCode: "robots_blocked"},
 		{name: "dns-blocked", backend: &scriptedFetchBackend{
@@ -577,6 +601,7 @@ func TestServicePersistsPartialBlockedAndFailedFetchEvidence(t *testing.T) {
 				URL: "https://docs.example.com/" + test.name}, "fetch-"+test.name)
 			if err != nil || test.backend.calls != 1 || result.Snapshot.State != test.wantState ||
 				result.Snapshot.ErrorCode != test.wantCode ||
+				(test.wantCode == "robots_unverified" && result.Snapshot.Robots != "unknown") ||
 				result.Snapshot.StaleAt.Sub(result.Snapshot.FetchedAt) != DefaultStaleAfter {
 				t.Fatalf("result=%#v calls=%d err=%v", result, test.backend.calls, err)
 			}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bug,
@@ -7,7 +7,6 @@ import {
   Container,
   Eye,
   LoaderCircle,
-  MonitorUp,
   ShieldAlert,
   Terminal,
 } from "lucide-react";
@@ -27,6 +26,7 @@ import type {
 import { shortID } from "../lib/format";
 import { useLocale } from "../lib/locale";
 import { ErrorState, LoadingState, StatusBadge } from "./common";
+import { SettingsDialog } from "../v2/components/settings-ui";
 import { v2QueryKeys } from "../v2/query-keys";
 import { sandboxEnvironmentQueryKey, type SandboxBackend } from "../api/sandbox-environment";
 import { SandboxBackendSelector, sandboxBackendLabels } from "./sandbox-backend-selector";
@@ -52,7 +52,6 @@ export function ExecutionProfilePanel({ client, detail, readiness }: {
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
-  const profile = detail.execution_profile;
   const mutation = useMutation({
     mutationFn: (target: RunExecutionProfileView["profile"]) =>
       client.postControl<RunExecutionProfileControlView>(
@@ -71,42 +70,24 @@ export function ExecutionProfilePanel({ client, detail, readiness }: {
       });
     },
   });
-  const selectedReadiness = selectedCapabilityReadiness(readiness.profiles);
-  const boundary = capabilityReadinessSummary(selectedReadiness,
-    t("操作员意图", "Operator intent"), t);
-  return (
-    <section className="permission-control-card execution-profile-section">
-      <div className="section-heading">
-        <div>
-          <h2><MonitorUp aria-hidden="true" size={16} />{t("执行环境", "Execution environment")}</h2>
-          <span>{boundary}</span>
-        </div>
-        <StatusBadge status={profile.risk_tier} />
-      </div>
-      <div aria-label={t("Run 执行环境", "Run execution profile")}
-        className={`permission-option-grid permission-option-grid-${readiness.profiles.some((item) => item.value === "sbx") ? "four" : "three"}`} role="group">
-        {executionProfiles.filter(({ id }) => readiness.profiles.some((item) => item.value === id)).map(({ id, chinese, english, detailChinese, detailEnglish, icon: Icon }) => {
-          const option = capabilityReadinessOption(readiness.profiles, id);
-          return <button aria-pressed={option.selected}
-            disabled={mutation.isPending || option.selected || !option.selectable}
-            key={id} onClick={() => mutation.mutate(id)} type="button">
-            <Icon aria-hidden="true" size={17} />
-            <span><strong>{t(chinese, english)}</strong><CapabilityState option={option} />
-              <small>{capabilityReadinessDetail(
-              option, t(detailChinese, detailEnglish), t)}</small></span>
-            {option.selected && <Check aria-hidden="true" size={15} />}
-          </button>
-        })}
-      </div>
-      <dl className="permission-facts">
-        <div><dt>{t("后端", "Backend")}</dt><dd>{localizedProtocolValue(profile.backend, t)}</dd></div>
-        <div><dt>{t("审批", "Approval")}</dt><dd>{localizedProtocolValue(profile.approval_policy, t)}</dd></div>
-        <div><dt>{t("闸门", "Gate")}</dt><dd>{localizedProtocolValue(profile.required_gate, t)}</dd></div>
-      </dl>
-      {mutation.isError && <MutationError error={mutation.error}
-        fallback={t("执行环境切换失败", "Execution environment switch failed")} />}
-    </section>
-  );
+  return <section className="v2-settings-section">
+    <h2>{t("执行环境", "Execution environment")}</h2>
+    <div aria-label={t("Run 执行环境", "Run execution profile")} className="v2-execution-options" role="group">
+      {executionProfiles.filter(({ id }) => readiness.profiles.some(item => item.value === id)).map(({ id, chinese, english, detailChinese, detailEnglish, icon: Icon }) => {
+        const option = capabilityReadinessOption(readiness.profiles, id);
+        return <button aria-pressed={option.selected}
+          disabled={!client.hasControl || mutation.isPending || option.selected || !option.selectable}
+          key={id} onClick={() => mutation.mutate(id)} type="button">
+          <Icon aria-hidden="true" size={16} />
+          <strong>{t(chinese, english)}</strong>
+          <small>{capabilityReadinessSummary(option, t(detailChinese, detailEnglish), t)}</small>
+          {option.selected && <Check aria-hidden="true" size={15} />}
+        </button>;
+      })}
+    </div>
+    {mutation.isError && <MutationError error={mutation.error}
+      fallback={t("执行环境切换失败", "Execution environment switch failed")} />}
+  </section>;
 }
 
 const interactionModes: Array<{
@@ -130,7 +111,8 @@ export function ExecutionInteractionPanel({ client, detail, readiness }: {
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
-  const interaction = detail.execution_interaction;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [pendingMode, setPendingMode] =
     useState<RunExecutionInteractionView["mode"] | null>(null);
   const mutation = useMutation({
@@ -161,76 +143,87 @@ export function ExecutionInteractionPanel({ client, detail, readiness }: {
       });
     },
   });
-  const choose = (target: RunExecutionInteractionView["mode"]) => {
-    if (target === "preview") mutation.mutate(target);
-    else setPendingMode(target);
-  };
-  const selectedReadiness = selectedCapabilityReadiness(readiness.interactions);
-  const renderOption = ({ id, chinese, english, detailChinese, detailEnglish,
-    icon: Icon }: typeof interactionModes[number]) => {
-    const option = capabilityReadinessOption(readiness.interactions, id);
-    const advancedRisk = id === "debug" || id === "cyber";
-    return <button aria-pressed={option.selected}
-      className={advancedRisk ? "danger" : ""}
-      disabled={mutation.isPending || option.selected || !option.selectable}
-      key={id} onClick={() => choose(id)} type="button">
-      <Icon aria-hidden="true" size={17} />
-      <span><strong>{t(chinese, english)}</strong>
-        <CapabilityState advancedRisk={advancedRisk} option={option} />
-        <small>{capabilityReadinessDetail(option,
-          t(detailChinese, detailEnglish), t)}</small></span>
-      {option.selected && <Check aria-hidden="true" size={15} />}
-    </button>;
-  };
-  const safeInteractions = interactionModes.filter(({ id }) =>
-    id === "preview" || id === "controlled");
-  const advancedInteractions = interactionModes.filter(({ id }) =>
-    id === "debug" || id === "cyber");
-  const advancedSelected = advancedInteractions.some(({ id }) =>
-    capabilityReadinessOption(readiness.interactions, id).selected);
-  return (
-    <section className="permission-control-card execution-interaction-section">
-      <div className="section-heading">
-        <div>
-          <h2><Terminal aria-hidden="true" size={16} />{t("交互信任模型", "Interaction trust model")}</h2>
-          <span>{capabilityReadinessSummary(selectedReadiness,
-            `${detail.mode.surface} · ${detail.execution_profile.profile}`, t)}</span>
-        </div>
-        <StatusBadge status={interaction.workspace_trust} />
-      </div>
-      <div aria-label={t("Run 执行交互", "Run execution interaction")}
-        className="permission-option-grid permission-option-grid-two" role="group">
-        {safeInteractions.map(renderOption)}
-      </div>
-      <details className="permission-advanced-disclosure" open={advancedSelected || undefined}>
-        <summary><ShieldAlert aria-hidden="true" size={15} />
-          <span><strong>{t("高级交互模式", "Advanced interaction modes")}</strong>
-            <small>{t("Debug 与 Cyber 会扩大终端持续时间或容器边界",
-              "Debug and Cyber widen terminal lifetime or container boundaries")}</small></span>
-        </summary>
-        <div aria-label={t("高级 Run 执行交互", "Advanced Run execution interaction")}
-          className="permission-option-grid permission-option-grid-two" role="group">
-          {advancedInteractions.map(renderOption)}
-        </div>
-      </details>
-      {pendingMode && <PermissionConfirmation
-        description={pendingMode === "controlled"
-          ? t("信任当前工作区并使用受控的一次性命令。", "Trust this workspace and use controlled one-shot commands.")
-          : pendingMode === "debug"
-            ? t("信任当前工作区并开放限时 Debug 交互边界。", "Trust this workspace and open a time-limited Debug interaction boundary.")
-            : t("信任当前 Cyber 容器并开放持久容器终端边界。", "Trust this Cyber container and open a persistent container terminal boundary.")}
-        label={(() => { const option = interactionModes.find(({ id }) => id === pendingMode); return option ? t(option.chinese, option.english) : pendingMode; })()}
-        loading={mutation.isPending} onCancel={() => setPendingMode(null)}
-        onConfirm={() => mutation.mutate(pendingMode)} />}
-      <dl className="permission-facts">
-        <div><dt>{t("命令", "Command")}</dt><dd>{localizedProtocolValue(interaction.command_form, t)}</dd></div>
-        <div><dt>{t("终端", "Terminal")}</dt><dd>{interaction.persistent_terminal ? t("持久", "persistent") : t("无状态", "stateless")}</dd></div>
-        <div><dt>{t("闸门", "Gate")}</dt><dd>{localizedProtocolValue(interaction.required_gate, t)}</dd></div>
-      </dl>
+  const selected = interactionModes.find(item => item.id === pendingMode);
+  const canConfirm = client.hasControl && !!pendingMode && readiness.interactions.some(item =>
+    item.value === pendingMode && item.selectable && !item.selected);
+  return <section className="v2-settings-section">
+    <h2>{t("交互模式", "Interaction mode")}</h2>
+    <div aria-label={t("Run 执行交互", "Run execution interaction")} className="v2-execution-options" role="group">
+      {interactionModes.map(({ id, chinese, english, detailChinese, detailEnglish, icon: Icon }) => {
+        const option = capabilityReadinessOption(readiness.interactions, id);
+        return <button aria-pressed={option.selected}
+          className={id === "debug" || id === "cyber" ? "is-risk" : ""}
+          disabled={!client.hasControl || mutation.isPending || option.selected || !option.selectable}
+          key={id} onClick={event => {
+            mutation.reset();
+            if (id === "preview") mutation.mutate(id);
+            else { triggerRef.current = event.currentTarget; setPendingMode(id); }
+          }} type="button">
+          <Icon aria-hidden="true" size={16} />
+          <strong>{t(chinese, english)}</strong>
+          <small>{capabilityReadinessSummary(option, t(detailChinese, detailEnglish), t)}</small>
+          {option.selected && <Check aria-hidden="true" size={15} />}
+        </button>;
+      })}
+    </div>
+    {selected && pendingMode && <SettingsDialog open busy={mutation.isPending}
+      title={t(`启用 ${selected.chinese} 模式？`, `Enable ${selected.english} mode?`)}
+      initialFocusRef={cancelRef} returnFocusRef={triggerRef} onClose={() => setPendingMode(null)}
+      footer={<>
+        <button type="button" className="v2-settings-button" disabled={mutation.isPending} ref={cancelRef}
+          onClick={() => setPendingMode(null)}>{t("取消", "Cancel")}</button>
+        <button type="button" className="v2-settings-button is-primary" disabled={mutation.isPending || !canConfirm}
+          onClick={() => mutation.mutate(pendingMode)}>{t("确认", "Confirm")}</button>
+      </>}>
+      <p>{pendingMode === "controlled"
+        ? t("信任当前工作区并使用受控的一次性命令。", "Trust this workspace and use controlled one-shot commands.")
+        : pendingMode === "debug"
+          ? t("信任当前工作区并允许限时调试。终端和后台进程可能持续运行。", "Trust this workspace and allow time-limited debugging. Terminals and background processes may keep running.")
+          : t("信任当前 Cyber 容器并启用持久终端。命令可能在交互结束后继续运行。", "Trust this Cyber container and enable its persistent terminal. Commands may keep running after this interaction.")}</p>
+      {!canConfirm && <p role="alert">{t("任务状态已变化，请重新选择模式。", "Task state changed. Select the mode again.")}</p>}
       {mutation.isError && <MutationError error={mutation.error}
-        fallback={t("交互信任模型切换失败", "Interaction trust model switch failed")} />}
-    </section>
-  );
+        fallback={t("交互模式切换失败", "Could not switch interaction mode")} />}
+    </SettingsDialog>}
+    {!pendingMode && mutation.isError && <MutationError error={mutation.error}
+      fallback={t("交互模式切换失败", "Could not switch interaction mode")} />}
+  </section>;
+}
+
+export function ExecutionDetails({ detail, readiness }: { detail: RunDetailView; readiness: RunCapabilityReadinessView }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  const profile = detail.execution_profile;
+  const interaction = detail.execution_interaction;
+  const title = t("执行详情", "Execution details");
+  const facts = [
+    [t("后端", "Backend"), profile.backend],
+    [t("风险级别", "Risk level"), profile.risk_tier],
+    [t("审批", "Approval"), profile.approval_policy],
+    [t("环境要求", "Environment requirement"), profile.required_gate],
+    [t("工作区信任", "Workspace trust"), interaction.workspace_trust],
+    [t("命令", "Command"), interaction.command_form],
+    [t("终端", "Terminal"), interaction.persistent_terminal ? "persistent" : "stateless"],
+    [t("交互要求", "Interaction requirement"), interaction.required_gate],
+  ];
+  return <>
+    <button type="button" className="v2-settings-button" onClick={() => setOpen(true)}>{title}</button>
+    <SettingsDialog title={title} open={open} onClose={() => setOpen(false)}>
+      <dl className="v2-execution-facts">{facts.map(([label, value]) =>
+        <div key={label}><dt>{label}</dt><dd>{localizedProtocolValue(value, t)}</dd></div>)}</dl>
+      {([["profiles", executionProfiles], ["interactions", interactionModes]] as const).map(([group, choices]) => {
+        const blocked = readiness[group].filter(item => item.blocked_by.length);
+        if (!blocked.length) return null;
+        return <section key={group}>
+          <h3>{group === "profiles" ? t("环境限制", "Environment limits") : t("交互限制", "Interaction limits")}</h3>
+          <dl className="v2-risk-capabilities">{blocked.map(item => {
+            const choice = choices.find(candidate => candidate.id === item.value);
+            return <div key={item.value}><dt>{choice ? t(choice.chinese, choice.english) : item.value}</dt>
+              <dd>{capabilityReadinessDetail(item, "", t)}</dd></div>;
+          })}</dl>
+        </section>;
+      })}
+    </SettingsDialog>
+  </>;
 }
 
 type PresetAction = "configure" | "pause_and_configure";
@@ -546,16 +539,6 @@ function capabilityReadinessOption(options: CapabilityReadinessOptionView[],
   return option;
 }
 
-function selectedCapabilityReadiness(
-  options: CapabilityReadinessOptionView[],
-): CapabilityReadinessOptionView {
-  const selected = options.find((option) => option.selected);
-  if (!selected) {
-    throw new Error("Capability readiness selection is missing");
-  }
-  return selected;
-}
-
 const readinessBlockerLabels: Record<string, [string, string]> = {
   run_not_quiescent: ["Run 尚未暂停", "Run is not quiescent"],
   execution_lease_active: ["执行租约占用中", "Execution lease is active"],
@@ -693,7 +676,8 @@ function MutationError({ error, fallback }: { error: unknown; fallback: string }
 function localizedProtocolValue(value: string,
   t: (chinese: string, english: string) => string): string {
   const labels: Record<string, [string, string]> = {
-    none: ["无", "none"], disabled: ["禁用", "disabled"], required: ["必需", "required"],
+    trusted: ["已信任", "trusted"], untrusted: ["未信任", "untrusted"], minimal: ["最低", "minimal"], high: ["高", "high"], elevated: ["较高", "elevated"],
+    always: ["总是审批", "always"], noop: ["不执行", "none"], none: ["无", "none"], disabled: ["禁用", "disabled"], required: ["必需", "required"],
     conservative: ["保守", "conservative"], approval: ["用户审批", "user approval"],
     workspace: ["工作区", "workspace"], unrestricted: ["不受限", "unrestricted"],
     closed: ["关闭", "closed"], full: ["完整", "full"], fixed: ["固定", "fixed"],

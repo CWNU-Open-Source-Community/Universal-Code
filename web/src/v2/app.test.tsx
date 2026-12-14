@@ -636,10 +636,10 @@ describe("V2Workbench resource navigation", () => {
   });
 
   it.each([
-    { threadID: "", source: "#/history", button: "打开新任务输入区" },
-    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/records`, button: "打开任务输入区" },
-    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/runs/historical-run`, button: "打开任务输入区" },
-    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/sessions/historical-session`, button: "打开任务输入区" },
+    { threadID: "", source: "#/history", button: "新建任务" },
+    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/records`, button: "返回任务" },
+    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/runs/historical-run`, button: "返回任务" },
+    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/sessions/historical-session`, button: "返回任务" },
   ])("opens the composer from $source extension settings while retaining draft and identity ($threadID)",
     async ({ threadID, source, button }) => {
       const base = threadID ? `#/threads/${threadID}` : "#/new";
@@ -663,7 +663,8 @@ describe("V2Workbench resource navigation", () => {
         window.history.replaceState({}, "", `${source}/settings/extensions`);
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
-      if (!threadID) await user.selectOptions(await screen.findByRole("combobox", { name: "接入工作区" }), workspace.id);
+      if (!threadID) await user.selectOptions(await screen.findByRole("combobox", { name: "工作区" }), workspace.id);
+      await user.click(await screen.findByRole("button", { name: "管理 " + mcpServer("enabled").name }));
       await user.click(await screen.findByRole("button", { name: button }));
       expect(window.location.hash).toBe(base);
       expect(await screen.findByRole("textbox", { name: inputName })).toHaveValue("接入扩展前未发送的需求");
@@ -1302,7 +1303,7 @@ describe("V2Workbench first turn", () => {
     expect(screen.getByRole("button", { name: "计划模式" })).toHaveAttribute("aria-pressed", String(phase === "plan"));
     expect(createThread).not.toHaveBeenCalled();
     expect(submitThreadTurn).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "模型路由，当前 默认 · 模型；推理强度：随模型" }));
+    await user.click(screen.getByRole("button", { name: /模型路由，当前/u }));
     await user.click(screen.getByRole("menuitem", { name: /^模型/ }));
     await user.click(await screen.findByRole("menuitemradio", { name: /deepseek-v4-flash/ }));
     await user.type(composer, content);
@@ -1514,12 +1515,36 @@ describe("V2Workbench first turn", () => {
     expect(submitThreadTurn).toHaveBeenCalledTimes(1);
   });
 
+  it("prevents selecting unavailable Full access before creating a conversation or sending a draft", async () => {
+    window.history.replaceState({}, "", "#/new");
+    const client = {
+      hasThreadControl: true, hasExecutionPermissionControl: true, hasFullAccessControl: false,
+      getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [], page: { limit: 100 }, requestID: path })),
+      availableModelRoutes: readyModelCatalog(),
+      createThread: vi.fn(), changeThreadExecutionPermission: vi.fn(), submitThreadTurn: vi.fn(),
+    } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2Workbench client={client} /></QueryClientProvider>);
+    const user = userEvent.setup();
+    const draft = await screen.findByRole("textbox", { name: "开始新对话" });
+    await user.type(draft, "保留草稿");
+    await user.click(screen.getByRole("button", { name: "请求批准" }));
+    const full = screen.getByRole("menuitemradio", { name: "完全访问权限" });
+    expect(full).toBeDisabled();
+    expect(full).toHaveAccessibleDescription(/当前连接未开启完全访问权限/u);
+    await user.click(full);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(draft).toHaveValue("保留草稿");
+    expect(client.createThread).not.toHaveBeenCalled();
+    expect(client.changeThreadExecutionPermission).not.toHaveBeenCalled();
+    expect(client.submitThreadTurn).not.toHaveBeenCalled();
+  });
+
   it.each(["auto", "full"] as const)("applies %s before submitting the first message from the new conversation composer", async (mode) => {
     window.history.replaceState({}, "", "#/new");
     const activation = deferred<any>();
     const changeThreadExecutionPermission = vi.fn(() => activation.promise);
     const client = {
-      hasThreadControl: true, hasExecutionPermissionControl: true,
+      hasThreadControl: true, hasExecutionPermissionControl: true, hasFullAccessControl: true,
       getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [], page: { limit: 100 }, requestID: path })),
       availableModelRoutes: readyModelCatalog(),
       createThread: vi.fn().mockResolvedValue({ thread: createdThread }),
@@ -1781,7 +1806,7 @@ it("switches the new conversation and shell language without changing user proje
   expect(screen.queryByRole("heading", { name: "接下来要做什么？" })).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Conversation navigation" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Task budget and project configuration" })).toHaveTextContent("Task configuration");
+  expect(screen.getByRole("button", { name: "Task configuration" })).toHaveTextContent("Task configuration");
   expect(screen.getByRole("button", { name: "Connect project" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Plan mode" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Rule-based search" })).not.toBeInTheDocument();

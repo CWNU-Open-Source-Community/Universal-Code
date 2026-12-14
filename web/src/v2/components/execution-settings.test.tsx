@@ -46,7 +46,7 @@ function setup(initial = runDetail()) {
       mode: body.mode as "controlled", workspace_trust: "trusted", revision: 2 } };
     return { execution_interaction: value.execution_interaction, replayed: false };
   });
-  const client = { get, runCapabilityReadiness, postControl } as unknown as APIClient;
+  const client = { hasControl: true, get, runCapabilityReadiness, postControl } as unknown as APIClient;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const ui = (threadID: string) => <QueryClientProvider client={queryClient}>
     <V2ExecutionSettings client={client} threadID={threadID}
@@ -63,7 +63,7 @@ describe("V2ExecutionSettings", () => {
     const user = userEvent.setup();
     const controls = setup();
     render(controls.ui("thread-1"));
-    expect(await screen.findByText("项目：指定验收目录")).toBeInTheDocument();
+    expect(await screen.findByText("指定验收目录")).toBeInTheDocument();
     const picker = screen.getByRole("group", { name: "Run 执行环境" });
     expect(within(picker).getByRole("button", { name: /Docker Engine/u })).toBeInTheDocument();
     expect(within(picker).getByRole("button", { name: /本地工作区/u })).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe("V2ExecutionSettings", () => {
     await waitFor(() => expect(controls.get.mock.calls.filter(([path]) => path === "/runs/run-1").length).toBeGreaterThan(1));
     await user.click(screen.getByRole("button", { name: /^Code/u }));
     expect(controls.postControl).toHaveBeenCalledTimes(1);
-    const confirmation = screen.getByRole("alert");
+    const confirmation = screen.getByRole("dialog", { name: "启用 Code 模式？" });
     await user.click(within(confirmation).getByRole("button", { name: "确认" }));
     await waitFor(() => expect(controls.postControl).toHaveBeenCalledWith(
       "/runs/run-1/execution-interaction",
@@ -111,7 +111,7 @@ describe("V2ExecutionSettings", () => {
     expect(screen.getByText("先打开一个对话，再选择执行环境。")).toBeInTheDocument();
     expect(controls.get).not.toHaveBeenCalled();
     view.rerender(controls.ui("thread-1"));
-    expect(await screen.findByText(/文件编辑与沙箱命令都在该目录中进行/u)).toBeInTheDocument();
+    expect(await screen.findByText(/文件编辑和沙箱命令使用隔离工作区/u)).toBeInTheDocument();
     expect(screen.queryByText(/普通任务的文件工具使用已接入的项目目录/u)).not.toBeInTheDocument();
   });
 });

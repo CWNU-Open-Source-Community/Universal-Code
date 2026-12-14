@@ -23,18 +23,18 @@ it("uploads selected bytes only after confirmation and preserves the operation o
   render(<QueryClientProvider client={new QueryClient()}><LocaleProvider><NativeSkillImport
     client={{ hasSkillInstallation: true, installSkillPackage,
       extensionInventory: vi.fn().mockResolvedValue({ onboarding: { native_skill_directory_import: true } }) } as unknown as APIClient} /></LocaleProvider></QueryClientProvider>);
-  await waitFor(() => expect(screen.getByRole("button", { name: "选择原生 Skill 目录" })).toBeEnabled());
-  fireEvent.change(screen.getByLabelText("选择原生 Skill 目录"), { target: { files: [
+  await waitFor(() => expect(screen.getByRole("button", { name: "选择文件夹" })).toBeEnabled());
+  fireEvent.change(screen.getByLabelText("选择文件夹"), { target: { files: [
     selectedFile("review/SKILL.md", "# Native skill\n"), selectedFile("review/references/example.txt", "example"),
   ] } });
-  const submit = screen.getByRole("button", { name: "暂存原生 Skill" });
+  const submit = screen.getByRole("button", { name: "导入" });
   expect(submit).toBeDisabled();
   expect(installSkillPackage).not.toHaveBeenCalled();
   await user.click(screen.getByRole("checkbox"));
   await user.click(submit);
   expect(await screen.findByRole("alert")).toHaveTextContent("response lost");
   await user.click(submit);
-  expect(await screen.findByRole("status")).toHaveTextContent("staged");
+  expect(await screen.findByRole("status")).toHaveTextContent("待审查");
   expect(installSkillPackage).toHaveBeenCalledTimes(2);
   expect(installSkillPackage.mock.calls[0]).toEqual(installSkillPackage.mock.calls[1]);
   expect(installSkillPackage.mock.calls[0][0]).toEqual({ version: "plugin-installation.v2", surface: "code", confirm_untrusted: true,
@@ -50,6 +50,6 @@ it("keeps directory uploads closed when an older service only supports ZIP insta
   render(<QueryClientProvider client={new QueryClient()}><LocaleProvider><NativeSkillImport
     client={{ hasSkillInstallation: true, extensionInventory: vi.fn().mockResolvedValue({ onboarding: { plugin_import: true } }) } as unknown as APIClient}
   /></LocaleProvider></QueryClientProvider>);
-  await screen.findByText(/当前服务或连接未开放原生 Skill 目录导入/);
-  expect(screen.getByRole("button", { name: "选择原生 Skill 目录" })).toBeDisabled();
+  await screen.findByText(/无法导入文件夹/);
+  expect(screen.getByRole("button", { name: "选择文件夹" })).toBeDisabled();
 });

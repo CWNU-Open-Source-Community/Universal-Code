@@ -72,6 +72,10 @@ export function safeBoundedCount(value: unknown, maximum: number): value is numb
     value >= 0 && value <= maximum;
 }
 
+// Matches domain.MaxSupervisorExecutionRounds in internal/domain/supervisor_tool.go.
+// Live calls and durable records share the execution sequence, including host tool rounds.
+export const maxSupervisorExecutionRounds = 217;
+
 export function boundedStringArray(value: unknown, maximumItems: number,
   maximumBytes = 4_096): value is string[] {
   return Array.isArray(value) && value.length <= maximumItems &&

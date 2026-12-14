@@ -391,13 +391,7 @@ func safeThreadActivitySourceSearchSources(raw string, input toolgateway.SourceS
 // codes. Raw provider bodies and arbitrary durable error text remain private.
 // This also improves existing saved failures without rewriting their records.
 func threadActivitySearchFailureReason(message string) string {
-	const prefix = "web search provider request failed ("
-	const suffix = "); no fallback provider was attempted"
-	if !strings.HasPrefix(message, prefix) || !strings.HasSuffix(message, suffix) {
-		return "搜索服务未能返回可用结果"
-	}
-	reason := strings.TrimSuffix(strings.TrimPrefix(message, prefix), suffix)
-	switch reason {
+	switch webSearchFailureReason(message) {
 	case webevidence.NativeSearchReasonSearchNotPerformed:
 		return "搜索服务未返回已完成的联网搜索，未取得有效检索结果"
 	case webevidence.NativeSearchReasonResponseIncomplete:

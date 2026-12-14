@@ -22,8 +22,8 @@ function mount(client: ReturnType<typeof fixture>, sourceRunID = "run-history", 
 it("reads the explicit historical Run snapshot without draft controls or live project preview", async () => {
   const client = fixture();
   mount(client);
-  await screen.findByText("已保存的执行上限");
-  expect(screen.getAllByRole("heading", { name: "任务预算与项目配置" })).toHaveLength(1);
+  await screen.findByText("配置来源");
+  expect(screen.getAllByRole("heading", { name: "任务配置" })).toHaveLength(1);
   expect(screen.getByRole("heading", { name: "本次执行配置", level: 2 })).toBeInTheDocument();
   expect(client.getRunTaskConfiguration).toHaveBeenCalledWith("run-history", expect.any(AbortSignal));
   expect(client.previewTaskConfiguration).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ it("reads an unbound historical Run only after checking that Run's own mission a
   const client = fixture();
   client.get.mockResolvedValue({ run: { id: "run-history", mission_id: "mission-source" }, mission: { id: "mission-source", workspace_id: "workspace-source" } } as never);
   mount(client, "run-history", "");
-  await screen.findByText("已保存的执行上限");
+  await screen.findByText("配置来源");
   expect(client.get).toHaveBeenCalledWith("/runs/run-history", {}, expect.any(AbortSignal));
   expect(client.getRunTaskConfiguration).toHaveBeenCalledWith("run-history", expect.any(AbortSignal));
   expect(client.previewTaskConfiguration).not.toHaveBeenCalled();

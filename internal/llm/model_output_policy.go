@@ -82,11 +82,21 @@ func httpModelContextWindow(baseURL, model, transport string, runtime HTTPProvid
 	if !strings.EqualFold(endpoint.Hostname(), "api.deepseek.com") {
 		return DefaultContextWindow()
 	}
-	if transport == HarnessTransportAnthropicMessages {
+	switch transport {
+	case HarnessTransportAnthropicMessages:
 		if path != "/anthropic" && path != "/anthropic/v1" && path != "/anthropic/v1/messages" {
 			return DefaultContextWindow()
 		}
-	} else if transport != HarnessTransportOpenAIChatCompletions || (path != "" && path != "/v1" && path != "/chat/completions" && path != "/v1/chat/completions") {
+	case HarnessTransportOpenAIChatCompletions:
+		if path != "" && path != "/v1" && path != "/chat/completions" && path != "/v1/chat/completions" {
+			return DefaultContextWindow()
+		}
+	case HarnessTransportOpenAIResponses:
+		// The Responses adapter also accepts the root and /v1 as base URLs.
+		if endpoint.RawPath != "" || (path != "" && path != "/v1" && path != "/responses" && path != "/v1/responses") {
+			return DefaultContextWindow()
+		}
+	default:
 		return DefaultContextWindow()
 	}
 	switch wireModel {

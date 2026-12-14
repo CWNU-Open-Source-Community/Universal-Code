@@ -16,11 +16,11 @@ it("rechecks blocked evidence and displays readiness only after the service conf
   const read = vi.fn().mockResolvedValueOnce({ ready: false, blocking_reason: "review_missing" })
     .mockResolvedValueOnce({ ready: true });
   mount(read);
-  expect(await screen.findByText(/Browser isolation evidence needs review/)).toBeInTheDocument();
-  expect(screen.getByText(/Blocking reason/)).toHaveTextContent("review_missing");
-  expect(screen.queryByText(/Web isolation checks passed/)).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Check web environment again" }));
-  expect(await screen.findByText(/Web isolation checks passed/)).toBeInTheDocument();
+  expect(await screen.findByText(/The isolation check is awaiting review/)).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Chrome isolation" })).toBeVisible();
+  expect(screen.queryByText(/Isolation checks passed/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Refresh status" }));
+  expect(await screen.findByText(/Isolation checks passed/)).toBeInTheDocument();
   expect(read).toHaveBeenCalledTimes(2);
   expect(read).toHaveBeenLastCalledWith("chrome", expect.any(AbortSignal));
 });
@@ -31,8 +31,18 @@ it("offers a read-only retry when service diagnostics fail", async () => {
     .mockResolvedValueOnce({ ready: false, blocking_reason: "evidence_expired" });
   mount(read);
   await screen.findByText("service offline");
-  await user.click(screen.getByRole("button", { name: "Check web environment again" }));
+  await user.click(screen.getByRole("button", { name: "Refresh status" }));
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-  expect(await screen.findByText(/Blocking reason/)).toHaveTextContent("evidence_expired");
-  expect(screen.getByText(/Collect and review new isolation evidence/)).toBeInTheDocument();
+  expect(await screen.findByText(/The isolation check has expired/)).toBeVisible();
+  expect(screen.queryByText("service offline")).toBeNull();
+});
+
+it.each([
+  ["review_not_accepted", "The isolation check was not approved."],
+  ["evidence_missing", "No isolation check is on record."],
+  ["evidence_not_passed", "Isolation checks failed."],
+])("identifies %s without displaying a backend status key", async (reason, message) => {
+  mount(vi.fn().mockResolvedValue({ ready: false, blocking_reason: reason }));
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.queryByText(reason)).toBeNull();
 });

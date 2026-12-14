@@ -64,7 +64,8 @@ function matchesBinding(result: SearchDiagnosticsView,
     result.search_policy === (readiness.search_policy ?? "");
 }
 
-export function V2SearchDiagnosticsControl({ client, readiness, onOpenModelSettings }: {
+export function V2SearchDiagnosticsControl({ client, readiness, onOpenModelSettings, variant = "menu" }: {
+  variant?: "menu" | "settings";
   client: APIClient;
   readiness: ProviderSearchReadinessView;
   onOpenModelSettings?: () => void;
@@ -130,25 +131,31 @@ export function V2SearchDiagnosticsControl({ client, readiness, onOpenModelSetti
   };
 
   const canCheck = Boolean(threadID && readiness.run_id && client.hasControl);
-  return <section aria-label={t("搜索连接", "Search connection")} className={`v2-search-readiness state-${
+  const settings = variant === "settings";
+  const model = readiness.provider && readiness.model ? `${readiness.provider} / ${readiness.model}` : readiness.model_route || t("未解析", "Unresolved");
+  const action = <button className={settings ? "v2-settings-button" : "compact-command"} disabled={!canCheck || busy} onClick={() => void check()} type="button">
+    {busy ? <LoaderCircle aria-hidden="true" className="spin" size={13} /> : <RefreshCw aria-hidden="true" size={13} />}
+    {busy ? t("正在检查…", "Checking…") : result || error ? t("重新检查搜索连接", "Recheck search connection") : t("检查搜索连接", "Check search connection")}
+  </button>;
+  return <section aria-label={t("搜索连接", "Search connection")} className={settings ? "v2-task-search" : `v2-search-readiness state-${
     result?.state === "succeeded" ? "ready" : result ? "provider_unavailable" : readiness.state}`}>
+    {settings ? <div className="v2-setting-row">
+      <div><strong>{model}</strong><span>{configuredBackend(readiness, t)}</span>
+        {canCheck && <span>{t("检查会发起一次搜索，可能产生费用。", "Checking runs one search. Charges may apply.")}</span>}</div>
+      <div className="v2-setting-value">{action}</div>
+    </div> : <>
     <span><strong><Wifi aria-hidden="true" size={13} />{t("搜索连接", "Search connection")}</strong>
-      <small>{t("当前 Run 模型：", "Current run model: ")}{readiness.provider && readiness.model
-        ? `${readiness.provider} / ${readiness.model}` : readiness.model_route || t("未解析", "Unresolved")}</small>
+      <small>{t("当前 Run 模型：", "Current run model: ")}{model}</small>
       <small>{t("搜索配置：", "Search configuration: ")}{configuredBackend(readiness, t)}</small>
       <small>{t("将通过当前模型的搜索服务发起一次查询，可能产生费用。", "Runs one query through this model’s search service. Charges may apply.")}</small>
     </span>
-    <button className="compact-command" disabled={!canCheck || busy} onClick={() => void check()} type="button">
-      {busy ? <LoaderCircle aria-hidden="true" className="spin" size={13} />
-        : <RefreshCw aria-hidden="true" size={13} />}
-      {busy ? t("正在检查…", "Checking…") : result || error ? t("重新检查搜索连接", "Recheck search connection") : t("检查搜索连接", "Check search connection")}
-    </button>
+    {action}</>}
     {!canCheck && <em>{readiness.run_id
       ? t("当前连接没有执行搜索诊断的控制权限。", "This connection cannot run search diagnostics.") : t("当前没有可检查的活动 Run。", "There is no active run to check.")}</em>}
     {result && <article aria-label={t("搜索连接检查结果", "Search connection results")} role="status">
-      <strong>{result.state === "succeeded" ? t("真实探针通过", "Live check passed") : t("真实探针未通过", "Live check failed")}</strong>
+      <strong>{result.state === "succeeded" ? t("连接检查通过", "Live check passed") : t("连接检查未通过", "Live check failed")}</strong>
       <p>{resultMessage(result, t)}</p>
-      <dl>
+      <dl className={settings ? "v2-execution-facts" : undefined}>
         <div><dt>{t("实际模型", "Actual model")}</dt><dd>{result.provider} / {result.model}</dd></div>
         <div><dt>{t("实际后端", "Actual backend")}</dt><dd>{backendLabel(result.backend) || t("未选择", "Not selected")}</dd></div>
         <div><dt>{t("检查时间", "Checked at")}</dt><dd>{formatTime(result.checked_at, locale)}</dd></div>
@@ -158,7 +165,7 @@ export function V2SearchDiagnosticsControl({ client, readiness, onOpenModelSetti
         {result.rate_limit_reset && <div><dt>{t("限流重置", "Rate limit reset")}</dt><dd>{result.rate_limit_reset}</dd></div>}
       </dl>
       {result.required_target && <p>{t("需要允许的主机：", "Host access required: ")}<code>{result.required_target}</code></p>}
-      {needsModelSettings(result.code) && onOpenModelSettings && <button className="compact-command" onClick={onOpenModelSettings}
+      {needsModelSettings(result.code) && onOpenModelSettings && <button className={settings ? "v2-settings-button" : "compact-command"} onClick={onOpenModelSettings}
         type="button"><Settings aria-hidden="true" size={13} />{t("打开模型设置", "Open model settings")}</button>}
     </article>}
     {error && <em role="alert"><CircleAlert aria-hidden="true" size={13} />{error}</em>}

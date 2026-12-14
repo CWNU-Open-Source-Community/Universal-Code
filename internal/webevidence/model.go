@@ -424,10 +424,12 @@ func (o Operation) Validate() error {
 }
 
 type SearchStub struct {
-	SourceID                 string                    `json:"source_id"`
-	CanonicalURL             string                    `json:"canonical_url"`
-	Title                    string                    `json:"title,omitempty"`
-	Snippet                  string                    `json:"snippet,omitempty"`
+	SourceID     string `json:"source_id"`
+	CanonicalURL string `json:"canonical_url"`
+	Title        string `json:"title,omitempty"`
+	Snippet      string `json:"snippet,omitempty"`
+	// Reported by the provider for this result. Neither the event date nor a verified observation.
+	PublishedAt              string                    `json:"published_at,omitempty"`
 	Rank                     int                       `json:"rank"`
 	Provider                 string                    `json:"provider"`
 	Fetched                  bool                      `json:"fetched"`

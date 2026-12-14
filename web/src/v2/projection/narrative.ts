@@ -101,6 +101,7 @@ export type NarrativeEntry = (
         detailAvailable: boolean;
         fileChange?: NarrativeFileChange;
         summary?: NonNullable<ThreadTranscriptItemView["activity_summary"]>;
+        webSearch?: true;
         webEvidence?: NonNullable<ThreadTranscriptItemView["web_evidence"]>;
       }>;
     }
@@ -326,13 +327,15 @@ export function projectThreadNarrative(
           (fileChange ? localizedFileChangeLabels(t)[fileChange] : undefined) ??
           evidence?.title ?? item.activity_summary?.command ??
           safeToolActivityTitle(item.tool_name ?? "", item.title, t),
-        detail: evidence?.detail ?? item.detail?.trim() ?? "",
+        detail: evidence?.detail ?? (item.detail?.trim() === item.tool_name &&
+          (item.tool_name === "web_search" || item.tool_name === "web_fetch" || item.tool_name === "web_citation") ? "" : item.detail?.trim() ?? ""),
         status: evidence?.status ?? item.status?.trim() ?? item.stage?.trim() ?? "",
         provisional: item.provisional,
         ...(item.activity_detail_ref ? { detailRef: item.activity_detail_ref } : {}),
         detailAvailable: item.detail_available === true && Boolean(item.activity_detail_ref),
         ...(fileChange ? { fileChange } : {}),
         ...(item.activity_summary ? { summary: item.activity_summary } : {}),
+        ...(item.tool_name === "web_search" ? { webSearch: true as const } : {}),
         ...(item.web_evidence ? { webEvidence: item.web_evidence } : {}),
       };
       const canonicalKey = `${item.run_id}:${item.canonical_id || item.id}`;
@@ -469,7 +472,7 @@ export function projectThreadNarrative(
         item.durable && !item.provisional && item.source_ref
         ? { runId: item.run_id, sourceRef: item.source_ref, eventSequence: item.sequence } : undefined;
       const stoppedRunID = item.status === "cancelled" && item.title === "本轮已停止" ? failureOrigin?.runId : undefined;
-      result.push({ id: item.id, ...taskFields, kind: "notice", tone,
+      result.push({ id: item.id, ...taskFields, kind: "notice", tone: stoppedRunID ? "neutral" : tone,
         text: stoppedRunID ? t("已停止", "Stopped") : localUIMessage(normalizedText(item), t),
         createdAt: item.created_at, ...(failureOrigin ? { failureOrigin } : {}), ...(stoppedRunID ? { stoppedRunID } : {}) });
     }
@@ -686,6 +689,7 @@ function safeToolActivityTitle(toolName: string, fallback: string, t: LocaleText
   case "web_search": return t("联网搜索", "Web search");
   case "source_search": return t("搜索专业来源", "Search specialist sources");
   case "web_fetch": return t("抓取网页", "Fetch page");
+  case "web_citation": return t("引用网页", "Cite page");
   case "command_runtime": return t("运行命令", "Run command");
   }
   return toolName || fallback;

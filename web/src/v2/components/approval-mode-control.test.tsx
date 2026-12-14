@@ -1,4 +1,4 @@
-import { StrictMode, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { cleanup, fireEvent, render as renderComponent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,7 +32,7 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
     expect(within(screen.getByRole("group", { name: "Execution approval modes" })).getAllByRole(role)
       .map((item) => item.getAttribute("aria-label"))).toEqual(["Request approval", "Approve for me", "Full access"]);
     expect(screen.getByText("Execution permissions")).toBeVisible();
-    expect(screen.getByText("Full access inactive")).toBeVisible();
+    expect(screen.queryByText("Full access inactive")).not.toBeInTheDocument();
     expect(screen.getByRole(role, { name: "Request approval" })).toHaveAccessibleDescription(/approval for file, command, and web operations/u);
     expect(screen.queryByText(/Read-only claims are checked against actual effects/u)).not.toBeInTheDocument();
     expect(view.container.textContent).not.toMatch(/[\u3400-\u9fff]/u);
@@ -64,13 +64,14 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
     const user = userEvent.setup(); const initial = props({ variant, mode: "full" });
     render(<V2ApprovalModeControl {...initial} />, "en-US");
     await open(user);
-    expect(screen.getByText("Full access inactive")).toBeVisible();
-    expect(screen.getByRole(role, { name: "Full access" })).toHaveAccessibleDescription(/Selected · inactive/u);
+    const full = screen.getByRole(role, { name: "Full access" });
+    expect(full).toHaveAccessibleDescription("Confirm again to use Full access.");
+    expect(full).toBeEnabled();
     expect(initial.onRequestChange).not.toHaveBeenCalled();
-    await user.click(screen.getByRole(variant === "menu" ? "menuitem" : "button", { name: /Reactivate Full access/u }));
-    const dialog = screen.getByRole("dialog", { name: "Reactivate Full access?" });
+    await user.click(full);
+    const dialog = screen.getByRole("dialog", { name: "Confirm Full access?" });
     expect(initial.onRequestChange).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("button", { name: "Confirm reactivation" }));
+    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
     expect(initial.onRequestChange).toHaveBeenCalledExactlyOnceWith({ mode: "full", confirmFull: true });
   });
 
@@ -78,7 +79,10 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
     const user = userEvent.setup(); const initial = props({ variant, mode: "full", fullActivation });
     const view = render(<V2ApprovalModeControl {...initial} />, "en-US");
     await open(user);
-    expect(screen.getByText(`Full access ${fullActivation}`)).toBeVisible();
+    const full = screen.getByRole(role, { name: "Full access" });
+    expect(full).toHaveAttribute(variant === "menu" ? "aria-checked" : "aria-pressed", String(fullActivation === "active"));
+    expect(view.container.textContent).not.toMatch(/Full access (in)?active|Selected ·/u);
+    if (variant === "menu" && fullActivation === "active") expect(screen.getByRole("button", { expanded: true })).toHaveAccessibleName("Full access");
     if (fullActivation === "unavailable") {
       expect(screen.getByRole(role, { name: "Full access" })).toHaveAccessibleDescription(
         "Currently unavailable Full access requires runtime support. Check the service's permission configuration.");
@@ -94,7 +98,7 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
     await open(user);
     expect(screen.getByRole("status")).toHaveTextContent("Updating permissions…");
     expect(screen.getByRole("alert")).toHaveTextContent("Failed to update permissions");
-    await user.click(screen.getByText("View Full access requirements"));
+    if (variant === "menu") await user.click(screen.getByText("View Full access requirements"));
     expect(screen.getByText("Provider has disabled this capability")).toBeVisible();
     expect(view.container.textContent).not.toMatch(/[\u3400-\u9fff]/u);
     expect(initial.onRequestChange).not.toHaveBeenCalled();
@@ -117,19 +121,22 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
 
 it("updates an open confirmation when locale changes without changing consent or preference", async () => {
   const user = userEvent.setup(); const initial = props({ variant: "settings" });
-  function Host() {
+  function Host({ locale }: { locale: UniversalCodeLocale }) {
     const { setLocale } = useLocale();
-    return <><button onClick={() => setLocale("en-US")}>Use English</button><V2ApprovalModeControl {...initial} /></>;
+    useEffect(() => setLocale(locale), [locale, setLocale]);
+    return <V2ApprovalModeControl {...initial} />;
   }
-  render(<Host />);
+  const view = render(<Host locale="zh-CN" />);
   await user.click(screen.getByRole("button", { name: "完全访问权限" }));
   expect(screen.getByRole("dialog", { name: "启用完全访问权限？" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Use English" }));
+  expect(view.container).toHaveAttribute("inert");
+  view.rerender(<Host locale="en-US" />);
   const dialog = screen.getByRole("dialog", { name: "Enable Full access?" });
   expect(dialog.textContent).not.toMatch(/[\u3400-\u9fff]/u);
   expect(initial.onRequestChange).not.toHaveBeenCalled();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(view.container).not.toHaveAttribute("inert");
   expect(screen.getByRole("button", { name: "Full access" })).toHaveFocus();
 });
 
@@ -220,14 +227,16 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl %s", (varian
     expect(trigger).toHaveFocus();
   });
 
-  it("keeps cold Full selected and requires fresh confirmation to reactivate", async () => {
+  it("requires fresh confirmation on the original Full option when the saved choice is cold", async () => {
     const user = userEvent.setup();
     const initial = props({ variant, mode: "full" });
     render(<V2ApprovalModeControl {...initial} />);
     await open(user);
-    expect(screen.getByRole(role, { name: "完全访问权限" })).toHaveAttribute(selectedAttribute, "true");
-    expect(screen.getByText("完全访问未激活")).toBeInTheDocument();
-    const reactivate = screen.getByRole(variant === "menu" ? "menuitem" : "button", { name: /重新激活完全访问权限/u });
+    const reactivate = screen.getByRole(role, { name: "完全访问权限" });
+    expect(reactivate).toHaveAttribute(selectedAttribute, "false");
+    expect(reactivate).toHaveAccessibleDescription("请重新确认后使用。");
+    expect(reactivate).toBeEnabled();
+    if (variant === "menu") expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
     await user.click(reactivate);
     expect(initial.onRequestChange).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
@@ -235,13 +244,13 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl %s", (varian
       expect(screen.getByRole("button", { expanded: false })).toHaveFocus();
       await open(user);
     } else expect(reactivate).toHaveFocus();
-    await user.click(screen.getByRole(variant === "menu" ? "menuitem" : "button", { name: /重新激活完全访问权限/u }));
-    const confirm = within(screen.getByRole("dialog", { name: "重新激活完全访问权限？" }))
-      .getByRole("button", { name: "确认重新激活" });
+    await user.click(screen.getByRole(role, { name: "完全访问权限" }));
+    const confirm = within(screen.getByRole("dialog", { name: "确认完全访问权限？" }))
+      .getByRole("button", { name: "确认" });
     await user.dblClick(confirm);
     expect(initial.onRequestChange).toHaveBeenCalledExactlyOnceWith({ mode: "full", confirmFull: true });
-    if (variant === "menu") expect(screen.getByRole("button", { expanded: false })).toHaveTextContent("未激活");
-    else expect(screen.getByText("完全访问未激活")).toBeInTheDocument();
+    if (variant === "menu") expect(screen.getByRole("button", { expanded: false })).toHaveTextContent("完全访问权限 · 待确认");
+    else expect(reactivate).toHaveAttribute(selectedAttribute, "false");
   });
 
   it("shows active Full from host props without a reactivation request", async () => {
@@ -249,7 +258,14 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl %s", (varian
     const initial = props({ variant, mode: "full", fullActivation: "active" });
     render(<V2ApprovalModeControl {...initial} />);
     await open(user);
-    expect(screen.getByText("完全访问已激活")).toBeInTheDocument();
+    if (variant === "menu") {
+      const trigger = screen.getByRole("button", { expanded: true });
+      expect(trigger).toHaveAccessibleName("完全访问权限");
+      expect(trigger).toHaveTextContent(/^完全访问权限$/u);
+      expect(trigger).toHaveAttribute("title", "完全访问权限");
+    }
+    expect(screen.queryByText(/已激活|已选择|未激活/u)).not.toBeInTheDocument();
+    expect(screen.getByRole(role, { name: "完全访问权限" })).toHaveAttribute(selectedAttribute, "true");
     expect(screen.getByRole(role, { name: "完全访问权限" })).toBeDisabled();
     expect(screen.queryByText("重新激活完全访问权限")).not.toBeInTheDocument();
     expect(initial.onRequestChange).not.toHaveBeenCalled();
@@ -263,7 +279,7 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl %s", (varian
     for (const option of within(screen.getByRole("group", { name: "执行权限档位" })).getAllByRole(role)) {
       expect(option).toBeDisabled(); await user.click(option);
     }
-    const reactivate = screen.getByRole(variant === "menu" ? "menuitem" : "button", { name: /重新激活完全访问权限/u });
+    const reactivate = screen.getByRole(role, { name: "完全访问权限" });
     expect(reactivate).toBeDisabled(); await user.click(reactivate);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     if (state === "pending") expect(screen.getByRole("status")).toHaveTextContent("正在更新权限");
@@ -279,8 +295,10 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl %s", (varian
     const full = screen.getByRole(role, { name: "完全访问权限" });
     expect(full).toBeDisabled();
     expect(full).toHaveAccessibleDescription("当前不可用 供应商未开放此能力");
-    expect(screen.getByText("供应商未开放此能力")).not.toBeVisible();
-    await user.click(screen.getByText("查看完全访问的启用条件"));
+    if (variant === "menu") {
+      expect(screen.getByText("供应商未开放此能力")).not.toBeVisible();
+      await user.click(screen.getByText("查看完全访问的启用条件"));
+    } else expect(screen.queryByText("查看完全访问的启用条件")).not.toBeInTheDocument();
     expect(screen.getByText("供应商未开放此能力")).toBeVisible();
     await user.click(full);
     expect(initial.onRequestChange).not.toHaveBeenCalled();
@@ -294,6 +312,14 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl pre-creation
   async function open(user: ReturnType<typeof userEvent.setup>) {
     if (variant === "menu") await user.click(screen.getByRole("button", { expanded: false }));
   }
+
+  it("locks the selected mode during creation without announcing an unrelated permission update", async () => {
+    const view = render(<V2ApprovalModeControl {...props({ variant, selectionOnly: true, pending: true })} />);
+    expect(view.container.querySelector(".v2-permission-control")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText(/正在更新权限/)).not.toBeInTheDocument();
+    await open(userEvent.setup());
+    for (const choice of screen.getAllByRole(role)) expect(choice).toBeDisabled();
+  });
 
   it("confirms the choice once without presenting a running activation", async () => {
     const user = userEvent.setup();
@@ -324,13 +350,12 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl pre-creation
     const view = render(<V2ApprovalModeControl {...initial} />);
     if (variant === "menu") expect(screen.getByRole("button", { expanded: false })).toHaveTextContent("完全访问权限 · 待确认");
     await open(user);
-    const confirmationRole = variant === "menu" ? "menuitem" : "button";
-    await user.click(screen.getByRole(confirmationRole, { name: "确认完全访问权限" }));
+    await user.click(screen.getByRole(role, { name: "完全访问权限" }));
     expect(initial.onRequestChange).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("dialog", { name: "确认完全访问权限？" })).getByRole("button", { name: "取消" }));
     expect(initial.onRequestChange).not.toHaveBeenCalled();
     await open(user);
-    await user.click(screen.getByRole(confirmationRole, { name: "确认完全访问权限" }));
+    await user.click(screen.getByRole(role, { name: "完全访问权限" }));
     await user.click(within(screen.getByRole("dialog", { name: "确认完全访问权限？" })).getByRole("button", { name: "确认" }));
     expect(initial.onRequestChange).toHaveBeenCalledExactlyOnceWith({ mode: "full", confirmFull: true });
     expect(view.container.textContent).not.toMatch(/已激活|未激活|重新激活/u);

@@ -77,6 +77,22 @@ function renderControl(client: TestRouteClient = routeClient(), options: {
 }
 
 describe("V2ModelRouteControl", () => {
+  it("previews the selectable code default on a fresh conversation without writing a route", async () => {
+    const client = routeClient({ availableModelRoutes: vi.fn().mockResolvedValue({
+      ...catalog, routes: [catalog.routes[2], catalog.routes[1], catalog.routes[0]],
+    }) });
+    const onPendingRouteChange = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}>
+      <V2ModelRouteControl client={client} threadID="" onManageModels={vi.fn()}
+        onPendingRouteChange={onPendingRouteChange} />
+    </QueryClientProvider>);
+    const trigger = await screen.findByRole("button", { name: /当前 DeepSeek · deepseek-v4-flash/ });
+    expect(trigger).toHaveTextContent("DeepSeek V4 Flash");
+    expect(client.availableModelRoutes).toHaveBeenCalledTimes(1);
+    expect(onPendingRouteChange).not.toHaveBeenCalled();
+    expect(client.selectThreadModelRoute).not.toHaveBeenCalled();
+  });
+
   it.each(["ctrlKey", "metaKey"])("opens the model list with %s without selecting a route or changing the draft", async (modifier) => {
     const client = routeClient();
     const onManageModels = vi.fn();
@@ -187,6 +203,7 @@ describe("V2ModelRouteControl", () => {
   });
 
   it.each([
+    ["deepseek-flash", "DeepSeek Flash"],
     ["deepseek-v4-flash", "DeepSeek V4 Flash"],
     ["claude-sonnet-4-5-20250929", "Claude Sonnet 4.5"],
     ["claude-fable-5-2", "Claude Fable 5.2"],

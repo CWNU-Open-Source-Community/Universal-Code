@@ -36,6 +36,11 @@ func TestSupervisorGuidanceFollowsOfferedTools(t *testing.T) {
 		t.Run(string(offered.tool), func(t *testing.T) {
 			request := llm.ChatRequest{Tools: []llm.ToolSpec{{Name: string(offered.tool)}}}
 			request = supervisorToolExposureRequest(request, supervisorToolExposureContext{agentBrowserDelivery: true}, 0)
+			for _, phrase := range []string{"Include the year, month", "two complementary queries", "primary evidence"} {
+				if strings.Contains(request.Messages[0].Content, phrase) != (offered.tool == toolgateway.WebSearchTool) {
+					t.Errorf("unexpected guidance for %q with only %s offered", phrase, offered.tool)
+				}
+			}
 			for _, tc := range cases {
 				if strings.Contains(request.Messages[0].Content, tc.guidance) != (offered.tool == tc.tool) {
 					t.Errorf("guidance for %s with only %s offered", tc.tool, offered.tool)

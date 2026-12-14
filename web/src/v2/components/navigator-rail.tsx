@@ -88,11 +88,17 @@ export function extractNavigatorStops(
       let latestReply = "";
       let fallbackNotice = "";
       let emittedErrorInTurn = false;
+      let stopped = false;
       for (let lookahead = index + 1; lookahead < entries.length; lookahead++) {
         const next = entries[lookahead]!;
         if (next.kind === "user" && !isSkippedUserEntry(next)) break;
         if (next.kind === "assistant" && next.text.trim()) {
           latestReply = next.text;
+        } else if (next.kind === "notice" && next.stoppedRunID) {
+          if (!entry.task || next.stoppedRunID === entry.task.runId) {
+            stopped = true;
+            fallbackNotice = next.text;
+          }
         } else if (next.kind === "notice" && (next.tone === "warning" || Boolean(next.failureOrigin))) {
           fallbackNotice = next.text;
           emittedErrorInTurn = true;
@@ -103,7 +109,7 @@ export function extractNavigatorStops(
         }
       }
 
-      const taskFailed = entry.task?.state === "failed";
+      const taskFailed = !stopped && entry.task?.state === "failed";
       const outcomePreview = cleanNavigatorPreviewText(latestReply || fallbackNotice) || (
         entry.provisional || entry.task?.state === "running"
           ? t("正在处理…", "In progress…")
@@ -181,7 +187,7 @@ export function extractNavigatorStops(
     }
 
     if (entry.kind === "notice") {
-      if (entry.tone === "warning" || Boolean(entry.failureOrigin)) {
+      if (!entry.stoppedRunID && (entry.tone === "warning" || Boolean(entry.failureOrigin))) {
         stops.push({
           id: `error:${entry.id}`,
           entryKey: entry.id,

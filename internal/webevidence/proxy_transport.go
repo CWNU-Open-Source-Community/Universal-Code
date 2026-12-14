@@ -3,6 +3,7 @@ package webevidence
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -158,9 +161,12 @@ func parseWebHTTPProxy(raw string) (*url.URL, error) {
 }
 
 // CONNECT names the already validated public IP, never the origin hostname.
-// The surrounding Transport performs TLS using the original hostname. Proxy
-// credentials are sent only in CONNECT and are never copied to origin headers.
+// Proxy credentials are sent only in CONNECT, never in origin headers.
 func dialPinnedWebTarget(ctx context.Context, addresses []netip.Addr, proxyURL *url.URL) (net.Conn, error) {
+	return dialPinnedWebEndpoint(ctx, addresses, proxyURL, nil)
+}
+
+func dialPinnedWebEndpoint(ctx context.Context, addresses []netip.Addr, proxyURL *url.URL, tlsConfig *tls.Config) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if len(addresses) == 0 || len(addresses) > DefaultAddressLimit {
@@ -170,6 +176,14 @@ func dialPinnedWebTarget(ctx context.Context, addresses []netip.Addr, proxyURL *
 		if !IsPublicAddress(address.Unmap()) {
 			return nil, errors.New("web transport target is not a pinned public address")
 		}
+	}
+	// Proxy egress need not share the local resolver's IPv6 preference.
+	// Keep both families and their validated addresses, with IPv4 first.
+	if tlsConfig != nil && addresses[0].Is6() {
+		addresses = slices.Clone(addresses)
+		sort.SliceStable(addresses, func(i, j int) bool {
+			return addresses[i].Unmap().Is4() && addresses[j].Unmap().Is6()
+		})
 	}
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: -1}
 	var last error
@@ -182,7 +196,20 @@ func dialPinnedWebTarget(ctx context.Context, addresses []netip.Addr, proxyURL *
 			conn, last = dialWebProxyTunnel(ctx, dialer, proxyURL, target)
 		}
 		if last == nil {
-			return conn, nil
+			if tlsConfig == nil {
+				return conn, nil
+			}
+			secured := tls.Client(conn, tlsConfig)
+			last = secured.HandshakeContext(ctx)
+			if last == nil {
+				return secured, nil
+			}
+			_ = conn.Close()
+			// Never retry a certificate, protocol or policy failure. Only
+			// the handshake can be retried here, never a submitted POST.
+			if !errors.Is(last, io.EOF) && !errors.Is(last, io.ErrUnexpectedEOF) {
+				return nil, last
+			}
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

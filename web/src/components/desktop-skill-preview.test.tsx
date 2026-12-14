@@ -45,8 +45,8 @@ describe("DesktopSkillPreviewDialog", () => {
     expect(opener).toHaveFocus();
 
     await user.keyboard("{Enter}");
-    await user.click(screen.getByRole("button", { name: "选择 SKILL.md、plugin.json 或 .zip" }));
-    await screen.findByText("review-helper");
+    await user.click(screen.getByRole("button", { name: "选择文件" }));
+    await screen.findByText(/review-helper 1.0.0/);
     await user.keyboard("{Escape}");
     expect(opener).toHaveFocus();
   });
@@ -54,14 +54,14 @@ describe("DesktopSkillPreviewDialog", () => {
   it("renders bounded metadata with no path or install command", async () => {
     bridgeMocks.select.mockResolvedValue(skillPreview());
     const user = userEvent.setup();
-    const { container } = render(<DesktopSkillPreviewDialog open onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: "选择 SKILL.md、plugin.json 或 .zip" }));
+    render(<DesktopSkillPreviewDialog open onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "选择文件" }));
 
-    expect(await screen.findByText("review-helper")).toBeInTheDocument();
-    expect(screen.getByText("结构已验证，待确认安装")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /安装/ })).not.toBeInTheDocument();
-    expect(container.textContent).not.toContain("C:\\");
-    expect(container.textContent).not.toContain("source_path");
+    expect(await screen.findByText(/review-helper 1.0.0/)).toBeInTheDocument();
+    expect(screen.getByText("技能指令来自未受信任的来源。")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /导入/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog").textContent).not.toContain("C:\\");
+    expect(screen.getByRole("dialog").textContent).not.toContain("source_path");
   });
 
   it("requires confirmation and installs through the inert native boundary", async () => {
@@ -81,15 +81,15 @@ describe("DesktopSkillPreviewDialog", () => {
     });
     const user = userEvent.setup();
     render(<DesktopSkillPreviewDialog installationEnabled open onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: "选择 SKILL.md、plugin.json 或 .zip" }));
-    const install = await screen.findByRole("button", { name: "安装" });
+    await user.click(screen.getByRole("button", { name: "选择文件" }));
+    const install = await screen.findByRole("button", { name: "导入" });
     expect(install).toBeDisabled();
     await user.click(screen.getByRole("checkbox"));
     await user.click(install);
     expect(bridgeMocks.install).toHaveBeenCalledWith(expect.objectContaining({
       name: "review-helper", confirmation_handle: "D".repeat(43),
     }), "code", expect.stringMatching(/^desktop-skill-install-/));
-    expect(await screen.findByText(/已登记到 code/)).toBeInTheDocument();
+    expect(await screen.findByText(/已安装到 code/)).toBeInTheDocument();
   });
 
   it("shows native staging as awaiting separate review without a fabricated receipt", async () => {
@@ -101,21 +101,21 @@ describe("DesktopSkillPreviewDialog", () => {
       installation: { manifest: { name: "native-skill" }, state: "staged" } });
     const user = userEvent.setup();
     render(<DesktopSkillPreviewDialog installationEnabled open onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: "选择 SKILL.md、plugin.json 或 .zip" }));
-    expect(await screen.findByText("原文件已保留。安装后需审阅并启用。")).toBeInTheDocument();
-    expect(screen.queryByText("配置档")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "选择文件" }));
+    expect(await screen.findByText("导入后需审查并启用。")).toBeInTheDocument();
+    expect(screen.queryByText("适用模式")).not.toBeInTheDocument();
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "安装" }));
-    expect(await screen.findByText(/请到扩展设置审阅并启用/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "导入" }));
+    expect(await screen.findByText(/请在已安装列表中审查并启用/)).toBeInTheDocument();
   });
 
   it("keeps cancellation inert and reports bounded errors", async () => {
     const user = userEvent.setup();
     bridgeMocks.select.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("selection unavailable"));
     render(<DesktopSkillPreviewDialog open onClose={vi.fn()} />);
-    const choose = screen.getByRole("button", { name: "选择 SKILL.md、plugin.json 或 .zip" });
+    const choose = screen.getByRole("button", { name: "选择文件" });
     await user.click(choose);
-    expect(screen.queryByText("结构已验证，待确认安装")).not.toBeInTheDocument();
+    expect(screen.queryByText("review-helper")).not.toBeInTheDocument();
     await user.click(choose);
     expect(await screen.findByRole("alert")).toHaveTextContent("selection unavailable");
   });

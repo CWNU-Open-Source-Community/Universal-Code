@@ -1,7 +1,7 @@
 import { useLocale, type LocaleText } from "../../lib/locale";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Ellipsis, FileDiff, Globe2, LoaderCircle, ShieldAlert, SquareTerminal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, FileDiff, Globe2, LoaderCircle, ShieldAlert, SquareTerminal } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import { isRecord } from "../../api/client/validation";
 import type { ApprovalDecisionControlRequestView, ApprovalPreviewView, ApprovalQueueItemView } from "../../api/types";
@@ -121,27 +121,38 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile }: {
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<{ approvalID: string; message: string }>();
+  const [notice, setNotice] = useState<{ approvalID: string; message: string; scheduledVersion?: number }>();
   const query = useQuery({
     queryKey: v2QueryKeys.approvals(runID),
     queryFn: ({ signal }) => client.approvalQueue(runID, signal),
     enabled: Boolean(runID),
     refetchInterval: 2_000,
   });
-  const items = query.data?.items;
+  // A poll started before the decision can briefly return the old card.
+  // Keep different versions and other approvals visible.
+  const items = notice?.scheduledVersion === undefined ? query.data?.items
+    : query.data?.items.filter((item) => item.id !== notice.approvalID || item.version !== notice.scheduledVersion);
   useEffect(() => {
-    if (notice && items?.length && !items.some((item) => item.id === notice.approvalID)) setNotice(undefined);
+    if (notice?.scheduledVersion === undefined) return;
+    const timer = window.setTimeout(() => setNotice(undefined), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (notice && notice.scheduledVersion === undefined && items?.length && !items.some((item) => item.id === notice.approvalID)) setNotice(undefined);
   }, [items, notice]);
-  const decided = (approvalID: string, message: string) => {
-    removeDecidedApproval(queryClient, runID, (item) => item.id === approvalID);
-    setNotice({ approvalID, message });
+  const [selectedRead, setSelectedRead] = useState("");
+  const reads = items?.filter((item) => item.tool_name === "web_fetch") ?? [];
+  const readIndex = Math.max(0, reads.findIndex((item) => item.id === selectedRead));
+  const decided = (item: ApprovalQueueItemView, message: string, scheduled?: boolean) => {
+    removeDecidedApproval(queryClient, runID, (candidate) => candidate.id === item.id && candidate.version === item.version, scheduled);
+    setNotice({ approvalID: item.id, message, scheduledVersion: scheduled ? item.version : undefined });
     void queryClient.invalidateQueries({ queryKey: v2QueryKeys.approvals(runID) });
     void queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(threadID) });
     void queryClient.invalidateQueries({ queryKey: v2QueryKeys.transcript(threadID) });
   };
   return <>
-    {notice && items?.length === 0 && <p className="v2-notice" role="status">{notice.message}</p>}
-    {query.isLoading && <p className="v2-notice" role="status">{t("正在读取待审批操作…", "Loading pending approvals…")}</p>}
+    {notice && (items?.length === 0 || (notice.scheduledVersion !== undefined && !items?.some((item) => item.id === notice.approvalID))) && <p className="v2-notice" role="status">{notice.message}</p>}
+    {query.isLoading && <p className="sr-only" role="status">{t("正在读取待审批操作…", "Loading pending approvals…")}</p>}
     {query.isError && <div className="v2-notice tone-warning" role="alert">
       {t("无法读取待审批操作，请重试后再作决定。", "Could not load pending approvals. Retry before deciding.")} {query.error instanceof Error && query.error.message}
       <button onClick={() => void query.refetch()} type="button">{t("重试审批队列", "Retry approval queue")}</button>
@@ -149,9 +160,18 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile }: {
     {Boolean(items?.length) && <section aria-label={t("待处理审批", "Pending approvals")} className="v2-approval-stack">
       {!client.hasApprovalControl && <p className="v2-notice" role="status">
         {t("当前连接可以查看审批。需要批准、拒绝或恢复时，请使用具有审批控制权限的连接。", "This connection can view approvals. Use a connection with approval controls to approve, deny or resume.")}</p>}
-      {items?.map((item) => <ApprovalCard client={client} item={item} key={item.id}
-        notice={notice?.approvalID === item.id ? notice.message : undefined}
-        onDecided={(message) => decided(item.id, message)} runID={runID} onReviewFile={onReviewFile} />)}
+      {reads.length > 1 && <nav className="v2-approval-pages" aria-label={t("网页读取请求", "Web read requests")}>
+        <button type="button" aria-label={t("上一条网页请求", "Previous web request")} disabled={readIndex === 0}
+          onClick={() => setSelectedRead(reads[readIndex - 1].id)}><ChevronLeft aria-hidden="true" size={14} /></button>
+        <span aria-live="polite">{readIndex + 1} / {reads.length}</span>
+        <button type="button" aria-label={t("下一条网页请求", "Next web request")} disabled={readIndex === reads.length - 1}
+          onClick={() => setSelectedRead(reads[readIndex + 1].id)}><ChevronRight aria-hidden="true" size={14} /></button>
+      </nav>}
+      {items?.map((item) => <div key={item.id} hidden={item.tool_name === "web_fetch" && item.id !== reads[readIndex]?.id}>
+        <ApprovalCard client={client} item={item}
+          notice={notice?.approvalID === item.id && notice.scheduledVersion === undefined ? notice.message : undefined}
+          onDecided={(message, scheduled) => decided(item, message, scheduled)} runID={runID} onReviewFile={onReviewFile} />
+      </div>)}
       {query.data?.truncated && <p role="status">{t("待审批操作较多；处理后会继续显示其余操作。", "More approvals are waiting. Remaining actions appear as you process these.")}</p>}
     </section>}
   </>;
@@ -159,7 +179,7 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile }: {
 
 function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: {
   client: APIClient; item: ApprovalQueueItemView; runID: string;
-  notice?: string; onDecided: (message: string) => void;
+  notice?: string; onDecided: (message: string, scheduled?: boolean) => void;
   onReviewFile?: (target: FileEditReviewTarget, trigger: HTMLButtonElement) => void;
 }) {
   const { t } = useLocale();
@@ -235,15 +255,22 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
         onDecided(action === "deny" ? t("已拒绝这次网页请求。", "This web request was denied.") : t("已批准这次网页请求。", "This web request was approved."));
         return;
       }
+      if (webFetch && result.retry_scheduled) {
+        const target = visibleText(webHost || item.canonical_url || t("该网页", "this page"));
+        onDecided(action === "deny" ? t("已拒绝读取", "Read denied for") + " " + target
+          : action === "approve_for_thread" ? t("本对话已允许读取", "Allowed for this conversation") + " " + target
+            : t("已允许本次读取", "Allowed once for") + " " + target, true);
+        return;
+      }
       const continuation = result.continuation;
       const next = ["agent_browser_sensitive", "mcp_tool_call", "command_runtime"].includes(item.tool_name) ? continuation?.state === "queued"
         ? t("Agent 已接收继续处理的请求。", "The agent received the request to continue.")
         : continuation?.state === "completed" || continuation?.state === "waiting_approval"
           ? t("Agent 已继续处理，可在工作记录中查看结果。", "The agent continued. Check the work log for results.")
           : t("决定已保存，后续执行尚未完成；请查看工作记录后继续。", "The decision is saved, but execution is incomplete. Check the work log before continuing.")
-        : webFetch ? result.retry_scheduled
-        ? t("后台已安排继续处理，可在工作记录中查看结果。", "Processing is scheduled to continue. Check the work log for results.")
-        : t("读取尚未恢复；可以发送消息让 Agent 继续。", "The read has not resumed. Send a message to ask the agent to continue.")
+        : webFetch ? result.retry_completed || result.execution_resumed
+          ? t("任务已继续。", "The task has resumed.")
+          : t("决定已保存，任务尚未恢复。", "Decision saved. The task has not resumed.")
         : preview.data?.effect === "dry_run" && action !== "deny"
           ? t("模拟执行已记录，没有启动真实进程。", "Simulated execution recorded; no real process was started.")
           : action !== "deny" ? t("批准已记录，操作等待执行；可在工作记录中查看进度。", "Approval recorded. The action awaits execution; follow progress in the work log.") : t("此提案已关闭。", "This proposal is closed.");
@@ -260,8 +287,7 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
   const canApprove = client.hasApprovalControl && preview.isSuccess && !preview.isFetching && preview.data.source_current &&
     !preview.data.truncated && !mutation.isPending;
   const dryRun = preview.data?.effect === "dry_run";
-  const source = terminal ? t("终端", "Terminal") : fileTool ?? (webFetch ? t("网页读取", "Web read")
-    : browserRequest ? t("网页请求", "Web request") : computerUse ? t("电脑操作", "Computer use")
+  const source = terminal ? t("终端", "Terminal") : fileTool ?? (browserRequest ? t("网页请求", "Web request") : computerUse ? t("电脑操作", "Computer use")
     : item.tool_name === "mcp_tool_call" ? "MCP" : item.tool_name === "git.advanced" ? "Git" : approvalToolLabel(item.tool_name, t));
   const fileQuestions: Record<string, string> = {
     create_file: t("创建前审阅这个文件？", "Review this file before creating it?"),
@@ -269,7 +295,8 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
     move_file: t("移动前审阅这个文件？", "Review this file before moving it?"),
     delete_file: t("删除前审阅这个文件？", "Review this file before deleting it?"),
   };
-  const title = recovering ? webFetch ? t("恢复上次网页读取", "Resume previous web read") : t("恢复上次审批决定", "Resume previous approval decision")
+  const webRecovery = webFetch && recovering;
+  const title = recovering ? webFetch ? t("网页读取中断", "Web read interrupted") : t("恢复上次审批决定", "Resume previous approval decision")
     : fileTool ? fileQuestions[item.tool_name] : browserRequest ? t("允许发送这次网页请求？", "Allow this web request?")
       : webFetch ? webHost ? t(`允许读取 ${visibleText(webHost)} 吗？`, `Allow reading ${visibleText(webHost)}?`) : t("允许读取这个网站？", "Allow reading this website?")
       : computerUse ? t("允许操作这个应用？", "Allow controlling this app?") : dryRun ? t("批准这次模拟执行？", "Approve this simulated execution?")
@@ -289,11 +316,13 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
   const primaryAction = fileTool || fileReview ? (onReviewFile && preview.isSuccess && fileReview ? "review" : undefined)
     : !client.hasApprovalControl ? undefined : recovering ? replayAction
     : item.allowed_actions.includes("approve_once") ? "approve_once" : alternative?.action;
-  const primaryLabel = primaryAction === "review" ? t("审阅差异", "Review diff") : recovering ? t("继续恢复", "Resume")
+  const primaryLabel = primaryAction === "review" ? t("审阅差异", "Review diff") : webRecovery ? t("继续任务", "Resume task") : recovering ? t("继续恢复", "Resume")
     : primaryAction === alternative?.action && alternative ? alternative.label : computerUse ? t("本次允许", "Allow once")
     : dryRun ? t("批准模拟一次", "Approve simulation once") : webFetch || terminal ? t("允许一次", "Allow once") : t("批准一次", "Approve once");
   const primaryDisabled = primaryAction === "review" ? preview.isFetching : primaryAction === "deny" ? mutation.isPending : !canApprove;
-  const menuOption = primaryAction && alternative?.action !== primaryAction ? alternative : undefined;
+  const secondary = primaryAction && alternative?.action !== primaryAction ? alternative : undefined;
+  const siteOption = secondary?.action === "approve_for_thread" && webHost ? secondary : undefined;
+  const menuOption = siteOption ? undefined : secondary;
   const scope = preview.data && (computerUse && !item.allowed_actions.includes("approve_for_run_app")
     ? t("本次允许仅批准当前操作；后续需要授权的操作将再次询问。", "Allow once approves only this action. Later actions requiring permission will ask again.")
     : webFetch && !item.allowed_actions.includes("approve_for_thread") ? t("仅限此网址的一次公开 HTTPS 读取。", "One public HTTPS read of this URL.")
@@ -307,7 +336,7 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
   if (preview.data?.workspace_id) detailFields.push({ name: "workspace_id", value: preview.data.workspace_id });
   const detailLabel = t("请求详情", "Request details");
   const menuLabel = t("审批选项", "Approval options");
-  const hasDetails = detailFields.length > 0 || compactScope || canDeny;
+  const hasDetails = detailFields.length > 0 || (compactScope && !webRecovery) || canDeny;
   const actionable = Boolean(primaryAction || canDeny);
 
   useEffect(() => {
@@ -352,10 +381,14 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
       label={browserRequest ? t("网页请求的拒绝原因", "Reason for denying the web request") : t(`${item.tool_name} 的拒绝原因`, `Reason for denying ${item.tool_name}`)} />}
   </div>;
   return <article aria-labelledby={filePath ? `${headingID} ${targetID}` : headingID} className="v2-approval-card"
+    data-web-read={webFetch ? webRecovery ? "resume" : "pending" : undefined}
     onKeyDown={handleKey} tabIndex={actionable ? 0 : undefined}>
-    <header className="v2-approval-source"><Icon aria-hidden="true" size={16} /><span>{source}{commonShell && ` · ${commonShell}`}</span></header>
+    {!webFetch && <header className="v2-approval-source"><Icon aria-hidden="true" size={16} /><span>{source}{commonShell && ` · ${commonShell}`}</span></header>}
     <h3 className="v2-approval-question" id={headingID}>{title}</h3>
-    {recovering && <p>{item.status === "approved" ? t("已允许，等待恢复", "Allowed; waiting to resume") : t("已拒绝，等待恢复", "Denied; waiting to resume")}</p>}
+    {webRecovery && <p>{item.status === "denied" ? t("将沿用上次拒绝的决定。", "The previous denial still applies.")
+      : replayAction === "approve_for_thread" ? t("本对话已允许读取此站点。", "Reads from this site are allowed for this conversation.")
+        : t("已允许本次读取。", "This read was approved.")}</p>}
+    {recovering && !webFetch && <p>{item.status === "approved" ? t("已允许，等待恢复", "Allowed; waiting to resume") : t("已拒绝，等待恢复", "Denied; waiting to resume")}</p>}
     {preview.isLoading && <p role="status">{t("正在读取这次操作的精确预览…", "Loading the exact action preview…")}</p>}
     {preview.isError && <div role="alert"><p>{t("操作预览读取失败，请重新读取后确认批准范围。", "Could not load the action preview. Reload it before confirming the approval scope.")}</p>
       {preview.error instanceof Error && <p>{preview.error.message}</p>}
@@ -383,7 +416,7 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
         {preview.data.truncated ? t("预览超过显示上限，需读取完整内容后再批准。", "The preview exceeds the display limit. Read the full content before approving.") : t("操作已变化或审批已处理，请刷新最新状态。", "The action changed or was already decided. Refresh its status.")}
         <button onClick={() => void preview.refetch()} type="button">{t("刷新操作预览", "Refresh action preview")}</button></p>}
     </>}
-    {recovering && <p>{t("上次决定已经保存。点击“继续恢复”会沿用原决定和授权范围完成后续处理。", "The previous decision is saved. Resume uses the same decision and permission scope to finish processing.")}</p>}
+    {recovering && !webFetch && <p>{t("上次决定已经保存。点击“继续恢复”会沿用原决定和授权范围完成后续处理。", "The previous decision is saved. Resume uses the same decision and permission scope to finish processing.")}</p>}
     {hasDetails && (actionable ? detailsOpen && details : <details className="v2-approval-details">
       <summary aria-label={detailLabel} title={detailLabel}><Ellipsis aria-hidden="true" size={16} /></summary>{details}
     </details>)}
@@ -401,6 +434,11 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
         onClick={() => decide("approve_for_run")}>{t("确认本条命令并计入有界审批", "Confirm command within bounded approval")}</button>
     </fieldset>}
     <footer className="v2-approval-actions">
+      {siteOption && <button className="secondary v2-approval-site" type="button" disabled={!canApprove}
+        aria-label={siteOption.label} title={siteOption.label}
+        onClick={(event) => activate(siteOption.action, event.currentTarget)}>
+        {t("本对话允许此站点", "Allow this site in this chat")}
+      </button>}
       {canDeny && <button aria-keyshortcuts="Escape" className="secondary v2-approval-deny" disabled={mutation.isPending} ref={deny}
         onClick={() => decide("deny")} type="button">{t("拒绝", "Deny")}{!mutation.isPending && <kbd aria-hidden="true">Esc</kbd>}</button>}
       {actionable && (primaryAction || hasDetails) && <div className="v2-approval-primary-group">

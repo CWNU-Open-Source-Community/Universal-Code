@@ -94,51 +94,63 @@ func responsesSearchTestClientForHost(t *testing.T, expectedHost string,
 	}
 }
 
-func TestOpenAIResponsesSearchProviderUsesBoundedDeepSeekStructuredContract(t *testing.T) {
-	const query = "OpenAI official website"
-	runtime := newResponsesSearchRuntimeStub("deepseek-credential")
-	requests := 0
-	client := responsesSearchTestClientForHost(t, "api.deepseek.com",
-		func(request *http.Request) (*http.Response, error) {
-			requests++
-			var body map[string]any
-			if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+func TestDeepSeekSearchSelectsMappedModelAndUsesOnlyHostedSources(t *testing.T) {
+	for model, tool := range map[string]string{
+		"deepseek-v4-flash": "deepseek_web_search", "deepseek-flash": "deepseek_web_search", "deepseek-v4-pro": "web_search",
+	} {
+		t.Run(model, func(t *testing.T) {
+			const query = "latest research"
+			now := time.Date(2027, 1, 2, 4, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60))
+			runtime := newResponsesSearchRuntimeStub("deepseek-credential")
+			runtime.mapped = model
+			requests := 0
+			client := responsesSearchTestClientForHost(t, "api.deepseek.com", func(request *http.Request) (*http.Response, error) {
+				requests++
+				var body map[string]any
+				if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				tools, _ := json.Marshal(body["tools"])
+				input, _ := body["input"].(string)
+				if !strings.HasSuffix(input, "\n\n"+query) || !strings.Contains(input, "2027-01-01 UTC") ||
+					!strings.Contains(input, "December 30 2026, December 31 2026, January 1 2027") || body["model"] != model || body["text"] != nil || body["include"] != nil ||
+					body["instructions"] != nil || body["tool_choice"] != "auto" ||
+					body["max_output_tokens"] != float64(nativeSearchDeepSeekMaxTokens) ||
+					string(tools) != `[{"type":"`+tool+`"}]` {
+					t.Fatalf("invalid hosted search request: %#v", body)
+				}
+				const response = `{"status":"completed","output":[
+					{"type":"web_search_call","status":"completed","action":{"type":"search","queries":["Riemann"],"sources":[
+						{"type":"url","url":"https://www.claymath.org/","title":"CMI","snippet":"Official site"},
+						{"type":"url","url":"http://unsafe.example/"}]}},
+					{"type":"web_search_call","status":"failed","action":{"type":"open_page","url":"https://failed.example/"}},
+					{"type":"message","status":"completed","content":[{"type":"output_text","text":"{\"results\":[{\"url\":\"https://invented.example/\",\"title\":\"Fake\",\"snippet\":\"Fake\"}]}","annotations":[{"type":"url_citation","url":"https://invented.example/"}]}]}
+				]}`
+				return webResponse(http.StatusOK, http.Header{"Content-Type": {"application/json"}}, response), nil
+			})
+			provider, err := NewOpenAIResponsesSearchProvider(client, "https://api.deepseek.com/v1/responses", "custom", "local-alias", runtime)
+			if err != nil {
 				t.Fatal(err)
 			}
-			text, _ := body["text"].(map[string]any)
-			format, _ := text["format"].(map[string]any)
-			schema, _ := format["schema"].(map[string]any)
-			properties, _ := schema["properties"].(map[string]any)
-			results, _ := properties["results"].(map[string]any)
-			if body["input"] != "Search query: "+query ||
-				body["instructions"] != nativeSearchDeepSeekInstruction ||
-				body["tool_choice"] != "auto" ||
-				body["max_output_tokens"] != float64(nativeSearchDeepSeekMaxTokens) ||
-				format["type"] != "json_schema" || format["name"] != "web_search_results" ||
-				schema["additionalProperties"] != false ||
-				results["maxItems"] != float64(MaxSources) {
-				t.Fatalf("DeepSeek hosted-search request shape is invalid: %#v", body)
+			authority := NetworkAuthority{Mode: "allowlist", AllowedTargets: []string{"api.deepseek.com"}}
+			provider.now = func() time.Time { return now }
+			if _, err := provider.DeclaredCapabilityBinding(t.Context(), authority); err != nil || requests != 0 {
+				t.Fatalf("unexpected preflight: %v requests=%d", err, requests)
 			}
-			response := `{"status":"completed","output":[` +
-				`{"type":"message","status":"completed","content":[{"type":"output_text","text":"searching","annotations":[]}]},` +
-				`{"type":"web_search_call","status":"completed","action":{"type":"search","queries":["OpenAI"]}},` +
-				`{"type":"web_search_call","status":"failed","action":{"type":"open_page","url":"https://failed.example.net"}},` +
-				`{"type":"message","status":"completed","content":[{"type":"output_text","text":"Search complete: {\"results\":[{\"url\":\"https://openai.com/\",\"title\":\"OpenAI\",\"snippet\":\"Official site\"},{\"url\":\"http://insecure.example.net/\",\"title\":\"Rejected\",\"snippet\":\"Not HTTPS\"}]} (grounded)","annotations":[]}]}` +
-				`]}`
-			return webResponse(http.StatusOK,
-				http.Header{"Content-Type": {"application/json"}}, response), nil
+			for i := 1; i <= 2; i++ {
+				results, err := provider.Search(t.Context(), query, 3, authority)
+				if err != nil || requests != i || len(results) != 1 || results[0].URL != "https://www.claymath.org/" || results[0].Title != "CMI" || results[0].Snippet != "Official site" {
+					t.Fatalf("requests=%d results=%#v err=%v", requests, results, err)
+				}
+			}
+			if _, err := provider.SearchFiltered(t.Context(), SearchRequest{Query: query, Limit: 1, AllowedDomains: []string{"example.org"}}, authority); err == nil || requests != 2 {
+				t.Fatal("unsupported filters sent or dropped")
+			}
+			runtime.mapped = "unknown"
+			if _, err := provider.Search(t.Context(), query, 2, authority); err == nil || requests != 2 {
+				t.Fatal("unknown model received a guessed search tool")
+			}
 		})
-	provider, err := NewOpenAIResponsesSearchProvider(client,
-		"https://api.deepseek.com/v1/responses", "official-deepseek", "model", runtime)
-	if err != nil {
-		t.Fatal(err)
-	}
-	results, err := provider.Search(t.Context(), query, 2, NetworkAuthority{
-		Mode: "allowlist", AllowedTargets: []string{"api.deepseek.com"}})
-	if err != nil || requests != 1 || len(results) != 1 ||
-		results[0].URL != "https://openai.com/" || results[0].Title != "OpenAI" ||
-		results[0].Snippet != "Official site" {
-		t.Fatalf("requests=%d results=%#v err=%v", requests, results, err)
 	}
 }
 
@@ -182,9 +194,10 @@ func TestOpenAIResponsesSearchProviderRejectsUngroundedDeepSeekStructuredOutput(
 						http.Header{"Content-Type": {"application/json"}},
 						`{"status":"completed","output":[`+test.output+`]}`), nil
 				})
+			runtime := newResponsesSearchRuntimeStub("deepseek-invalid-credential")
+			runtime.mapped = "deepseek-v4-flash"
 			provider, err := NewOpenAIResponsesSearchProvider(client,
-				"https://api.deepseek.com/responses", "deepseek-invalid", "model",
-				newResponsesSearchRuntimeStub("deepseek-invalid-credential"))
+				"https://api.deepseek.com/responses", "deepseek-invalid", "model", runtime)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -195,6 +208,13 @@ func TestOpenAIResponsesSearchProviderRejectsUngroundedDeepSeekStructuredOutput(
 				qualification.Reason != wantReason || requests != 1 {
 				t.Fatalf("qualification=%#v requests=%d err=%v", qualification,
 					requests, err)
+			}
+			if wantReason == NativeSearchReasonSearchNotPerformed {
+				next := provider.QualificationSnapshot(t.Context(), NetworkAuthority{
+					Mode: "allowlist", AllowedTargets: []string{"api.deepseek.com"}})
+				if next.Status != SearchQualificationUnqualified || requests != 1 {
+					t.Fatal("automatic tool choice disabled unrelated searches or retried the request")
+				}
 			}
 		})
 	}
@@ -876,7 +896,7 @@ func TestOpenAIResponsesSearchProviderDelayedProbeUsesNegativeCache(t *testing.T
 					qualification, requests.Load(), err)
 			}
 			tool, results, performed, err := provider.probe(t.Context(), state,
-				authority, "delayed query", test.startAfter)
+				authority, "delayed query", MaxSources, test.startAfter)
 			qualification = nil
 			if !errors.As(err, &qualification) ||
 				qualification.Reason != NativeSearchReasonProviderRejected ||

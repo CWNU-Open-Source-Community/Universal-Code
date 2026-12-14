@@ -158,6 +158,7 @@ export function useV2CreationRecovery(client: APIClient, workspaceID: string,
   const unhandledStorageWarning = useV2PersistenceWarning(workspaceID
     ? `image-upload:${JSON.stringify([workspaceID, ""])}:` : undefined);
   const [intents, setIntents] = useState<CreationIntent[]>([]);
+  const [sendingID, setSendingID] = useState("");
   const [observations, setObservations] = useState<Record<string, Observation>>({});
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -270,6 +271,9 @@ export function useV2CreationRecovery(client: APIClient, workspaceID: string,
       ...(draftVersion !== undefined ? { draftVersion } : {}), createdAt: new Date().toISOString() };
     if (!validIntent(candidate) || request.workspace_id !== workspaceID) throw invalid();
     const matched = saved.find((intent) => canonical(intentBody(intent)) === canonical(intentBody(candidate)));
+    // The active send also has a journal, but it only needs recovery if the
+    // handoff fails. Keep unrelated, older requests available throughout.
+    setSendingID(matched?.operationID ?? candidate.operationID);
     if (matched) {
       // Changing approval choices must not create another conversation after a
       // lost creation response. The backend creation body/key stays the same.
@@ -366,7 +370,8 @@ export function useV2CreationRecovery(client: APIClient, workspaceID: string,
   const visibleLoadError = loadError && loadError === store?.getWarning() ? unhandledStorageWarning : loadError;
   const notice = !store ? null : <>
     {(visibleLoadError || error) && <p className="v2-notice tone-warning" role="alert">{localUIMessage(visibleLoadError || error, t)}</p>}
-    {intents.map((intent) => <section key={intent.operationID} className="v2-notice" aria-label={t("上次创建的对话", "Previously created conversation")}>
+    {intents.filter((intent) => !busy || intent.operationID !== sendingID).map((intent) =>
+    <section key={intent.operationID} className="v2-notice" aria-label={t("上次创建的对话", "Previously created conversation")}>
       <p>{intent.request.goal.slice(0, 120)}</p>
       <p role="status">{observations[intent.operationID]?.message ?? t("原创建请求已保存，结果尚待确认。可点击“重新核对”查看记录。", "The original creation request is saved and its result is unconfirmed. Select Check again to read the record.")}</p>
       {observations[intent.operationID]?.thread && <button className="v2-composer-chip" disabled={busy || pending || Boolean(recoveringID)} onClick={() => {

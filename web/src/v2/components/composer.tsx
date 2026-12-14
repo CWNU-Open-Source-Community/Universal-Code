@@ -144,6 +144,15 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const submissions = useV2ThreadSubmissions(threadID);
   const pendingSubmissions = submissions.filter(({ pending }) => pending);
   const content = managedDraft?.state.snapshot.text ?? draft ?? localContent;
+  // A pending bubble already shows the submitted text. Keep its saved version
+  // intact for recovery, and let the next edit start from an empty editor.
+  const pendingDraft = pendingSubmissions.some(({ input }) => {
+    if (input.workspaceID !== workspaceID || (input.draft ?? input.content) !== content) return false;
+    if (!managedDraft) return true;
+    const version = input.draftVersion;
+    return version?.scope.key === managedDraft.scope.key && version.ref.branchID === managedDraft.state.ref?.branchID &&
+      version.ref.seq === managedDraft.state.ref.seq;
+  });
   const setContent = (next: string, expected?: string) => {
     if (managedDraft) managedDraft.changeText(next, expected);
     else if (onDraftChange) onDraftChange(next, expected);
@@ -156,10 +165,10 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   // as soon as the draft stops matching. Selection only ever fills the draft;
   // it cannot send or execute anything by itself.
   const slash = useMemo(() => {
-    if (disabled) return null;
+    if (disabled || pendingDraft) return null;
     const match = /^\/(?:([a-z][a-z0-9-]*)(?:\s([\s\S]*))?)?$/u.exec(content);
     return match ? { name: match[1] ?? "", args: match[2] ?? "" } : null;
-  }, [content, disabled]);
+  }, [content, disabled, pendingDraft]);
   // Keep the input mounted while the initial project loads, but scope local
   // submission bookkeeping so a late response cannot affect another draft.
   const pendingFiles = useMemo(() => ({ current: new Map<string, string[]>() }), [workspaceID, threadID]);
@@ -198,7 +207,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     apply: setContent, atBoundary: (direction) => inputRef.current?.atHistoryBoundary(direction) ?? false });
   const normalized = content.trim();
   const [editorExpanded, setEditorExpanded] = useState(false);
-  const hasUnsentDraft = Boolean(normalized || references.files.length || mcp.references.length || images.images.length || images.uploading || images.pending || attachments.attachments.length || attachments.uploading || attachments.pending || nativeClipboard.pending || nativeClipboard.busy || importStatus.busy ||
+  const hasUnsentDraft = !pendingDraft && Boolean(normalized || references.files.length || mcp.references.length || images.images.length || images.uploading || images.pending || attachments.attachments.length || attachments.uploading || attachments.pending || nativeClipboard.pending || nativeClipboard.busy || importStatus.busy ||
     managedDraft?.state.conflict || managedDraft?.state.error);
   const byteLength = new TextEncoder().encode(normalized).byteLength;
   const attachmentByteLength = new TextEncoder().encode(content).byteLength;
@@ -244,7 +253,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const showStop = !disabled && onStop && stopState && (stopState !== "running" || !hasUnsentDraft || sameMessagePending);
   const stopLabel = stopState === "stopping" ? t("正在停止", "Stopping") :
     stopState === "stop_failed" ? t("重试停止", "Retry stop") : t("停止当前执行", "Stop current run");
-  const ready = !disabled && !showStop && !submitDisabled && !creatingLocalChat && !managedDraft?.state.conflict && !managedDraft?.state.error && !images.uploading && !images.pending && !attachments.uploading && !attachments.pending && !nativeClipboard.pending && !nativeClipboard.busy && !importStatus.busy && (!images.images.length || imageCapability.allowed) && !sameMessagePending && Boolean(workspaceID) && (byteLength > 0 || images.images.length > 0 || attachments.attachments.length > 0 || mcp.references.length > 0) &&
+  const ready = !disabled && !showStop && !submitDisabled && !pendingDraft && !creatingLocalChat && !managedDraft?.state.conflict && !managedDraft?.state.error && !images.uploading && !images.pending && !attachments.uploading && !attachments.pending && !nativeClipboard.pending && !nativeClipboard.busy && !importStatus.busy && (!images.images.length || imageCapability.allowed) && !sameMessagePending && Boolean(workspaceID) && (byteLength > 0 || images.images.length > 0 || attachments.attachments.length > 0 || mcp.references.length > 0) &&
     byteLength <= maximumContentBytes && !(fileReferenceUnavailableReason && (references.files.length > 0 || mcp.references.length > 0));
   const draftSavedLocally = Boolean(recovery) && !persistenceWarning &&
     (!managedDraft || managedDraft.state.persisted && !managedDraft.state.error) &&
@@ -465,7 +474,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
           setError(null);
           requestAnimationFrame(() => inputRef.current?.focus());
         }} />}
-      {onStartNextMessage && <div className="v2-composer-draft-actions">
+      {onStartNextMessage && !pendingDraft && <div className="v2-composer-draft-actions">
         <button className="v2-composer-chip" disabled={disabled} onClick={() => {
           onStartNextMessage();
           setEditorExpanded(true);
@@ -491,8 +500,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
             }
             setError(null);
           } } : undefined}
-        placeholder={inputPlaceholder} inputRef={inputRef} value={content} scope={scope} plainText={plainText} />
-      {byteLength >= 4096 && <div className="v2-composer-text-attachment">
+        placeholder={inputPlaceholder} inputRef={inputRef} value={pendingDraft ? "" : content} scope={scope} plainText={plainText} />
+      {!pendingDraft && byteLength >= 4096 && <div className="v2-composer-text-attachment">
         <span className={byteLength > maximumContentBytes ? "is-over-limit" : undefined}>
           {t("正文", "Message")} {(byteLength / 1024).toFixed(1)} / 16 KiB</span>
         <button type="button" disabled={textAttachmentDisabled || attachmentByteLength > maximumFileBytes}
@@ -522,7 +531,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
             aria-keyshortcuts={stopState === "stopping" ? undefined : "Escape"}>
             {stopState === "stopping" ? <LoaderCircle aria-hidden="true" className="spin" size={18} />
               : <Square aria-hidden="true" fill="currentColor" size={14} />}
-          </button> : <button aria-label={t("发送消息", "Send message")} className="v2-send-button" disabled={!ready} type="submit">
+          </button> : <button aria-label={t("发送消息", "Send message")} aria-busy={sameMessagePending} className="v2-send-button" disabled={!ready} type="submit">
             {sameMessagePending ? <LoaderCircle aria-hidden="true" className="spin" size={18} />
               : <ArrowUp aria-hidden="true" size={19} />}
           </button>}

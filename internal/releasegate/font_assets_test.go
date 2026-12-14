@@ -84,10 +84,13 @@ func TestApprovedHarmonyOSSansAssetsStayByteIdentical(t *testing.T) {
 		t.Fatal("font binaries are not explicitly protected from Git text conversion")
 	}
 	readme := string(readTestFile(t, filepath.Join(root, "README.md")))
-	settings := string(readTestFile(t, filepath.Join(root, "web", "src", "v2", "components", "settings.tsx")))
+	components := filepath.Join(root, "web", "src", "v2", "components")
+	settings := string(readTestFile(t, filepath.Join(components, "settings.tsx")))
+	about := string(readTestFile(t, filepath.Join(components, "advanced-settings.tsx")))
 	if !strings.Contains(readme, "第三方字体声明") ||
-		!strings.Contains(settings, "中文界面使用 HarmonyOS Sans Fonts；完整许可文本随软件发布。") ||
-		!strings.Contains(settings, "FontLicenseControl") {
+		!strings.Contains(settings, "<V2AboutSettings ") ||
+		!strings.Contains(about, "中文界面使用 HarmonyOS Sans Fonts；完整许可文本随软件发布。") ||
+		!strings.Contains(about, "<FontLicenseControl") {
 		t.Fatal("product surfaces do not prominently identify HarmonyOS Sans and expose its license")
 	}
 }

@@ -1,6 +1,7 @@
 import { useLocale } from "../lib/locale";
 import { useQuery } from "@tanstack/react-query";
 import type { APIClient } from "../api/client";
+import { useConversationModels } from "./conversation-models";
 import type { V2PendingModelRoute } from "./components/model-route-control";
 
 export function useV2ImageCapability(client: APIClient, threadID: string,
@@ -9,15 +10,12 @@ export function useV2ImageCapability(client: APIClient, threadID: string,
   const route = useQuery({ queryKey: ["v2", "thread", threadID, "model-route"],
     queryFn: ({ signal }) => client.threadModelRoute(threadID, signal),
     enabled: enabled && !!threadID && client.hasModelControl, staleTime: 15_000 });
-  const catalog = useQuery({ queryKey: ["v2", "models", "available-routes"],
-    queryFn: ({ signal }) => client.availableModelRoutes(signal),
-    enabled: enabled && !threadID && client.hasModelControl, staleTime: 30_000 });
-  const selectable = catalog.data?.routes.filter((item) => item.selectable) ?? [];
+  const { catalog, defaultModel } = useConversationModels(client, enabled && !threadID);
   // Match Thread creation's default/fallback choice, while preserving an
   // explicit draft selection even when it is missing or no longer eligible.
   const model = threadID ? route.data : pendingRoute
     ? catalog.data?.routes.find((item) => item.provider_id === pendingRoute.provider && item.model === pendingRoute.model)
-    : selectable.find((item) => item.default_for_routes.includes("code")) ?? selectable[0];
+    : defaultModel;
   const capability = model?.vision_capability;
   const state = capability?.state ?? "unknown";
   const loading = threadID ? route.isFetching : catalog.isFetching;

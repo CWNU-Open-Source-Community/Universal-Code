@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Download, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CircleHelp, Download, RefreshCw } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import type { components } from "../../api/schema";
 import { downloadTextFile } from "../../lib/download";
@@ -8,6 +8,7 @@ import { useLocale } from "../../lib/locale";
 import { v2QueryKeys } from "../query-keys";
 import { formatUsageCsv, usageCsvFilename } from "../usage-export";
 import { UsageActivity, UsageTrend, usageCalendar } from "./usage-charts";
+import { SettingsDialog } from "./settings-ui";
 import "./usage-settings.css";
 
 type Period = "today" | "30d" | "all";
@@ -15,6 +16,8 @@ type UsageStatistics = components["schemas"]["UsageStatistics"];
 
 export function UsageSettings({ client, threadID = "", onOpenThread }: { client: APIClient; threadID?: string; onOpenThread?: (id: string) => void }) {
   const { locale, t } = useLocale();
+  const [methodOpen, setMethodOpen] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const [period, setPeriod] = useState<Period>("30d");
   const [currentChat, setCurrentChat] = useState(false);
   const scopedThreadID = currentChat ? threadID : "";
@@ -31,44 +34,59 @@ export function UsageSettings({ client, threadID = "", onOpenThread }: { client:
   const number = (value: number) => value.toLocaleString(locale);
   const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
   const timezone = `UTC${utcOffsetMinutes >= 0 ? "+" : "−"}${String(Math.floor(Math.abs(utcOffsetMinutes) / 60)).padStart(2, "0")}:${String(Math.abs(utcOffsetMinutes) % 60).padStart(2, "0")}`;
-  const daily = data ? usageCalendar(data.start_date, data.end_date,
+  const daily = data && data.totals.calls > 0 ? usageCalendar(data.start_date, data.end_date,
     data.days.map((day) => ({ date: day.date, ...day.usage }))) : [];
-  const activity = data ? usageCalendar(data.activity_start_date, data.activity_end_date, data.activity_days) : [];
+  const activity = data?.activity_days.some((day) => day.calls > 0 || day.total_tokens > 0) ? usageCalendar(data.activity_start_date, data.activity_end_date, data.activity_days) : [];
   const cost = data?.cost;
   const costAmount = (cost?.known_cost_micros ?? 0) / 1_000_000;
   const knownCost = cost && cost.priced_calls > 0 ? new Intl.NumberFormat(locale, {
     style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: costAmount >= 0.01 ? 2 : 6,
   }).format(costAmount) : "—";
 
+  const hasUsage = data && (data.totals.calls > 0 || data.cost.priced_calls > 0 ||
+    data.cost.unpriced_calls > 0 || data.cost.untracked_calls > 0);
   return <div className="v2-usage">
-    <header className="v2-usage-heading"><div><h1>{t("用量统计", "Usage")}</h1>
+    <header className="v2-settings-heading"><h1>{t("用量统计", "Usage")}</h1>
+      <div className="v2-settings-actions">
+        <button className="v2-settings-button v2-usage-info" aria-label={t("统计说明", "How usage is counted")}
+          onClick={() => setMethodOpen(true)} type="button"><CircleHelp aria-hidden="true" size={16} />
+          <span>{t("统计说明", "How usage is counted")}</span></button>
+        <button className="v2-settings-button" type="button" disabled={!hasUsage || query.isFetching} onClick={() => {
+          if (!data) return;
+          try {
+            downloadTextFile(usageCsvFilename(data), "text/csv;charset=utf-8", "\uFEFF" + formatUsageCsv(data));
+            setExportFailed(false);
+          } catch { setExportFailed(true); }
+        }}><Download aria-hidden="true" size={15} />{t("导出 CSV", "Export CSV")}</button>
+        <button className="v2-settings-button" type="button" aria-label={t("刷新用量", "Refresh usage")}
+          disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" size={15} /></button>
       </div>
-      <div className="v2-usage-controls"><div className="v2-setting-segmented" role="group" aria-label={t("统计聊天范围", "Usage scope")}>
-        <button type="button" aria-pressed={!scopedThreadID} onClick={() => setCurrentChat(false)}>{t("所有聊天", "All chats")}</button>
-        <button type="button" aria-pressed={!!scopedThreadID} disabled={!threadID} onClick={() => setCurrentChat(true)}>{t("当前聊天", "Current chat")}</button>
-      </div></div>
-      <div className="v2-usage-controls"><div className="v2-setting-segmented" role="group" aria-label={t("统计时间范围", "Usage period")}>
-        {([ ["today", t("今日", "Today")], ["30d", t("近 30 天", "30 days")], ["all", t("全部", "All time")] ] as const).map(([value, label]) =>
-          <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}>{label}</button>)}
-      </div>
-        <button className="v2-usage-refresh v2-usage-export" type="button" aria-label={t("导出 CSV", "Export CSV")}
-          title={t("导出当前用量明细（CSV）", "Export the loaded usage details (CSV)")}
-          disabled={!data || query.isFetching || (data.totals.calls === 0 && data.cost.priced_calls === 0 &&
-            data.cost.unpriced_calls === 0 && data.cost.untracked_calls === 0)} onClick={() => {
-            if (!data) return;
-            try { downloadTextFile(usageCsvFilename(data), "text/csv;charset=utf-8", `\uFEFF${formatUsageCsv(data)}`); }
-            catch (error) { console.warn("usage CSV export failed; the on-screen usage stays authoritative", error); }
-          }}><Download aria-hidden="true" size={16} /></button>
-        <button className="v2-usage-refresh" type="button" aria-label={t("刷新用量", "Refresh usage")}
-          title={t("刷新用量", "Refresh usage")} disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" size={16} /></button></div>
     </header>
+    <div className="v2-usage-controls">
+      <div className="v2-setting-segmented" role="group" aria-label={t("统计时间范围", "Usage period")}>
+        {([["today", t("今日", "Today")], ["30d", t("近 30 天", "30 days")], ["all", t("全部", "All time")]] as const)
+          .map(([value, label]) => <button key={value} type="button" aria-pressed={period === value}
+            onClick={() => { setPeriod(value); setExportFailed(false); }}>{label}</button>)}
+      </div>
+      {threadID && <div className="v2-setting-segmented" role="group" aria-label={t("统计聊天范围", "Usage scope")}>
+        <button type="button" aria-pressed={!scopedThreadID} onClick={() => { setCurrentChat(false); setExportFailed(false); }}>{t("所有聊天", "All chats")}</button>
+        <button type="button" aria-pressed={!!scopedThreadID} onClick={() => { setCurrentChat(true); setExportFailed(false); }}>{t("当前聊天", "Current chat")}</button>
+      </div>}
+    </div>
+    <SettingsDialog open={methodOpen} title={t("统计说明", "How usage is counted")} onClose={() => setMethodOpen(false)}>
+      <div className="v2-usage-method">
+        <p>{t("按调用结束时间统计 Token，包含失败调用产生的用量。缓存计入输入。", "Tokens count when calls end, including usage from failed calls. Cache tokens are part of the input.")}</p>
+        <p>{t("费用按结算时间估算。未定价的调用不计入金额。", "Cost estimates use settlement time and exclude calls with incomplete prices.")}</p>
+      </div>
+    </SettingsDialog>
+    {exportFailed && <p role="alert">{t("导出失败，请重试。", "Could not export CSV. Try again.")}</p>}
     {query.isPending && <p className="v2-usage-message" role="status">{t("正在读取模型用量…", "Loading model usage…")}</p>}
     {query.isError && <div className="v2-usage-message" role="alert"><p>{data
       ? t("刷新失败，当前显示上次读取的用量。", "Refresh failed. Showing the last loaded usage.")
       : t("无法读取用量统计。请检查连接后重试。", "Usage could not be loaded. Check the connection and try again.")}</p>
       <button className="v2-setting-link" type="button" onClick={() => void query.refetch()}>{t("重试", "Retry")}</button></div>}
     {data && <>
-      <section className="v2-usage-overview" aria-label={t("用量总览", "Usage overview")}>
+      {hasUsage && <section className="v2-usage-overview" aria-label={t("用量总览", "Usage overview")}>
         <div className="v2-usage-total"><span>{t("已记录 Token", "Recorded tokens")}</span>
           <strong>{number(data.totals.total_tokens)}</strong>
           <p>{t(`${number(data.totals.calls)} 次模型调用`, `${number(data.totals.calls)} model calls`)}<span>{data.start_date} — {data.end_date}</span></p>
@@ -80,13 +98,13 @@ export function UsageSettings({ client, threadID = "", onOpenThread }: { client:
           {cost && cost.unpriced_calls > 0 && <p>{t(`${number(cost.unpriced_calls)} 次结算缺少完整计价`, `Settlements with incomplete pricing: ${number(cost.unpriced_calls)}`)}</p>}
           {cost && cost.untracked_calls > 0 && <p>{t(`${number(cost.untracked_calls)} 次调用未记录费用`, `Calls without a recorded cost: ${number(cost.untracked_calls)}`)}</p>}
         </div>
-      </section>
-      <dl className="v2-usage-breakdown">
+      </section>}
+      {data.totals.calls > 0 && <dl className="v2-usage-breakdown">
         <div><dt>{t("输入", "Input")}</dt><dd>{number(data.totals.input_tokens)}</dd></div>
         <div><dt>{t("输出", "Output")}</dt><dd>{number(data.totals.output_tokens)}</dd></div>
         <div><dt>{t("缓存读取", "Cache read")}</dt><dd>{data.totals.cache_usage_reported_calls > 0 ? number(data.totals.cache_read_tokens) : "—"}</dd></div>
         <div><dt>{t("缓存写入", "Cache write")}</dt><dd>{data.totals.cache_usage_reported_calls > 0 ? number(data.totals.cache_creation_tokens) : "—"}</dd></div>
-      </dl>
+      </dl>}
       {data.totals.calls > 0 && <p className="v2-usage-coverage">{t("缓存已包含在输入中。", "Cache tokens are included in input.")}{" "}
         {t(`${number(data.totals.cache_usage_reported_calls)} / ${number(data.totals.calls)} 次调用返回缓存明细。`,
           `${number(data.totals.cache_usage_reported_calls)} / ${number(data.totals.calls)} calls reported cache details.`)}
@@ -96,7 +114,7 @@ export function UsageSettings({ client, threadID = "", onOpenThread }: { client:
       </p>}
       {data.totals.calls === 0 && <p className="v2-usage-empty-period" role="status">{t(
         "这段时间没有模型调用。", "No model calls in this period.")}</p>}
-      <UsageTrend days={daily} />
+      {daily.length > 0 && <UsageTrend days={daily} />}
       {data.totals.calls > 0 && <div className="v2-usage-lists">
         <section aria-labelledby="usage-models-title"><header className="v2-usage-section-heading"><h2 id="usage-models-title">{t("模型", "Models")}</h2>
           <span>{t("Token 占比", "Token share")}</span></header>
@@ -129,12 +147,9 @@ export function UsageSettings({ client, threadID = "", onOpenThread }: { client:
             `${number(data.unassigned_calls)} calls have no conversation and are included in totals.`)}</p>}
         </section>
       </div>}
-      <UsageActivity days={activity} />
-      <footer className="v2-usage-footer"><span>{timezone}</span>
-        <span>{t("更新于", "Updated")} {new Date(data.generated_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</span></footer>
-      <details className="v2-usage-method"><summary>{t("统计说明", "How usage is counted")}</summary><p>{t(
-        "按调用完成时间统计供应商返回的 Token，包括失败调用产生的用量。", "Tokens reported by providers are counted when calls end, including failed calls that used tokens.")}</p><p>{t(
-        "费用按结算时间估算，仅计入价格完整的调用。实际费用以供应商账单为准。", "Estimated costs are grouped by settlement time and include only fully priced calls. Check your provider bill for actual charges.")}</p></details>
+      {activity.length > 0 && <UsageActivity days={activity} />}
+      {(hasUsage || activity.length > 0) && <footer className="v2-usage-footer"><span>{timezone}</span>
+        <span>{t("更新于", "Updated")} {new Date(data.generated_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</span></footer>}
     </>}
   </div>;
 }

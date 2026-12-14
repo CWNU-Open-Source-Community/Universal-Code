@@ -140,8 +140,7 @@ describe("V2RunNetworkAuthorityControl", () => {
     renderControl("paused", "settings", {
       state: "network_disabled", reason: "run_network_disabled", remediation: "enable_network_allowlist",
     });
-    expect(await screen.findByText("选择规则搜索或完全访问以启用网页搜索")).toBeVisible();
-    expect(screen.getByText(/选择规则搜索或完全访问后，可使用已配置的搜索服务/u)).toBeVisible();
+    expect(await screen.findByText(/选择规则搜索或完全访问后，可使用已配置的搜索服务/u)).toBeVisible();
     expect(screen.queryByText("追加搜索后端主机后即可启用")).not.toBeInTheDocument();
   });
 
@@ -178,7 +177,7 @@ describe("V2RunNetworkAuthorityControl", () => {
   it("integrates the explicit search probe and model-settings recovery action", async () => {
     const user = userEvent.setup();
     const controls = renderControl();
-    await screen.findByText("当前 Run 模型：provider / model");
+    await screen.findByText("provider / model");
 
     await user.click(screen.getByRole("button", { name: "检查搜索连接" }));
     expect(await screen.findByText(/验证码或访问挑战/u)).toBeInTheDocument();
@@ -200,6 +199,8 @@ describe("V2RunNetworkAuthorityControl", () => {
 
     expect(controls.setRunWebAccess).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog", { name: "追加网页访问范围？" });
+    expect(within(dialog).getByText("docs.example.com")).toBeInTheDocument();
+    expect(within(dialog).queryByText("search.example.org")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "允许这些主机" }));
 
     await waitFor(() => expect(controls.setRunWebAccess).toHaveBeenCalledWith(

@@ -430,7 +430,7 @@ func pinnedTransport(host string, addresses []netip.Addr) http.RoundTripper {
 }
 
 func pinnedTransportWithProxy(host string, addresses []netip.Addr, proxyURL *url.URL, proxyErr error) *http.Transport {
-	return &http.Transport{
+	transport := &http.Transport{
 		Proxy: nil, DisableKeepAlives: true, DisableCompression: false,
 		ForceAttemptHTTP2: true, TLSHandshakeTimeout: 10 * time.Second,
 		MaxResponseHeaderBytes: 64 * 1024,
@@ -447,6 +447,17 @@ func pinnedTransportWithProxy(host string, addresses []netip.Addr, proxyURL *url
 			return dialPinnedWebTarget(ctx, addresses, proxyURL)
 		},
 	}
+	// Some proxies acknowledge CONNECT before contacting the origin. A dead
+	// first address then surfaces as EOF during TLS, before any HTTP bytes.
+	if proxyURL != nil && proxyErr == nil && len(addresses) > 1 {
+		transport.DialTLSContext = func(ctx context.Context, _, address string) (net.Conn, error) {
+			if address != net.JoinHostPort(host, "443") {
+				return nil, errors.New("unexpected web TLS destination")
+			}
+			return dialPinnedWebEndpoint(ctx, addresses, proxyURL, transport.TLSClientConfig)
+		}
+	}
+	return transport
 }
 
 func isRedirect(status int) bool {

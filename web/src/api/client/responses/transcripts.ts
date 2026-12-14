@@ -8,6 +8,7 @@ import {
   hasOnlyKeys,
   isRecord,
   isSHA256,
+  maxSupervisorExecutionRounds,
   safeBoundedCount,
   safePositiveInteger,
   validDate,
@@ -116,7 +117,7 @@ export function parseThreadTranscriptItem(value: unknown): ThreadTranscriptItemV
     value.detail.length === 0 || value.detail.length > 16_384 || value.detail.includes("\0")) ||
     value.position !== undefined && !safePositiveInteger(value.position) ||
     value.model_attempt !== undefined && !safePositiveInteger(value.model_attempt) ||
-    value.tool_round !== undefined && !safeBoundedCount(value.tool_round, 100) ||
+    value.tool_round !== undefined && !safeBoundedCount(value.tool_round, maxSupervisorExecutionRounds) ||
     (value.model !== undefined && !boundedText(value.model, 256)) ||
     (value.model_name !== undefined && !boundedText(value.model_name, 256))) {
     throw new APIRequestError("Thread transcript metadata is invalid", "INVALID_RESPONSE", 502);

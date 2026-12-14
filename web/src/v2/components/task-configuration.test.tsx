@@ -71,12 +71,12 @@ describe("TaskConfiguration presentation fixtures", () => {
     await act(async () => finish({ items: [{ ref: "old@1.0.0", name: "old", version: "1.0.0", token_upper_bound: 100 }], unavailable_count: 0 }));
     expect(screen.queryByRole("checkbox", { name: "old@1.0.0" })).not.toBeInTheDocument();
     result.rerender(<TaskConfiguration {...props} phase="plan" budget={{ max_turns: 20 }} onProjectSkillsChange={() => {}} />);
-    await screen.findByText("生效的执行上限");
+    await screen.findByText("配置来源");
     expect(list).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: "重新读取" }));
     await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
     result.rerender(<TaskConfiguration {...props} run={{ id: "existing-run" } as RunView} />);
-    await screen.findByText("已保存的执行上限");
+    await screen.findByText("配置来源");
     expect(list).toHaveBeenCalledTimes(3);
   });
 
@@ -153,9 +153,15 @@ describe("TaskConfiguration presentation fixtures", () => {
       return <TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" budget={budget} onBudgetChange={(next) => { changed(next); setBudget(next); }} />;
     }
     render(<Host />);
-    await screen.findByText("生效的执行上限");
-    expect(screen.getByText(/实际费用以供应商账单为准/)).toBeInTheDocument();
-    expect(screen.getAllByText("项目收窄").length).toBeGreaterThan(0);
+    await screen.findByText("配置来源");
+    expect(screen.getByText("按模型价格估算。")).toBeVisible();
+    expect(screen.getByRole("spinbutton", { name: "回合上限" })).toHaveAccessibleDescription("项目限制为 12");
+    expect(screen.getByRole("spinbutton", { name: "工具调用上限" })).toHaveAccessibleDescription("项目限制为 8");
+    fireEvent.click(screen.getByRole("button", { name: "配置来源" }));
+    const sources = screen.getByRole("dialog", { name: "配置来源" });
+    expect(sources).toHaveTextContent("项目限制");
+    expect(sources).toHaveTextContent("a".repeat(64));
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "回合上限" }), { target: { value: "50" } });
     expect(changed).toHaveBeenLastCalledWith({ max_turns: 50, max_tool_calls: 40 });
     fireEvent.click(screen.getByRole("button", { name: "恢复默认预算" }));
@@ -173,7 +179,7 @@ describe("TaskConfiguration presentation fixtures", () => {
     rerender(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" onValidityChange={validity} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("项目配置已拒绝");
     await waitFor(() => expect(validity).toHaveBeenLastCalledWith(false));
-    expect(screen.queryByText("生效的执行上限")).not.toBeInTheDocument();
+    expect(screen.queryByText("配置来源")).not.toBeInTheDocument();
   });
 
   it("discards a late preview after the selected workspace changes", async () => {
@@ -184,7 +190,7 @@ describe("TaskConfiguration presentation fixtures", () => {
     const firstSignal = client.previewTaskConfiguration.mock.calls[0][1] as AbortSignal;
     rerender(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-2" />);
     expect(firstSignal.aborted).toBe(true);
-    await screen.findByText("生效的执行上限");
+    await screen.findByText("配置来源");
     finish({ ...view(), project_disposition: "rejected", rejections: [{ field: "project_config", reason: "stale rejection" }] });
     await waitFor(() => expect(screen.queryByText(/stale rejection/)).not.toBeInTheDocument());
   });
@@ -205,14 +211,14 @@ describe("TaskConfiguration presentation fixtures", () => {
     expect(validity).not.toHaveBeenCalled();
     client.previewTaskConfiguration.mockResolvedValueOnce(view());
     fireEvent.click(screen.getByRole("button", { name: "重新读取" }));
-    await screen.findByText("生效的执行上限");
+    await screen.findByText("配置来源");
     await waitFor(() => expect(validity).toHaveBeenLastCalledWith(true));
   });
 
   it("reads an existing Run's pinned snapshot without offering edits or loading the live project", async () => {
     const client = clientFixture();
     render(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" run={{ id: "run-pinned" } as RunView} onBudgetChange={vi.fn()} />);
-    await screen.findByText("已保存的执行上限");
+    await screen.findByText("配置来源");
     expect(client.getRunTaskConfiguration).toHaveBeenCalledWith("run-pinned", expect.any(AbortSignal));
     expect(client.previewTaskConfiguration).not.toHaveBeenCalled();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
@@ -223,14 +229,14 @@ describe("TaskConfiguration presentation fixtures", () => {
     const first = clientFixture(), second = clientFixture(), displayed: boolean[] = [];
     second.getRunTaskConfiguration.mockImplementation(() => new Promise<TaskConfigurationView>(() => {}));
     function Host({ client }: { client: APIClient }) {
-      useLayoutEffect(() => { displayed.push(Boolean(screen.queryByText("已保存的执行上限"))); }, [client]);
+      useLayoutEffect(() => { displayed.push(Boolean(screen.queryByText("配置来源"))); }, [client]);
       return <TaskConfiguration client={client} workspaceID="workspace-1" run={{ id: "run-pinned" } as RunView} />;
     }
     const { rerender } = render(<Host client={first as unknown as APIClient} />);
-    await screen.findByText("已保存的执行上限");
+    await screen.findByText("配置来源");
     rerender(<Host client={second as unknown as APIClient} />);
     expect(displayed.at(-1)).toBe(false);
-    expect(screen.queryByText("已保存的执行上限")).not.toBeInTheDocument();
+    expect(screen.queryByText("配置来源")).not.toBeInTheDocument();
     await waitFor(() => expect(second.getRunTaskConfiguration).toHaveBeenCalledTimes(1));
   });
 
@@ -238,18 +244,20 @@ describe("TaskConfiguration presentation fixtures", () => {
     localStorage.setItem("universal-code.locale.v1", "en-US");
     const client = clientFixture();
     const { rerender, container } = render(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" onBudgetChange={vi.fn()} />);
-    await screen.findByText("Effective execution limits");
+    await screen.findByText("Configuration sources");
     expect(screen.getByRole("region", { name: "Task budget and project configuration" })).toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "Tool call limit" })).toHaveAttribute("placeholder", "Default 100");
     expect(screen.getByRole("spinbutton", { name: "Cost limit (USD)" })).toHaveAttribute("placeholder", "0 means unlimited");
-    expect(screen.getByText(/Check your provider bill for actual charges/)).toBeInTheDocument();
-    expect(screen.getByText("Applied to file-tool reads, searches and edits")).toBeInTheDocument();
+    expect(screen.getByText(/Estimated from model prices/)).toBeInTheDocument();
+    expect(screen.getByText("Excluded paths")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/[\u3400-\u9fff]/u);
     client.getRunTaskConfiguration.mockResolvedValue({ ...view(), budget: { max_turns: 30, max_tool_calls: 0 }, sources: view().sources.map((source) => ({ ...source, source: "snapshot" })) });
     rerender(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" run={{ id: "run-legacy" } as RunView} />);
-    await screen.findByText("Saved execution limits");
-    expect(screen.getAllByText("Existing run snapshot").length).toBeGreaterThan(0);
+    await screen.findByText("Configuration sources");
     expect(screen.getByText("Tool call limit").nextElementSibling).toHaveTextContent("Unlimited");
+    fireEvent.click(screen.getByRole("button", { name: "Configuration sources" }));
+    expect(screen.getAllByText("Existing run snapshot").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(container.textContent).not.toMatch(/[\u3400-\u9fff]/u);
     rerender(<TaskConfiguration client={client as unknown as APIClient} workspaceID="workspace-1" budget={{ max_turns: -1 }} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Budget exceeds the supported range.");

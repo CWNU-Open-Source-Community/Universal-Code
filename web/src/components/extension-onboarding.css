@@ -1,30 +1,106 @@
-.extension-onboarding { grid-column: 1 / -1; min-width: 0; padding: 16px; border: 1px solid var(--universal-code-border); border-radius: 14px; background: var(--universal-code-control); }
-.extension-onboarding summary { cursor: pointer; font-weight: 650; }
-.extension-onboarding p, .extension-review p { line-height: 1.6; overflow-wrap: anywhere; }
-.extension-form fieldset, fieldset.extension-form { display: grid; min-inline-size: 0; gap: 12px; margin: 0; padding: 0; border: 0; }
-.extension-form fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.extension-form label, .extension-review > label { display: grid; gap: 6px; min-width: 0; }
-.extension-form input:not([type=checkbox]), .extension-form select, .extension-form textarea, .extension-review textarea, .extension-review input:not([type=checkbox]), .extension-review select { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--universal-code-border); border-radius: 7px; color: var(--universal-code-text); background: var(--universal-code-control); font: inherit; }
-.extension-form textarea, .extension-review textarea { resize: vertical; }
-.extension-form p, .extension-form .extension-checks, .extension-form label:has(textarea) { grid-column: 1 / -1; }
-.extension-checks { display: flex; flex-wrap: wrap; gap: 12px; }
-.extension-checks label, .extension-review > label:has(input[type=checkbox]), fieldset.extension-form > label:has(input[type=checkbox]) { display: flex; align-items: flex-start; gap: 7px; line-height: 1.6; }
-.extension-checks input, .extension-review input, fieldset.extension-form input[type=checkbox] { flex: 0 0 auto; margin-top: 4px; }
-.extension-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--universal-code-border); overflow-wrap: anywhere; }
-.extension-review .settings-action, .extension-form .settings-action { justify-self: start; }
-.extension-review p { margin: 0; }
-.extension-tool-list { max-height: 160px; overflow-y: auto; font-family: var(--universal-code-font-mono); }
-.extension-scope-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.extension-scope-picker select { min-width: 160px; max-width: 100%; padding: 8px; }
-.extension-call-list { grid-column: 1 / -1; display: grid; gap: 10px; }
-.extension-call-list article { border: 1px solid var(--universal-code-border); border-radius: 10px; padding: 12px; overflow-wrap: anywhere; }
-.extension-call-list p { margin: 5px 0; }
-.extension-probe-results { max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
-.extension-fingerprint code, .extension-review code { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
-.extension-steps { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0 0 4px; padding: 0; list-style: none; }
-.extension-steps li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--universal-code-muted); font-size: 13px; }
-.extension-step-marker { display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; border: 1px solid var(--universal-code-border); border-radius: 50%; font-size: 12px; }
-.extension-steps .is-current { color: var(--universal-code-text); font-weight: 650; }
-.extension-steps .is-current .extension-step-marker { border-color: currentColor; }
-.extension-steps .is-complete .extension-step-marker { background: var(--universal-code-control); }
-@media (max-width: 680px) { .extension-form fieldset { grid-template-columns: minmax(0, 1fr); } }
+.extension-stack, .extension-form, .extension-form fieldset,
+.extension-form label, .extension-pair, .extension-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.extension-stack { line-height: 1.55; }
+.extension-stack :is(p, h3, ul, ol), .extension-form p { margin: 0; }
+.extension-stack h3, .extension-form legend { font-size: 14px; font-weight: 600; }
+.extension-stack :is(p, small), .extension-note {
+  color: var(--v2-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.extension-stack :is([role="alert"], .inline-warning), .extension-stack .is-danger,
+.extension-tools .is-danger { color: var(--v2-danger); }
+.extension-stack code, .extension-info code {
+  font: 12px/1.6 var(--universal-code-font-mono);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.extension-stack > .v2-settings-button, .extension-form .v2-settings-button { justify-self: start; }
+.extension-section { padding-top: 16px; border-top: 1px solid var(--v2-border); gap: 10px; }
+.extension-form fieldset, fieldset.extension-form {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.extension-form legend { padding: 0 0 7px; }
+.extension-form label { gap: 6px; font-weight: 500; font-size: 13px; }
+.extension-form input:not([type=checkbox], [hidden]), .extension-form select, .extension-form textarea,
+.extension-tools select {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--v2-ink);
+  background: var(--v2-control);
+  border: 1px solid var(--v2-border);
+  border-radius: var(--universal-code-radius-control);
+}
+.extension-form textarea { resize: vertical; }
+.extension-form textarea[readonly] { field-sizing: content; max-height: 10rem; }
+.extension-form input[type="checkbox"] {
+  flex: none;
+  margin: 4px 0 0;
+  accent-color: var(--universal-code-accent);
+}
+.extension-form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  font-weight: 400;
+  line-height: 1.6;
+  gap: 8px;
+}
+.extension-checks, .extension-tools, .extension-scope-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.extension-tools { justify-content: space-between; margin-block: 16px 10px; }
+.extension-scope-picker {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 8px;
+  color: var(--v2-muted);
+  font-size: 13px;
+  max-width: min(100%, 25rem);
+}
+.extension-tools select { width: auto; max-width: 100%; }
+.extension-pair { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); align-items: end; }
+.extension-info { display: grid; gap: 8px; margin: 0; font-size: 13px; min-width: 0; }
+.extension-info > div {
+  display: grid;
+  grid-template-columns: minmax(0, min(32%, 130px)) minmax(0, 1fr);
+  column-gap: 14px;
+  overflow-wrap: anywhere;
+}
+.extension-info dt { color: var(--v2-muted); }
+.extension-info dd { margin: 0; }
+.extension-info dd code { user-select: all; }
+.extension-list { max-height: 14rem; overflow: auto; padding-inline-start: 18px; }
+.extension-list li + li { margin-top: 5px; }
+.extension-inline-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.extension-inline-actions > * { max-width: 100%; }
+.extension-inline-actions .is-danger { margin-inline-start: auto; }
+.extension-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.extension-list-heading > h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.extension-empty-message { margin: 18px 0; color: var(--v2-muted); font-size: 14px; line-height: 1.6; }
+@media (max-width: 480px) {
+  .extension-info > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

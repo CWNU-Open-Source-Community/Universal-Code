@@ -1,32 +1,7 @@
-.v2-shared-settings { min-width: 0; color: var(--v2-ink); font-size: 14px; line-height: 1.6; }
-.v2-shared-settings .settings-page-section { max-width: none; padding: 0; }
-.v2-shared-settings .settings-page-section h1 { font-size: 24px; line-height: 1.4; }
-.v2-shared-settings .extension-heading { align-items: flex-start; gap: 16px; }
-.v2-shared-settings .extension-heading > h1 { min-width: 0; }
-.v2-shared-settings .extension-heading h1 { margin-top: 0; }
-.v2-shared-settings .extension-facts,
-.v2-shared-settings .extension-fingerprint,
-.v2-shared-settings .extension-card p { font-size: 13px; line-height: 1.6; }
-.v2-shared-settings .extension-card { background: var(--v2-control); border-color: var(--v2-border); }
-.v2-shared-settings .empty-state { background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: 12px; box-shadow: none; font-size: 13px; }
-.v2-shared-settings .extension-card header { flex-wrap: wrap; gap: 8px; }
-.v2-shared-settings .extension-target,
-.v2-shared-settings .extension-facts dd,
-.v2-shared-settings .model-route-row,
-.v2-shared-settings .provider-credential-row { overflow-wrap: anywhere; min-width: 0; }
-.v2-shared-settings .settings-action { border: 1px solid var(--v2-border); border-radius: 9px; background: var(--v2-control); color: var(--v2-ink); min-height: 34px; padding: 6px 12px; font: inherit; cursor: pointer; text-align: center; }
-.v2-shared-settings .settings-action:hover { background: var(--v2-control-hover); color: var(--v2-ink); }
-.v2-shared-settings .settings-action.danger { color: var(--v2-danger); }
-.v2-shared-settings .settings-action:disabled { opacity: .5; cursor: default; }
-.v2-shared-settings .settings-web-skill,
 .shared-skill-confirmation { display: grid; justify-items: start; gap: 12px; }
 .shared-skill-confirmation p { margin: 0; overflow-wrap: anywhere; }
 .shared-skill-confirmation label { display: flex; gap: 8px; align-items: flex-start; }
 .shared-skill-confirmation input { flex-shrink: 0; margin-top: 5px; }
-.v2-skill-settings-card,
-.v2-record-preferences { display: grid; gap: 20px; min-width: 0; padding: 20px; }
-.v2-skill-settings-card { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 16px; }
-.v2-skill-settings-card > p { margin: 0; overflow-wrap: anywhere; }
 .skill-package-registry-list { display: grid; gap: 16px; padding: 0; list-style: none; }
 .skill-package-registry-list > li { display: grid; gap: 8px; overflow-wrap: anywhere; }
 .skill-package-registry-controls,
@@ -36,34 +11,25 @@
 .skill-package-registry input { flex-shrink: 0; margin-top: 4px; }
 .desktop-skill-preview > footer { flex-wrap: wrap; }
 .desktop-skill-preview .desktop-dialog-actions { margin-inline-start: auto; }
-.v2-skill-settings-card > *,
-.v2-record-preferences > * { min-width: 0; max-width: 100%; }
-.v2-record-preferences > .settings-action { justify-self: start; }
-.v2-record-preferences > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.v2-record-preferences strong { overflow-wrap: anywhere; }
-.v2-settings-diagnostics { margin-top: 24px; border-top: 1px solid var(--v2-border); padding-top: 16px; }
-.v2-settings-diagnostics > summary { cursor: pointer; }
-.v2-shared-settings .settings-row-list > div,
-.v2-shared-settings .shortcut-list > div { font-size: 14px; gap: 14px; }
-.v2-shared-settings .settings-row-list dd { overflow-wrap: anywhere; }
-.v2-shared-settings .model-control-workspace { background: transparent; border: 0; box-shadow: none; padding: 0; }
-.v2-shared-settings .model-availability-body { padding: 0; overflow: visible; }
-.v2-shared-settings .model-availability-section { padding: 18px 0; }
-.v2-shared-settings .model-availability-section h3 { font-size: 16px; }
-.v2-shared-settings .model-route-row { grid-template-columns: minmax(70px, .65fr) minmax(0, 1.6fr) auto auto; font-size: 13px; }
-.v2-shared-settings .model-route-row select { max-width: 100%; min-width: 0; }
-.v2-shared-settings .run-execution-control { flex-wrap: wrap; }
-.v2-shared-settings .run-execution-control textarea { width: 100%; min-width: 0; font-size: 13px; line-height: 1.6; }
-.v2-shared-settings .provider-credential-row { grid-template-columns: minmax(0, 1fr) auto; }
-.v2-shared-settings .shortcut-list kbd { font-size: 13px; }
-@container secondary-page (max-width: 660px) {
-  .v2-skill-settings-card,
-  .v2-record-preferences { padding: 16px; }
-  .v2-record-preferences > div { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .v2-shared-settings .extension-heading { flex-wrap: wrap; }
-  .v2-shared-settings .extension-facts { grid-template-columns: minmax(0, 1fr); }
-  .v2-shared-settings .model-route-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .v2-shared-settings .model-route-row > strong,
-  .v2-shared-settings .model-route-row > select { grid-column: 1 / -1; }
-  .v2-shared-settings .settings-row-list > div { align-items: flex-start; }
+.v2-about { display: flex; align-items: center; gap: 16px; padding-block: 10px; }
+.v2-about > div { min-width: 0; overflow-wrap: anywhere; }
+.v2-about .v2-about-mark { flex: 0 0 54px; width: 54px; height: 54px; filter: none; }
+.v2-about .v2-about-mark > img { filter: none; width: 54px; height: 54px; border-radius: 10px; }
+.v2-about h2 { font-size: 19px; font-weight: 600; line-height: 1.4; margin: 0; }
+.v2-about span { color: var(--v2-muted); font-size: 13px; }
+.v2-settings-facts { display: grid; gap: 10px; margin: 0 0 18px; }
+.v2-settings-facts > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; }
+.v2-settings-facts dt { color: var(--v2-muted); }
+.v2-settings-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.v2-settings-dialog .safe-web-readiness {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--v2-border);
+  padding-top: 14px;
 }
+.v2-settings-dialog .safe-web-readiness > div { flex: 1 1 200px; min-width: 0; }
+.v2-settings-dialog .safe-web-readiness p { margin: 2px 0 0; font-size: 13px; color: var(--v2-muted); }
+.v2-settings-dialog .safe-web-readiness [role="alert"] { color: var(--v2-danger); }

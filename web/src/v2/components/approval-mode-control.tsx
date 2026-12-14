@@ -5,7 +5,7 @@ import type { ApprovalModeControlProps, ExecutionApprovalMode, FullActivationSta
 import { V2ConfirmDialog } from "./dialog";
 
 export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableReason,
-  pending, disabled = false, error, variant = "menu", selectionOnly = false, onRequestChange }: ApprovalModeControlProps) {
+  pending, disabled = false, error, variant = "menu", selectionOnly = false, effect, onRequestChange }: ApprovalModeControlProps) {
   const { t } = useLocale();
   const choices = [
     { mode: "ask", label: t("请求批准", "Request approval"), icon: UserCheck,
@@ -18,10 +18,6 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
       detail: t("允许文件、本机命令与公共网络访问，无需逐次批准。",
         "Allow file, local command, and public network access without per-operation approval.") },
   ] as const;
-  const activationLabels: Record<FullActivationState, string> = {
-    inactive: t("未激活", "inactive"), active: t("已激活", "active"),
-    unavailable: t("不可用", "unavailable"),
-  };
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<{
     mode: ExecutionApprovalMode; activation: FullActivationState;
@@ -38,13 +34,11 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
   const blocked = pending || disabled;
   const selected = choices.find((choice) => choice.mode === mode)!;
   const SelectedIcon = selected.icon;
-  const triggerLabel = selected.label + (mode === "full" ? selectionOnly
-    ? fullActivation !== "active" ? t(" · 待确认", " · confirmation needed") : ""
-    : ` · ${activationLabels[fullActivation]}` : "");
   const coldFull = mode === "full" && fullActivation === "inactive";
+  const triggerLabel = selected.label + (coldFull ? t(" · 待确认", " · confirmation needed")
+    : mode === "full" && fullActivation === "unavailable" ? t(" · 不可用", " · unavailable") : "");
   const unavailable = fullUnavailableReason?.trim() ||
     t("完全访问需要当前运行环境提供支持，请查看服务的权限配置。", "Full access requires runtime support. Check the service's permission configuration.");
-  const status = t(`完全访问${activationLabels[fullActivation]}`, `Full access ${activationLabels[fullActivation]}`);
   const confirmationOpen = confirmation !== null && confirmation.mode === mode &&
     confirmation.activation === fullActivation && !disabled && fullActivation !== "unavailable";
 
@@ -109,7 +103,7 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
   const options = <>
     <div aria-label={t("执行权限档位", "Execution approval modes")} className="v2-permission-options" role="group">
       {choices.map(({ mode: value, label, detail, icon: Icon }) => {
-        const active = value === mode;
+        const active = value === mode && (value !== "full" || fullActivation === "active");
         return <button aria-label={label} aria-describedby={`${id}-${value}${value === "full" && fullActivation === "unavailable" ? ` ${id}-unavailable` : ""}`}
           aria-checked={variant === "menu" ? active : undefined}
           aria-pressed={variant === "settings" ? active : undefined}
@@ -120,24 +114,17 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
           tabIndex={variant === "menu" ? -1 : undefined} type="button">
           <Icon aria-hidden="true" size={17} /><span><strong>{label}</strong>
             <small id={`${id}-${value}`}>{value === "full" && fullActivation === "unavailable"
-              ? t("当前不可用", "Currently unavailable") : value === "full" && active && !selectionOnly
-                ? `${detail} ${t("已选择", "Selected")} · ${activationLabels[fullActivation]}` : detail}</small></span>
+              ? t("当前不可用", "Currently unavailable") : value === "full" && coldFull
+                ? t("请重新确认后使用。", "Confirm again to use Full access.") : detail}</small></span>
           {active ? <Check aria-hidden="true" size={15} /> : null}
         </button>;
       })}
     </div>
-    {fullActivation === "unavailable" && <details className="v2-permission-availability">
+    {fullActivation === "unavailable" && (variant === "settings" ?
+      <p className="v2-permission-availability" id={`${id}-unavailable`}>{unavailable}</p> : <details className="v2-permission-availability">
       <summary>{t("查看完全访问的启用条件", "View Full access requirements")}</summary>
       <p id={`${id}-unavailable`}>{unavailable}</p>
-    </details>}
-    {coldFull && <button className="v2-permission-downgrade" disabled={blocked}
-      onClick={(event) => choose("full", event.currentTarget)}
-      role={variant === "menu" ? "menuitem" : undefined}
-      tabIndex={variant === "menu" ? -1 : undefined} type="button">
-      <ShieldOff aria-hidden="true" size={16} /><span><strong>{selectionOnly
-        ? t("确认完全访问权限", "Confirm Full access") : t("重新激活完全访问权限", "Reactivate Full access")}</strong>
-        {!selectionOnly && <small>{t("已保存选择；重新激活仍需确认。", "Your preference is saved; reactivation still requires confirmation.")}</small>}</span>
-    </button>}
+    </details>)}
   </>;
 
   return <div aria-busy={pending} className={`v2-permission-control is-${variant}`} ref={shellRef}>
@@ -171,19 +158,20 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
             : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
           items[next]?.focus();
         }} ref={menuRef} role="menu" tabIndex={-1}>
-        <header><strong>{t("执行权限", "Execution permissions")}</strong>{!selectionOnly && <span>{status}</span>}</header>{options}
+        <header><strong>{t("执行权限", "Execution permissions")}</strong>{effect && <span>{effect}</span>}</header>{options}
       </div>}
-    </> : <section aria-label={t("执行权限", "Execution permissions")} className="v2-settings-card v2-permission-settings-card"
+    </> : <section aria-label={t("执行权限", "Execution permissions")} className="v2-settings-section v2-permission-choices"
       ref={settingsRef} tabIndex={-1}>
-      <header><div><h2>{t("执行权限", "Execution permissions")}</h2>{!selectionOnly && <p>{status}</p>}</div></header>{options}
+      <h2>{t("执行权限", "Execution permissions")}</h2>
+      {effect && <p role="status">{effect}</p>}{options}
     </section>}
-    {pending && <span role="status">{t("正在更新权限…", "Updating permissions…")}</span>}
+    {pending && !selectionOnly && <span role="status">{t("正在更新权限…", "Updating permissions…")}</span>}
     {error && <p className="v2-inline-error" role="alert">{error.trim() || t("权限更新失败", "Failed to update permissions")}</p>}
     {confirmationOpen && <V2ConfirmDialog open busy={pending}
-      confirmLabel={selectionOnly ? t("确认", "Confirm") : coldFull ? t("确认重新激活", "Confirm reactivation") : t("确认启用", "Confirm activation")} danger
+      confirmLabel={selectionOnly || coldFull ? t("确认", "Confirm") : t("确认启用", "Confirm activation")} danger
       description={t("允许访问项目文件、执行本机命令和访问公共网络，无需逐次批准。可能造成数据丢失或敏感信息泄露；已设置的环境与网络限制仍然有效。",
         "Allow project file access, local commands, and public network access without per-operation approval. This may cause data loss or expose sensitive information. Configured environment and network restrictions still apply.")}
       onCancel={cancel} onConfirm={confirm} returnFocusRef={returnFocusRef}
-      title={selectionOnly ? t("确认完全访问权限？", "Confirm Full access?") : coldFull ? t("重新激活完全访问权限？", "Reactivate Full access?") : t("启用完全访问权限？", "Enable Full access?")} />}
+      title={selectionOnly || coldFull ? t("确认完全访问权限？", "Confirm Full access?") : t("启用完全访问权限？", "Enable Full access?")} />}
   </div>;
 }

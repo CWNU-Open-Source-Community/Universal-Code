@@ -45,7 +45,7 @@ it("uses the composer phase for native candidates and selects their exact pin be
   mount(client); const user = userEvent.setup();
   await user.type(await screen.findByRole("textbox", { name: "开始新对话" }), "使用手动选择的原生技能");
   await user.click(screen.getByRole("button", { name: "计划模式" }));
-  await user.click(screen.getByRole("button", { name: "任务预算与项目配置" }));
+  await user.click(screen.getByRole("button", { name: "任务配置" }));
   await user.click(await screen.findByRole("checkbox", { name: "native" }, { timeout: 5_000 }));
   expect(client.listTaskSkillCandidates).toHaveBeenCalledWith({ workspace_id: "workspace-first", surface: "code", phase: "plan", profile: "code" }, expect.any(AbortSignal));
   await user.click(screen.getByRole("checkbox", { name: /确认使用所选技能上下文/ }));
@@ -61,7 +61,7 @@ it("uses the composer phase for native candidates and selects their exact pin be
 it("retains budget edits through settings and submits all explicit ceilings with the original task draft", async () => {
   const client = fixture(); mount(client); const user = userEvent.setup();
   await user.type(await screen.findByRole("textbox", { name: "开始新对话" }), "使用这份草稿开始任务");
-  await user.click(screen.getByRole("button", { name: "任务预算与项目配置" }));
+  await user.click(screen.getByRole("button", { name: "任务配置" }));
   const turns = await screen.findByRole("spinbutton", { name: "回合上限" }, { timeout: 5_000 });
   fireEvent.change(turns, { target: { value: "20" } });
   fireEvent.change(screen.getByRole("spinbutton", { name: "工具调用上限" }), { target: { value: "30" } });
@@ -81,7 +81,7 @@ it.each(["disabled", "rules", "full"])("shares the %s web selection between sett
   const client = fixture(); mount(client); const user = userEvent.setup();
   await user.type(await screen.findByRole("textbox", { name: "开始新对话" }), "保持草稿并配置网页访问");
   await user.click(screen.getByRole("button", { name: "设置" }));
-  await user.click(await screen.findByRole("button", { name: "配置" }));
+  await user.click(await screen.findByRole("button", { name: "网页访问" }));
   await user.selectOptions(await screen.findByRole("combobox", { name: "网页搜索模式" }), mode);
   await user.click(screen.getByRole("button", { name: "返回应用" }));
   expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("保持草稿并配置网页访问");
@@ -98,7 +98,7 @@ it.each(["disabled", "rules", "full"])("shares the %s web selection between sett
 it("keeps invalid budget submission blocked after leaving configuration while the draft remains editable", async () => {
   const client = fixture(); mount(client); const user = userEvent.setup();
   await user.type(await screen.findByRole("textbox", { name: "开始新对话" }), "无效预算应保留草稿");
-  await user.click(screen.getByRole("button", { name: "任务预算与项目配置" }));
+  await user.click(screen.getByRole("button", { name: "任务配置" }));
   fireEvent.change(await screen.findByRole("spinbutton", { name: "回合上限" }), { target: { value: "0" } });
   expect(await screen.findByRole("alert")).toHaveTextContent("预算超出支持范围");
   await user.click(screen.getByRole("button", { name: "返回应用" }));
@@ -111,7 +111,7 @@ it("keeps invalid budget submission blocked after leaving configuration while th
   await user.click(screen.getByRole("button", { name: "修正任务配置" }));
   expect(await screen.findByRole("spinbutton", { name: "回合上限" })).toHaveValue(0);
   await user.click(screen.getByRole("button", { name: "恢复默认预算" }));
-  await screen.findByText("生效的执行上限");
+  await screen.findByText("配置来源");
   await user.click(screen.getByRole("button", { name: "返回应用" }));
   expect(await screen.findByRole("button", { name: "发送消息" })).toBeEnabled();
 });
@@ -122,7 +122,7 @@ it("keeps project rejections scoped to their own workspace after preview unmount
     project_disposition: "rejected", rejections: [{ field: "project_config", reason: "fixture project rejected" }] } as never));
   mount(client); const user = userEvent.setup();
   await user.type(await screen.findByRole("textbox", { name: "开始新对话" }), "第一项目草稿");
-  await user.click(screen.getByRole("button", { name: "任务预算与项目配置" }));
+  await user.click(screen.getByRole("button", { name: "任务配置" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("fixture project rejected");
   await user.click(screen.getByRole("button", { name: "返回应用" }));
   expect(await screen.findByRole("button", { name: "发送消息" })).toBeDisabled();
@@ -143,7 +143,7 @@ it.each(["close immediately", "edit a valid number", "preview read fails"])("ret
   else client.previewTaskConfiguration.mockImplementation(() => new Promise(() => undefined));
   mount(client); const user = userEvent.setup();
   await user.type(await screen.findByRole("textbox", { name: "开始新对话" }), "已知拒绝时保留草稿");
-  await user.click(screen.getByRole("button", { name: "任务预算与项目配置" }));
+  await user.click(screen.getByRole("button", { name: "任务配置" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("fixture project rejected");
   await user.click(screen.getByRole("button", { name: "返回应用" }));
   expect(await screen.findByRole("button", { name: "发送消息" })).toBeDisabled();
@@ -160,7 +160,7 @@ it.each(["close immediately", "edit a valid number", "preview read fails"])("ret
   if (action === "preview read fails") {
     client.previewTaskConfiguration.mockImplementation(async ({ workspace_id, budget }) => preview(workspace_id, budget));
     await user.click(screen.getByRole("button", { name: "修正任务配置" }));
-    await screen.findByText("生效的执行上限");
+    await screen.findByText("配置来源");
     await user.click(screen.getByRole("button", { name: "返回应用" }));
     expect(await screen.findByRole("button", { name: "发送消息" })).toBeEnabled();
   }

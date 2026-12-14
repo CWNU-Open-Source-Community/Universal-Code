@@ -18,8 +18,8 @@ export function TypographySettingsPanel() {
   };
   const isDefault = settings.messageSize === defaultTypography.messageSize && settings.codeSize === defaultTypography.codeSize;
   return <section className="v2-settings-section v2-typography-settings" aria-labelledby={`${id}-heading`}>
-    <header className="v2-typography-heading">
-      <h2 id={`${id}-heading`} title={t("字号设置保存在此设备。", "Font sizes are saved on this device.")}>{t("阅读字号", "Reading font sizes")}</h2>
+    <header className="v2-settings-heading">
+      <h2 id={`${id}-heading`}>{t("阅读字号", "Reading font sizes")}</h2>
       <div className="v2-setting-value"><button disabled={isDefault} onClick={() => update({ ...defaultTypography })} type="button">
         {t("还原字号", "Reset font sizes")}</button></div>
     </header>
@@ -36,8 +36,8 @@ export function TypographySettingsPanel() {
     </div>
     {error && <p className="v2-inline-error" role="alert">{error}</p>}
     <div className="v2-typography-preview" aria-label={t("字号预览", "Font size preview")}>
-      <p>{t("你好，今天想做些什么？", "Hello, what would you like to work on today?")}</p>
-      <pre><code>{'const message = "Hello";\nconsole.log(message);'}</code></pre>
+      <p>{t("你好，世界！", "Hello, world!")}</p>
+      <pre><code>{'const greeting = "Hello, world!"'}</code></pre>
     </div>
   </section>;
 }

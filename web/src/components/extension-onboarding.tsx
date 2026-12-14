@@ -1,32 +1,20 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { APIClient } from "../api/client";
 import type { ExtensionMCPServerView, ExtensionPluginInstallationView } from "../api/types";
 import { isBuiltinComputerUseServer } from "../api/computer-use";
 import { useLocale } from "../lib/locale";
-import { MCPCredentialControls } from "./mcp-credential-controls";
-import { MCPEnvironmentCredentialControls } from "./mcp-environment-credentials";
+import { capabilityLabel, extensionChange, InfoList } from "./extension-ui";
 import { parseMCPConfigLines } from "../api/mcp-config";
 import "./extension-onboarding.css";
 
 function Failure({ error }: { error: unknown }) {
   const { t } = useLocale();
-  return error ? <p className="inline-warning" role="alert">{error instanceof Error ? error.message : t("操作失败。保留当前输入后重试。", "Action failed. Keep your input and retry.")}</p> : null;
+  return error ? <p className="inline-warning" role="alert">{error instanceof Error ? error.message : t("操作失败，请重试。", "Action failed. Try again.")}</p> : null;
 }
 
-export function ExtensionSteps({ steps, current }: { steps: string[]; current: number }) {
-  const { t } = useLocale();
-  return <ol className="extension-steps" aria-label={t("接入步骤", "Setup steps")}>
-    {steps.map((step, index) => <li aria-current={index === current ? "step" : undefined}
-      className={index < current ? "is-complete" : index === current ? "is-current" : ""} key={step}>
-      <span className="extension-step-marker" aria-hidden="true">{index < current ? "✓" : index + 1}</span>
-      <span>{step}{index < current && <span className="sr-only">{t("（已完成）", " (complete)")}</span>}</span>
-    </li>)}
-  </ol>;
-}
-
-export function MCPRegistrationForm({ client, enabled, workspaceID, runID, capabilityKnown = true }: {
-  client: APIClient; enabled: boolean; workspaceID: string; runID: string; capabilityKnown?: boolean;
+export function MCPRegistrationForm({ client, enabled, workspaceID, runID, onAdded }: {
+  client: APIClient; enabled: boolean; workspaceID: string; runID: string; onAdded?: (id: string) => void;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -42,9 +30,9 @@ export function MCPRegistrationForm({ client, enabled, workspaceID, runID, capab
   const [headers, setHeaders] = useState("");
   const [scope, setScope] = useState("workspace");
   const [capabilities, setCapabilities] = useState<string[]>(["tools"]);
-  const registration = useMutation({
+  const registration = useMutation({ mutationKey: extensionChange,
     mutationFn: () => client.registerMCPServer({ version: "extension-control.v1", descriptor: {
-      protocol_version: "mcp-client.v3", id: id.trim(), name: name.trim(), transport,
+      protocol_version: "mcp-client.v3", id: id.trim(), name: name.trim() || id.trim(), transport,
       target: target.trim(), workspace_id: workspaceID, scope,
       ...(scope === "run" ? { run_id: runID } : {}),
       ...(transport === "stdio" && args ? { arguments: args.split(/\r?\n/u).filter(Boolean) } : {}),
@@ -55,33 +43,38 @@ export function MCPRegistrationForm({ client, enabled, workspaceID, runID, capab
       ...(transport !== "stdio" && credential.trim() ? { credential_ref: credential.trim() } : {}),
       declared_capabilities: capabilities, call_timeout_ms: 30_000, max_result_bytes: 65_536,
     } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["extensions"] }),
+    onSuccess: async ({ server }) => {
+      await queryClient.invalidateQueries({ queryKey: ["extensions"] });
+      onAdded?.(server.id);
+    },
   });
   const change = (update: () => void) => { update(); registration.reset(); };
-  return <details className="extension-onboarding"><summary>{t("登记 MCP Server", "Register MCP server")}</summary>
-    {!enabled && <p role="status">{!capabilityKnown ? t("MCP 接入能力尚未确认，请刷新状态。", "MCP onboarding capability is unconfirmed; refresh state.") :
-      t("当前服务未开放 MCP 登记或当前连接没有控制权限。请检查服务版本与控制连接。", "MCP registration is unavailable. Check the service version and control connection.")}</p>}
-    {!workspaceID && <p role="status">{t("先选择工作区，或打开一个任务。", "Select a workspace or open a task first.")}</p>}
+  return <>
     <form className="extension-form" onSubmit={(event) => { event.preventDefault(); registration.mutate(); }}>
       <fieldset disabled={!enabled || !workspaceID || registration.isPending}>
-        <label>{t("Server ID", "Server ID")}<input required maxLength={256} value={id} onChange={(event) => change(() => setID(event.target.value))} /></label>
-        <label>{t("显示名称", "Display name")}<input required maxLength={256} value={name} onChange={(event) => change(() => setName(event.target.value))} /></label>
-        <label>{t("传输方式", "Transport")}<select value={transport} onChange={(event) => change(() => setTransport(event.target.value))}>
-          <option value="streamable_http">HTTP / Streamable HTTP</option><option value="stdio">本地程序 / stdio</option>
-          <option value="sse">Legacy SSE</option><option value="websocket">WebSocket</option>
-        </select></label>
+        <div className="extension-pair">
+          <label>{t("服务 ID", "Server ID")}<input required maxLength={256} value={id} onChange={(event) => change(() => setID(event.target.value))} /></label>
+          <label>{t("显示名称", "Display name")}<input maxLength={256}
+            placeholder={id.trim() || t("默认使用服务 ID", "Defaults to server ID")} value={name}
+            onChange={(event) => change(() => setName(event.target.value))} /></label>
+        </div>
+        <div className="extension-pair">
+          <label>{t("传输方式", "Transport")}<select value={transport} onChange={(event) => change(() => setTransport(event.target.value))}>
+            <option value="streamable_http">Streamable HTTP</option><option value="stdio">{t("本地程序 (stdio)", "Local program (stdio)")}</option>
+            <option value="sse">SSE</option><option value="websocket">WebSocket</option>
+          </select></label>
+          {runID && <label>{t("适用范围", "Scope")}<select value={scope} onChange={(event) => change(() => setScope(event.target.value))}>
+            <option value="workspace">{t("工作区", "Workspace")}</option><option value="run">{t("仅本次执行", "This run only")}</option>
+          </select></label>}
+        </div>
         <label>{transport === "stdio" ? t("可执行文件绝对路径", "Absolute executable path") : transport === "websocket" ? t("服务器地址（WSS / 本机 WS）", "Server URL (WSS / local WS)") : t("服务器地址（HTTPS / 本机 HTTP）", "Server URL (HTTPS / local HTTP)")}
           <input required maxLength={4096} type={transport === "stdio" ? "text" : "url"} value={target}
             placeholder={transport === "stdio" ? "C:\\tools\\mcp-server.exe" : transport === "websocket" ? "wss://example.com/mcp" : "https://example.com/mcp"}
             onChange={(event) => change(() => setTarget(event.target.value))} /></label>
-        <label>{t("登记范围", "Registration scope")}<select value={scope} onChange={(event) => change(() => setScope(event.target.value))}>
-          <option value="workspace">工作区 / Workspace</option><option disabled={!runID} value="run">当前任务执行 / Current Run</option>
-        </select></label>
-        <p>{t("工作区", "Workspace")}: {workspaceID || "—"}{scope === "run" ? ` · Run: ${runID}` : ""}</p>
-        <div className="extension-checks" role="group" aria-label={t("声明能力", "Declared capabilities")}>
+        <div className="extension-checks" role="group" aria-label={t("请求的权限", "Requested access")}>
           {["tools", "resources", "prompts"].map((capability) => <label key={capability}><input type="checkbox"
             checked={capabilities.includes(capability)} onChange={(event) => change(() => setCapabilities((current) =>
-              event.target.checked ? [...current, capability] : current.filter((item) => item !== capability)))} />{capability}</label>)}
+              event.target.checked ? [...current, capability] : current.filter((item) => item !== capability)))} />{capabilityLabel(capability, t)}</label>)}
         </div>
         {transport === "stdio" ? <><label>{t("程序参数（每行一项，可选）", "Arguments (one per line, optional)")}
           <textarea rows={3} maxLength={8192} value={args} onChange={(event) => change(() => setArgs(event.target.value))} /></label>
@@ -91,25 +84,24 @@ export function MCPRegistrationForm({ client, enabled, workspaceID, runID, capab
             <textarea rows={3} maxLength={16384} value={environment} placeholder="NODE_ENV=production" onChange={(event) => change(() => setEnvironment(event.target.value))} /></label>
           <label>{t("环境凭据引用（每行 NAME=凭据名称）", "Environment credential references (NAME=credential-name per line)")}
             <textarea rows={3} maxLength={4096} value={environmentCredentials} placeholder="API_KEY=mcp-example" onChange={(event) => change(() => setEnvironmentCredentials(event.target.value))} /></label>
-          <p>{t("程序继承最小系统环境和以上显式值。秘密请填写凭据名称，登记后保存到系统凭据库。", "The program receives a minimal system environment plus these explicit values. Reference secrets by credential name, then store them after registration.")}</p>
-          </> : <><label>{t("固定非敏感 HTTP header（每行 Name: value）", "Fixed non-sensitive HTTP headers (Name: value per line)")}
-            <textarea rows={3} maxLength={16384} value={headers} placeholder="X-Project: example" onChange={(event) => change(() => setHeaders(event.target.value))} /></label>
-          <label>{t("凭据名称（认证时填写，登记后输入令牌）", "Credential name (for authentication; enter the token after registration)")}
+          <p>{t("程序仅继承必要的系统变量。请填写凭据名称，添加后再保存密钥。", "Only essential system variables are inherited. Use credential names here and save secrets after setup.")}</p>
+          </> : <><label>{t("请求头（每行 Name: value）", "HTTP headers (Name: value per line)")}
+            <textarea rows={2} maxLength={16384} value={headers} placeholder="X-Project: example" onChange={(event) => change(() => setHeaders(event.target.value))} /></label>
+          <label>{t("凭据名称（可选）", "Credential name (optional)")}
             <input maxLength={64} value={credential} placeholder="mcp-example" onChange={(event) => change(() => setCredential(event.target.value))} /></label>
-          <p>{t("HTTP / WS 明文地址限本机 loopback。认证与协议 header 由服务管理。", "Plain HTTP / WS is limited to local loopback. Authentication and protocol headers are managed by the service.")}</p></>}
-        <button className="settings-action" disabled={!id.trim() || !name.trim() || !target.trim() ||
+          <p>{t("请勿在请求头中填写密钥。需要认证时，为此服务指定专用凭据名称，添加后再授权。", "Keep secrets out of headers. For authentication, enter a unique credential name and authorize after setup.")}</p></>}
+        <button className="v2-settings-button is-primary" disabled={!id.trim() || !target.trim() ||
           capabilities.length === 0 || registration.isSuccess} type="submit">
-          {registration.isPending ? t("正在登记…", "Registering…") : t("提交登记", "Register descriptor")}</button>
+          {registration.isPending ? t("正在添加…", "Adding…") : t("添加服务", "Add server")}</button>
       </fieldset>
     </form>
-    {registration.data && <p role="status">{t("登记返回状态", "Registration returned state")}: {registration.data.server.state} ·
-      {t("下一步：按下方服务器的当前阶段继续。实际调用结果会记录在任务中。", "Next: follow the current server stage below. Actual call results are recorded in your task.")}</p>}
+    {registration.data && <p role="status">{t("服务已添加，等待审查。", "Server added for review.")}</p>}
     <Failure error={registration.error} />
-  </details>;
+  </>;
 }
 
-export function PluginImportForm({ client, enabled, sourceEnabled = false, capabilityKnown = true }: {
-  client: APIClient; enabled: boolean; sourceEnabled?: boolean; capabilityKnown?: boolean;
+export function PluginImportForm({ client, enabled, sourceEnabled = false, onAdded }: {
+  client: APIClient; enabled: boolean; sourceEnabled?: boolean; onAdded?: (id: string) => void;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -119,14 +111,14 @@ export function PluginImportForm({ client, enabled, sourceEnabled = false, capab
   const [url, setURL] = useState("");
   const [pin, setPin] = useState("");
   const [archivePath, setArchivePath] = useState("plugin.zip");
-  const imported = useMutation({
+  const imported = useMutation({ mutationKey: extensionChange,
     mutationFn: async () => {
-      if (source !== "upload" && !sourceEnabled) throw new Error(t("当前服务未开放 URL / Git 导入。", "URL / Git import is unavailable on this service."));
+      if (source !== "upload" && !sourceEnabled) throw new Error(t("当前服务只支持本地文件。", "This service only supports local files."));
       if (source !== "upload") return client.importPluginPackage({ version: "extension-control.v1",
         ...(source === "https" ? { archive_sha256: pin.trim() } : {}),
         source: { kind: source, url: url.trim(), ...(source === "git" ? { commit: pin.trim(), archive_path: archivePath.trim() } : {}) },
       });
-      if (!file || file.size === 0 || file.size > 4 * 1024 * 1024) throw new Error(t("请选择 1 字节至 4 MiB 的 Plugin ZIP 包。", "Choose a Plugin ZIP between 1 byte and 4 MiB."));
+      if (!file || file.size === 0 || file.size > 4 * 1024 * 1024) throw new Error(t("请选择非空且不超过 4 MiB 的 ZIP 文件。", "Choose a nonempty ZIP file up to 4 MiB."));
       const buffer = await file.arrayBuffer();
       const digest = await crypto.subtle.digest("SHA-256", buffer);
       const archive_sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -135,110 +127,100 @@ export function PluginImportForm({ client, enabled, sourceEnabled = false, capab
       for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
       return client.importPluginPackage({ version: "extension-control.v1", archive_sha256, archive_base64: btoa(binary) });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["extensions"] }),
+    onSuccess: async ({ installation }) => {
+      await queryClient.invalidateQueries({ queryKey: ["extensions"] });
+      onAdded?.(installation.id);
+    },
   });
   const change = (update: () => void) => { update(); imported.reset(); };
-  return <details className="extension-onboarding"><summary>{t("导入 Plugin ZIP", "Import Plugin ZIP")}</summary>
-    <p>{t("支持 plugin.v1 ZIP（最大 4 MiB）、固定 HTTPS 地址或 Git 提交。", "Accepts a plugin.v1 ZIP up to 4 MiB, a pinned HTTPS URL, or a Git commit.")}</p>
-    {!enabled && <p role="status">{!capabilityKnown ? t("Plugin 接入能力尚未确认，请刷新状态。", "Plugin onboarding capability is unconfirmed; refresh state.") :
-      t("当前服务未开放 Plugin 导入或当前连接没有控制权限。请检查服务版本与控制连接。", "Plugin import is unavailable. Check the service version and control connection.")}</p>}
-    <label>{t("导入来源", "Import source")}<select value={source} disabled={!enabled || imported.isPending}
+  return <div className="extension-form">
+    {sourceEnabled && <label>{t("导入来源", "Import source")}<select value={source} disabled={!enabled || imported.isPending}
       onChange={(event) => change(() => { setSource(event.target.value as "upload" | "https" | "git"); setPin(""); })}>
-      <option value="upload">{t("本地 ZIP", "Local ZIP")}</option><option disabled={!sourceEnabled} value="https">HTTPS URL + SHA-256</option><option disabled={!sourceEnabled} value="git">Git + commit</option>
-    </select></label>
-    {enabled && !sourceEnabled && <p>{t("当前服务支持本地 ZIP；URL / Git 导入需要服务端开放此能力。", "This service supports local ZIP imports. URL / Git imports require server support.")}</p>}
-    {source === "upload" ? <><input hidden ref={input} type="file" accept="application/zip,.zip" aria-label={t("选择 Plugin ZIP", "Choose Plugin ZIP")}
+      <option value="upload">{t("本地 ZIP", "Local ZIP")}</option><option value="https">HTTPS</option><option value="git">Git</option>
+    </select></label>}
+    {source === "upload" && <p>{t("选择不超过 4 MiB 的插件 ZIP 文件。", "Choose a plugin ZIP file up to 4 MiB.")}</p>}
+    {source === "upload" ? <><input hidden ref={input} type="file" accept="application/zip,.zip" aria-label={t("选择 ZIP 文件", "Choose ZIP file")}
       disabled={!enabled || imported.isPending} onChange={(event) => {
         const selected = event.target.files?.[0];
         if (selected) { setFile(selected); imported.reset(); }
         event.currentTarget.value = "";
       }} />
-    <button className="settings-action" disabled={!enabled || imported.isPending} onClick={() => input.current?.click()} type="button">
-      {t("选择 Plugin ZIP", "Choose Plugin ZIP")}</button>
-    {file && <div className="extension-review">
+    <button className="v2-settings-button is-primary" disabled={!enabled || imported.isPending} onClick={() => input.current?.click()} type="button">
+      {t("选择 ZIP 文件", "Choose ZIP file")}</button>
+    {file && <div className="extension-stack">
       <p>{file.name} · {file.size} bytes</p>
-      <button className="settings-action" disabled={!enabled || imported.isPending || imported.isSuccess}
-        onClick={() => imported.mutate()} type="button">{imported.isPending ? t("正在导入…", "Importing…") : t("暂存 Plugin 包", "Stage Plugin package")}</button>
+      <button className="v2-settings-button is-primary" disabled={!enabled || imported.isPending || imported.isSuccess}
+        onClick={() => imported.mutate()} type="button">{imported.isPending ? t("正在导入…", "Importing…") : t("导入", "Import")}</button>
     </div>}</> : <form className="extension-form" onSubmit={(event) => { event.preventDefault(); imported.mutate(); }}>
       <fieldset disabled={!enabled || !sourceEnabled || imported.isPending}>
         <label>{source === "git" ? t("Git 仓库 HTTPS 地址", "Git repository HTTPS URL") : t("ZIP 的 HTTPS 地址", "ZIP HTTPS URL")}
           <input required type="url" maxLength={4096} value={url} onChange={(event) => change(() => setURL(event.target.value))} /></label>
-        <label>{source === "git" ? t("完整 Git commit（40 或 64 位）", "Full Git commit (40 or 64 characters)") : "SHA-256"}
+        <label>{source === "git" ? t("提交哈希（40 或 64 位）", "Full Git commit (40 or 64 characters)") : "SHA-256"}
           <input required value={pin} maxLength={64} pattern={source === "git" ? "(?:[a-f0-9]{40}|[a-f0-9]{64})" : "[a-f0-9]{64}"}
             onChange={(event) => change(() => setPin(event.target.value))} /></label>
         {source === "git" && <label>{t("仓库内 ZIP 路径", "ZIP path in repository")}
           <input required value={archivePath} maxLength={512} onChange={(event) => change(() => setArchivePath(event.target.value))} /></label>}
-        <p>{t("点击获取即允许读取此固定来源。地址不能包含账号、密码、查询参数或重定向。", "Fetch authorizes reading this pinned source. URLs cannot contain credentials, query parameters, or redirects.")}</p>
-        <button className="settings-action" disabled={!url.trim() || !pin.trim() || imported.isSuccess} type="submit">
-          {imported.isPending ? t("正在获取…", "Fetching…") : t("获取并暂存 Plugin", "Fetch and stage Plugin")}</button>
+        <p>{t("下载时会访问该地址。请勿使用带账号、密码、查询参数或重定向的链接。", "Downloading contacts this address. Use a URL without credentials, query parameters or redirects.")}</p>
+        <button className="v2-settings-button is-primary" disabled={!url.trim() || !pin.trim() || imported.isSuccess} type="submit">
+          {imported.isPending ? t("正在获取…", "Fetching…") : t("下载并导入", "Download and import")}</button>
       </fieldset>
     </form>}
-    {imported.data && <p role="status">{t("导入返回状态", "Import returned state")}: {imported.data.installation.state} ·
-      {t("下一步：核对下方包来源、能力和指纹，按当前阶段继续审查或启用。", "Next: inspect the package source, capabilities, and fingerprint below, then follow its current review or enable stage.")}</p>}
+    {imported.data && <p role="status">{t("插件已导入，等待审查。", "Plugin imported for review.")}</p>}
     <Failure error={imported.error} />
-  </details>;
+  </div>;
 }
 
-export function MCPReviewControls({ client, server, onOpenTask, credentialCapability }: {
-  client: APIClient; server: ExtensionMCPServerView; onOpenTask?: (workspaceID?: string) => void; credentialCapability?: boolean;
+export function MCPReviewControls({ client, server, taskButton, busy }: {
+  client: APIClient; server: ExtensionMCPServerView; taskButton?: ReactNode; busy?: boolean;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const [confirmed, setConfirmed] = useState(false);
-  const [draftOpen, setDraftOpen] = useState(false);
   const builtin = isBuiltinComputerUseServer(server);
   const action = server.state === "capabilities_pending" ? "enable_capabilities" : "approve_discovery";
   const reviewable = ["staged", "disabled", "quarantined", "capabilities_pending"].includes(server.state);
-  const review = useMutation({ mutationFn: () => client.reviewMCPServer(server.id, {
+  const review = useMutation({ mutationKey: extensionChange, mutationFn: () => client.reviewMCPServer(server.id, {
     version: "extension-control.v1", action, expected_descriptor_fingerprint: server.descriptor_fingerprint,
     ...(action === "enable_capabilities" ? { expected_capability_fingerprint: server.capabilities.fingerprint } : {}),
   }), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["extensions"] }) });
-  const firstTool = server.capabilities.tools[0] ?? t("（选择工具）", "(choose a tool)");
-  const draft = t(`请在当前任务中通过现有 MCP 权限与审批路径调用 Server ${server.id} 的工具 ${firstTool}，使用该工具需要的明确参数。请报告实际调用结果、调用状态以及任务中的证据。`,
-    `In this task, call tool ${firstTool} on MCP server ${server.id} through the existing task permissions and approval flow, with explicit arguments required by the tool. Report the actual result, call status, and evidence in the task.`);
-  return <div className="extension-review">
-    {builtin && <p>{t("Windows Computer Use 随宿主自动登记，操作时沿用当前任务的 Agent 权限与审批。", "Windows Computer Use is registered automatically by the host. App control follows the current task's Agent permissions and approvals.")}</p>}
-    {!builtin && server.state !== "revoked" && <ExtensionSteps current={server.state === "enabled" ? 3 : server.state === "capabilities_pending" ? 2 : server.state === "discovery_approved" ? 1 : 0}
-      steps={[t("核对登记", "Review registration"), t("批准并发现", "Approve and discover"), t("审查并启用", "Review and enable"), t("任务中调用", "Call in a task")]} />}
-    {!builtin && (server.transport === "stdio" ? <MCPEnvironmentCredentialControls client={client} server={server} capability={credentialCapability} /> :
-      <MCPCredentialControls client={client} server={server} capability={credentialCapability} />)}
-    {server.cwd && <p>{t("工作目录", "Working directory")}: {server.cwd}</p>}
-    {server.env && Object.keys(server.env).length > 0 && <p>{t("显式非敏感环境", "Explicit non-sensitive environment")}: {Object.entries(server.env).map(([name, value]) => `${name}=${value}`).join(" · ")}</p>}
-    {server.headers && Object.keys(server.headers).length > 0 && <p>{t("固定 HTTP header", "Fixed HTTP headers")}: {Object.entries(server.headers).map(([name, value]) => `${name}: ${value}`).join(" · ")}</p>}
-    {!client.hasExtensionControl && <p role="status">{t("当前为只读连接。审查或启用需要控制权限。", "Read-only connection. Review and enablement require control access.")}</p>}
-    {server.state === "enabled" && <p>{t("调用工具仍需当前任务授权。", "Tool calls still require permission from the task.")}</p>}
-    {server.state === "revoked" && <p>{t("重新接入需要登记并审查新的服务器描述符。", "To reconnect, register and review a new server descriptor.")}</p>}
-    {server.health_message && <p className="inline-warning">{server.health_message}</p>}
-    <p>{t("已发现能力", "Discovered capabilities")}: {server.capabilities.negotiated.join(", ") || "—"}</p>
-    {server.state === "enabled" && server.capabilities.tools.length + server.capabilities.resources.length + server.capabilities.prompts.length + (server.capabilities.resource_templates?.length ?? 0) === 0 && <p>{t("未发现工具、资源、资源模板或 Prompt，请重新发现并检查服务器发布的能力。",
-      "No tools, resources, resource templates, or prompts were discovered. Rediscover and check the server's published capabilities.")}</p>}
-    {server.capabilities.tools.length > 0 && <p className="extension-tool-list">{server.capabilities.tools.join(", ")}</p>}
-    {server.capabilities.resources.length > 0 && <p className="extension-tool-list">Resources: {server.capabilities.resources.join(", ")}</p>}
-    {(server.capabilities.resource_templates?.length ?? 0) > 0 && <p className="extension-tool-list">Resource templates: {server.capabilities.resource_templates?.join(", ")}</p>}
-    {server.capabilities.prompts.length > 0 && <p className="extension-tool-list">Prompts: {server.capabilities.prompts.join(", ")}</p>}
-    {server.capabilities.prompt_details?.map((prompt) => <details className="extension-tool-list" key={prompt.name}>
-      <summary>Prompt: {prompt.name}</summary>
-      {prompt.arguments.length === 0 ? <p>{t("此 Prompt 无参数。", "This prompt has no arguments.")}</p> : <ul>{prompt.arguments.map((argument) =>
+  const tool = server.capabilities.tools[0];
+  const draft = t(`请按当前任务的权限和审批要求，调用 MCP 服务 ${server.id} 的 ${tool} 工具并报告结果。`,
+    `Call ${tool} on MCP server ${server.id} with this task's permissions and approvals. Report the result.`);
+  const published = server.capabilities;
+  const noTools = !published.tools.length && !published.resources.length && !published.prompts.length && !published.resource_templates?.length;
+  return <div className="extension-form">
+    {builtin && <p>{t("Windows 应用操作遵循当前任务的权限和审批要求。", "Windows app control uses this task’s permissions and approvals.")}</p>}
+    {!client.hasExtensionControl && <p role="status">{t("当前连接仅可查看服务。", "This connection has read-only access.")}</p>}
+    {server.state === "revoked" && <p>{t("重新添加并审查服务后才能连接。", "Add and review the server again to reconnect.")}</p>}
+    {server.state === "enabled" && noTools && <p>{t("未找到工具、资源或提示词。请重新获取能力。", "No tools, resources or prompts found. Rediscover capabilities.")}</p>}
+    {!noTools && <InfoList items={[
+      [t("工具", "Tools"), published.tools.join(", ")],
+      [t("资源", "Resources"), published.resources.join(", ")],
+      [t("资源模板", "Resource templates"), published.resource_templates?.join(", ")],
+      [t("提示词", "Prompts"), !published.prompt_details?.length && published.prompts.join(", ")],
+    ]} />}
+    {published.prompt_details?.map((prompt) => <section key={prompt.name}>
+      <h3>{t("提示词", "Prompt")} {prompt.name}</h3>
+      {prompt.arguments.length === 0 ? <p>{t("无需参数", "No arguments")}</p> : <ul className="extension-list">{prompt.arguments.map((argument) =>
         <li key={argument.name}><code>{argument.name}</code> · {argument.required ? t("必填", "Required") : t("可选", "Optional")}
-          {argument.description ? ` · ${argument.description}` : ""}</li>)}</ul>}
-    </details>)}
-    {reviewable && <>
-      <label><input checked={confirmed} disabled={review.isPending} onChange={(event) => setConfirmed(event.target.checked)} type="checkbox" />
-        {action === "enable_capabilities" ? t("我已核对当前能力指纹与所有发现列表", "I reviewed this capability fingerprint and all discovered lists") : t("我已核对描述符，允许连接并发现能力", "I reviewed this descriptor and permit connection for discovery")}</label>
-      <button className="settings-action" disabled={!client.hasExtensionControl || !confirmed || review.isPending}
-        onClick={() => review.mutate()} type="button">{action === "enable_capabilities" ? t("审查并启用能力", "Review and enable capabilities") : t("批准能力发现", "Approve discovery")}</button>
+          {argument.description ? " · " + argument.description : ""}</li>)}</ul>}
+    </section>)}
+    {reviewable && client.hasExtensionControl && <>
+      <label><input checked={confirmed} disabled={review.isPending || busy} onChange={(event) => setConfirmed(event.target.checked)} type="checkbox" />
+        {action === "enable_capabilities" ? t("我已核对能力指纹和完整列表，允许启用这些能力。", "I verified the fingerprint and full list and approve these capabilities.") : t("我已核对配置，允许连接服务并获取能力列表。", "I verified the configuration and allow a connection to discover capabilities.")}</label>
+      <button className="v2-settings-button is-primary" disabled={!confirmed || review.isPending || busy}
+        onClick={() => review.mutate()} type="button">{action === "enable_capabilities" ? t("启用服务", "Enable server") : t("批准连接", "Approve connection")}</button>
     </>}
-    {server.state === "enabled" && server.capabilities.tools.length > 0 && <>
-      <button className="settings-action" onClick={() => setDraftOpen((value) => !value)} type="button">{t("生成首次调用任务草稿", "Prepare first-call task draft")}</button>
-      {draftOpen && <label>{t("调用任务草稿（复制到任务中发送）", "Task draft (copy and send in your task)")}<textarea readOnly rows={4} value={draft} onFocus={(event) => event.currentTarget.select()} /></label>}
-      {onOpenTask && <button className="settings-action" onClick={() => onOpenTask(server.workspace_id)} type="button">{t("打开任务输入区", "Open task composer")}</button>}
-    </>}
+    {server.state === "enabled" && tool && <div className="extension-section">
+      <label>{t("调用示例", "Example request")}<textarea readOnly rows={3} value={draft} onFocus={(event) => event.currentTarget.select()} /></label>
+      {taskButton}
+    </div>}
     <Failure error={review.error} />
   </div>;
 }
 
-export function PluginReviewControls({ client, installation }: {
-  client: APIClient; installation: ExtensionPluginInstallationView;
+export function PluginReviewControls({ client, installation, busy }: {
+  client: APIClient; installation: ExtensionPluginInstallationView; busy?: boolean;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -246,27 +228,34 @@ export function PluginReviewControls({ client, installation }: {
   const [capabilities, setCapabilities] = useState<string[]>([]);
   const approve = ["staged", "quarantined"].includes(installation.state);
   const enable = ["approved", "disabled"].includes(installation.state);
-  const review = useMutation({ mutationFn: () => client.reviewPluginInstallation(installation.id, {
+  const review = useMutation({ mutationKey: extensionChange, mutationFn: () => client.reviewPluginInstallation(installation.id, {
     version: "extension-control.v1", action: approve ? "approve" : "enable",
     expected_package_fingerprint: installation.package_fingerprint, expected_generation: installation.generation,
     confirm_untrusted: confirmed, ...(approve ? {} : { capabilities }),
   }), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["extensions"] }) });
-  return <div className="extension-review">
-    {(approve || enable || installation.state === "enabled") && <ExtensionSteps current={approve ? 0 : enable ? 1 : 2}
-      steps={[t("审查包信息", "Review package"), t("选择并启用能力", "Choose and enable capabilities"), t("任务中使用", "Use in a task")]} />}
-    {!client.hasExtensionControl && <p role="status">{t("当前连接为只读。连接具备控制权限的服务后可审查并启用此包。", "This connection is read-only. Connect with control access to review and enable this package.")}</p>}
-    {installation.state === "enabled" && installation.enabled_capabilities.includes("mcp_servers") && <p>{t("使用 MCP 前需完成服务器发现与能力审查。", "MCP requires server discovery and capability review before use.")}</p>}
-    <p>{t("声明能力", "Declared capabilities")}: {installation.manifest.capabilities.join(", ") || "—"}</p>
-    {(approve || enable) && <>
-      {enable && <div className="extension-checks" role="group" aria-label={t("启用 Plugin 能力", "Enable Plugin capabilities")}>
-        {installation.manifest.capabilities.map((capability) => <label key={capability}><input type="checkbox" disabled={review.isPending}
-          checked={capabilities.includes(capability)} onChange={(event) => setCapabilities((current) =>
-            event.target.checked ? [...current, capability] : current.filter((item) => item !== capability))} />{capability}</label>)}
-      </div>}
-      <label><input type="checkbox" checked={confirmed} disabled={review.isPending} onChange={(event) => setConfirmed(event.target.checked)} />
-        {t("我已核对包指纹，并明确允许此不受信任包的本次审查或启用", "I reviewed the package fingerprint and explicitly allow this untrusted review or enable action")}</label>
-      <button className="settings-action" disabled={!client.hasExtensionControl || !confirmed || review.isPending || (enable && capabilities.length === 0)}
-        onClick={() => review.mutate()} type="button">{approve ? t("审查 Plugin 包", "Review Plugin package") : t("启用所选能力", "Enable selected capabilities")}</button>
+  return <div className="extension-form">
+    {!client.hasExtensionControl && <p role="status">{t("当前连接仅可查看。", "This connection is read-only.")}</p>}
+    {installation.state === "enabled" && installation.enabled_capabilities.some((value) => value === "mcp_servers" || value === "mcp") &&
+      <p>{t("请在 MCP 服务中审查并启用工具。", "Review and enable tools under MCP servers.")}</p>}
+    {!enable && installation.state !== "enabled" && <InfoList items={[
+      [t("请求的权限", "Requested access"), installation.manifest.capabilities.map((name) => capabilityLabel(name, t)).join(", ")],
+    ]} />}
+    {enable && <fieldset disabled={!client.hasExtensionControl || review.isPending || busy}>
+      <legend>{t("启用哪些功能", "Capabilities to enable")}</legend>
+      <div className="extension-checks">
+        {installation.manifest.capabilities.map((capability) => <label key={capability}><input type="checkbox"
+          checked={capabilities.includes(capability)} onChange={(event) => {
+            setConfirmed(false);
+            setCapabilities((current) => event.target.checked ? [...current, capability] : current.filter((item) => item !== capability));
+          }} />{capabilityLabel(capability, t)}</label>)}
+      </div>
+    </fieldset>}
+    {client.hasExtensionControl && (approve || enable) && <>
+      <label><input type="checkbox" checked={confirmed} disabled={review.isPending || busy} onChange={(event) => setConfirmed(event.target.checked)} />
+        {approve ? t("我已核对来源和包指纹，确认审查此未受信任的包。", "I verified the source and fingerprint and approve this untrusted package.")
+          : t("我已核对包指纹，允许此未受信任的包使用所选功能。", "I verified the fingerprint and allow this untrusted package to use the selected capabilities.")}</label>
+      <button className="v2-settings-button is-primary" disabled={!confirmed || review.isPending || busy || (enable && capabilities.length === 0)}
+        onClick={() => review.mutate()} type="button">{approve ? t("通过审查", "Approve package") : t("启用所选功能", "Enable selected capabilities")}</button>
     </>}
     <Failure error={review.error} />
   </div>;

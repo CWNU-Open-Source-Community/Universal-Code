@@ -9,6 +9,7 @@ import { APIRequestError, APIClient } from "../../api/client";
 import type { ApprovalPreviewView, ThreadDetailView, ThreadExecutionView, ThreadTranscriptItemView, WorkspaceView } from "../../api/types";
 import { V2Conversation } from "./conversation";
 import { v2QueryKeys } from "../query-keys";
+import { V2RecoveryProvider } from "../recovery-storage";
 import { v2FileReferenceKey, type V2FileReference } from "./file-context";
 import { fullPermissionNotReadyMessage } from "../../lib/local-ui-message";
 
@@ -28,7 +29,7 @@ function recoveredThread(threadID: string): ThreadDetailView {
   } as unknown as ThreadDetailView;
 }
 
-function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: Partial<APIClient> = {}) {
+function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: Partial<APIClient> = {}, scopeID?: string) {
   const client = { hasThreadControl: true, submitThreadTurn,
     get: vi.fn((path: string) => Promise.resolve(recoveredThread(path.split("/").at(-1)!))),
     getPage: vi.fn().mockResolvedValue({ items: [], page: { limit: 100 }, requestID: "fixture" }),
@@ -46,7 +47,7 @@ function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: P
           expected === undefined || current[threadID] === expected ? { ...current, [threadID]: next } : current)} />
     </QueryClientProvider>;
   }
-  return { ...render(<Harness />), queryClient };
+  return { ...render(scopeID ? <V2RecoveryProvider client={client} scopeID={scopeID}><Harness /></V2RecoveryProvider> : <Harness />), queryClient };
 }
 
 async function submitOriginal(user: ReturnType<typeof userEvent.setup>) {
@@ -58,6 +59,15 @@ async function submitOriginal(user: ReturnType<typeof userEvent.setup>) {
 
 function failedTurn(message = "This turn could not complete") {
   return new APIRequestError(message, "UNAVAILABLE", 503, "failed-turn", undefined, undefined, true);
+}
+
+async function expectDiagnostic(message: string, alert = screen.getByRole("alert")) {
+  expect(alert).not.toHaveTextContent(message);
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  try {
+    await act(async () => fireEvent.click(within(alert).getByRole("button", { name: "复制错误详情" })));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(message));
+  } finally { writeText.mockRestore(); }
 }
 
 function failureItem(sourceRef: string, sequence: number, detail: string): ThreadTranscriptItemView {
@@ -131,7 +141,7 @@ it.each(["absent", "different-message", "different-sequence"])("keeps the local 
   renderRecovery(submit, { getPage: vi.fn().mockResolvedValue({ items: transcript, page: { limit: 100 }, requestID: "unmatched-failure" }) });
   const input = await submitOriginal(userEvent.setup());
   await screen.findByText(/本轮执行未完成/);
-  expect(screen.getByRole("alert")).toHaveTextContent("specific current failure");
+  await expectDiagnostic("specific current failure");
   expect(within(input.closest("form")!).queryByRole("alert")).not.toBeInTheDocument();
   await waitFor(() => expect(input).toHaveValue(""));
   expect(submit).toHaveBeenCalledTimes(1);
@@ -154,7 +164,7 @@ it("preserves a newer draft and new file selection when the current input has a 
     { thread_id: "thread-a", run_id: "run-thread-a", message_id: "original-message", event_sequence: 42 })));
   await waitFor(() => expect(queryClient.getQueryData(key)).toEqual([later]));
   expect(input).toHaveValue("A newer unsent draft");
-  expect(screen.getByRole("alert")).toHaveTextContent("sealed execution failure");
+  await expectDiagnostic("sealed execution failure");
   expect(submit).toHaveBeenCalledTimes(1);
 });
 
@@ -189,9 +199,11 @@ it("does not treat a sealed original-key confirmation as acceptance of a newer r
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(4));
   expect(submit.mock.calls[2]).toEqual(submit.mock.calls[0]);
   expect(submit.mock.calls[3]![2]).not.toBe(submit.mock.calls[0]![2]);
-  expect(input).toHaveValue("A new requirement");
+  expect(input).toHaveValue("");
+  expect(screen.getByText("A new requirement").closest(".v2-user-turn")).toBeVisible();
   await act(async () => rejectNew(failedTurn("new request failure without sealed reference")));
-  await screen.findByText("new request failure without sealed reference");
+  await waitFor(() => expect(input).toHaveValue("A new requirement"));
+  await expectDiagnostic("new request failure without sealed reference", screen.getAllByRole("alert").at(-1)!);
   expect(input).toHaveValue("A new requirement");
 });
 
@@ -327,11 +339,13 @@ it("refocuses the same draft after the last confirmed decision even if refreshin
   approvalQueue.mockRejectedValue(new Error("Queue offline"));
   await act(async () => { queryClient.setQueryData(v2QueryKeys.approvals(runID), { ...empty, items }); });
   const first = await screen.findByRole("article", { name: /one\.example\.org/ });
-  const second = await screen.findByRole("article", { name: /two\.example\.org/ });
+  expect(screen.getAllByRole("article")).toHaveLength(1);
   await user.click(within(first).getByRole("button", { name: "拒绝" }));
   expect(await screen.findByText(/Queue offline/)).toBeVisible();
   expect(first).not.toBeInTheDocument();
+  const second = await screen.findByRole("article", { name: /two\.example\.org/ });
   expect(second).toBeVisible();
+  expect(screen.getByText("已拒绝读取 one.example.org")).toBeVisible();
   expect(input).toBeVisible();
   await user.click(within(second).getByRole("button", { name: "拒绝" }));
   await waitFor(() => expect(input).toHaveFocus());
@@ -385,7 +399,9 @@ it("uses the composer's primary action for stopping and for sending a new requir
   expect(screen.queryByRole("button", { name: "停止当前执行" })).not.toBeInTheDocument();
   await user.click(form.getByRole("button", { name: "发送消息" }));
   expect(await form.findByRole("button", { name: "停止当前执行" })).toBeEnabled();
-  expect(input).toHaveValue("A new requirement");
+  expect(input).toHaveValue("");
+  expect(screen.getByText("A new requirement").closest(".v2-user-turn")).toBeVisible();
+  expect(form.queryByRole("button", { name: "编写下一条" })).not.toBeInTheDocument();
   await act(async () => acceptFollowUp());
   await waitFor(() => expect(input).toHaveValue(""));
   expect(submit).toHaveBeenCalledOnce();
@@ -494,7 +510,7 @@ it.each(["stopping", "stop_failed"] as const)("keeps a draft editable while %s p
   const input = await screen.findByRole("textbox", { name: "继续对话" });
   await user.type(input, "Next requirement");
   await screen.findByText(state === "stopping"
-    ? "正在停止执行。可以继续编辑，停止完成后再发送。"
+    ? "正在停止"
     : "停止尚未完成。请重试停止，确认后再发送；已受理的要求会保留。");
   expect(input).toHaveValue("Next requirement");
   expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
@@ -589,7 +605,7 @@ it("retains the edited request without sending it when automatic confirmation re
   expect(submit).toHaveBeenCalledTimes(4);
   expect(submit.mock.calls.every((call) => JSON.stringify(call) === JSON.stringify(submit.mock.calls[0]))).toBe(true);
   expect(input).toHaveValue("New unsent draft");
-  expect(screen.getByRole("alert")).toHaveTextContent("connection unavailable");
+  await expectDiagnostic("connection unavailable");
   expect(within(input.closest("form")!).queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -603,7 +619,7 @@ it("clears a stale Composer error after repeated original-key confirmation event
   const input = await submitOriginal(user);
   const form = input.closest("form")!;
   await screen.findByRole("button", { name: "重试核对" });
-  expect(screen.getByRole("alert")).toHaveTextContent("automatic recheck lost");
+  await expectDiagnostic("automatic recheck lost");
   expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "重试核对" }));
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(4));
@@ -630,7 +646,7 @@ it("attributes an old confirmation error to its original key even when Send was 
   await user.click(screen.getByRole("button", { name: "发送消息" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "重试核对" })).toBeEnabled());
   expect(submit).toHaveBeenCalledTimes(4);
-  expect(screen.getByRole("alert")).toHaveTextContent("Thread message response violated its continuation contract");
+  await expectDiagnostic("Thread message response violated its continuation contract");
   expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
   expect(input).toHaveValue("New unsent draft");
 
@@ -647,9 +663,34 @@ it("attributes an old confirmation error to its original key even when Send was 
   expect(submit).toHaveBeenCalledTimes(7);
   expect(submit.mock.calls[5]![2]).not.toBe(submit.mock.calls[0]![2]);
   expect(submit.mock.calls[5]![1]).toMatchObject({ content: "New unsent draft" });
-  expect(screen.getByRole("alert")).toHaveTextContent("The new request has a different failure");
+  await expectDiagnostic("The new request has a different failure");
   expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
   expect(input).toHaveValue("New unsent draft");
+});
+
+it("does not block another thread while a stopped request is being checked", async () => {
+  let finish!: (value: unknown) => void;
+  const inspect = vi.fn().mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const submit = vi.fn().mockRejectedValueOnce(new APIRequestError("interrupted", "CANCELLED", 499))
+    .mockResolvedValueOnce({ steering: { id: "other-thread-message" } });
+  renderRecovery(submit, { baseURL: "/api/v1", inspectThreadTurnRequest: inspect }, "late-interrupt-check");
+  const user = userEvent.setup();
+  const original = await submitOriginal(user);
+  await screen.findByText("正在核对消息…");
+  expect(screen.queryByText("已停止")).not.toBeInTheDocument();
+  expect(inspect).toHaveBeenCalledWith("thread-a", submit.mock.calls[0][2], undefined);
+  fireEvent.change(original, { target: { value: "New request" } });
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Open other task" }));
+  await screen.findByText("Conversation thread-b");
+  const other = await screen.findByRole("textbox", { name: "继续对话" });
+  await user.type(other, "Other task");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  expect(submit.mock.calls[1][0]).toBe("thread-b");
+  await act(async () => finish({ kind: "turn", workspace_id: "workspace-1", thread_id: "thread-a",
+    state: "not_received", settled: false }));
+  expect(screen.queryByRole("button", { name: "重试核对" })).not.toBeInTheDocument();
 });
 
 it("does not clear another task's error or draft when an automatic confirmation returns late", async () => {
@@ -668,11 +709,11 @@ it("does not clear another task's error or draft when an automatic confirmation 
   await user.click(screen.getByRole("button", { name: "发送消息" }));
   const otherForm = otherInput.closest("form")!;
   const otherError = await screen.findByRole("alert");
-  expect(otherError).toHaveTextContent("本轮执行未完成，失败记录与已完成的修改会保留。可以直接发送“继续”或补充要求。");
+  expect(otherError).toHaveTextContent("本轮执行未完成，可发送新消息继续。");
   expect(within(otherForm).queryByRole("alert")).not.toBeInTheDocument();
   await act(async () => confirm({ steering: { id: "original-message" }, replayed: true }));
   expect(screen.getByRole("alert")).toBe(otherError);
-  expect(otherError).toHaveTextContent("Other task failed");
+  await expectDiagnostic("Other task failed", otherError);
   expect(otherInput).toHaveValue("Original request");
   expect(submit.mock.calls[0]![0]).toBe("thread-a");
   expect(submit.mock.calls[2]![0]).toBe("thread-b");

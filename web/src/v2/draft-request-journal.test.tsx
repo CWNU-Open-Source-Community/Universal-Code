@@ -9,6 +9,7 @@ import { v2ImageReferenceKey } from "./components/image-input";
 import { validV2DraftVersion, type V2DraftVersion } from "./draft-version";
 import { useV2CreationRecovery, type CreationIntent } from "./recovery-creation";
 import { recoveryTurnKey } from "./recovery-session";
+import { getV2DraftDocument } from "./draft-context";
 import { useV2RecoveryStore, V2RecoveryProvider, type V2RecoveryStore } from "./recovery-storage";
 import { registerV2RecoveredTurn, useV2ThreadTurn, type V2TurnInput } from "./use-thread-turn";
 
@@ -69,6 +70,43 @@ const turnInput = (): V2TurnInput => ({ threadID, workspaceID, operationKey: "or
 
 beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it("stops looking for admission when the editor closes with a pending POST", async () => {
+  const view = turnFixture();
+  view.submitThreadTurn.mockReturnValue(new Promise(() => {}));
+  const inspect = vi.fn();
+  view.client.inspectThreadTurnRequest = inspect;
+  act(() => { view.result.current.mutate(turnInput()); });
+  await waitFor(() => expect(view.submitThreadTurn).toHaveBeenCalledOnce());
+  view.unmount();
+  await new Promise((resolve) => window.setTimeout(resolve, 500));
+  expect(inspect).not.toHaveBeenCalled();
+});
+
+it.each([false, true])("retires only the admitted version before a slow turn ends (edited=%s)", async (edited) => {
+  const view = turnFixture();
+  const store = view.store()!;
+  const document = getV2DraftDocument(store);
+  const input = turnInput();
+  const { scope } = input.draftVersion!;
+  const state = document.update(scope, { text: input.draft!, images: [image], files }, null);
+  input.draftVersion = { scope, ref: state.ref! };
+  let finish!: () => void;
+  view.submitThreadTurn.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+  const inspect = vi.fn().mockResolvedValue({ kind: "turn", thread_id: threadID, workspace_id: workspaceID, run_id: "run-1",
+    session_id: "session-1", state: "received", settled: false, message_id: "message-1", message_status: "pending" });
+  view.client.inspectThreadTurnRequest = inspect;
+  act(() => { view.result.current.mutate(input); });
+  await waitFor(() => expect(view.submitThreadTurn).toHaveBeenCalledOnce());
+  if (edited) document.update(scope, { text: "下一条" }, state.ref);
+  await waitFor(() => expect(inspect).toHaveBeenCalledWith(threadID, input.operationKey, expect.any(AbortSignal)));
+  expect(document.read(scope).snapshot.text).toBe(edited ? "下一条" : "");
+  expect(store.read(recoveryTurnKey(input), null)).toEqual(input);
+  if (!edited) document.update(scope, { text: input.draft! }, document.read(scope).ref);
+  act(() => finish());
+  await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+  expect(document.read(scope).snapshot.text).toBe(edited ? "下一条" : input.draft);
+});
 
 it("validates the exact draft reference shape and permits only the creation or destination Thread scope", () => {
   expect(validV2DraftVersion(version, workspaceID)).toBe(true);

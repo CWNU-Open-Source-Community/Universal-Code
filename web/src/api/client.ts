@@ -333,6 +333,8 @@ export class APIClient implements ClientFeatures {
 
   readonly hasExecutionPermissionControl: boolean;
 
+  readonly hasFullAccessControl: boolean;
+
   readonly hasBrowserCDPPermissionControl: boolean;
 
   readonly hasFullCDPDebug: boolean;
@@ -424,6 +426,7 @@ export class APIClient implements ClientFeatures {
     this.hasProjectlessWorkspaces = controlPresent && capabilities.projectlessWorkspacesEnabled === true;
     this.hasExecutionPermissionControl = controlPresent &&
       (capabilities.executionPermissionControlEnabled ?? false);
+    this.hasFullAccessControl = this.hasExecutionPermissionControl && capabilities.dangerFullAccessEnabled === true;
     this.hasBrowserCDPPermissionControl = controlPresent &&
       (capabilities.browserCDPPermissionControlEnabled ?? false);
     this.hasFullCDPDebug = this.hasBrowserCDPPermissionControl &&

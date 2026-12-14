@@ -522,6 +522,7 @@ func projectActivity(source Source, projected runactivity.Item) Item {
 		var payload struct {
 			Tool             string                          `json:"tool"`
 			ToolName         string                          `json:"tool_name"`
+			ErrorCode        string                          `json:"error_code"`
 			StreamResponseID string                          `json:"stream_response_id"`
 			StreamItemID     string                          `json:"stream_item_id"`
 			StreamCallID     string                          `json:"stream_call_id"`
@@ -557,6 +558,12 @@ func projectActivity(source Source, projected runactivity.Item) Item {
 		item.StreamItemID = safeIdentity(payload.StreamItemID)
 		item.StreamCallID = safeIdentity(payload.StreamCallID)
 		item.DurableCallID = safeIdentity(payload.DurableCallID)
+		// A stopped search is settled as a failed call in the execution ledger.
+		// Only its authoritative result distinguishes cancellation from a real failure.
+		if source.Event.Type == events.SupervisorToolResultEvent && source.Event.Source == "run_supervisor" &&
+			item.ToolName == "web_search" && item.DurableCallID != "" && item.Status == "failed" && payload.ErrorCode == "CANCELLED" {
+			item.Status = "cancelled"
+		}
 		if source.Event.Type == events.SupervisorToolResultEvent && source.Event.Source == "run_supervisor" &&
 			item.ToolName == "present" && item.Status == "completed" && item.DurableCallID != "" &&
 			domain.ValidatePresentedFiles(payload.PresentedFiles) == nil {

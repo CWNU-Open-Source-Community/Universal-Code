@@ -13,6 +13,14 @@ import (
 	"time"
 )
 
+// RecentSearchDates uses the caller's calendar, including across month,
+// year and daylight saving boundaries.
+func RecentSearchDates(today time.Time) string {
+	const format = "January 2 2006"
+	return today.AddDate(0, 0, -2).Format(format) + ", " +
+		today.AddDate(0, 0, -1).Format(format) + ", " + today.Format(format)
+}
+
 type ProviderResult struct {
 	URL         string
 	Title       string

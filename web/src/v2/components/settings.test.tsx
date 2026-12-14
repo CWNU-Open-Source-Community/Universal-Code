@@ -23,30 +23,59 @@ it("mounts real environment settings from the production settings section and re
   } as unknown as APIClient} section="environment" threadID="" workspaces={[]} onSelectSection={vi.fn()}
     onOpenHistory={vi.fn()} /></QueryClientProvider>);
   const panel = await screen.findByRole("region", { name: "执行环境设置" });
-  const picker = await within(panel).findByRole("group", { name: "编码环境后端" });
-  expect(within(picker).getAllByRole("button")).toHaveLength(3);
+  const picker = await within(panel).findByRole("combobox", { name: "默认环境" });
+  expect(within(picker).getAllByRole("option")).toHaveLength(3);
   expect(getSandboxEnvironment).toHaveBeenCalledOnce();
   expect(saveSandboxEnvironment).not.toHaveBeenCalled();
+});
+
+it("shows the effective default in the connections overview without testing providers", async () => {
+  const availableModelRoutes = vi.fn().mockResolvedValue({ routes: [
+    { model: "other", selectable: true, default_for_routes: [] },
+    { model: "deepseek-v4-flash", selectable: true, default_for_routes: ["code"] },
+  ] });
+  const diagnoseProvider = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <V2Settings client={{ hasModelControl: true, availableModelRoutes, diagnoseProvider } as unknown as APIClient}
+      section="connections" threadID="" workspaces={[]} onSelectSection={vi.fn()} onOpenHistory={vi.fn()} />
+  </QueryClientProvider>);
+  expect(await screen.findByText("新对话 · DeepSeek V4 Flash")).toBeVisible();
+  expect(diagnoseProvider).not.toHaveBeenCalled();
 });
 
 it("routes connection and environment tasks directly without inspecting or changing a resource", async () => {
   const onSelectSection = vi.fn();
   const onOpenTask = vi.fn();
   const get = vi.fn(); const postControl = vi.fn();
+  const health = vi.fn().mockResolvedValue({ status: "ok", api_version: "api.v1", schema_version: 88 });
+  const safeWebReadiness = vi.fn().mockResolvedValue({ ready: true });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <V2Settings client={{ get, postControl } as unknown as APIClient} section="connections"
-    threadID="" workspaces={[]} onSelectSection={onSelectSection} onOpenHistory={vi.fn()}
+    <V2Settings client={{ get, postControl, health, safeWebReadiness } as unknown as APIClient} section="connections"
+    threadID="" workspaces={[{ id: "p-2", name: "选中的项目", created_at: "2026-12-14" }]} draftWorkspaceID="p-2"
+    defaultWebAccessMode="disabled" onSelectSection={onSelectSection} onOpenHistory={vi.fn()}
     onOpenTask={onOpenTask} /></QueryClientProvider>);
   const nav = screen.getByRole("navigation", { name: "连接与环境设置" });
   const user = userEvent.setup();
-  for (const label of ["模型连接", "任务预算与项目配置", "扩展与代码智能", "执行环境设置", "任务权限", "应用连接与诊断"]) {
+  for (const label of ["模型连接", "网页访问", "任务配置", "扩展", "执行环境"]) {
     await user.click(within(nav).getByRole("button", { name: new RegExp(label) }));
   }
-  expect(onSelectSection.mock.calls).toEqual([["models"], ["task-configuration"], ["extensions"], ["environment"], ["permissions"], ["about"]]);
+  expect(within(nav).getByText("新对话 · 禁止搜索")).toBeVisible();
+  expect(within(nav).getByText("选中的项目")).toBeVisible();
+  expect(health).not.toHaveBeenCalled();
+  expect(safeWebReadiness).not.toHaveBeenCalled();
+  const check = screen.getByRole("button", { name: "检查连接" });
+  await user.click(check);
+  const diagnostics = await screen.findByRole("dialog", { name: "连接与网页诊断" });
+  expect(await within(diagnostics).findByText("api.v1")).toBeVisible();
+  expect(safeWebReadiness).toHaveBeenCalledOnce();
+  await user.keyboard("{Escape}");
+  expect(check).toHaveFocus();
+  expect(onSelectSection.mock.calls).toEqual([["models"], ["configuration"], ["task-configuration"], ["extensions"], ["environment"]]);
+  expect(within(nav).queryByRole("button", { name: "任务权限" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "开始任务" }));
   expect(onOpenTask).toHaveBeenCalledExactlyOnceWith();
   expect(get).not.toHaveBeenCalled(); expect(postControl).not.toHaveBeenCalled();
-  expect(within(nav).getByRole("button", { name: /GitHub 连接与审阅/ })).toBeDisabled();
+  expect(within(nav).queryByRole("button", { name: /GitHub 连接与审阅/ })).not.toBeInTheDocument();
 });
 
 it("opens GitHub tools for the explicit historical Run and never substitutes an unavailable Run", async () => {
@@ -60,16 +89,17 @@ it("opens GitHub tools for the explicit historical Run and never substitutes an 
     threadID="thread-current" sourceRunID={sourceRunID} workspaces={[]} onSelectSection={vi.fn()}
     onOpenHistory={vi.fn()} onOpenGithubReview={onOpenGithubReview} /></QueryClientProvider>;
   const view = render(draw("run-history"));
-  const entry = screen.getByRole("button", { name: /GitHub 连接与审阅/u });
+  const entry = await screen.findByRole("button", { name: /GitHub 连接与审阅/u });
   await waitFor(() => expect(entry).toBeEnabled());
-  expect(screen.getByText("run-history")).not.toBeVisible();
-  await userEvent.click(screen.getByText("查看任务记录"));
+  expect(screen.queryByText("run-history")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByText("查看任务和执行 ID"));
   expect(screen.getByText("run-history")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
   await userEvent.click(entry);
   expect(onOpenGithubReview).toHaveBeenCalledExactlyOnceWith("run-history");
   view.rerender(draw("run-missing"));
-  expect(screen.getByRole("button", { name: /GitHub 连接与审阅/ })).toBeDisabled();
-  expect(screen.getByText(/在任务中选择一条执行记录/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /GitHub 连接与审阅/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/找不到这次运行/)).toBeInTheDocument();
   expect(onOpenGithubReview).toHaveBeenCalledTimes(1);
 });
 
@@ -197,7 +227,7 @@ describe("V2 archived settings", () => {
 
     expect(controls.transitionThread).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog", { name: "删除已归档的聊天" });
-    expect(within(dialog).getByText(/底层审计记录仍按项目保留策略保存/u)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Delete me.*审计记录按项目策略保留/u)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "删除" }));
 
     await waitFor(() => expect(controls.transitionThread).toHaveBeenCalledWith(
@@ -207,7 +237,7 @@ describe("V2 archived settings", () => {
   });
 });
 
-describe("V2 general permission summary", () => {
+describe("V2 general settings", () => {
   it("switches the settings language immediately, across sections, and after remounting", async () => {
     const user = userEvent.setup();
     const draw = (section: "general" | "appearance") => <V2Settings client={{} as APIClient}
@@ -218,8 +248,8 @@ describe("V2 general permission summary", () => {
     await user.click(screen.getByRole("button", { name: /^English/ }));
     expect(screen.getByRole("heading", { name: "General", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Manage current task permissions" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "View license" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manage current task permissions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Reply notification mode" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en-US");
     expect(window.localStorage.getItem("universal-code.locale.v1")).toBe("en-US");
 
@@ -232,31 +262,27 @@ describe("V2 general permission summary", () => {
     expect(screen.getByRole("heading", { name: "General", level: 1 })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "中文" }));
     expect(screen.getByRole("heading", { name: "常规", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "查看许可" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "回复提醒方式" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("zh-CN");
     expect(window.localStorage.getItem("universal-code.locale.v1")).toBe("zh-CN");
   });
 
-  it("uses neutral management actions instead of hard-coded enabled switches", async () => {
+  it("loads the bundled font license only on request from About and restores keyboard focus", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn().mockResolvedValue(new Response(
       "HarmonyOS Sans Fonts License Agreement\nTHIS HARMONYOS SANS FONTS LICENSE AGREEMENT",
       { headers: { "Content-Type": "text/plain; charset=utf-8" } },
     ));
     vi.stubGlobal("fetch", fetchMock);
-    const onSelectSection = vi.fn();
-    const queryClient = new QueryClient();
-    render(<QueryClientProvider client={queryClient}>
-      <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()}
-        onSelectSection={onSelectSection} section="general" threadID="thread-current"
-        workspaces={[]} />
+    const client = { health: vi.fn().mockResolvedValue({ app_version: "test" }) } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}>
+      <V2Settings client={client} onOpenHistory={vi.fn()} onSelectSection={vi.fn()} section="about"
+        threadID="thread-current" workspaces={[]} />
     </QueryClientProvider>);
-
-    const defaultPermissions = screen.getByRole("button", { name: "管理当前任务权限" });
-    expect(defaultPermissions).not.toHaveAttribute("aria-pressed");
-    expect(screen.queryByRole("button", { name: "管理完整访问权限" })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "界面语言" })).getByRole("button", { name: "中文" })).toHaveAttribute("aria-pressed", "true");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("中文界面使用 HarmonyOS Sans Fonts；完整许可文本随软件发布。")).toBeVisible();
     const licenseButton = screen.getByRole("button", { name: "查看许可" });
+    expect(licenseButton).toBeVisible();
     await user.click(licenseButton);
     const dialog = screen.getByRole("dialog", { name: "HarmonyOS Sans Fonts 许可" });
     expect(await within(dialog).findByText(/THIS HARMONYOS SANS FONTS LICENSE AGREEMENT/u))
@@ -267,8 +293,6 @@ describe("V2 general permission summary", () => {
     await user.click(within(dialog).getByRole("button", { name: "关闭" }));
     expect(screen.queryByRole("dialog", { name: "HarmonyOS Sans Fonts 许可" })).not.toBeInTheDocument();
     expect(licenseButton).toHaveFocus();
-    await user.click(defaultPermissions);
-    expect(onSelectSection).toHaveBeenCalledWith("permissions");
   });
 });
 
@@ -318,10 +342,11 @@ describe("V2 model provider catalog", () => {
   it("does not steal focus back from a different control after a late credential response", async () => {
     const resolve = pendingCredentials();
     screen.getByRole("button", { name: /^Claude，/u }).focus();
-    const pricing = screen.getByRole("button", { name: "默认模型与价格" });
+    const pricing = screen.getByRole("button", { name: "模型价格" });
     pricing.focus();
     resolve(modelCredentials(["official-openai"]));
-    expect((await screen.findByText("添加模型供应商")).closest("details")).not.toHaveAttribute("open");
+    expect(await screen.findByRole("button", { name: "添加模型供应商" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(pricing).toHaveFocus();
   });
 
@@ -363,7 +388,7 @@ describe("V2 model provider catalog", () => {
     await user.click(candidate());
     await user.click(await screen.findByRole("button", { name: "返回模型目录" }));
     await waitFor(() => expect(candidate()).toHaveFocus());
-    expect(candidate().closest("details")).toHaveAttribute("open");
+    expect(screen.getByRole("dialog", { name: "添加模型供应商" })).toContainElement(candidate());
   });
 
   it("opens an official preset as an editable provider draft and restores catalog focus", async () => {
@@ -375,17 +400,16 @@ describe("V2 model provider catalog", () => {
     });
     await user.click(openAI);
 
-    expect(await screen.findByRole("heading", { name: "添加供应商" })).toBeInTheDocument();
-    expect(screen.getByLabelText("API Key")).toBeEnabled();
-    expect(screen.queryByLabelText("请求地址")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    expect(await screen.findByRole("heading", { name: "连接 OpenAI 官方 API" })).toBeVisible();
+    expect(await screen.findByLabelText("API Key")).toBeEnabled();
     expect(screen.getByLabelText("供应商 ID")).toHaveValue("official-openai");
     expect(screen.getByLabelText("显示名称")).toHaveValue("OpenAI 官方 API");
     expect(screen.getByLabelText("请求地址")).toHaveValue("https://api.openai.com/v1/responses");
     expect(screen.getByLabelText("协议")).toHaveValue("openai_responses");
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-6.3-astra");
+    await user.click(screen.getByRole("tab", { name: "高级" }));
     expect(screen.getByRole("textbox", { name: "高级 JSON" })).toBeEnabled();
-    expect(controls.providerDefinitions).toHaveBeenCalledOnce();
+    expect(controls.providerDefinitions).toHaveBeenCalled();
     expect(controls.providerCredentialStatuses).toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "返回模型目录" }));
@@ -398,7 +422,7 @@ describe("V2 model provider catalog", () => {
 });
 
 describe("V2 permission settings hierarchy", () => {
-  it("keeps daily permissions separate from advanced environment and network settings", async () => {
+  it("keeps task-only controls out of the empty state without permission or network requests", async () => {
     window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
     const getThreadExecutionPermission = vi.fn();
     const get = vi.fn();
@@ -417,25 +441,12 @@ describe("V2 permission settings hierarchy", () => {
     expect(screen.queryByRole("heading", { name: "浏览器" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "当前任务执行环境" })).not.toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByText("高级设置", { selector: "summary" }));
-    expect(await screen.findByRole("heading", { name: "调试运行时" })).toBeVisible();
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(headings.indexOf("当前任务执行环境")).toBe(headings.indexOf("任务权限") + 1);
-    expect(headings.indexOf("浏览器")).toBe(headings.indexOf("网页与搜索限制") + 1);
-    expect(headings.indexOf("开发服务")).toBe(headings.indexOf("浏览器") + 1);
-    expect(screen.getByText("先从侧栏打开一个对话。")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /启用完全访问/u })).not.toBeInTheDocument();
-    const debugGroup = screen.getByRole("group", { name: "调试运行时能力" });
-    expect(within(debugGroup).getByText("调试模式")).toBeInTheDocument();
-    expect(within(debugGroup).getByRole("button")).toBeVisible();
-    // CDP belongs to the selected task. No Thread means no task permission host.
-    // The CDP component's no-current-Run disabled state is covered separately.
+    expect(screen.getByText("尚未选择任务")).toBeVisible();
+    expect(screen.getByRole("button", { name: "打开任务" })).toBeEnabled();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "完整 CDP 控制" })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "执行权限档位" })).not.toBeInTheDocument();
-    expect(within(debugGroup).getByRole("button")).toBeDisabled();
-    expect(screen.getByText("当前页面没有可验证的桌面运行时能力信息。")).toBeVisible();
-    expect(screen.getByText(/开启完全访问前，先暂停任务并等待资源释放/u))
-      .toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /启用完全访问/u })).not.toBeInTheDocument();
     expect(getThreadExecutionPermission).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
     expect(changeThreadExecutionPermission).not.toHaveBeenCalled();

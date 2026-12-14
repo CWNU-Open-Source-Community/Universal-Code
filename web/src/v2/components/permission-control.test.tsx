@@ -46,6 +46,17 @@ function control(executionPermission = permission()): ThreadExecutionPermissionC
 }
 
 describe("Composer permission integration", () => {
+  it("allows a failed settings read to be retried and explains a read-only result", async () => {
+    const read = vi.fn().mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue(control());
+    const client = { getThreadExecutionPermission: read, hasExecutionPermissionControl: false } as unknown as APIClient;
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queries}><V2PermissionControl client={client} threadID="thread-1" variant="settings" /></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "重试" }));
+    expect(await screen.findByText("当前连接仅可查看审批设置。")).toBeVisible();
+    expect(screen.getByRole("button", { name: "完全访问权限" })).toBeDisabled();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["ask", "full"] as const)("shows the actual %s Run application result without a separate CDP switch", async (mode) => {
     const future = { ...control(permission({ mode: "full", approval_mode: "full", full_activation: "active" })),
       current_run_mode: mode, current_run_effect: mode === "ask" ? "deferred" : "applied", current_run_synchronized: mode === "full" };
@@ -55,12 +66,44 @@ describe("Composer permission integration", () => {
       hasExecutionPermissionControl: true, hasBrowserCDPPermissionControl: true, hasFullCDPDebug: true } as unknown as APIClient;
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={queries}><V2PermissionControl client={client} threadID="thread-1" variant="settings" /></QueryClientProvider>);
-    expect(await screen.findByText("完全访问已激活")).toBeVisible();
+    expect(await screen.findByRole("button", { name: "完全访问权限" })).toBeVisible();
+    expect(screen.queryByText(/已激活/u)).not.toBeInTheDocument();
     if (mode === "ask") expect(screen.getByText("当前执行保持不变，选择用于下一次执行")).toBeVisible();
     expect(screen.queryByRole("switch", { name: "完整 CDP 控制" })).not.toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "完全访问权限" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("完全访问未激活")).not.toBeInTheDocument();
+  });
+
+  it("distinguishes a deferred preference from the normal active mode in the composer", async () => {
+    const deferred = { ...control(permission({ mode: "full", approval_mode: "full", full_activation: "active" })),
+      current_run_mode: "ask", current_run_effect: "deferred", current_run_synchronized: false };
+    const client = { getThreadExecutionPermission: vi.fn().mockResolvedValue(deferred),
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    const trigger = await screen.findByRole("button", { name: "完全访问权限" });
+    expect(trigger).toHaveTextContent(/^完全访问权限$/u);
+    expect(screen.queryByText(/下一次执行/u)).not.toBeInTheDocument();
+    await userEvent.setup().click(trigger);
+    expect(within(screen.getByRole("menu")).getByText("当前执行保持不变，选择用于下一次执行")).toBeVisible();
+  });
+
+  it.each(["unconfirmed", "lost response"])("reconciles %s with a read without repeating a privileged write", async (failure) => {
+    const user = userEvent.setup();
+    const full = control(permission({ mode: "full", approval_mode: "full", full_activation: "active", revision: 2 }));
+    const read = vi.fn().mockResolvedValueOnce(control()).mockResolvedValue(failure === "unconfirmed" ? control() : full);
+    const write = failure === "unconfirmed" ? vi.fn().mockResolvedValue(control(permission({ mode: "full", approval_mode: "full" })))
+      : vi.fn().mockRejectedValue(new Error("响应中断"));
+    const client = { getThreadExecutionPermission: read, changeThreadExecutionPermission: write,
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "请求批准" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "完全访问权限" }));
+    await user.click(screen.getByRole("button", { name: "确认启用" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(failure === "unconfirmed" ? "权限未按选择更新" : "响应中断");
+    expect(screen.getByRole("button", { name: failure === "unconfirmed" ? "请求批准" : "完全访问权限" })).toBeEnabled();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
   it("offers only three daily approval modes without loading or changing a separate web policy", async () => {

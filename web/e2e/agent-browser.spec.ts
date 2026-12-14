@@ -44,28 +44,33 @@ test("native Agent Browser uses the production API and visible workbench", async
     await page.getByRole("button", { name: "请求批准", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "完全访问权限", exact: true }).click();
     await page.getByRole("button", { name: "确认启用", exact: true }).click();
-    await expect(page.getByRole("button", { name: /完全访问权限 · 已激活/u })).toBeVisible();
+    await expect(page.getByRole("button", { name: "完全访问权限", exact: true })).toBeVisible();
   } else {
     await expect(card).toHaveCount(0);
     await expect(page.getByRole("switch", { name: "允许联网", exact: true })).toHaveCount(0);
     expect(statusURL, "ordinary chat must not poll the browser status").toBe("");
     await page.screenshot({ path: resolve(evidence!, "after-chat.png") });
     await page.getByRole("button", { name: "设置", exact: true }).click();
-    await page.getByRole("button", { name: "当前任务权限", exact: true }).click();
+    await page.getByRole("button", { name: "任务权限", exact: true }).click();
     const internet = page.getByRole("switch", { name: "允许联网", exact: true });
-    const advancedSettings = page.locator(".v2-permission-advanced > summary");
+    const browserTab = page.getByRole("tab", { name: "浏览器", exact: true });
     await expect(internet).toHaveCount(0);
-    await advancedSettings.click();
+    await browserTab.click();
     await expect(internet).not.toBeChecked();
     await internet.click();
     await expect(internet).toBeChecked();
-    await page.screenshot({ path: resolve(evidence!, "after-settings.png") });
+    await expect.poll(() => internet.evaluate((control) => {
+      const track = control.getBoundingClientRect();
+      const thumb = control.querySelector("i")!.getBoundingClientRect();
+      return thumb.left + thumb.width / 2 > track.left + track.width / 2;
+    })).toBe(true);
+    await page.screenshot({ path: resolve(evidence!, "after-settings.png"), animations: "disabled" });
     await page.reload();
     await page.getByLabel(/查看令牌|Read access token/u).fill(metadata.read_token);
     await page.getByLabel(/操作令牌|Control access token/u).fill(metadata.control_token);
     await page.getByRole("button", { name: "连接", exact: true }).click();
     await expect(internet).toHaveCount(0);
-    await advancedSettings.click();
+    await browserTab.click();
     await expect(internet).toBeChecked();
     await page.getByRole("button", { name: "返回应用", exact: true }).click();
     await expect(card).toHaveCount(0);
@@ -117,7 +122,7 @@ test("native Agent Browser uses the production API and visible workbench", async
     backend: "production app.ExecuteContext", frontend: "production Vite build", provider: "controlled offline fixture",
     provider_reply_held_for_capture: !before,
     full_permission_confirmed_in_ui: before, browser_network_enabled_in_ui: !before,
-    browser_network_settings_surface: before ? null : "settings/permissions/advanced",
+    browser_network_settings_surface: before ? null : "settings/permissions/browser",
     browser_view_opened_explicitly: !before,
     viewport: page.viewportSize(), observed, closed,
   }, null, 2));

@@ -19,17 +19,16 @@ it("uses a fresh explicit confirmation and version when restoring revoked Catalo
     hasSkillInstallation: true, listSkillCatalogPublishers, controlSkillCatalogPublisher,
   } as unknown as APIClient} /></LocaleProvider></QueryClientProvider>);
   const user = userEvent.setup();
-  expect(listSkillCatalogPublishers).not.toHaveBeenCalled();
-  await user.click(screen.getByText("旧 Skill Catalog 发布者信任"));
-  const revoke = await screen.findByRole("button", { name: "撤销 Catalog 信任" });
+  await user.click(await screen.findByRole("button", { name: /管理 Team/ }));
+  const revoke = await screen.findByRole("button", { name: "撤销信任" });
   expect(revoke).toBeDisabled();
-  await user.click(screen.getByRole("checkbox", { name: "确认撤销此 Catalog 发布者信任" }));
+  await user.click(screen.getByRole("checkbox", { name: "确认撤销对此发布者的信任。" }));
   await user.click(revoke);
-  const regrant = await screen.findByRole("button", { name: "重新信任 Catalog 发布者" });
+  const regrant = await screen.findByRole("button", { name: "恢复信任" });
   expect(regrant).toBeDisabled();
-  await user.click(screen.getByRole("checkbox", { name: "已重新核对来源，确认恢复此 Catalog 发布者信任" }));
+  await user.click(screen.getByRole("checkbox", { name: "我已重新核对公钥来源，确认恢复信任。" }));
   await user.click(regrant);
-  expect(await screen.findByRole("button", { name: "撤销 Catalog 信任" })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: "撤销信任" })).toBeDisabled();
   expect(controlSkillCatalogPublisher.mock.calls[0][0]).toMatchObject({ action: "revoke", expected_updated_at: "2026-10-16T00:00:01Z" });
   expect(controlSkillCatalogPublisher.mock.calls[1][0]).toMatchObject({ action: "trust", expected_updated_at: "2026-10-16T00:00:02Z", public_key: publisher.public_key });
 });

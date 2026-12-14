@@ -22,7 +22,6 @@ it.each(["pre_registered", "metadata_url", "auto", "dynamic"] as const)("discove
   });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={queries}><MCPOAuthControls client={client} binding={credentialBinding()} queryKey={["fixture-oauth"]} /></QueryClientProvider>);
-  await user.click(screen.getByText("OAuth browser authorization"));
   await waitFor(() => expect(screen.getByRole("checkbox")).toBeEnabled());
   expect(screen.getByRole("button", { name: "Discover OAuth issuers" })).toBeDisabled();
   await user.click(screen.getByRole("checkbox"));

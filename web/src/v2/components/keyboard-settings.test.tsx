@@ -70,7 +70,7 @@ it("records, searches, persists and resets shortcuts without invoking actions wh
   const view = render(<Commands search={search} />);
   const record = screen.getByRole("button", { name: "Change shortcut for Search chats" });
   fireEvent.click(record);
-  expect(screen.getByRole("textbox", { name: "Search shortcuts" })).not.toHaveAttribute("readonly");
+  expect(screen.getByRole("searchbox", { name: "Search shortcuts" })).not.toHaveAttribute("readonly");
   fireEvent.keyDown(record, { key: "j", code: "KeyJ", ctrlKey: true, shiftKey: true });
   expect(search).not.toHaveBeenCalled();
   expect(localStorage.getItem(chatPreferencesKey)).toContain("Mod+Shift+J");
@@ -81,14 +81,16 @@ it("records, searches, persists and resets shortcuts without invoking actions wh
   view.unmount();
   render(<Commands search={search} />);
   expect(screen.getByRole("button", { name: "Change shortcut for Search chats" })).toHaveTextContent("Ctrl+Shift+J");
-  fireEvent.change(screen.getByRole("textbox", { name: "Search shortcuts" }), { target: { value: "Ctrl+Shift+J" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search shortcuts" }), { target: { value: "Ctrl+Shift+J" } });
   expect(screen.queryByRole("button", { name: "Change shortcut for New chat" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Reset all shortcuts" }));
+  expect(screen.getByRole("dialog", { name: "Reset all shortcuts?" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   fireEvent.keyDown(window, { key: "k", code: "KeyK", ctrlKey: true });
   expect(search).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "Record keys" }));
-  fireEvent.keyDown(screen.getByRole("textbox", { name: "Search shortcuts" }), { key: "b", code: "KeyB", ctrlKey: true });
-  expect(screen.getByRole("textbox", { name: "Search shortcuts" })).toHaveValue("Ctrl+B");
+  fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search shortcuts" }), { key: "b", code: "KeyB", ctrlKey: true });
+  expect(screen.getByRole("searchbox", { name: "Search shortcuts" })).toHaveValue("Ctrl+B");
   expect(screen.getByRole("button", { name: "Change shortcut for Toggle sidebar" })).toBeInTheDocument();
 });
 
@@ -209,7 +211,25 @@ it("keeps an existing custom bracket binding when new navigation defaults are in
   expect(settings).toHaveBeenCalledOnce();
   expect(nextChat).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Reset all shortcuts" }));
+  expect(screen.getByRole("dialog", { name: "Reset all shortcuts?" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(screen.getByRole("button", { name: "Change shortcut for Next chat" })).toHaveTextContent("Ctrl+Shift+]");
   fireEvent.keyDown(window, { key: "}", code: "BracketRight", ctrlKey: true, shiftKey: true });
   expect(nextChat).toHaveBeenCalledOnce();
+});
+
+it("does not trap Tab during recording and leaves custom shortcuts intact when cancelling a reset", () => {
+  render(<Commands search={vi.fn()} />);
+  const record = screen.getByRole("button", { name: "Change shortcut for Search chats" });
+  fireEvent.click(record);
+  expect(fireEvent.keyDown(record, { key: "Tab" })).toBe(true);
+  expect(record).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(record);
+  fireEvent.keyDown(record, { key: "j", code: "KeyJ", ctrlKey: true, shiftKey: true });
+  fireEvent.click(screen.getByRole("button", { name: "Reset all shortcuts" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(record).toHaveTextContent("Ctrl+Shift+J");
+  fireEvent.click(screen.getByRole("button", { name: "Reset shortcut for Search chats" }));
+  expect(record).toHaveTextContent("Ctrl+K");
+  expect(screen.queryByRole("button", { name: "Reset all shortcuts" })).toBeNull();
 });

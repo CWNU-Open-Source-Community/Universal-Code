@@ -1,53 +1,131 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Check, LoaderCircle, Route, ShieldCheck } from "lucide-react";
+import { useRef, useState, type RefObject } from "react";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { Activity, Check } from "lucide-react";
 import type { APIClient } from "../api/client";
-import type { ModelHarnessQualificationView, ProviderDiagnosticView } from "../api/types";
-import { ErrorState, LoadingState, StatusBadge } from "./common";
-import { useLocale } from "../lib/locale";
+import type { ModelAvailabilityView } from "../api/types";
+import { useLocale, type LocaleText } from "../lib/locale";
+import { modelCheckLabel } from "./model-check-label";
+import { modelDisplayName, useConversationModels } from "../v2/conversation-models";
+import { SettingsDialog } from "../v2/components/settings-ui";
 import { PriceSnapshotsSection } from "./price-snapshots-panel";
 
-export function ModelAvailabilitySettings({ client }: { client: APIClient }) {
+type Provider = ModelAvailabilityView["providers"][number];
+export type ModelSettingsPanel = "diagnostics" | "pricing";
+
+function statusLabel(provider: Provider, model: string, t: LocaleText) {
+  if (provider.enabled === false) return t("已停用", "Disabled");
+  if (provider.status !== "available") return modelCheckLabel(t, provider.status);
+  const harness = provider.harnesses.find((item) => item.model === model);
+  if (harness?.latest_qualification_status && harness.latest_qualification_status !== "available") {
+    return modelCheckLabel(t, harness.latest_qualification_status);
+  }
+  return harness?.root_eligible ? t("可用", "Available") : t("待检查兼容性", "Compatibility check needed");
+}
+
+function Diagnostics({ client, query, refresh, onClose, trigger }: {
+  client: APIClient;
+  query: UseQueryResult<ModelAvailabilityView>;
+  refresh: () => Promise<void>;
+  onClose: () => void;
+  trigger: RefObject<HTMLButtonElement | null>;
+}) {
   const { t } = useLocale();
-  const qualificationStatusLabel = (status: string) => {
-    const labels: Record<string, [string, string]> = {
-      not_configured: ["未配置", "not configured"],
-      available: ["可用", "available"],
-      protocol_mismatch: ["协议不兼容", "protocol mismatch"],
-      auth_failed: ["身份验证失败", "authentication failed"],
-      network_failed: ["网络不可达", "network unreachable"],
-      rate_limit: ["达到速率限制", "rate limited"],
-      capacity: ["容量不足", "capacity unavailable"],
-      model_unsupported: ["模型不支持", "model unsupported"],
-      response_incomplete: ["响应未完成", "response incomplete"],
-    };
-    const label = labels[status];
-    return label ? t(label[0], label[1]) : status;
-  };
-  const failureReasonLabel = (reason: string) => {
-    const labels: Record<string, [string, string]> = {
-      not_configured: ["未配置", "not configured"],
-      authentication: ["身份验证失败", "authentication failed"],
-      network: ["网络不可达", "network unreachable"],
-      rate_limit: ["达到速率限制", "rate limited"],
-      capacity: ["Provider 容量不足", "Provider capacity unavailable"],
-      model_not_found: ["模型不存在", "model not found"],
-      protocol_incompatible: ["协议不兼容", "protocol incompatible"],
-      context_limit: ["输入超出上下文窗口", "input exceeds context window"],
-      output_limit: ["输出达到长度上限", "output limit reached"],
-      paused: ["模型暂停", "model paused"],
-      refusal: ["模型拒绝请求", "model refused the request"],
-    };
-    const label = labels[reason];
-    return label ? t(label[0], label[1]) : reason;
-  };
+  const [includePresets, setIncludePresets] = useState(false);
+  const all = (query.data?.providers ?? []).filter((provider) => provider.transport !== "mock");
+  // The desktop registry also advertises sign-in methods with no linked account or models.
+  const configured = all.filter((provider) => provider.custom || provider.status !== "not_configured" ||
+    provider.configuration_error || (provider.enabled === false && provider.models.length > 0));
+  const providers = includePresets ? all : configured;
+  const [filter, setFilter] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const check = useMutation({
+    mutationFn: async ({ provider, model, compatibility }: { provider: string; model: string; compatibility: boolean }) =>
+      compatibility
+        ? client.qualifyModelHarness({ version: "model_harness_qualification.v1", provider, model, confirm_qualification: true })
+        : client.diagnoseProvider({ version: "provider_diagnostic.v1", provider, model, confirm_diagnostic: true }),
+    onSuccess: refresh,
+  });
+  const needle = filter.trim().toLowerCase();
+  const matches = providers.flatMap((provider) => (provider.models.length ? provider.models : [""])
+    .filter((model) => [provider.display_name, provider.name, model].some((text) => text?.toLowerCase().includes(needle)))
+    .map((model) => ({
+      provider, model,
+      canCheck: client.hasModelControl && provider.enabled !== false && model !== "" &&
+        (provider.status === "available" || provider.status === "not_configured"),
+    })));
+  const rows = matches.map(({ provider, model, canCheck }) => {
+    const reference = `${provider.name}/${model}`;
+    const harness = provider.harnesses.find((entry) => entry.model === model);
+    const selected = check.variables?.model === model && check.variables.provider === provider.name;
+    const result = selected ? check.data : undefined;
+    return <li key={reference}>
+      <div className="v2-model-diagnostic-row">
+        <div>
+          <strong>{model || provider.display_name || provider.name}</strong>
+          <span>{model && `${provider.display_name || provider.name} · `}{statusLabel(provider, model, t)}</span>
+        </div>
+        {canCheck && <div className="v2-settings-actions">
+          <button aria-label={t(`诊断 ${reference}`, `Diagnose ${reference}`)}
+            className="v2-settings-button" disabled={check.isPending}
+            onClick={() => check.mutate({ provider: provider.name, model, compatibility: false })} type="button">
+            {selected && check.isPending && !check.variables.compatibility
+              ? t("测试中…", "Testing…") : t("测试连接", "Test connection")}
+          </button>
+          <button aria-label={t(`检查 ${reference} 兼容性`, `Check ${reference} compatibility`)}
+            className="v2-settings-button" disabled={check.isPending || harness?.root_eligible}
+            onClick={() => check.mutate({ provider: provider.name, model, compatibility: true })} type="button">
+            {selected && check.isPending && check.variables.compatibility
+              ? t("检查中…", "Checking…") : t("检查兼容性", "Check compatibility")}
+          </button>
+        </div>}
+      </div>
+      {result && <p role="status">
+        {modelCheckLabel(t, result.failure_reason !== "none" ? result.failure_reason : result.status)}
+        {" · "}{result.duration_ms} ms
+        {"model_calls" in result && t(` · ${result.model_calls} 次模型调用`, ` · ${result.model_calls} model calls`)}
+      </p>}
+      {selected && check.isError && <p role="alert">{check.error.message}</p>}
+    </li>;
+  });
+  return <SettingsDialog open title={t("模型诊断", "Model diagnostics")} wide onClose={onClose} busy={check.isPending}
+    returnFocusRef={trigger} initialFocusRef={query.isSuccess ? search : undefined}>
+    <div className="v2-model-diagnostics">
+      {typeof client.modelAvailability !== "function" &&
+        <p role="status">{t("当前连接不支持模型诊断。", "Model diagnostics are unavailable on this connection.")}</p>}
+      {query.isLoading && <p role="status">{t("正在读取模型…", "Loading models…")}</p>}
+      {query.isError && <div className="v2-settings-actions" role="alert">{query.error.message}
+        <button className="v2-settings-button" disabled={query.isFetching || check.isPending}
+          onClick={() => void query.refetch()} type="button">{t("重试", "Retry")}</button></div>}
+      {all.length > 0 && <div className="v2-model-diagnostic-filters">
+        <input aria-label={t("搜索供应商或模型", "Search providers or models")} ref={search}
+          disabled={check.isPending} onChange={(event) => setFilter(event.target.value)}
+          placeholder={t("搜索供应商或模型", "Search providers or models")} type="search" value={filter} />
+        {all.length !== configured.length && <select aria-label={t("诊断范围", "Diagnostic scope")}
+          value={includePresets ? "all" : "configured"} disabled={check.isPending}
+          onChange={(event) => setIncludePresets(event.target.value === "all")}>
+          <option value="configured">{t("已接入", "Configured")}</option>
+          <option value="all">{t("全部供应商", "All providers")}</option>
+        </select>}
+      </div>}
+      {matches.some((match) => match.canCheck) &&
+        <p>{t("测试连接调用模型一次，检查兼容性最多调用两次，可能产生费用。",
+          "A connection test makes one model call. A compatibility check makes up to two. Charges may apply.")}</p>}
+      {rows.length ? <ul role="list">{rows}</ul>
+        : query.isSuccess && <p role="status">{needle ? t("没有匹配的模型。", "No matching models.") : t("请先添加供应商。", "Add a provider first.")}</p>}
+    </div>
+  </SettingsDialog>;
+}
+
+export function ModelAvailabilitySettings({ client, initialPanel }: { client: APIClient; initialPanel?: ModelSettingsPanel }) {
+  const { t } = useLocale();
   const queryClient = useQueryClient();
-  const [selections, setSelections] = useState<Record<string, string>>({});
-  const [diagnostic, setDiagnostic] = useState<ProviderDiagnosticView | null>(null);
-  const [qualification, setQualification] = useState<ModelHarnessQualificationView | null>(null);
+  const [selection, setSelection] = useState("");
+  const [diagnostics, setDiagnostics] = useState(initialPanel === "diagnostics");
+  const diagnosticsTrigger = useRef<HTMLButtonElement>(null);
   const query = useQuery({
     queryKey: ["models", "availability"],
     queryFn: ({ signal }) => client.modelAvailability(signal),
+    enabled: (diagnostics || !client.hasModelControl) && typeof client.modelAvailability === "function",
   });
   const refreshModelRoutes = async () => {
     await Promise.all([
@@ -58,185 +136,63 @@ export function ModelAvailabilitySettings({ client }: { client: APIClient }) {
         candidate.queryKey.at(-1) === "model-route" }),
     ]);
   };
-  const routeMutation = useMutation({
-    mutationFn: ({ route, reference }: { route: string; reference: string }) => {
-      const slash = reference.indexOf("/");
-      if (slash <= 0 || slash === reference.length - 1) {
-        throw new Error(t("请选择可用的 Provider 模型", "Select an available Provider model"));
-      }
-      return client.selectModelRoute(route, {
-        version: "model_route_control.v1",
-        provider: reference.slice(0, slash), model: reference.slice(slash + 1),
-      });
-    },
-    onSuccess: refreshModelRoutes,
-  });
-  const diagnosticMutation = useMutation({
-    mutationFn: ({ provider, model }: { provider: string; model: string }) =>
-      client.diagnoseProvider({ version: "provider_diagnostic.v1", provider, model,
-        confirm_diagnostic: true }),
-    onSuccess: async (result) => {
-      setDiagnostic(result);
+  const { catalog, selectable, defaultModel } = useConversationModels(client, true);
+  const status = client.hasModelControl ? catalog : query;
+  const named = !client.hasModelControl ? query.data?.routes.find((item) => item.name === "code") : undefined;
+  const current = defaultModel ? `${defaultModel.provider_id}/${defaultModel.model}` : "";
+  const options = selectable.map(({ provider_id, provider_name, model }) => ({
+    provider: provider_id, model, reference: `${provider_id}/${model}`,
+    label: `${provider_name || provider_id} / ${model}`,
+  }));
+  const chosen = options.find((option) => option.reference === selection);
+  const changed = chosen && chosen.reference !== current;
+  const save = useMutation({
+    mutationFn: (choice: typeof options[number]) => client.selectModelRoute("code", {
+      version: "model_route_control.v1", provider: choice.provider, model: choice.model,
+    }),
+    onSuccess: async () => {
       await refreshModelRoutes();
+      setSelection("");
     },
   });
-  const qualificationMutation = useMutation({
-    mutationFn: ({ provider, model }: { provider: string; model: string }) =>
-      client.qualifyModelHarness({ version: "model_harness_qualification.v1",
-        provider, model, confirm_qualification: true }),
-    onSuccess: async (result) => {
-      setQualification(result);
-      await refreshModelRoutes();
-    },
-  });
-  return (
-      <section aria-label={t("高级模型设置", "Advanced model settings")}
-        className="model-control-workspace" role="region">
-        <div className="desktop-dialog-body model-availability-body">
-          {query.isLoading && <LoadingState label={t("加载模型可用性", "Loading model availability")} />}
-          {query.isError && <ErrorState error={query.error} />}
-          {query.data && (
-            <>
-              <section className="model-availability-section">
-                <h3><Route aria-hidden="true" size={14} />{t("新对话默认模型", "Default model for new conversations")}</h3>
-                <div className="model-route-list">
-                  {query.data.routes.filter((route) => route.name === "code").map((route) => (
-                    <div className="model-route-row" key={route.name}>
-                      <strong>{t("默认", "Default")}</strong>
-                      {client.hasModelControl ? <select aria-label={t("新对话默认模型", "Default model for new conversations")}
-                        onChange={(event) => setSelections((current) => ({ ...current,
-                          [route.name]: event.target.value }))}
-                        value={selections[route.name] ?? `${route.provider}/${route.model}`}>
-                        {query.data.providers.filter((provider) => provider.status === "available")
-                          .flatMap((provider) => provider.models.map((model) => (
-                            <option key={`${provider.name}/${model}`} value={`${provider.name}/${model}`}>
-                              {provider.name}/{model}
-                            </option>
-                          )))}
-                      </select> : <span>{route.provider}/{route.model}</span>}
-                      <StatusBadge status={!route.available ? "unavailable"
-                        : route.harness_ready ? "harness ready" : "qualification required"} />
-                      {client.hasModelControl && <button aria-label={t("保存新对话默认模型", "Save default model for new conversations")}
-                        className="icon-button" disabled={routeMutation.isPending}
-                        onClick={() => routeMutation.mutate({ route: route.name,
-                          reference: selections[route.name] ?? `${route.provider}/${route.model}` })}
-                        title={t("持久化路由选择", "Persist route selection")} type="button">
-                        {routeMutation.isPending && routeMutation.variables?.route === route.name
-                          ? <LoaderCircle aria-hidden="true" className="spin" size={15} />
-                          : <Check aria-hidden="true" size={15} />}
-                      </button>}
-                    </div>
-                  ))}
-                </div>
-                <p>{t("新对话和使用 code 路由的旧任务优先使用此模型。新建任务时，如模型不可用，将选择其他可用模型。", "New chats and existing tasks on the code route prefer this model. New tasks can select another available model if needed.")}</p>
-              </section>
-              {routeMutation.isError && <div className="inline-warning" role="alert">
-                {routeMutation.error instanceof Error
-                  ? routeMutation.error.message : t("模型路由选择失败", "Model route selection failed")}
-              </div>}
-              <details className="model-optional-prices">
-                <summary>{t("逐模型诊断", "Per-model diagnostics")}</summary>
-                <section className="model-availability-section">
-                  <div className="model-provider-list">
-                    {query.data.providers.flatMap((provider) =>
-                      (provider.models.length > 0 ? provider.models : [""]).map((model) => {
-                      const harness = provider.harnesses.find((candidate) => candidate.model === model);
-                      const modelReference = `${provider.name}/${model}`;
-                      return <div className="model-provider-row" key={modelReference}>
-                        <div><strong>{provider.display_name}</strong><small>{provider.kind}</small></div>
-                        <span>{model || t("未配置模型", "No configured model")}</span>
-                        <span>{harness
-                          ? `${harness.transport_protocol} · JSON ${harness.json_strategy}`
-                          : provider.credential_source === "chatgpt_oauth" ? t("ChatGPT 账户", "ChatGPT account") : provider.credential_source}</span>
-                        <div className="model-provider-status">
-                          <StatusBadge status={provider.status} />
-                          {harness && <StatusBadge status={harness.qualification_status} />}
-                          {harness?.latest_qualification_status &&
-                            <span title={t("最近一次诊断状态", "Latest diagnostic qualification")}>
-                              {qualificationStatusLabel(harness.latest_qualification_status)}
-                            </span>}
-                        </div>
-                        {client.hasModelControl &&
-                          (provider.status === "available" ||
-                            provider.status === "not_configured") &&
-                          model && (
-                            <div className="model-provider-actions">
-                              <button aria-label={t(`诊断 ${modelReference}`, `Diagnose ${modelReference}`)} className="icon-button"
-                                disabled={diagnosticMutation.isPending ||
-                                  qualificationMutation.isPending}
-                                onClick={() => diagnosticMutation.mutate({ provider: provider.name,
-                                  model })}
-                                title={t("运行单次连接诊断", "Run one-call connectivity diagnostic")} type="button">
-                                {diagnosticMutation.isPending &&
-                                  diagnosticMutation.variables?.provider === provider.name &&
-                                  diagnosticMutation.variables.model === model
-                                  ? <LoaderCircle aria-hidden="true" className="spin" size={15} />
-                                  : <Activity aria-hidden="true" size={15} />}
-                              </button>
-                              <button aria-label={t(`检查 ${modelReference} 兼容性`, `Check ${modelReference} compatibility`)}
-                                className="icon-button"
-                                disabled={diagnosticMutation.isPending ||
-                                  qualificationMutation.isPending || harness?.root_eligible === true}
-                                onClick={() => qualificationMutation.mutate({
-                                  provider: provider.name, model,
-                                })}
-                                title={t("兼容性检查发送两次模型调用，可能产生费用", "Runs two model calls. Charges may apply.")} type="button">
-                                {qualificationMutation.isPending &&
-                                  qualificationMutation.variables?.provider === provider.name &&
-                                  qualificationMutation.variables.model === model
-                                  ? <LoaderCircle aria-hidden="true" className="spin" size={15} />
-                                  : <ShieldCheck aria-hidden="true" size={15} />}
-                              </button>
-                            </div>
-                          )}
-                      </div>;
-                    }))}
-                  </div>
-                  {diagnostic && <div className="model-diagnostic-result" role="status">
-                    <span>{diagnostic.provider}/{diagnostic.model}</span>
-                    <StatusBadge status={diagnostic.status} />
-                    {diagnostic.qualification_status &&
-                      <span title={t("端点资格状态", "Endpoint qualification status")}>
-                        {qualificationStatusLabel(diagnostic.qualification_status)}
-                      </span>}
-                    <span>{diagnostic.failure_reason !== "none"
-                      ? failureReasonLabel(diagnostic.failure_reason)
-                      : diagnostic.outcome === "success"
-                      ? t("成功", "success")
-                      : diagnostic.outcome === "invalid_response"
-                        ? t("响应格式不兼容", "invalid response")
-                        : diagnostic.outcome}</span>
-                    <span>{diagnostic.duration_ms} ms</span>
-                  </div>}
-                  {diagnosticMutation.isError && <div className="inline-warning" role="alert">
-                    {diagnosticMutation.error instanceof Error
-                      ? diagnosticMutation.error.message : t("Provider 诊断失败", "Provider diagnostic failed")}
-                  </div>}
-                  {qualification && <div className="model-diagnostic-result" role="status">
-                    <span>{qualification.provider}/{qualification.model}</span>
-                    <StatusBadge status={qualification.status} />
-                    <span>{qualification.harness.transport_protocol}</span>
-                    {qualification.qualification_status &&
-                      <span title={t("端点资格状态", "Endpoint qualification status")}>
-                        {qualificationStatusLabel(qualification.qualification_status)}
-                      </span>}
-                    {qualification.failure_reason !== "none" &&
-                      <span>{failureReasonLabel(qualification.failure_reason)}</span>}
-                    <span>{qualification.model_calls} {t("次模型调用", "model calls")}</span>
-                  </div>}
-                  {qualificationMutation.isError && <div className="inline-warning" role="alert">
-                    {qualificationMutation.error instanceof Error
-                      ? qualificationMutation.error.message : t("模型兼容性检查失败", "Model compatibility check failed")}
-                  </div>}
-                </section>
-              </details>
-              <details className="model-optional-prices">
-                <summary>{t("费用上限所用价格（可选）", "Pricing for spending limits (optional)")}</summary>
-                <PriceSnapshotsSection client={client} />
-              </details>
-            </>
-          )}
-        </div>
-      </section>
-  );
+  const label = t("新对话默认模型", "Default model for new conversations");
+  const readOnlyModel = named && named.provider !== "mock" ? `${named.provider} / ${named.model}` : undefined;
+  const singleModel = defaultModel && (defaultModel.provider_id.startsWith("official-") && !defaultModel.model.includes("/")
+    ? modelDisplayName(defaultModel.model) : options[0]?.label);
+  return <section aria-label={t("模型偏好", "Model preferences")} className="v2-settings-section v2-model-preferences">
+    <div className="v2-setting-row">
+      <div><strong>{label}</strong>
+        {changed && <p>{t("保存后，仍使用默认模型的任务也会切换。", "Tasks that follow the default will also switch.")}</p>}
+      </div>
+      <div className="v2-setting-value">
+        {status.isLoading ? <span role="status">{t("正在读取模型…", "Loading models…")}</span>
+          : status.isError ? <button className="v2-settings-button" onClick={() => void status.refetch()} type="button">
+            {t("重新加载", "Reload")}</button>
+          : !client.hasModelControl ? <span>{readOnlyModel ?? t("尚未设置", "Not set")}</span>
+          : options.length < 2 ? <span>{singleModel ?? t("暂无可用模型", "No available models")}</span>
+          : <>
+            <select aria-label={label} disabled={save.isPending}
+              onChange={(event) => { save.reset(); setSelection(event.target.value); }}
+              value={chosen?.reference ?? current}>
+              {options.map((option) => <option key={option.reference} value={option.reference}>{option.label}</option>)}
+            </select>
+            {changed && <button aria-label={t("保存新对话默认模型", "Save default model for new conversations")}
+              className="v2-settings-button is-primary" disabled={save.isPending}
+              onClick={() => save.mutate(chosen)} type="button">
+              <Check aria-hidden="true" size={15} />{save.isPending ? t("保存中…", "Saving…") : t("保存", "Save")}
+            </button>}
+          </>}
+      </div>
+    </div>
+    {status.isError && <p role="alert">{status.error.message}</p>}
+    {save.isError && <p role="alert">{save.error.message}</p>}
+    <div className="v2-settings-actions">
+      <button className="v2-settings-button" ref={diagnosticsTrigger} onClick={() => setDiagnostics(true)} type="button">
+        <Activity aria-hidden="true" size={15} />{t("模型诊断", "Model diagnostics")}
+      </button>
+      <PriceSnapshotsSection client={client} initialOpen={initialPanel === "pricing"} />
+    </div>
+    {diagnostics && <Diagnostics client={client} query={query} trigger={diagnosticsTrigger}
+      refresh={refreshModelRoutes} onClose={() => setDiagnostics(false)} />}
+  </section>;
 }

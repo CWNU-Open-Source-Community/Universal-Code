@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
@@ -52,6 +53,12 @@ func TestWebFetchAuthorizationWaitsDecidesAndResumesExactPendingCall(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	retryPayload := json.RawMessage(`{"version":"web_fetch.v1","url":"` + secondURL + `","question":"Try again?"}`)
+	retryKey := runmutation.SupervisorToolOperationKey(run.ID, turn.Checkpoint.NextTurn, "web_fetch", string(retryPayload))
+	retryID, err := runmutation.SupervisorToolCallID(retryKey, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	completed := started
 	completed.Outcome = llm.OutcomeSuccess
 	root, found, err := state.GetRootAgent(ctx, run.ID)
@@ -82,6 +89,7 @@ func TestWebFetchAuthorizationWaitsDecidesAndResumesExactPendingCall(t *testing.
 					Authority: encodedAuthority},
 				{ID: secondCallID, Name: "web_fetch", Arguments: secondPayload,
 					Authority: encodedAuthority},
+				{ID: retryID, Name: "web_fetch", Arguments: retryPayload, Authority: encodedAuthority},
 			}})
 	if err != nil {
 		t.Fatal(err)
@@ -243,6 +251,16 @@ func TestWebFetchAuthorizationWaitsDecidesAndResumesExactPendingCall(t *testing.
 	}
 	if _, _, err := state.ResumeWebFetchAuthorizationRun(ctx, denied.ID); err != nil {
 		t.Fatal(err)
+	}
+	retryFingerprint := approval.Fingerprint(domain.WebFetchAuthorizationProtocolVersion,
+		run.ID, run.SessionID, retryID, secondURL, "papers.example.org")
+	_, authorized, err = state.PrepareWebFetchAuthorization(ctx, domain.WebFetchAuthorizationRequest{
+		ID: "web-fetch-authorization-retry", RunID: run.ID, MissionID: run.MissionID, SessionID: run.SessionID,
+		WorkspaceID: "ws-structured", SupervisorTurn: checkpoint.NextTurn, SupervisorToolCallID: retryID,
+		CanonicalURL: secondURL, ExactTarget: "papers.example.org", RequestFingerprint: retryFingerprint,
+		RequestedBy: "run_supervisor"})
+	if authorized || apperror.CodeOf(err) != apperror.CodePolicyDenied {
+		t.Fatalf("repeat of declined page: authorized=%t err=%v", authorized, err)
 	}
 	if err := state.ConsumeWebFetchAuthorization(ctx, run.ID, callID); err != nil {
 		t.Fatal(err)
