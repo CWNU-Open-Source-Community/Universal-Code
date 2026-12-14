@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Globe2, LoaderCircle, ShieldCheck } from "lucide-react";
 import type { APIClient } from "../../api/client";
@@ -6,7 +6,7 @@ import type { ProviderSearchReadinessView, RunDetailView, WebAccessMode } from "
 import { useLocale, type LocaleText } from "../../lib/locale";
 import { v2QueryKeys } from "../query-keys";
 import { browserCDPQueryKey } from "./browser-cdp-control";
-import { V2ConfirmDialog } from "./dialog";
+import { SettingsDialog } from "./settings-ui";
 import { V2SearchDiagnosticsControl } from "./search-diagnostics-control";
 import { V2WebAccessModeSelect, webAccessModeDetail, webAccessModeLabel } from "./web-access-mode";
 import {
@@ -82,11 +82,12 @@ function remediationLabel(value: ProviderSearchReadinessView | undefined, t: Loc
   }
 }
 
-export function V2RunNetworkAuthorityControl({ client, threadID = "", runID,
+export function V2RunNetworkAuthorityControl({ client, threadID = "", runID, active = true,
   variant = "settings", onOpenModelSettings, onConfirmationOpenChange, onWebAccessModeChange }: {
   client: APIClient;
   threadID?: string;
   runID: string;
+  active?: boolean;
   variant?: "menu" | "settings";
   onOpenModelSettings?: () => void;
   // Keep this instance's host open while its confirmation is portalled to body.
@@ -95,6 +96,7 @@ export function V2RunNetworkAuthorityControl({ client, threadID = "", runID,
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
+  const descriptionID = useId();
   const [draft, setDraft] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   useEffect(() => {
@@ -110,13 +112,13 @@ export function V2RunNetworkAuthorityControl({ client, threadID = "", runID,
     queryKey: browserCDPQueryKey(runID),
     queryFn: ({ signal }) => client.get<RunDetailView>(
       `/runs/${encodeURIComponent(runID)}`, {}, signal),
-    enabled: Boolean(runID),
+    enabled: active && Boolean(runID),
     staleTime: 5_000,
   });
   const readinessQuery = useQuery({
     queryKey: v2QueryKeys.searchReadiness(threadID),
     queryFn: ({ signal }) => client.providerSearchReadiness(threadID, signal),
-    enabled: Boolean(threadID),
+    enabled: active && Boolean(threadID),
     staleTime: 5_000,
     // Qualification and a real hosted-search request can change the in-memory
     // readiness cache while a Turn is running. Polling this read-only local
@@ -184,55 +186,82 @@ export function V2RunNetworkAuthorityControl({ client, threadID = "", runID,
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [open, confirmOpen]);
+  const canEdit = !!runID && query.isSuccess && mutable && client.hasControl;
+  const canAdd = canEdit && webMode === "rules" && additions.length > 0 && invalid.length === 0;
   const begin = () => {
     mutation.reset();
-    if (mutable && additions.length > 0 && invalid.length === 0) setConfirmOpen(true);
+    if (canAdd) setConfirmOpen(true);
   };
   const status = !runID ? t("先打开一个任务。", "Open a task first.")
     : query.isLoading ? t("正在读取当前执行的网页访问范围…", "Loading this run's web access scope…")
       : query.isError ? t("无法读取网页访问范围。", "Could not load web access scope.")
         : mutable ? t("修改会应用到当前任务及其后续执行。", "Changes apply to this task and its subsequent runs.")
-          : t("暂停执行并等待资源释放后可修改；已结束的执行可发送新消息继续。", "Pause the run and wait for resources to be released before changing this. Send a message to continue a finished run.");
+          : t("暂停执行并等待资源释放后可修改。已结束的执行可发送新消息继续。", "Pause the run and wait for resources to be released before changing this. Send a message to continue a finished run.");
   const readiness = readinessQuery.data;
   const canPrefillRequiredTarget = Boolean(webMode === "rules" && readiness?.required_target && mutable &&
     !current.includes(readiness.required_target));
 
+  const modeSelect = <V2WebAccessModeSelect mode={webMode} label={t("当前任务网页搜索模式", "Current task web search mode")}
+    describedBy={descriptionID} disabled={!canEdit || mutation.isPending}
+    onChange={next => { mutation.reset(); mutation.mutate({ mode: next, targets: next === "rules" ? current : [] }); }} />;
+  const readinessTitle = <strong>{readiness?.search_policy === "provider_native" ? t("供应商搜索", "Provider search") : t("网页搜索", "Web search")} · {readinessQuery.isError
+    ? t("无法检查", "Could not check") : readinessLabel(readiness, t)}</strong>;
+  const menu = variant === "menu";
+  const cancel = () => {
+    setConfirmOpen(false);
+    // Backdrop mousedown may move focus after the dialog cleanup runs.
+    requestAnimationFrame(() => confirmTriggerRef.current?.focus());
+  };
+  const error = mutation.isError && <p className="v2-network-error" role="alert">
+    {mutation.error instanceof Error ? mutation.error.message : t("网页访问范围更新失败", "Could not update web access scope")}
+  </p>;
   const body = <>
-    <header><span><Globe2 aria-hidden="true" size={18} /></span><div>
+    {menu ? <><header><span><Globe2 aria-hidden="true" size={18} /></span><div>
       <strong>{t("当前任务网页访问", "Current task web access")}</strong><p>{status}</p></div>
       <span className="v2-network-count">{query.isError ? t("范围未知", "Scope unknown") : query.isPending ? t("读取中", "Loading")
         : webAccessModeLabel(webMode, t)}</span>
     </header>
     <div className="v2-web-access-mode-row"><label>{t("网页搜索", "Web search")}</label>
-      <V2WebAccessModeSelect mode={webMode} label={t("当前任务网页搜索模式", "Current task web search mode")}
-        disabled={!runID || !query.isSuccess || !mutable || mutation.isPending || !client.hasControl}
-        onChange={(next) => { mutation.reset(); mutation.mutate({ mode: next, targets: next === "rules" ? current : [] }); }} />
+      {modeSelect}
     </div>
-    {query.isSuccess && <p className="v2-network-note">{webAccessModeDetail(webMode, t)}</p>}
+    {query.isSuccess && <p className="v2-network-note" id={descriptionID}>{webAccessModeDetail(webMode, t)}</p>}
     {threadID && webMode !== "disabled" && <div className={`v2-search-readiness state-${readiness?.state ?? "loading"}`}
-      role="status"><span><strong>{readiness?.search_policy === "provider_native" ? t("供应商搜索", "Provider search") : t("网页搜索", "Web search")} · {readinessQuery.isError
-        ? t("无法检查", "Could not check") : readinessLabel(readiness, t)}</strong>
+      role="status"><span>{readinessTitle}
         <small>{readinessQuery.isError
           ? t("搜索配置状态暂时无法读取。可先核对下方已保存的网页访问范围。", "Search configuration is temporarily unavailable. Review the saved web access scope below.")
           : readinessDetail(readiness, t)}</small></span>
       {!readinessQuery.isError && <em>{remediationLabel(readiness, t)}</em>}</div>}
     {readiness && webMode !== "disabled" && <V2SearchDiagnosticsControl client={client} readiness={readiness}
-      onOpenModelSettings={onOpenModelSettings} />}
-    {webMode === "rules" && current.length > 0 && <div aria-label={t("当前允许的 HTTPS 主机", "Currently allowed HTTPS hosts")} className="v2-network-targets">
+      onOpenModelSettings={onOpenModelSettings} />}</> : <>
+      <div className="v2-setting-row">
+        <div><strong>{t("网页访问范围", "Web access")}</strong>
+          <span id={descriptionID} role={query.isError ? "alert" : undefined}>
+            {query.isSuccess && mutable ? webAccessModeDetail(webMode, t) : status}
+          </span>
+          {query.isSuccess && !mutable && <span>{webAccessModeDetail(webMode, t)}</span>}
+        </div>
+        <div className="v2-setting-value">{modeSelect}</div>
+      </div>
+      {query.isError && <button className="v2-settings-button" type="button"
+        onClick={() => { void query.refetch(); }}>{t("重试", "Retry")}</button>}
+      {query.isSuccess && !client.hasControl && <p>{t("当前连接仅可查看。", "Read-only connection.")}</p>}
+    </>}
+    {webMode === "rules" && current.length > 0 && <div aria-label={t("当前允许的 HTTPS 主机", "Currently allowed HTTPS hosts")} className={menu ? "v2-network-targets" : "v2-allowed-hosts"}>
+      {!menu && <strong>{t("允许的 HTTPS 主机", "Allowed HTTPS hosts")}</strong>}
       {current.map((target) => <code key={target}>{target}</code>)}
     </div>}
-    {canPrefillRequiredTarget && <button className="v2-network-prefill" onClick={() =>
+    {canPrefillRequiredTarget && canEdit && <button className={menu ? "v2-network-prefill" : "v2-settings-button"} onClick={() =>
       setDraft(readiness?.required_target ?? "")} type="button">
       {t("使用所需主机：", "Use required host: ")}<code>{readiness?.required_target}</code>
     </button>}
-    {webMode === "rules" && <div className="v2-network-expander">
+    {webMode === "rules" && (menu || query.isSuccess) && <div className={menu ? "v2-network-expander" : "v2-host-editor"}>
       <label><span>{t("追加 HTTPS 主机", "Add HTTPS hosts")}</span><textarea aria-label={t("追加允许的 HTTPS 主机", "Add allowed HTTPS hosts")}
-        disabled={!runID || query.isLoading || query.isError || !mutable || mutation.isPending}
+        disabled={!canEdit || mutation.isPending} aria-invalid={invalid.length > 0}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder={"search.example.org\ndocs.example.com"} rows={3} spellCheck={false}
+        placeholder={"search.example.org\ndocs.example.com"} rows={menu ? 3 : 2} spellCheck={false}
         value={draft} /></label>
-      <button disabled={!runID || !mutable || additions.length === 0 || invalid.length > 0 ||
-        mutation.isPending || !client.hasControl} onClick={begin} ref={confirmTriggerRef} type="button">
+      <button disabled={!canAdd || mutation.isPending} className={menu ? undefined : "v2-settings-button"}
+        onClick={begin} ref={confirmTriggerRef} type="button">
         {mutation.isPending ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
           : <Check aria-hidden="true" size={14} />}{t("审核并追加", "Review and add")}</button>
     </div>}
@@ -241,9 +270,16 @@ export function V2RunNetworkAuthorityControl({ client, threadID = "", runID,
     </p>}
     {webMode === "rules" && requested.length > 0 && additions.length === 0 && invalid.length === 0 &&
       <p className="v2-network-note"><ShieldCheck aria-hidden="true" size={14} />{t("这些主机已在当前范围内。", "These hosts are already in the current scope.")}</p>}
-    {mutation.isError && <p className="v2-network-error" role="alert">
-      {mutation.error instanceof Error ? mutation.error.message : t("网页访问范围更新失败", "Could not update web access scope")}
-    </p>}
+    {!confirmOpen && error}
+    {!menu && query.isSuccess && threadID && webMode !== "disabled" && <>
+      <div className="v2-search-summary" role="status">
+        {readinessTitle}
+        {readinessQuery.isError ? <p>{t("无法读取搜索配置。", "Could not read the search configuration.")}</p>
+          : readiness && readiness.state !== "ready" && <p>{readinessDetail(readiness, t)}</p>}
+      </div>
+      {readiness && !readinessQuery.isError && <V2SearchDiagnosticsControl client={client} readiness={readiness}
+        variant="settings" onOpenModelSettings={onOpenModelSettings} />}
+    </>}
   </>;
 
   return <div className={`v2-run-network-control is-${variant}`} ref={shellRef}>
@@ -261,14 +297,19 @@ export function V2RunNetworkAuthorityControl({ client, threadID = "", runID,
       {open && <section aria-label={t("当前执行网页访问", "Current run web access")}
         className="v2-run-network-popover v2-run-network-authority"
         ref={menuPanelRef} role="dialog" tabIndex={-1}>{body}</section>}
-    </> : <section className="v2-run-network-authority">{body}</section>}
-    {confirmOpen && <V2ConfirmDialog busy={mutation.isPending} confirmLabel={t("允许这些主机", "Allow these hosts")} danger
-      description={t(`当前任务及其后续执行将允许直接读取 ${additions.length} 个新增公网 HTTPS 域名，其他网页读取仍按请求批准。`, `Allow this task and its subsequent runs to read ${additions.length} additional public HTTPS hosts directly. Other page reads still require approval.`)}
-      onCancel={() => {
-        setConfirmOpen(false);
-        // Backdrop mousedown may move focus after the dialog cleanup runs.
-        requestAnimationFrame(() => confirmTriggerRef.current?.focus());
-      }} onConfirm={() => mutation.mutate({ mode: "rules", targets: canonicalizeExactNetworkTargets([...current, ...additions]) })}
-      open returnFocusRef={confirmTriggerRef} title={t("追加网页访问范围？", "Expand web access scope?")} />}
+    </> : <section className="v2-settings-section v2-task-network">{body}</section>}
+    <SettingsDialog open={confirmOpen} busy={mutation.isPending}
+      title={t("追加网页访问范围？", "Expand web access scope?")} onClose={cancel} returnFocusRef={confirmTriggerRef}
+      footer={<>
+        <button type="button" className="v2-settings-button" disabled={mutation.isPending} onClick={cancel}>{t("取消", "Cancel")}</button>
+        <button type="button" className="v2-settings-button is-primary" disabled={!canAdd || mutation.isPending}
+          onClick={() => mutation.mutate({ mode: "rules", targets: canonicalizeExactNetworkTargets([...current, ...additions]) })}>
+          {t("允许这些主机", "Allow these hosts")}</button>
+      </>}>
+      <p>{t("当前任务及后续执行可直接读取这些公网 HTTPS 主机，其他网页仍需批准。", "This task and its future runs can read these public HTTPS hosts directly. Other sites still require approval.")}</p>
+      <ul className="v2-host-review">{additions.map(host => <li key={host}><code>{host}</code></li>)}</ul>
+      {!canAdd && <p role="alert">{t("访问范围已变化，请重新核对。", "The scope has changed. Review it again.")}</p>}
+      {error}
+    </SettingsDialog>
   </div>;
 }

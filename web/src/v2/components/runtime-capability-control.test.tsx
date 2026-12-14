@@ -72,7 +72,7 @@ describe("V2RuntimeCapabilityControl", () => {
     desktopRuntime.current.mockReturnValue(profile);
     renderControl();
 
-    expect(screen.getByText(status, { selector: ".v2-runtime-status" })).toBeInTheDocument();
+    expect(screen.getByText(status, { selector: ".v2-runtime-state" })).toBeInTheDocument();
     const debugButton = screen.getByRole("button", { name: debugAction });
     if (disabled) expect(debugButton).toBeDisabled();
     else expect(debugButton).toBeEnabled();
@@ -124,7 +124,7 @@ describe("V2RuntimeCapabilityControl", () => {
     desktopRuntime.enabled.mockReturnValue(false);
     renderControl();
 
-    expect(screen.getByText("无法读取", { selector: ".v2-runtime-status" })).toBeInTheDocument();
+    expect(screen.getByText("无法读取", { selector: ".v2-runtime-state" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "桌面会话不可用" })).toBeDisabled();
   });
 });

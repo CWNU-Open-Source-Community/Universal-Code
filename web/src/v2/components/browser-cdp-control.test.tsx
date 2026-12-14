@@ -37,13 +37,15 @@ function permission(mode: RunBrowserCDPPermissionView["mode"]): RunBrowserCDPPer
 }
 
 function renderControl({ initial = permission("restricted"), runID = "run-1",
-  mode = "full", executionRuntimeAvailable = true, runExecutionRuntimeAvailable = true, sessionControlEnabled = true }: {
+  mode = "full", executionRuntimeAvailable = true, runExecutionRuntimeAvailable = true, sessionControlEnabled = true,
+  sessionReadFailure = false }: {
   initial?: RunBrowserCDPPermissionView;
   runID?: string;
   mode?: ThreadExecutionPermissionView["mode"] | null;
   executionRuntimeAvailable?: boolean;
   runExecutionRuntimeAvailable?: boolean;
   sessionControlEnabled?: boolean;
+  sessionReadFailure?: boolean;
 } = {}) {
   const get = vi.fn().mockResolvedValue({
     browser_cdp_permission: initial,
@@ -57,6 +59,7 @@ function renderControl({ initial = permission("restricted"), runID = "run-1",
     cdp_closed: false, process_tree_quiescent: false, profile_released: false,
     profile_cleaned: false,
   } });
+  if (sessionReadFailure) getFullCDPSession.mockRejectedValue(new Error("unavailable"));
   const openFullCDPSession = vi.fn().mockResolvedValue({ replayed: false, session: {
     version: "full_cdp_session.v1", run_id: runID, state: "ready", runtime_available: true,
     session_id: "full-cdp-session-1", target_origin: "http://127.0.0.1:3000",
@@ -86,7 +89,7 @@ describe("V2BrowserCDPControl", () => {
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
     expect(toggle).toBeEnabled();
     expect(screen.getByRole("button", { name: "启动会话" })).toBeDisabled();
-    expect(screen.getByText("先重新确认并激活当前任务的完全访问权限。")).toBeVisible();
+    expect(screen.getByText("请在「审批」中重新确认此任务的完全访问权限。")).toBeVisible();
     expect(screen.queryByText(/可为当前任务打开、查看和关闭独立浏览器/u)).not.toBeInTheDocument();
     expect(controls.openFullCDPSession).not.toHaveBeenCalled();
   });
@@ -133,13 +136,22 @@ describe("V2BrowserCDPControl", () => {
   });
 
   it("cannot be enabled below Full Access", async () => {
-    renderControl({ mode: "ask" });
+    const controls = renderControl({ mode: "ask" });
 
     const toggle = await screen.findByRole("switch", { name: "完整 CDP 控制" });
     expect(toggle).toBeDisabled();
     expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText(/高风险 CDP 需要在当前任务确认并激活完全访问/u)).toBeInTheDocument();
-    expect(screen.getByText(/受限导航、DOM 与截图不受影响/u)).toBeInTheDocument();
+    expect(screen.getByText(/完整控制需要完全访问权限/u)).toBeInTheDocument();
+    expect(screen.getByText(/常规导航、读取 DOM 和截图无需开启/u)).toBeInTheDocument();
+    expect(controls.getFullCDPSession).not.toHaveBeenCalled();
+  });
+
+  it("blocks session creation when session status cannot be verified, leaving revocation available", async () => {
+    const controls = renderControl({ initial: permission("full_debug"), sessionReadFailure: true });
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法读取浏览器会话状态");
+    expect(screen.getByRole("button", { name: "启动会话" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "完整 CDP 控制" })).toBeEnabled();
+    expect(controls.openFullCDPSession).not.toHaveBeenCalled();
   });
 
   it("explains missing managed-browser support while preserving permission activation", async () => {
@@ -183,7 +195,7 @@ describe("V2BrowserCDPControl", () => {
     const user = userEvent.setup();
     const unavailable = renderControl({ executionRuntimeAvailable: false });
     const disabledToggle = await screen.findByRole("switch", { name: "完整 CDP 控制" });
-    await screen.findByText("先重新确认并激活当前任务的完全访问权限。");
+    await screen.findByText("请在「审批」中重新确认此任务的完全访问权限。");
     expect(disabledToggle).toBeDisabled();
     expect(unavailable.postControl).not.toHaveBeenCalled();
 

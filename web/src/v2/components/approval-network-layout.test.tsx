@@ -81,11 +81,9 @@ function install(variant: "composer" | "settings" = "settings") {
     putControl, onSubmit, changeThread: () => view.rerender(tree("thread-b")) };
 }
 
-async function openAdvanced(user: ReturnType<typeof userEvent.setup>) {
-  const summary = screen.getByText("高级设置", { selector: ".v2-permission-advanced > summary" });
-  await user.click(summary);
+async function openWeb(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("tab", { name: "网页与搜索" }));
   await waitFor(() => expect(screen.getByRole("combobox", { name: "当前任务网页搜索模式" })).toBeEnabled());
-  return summary;
 }
 
 async function useRules(user: ReturnType<typeof userEvent.setup>) {
@@ -114,16 +112,19 @@ describe("Unified daily permissions and advanced restrictions", () => {
     expect(fixture.changeThreadExecutionPermission).not.toHaveBeenCalled(); expect(fixture.onSubmit).not.toHaveBeenCalled();
   });
 
-  it("loads explicit preview, web-off and browser-off settings only after opening Advanced", async () => {
+  it("loads explicit preview, web-off and browser-off settings on their own tabs", async () => {
     const user = userEvent.setup(); const fixture = install();
     await screen.findByRole("button", { name: "请求批准" });
     expect(fixture.get).not.toHaveBeenCalled(); expect(fixture.providerSearchReadiness).not.toHaveBeenCalled();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    await openAdvanced(user);
+    await openWeb(user);
     expect(screen.getByRole("combobox", { name: "当前任务网页搜索模式" })).toHaveValue("disabled");
-    const environment = screen.getByRole("group", { name: "Run 执行环境" });
+    expect(screen.queryByRole("group", { name: "Run 执行环境" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "执行" }));
+    const environment = await screen.findByRole("group", { name: "Run 执行环境" });
     expect(within(environment).getByRole("button", { name: /预览/u })).toHaveAttribute("aria-pressed", "true");
     expect(within(environment).getByRole("button", { name: /Docker Engine/u })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "浏览器" }));
     expect(await screen.findByRole("switch", { name: "允许联网" })).toHaveAttribute("aria-checked", "false");
     const cdp = screen.getByRole("switch", { name: "完整 CDP 控制" });
     expect(cdp).toHaveAttribute("aria-checked", "false");
@@ -135,7 +136,7 @@ describe("Unified daily permissions and advanced restrictions", () => {
 
   it.each(["cancel", "close", "backdrop"] as const)("cancels an advanced confirmation by %s without discarding its draft", async (action) => {
     const user = userEvent.setup(); const fixture = install();
-    await openAdvanced(user); await useRules(user);
+    await openWeb(user); await useRules(user);
     fixture.setRunWebAccess.mockClear();
     const input = screen.getByRole("textbox", { name: "追加允许的 HTTPS 主机" });
     await user.type(input, "docs.example.org");
@@ -151,9 +152,9 @@ describe("Unified daily permissions and advanced restrictions", () => {
     expect(fixture.setRunWebAccess).not.toHaveBeenCalled();
   });
 
-  it("keeps a pending write on its original Thread while the new settings start collapsed", async () => {
+  it("keeps a pending write on its original Thread while the new task starts on approvals", async () => {
     const user = userEvent.setup(); const fixture = install();
-    await openAdvanced(user); await useRules(user);
+    await openWeb(user); await useRules(user);
     fixture.setRunWebAccess.mockClear();
     let release: (() => void) | undefined;
     fixture.setRunWebAccess.mockImplementation(async (runID, request) => {
@@ -170,7 +171,7 @@ describe("Unified daily permissions and advanced restrictions", () => {
     }, expect.stringMatching(/^v2-run-web-access-/u));
     fixture.changeThread();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(fixture.container.querySelector(".v2-permission-advanced")).not.toHaveAttribute("open");
+    expect(screen.getByRole("tab", { name: "审批" })).toHaveAttribute("aria-selected", "true");
     await act(async () => { release?.(); });
     expect(fixture.queries.getQueryData<RunDetailView>(browserCDPQueryKey("run-thread-b"))).toBeUndefined();
     expect(fixture.onSubmit).not.toHaveBeenCalled();
@@ -178,7 +179,7 @@ describe("Unified daily permissions and advanced restrictions", () => {
 
   it("discards a confirmation when the same Thread receives a new current Run", async () => {
     const user = userEvent.setup(); const fixture = install();
-    await openAdvanced(user); await useRules(user);
+    await openWeb(user); await useRules(user);
     await user.type(screen.getByRole("textbox", { name: "追加允许的 HTTPS 主机" }), "docs.example.org");
     await user.click(screen.getByRole("button", { name: "审核并追加" }));
     act(() => { fixture.queries.setQueryData(v2QueryKeys.permission("thread-a"), {

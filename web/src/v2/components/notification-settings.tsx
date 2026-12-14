@@ -25,29 +25,29 @@ export function V2NotificationSettings() {
     catch { setError(t("无法请求通知权限，请检查浏览器或系统设置。", "Could not request notification permission. Check your browser or system settings.")); }
     finally { setPending(false); }
   };
-  return <section className="v2-settings-section"><h2>{t("通知", "Notifications")}</h2>
-    <div className="v2-settings-card">
-      <div className="v2-setting-row"><div><strong>{t("回复提醒", "Reply notifications")}</strong>
-        <span>{t("仅限本窗口发送的消息，窗口需保持打开。", "Only for messages sent from this window. Keep the window open.")}</span></div>
-        <div className="v2-setting-value"><select aria-label={t("回复提醒方式", "Reply notification mode")} value={mode}
-          disabled={permission === "unsupported"} onChange={(event) => save(event.target.value as TurnNotificationMode)}>
+  const available = permission !== "unsupported";
+  const blocked = permission === "denied" && mode !== "off";
+  return <section className="v2-settings-section" aria-label={t("通知", "Notifications")}>
+    <div className="v2-setting-row">
+      <div><strong>{t("回复提醒", "Reply notifications")}</strong>
+        {!available ? <span>{t("当前窗口不支持系统通知。", "This window does not support notifications.")}</span>
+          : blocked ? <span role="status">{t("通知已被阻止，请在浏览器或系统设置中允许。", "Allow notifications in browser or system settings.")}</span>
+          : mode !== "off" && <span>{t("仅提醒此窗口发出的消息，关闭窗口后停止。", "For messages sent here, while this window stays open.")}</span>}
+      </div>
+      <div className="v2-setting-value">
+        {mode !== "off" && permission === "default" && <button className="v2-setting-link" type="button" disabled={pending} onClick={() => void request()}>
+          {pending ? t("等待允许…", "Waiting…") : t("允许通知", "Allow notifications")}</button>}
+        {mode !== "off" && permission === "granted" && <button className="v2-setting-link" type="button" onClick={() => {
+          const shown = showTurnNotification("Universal-Code", t("这是一条测试通知。", "This is a test notification."));
+          setError(shown ? "" : t("通知未能发送，请检查系统设置。", "Could not send the notification. Check system settings."));
+        }}>{t("发送测试通知", "Send test notification")}</button>}
+        <select aria-label={t("回复提醒方式", "Reply notification mode")} value={mode}
+          disabled={!available || pending} onChange={(event) => save(event.target.value as TurnNotificationMode)}>
           <option value="off">{t("关闭", "Off")}</option>
           <option value="background">{t("离开当前聊天时", "When away from the chat")}</option>
           <option value="always">{t("始终提醒", "Always")}</option>
-        </select></div>
+        </select>
       </div>
-      <div className="v2-setting-row"><div><strong>{t("系统通知", "System notifications")}</strong>{permission !== "default" && <span>
-        {permission === "unsupported" ? t("当前窗口不支持系统通知。", "System notifications are unavailable in this window.")
-          : permission === "denied" ? t("通知已被阻止，请在浏览器或系统设置中允许。", "Notifications are blocked. Allow them in your browser or system settings.")
-          : t("已允许", "Allowed")}
-      </span>}</div><div className="v2-setting-value">
-        {permission === "default" && <button className="v2-setting-link" type="button" disabled={pending} onClick={() => void request()}>
-          {pending ? t("等待允许…", "Waiting…") : t("允许通知", "Allow notifications")}</button>}
-        {permission === "granted" && <button className="v2-setting-link" type="button" onClick={() => {
-          const shown = showTurnNotification("Universal-Code", t("通知已准备就绪。", "Notifications are ready."));
-          setError(shown ? "" : t("通知未能发送，请检查系统设置。", "Could not send the notification. Check system settings."));
-        }}>{t("发送测试通知", "Send test notification")}</button>}
-      </div></div>
     </div>
     {error && <p role="alert">{error}</p>}
   </section>;

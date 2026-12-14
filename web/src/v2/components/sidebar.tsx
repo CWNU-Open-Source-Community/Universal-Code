@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, ArrowLeft, ChartNoAxesCombined, Box, CalendarClock, Check, ChevronDown, CircleAlert, Clock3, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
-  Info, Keyboard, PackageSearch, Palette, PlugZap, Search, Settings, ShieldCheck, SquarePen, X } from "lucide-react";
+import { Box, CalendarClock, Check, ChevronDown, CircleAlert, Clock3, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
+  PlugZap, Search, Settings, SquarePen, X } from "lucide-react";
 import type { ThreadSearchResultView, ThreadView, WorkspaceView } from "../../api/types";
 import type { APIClient } from "../../api/client";
 import { useLocale } from "../../lib/locale";
@@ -32,10 +32,8 @@ function projectPinIDs(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && id.length > 0) : [];
 }
 
-export type V2SettingsSection = "general" | "permissions" | "appearance" | "voice" |
-  "models" | "plugins" | "browser" | "hooks" | "git" | "environment" |
-  "worktrees" | "keyboard" | "records" | "archived" | "extensions" | "skills" |
-  "advanced-models" | "about" | "shortcuts" | "connections" | "task-configuration" | "configuration" | "usage";
+export type { V2SettingsSection } from "../settings-navigation";
+export { V2SettingsSidebar } from "./settings-sidebar";
 
 export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, onSearchOpen,
   onNewConversation, newConversationActive, onOpenModels, onSelectThread, onVisibleChatOrder, onOpenSettings, onArchive,
@@ -560,67 +558,5 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
     </div>
     {projectCandidate && onMoveThread && <ThreadProjectDialog thread={projectCandidate} workspaces={workspaces}
       onClose={() => setProjectCandidate(null)} onMove={onMoveThread} />}
-  </aside>;
-}
-
-const settingsGroups: Array<{ label: [string, string]; items: Array<{
-  id: V2SettingsSection; label: [string, string]; icon: typeof Settings; keywords?: string;
-}> }> = [
-  { label: ["应用", "Application"], items: [
-    { id: "general", label: ["常规", "General"], icon: Settings },
-    { id: "configuration", label: ["配置", "Configuration"], icon: Settings },
-    { id: "appearance", label: ["外观", "Appearance"], icon: Palette },
-    { id: "usage", label: ["用量统计", "Usage"], icon: ChartNoAxesCombined },
-    { id: "shortcuts", label: ["快捷键", "Shortcuts"], icon: Keyboard },
-    { id: "about", label: ["关于", "About"], icon: Info },
-  ] },
-  { label: ["连接与环境", "Connections and environment"], items: [
-    { id: "connections", label: ["连接与环境", "Connections and environment"], icon: PlugZap },
-    { id: "models", label: ["模型", "Models"], icon: Cpu },
-    { id: "extensions", label: ["扩展与代码智能", "Extensions and code intelligence"], icon: PlugZap },
-    { id: "skills", label: ["Skill 包", "Skill packages"], icon: PackageSearch },
-    { id: "environment", label: ["执行环境", "Execution environment"], icon: Box, keywords: "终端 terminal shell powershell pwsh cmd 授权" },
-  ] },
-  { label: ["任务与记录", "Tasks and records"], items: [
-    { id: "task-configuration", label: ["任务预算与项目配置", "Task budget and project configuration"], icon: Settings },
-    { id: "permissions", label: ["当前任务权限", "Current task permissions"], icon: ShieldCheck },
-    { id: "records", label: ["记录显示", "Record preferences"], icon: Box },
-  ] },
-];
-
-export function V2SettingsSidebar({ section, onBack, onSelect }: {
-  section: V2SettingsSection;
-  onBack: () => void;
-  onSelect: (section: V2SettingsSection) => void;
-}) {
-  const { t } = useLocale();
-  const [search, setSearch] = useState("");
-  const normalized = search.trim().toLocaleLowerCase();
-  const groups = settingsGroups.map(({ label, items }) => ({
-    label,
-    items: items.filter((item) => !normalized || `${t(...item.label)} ${item.keywords ?? ""}`.toLocaleLowerCase().includes(normalized)),
-  })).filter(({ items }) => items.length);
-  return <aside className="v2-sidebar v2-settings-sidebar">
-    <button className="v2-settings-back" onClick={onBack} type="button">
-      <ArrowLeft aria-hidden="true" size={16} />{t("返回应用", "Back to app")}</button>
-    <label className="v2-settings-search"><Search aria-hidden="true" size={15} />
-      <input aria-label={t("搜索设置", "Search settings")} onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("搜索设置…", "Search settings…")} type="search" value={search} /></label>
-    <nav aria-label={t("设置分类", "Settings categories")} className="v2-settings-nav">
-      {groups.length === 0 && <p className="v2-settings-no-results" role="status">{t("没有匹配的设置", "No matching settings")}</p>}
-      {groups.map((group) =>
-        <section key={group.label[0]}><h2>{t(...group.label)}</h2>{group.items.map(({ id, label, icon: Icon }) => {
-          const active = section === id || section === "advanced-models" && id === "models" ||
-            section === "plugins" && id === "extensions" || section === "keyboard" && id === "shortcuts";
-          return <button aria-current={active ? "page" : undefined}
-            className={active ? "is-active" : ""} key={id} onClick={() => onSelect(id)}
-            type="button"><Icon aria-hidden="true" size={16} />{t(...label)}</button>;
-        })}</section>)}
-    </nav>
-    <div className="v2-settings-archive">
-      <button aria-current={section === "archived" ? "page" : undefined}
-        className={section === "archived" ? "is-active" : ""}
-        onClick={() => onSelect("archived")} type="button">
-        <ArchiveRestore aria-hidden="true" size={16} />{t("已归档的聊天", "Archived chats")}</button></div>
   </aside>;
 }

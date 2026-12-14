@@ -44,3 +44,17 @@ it("keeps the draft after cancellation and reloads after a stale save", async ()
   fireEvent.click(screen.getByRole("button", { name: "Reload terminal settings" }));
   await waitFor(() => expect(screen.getByLabelText("Agent access to the terminal")).toHaveValue("manual"));
 });
+
+
+it("prevents an invalid duration from blocking a later non-temporary selection", async () => {
+  native.save.mockResolvedValue({ status: "cancelled", view: view() });
+  mount();
+  const duration = await screen.findByRole("spinbutton");
+  fireEvent.change(duration, { target: { value: "8" } });
+  expect(duration).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("button", { name: "Save terminal settings" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Agent access to the terminal"), { target: { value: "disabled" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save terminal settings" }));
+  await waitFor(() => expect(native.save).toHaveBeenCalledWith(1,
+    { agent_control: "disabled", default_shell: "auto", manual_ttl_seconds: 300 }));
+});

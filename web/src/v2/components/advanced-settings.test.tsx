@@ -26,12 +26,30 @@ describe("shared advanced settings", () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => useConnectionStore.getState().disconnect());
 
+  it("opens extensions in the active draft project, with a way to browse all workspaces", async () => {
+    const user = userEvent.setup();
+    const extensionInventory = vi.fn().mockResolvedValue(emptyExtensions);
+    const client = { extensionInventory } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><LocaleProvider>
+      <V2Settings client={client} onOpenHistory={vi.fn()} onSelectSection={vi.fn()} section="mcp"
+        threadID="" draftWorkspaceID="workspace-one" workspaces={[
+          { id: "workspace-two", name: "Two", created_at: "2026-12-12" },
+          { id: "workspace-one", name: "One", created_at: "2026-12-14" }]} />
+    </LocaleProvider></QueryClientProvider>);
+    const picker = await screen.findByRole("combobox", { name: "工作区" });
+    expect(picker).toHaveValue("workspace-one");
+    expect(extensionInventory).toHaveBeenCalledExactlyOnceWith("", expect.any(AbortSignal), "workspace-one");
+    await user.selectOptions(picker, "");
+    expect(extensionInventory).toHaveBeenLastCalledWith("", expect.any(AbortSignal));
+  });
+
   it("resolves the current Thread before reading its extension scope", async () => {
     const get = vi.fn().mockResolvedValue({ thread: { id: "thread-one", title: "Current task" },
       active_run: { id: "run-one" }, last_run: { id: "old-run" } });
     const extensionInventory = vi.fn().mockResolvedValue(emptyExtensions);
     const codeIntelInventory = vi.fn().mockResolvedValue(emptyCodeIntel);
     mount({ get, extensionInventory, codeIntelInventory }, "extensions", "thread-one");
+    await userEvent.click(await screen.findByRole("tab", { name: "语言服务" }));
     await waitFor(() => expect(codeIntelInventory).toHaveBeenCalledWith("workspace-one", expect.any(AbortSignal)));
     expect(get).toHaveBeenCalledWith("/threads/thread-one", {}, expect.any(AbortSignal));
     expect(extensionInventory).toHaveBeenCalledWith("run-one", expect.any(AbortSignal));
@@ -53,39 +71,43 @@ describe("shared advanced settings", () => {
     const codeIntelInventory = vi.fn().mockResolvedValue(emptyCodeIntel);
     mount({ extensionInventory, codeIntelInventory }, "plugins");
     await waitFor(() => expect(extensionInventory).toHaveBeenCalledWith("", expect.any(AbortSignal)));
-    expect(codeIntelInventory).toHaveBeenCalledWith("", expect.any(AbortSignal));
+    expect(screen.getByRole("tab", {name: "插件"})).toHaveAttribute("aria-selected", "true");
+    expect(codeIntelInventory).not.toHaveBeenCalled();
   });
 
   it("requires explicit untrusted registration before web installation and keeps its key on retry", async () => {
     const user = userEvent.setup();
     const installSkillPackage = vi.fn().mockRejectedValueOnce(new Error("response unavailable"))
       .mockResolvedValueOnce({});
-    mount({ hasSkillInstallation: true, installSkillPackage }, "skills");
+    mount({ hasSkillInstallation: true, installSkillPackage, listSkillPackages: vi.fn().mockResolvedValue({ items: [] }) }, "skills");
+    await user.click(screen.getByRole("button", { name: "导入技能" }));
     const file = new File(["zip"], "review.zip", { type: "application/zip" });
     Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("zip").buffer });
-    fireEvent.change(screen.getByLabelText("选择 Skill ZIP 包"), { target: { files: [file] } });
+    expect(screen.getByLabelText("选择 ZIP 文件")).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "选择 ZIP 文件" })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("选择 ZIP 文件"), { target: { files: [file] } });
     expect(installSkillPackage).not.toHaveBeenCalled();
-    const install = screen.getByRole("button", { name: "安装 Skill 包" });
+    const install = screen.getByRole("button", { name: "导入" });
     expect(install).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: /确认将此包以不受信任状态登记到 Code/ }));
+    await user.click(screen.getByRole("checkbox", { name: /允许上传并以未受信任状态导入到 Code/ }));
     await user.click(install);
     await screen.findByText("response unavailable");
     await user.click(install);
-    await screen.findByText("Skill 包已安装");
+    await screen.findByText("技能已安装。");
     expect(installSkillPackage).toHaveBeenCalledTimes(2);
     expect(installSkillPackage.mock.calls[0]).toEqual(installSkillPackage.mock.calls[1]);
     expect(installSkillPackage.mock.calls[0][0]).toEqual({ version: "skill_package_installation.v1",
       archive_base64: btoa("zip"), surface: "code", confirm_untrusted: true });
-    expect(install).toBeDisabled();
+    expect(install).not.toBeInTheDocument();
   });
 
   it("keeps read-only installation closed while the desktop preview remains available", async () => {
     const user = userEvent.setup();
     const installSkillPackage = vi.fn();
     mount({ hasSkillInstallation: false, installSkillPackage }, "skills", "", true);
-    expect(screen.getByText(/安装和管理技能包需要 Skill 管理权限/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "预览 Skill 包" }));
-    expect(screen.getByRole("dialog", { name: "Skill 包预览" })).toBeInTheDocument();
+    expect(screen.getByText(/安装和管理技能需要管理权限/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "预览技能" }));
+    expect(screen.getByRole("dialog", { name: "预览技能" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "安装" })).not.toBeInTheDocument();
     expect(installSkillPackage).not.toHaveBeenCalled();
   });
@@ -113,11 +135,12 @@ describe("shared advanced settings", () => {
     expect(await screen.findByText("review.helper@1.0.0")).toBeInTheDocument();
     expect(listSkillPackages).toHaveBeenCalledWith({ includeRemoved: false }, expect.any(AbortSignal));
     expect(screen.getByText(/包内容暂不可读/)).toBeInTheDocument();
-    const remove = screen.getByRole("button", { name: "移除登记" });
+    await user.click(screen.getByRole("button", { name: /移除 review.helper/ }));
+    const remove = screen.getByRole("button", { name: "移除" });
     expect(remove).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: /确认移除此技能包/ }));
+    await user.click(screen.getByRole("checkbox", { name: /确认移除此技能/ }));
     await user.click(remove);
-    await screen.findByText(/已移除登记/);
+    await screen.findByText(/已移除 review.helper/);
     expect(removeSkillPackage).toHaveBeenCalledTimes(1);
     expect(removeSkillPackage.mock.calls[0][0]).toEqual({
       protocol_version: "skill_package_removal_request.v1", skill: "review.helper@1.0.0",
@@ -126,20 +149,50 @@ describe("shared advanced settings", () => {
     expect(removeSkillPackage.mock.calls[0][1]).toMatch(/^skill-package-remove-/u);
   });
 
+  it("lists skill plugins directly and keeps publisher and history reads lazy", async () => {
+    const user = userEvent.setup();
+    const listSkillPackages = vi.fn().mockResolvedValue({ items: [] });
+    const listSkillCatalogPublishers = vi.fn().mockResolvedValue({ publishers: [] });
+    const reviewPluginInstallation = vi.fn();
+    mount({ hasSkillInstallation: true, hasExtensionControl: true, listSkillPackages, listSkillCatalogPublishers, reviewPluginInstallation,
+      extensionInventory: vi.fn().mockResolvedValue({ ...emptyExtensions, plugins: [
+        { id: "plugin-one", manifest: { name: "New skill", capabilities: ["skills"] }, state: "staged", enabled_capabilities: [],
+          source: { kind: "upload", uri: "upload" }, generation: 1, package_fingerprint: "a".repeat(64) },
+        { id: "plugin-two", manifest: { name: "Other plugin", capabilities: ["hooks"] } },
+      ] }) }, "skills");
+    await user.click(await screen.findByRole("button", { name: "审查 New skill" }));
+    expect(screen.queryByText("Other plugin")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "通过审查"})).toBeDisabled();
+    expect(listSkillCatalogPublishers).not.toHaveBeenCalled();
+    expect(reviewPluginInstallation).not.toHaveBeenCalled();
+    expect(listSkillPackages).toHaveBeenCalledTimes(1);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", {name: "移除记录"}));
+    await screen.findByText("暂无移除记录。");
+    expect(listSkillPackages).toHaveBeenLastCalledWith({ includeRemoved: true }, expect.any(AbortSignal));
+    await user.click(screen.getByRole("tab", {name: "发布者信任"}));
+    await screen.findByText("尚未添加发布者。");
+    expect(listSkillCatalogPublishers).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("details")).toBeNull();
+  });
+
   it("keeps the Skill registry closed on a read-only web connection", async () => {
     const listSkillPackages = vi.fn();
     mount({ hasSkillInstallation: false, listSkillPackages }, "skills");
-    expect(await screen.findByText(/安装和管理技能包需要 Skill 管理权限/)).toBeInTheDocument();
+    expect(await screen.findByText(/安装和管理技能需要管理权限/)).toBeInTheDocument();
     expect(listSkillPackages).not.toHaveBeenCalled();
   });
 
-  it("keeps one conversation default and optional prices under Model advanced settings", async () => {
+  it("shows one conversation default and opens model pricing on demand", async () => {
     const user = userEvent.setup();
     const providerCredentialStatuses = vi.fn().mockResolvedValue({ items: [] });
     const selectModelRoute = vi.fn().mockResolvedValue({});
     const importPriceSnapshot = vi.fn().mockResolvedValue({});
     const { queryClient } = mount({ hasModelControl: true, hasControl: true, hasProviderCredentials: true,
       providerCredentialStatuses, selectModelRoute, importPriceSnapshot,
+      availableModelRoutes: vi.fn().mockResolvedValue({ routes: ["one", "two"].map((model) => ({
+        provider_id: "sample", provider_name: "Sample", model, selectable: true, default_for_routes: model === "one" ? ["code"] : [],
+      })) }),
       modelAvailability: vi.fn().mockResolvedValue({ providers: [{ name: "sample", status: "available",
         models: ["one", "two"], harnesses: [] }], routes: [
         { name: "code", provider: "sample", model: "one", available: true, harness_ready: true },
@@ -147,7 +200,7 @@ describe("shared advanced settings", () => {
       ] }), listPriceSnapshots: vi.fn().mockResolvedValue({ items: [] }) }, "models");
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     expect(screen.queryByRole("textbox", { name: "价格文档" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /默认模型与价格/ }));
+    expect(screen.queryByRole("button", { name: "保存新对话默认模型" })).not.toBeInTheDocument();
     await user.selectOptions(await screen.findByRole("combobox", { name: "新对话默认模型" }), "sample/two");
     expect(screen.queryByRole("combobox", { name: "review 模型路由" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "保存新对话默认模型" }));
@@ -156,21 +209,23 @@ describe("shared advanced settings", () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({
       queryKey: ["v2", "models", "available-routes"],
     }));
-    await user.click(screen.getByText("费用上限所用价格（可选）"));
+    await user.click(screen.getByRole("button", { name: "模型价格" }));
+    expect(screen.getByRole("dialog", { name: "模型价格" })).toBeVisible();
     fireEvent.change(screen.getByRole("textbox", { name: "价格文档" }), { target: { value: '{"source":"review"}' } });
-    await user.click(screen.getByRole("button", { name: "导入价格快照" }));
+    await user.click(screen.getByRole("button", { name: "导入价格表" }));
     await waitFor(() => expect(importPriceSnapshot).toHaveBeenCalledWith({ version: "price_snapshot.v1",
       document: '{"source":"review"}' }, expect.any(String)));
     expect(providerCredentialStatuses).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("heading", { name: "系统凭证" })).not.toBeInTheDocument();
   });
 
-  it("opens the advanced panel from an old settings address", async () => {
+  it("opens model preferences from an old settings address", async () => {
     mount({ modelAvailability: vi.fn().mockResolvedValue({ providers: [], routes: [] }),
       listPriceSnapshots: vi.fn().mockResolvedValue({ items: [] }) }, "advanced-models");
     expect(screen.getByRole("heading", { name: "模型", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /默认模型与价格/ })).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByRole("region", { name: "高级模型设置" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "模型偏好" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("button", { name: "模型诊断" })).toBeEnabled());
+    expect(screen.getByRole("button", { name: "模型价格" })).toBeVisible();
   });
 
   it("shows the old advanced address while preserving an unsaved provider draft", async () => {
@@ -180,15 +235,14 @@ describe("shared advanced settings", () => {
       modelAvailability: vi.fn().mockResolvedValue({ providers: [], routes: [] }),
       listPriceSnapshots: vi.fn().mockResolvedValue({ items: [] }) }, "models");
     await user.click(screen.getByRole("button", { name: /DeepSeek/ }));
-    await user.click(await screen.findByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
     const displayName = await screen.findByRole("textbox", { name: "显示名称" });
     await user.clear(displayName);
     await user.type(displayName, "尚未保存的名称");
     rerenderSection("advanced-models");
-    await waitFor(() => expect(screen.getByRole("button", { name: /默认模型与价格/ }))
-      .toHaveAttribute("aria-expanded", "true"));
     expect(screen.getByRole("textbox", { name: "显示名称" })).toHaveValue("尚未保存的名称");
-    expect(await screen.findByRole("region", { name: "高级模型设置" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "返回模型目录" }));
+    expect(await screen.findByRole("region", { name: "模型偏好" })).toBeVisible();
   });
 
   it("uses existing local Record preferences without making a service request", async () => {
@@ -217,8 +271,8 @@ describe("shared advanced settings", () => {
     const { queryClient } = mount({ health: vi.fn().mockResolvedValue({ status: "ok", app_version: "test",
       api_version: "api.v1", schema_version: 157 }), interruptThread, controlRunLifecycle }, "about");
     queryClient.setQueryData(["test-connection-cache"], { id: "saved" });
-    await screen.findByText("test");
-    expect(screen.getByText(/运行中的任务和已受理的操作会继续执行/)).toBeInTheDocument();
+    await screen.findByText(/· test$/u);
+    expect(screen.getByText(/任务仍在服务端运行/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "断开连接" }));
     expect(queryClient.getQueryData(["test-connection-cache"])).toBeUndefined();
     expect(useConnectionStore.getState().token).toBe("");
@@ -230,7 +284,7 @@ describe("shared advanced settings", () => {
   it("does not offer web disconnection in the native settings surface", async () => {
     mount({ health: vi.fn().mockResolvedValue({ status: "ok", app_version: "native-test",
       api_version: "api.v1", schema_version: 157 }) }, "about", "", true);
-    await screen.findByText("native-test");
+    await screen.findByText(/· native-test$/u);
     expect(screen.queryByRole("button", { name: "断开连接" })).not.toBeInTheDocument();
   });
 });

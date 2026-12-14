@@ -2,7 +2,7 @@ import { useLocale, type LocaleText } from "../../lib/locale";
 import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, ArrowLeft, Check, ChevronRight, CircleAlert, KeyRound, LoaderCircle,
+  ArrowLeft, Check, ChevronRight, CircleAlert, KeyRound, LoaderCircle,
   Plus, Save, Server, ShieldCheck, Trash2,
 } from "lucide-react";
 import type { APIClient } from "../../api/client";
@@ -15,6 +15,9 @@ import type {
   DiscoveredProviderModelView,
 } from "../../api/types";
 import { V2ConfirmDialog } from "./dialog";
+import { SettingsTabs } from "./settings-ui";
+import { modelCheckLabel } from "../../components/model-check-label";
+import "./model-settings.css";
 import {
   inheritedProviderModelPolicy, policyShape, providerModelGroups, providerModelLimit,
   providerModelPolicyError, providerPolicyControlsError, withProviderModelPolicy,
@@ -26,6 +29,14 @@ const credentialQueryKey = ["v2", "provider-credentials"] as const;
 const reservedProviderIDs = new Set([
   "anthropic", "deepseek", "mimo", "mock", "ollama", "openai",
 ]);
+
+export function useProviderDefinitions(client: APIClient) {
+  return useQuery({
+    queryKey: definitionQueryKey,
+    queryFn: ({ signal }) => client.providerDefinitions(signal),
+    enabled: Boolean(client.hasProviderDefinitions),
+  });
+}
 
 export function useProviderCredentials(client: APIClient) {
   const { t } = useLocale();
@@ -84,7 +95,10 @@ export type V2ProviderDraftPreset = {
 type V2ProviderSettingsProps = {
   client: APIClient;
   initialPreset?: V2ProviderDraftPreset;
-  onExit?: () => void;
+  /** A saved provider opens for editing. Null opens a blank custom connection. */
+  initialProvider?: ProviderDefinitionView | null;
+  /** Restore the matching catalog row, or the add button when no row remains. */
+  onExit?: (providerID?: string) => void;
   onSaved?: (definition: ProviderDefinitionView) => void;
   prepareForDraft?: boolean;
   onReady?: (definition: Pick<ProviderDefinitionView, "id" | "default_model">) => void;
@@ -442,29 +456,29 @@ function withSyncedCredentialReference(t: LocaleText, value: unknown, draft: Pro
   return { value: { ...value, request_headers: headers } };
 }
 
-function definitionFromDraft(t: LocaleText, draft: ProviderDraft): { definition?: ProviderDefinitionView; error?: string } {
+function definitionFromDraft(t: LocaleText, draft: ProviderDraft): { definition?: ProviderDefinitionView; error?: string; tab?: ProviderTab } {
   const id = draft.id.trim();
   if (!/^[a-z][a-z0-9_-]{0,63}$/u.test(id) || reservedProviderIDs.has(id)) {
     return { error: t("供应商 ID 需以小写字母开头，只能包含小写字母、数字、_ 或 -，且不能使用内置名称。", "Provider IDs must start with a lowercase letter and contain only lowercase letters, numbers, _ or -. Built-in names are reserved.") };
   }
   if (draft.displayName.trim() === "") return { error: t("请填写供应商名称。", "Enter a provider name.") };
   if (!validProviderEndpointURL(draft.endpointURL.trim())) return { error: t("请求地址必须使用 HTTPS；仅本机回环地址可使用 HTTP。地址不能包含凭据、查询参数或片段。", "Endpoints must use HTTPS; only loopback addresses may use HTTP. Credentials, query parameters and fragments are not allowed in the URL.") };
-  if (!validHTTPSURL(draft.websiteURL.trim(), true)) return { error: t("官网链接必须是 HTTPS URL。", "The website URL must use HTTPS.") };
+  if (!validHTTPSURL(draft.websiteURL.trim(), true)) return { tab: "advanced", error: t("官网链接必须是 HTTPS URL。", "The website URL must use HTTPS.") };
   const models = normalizeModels(draft.models);
-  if (models.length === 0) return { error: t("请至少填写一个模型名称。", "Enter at least one model name.") };
-  if (models.length > providerModelLimit) return { error: t("每个供应商最多保存 128 个模型；请调整模型列表后再保存。", "A provider can have up to 128 models. Adjust the list before saving.") };
+  if (models.length === 0) return { tab: "models", error: t("请至少填写一个模型名称。", "Enter at least one model name.") };
+  if (models.length > providerModelLimit) return { tab: "models", error: t("每个供应商最多保存 128 个模型；请调整模型列表后再保存。", "A provider can have up to 128 models. Adjust the list before saving.") };
   const defaultModel = draft.defaultModel.trim() || models[0];
   if (!models.includes(defaultModel)) return { error: t("默认模型必须存在于模型列表中。", "The default model must be in the model list.") };
   if (draft.searchMode === "provider_native" && !draft.nativeSearchDeclared) {
-    return { error: t("选择原生搜索前，请明确声明该供应商提供此能力。此声明仍需后续资格验证。", "Declare that the provider supports native search before selecting it. The declaration still requires verification.") };
+    return { tab: "features", error: t("请确认供应商支持内置搜索，再保存并检查。", "Confirm the provider supports built-in search, then save and check.") };
   }
   const advanced = parseAdvancedJSON(t, draft.advancedJSON);
-  if (!advanced.value) return { error: advanced.error };
+  if (!advanced.value) return { tab: "advanced", error: advanced.error };
   const advancedConfig = advanced.value;
   const capabilitiesError = modelCapabilitiesError(t, advancedConfig, models);
-  if (capabilitiesError) return { error: capabilitiesError };
+  if (capabilitiesError) return { tab: "advanced", error: capabilitiesError };
   const policyError = providerModelPolicyError(advancedConfig, t);
-  if (policyError) return { error: policyError };
+  if (policyError) return { tab: "limits", error: policyError };
   return { definition: {
     version: "provider_definition.v1",
     id,
@@ -484,8 +498,8 @@ function definitionFromDraft(t: LocaleText, draft: ProviderDraft): { definition?
   } };
 }
 
-function searchModeLabel(t: LocaleText, mode: string): string {
-  return ({ disabled: t("关闭", "Off"), auto: t("自动选择", "Automatic"), web: t("普通网页搜索（DuckDuckGo）", "Web search (DuckDuckGo)"), searxng: "SearXNG", provider_native: t("供应商原生", "Provider native") })[mode]
+export function searchModeLabel(t: LocaleText, mode: string): string {
+  return ({ disabled: t("关闭", "Off"), auto: t("自动选择", "Automatic"), web: t("普通网页搜索（DuckDuckGo）", "Web search (DuckDuckGo)"), searxng: "SearXNG", provider_native: t("供应商内置搜索", "Provider search") })[mode]
     ?? mode;
 }
 
@@ -507,20 +521,6 @@ function definitionFingerprint(definition: ProviderDefinitionView): string {
     ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value);
 }
 
-function harnessStatusLabel(t: LocaleText, status: string): string {
-  return ({ reachable: t("连接正常", "Connected"), unreachable: t("连接失败", "Connection failed"), qualified: t("验证通过", "Verified"),
-    incompatible: t("协议不兼容", "Incompatible protocol"), available: t("可用", "Available"), not_configured: t("尚未配置", "Not configured"),
-    protocol_mismatch: t("协议不匹配", "Protocol mismatch"), auth_failed: t("API Key 验证失败", "API key authentication failed"),
-    network_failed: t("网络连接失败", "Network connection failed"), rate_limit: t("供应商限流", "Provider rate limit"), capacity: t("供应商额度或容量不足", "Provider quota or capacity exhausted"),
-    model_unsupported: t("模型不受支持", "Model unsupported"), response_incomplete: t("响应未完成", "Response incomplete") } as Record<string, string>)[status] ?? status;
-}
-
-function harnessFailureLabel(t: LocaleText, reason: string): string {
-  return ({ none: t("无", "None"), not_configured: t("尚未配置", "Not configured"), authentication: t("API Key 验证失败", "API key authentication failed"),
-    network: t("网络连接失败", "Network connection failed"), rate_limit: t("供应商限流", "Provider rate limit"), capacity: t("供应商额度或容量不足，请检查账单或服务状态", "Provider quota or capacity exhausted; check billing or service status"),
-    model_not_found: t("模型不存在", "Model not found"), protocol_incompatible: t("协议不兼容", "Incompatible protocol"), context_limit: t("输入超出上下文窗口", "Input exceeds context window"), output_limit: t("输出达到长度上限", "Output length limit reached"), paused: t("模型暂停", "Model paused"), refusal: t("模型拒绝请求", "Model refused the request") } as Record<string, string>)[reason]
-    ?? reason;
-}
 
 function timestampLabel(t: LocaleText, value: string): string {
   if (!value) return t("未记录", "Not recorded");
@@ -540,15 +540,19 @@ function revealProviderControl({ currentTarget, target }: FocusEvent<HTMLFormEle
   else if (control.bottom > bottom) scroll.scrollTop += Math.min(control.bottom - bottom, control.top - top);
 }
 
-export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
+type ProviderTab = "connection" | "models" | "limits" | "features" | "advanced";
+
+export function V2ProviderSettings({ client, initialPreset, initialProvider, onExit, onSaved,
   prepareForDraft = false, onReady }: V2ProviderSettingsProps) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<ProviderDraft | null>(null);
+  const [draft, setDraft] = useState<ProviderDraft | null>(() =>
+    initialProvider === undefined ? null : initialProvider ? draftFromDefinition(initialProvider) : blankDraft());
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [tab, setTab] = useState<ProviderTab>("connection");
+  const [removeKeyOpen, setRemoveKeyOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [migration, setMigration] = useState<SecretMigration | null>(null);
   const [harnessConfirmOpen, setHarnessConfirmOpen] = useState(false);
@@ -567,10 +571,12 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
   const discoveryVersionRef = useRef(0);
   const migrationSecretRef = useRef("");
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const removeKeyButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const harnessButtonRef = useRef<HTMLButtonElement>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
+  const manualModelRef = useRef<HTMLInputElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const initializedPresetIDRef = useRef<string | null>(null);
   const harnessOperationRef = useRef(false);
@@ -588,11 +594,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     };
   }, []);
 
-  const definitions = useQuery({
-    queryKey: definitionQueryKey,
-    queryFn: ({ signal }) => client.providerDefinitions(signal),
-    enabled: Boolean(client.hasProviderDefinitions),
-  });
+  const definitions = useProviderDefinitions(client);
   const credentials = useProviderCredentials(client);
 
   const invalidateDiscovery = () => {
@@ -618,7 +620,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     const existing = definitions.data.providers.find((provider) => provider.id === initialPreset.id);
     setError("");
     setNotice("");
-    setAdvancedOpen(false);
+    setTab("connection");
     setDraft(existing ? draftFromDefinition(existing) : draftFromPreset(initialPreset));
   }, [definitions.data, initialPreset]);
 
@@ -638,6 +640,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     setDiagnostic(null);
     setQualification(null);
     setPreparedDefinition(null);
+    setTab("connection");
     setDraft(next);
   };
   const closeEditor = () => {
@@ -651,8 +654,8 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     setHarnessConfirmOpen(false);
     setDraft(null);
     setError("");
-    if (initialPreset && onExit) {
-      onExit();
+    if (onExit) {
+      onExit(draft?.existing?.id ?? initialPreset?.id);
       return;
     }
     requestAnimationFrame(() => target?.focus());
@@ -749,7 +752,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       if (!mountedRef.current || operationVersion !== harnessOperationVersionRef.current) return;
       setDiagnostic(diagnosticResult);
       if (diagnosticResult.status !== "reachable" || diagnosticResult.failure_reason !== "none") {
-        setHarnessError(t(`连接诊断失败：${harnessFailureLabel(t, diagnosticResult.failure_reason)}。`, `Connection diagnostic failed: ${harnessFailureLabel(t, diagnosticResult.failure_reason)}.`));
+        setHarnessError(t(`连接诊断失败：${modelCheckLabel(t, diagnosticResult.failure_reason)}。`, `Connection diagnostic failed: ${modelCheckLabel(t, diagnosticResult.failure_reason)}.`));
         return;
       }
       const qualificationResult = await client.qualifyModelHarness({
@@ -778,7 +781,6 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     setHarnessError("");
     setDiagnostic(null);
     setQualification(null);
-    setNotice(t(`已保存 ${definition.display_name}，正在检查 ${definition.default_model}…`, `Saved ${definition.display_name}. Checking ${definition.default_model}…`));
     try {
       const result = await client.qualifyModelHarness({
         version: "model_harness_qualification.v1",
@@ -790,7 +792,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       setQualification(result);
       if (result.status !== "qualified" || result.failure_reason !== "none" ||
         !result.harness.root_eligible) {
-        setHarnessError(t(`模型检查未通过：${harnessFailureLabel(t, result.failure_reason)}。配置和草稿都已保留；修正配置后保存，或直接重试检查。`, `Model check failed: ${harnessFailureLabel(t, result.failure_reason)}. Configuration and draft are preserved. Fix and save the configuration, or retry the check.`));
+        setHarnessError(t(`模型检查未通过：${modelCheckLabel(t, result.failure_reason)}。请修改配置或重新检查。`, `Model check failed: ${modelCheckLabel(t, result.failure_reason)}. Update the settings or run the check again.`));
         return;
       }
       await refreshModelRoutes();
@@ -800,14 +802,14 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       const selected = catalog.routes.find((route) => route.provider_id === definition.id &&
         route.model === definition.default_model);
       if (!selected?.selectable || selected.definition_revision !== definition.revision) {
-        setHarnessError(t("模型检查已通过，正在等待可用模型目录确认。配置和草稿已保留；请点击“重新检查”后继续使用这个模型。", "The model check passed; catalog availability is still unconfirmed. Configuration and draft are preserved. Select Recheck before using this model."));
+        setHarnessError(t("已通过检查，但当前配置尚不可用。请稍后重新检查。", "The check passed, but this configuration is not available yet. Check again later."));
         return;
       }
       setNotice(t(`${definition.display_name} / ${definition.default_model} 已可用，正在返回原草稿。`, `${definition.display_name} / ${definition.default_model} is available. Returning to the original draft.`));
       onReady?.(definition);
     } catch (reason) {
       if (!mountedRef.current || operationVersion !== harnessOperationVersionRef.current) return;
-      setHarnessError(reason instanceof Error ? reason.message : t("模型检查失败。配置和草稿已保留，请重试。", "Model check failed. Configuration and draft are preserved; try again."));
+      setHarnessError(reason instanceof Error ? reason.message : t("模型检查失败，请重试。", "Model check failed. Try again."));
     } finally {
       if (mountedRef.current && operationVersion === harnessOperationVersionRef.current) {
         harnessOperationRef.current = false;
@@ -827,7 +829,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       return;
     }
     setDraft(null);
-    if (onExit) { onExit(); return; }
+    if (onExit) { onExit(saved.id); return; }
     requestAnimationFrame(() => returnFocusRef.current?.focus());
   };
 
@@ -878,7 +880,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
           } catch {
             const saved = result.definition ?? { ...definition, revision: 1 };
             setDraft(draftFromDefinition(saved));
-            setError(t("供应商定义已保存，但 API Key 未写入系统凭据。请检查系统凭据管理器，在此重新输入密钥并再次保存。已保存的定义与高级 JSON 可继续编辑。", "Provider definition saved, but the API key was not saved to system credentials. Check the credential manager, re-enter the key and save again. The saved definition and advanced JSON remain editable."));
+            setError(t("供应商已保存，但 API Key 保存失败。请检查系统凭据管理器，重新输入密钥并保存。", "Provider saved. The API key could not be saved. Check your credential manager and enter the key again."));
             await queryClient.invalidateQueries({ queryKey: credentialQueryKey });
             return;
           }
@@ -907,17 +909,19 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     invalidateDiscovery();
     const parsed = definitionFromDraft(t, draft);
     if (!parsed.definition) {
-      setAdvancedOpen(true);
+      setTab(parsed.tab ?? "connection");
       setError(parsed.error ?? t("供应商配置无效。", "Invalid provider configuration."));
       return;
     }
     const scan = scanPlaintextSecrets(parsed.definition.advanced_config, parsed.definition.id);
     if (scan?.count && scan.count > 1) {
+      setTab("advanced");
       setError(t("高级 JSON 中检测到多个不同的明文密钥。请分别写入系统凭据后，再用 $credential 引用替换。未保存配置。", "Advanced JSON contains multiple different plaintext keys. Save each in system credentials and replace it with a $credential reference. Configuration was not saved."));
       return;
     }
     if (scan?.count === 1) {
       if (draft.apiKey && draft.apiKey !== scan.secret) {
+        setTab("advanced");
         setError(t("API Key 输入框与高级 JSON 中的明文密钥不同。请只保留一个值，避免把错误凭据写入系统凭据库。", "The API key field and advanced JSON contain different keys. Keep one value to avoid saving the wrong credential."));
         return;
       }
@@ -978,7 +982,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
         return;
       }
       update("advancedJSON", JSON.stringify(synced.value, null, 2));
-      setNotice(t("已把当前供应商的 $credential 引用插入 request_headers。运行时通过该引用读取系统凭据。", "Inserted this provider's $credential reference into request_headers. The runtime uses it to read system credentials."));
+      setNotice(t("已插入凭据引用。", "Credential reference inserted."));
     } catch {
       setError(t("请先修复高级 JSON，再插入凭据引用。", "Fix advanced JSON before inserting a credential reference."));
     }
@@ -986,14 +990,17 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
 
   const removeCredential = async () => {
     if (!draft || !client.hasProviderCredentials || busy) return;
+    setRemoveKeyOpen(false);
     setBusy(true);
     setError("");
     try {
       await client.changeProviderCredential(draft.id, {
         version: "provider_credential.v1", action: "delete", confirm: true, secret: "",
       });
-      await queryClient.invalidateQueries({ queryKey: credentialQueryKey });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: credentialQueryKey }), refreshModelRoutes()]);
       invalidateDiscovery();
+      setDiagnostic(null);
+      setQualification(null);
       setNotice(t("系统凭据已移除。供应商定义未改变。", "System credential removed. Provider definition unchanged."));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("移除系统凭据失败。", "Could not remove system credential."));
@@ -1016,10 +1023,10 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       });
       queryClient.setQueryData<ProviderDefinitionCollectionView>(definitionQueryKey,
         result.collection);
-      await queryClient.invalidateQueries({ queryKey: credentialQueryKey });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: credentialQueryKey }), refreshModelRoutes()]);
       invalidateDiscovery();
       setDraft(null);
-      if (initialPreset && onExit) {
+      if (onExit) {
         onExit();
         return;
       }
@@ -1037,41 +1044,42 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
   };
 
   if (!client.hasProviderDefinitions) {
-    return <><h1>{t("自定义配置", "Custom configuration")}</h1>
-      <section className="v2-settings-card v2-provider-empty"><Server aria-hidden="true" size={24} />
-        <strong>{t("自定义供应商不可用", "Custom providers unavailable")}</strong><p>{t("请连接具备控制与模型管理权限的服务。", "Connect to a service with control and model permissions.")}</p>
-      </section></>;
+    return <><div className="v2-settings-heading v2-provider-editor-heading">
+      {onExit && <button aria-label={t("返回模型目录", "Back to model catalog")} onClick={() => onExit(initialPreset?.id)} type="button">
+        <ArrowLeft aria-hidden="true" size={17} /></button>}
+      <h1>{t("添加供应商", "Add provider")}</h1>
+    </div><p role="alert">{t("请连接具备控制与模型管理权限的服务。", "Connect to a service with control and model permissions.")}</p></>;
   }
 
   if (initialPreset && !draft && initializedPresetIDRef.current !== initialPreset.id) {
-    return <><div className="v2-provider-editor-heading">
-      {onExit && <button aria-label={t("返回模型目录", "Back to model catalog")} onClick={onExit} type="button">
+    return <><div className="v2-settings-heading v2-provider-editor-heading">
+      {onExit && <button aria-label={t("返回模型目录", "Back to model catalog")} onClick={() => onExit(initialPreset.id)} type="button">
         <ArrowLeft aria-hidden="true" size={17} /></button>}
       <h1>{t(`连接 ${initialPreset.displayName}`, `Connect ${initialPreset.displayName}`)}</h1></div>
       {definitions.isError
-        ? <section className="v2-settings-card v2-provider-empty" role="alert">
+        ? <section className="v2-provider-message" role="alert">
           <CircleAlert aria-hidden="true" size={22} /><strong>{t("无法读取供应商", "Could not load providers")}</strong>
           <p>{definitions.error instanceof Error ? definitions.error.message : t("请求失败", "Request failed")}</p>
-          <button onClick={() => void definitions.refetch()} type="button">{t("重试", "Retry")}</button></section>
-        : <section className="v2-settings-card v2-provider-empty"><p>{t("正在读取供应商…", "Loading providers…")}</p></section>}
+          <button className="v2-settings-button" onClick={() => void definitions.refetch()} type="button">{t("重试", "Retry")}</button></section>
+        : <section className="v2-provider-message"><p>{t("正在读取供应商…", "Loading providers…")}</p></section>}
     </>;
   }
 
   if (!draft) {
     const providers = definitions.data?.providers ?? [];
-    return <><div className="v2-provider-heading"><div><h1>{t("自定义配置", "Custom configuration")}</h1></div>
+    return <><div className="v2-settings-heading v2-provider-heading"><div><h1>{t("自定义配置", "Custom configuration")}</h1></div>
       <button className="primary" disabled={definitions.isLoading || definitions.isError}
         onClick={(event) => openEditor(blankDraft(), event.currentTarget)} ref={addButtonRef} type="button">
         <Plus aria-hidden="true" size={15} />{t("添加供应商", "Add provider")}</button></div>
       {notice && <p aria-live="polite" className="v2-provider-notice"><Check aria-hidden="true" size={15} />{notice}</p>}
-      {definitions.isLoading && <div className="v2-settings-card v2-provider-empty"><p>{t("正在读取供应商…", "Loading providers…")}</p></div>}
-      {definitions.isError && <div className="v2-settings-card v2-provider-empty" role="alert">
+      {definitions.isLoading && <div className="v2-provider-message"><p>{t("正在读取供应商…", "Loading providers…")}</p></div>}
+      {definitions.isError && <div className="v2-provider-message" role="alert">
         <CircleAlert aria-hidden="true" size={22} /><strong>{t("无法读取供应商", "Could not load providers")}</strong>
         <p>{definitions.error instanceof Error ? definitions.error.message : t("请求失败", "Request failed")}</p>
         <button onClick={() => void definitions.refetch()} type="button">{t("重试", "Retry")}</button></div>}
       {credentials.error && <p role="status">{credentials.error}</p>}
-      {!definitions.isLoading && !definitions.isError && <section aria-label={t("自定义供应商", "Custom providers")} aria-busy={credentials.loading} className="v2-provider-list">
-        {providers.length === 0 && <div className="v2-settings-card v2-provider-empty"><Server aria-hidden="true" size={24} />
+      {!definitions.isLoading && !definitions.isError && <section aria-label={t("自定义供应商", "Custom providers")} aria-busy={credentials.loading} className="v2-settings-section v2-provider-list">
+        {providers.length === 0 && <div className="v2-provider-message"><Server aria-hidden="true" size={24} />
           <strong>{t("还没有自定义供应商", "No custom providers yet")}</strong></div>}
         {providers.map((provider) => {
           const configured = credentials.configured.get(provider.id);
@@ -1095,29 +1103,31 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
   const configuredCredential = credentials.configured.get(draft.id);
   const modelOptions = normalizeModels(draft.models);
   const quickSetup = Boolean(initialPreset);
-  const keyStatus = configuredCredential === undefined ? credentials.error
-    : configuredCredential ? (quickSetup ? t("密钥已存储", "Key stored") : t("已存储", "Stored"))
-      : quickSetup ? t("等待配置密钥", "Waiting for an API key") : t("未存储", "Not stored");
-  const credentialStatus = keyStatus && <span className={configuredCredential ? "v2-provider-status is-ready" : "v2-provider-status"}>
-    {keyStatus}</span>;
-  const showAdvanced = !quickSetup || advancedOpen;
+
+  const parsedDraftDefinition = definitionFromDraft(t, draft).definition;
+  const keylessLocal = permitsKeylessLocalProvider(parsedDraftDefinition);
   const modelField = <label>{t("默认模型", "Default model")}<select disabled={modelOptions.length === 0}
     onChange={(event) => update("defaultModel", event.target.value)}
-    value={modelOptions.includes(draft.defaultModel) ? draft.defaultModel : ""}>
-    <option value="">{modelOptions.length ? t("选择默认模型", "Choose default model") : t("先填写模型列表", "Enter models first")}</option>
+    value={!draft.defaultModel ? modelOptions[0] : modelOptions.includes(draft.defaultModel) ? draft.defaultModel : ""}>
+    <option value="" disabled>{t("选择默认模型", "Choose default model")}</option>
     {modelOptions.map((model) => <option key={model} value={model}>{model}</option>)}</select></label>;
-  const credentialField = <div className="v2-provider-credential-row" aria-busy={credentials.loading}><label>API Key
+  const credentialField = <><div className="v2-provider-credential-row" aria-busy={credentials.loading}><label>API Key
     <input aria-describedby="provider-key-help" autoComplete="new-password"
       disabled={!client.hasProviderCredentials} onChange={(event) => update("apiKey", event.target.value)}
       placeholder={configuredCredential ? t("留空以保留现有密钥", "Leave blank to keep the existing key") : t("粘贴提供商的 API Key", "Paste the provider's API key")}
       ref={quickSetup ? firstFieldRef : undefined} type="password" value={draft.apiKey} /></label>
-    {configuredCredential && <button className="secondary" disabled={busy || !client.hasProviderCredentials}
-      onClick={() => void removeCredential()} type="button"><KeyRound aria-hidden="true" size={14} />{t("移除密钥", "Remove key")}</button>}</div>;
+    {configuredCredential && <button className="v2-settings-button" disabled={busy || !client.hasProviderCredentials}
+      onClick={() => setRemoveKeyOpen(true)} ref={removeKeyButtonRef} type="button"><KeyRound aria-hidden="true" size={14} />{t("移除密钥", "Remove key")}</button>}</div>
+    <p className="v2-provider-help" id="provider-key-help">{!client.hasProviderCredentials
+      ? t("当前连接不支持保存密钥。", "This connection cannot save API keys.")
+      : credentials.error || (keylessLocal ? t("本机模型未引用凭据，可留空并进行连接验证。", "You can test this local model without a key.")
+        : t("密钥保存在系统凭据管理器中。", "Keys are stored in your system credential manager."))}</p>
+  </>;
   const syncCredentialField = <label className="v2-provider-check v2-provider-sync"><input checked={draft.syncCredentialReference}
     onChange={(event) => update("syncCredentialReference", event.target.checked)} type="checkbox" />
-    <span><strong>{t("把凭据引用同步到高级 JSON", "Sync credential reference to advanced JSON")}</strong>
-      <small>{t("新密钥以 $credential 引用写入 request_headers。", "New keys are referenced in request_headers using $credential.")}</small></span></label>;
-  const searchPolicyField = <label className="is-wide">{t("搜索策略", "Search policy")}<select aria-label={t("搜索策略", "Search policy")} onChange={(event) => {
+    <span><strong>{t("自动插入凭据引用", "Insert credential references automatically")}</strong>
+      <small>{t("保存新密钥时更新请求头中的 $credential。", "Update $credential in request headers when saving a new key.")}</small></span></label>;
+  const searchPolicyField = <label className="is-wide">{t("搜索方式", "Search method")}<select aria-label={t("搜索方式", "Search method")} onChange={(event) => {
     const mode = event.target.value as ProviderDraft["searchMode"];
     setDraft((current) => current ? { ...current, searchMode: mode,
       nativeSearchDeclared: mode === "provider_native" || current.nativeSearchDeclared } : current);
@@ -1131,14 +1141,14 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     <option value="disabled">{t("关闭", "Off")}</option><option value="auto">{t("自动选择", "Automatic")}</option>
     <option value="web">{t("普通网页搜索（DuckDuckGo）", "Web search (DuckDuckGo)")}</option>
     <option value="searxng">SearXNG</option>
-    <option disabled={knownNativeSearchUnsupported(draft.endpointURL, draft.transport)} value="provider_native">{t("供应商原生", "Provider native")}</option>
+    <option disabled={knownNativeSearchUnsupported(draft.endpointURL, draft.transport)} value="provider_native">{t("供应商内置搜索", "Provider search")}</option>
   </select>
     {draft.searchMode === "provider_native" && <small>{t("由所选模型联网搜索。搜索和回答会消耗模型额度。", "Uses the selected model’s built-in search. Model usage applies.")}</small>}
     {draft.searchMode === "web" && <small>{t("搜索查询会发送到 DuckDuckGo，网页访问遵循当前任务的网页访问范围。", "Queries go to DuckDuckGo. The task’s web access permissions still apply.")}</small>}
     {draft.searchMode === "auto" && <small>{t("优先使用已验证的原生搜索，其次使用已配置的 SearXNG。", "Prefers verified native search, then a configured SearXNG service.")}</small>}
     {draft.searchMode === "searxng" && <small>{t("请在桌面启动配置中设置 SearXNG 地址。", "Set the SearXNG URL in desktop startup settings.")}</small>}
   </label>;
-  const parsedDraftDefinition = definitionFromDraft(t, draft).definition;
+
   const parsedCapabilities = parseAdvancedJSON(t, draft.advancedJSON).value;
   const modelCapabilities = isRecord(parsedCapabilities?.model_capabilities) ? parsedCapabilities.model_capabilities : {};
   const capabilitiesError = parsedCapabilities ? modelCapabilitiesError(t, parsedCapabilities, modelOptions) : undefined;
@@ -1152,116 +1162,96 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     // authentication. Keep returned limits visible while the user edits them.
     update("advancedJSON", JSON.stringify(withProviderModelPolicy(parsedCapabilities, wireModel, policy), null, 2), true);
   };
-  const keylessLocal = permitsKeylessLocalProvider(parsedDraftDefinition);
+
   const needsCredential = !configuredCredential && !keylessLocal;
   const savedConfiguration = Boolean(draft.existing && parsedDraftDefinition && !draft.apiKey &&
     definitionFingerprint(parsedDraftDefinition) === definitionFingerprint(draft.existing));
   const harnessControlAvailable = client.hasModelControl &&
     typeof client.diagnoseProvider === "function" && typeof client.qualifyModelHarness === "function";
-  const harnessBlocker = !draft.existing ? t("先保存供应商配置后才能验证。", "Save provider configuration before verification.")
-    : !savedConfiguration ? t("当前更改尚未保存；请先保存，再验证已持久化的精确配置。", "Changes are unsaved. Save first to verify the exact saved configuration.")
+  const harnessBlocker = !savedConfiguration ? t("当前更改尚未保存，保存后可测试。", "Save changes before testing.")
       : needsCredential && client.hasProviderCredentials && !credentials.loading && !credentials.error
-        ? t("请先把 API Key 保存到系统凭据管理器；只有未引用凭据的本机模型可不填密钥。", "Save the API key to system credentials first. Only local models without credential references can omit a key.")
+        ? t("请先保存 API Key。", "Save an API key first.")
         : !harnessControlAvailable ? t("当前连接不支持模型诊断。", "Model diagnostics are unavailable on this connection.")
-          : !draft.enabled ? t("供应商已停用；启用并保存后才能验证。", "Provider disabled. Enable and save it before verification.") : "";
-  return <><div className="v2-provider-editor-heading">
-    <button aria-label={initialPreset && onExit ? t("返回模型目录", "Back to model catalog") : t("返回供应商列表", "Back to providers")}
-	  disabled={busy || harnessBusy} onClick={closeEditor} type="button">
-      <ArrowLeft aria-hidden="true" size={17} /></button>
-    <h1>{draft.existing ? t("编辑供应商", "Edit provider") : t("添加供应商", "Add provider")}</h1></div>
-    <form className="v2-provider-form" onFocus={revealProviderControl} onSubmit={(event) => { event.preventDefault(); save(); }}>
-      <fieldset className="v2-provider-operation-lock" disabled={busy || harnessBusy}>
-      {quickSetup && <section className="v2-settings-card v2-provider-fields v2-provider-quick" aria-labelledby="provider-quick-title">
-        <header><h2 id="provider-quick-title">{draft.displayName}</h2>
-          {credentialStatus}</header>
-        {credentialField}
-        <p className="v2-provider-help" id="provider-key-help">{client.hasProviderCredentials
-          ? t("密钥保存在系统凭据管理器中，保存后输入框会清空。", "The key is stored in your system credential manager. The field clears after saving.")
-          : t("使用支持系统凭据存储的桌面版本后，可在此保存密钥。", "Use a desktop version with system credential storage to save keys here.")}</p>
-        <div className="v2-provider-grid">{modelField}
-          {!showAdvanced && initialPreset?.nativeSearchDeclared && searchPolicyField}
-        </div>
-      </section>}
-      {quickSetup && <button aria-expanded={advancedOpen} aria-controls="provider-advanced-connection"
-        className="v2-model-advanced-toggle" onClick={() => setAdvancedOpen((open) => !open)} type="button">
-        {advancedOpen ? t("收起高级设置", "Collapse advanced settings") : t("高级设置：自定义连接、模型与搜索", "Advanced: connection, models and search")}
-      </button>}
-      {showAdvanced && <section className="v2-settings-card v2-provider-fields" id="provider-advanced-connection" aria-labelledby="provider-basics-title">
-        <header><div><h2 id="provider-basics-title">{t("连接", "Connection")}</h2><p>{t("远程地址须使用 HTTPS，本机回环地址支持 HTTP。", "Remote endpoints require HTTPS. Loopback addresses also support HTTP.")}</p></div>
-          <label className="v2-provider-enabled"><input checked={draft.enabled}
-            onChange={(event) => update("enabled", event.target.checked)} type="checkbox" />
-            <span aria-hidden="true"><i /></span>{t("启用", "Enable")}</label></header>
-        <div className="v2-provider-grid">
-          <label>{t("供应商 ID", "Provider ID")}<input autoComplete="off" disabled={Boolean(draft.existing)}
-            maxLength={64} onChange={(event) => update("id", event.target.value)}
-            placeholder={t("例如 acme-ai", "For example, acme-ai")} ref={!quickSetup ? firstFieldRef : undefined} required spellCheck={false}
-            value={draft.id} /></label>
-          <label>{t("显示名称", "Display name")}<input autoComplete="organization" maxLength={128}
-            onChange={(event) => update("displayName", event.target.value)}
-            placeholder={t("例如 Acme AI", "For example, Acme AI")} ref={!quickSetup && draft.existing ? firstFieldRef : undefined}
-            required value={draft.displayName} /></label>
-          <label className="is-wide">{t("备注", "Notes")}<input maxLength={2048}
-            onChange={(event) => update("note", event.target.value)}
-            placeholder={t("可选，例如团队账号", "Optional, for example a team account")} value={draft.note} /></label>
-          <label className="is-wide">{t("官网链接", "Website")}<input inputMode="url"
-            onChange={(event) => update("websiteURL", event.target.value)}
-            placeholder={t("https://example.com（可选）", "https://example.com (optional)")} type="url" value={draft.websiteURL} /></label>
-          <label className="is-wide">{t("请求地址", "Endpoint")}<input inputMode="url"
-            onChange={(event) => {
-              invalidateDiscovery();
-              const endpointURL = event.target.value;
-              setDraft((current) => current ? { ...current, endpointURL,
-                ...(knownNativeSearchUnsupported(endpointURL, current.transport) ? {
-                  searchMode: current.searchMode === "provider_native" ? "auto" : current.searchMode,
-                  nativeSearchDeclared: false,
-                } : {}),
-              } : current);
-              setError(""); setNotice(""); setHarnessError(""); setDiagnostic(null); setQualification(null); setPreparedDefinition(null);
-            }}
-            placeholder="https://api.example.com/v1/chat/completions" required type="url"
-            value={draft.endpointURL} /></label>
-          <label>{t("协议", "Protocol")}<select onChange={(event) => {
-            invalidateDiscovery();
-            const transport = event.target.value as ProviderDraft["transport"];
-            setDraft((current) => current ? {
-              ...current,
-              transport,
-              // Transport compatibility does not declare hosted-search support.
-              // Keep an explicit declaration only while its transport can use it.
-              ...(transport !== "openai_responses" ? {
-                searchMode: current.searchMode === "provider_native" ? "auto" : current.searchMode,
-                nativeSearchDeclared: false,
-              } : {}),
-            } : current);
-            setError("");
-            setNotice("");
-            setHarnessError("");
-            setDiagnostic(null);
-            setQualification(null);
-            setPreparedDefinition(null);
-          }} value={draft.transport}>
-            <option value="openai_chat_completions">OpenAI Chat Completions</option>
-            <option value="openai_responses">OpenAI Responses</option>
-            <option value="anthropic_messages">Anthropic Messages</option>
-          </select></label>
-          {!quickSetup && modelField}
-        </div>
-      </section>}
-
-      {showAdvanced && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-models-title">
+          : !draft.enabled ? t("启用并保存供应商后可测试。", "Enable and save the provider before testing.") : "";
+  const identityFields = <>
+    <label>{t("供应商 ID", "Provider ID")}<input autoComplete="off" disabled={Boolean(draft.existing)}
+      maxLength={64} onChange={(event) => update("id", event.target.value)}
+      placeholder={t("例如 acme-ai", "For example, acme-ai")} ref={!quickSetup && !draft.existing ? firstFieldRef : undefined} required spellCheck={false}
+      value={draft.id} /></label>
+    <label>{t("显示名称", "Display name")}<input autoComplete="organization" maxLength={128}
+      onChange={(event) => update("displayName", event.target.value)}
+      placeholder={t("例如 Acme AI", "For example, Acme AI")} ref={!quickSetup && draft.existing ? firstFieldRef : undefined}
+      required value={draft.displayName} /></label>
+  </>;
+  const connection = <section className="v2-provider-fields" data-provider-tab="connection">
+    {quickSetup && credentialField}
+    <div className="v2-provider-grid">
+      {!quickSetup && identityFields}
+      <label className="is-wide">{t("请求地址", "Endpoint")}<input inputMode="url"
+        onChange={(event) => {
+          invalidateDiscovery();
+          const endpointURL = event.target.value;
+          setDraft((current) => current ? { ...current, endpointURL,
+            ...(knownNativeSearchUnsupported(endpointURL, current.transport) ? {
+              searchMode: current.searchMode === "provider_native" ? "auto" : current.searchMode,
+              nativeSearchDeclared: false,
+            } : {}),
+          } : current);
+          setError(""); setNotice(""); setHarnessError(""); setDiagnostic(null); setQualification(null); setPreparedDefinition(null);
+        }}
+        placeholder="https://api.example.com/v1/chat/completions" required type="url"
+        value={draft.endpointURL} /></label>
+      <label>{t("协议", "Protocol")}<select onChange={(event) => {
+        invalidateDiscovery();
+        const transport = event.target.value as ProviderDraft["transport"];
+        setDraft((current) => current ? {
+          ...current,
+          transport,
+          // Transport compatibility does not declare hosted-search support.
+          // Keep an explicit declaration only while its transport can use it.
+          ...(transport !== "openai_responses" ? {
+            searchMode: current.searchMode === "provider_native" ? "auto" : current.searchMode,
+            nativeSearchDeclared: false,
+          } : {}),
+        } : current);
+        setError("");
+        setNotice("");
+        setHarnessError("");
+        setDiagnostic(null);
+        setQualification(null);
+        setPreparedDefinition(null);
+      }} value={draft.transport}>
+        <option value="openai_chat_completions">OpenAI Chat Completions</option>
+        <option value="openai_responses">OpenAI Responses</option>
+        <option value="anthropic_messages">Anthropic Messages</option>
+      </select></label>
+      {modelOptions.length ? modelField : <div className="v2-model-first-choice">
+        <span>{t("默认模型", "Default model")}</span>
+        <button className="v2-settings-button" onClick={() => {
+          setTab("models");
+          requestAnimationFrame(() => manualModelRef.current?.focus());
+        }} type="button">
+          <Plus size={14} aria-hidden="true" />{t("添加模型", "Add a model")}</button>
+      </div>}
+      {quickSetup && identityFields}
+    </div>
+    {!quickSetup && credentialField}
+  </section>;
+  const models = (
+      <section className="v2-provider-fields" data-provider-tab="models" aria-labelledby="provider-models-title">
         <header><h2 id="provider-models-title">{t("可用模型", "Available models")}</h2>
-          <button className="secondary" disabled={busy || discoveryBusy || typeof client.discoverProviderModels !== "function"}
+          <button className="v2-settings-button" disabled={busy || discoveryBusy || typeof client.discoverProviderModels !== "function"}
             onClick={() => void discoverModels()} type="button">
             {discoveryBusy && <LoaderCircle aria-hidden="true" className="spin" size={14} />}
             {discoveryBusy ? t("正在获取模型…", "Fetching models…") : t("获取模型列表", "Fetch models")}</button></header>
         <div className="v2-provider-grid">
-          <div className="v2-provider-model-add is-wide"><label>{t("手动添加模型", "Add model manually")}<input autoComplete="off"
+          <div className="v2-provider-model-add is-wide"><label>{t("手动添加模型", "Add model manually")}<input autoComplete="off" ref={manualModelRef}
             onChange={(event) => setManualModel(event.target.value)} placeholder={t("输入完整模型名称", "Enter the full model name")} spellCheck={false} value={manualModel}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
               event.preventDefault();
               if (manualModel.trim() && mergeModels(normalizeModels(manualModel))) setManualModel("");
-            }} /></label><button disabled={!manualModel.trim() || busy}
+            }} /></label><button className="v2-settings-button" disabled={!manualModel.trim() || busy}
             onClick={() => { if (mergeModels(normalizeModels(manualModel))) setManualModel(""); }} type="button">
             <Plus aria-hidden="true" size={14} />{t("添加模型", "Add model")}</button></div>
           <label className="is-wide">{t("模型列表", "Model list")}<textarea aria-describedby="provider-models-help"
@@ -1272,7 +1262,8 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
               setError(""); setNotice(""); setHarnessError(""); setDiagnostic(null); setQualification(null); setPreparedDefinition(null);
             }}
             placeholder={"model-a\nmodel-b"} rows={3} spellCheck={false} value={draft.models} />
-            <small id="provider-models-help">{t("每行或逗号分隔，最多 128 个（当前 ", "One per line or comma-separated, up to 128 (currently ")}{modelOptions.length} {t(" 个）。名称按 model_mapping 映射后发送；移除模型会清除对应图片声明，新名称需重新确认。", "). Names are sent after model_mapping is applied. Removing a model clears its image capability declaration; confirm capabilities for new names.")}</small></label>
+            <small id="provider-models-help">{t(`每行一个或用逗号分隔（${modelOptions.length}/128）。移除模型也会清除其图片设置。`,
+              `One per line or comma-separated (${modelOptions.length}/128). Removing a model also clears its image settings.`)}</small></label>
           {typeof client.discoverProviderModels !== "function" && <p className="v2-provider-field-help is-wide">{t("此服务仅支持手动输入完整模型名。", "This service accepts full model names entered manually.")}</p>}
           {discoveryError && <p className="v2-inline-error is-wide" role="alert">{discoveryError}</p>}
           {discoveredModels && <div aria-label={t("获取到的模型", "Fetched models")} className="v2-provider-discovery is-wide">
@@ -1285,23 +1276,24 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
                 onChange={(event) => setSelectedDiscoveredModels((current) => event.target.checked ? [...current, model.id] : current.filter((id) => id !== model.id))} />
                 <span><strong>{model.id}{added ? t(" · 已添加", "· Added") : ""}</strong>
                   {model.display_name && model.display_name !== model.id && <small>{model.display_name}</small>}
-                  {(model.input_token_limit !== undefined || model.output_token_limit !== undefined) && <small>{t("服务返回的限制：", "Limits reported by the service: ")}{model.input_token_limit !== undefined && t(`输入 ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Input ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}
+                  {(model.input_token_limit !== undefined || model.output_token_limit !== undefined) && <small>{t("供应商上限 ", "Provider limits ")}{model.input_token_limit !== undefined && t(`输入 ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Input ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}
                     {model.input_token_limit !== undefined && model.output_token_limit !== undefined && " · "}
-                    {model.output_token_limit !== undefined && t(`输出 ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Output ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}{t("。未自动写入本地策略。", ". These are not automatically saved to local policy.")}</small>}
+                    {model.output_token_limit !== undefined && t(`输出 ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Output ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}{t("，可在输出限制中手动设置。", ". Set these manually under Output limits.")}</small>}
                 </span></label>;
             })}</div>
-            {discoveredModels.length > 0 && <button disabled={!selectedDiscoveredModels.some((model) => !modelOptions.includes(model))}
+            {discoveredModels.length > 0 && <button className="v2-settings-button" disabled={!selectedDiscoveredModels.some((model) => !modelOptions.includes(model))}
               onClick={() => { if (mergeModels(selectedDiscoveredModels)) setSelectedDiscoveredModels([]); }} type="button">{t("添加所选模型", "Add selected models")}</button>}
           </div>}
         </div>
-      </section>}
-
-      {showAdvanced && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-output-title">
+      </section>
+  );
+  const limits = (
+      <section className="v2-provider-fields" data-provider-tab="limits" aria-labelledby="provider-output-title">
         <header><div><h2 id="provider-output-title">{t("模型输出限制", "Model output limits")}</h2>
           <p>{t("输出预算包括推理和可见文字。", "Output budgets include reasoning and visible text.")}</p></div></header>
         <div className="v2-provider-grid">
           {!modelOptions.length && <p className="v2-provider-field-help is-wide">{t("先填写模型列表。", "Enter models first.")}</p>}
-          {!parsedCapabilities && <p className="v2-provider-field-help is-wide">{t("先修正下方高级 JSON，再设置输出限制。", "Fix advanced JSON below before setting output limits.")}</p>}
+          {!parsedCapabilities && <p className="v2-provider-field-help is-wide">{t("请先在“高级”中修正 JSON。", "Fix the JSON under Advanced first.")}</p>}
           {policyControlsError && <p className="v2-provider-field-help is-wide" role="alert">{policyControlsError}</p>}
           {policyError && <p className="v2-provider-field-help is-wide" role="alert">{policyError}</p>}
           {policyGroups.map(({ wireModel, aliases }) => {
@@ -1311,16 +1303,14 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
             const invalidShape = custom && !policyShape(rawPolicy);
             const policy = custom && policyShape(rawPolicy) ? rawPolicy : inherited.policy;
             const disabled = !parsedCapabilities || Boolean(policyControlsError) || invalidShape;
-            const source = custom ? t("用户覆盖", "Custom override") : inherited.source === "known" ? t("继承默认 · 已知模型的本地规划策略", "Inherited · Local planning policy for known models") : t("继承默认 · 本地保守回退（服务端实际限制未知）", "Inherited · Conservative local fallback (server limits unknown)");
+            const source = custom ? t("自定义", "Custom") : inherited.source === "known"
+              ? t("默认值", "Default") : t("估算值，供应商上限未知", "Estimate, provider limits unknown");
             return <article aria-label={t(`${wireModel} 输出策略`, `${wireModel} output policy`)} className="v2-provider-policy is-wide" key={wireModel}>
               <div className="v2-provider-policy-heading"><strong>{aliases.join(" / ")}</strong><span>{source}</span></div>
-              {(aliases.length > 1 || aliases[0] !== wireModel) && <p>{t("实际发送模型：", "Model sent to the service: ")}{wireModel}{t("。映射到此模型的名称共享以下设置。", ". Names mapped to this model share these settings.")}</p>}
-              {!custom && inherited.source === "fallback" && <p>{t("这里设置本地预算；服务端实际限制请向供应商确认。带工具的请求会按此上限预留输出空间。", "These are local budgets; confirm actual server limits with the provider. Tool requests reserve output space using this limit.")}</p>}
-              {!custom && inherited.source === "known" && <p>{inherited.explicitDefault
-                ? t(`默认输出 ${inherited.policy.default_output_tokens.toLocaleString("en-US")} token 是应用发送给服务的单次请求限制；${inherited.policy.max_output_tokens.toLocaleString("en-US")} token 上限来自官方模型资料，可在此自定义。`, `The default output of ${inherited.policy.default_output_tokens.toLocaleString("en-US")} tokens is this app's per-request limit; the ${inherited.policy.max_output_tokens.toLocaleString("en-US")}-token maximum comes from official model documentation. Customize it here.`)
-                : t("容量依据已知模型资料；默认输出是应用的本地预算，可按任务需要调整。", "Capacity uses known model documentation. Default output is a local app budget and can be adjusted for the task.")}</p>}
+              {(aliases.length > 1 || aliases[0] !== wireModel) &&
+                <p>{t(`以上名称共用 ${wireModel} 的限制。`, `These names share the limits for ${wireModel}.`)}</p>}
               <label className="v2-provider-check"><input aria-label={t(`${wireModel} 自定义输出限制`, `${wireModel} custom output limits`)} type="checkbox" checked={custom} disabled={disabled}
-                onChange={(event) => changePolicy(wireModel, event.target.checked ? inherited.policy : null)} />{t("自定义此模型的输出限制", "Customize output limits for this model")}</label>
+                onChange={(event) => changePolicy(wireModel, event.target.checked ? inherited.policy : null)} />{t("自定义输出限制", "Customize output limits")}</label>
               <div className="v2-provider-policy-fields">{([
                 ["default_output_tokens", t("默认输出 token", "Default output tokens"), 1, 1000000],
                 ["max_output_tokens", t("单次输出上限 token", "Maximum output tokens per request"), 1, 1000000],
@@ -1331,13 +1321,27 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
                   const value = Number(event.target.value);
                   changePolicy(wireModel, { ...policy, [field]: Number.isFinite(value) ? value : 0 });
                 }} /></label>)}</div>
-              <p>{t("默认输出 ≤ 单次上限；单次上限须小于上下文窗口减去 1024 token，且不超过当前适配器的 1,000,000 token。", "Default output must not exceed the per-request limit. That limit must be below the context window minus 1,024 tokens and no higher than the adapter's 1,000,000-token limit.")}</p>
+              {custom && <p>{t("默认输出不能超过单次上限。单次上限最多 1,000,000 token，须比上下文窗口少至少 1,025 token。",
+                "The default cannot exceed the per-request limit. Keep that limit at or below 1,000,000 tokens and at least 1,025 below the context window.")}</p>}
             </article>;
           })}
         </div>
-      </section>}
-
-      {showAdvanced && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-images-title">
+      </section>
+  );
+  const features = <>
+      <section className="v2-provider-fields" aria-labelledby="provider-search-title">
+        <header><h2 id="provider-search-title">{t("网页搜索", "Web search")}</h2></header>
+        <div className="v2-provider-grid">
+          {searchPolicyField}
+          <label className="v2-provider-check is-wide"><input aria-label={t("供应商支持内置搜索", "Provider supports built-in search")}
+            checked={draft.nativeSearchDeclared}
+            disabled={draft.searchMode === "provider_native" || knownNativeSearchUnsupported(draft.endpointURL, draft.transport)}
+            onChange={(event) => update("nativeSearchDeclared", event.target.checked)} type="checkbox" />
+            <span><strong>{t("供应商支持内置搜索", "Provider supports built-in search")}</strong>
+              <small>{t("首次搜索会发送验证请求，可能产生 API 费用。网页读取仍受任务权限限制。", "The first search sends a verification request that may incur API charges. Task permissions apply to page reads.")}</small></span></label>
+        </div>
+      </section>
+      <section className="v2-provider-fields" aria-labelledby="provider-images-title">
         <header><div><h2 id="provider-images-title">{t("图片输入", "Image input")}</h2><p>{t("原始图片会发送到此供应商的请求地址。", "Original images are sent to this provider’s endpoint.")}</p></div></header>
         <div className="v2-provider-grid">{modelOptions.map((model) => {
           const capability = modelCapabilities[model];
@@ -1350,112 +1354,135 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
             }}><option value="unknown">{t("尚未确认", "Unconfirmed")}</option><option value="supported">{t("支持图片", "Images supported")}</option><option value="unsupported">{t("不支持图片", "Images unsupported")}</option></select></label>;
         })}
         {!modelOptions.length && <p className="v2-provider-field-help is-wide">{t("先填写模型列表。", "Enter models first.")}</p>}
-        {!parsedCapabilities && <p className="v2-provider-field-help is-wide">{t("先修正下方高级 JSON，再设置图片能力。", "Fix advanced JSON below before setting image capabilities.")}</p>}
+        {!parsedCapabilities && <p className="v2-provider-field-help is-wide">{t("请先在“高级”中修正 JSON。", "Fix the JSON under Advanced first.")}</p>}
         {capabilitiesError && <p className="v2-provider-field-help is-wide">{capabilitiesError}</p>}
         </div>
-      </section>}
-
-      {showAdvanced && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-search-title">
-        <header><h2 id="provider-search-title">{t("网页搜索", "Web search")}</h2></header>
-        <div className="v2-provider-grid">
-          {searchPolicyField}
-          <label className="v2-provider-check is-wide"><input aria-label={t("声明供应商具备原生 Web Search", "Declare native Web Search support")}
-            checked={draft.nativeSearchDeclared}
-            disabled={draft.searchMode === "provider_native" || knownNativeSearchUnsupported(draft.endpointURL, draft.transport)}
-            onChange={(event) => update("nativeSearchDeclared", event.target.checked)} type="checkbox" />
-            <span><strong>{t("声明供应商具备原生 Web Search", "Declare native Web Search support")}</strong>
-              <small>{t("首次搜索会发送验证请求，可能产生 API 费用。网页读取仍受任务权限限制。", "The first search sends a verification request that may incur API charges. Task permissions apply to page reads.")}</small></span></label>
-        </div>
-      </section>}
-
-      {!quickSetup && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-credential-title">
-        <header><h2 id="provider-credential-title">{t("系统凭据", "System credentials")}</h2>
-          {credentialStatus}</header>
-        {credentialField}
-        {syncCredentialField}
-        <p id="provider-key-help" className="v2-provider-help">{keylessLocal
-          ? t("本机模型未引用凭据，可留空并进行连接验证；若服务要求认证，请填写其真实 API Key。", "This local model has no credential reference. Leave the key blank to verify, or enter its real API key if the service requires authentication.")
-          : <>{t("保存后输入框会立即清空。高级 JSON 应使用 ", "The field clears after saving. Advanced JSON should use a ")}<code>$credential</code> {t(" 引用。", " reference.")}</>}</p>
-      </section>}
-
-      <section className="v2-settings-card v2-provider-fields v2-provider-harness"
-        aria-labelledby="provider-harness-title">
-        <header><div><h2 id="provider-harness-title">{prepareForDraft ? t("首次模型检查", "First model check") : t("模型兼容性", "Model compatibility")}</h2>
-          {prepareForDraft && <p>{t("保存后会自动检查模型，通常产生两次模型调用。通过后会在原草稿中选中该模型。", "Saving starts a check that usually makes two model calls. On success the model is selected in your draft.")}</p>}</div>
-          {!prepareForDraft && <button className="secondary" disabled={needsCredential || Boolean(harnessBlocker) || busy || harnessBusy}
-            onClick={() => setHarnessConfirmOpen(true)} ref={harnessButtonRef} type="button">
-            {harnessBusy ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
-              : <ShieldCheck aria-hidden="true" size={14} />}
-            {harnessBusy ? t("正在验证…", "Verifying…") : t("测试连接与模型", "Test connection and model")}</button>}
-          {prepareForDraft && preparedDefinition && harnessError && <button className="secondary"
-            disabled={busy || harnessBusy} onClick={() => void prepareSavedProvider(preparedDefinition)}
-            ref={harnessButtonRef} type="button"><ShieldCheck aria-hidden="true" size={14} />{t("重新检查", "Recheck")}</button>}</header>
-        {!prepareForDraft && harnessBlocker && <p className="v2-provider-help">{harnessBlocker}</p>}
-        {harnessBusy && <p aria-live="polite" className="v2-provider-harness-progress">
-          <Activity aria-hidden="true" size={14} />{t("验证期间请保持应用打开。", "Keep the app open during verification.")}</p>}
-        {diagnostic && <article aria-label={t("连接诊断结果", "Connection diagnostic results")} className="v2-provider-harness-result" role="status">
-          <div><strong>{t("连接诊断", "Connection diagnostic")}</strong><span className={diagnostic.status === "reachable" ? "is-ready" : "is-error"}>
-            {harnessStatusLabel(t, diagnostic.status)}</span></div>
-          <dl><div><dt>{t("模型", "Models")}</dt><dd>{diagnostic.provider} / {diagnostic.model}</dd></div>
-            <div><dt>{t("结果", "Result")}</dt><dd>{diagnostic.failure_reason === "none"
-              ? harnessStatusLabel(t, diagnostic.qualification_status) : harnessFailureLabel(t, diagnostic.failure_reason)}</dd></div>
-            <div><dt>{t("耗时", "Duration")}</dt><dd>{diagnostic.duration_ms} ms</dd></div></dl>
-        </article>}
-        {qualification && <article aria-label={t("模型兼容性检查结果", "Model compatibility results")} className="v2-provider-harness-result" role="status">
-          <div><strong>{t("模型兼容性", "Model compatibility")}</strong><span className={qualification.status === "qualified" ? "is-ready" : "is-error"}>
-            {harnessStatusLabel(t, qualification.status)}</span></div>
-          <dl><div><dt>{t("资格状态", "Qualification")}</dt><dd>{harnessStatusLabel(t, qualification.qualification_status)}</dd></div>
-            <div><dt>{t("模型调用", "Model calls")}</dt><dd>{qualification.model_calls} {t(" 次", " calls")}</dd></div>
-            <div><dt>{t("验证时间", "Verified at")}</dt><dd>{timestampLabel(t, qualification.harness.qualified_at)}</dd></div>
-            <div><dt>{t("有效期至", "Expires at")}</dt><dd>{timestampLabel(t, qualification.harness.expires_at)}</dd></div></dl>
-        </article>}
-        {harnessError && <p className="v2-inline-error v2-provider-harness-error" role="alert">
-          <CircleAlert aria-hidden="true" size={15} />{harnessError}</p>}
       </section>
-
-      {showAdvanced && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-json-title">
-        <header><div><h2 id="provider-json-title">{t("高级 JSON", "Advanced JSON")}</h2>
-          <p>{t("可编辑 request_headers、request_body 和 model_mapping。", "Editable fields include request_headers, request_body and model_mapping.")}</p></div>
-          <button className="secondary" onClick={insertCredentialReference} type="button">
+  </>;
+  const advanced = <section className="v2-provider-fields" data-provider-tab="advanced" aria-labelledby="provider-json-title">
+    <div className="v2-provider-grid">
+          <label>{t("备注", "Notes")}<input maxLength={2048}
+            onChange={(event) => update("note", event.target.value)}
+            placeholder={t("可选，例如团队账号", "Optional, for example a team account")} value={draft.note} /></label>
+          <label>{t("官网链接", "Website")}<input inputMode="url"
+            onChange={(event) => update("websiteURL", event.target.value)}
+            placeholder={t("https://example.com（可选）", "https://example.com (optional)")} type="url" value={draft.websiteURL} /></label>
+    </div>
+    <header><h2 id="provider-json-title">{t("高级 JSON", "Advanced JSON")}</h2>
+          <button className="v2-settings-button" onClick={insertCredentialReference} type="button">
             <KeyRound aria-hidden="true" size={14} />{t("插入凭据引用", "Insert credential reference")}</button></header>
         <label className="v2-provider-json">
           <textarea aria-label={t("高级 JSON", "Advanced JSON")} onChange={(event) => update("advancedJSON", event.target.value)}
             spellCheck={false} value={draft.advancedJSON} /></label>
-        {quickSetup && syncCredentialField}
-        <p className="v2-provider-help">{t("示例：", "Example: ")}<code>{'{"request_headers":{"Authorization":{"$credential":"' + (draft.id || "provider-id") + '","template":"Bearer ${secret}"}}}'}</code>{t("。如粘贴一个明文密钥，保存时会先要求二次确认并迁移。", ". Pasting a plaintext key requires confirmation to migrate it when saving.")}</p>
-      </section>}
+    {syncCredentialField}
+    <p className="v2-provider-help">{t("如有明文密钥，保存前会要求确认迁移。",
+      "Saving a plaintext key requires confirmation to move it to system storage.")}</p>
+  </section>;
 
-      {error && <p className="v2-inline-error v2-provider-error" role="alert">
-        <CircleAlert aria-hidden="true" size={16} />{error}</p>}
-      {notice && <p aria-live="polite" className="v2-provider-notice"><Check aria-hidden="true" size={15} />{notice}</p>}
-      <footer className="v2-provider-actions">
-        {draft.existing && <button className="danger-quiet" disabled={busy}
-          onClick={() => setDeleteOpen(true)} ref={deleteButtonRef} type="button">
-          <Trash2 aria-hidden="true" size={15} />{t("删除供应商", "Delete provider")}</button>}
-        <span />
-        <button disabled={busy} onClick={closeEditor} type="button">{t("取消", "Cancel")}</button>
-        <button className="primary" disabled={busy} ref={saveButtonRef} type="submit">
-          <Save aria-hidden="true" size={15} />{busy ? t("正在保存…", "Saving…") : prepareForDraft ? t("保存并检查", "Save and check") : t("保存", "Save")}</button>
-      </footer>
+  return <div className="v2-model-editor">
+    <header className="v2-settings-heading v2-provider-editor-heading">
+      <button aria-label={onExit ? t("返回模型目录", "Back to model catalog") : t("返回供应商列表", "Back to providers")}
+        disabled={busy || harnessBusy} onClick={closeEditor} type="button">
+        <ArrowLeft aria-hidden="true" size={17} /></button>
+      <h1>{draft.existing ? t(`编辑 ${draft.existing.display_name}`, `Edit ${draft.existing.display_name}`)
+        : initialPreset ? t(`连接 ${initialPreset.displayName}`, `Connect ${initialPreset.displayName}`)
+          : t("添加供应商", "Add provider")}</h1>
+      <label className="v2-provider-enabled"><input checked={draft.enabled} disabled={busy || harnessBusy}
+        onChange={(event) => update("enabled", event.target.checked)} type="checkbox" />
+        <span aria-hidden="true"><i /></span>{t("启用", "Enable")}</label>
+    </header>
+    <form className="v2-provider-form" onFocus={revealProviderControl}
+      onInvalid={(event) => {
+        const control = event.target as HTMLInputElement;
+        if (!control.closest('[role="tabpanel"][hidden]')) return;
+        event.preventDefault();
+        const target = control.closest<HTMLElement>("[data-provider-tab]")?.dataset.providerTab;
+        if (target) {
+          setTab(target as ProviderTab);
+          setError(control.validationMessage);
+          requestAnimationFrame(() => control.focus());
+        }
+      }}
+      onSubmit={(event) => { event.preventDefault(); save(); }}>
+      <fieldset className="v2-provider-operation-lock" disabled={busy || harnessBusy}>
+        <SettingsTabs<ProviderTab> label={t("供应商设置", "Provider settings")} value={tab} onChange={setTab}
+          items={[
+            { id: "connection", label: t("连接", "Connection"), content: connection },
+            { id: "models", label: t("模型列表", "Models"), content: models },
+            { id: "limits", label: t("输出限制", "Output limits"), content: limits },
+            { id: "features", label: t("搜索与图片", "Search and images"), content: features },
+            { id: "advanced", label: t("高级", "Advanced"), content: advanced },
+          ]} />
+        {(prepareForDraft || (draft.existing && tab === "connection")) &&
+          <div className="v2-model-verification">
+            <div className="v2-settings-actions">
+              {!prepareForDraft && <button className="v2-settings-button" disabled={needsCredential || Boolean(harnessBlocker) || busy || harnessBusy}
+                onClick={() => setHarnessConfirmOpen(true)} ref={harnessButtonRef} type="button">
+                {harnessBusy ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
+                  : <ShieldCheck aria-hidden="true" size={14} />}
+                {harnessBusy ? t("正在验证…", "Verifying…") : t("测试连接与模型", "Test connection and model")}</button>}
+              {prepareForDraft && preparedDefinition && harnessError && <button className="v2-settings-button"
+                disabled={busy || harnessBusy} onClick={() => void prepareSavedProvider(preparedDefinition)}
+                ref={harnessButtonRef} type="button"><ShieldCheck aria-hidden="true" size={14} />{t("重新检查", "Recheck")}</button>}
+              {prepareForDraft ? <p>{t("保存后最多调用两次模型，可能产生费用。检查通过后自动返回草稿。",
+                "Saving makes up to two model calls. Charges may apply. A successful check returns you to the draft.")}</p>
+                : harnessBlocker && <p>{harnessBlocker}</p>}
+            </div>
+            {diagnostic && <p role="status" aria-label={t("连接诊断结果", "Connection diagnostic results")}>
+              {diagnostic.model} · {modelCheckLabel(t, diagnostic.status)} · {diagnostic.duration_ms} ms
+            </p>}
+            {qualification && <p role="status" aria-label={t("模型兼容性检查结果", "Model compatibility results")}>
+              {modelCheckLabel(t, qualification.failure_reason === "none" ? qualification.status : qualification.failure_reason)}
+              {t(` · ${qualification.model_calls} 次调用`, ` · ${qualification.model_calls} model calls`)}
+              {qualification.harness.qualified_at && t(` · 验证于 ${timestampLabel(t, qualification.harness.qualified_at)}`,
+                ` · Verified ${timestampLabel(t, qualification.harness.qualified_at)}`)}
+              {qualification.harness.expires_at && t(` · 有效期至 ${timestampLabel(t, qualification.harness.expires_at)}`,
+                ` · Expires ${timestampLabel(t, qualification.harness.expires_at)}`)}
+            </p>}
+            {harnessError && <p role="alert">{harnessError}</p>}
+          </div>}
+
+        {error && <p className="v2-inline-error v2-provider-error" role="alert">
+          <CircleAlert aria-hidden="true" size={16} />{error}</p>}
+        {notice && <p aria-live="polite" className="v2-provider-notice"><Check aria-hidden="true" size={15} />{notice}</p>}
+        <footer className="v2-provider-actions">
+          {draft.existing && <button className="danger-quiet" disabled={busy}
+            onClick={() => setDeleteOpen(true)} ref={deleteButtonRef} type="button">
+            <Trash2 aria-hidden="true" size={15} />{t("删除供应商", "Delete provider")}</button>}
+          <span />
+          <button disabled={busy} onClick={closeEditor} type="button">{t("取消", "Cancel")}</button>
+          <button className="primary" disabled={busy} ref={saveButtonRef} type="submit">
+            <Save aria-hidden="true" size={15} />{prepareForDraft && harnessBusy ? t("正在检查模型…", "Checking model…")
+              : busy ? t("正在保存…", "Saving…") : prepareForDraft ? t("保存并检查", "Save and check") : t("保存", "Save")}</button>
+        </footer>
       </fieldset>
     </form>
 
+    <V2ConfirmDialog busy={busy} confirmLabel={t("移除密钥", "Remove key")} danger
+      description={t("将从系统凭据管理器移除密钥。此供应商的其他设置会保留。",
+        "This removes the key from system credentials and keeps the other provider settings.")}
+      onCancel={() => setRemoveKeyOpen(false)} onConfirm={() => void removeCredential()}
+      open={removeKeyOpen} returnFocusRef={removeKeyButtonRef}
+      title={t(`移除 ${draft.displayName || draft.id} 的密钥？`, `Remove the key for ${draft.displayName || draft.id}?`)} />
     <V2ConfirmDialog busy={busy} confirmLabel={t("删除", "Delete")} danger
       description={configuredCredential !== false
-        ? t("删除供应商定义时会一并移除其系统凭据（如有）。仍被路由引用或版本已更新时，原凭据会保留。", "Deleting the provider also removes its system credential, if any. If routes still use it or its revision changed, the credential is preserved.")
-        : t("供应商定义将从可用模型列表中移除。仍有路由引用它时，请先更换这些路由的模型，再重试删除。", "The definition will be removed from available models. If routes still reference it, change their models before deleting.")}
+        ? t("同时删除系统凭据（如有）。若仍有任务使用此供应商或配置已更改，原凭据会保留。",
+          "This also removes the saved key, if any. The key is kept if the provider is still in use or its settings changed.")
+        : t("将移除这个供应商及其模型。如果仍在使用，请先改选其他模型。",
+          "This removes the provider and its models. Switch any tasks using them to another model first.")}
       onCancel={() => setDeleteOpen(false)} onConfirm={() => void removeDefinition()}
       open={deleteOpen} returnFocusRef={deleteButtonRef} title={t(`删除 ${draft.displayName || draft.id}`, `Delete ${draft.displayName || draft.id}`)} />
     <V2ConfirmDialog busy={busy} confirmLabel={t("迁移并保存", "Migrate and save")} danger
-      description={t("高级 JSON 中检测到一个明文密钥。确认后，密钥会移入操作系统凭据管理器，JSON 中对应位置会替换为当前供应商的 $credential 引用。", "A plaintext key was found in advanced JSON. After confirmation, it moves to the OS credential manager and its JSON position is replaced with this provider's $credential reference.")}
+      description={t("高级 JSON 中的明文密钥会移入系统凭据管理器，原位置将替换为 $credential 引用。",
+        "The plaintext key in advanced JSON will move to system credentials and be replaced with a $credential reference.")}
       onCancel={() => { migrationSecretRef.current = ""; setMigration(null); }}
       onConfirm={confirmMigration} open={Boolean(migration)} returnFocusRef={saveButtonRef}
       title={t("迁移明文密钥？", "Migrate plaintext key?")} />
     <V2ConfirmDialog busy={harnessBusy} confirmLabel={t("开始验证", "Start verification")}
-      description={t(`将向已保存的端点发送一次连接测试。通过后，${draft.displayName || draft.id} 的模型 ${draft.defaultModel || t("未选择", "Not selected")} 通常还需要两次模型调用，供应商可能按这些调用计费。`, `Sends one connection test to the saved endpoint. If it passes, checking ${draft.displayName || draft.id} model ${draft.defaultModel || t("未选择", "Not selected")} usually takes two more model calls. Your provider may charge for these calls.`)}
+      description={t(`将测试 ${draft.displayName || draft.id} 的连接。通过后，检查 ${draft.defaultModel} 通常还需要两次模型调用，供应商可能按这些调用计费。`,
+        `Test the connection to ${draft.displayName || draft.id}. If it succeeds, checking ${draft.defaultModel} usually makes two more model calls. Charges may apply.`)}
       onCancel={() => setHarnessConfirmOpen(false)} onConfirm={() => void verifyHarness()}
       open={harnessConfirmOpen} returnFocusRef={harnessButtonRef}
       title={t("测试连接与模型？", "Test connection and model?")} />
-  </>;
+  </div>;
 }
-import "./settings.css";

@@ -7,6 +7,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each(["mcp", "lsp", "plugins", "terminal", "verification", "model-pricing", "model-diagnostics", "task-web", "keyboard"])(
+  "keeps the originating conversation when following a %s settings shortcut", (section) => {
+    expect(readV2Route("#/threads/thread-42/settings/" + section)).toEqual({
+      kind: "thread", threadID: "thread-42", section: section === "keyboard" ? "shortcuts" : section,
+    });
+  },
+);
+
 it("restores task/settings identity and rejects malformed links without guessing another task", () => {
   expect(readV2Route("#/threads/thread-42/messages/event-8")).toEqual({ kind: "thread", threadID: "thread-42", messageID: "event-8" });
   expect(readV2Route("#/threads/thread-42/messages/%2fother")).toEqual({ kind: "invalid" });

@@ -185,20 +185,38 @@ function renderSettings(client: APIClient) {
   return { ...view, queryClient };
 }
 
+function openTab(name: string) {
+  fireEvent.click(screen.getByRole("tab", { name }));
+}
+
 async function fillRequiredProvider(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("供应商 ID"), "nova");
   await user.type(screen.getByLabelText("显示名称"), "Nova Cloud");
   await user.type(screen.getByLabelText("请求地址"), "https://api.nova.example/v1/chat/completions");
-  await user.type(screen.getByLabelText("模型列表"), "nova-pro");
+  openTab("模型列表");
+  await user.type(screen.getByRole("textbox", { name: "模型列表" }), "nova-pro");
+  openTab("连接");
 }
 
 describe("V2 custom Provider settings", () => {
-  it("keeps keyboard focus above the sticky actions and inside the top of the settings pane", async () => {
+  it("puts the keyboard in the manual model field when adding the first model from Connection", async () => {
+    const user = userEvent.setup();
+    renderSettings(createClient().client);
+    await user.click(await screen.findByRole("button", { name: "添加供应商" }));
+    await user.click(screen.getByRole("button", { name: "添加模型" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "手动添加模型" })).toHaveFocus());
+    await user.keyboard("family/model{Enter}");
+    openTab("连接");
+    expect(screen.getByLabelText("默认模型")).toHaveValue("family/model");
+  });
+
+  it("keeps keyboard focus above sticky actions and inside the top of the settings pane", async () => {
     const { container } = renderSettings(createClient().client);
     container.classList.add("v2-settings-scroll");
     await userEvent.click(await screen.findByRole("button", { name: "添加供应商" }));
     const actions = container.querySelector(".v2-provider-actions")!;
-    const models = screen.getByLabelText("模型列表");
+    openTab("模型列表");
+    const models = screen.getByRole("textbox", { name: "模型列表" });
     const endpoint = screen.getByLabelText("请求地址");
     vi.spyOn(container, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 40, 380, 480));
     vi.spyOn(actions, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 400, 380, 120));
@@ -208,6 +226,7 @@ describe("V2 custom Provider settings", () => {
     models.focus();
     expect(container.scrollTop).toBeGreaterThanOrEqual(70);
     const previous = container.scrollTop;
+    openTab("连接");
     endpoint.focus();
     expect(container.scrollTop).toBeLessThanOrEqual(previous - 30);
   });
@@ -223,6 +242,7 @@ describe("V2 custom Provider settings", () => {
     expect(screen.getByText("无法读取 API Key 状态")).toBeVisible();
     expect(screen.queryByText(/未存储|请先把 API Key 保存/u)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "测试连接与模型" })).toBeDisabled();
+    openTab("模型列表");
     await userEvent.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
     await userEvent.click(screen.getByRole("button", { name: "删除供应商" }));
@@ -245,7 +265,7 @@ describe("V2 custom Provider settings", () => {
     expect(controls.providerDefinitions).toHaveBeenCalledTimes(2);
     expect(screen.getByLabelText("显示名称")).toBeDisabled();
     expect(screen.getByLabelText("默认模型")).toBeDisabled();
-    expect(screen.getByRole("textbox", { name: "高级 JSON" })).toBeDisabled();
+    expect(screen.getByRole("tab", { name: "高级" })).toBeDisabled();
     await user.type(screen.getByLabelText("显示名称"), " later edit");
     expect(screen.getByLabelText("显示名称")).toHaveValue(definition.display_name);
     if (outcome === "success") {
@@ -332,10 +352,12 @@ describe("V2 custom Provider settings", () => {
     } })]);
     const user = userEvent.setup(); renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("高级");
     fireEvent.change(screen.getByRole("textbox", { name: "高级 JSON" }), { target: { value: JSON.stringify({
       request_headers: { "X-Region": "west", Authorization: { template: "Bearer ${secret}", $credential: "acme" } },
       request_body: { metadata: { enabled: true, tags: ["a", "b"] }, temperature: 0 },
     }, null, 4) } });
+    openTab("连接");
     expect(screen.getByRole("button", { name: "测试连接与模型" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByRole("button", { name: /Acme AI/u });
@@ -348,7 +370,8 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup(); renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "replacement-test-key" } });
-    await user.click(screen.getByRole("checkbox", { name: /把凭据引用同步到高级 JSON/u }));
+    openTab("高级");
+    await user.click(screen.getByRole("checkbox", { name: /自动插入凭据引用/u }));
     await user.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByRole("button", { name: /Acme AI/u });
     expect(controls.changeProviderCredential).toHaveBeenCalledExactlyOnceWith("acme", {
@@ -358,31 +381,37 @@ describe("V2 custom Provider settings", () => {
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });
 
-  it("keeps model catalog and output customization collapsed by default and allows them after expanding advanced settings", async () => {
+  it("retains discovered models and transient credentials across settings tabs", async () => {
     const controls = createClient();
     controls.discoverProviderModels.mockResolvedValue({ models: [{ id: "gpt-6-astra" }], truncated: false });
     const user = userEvent.setup();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <V2ProviderSettings client={controls.client} initialPreset={{ ...openAIPreset, models: ["gpt-6.1-sol"], defaultModel: "gpt-6.1-sol" }} />
     </QueryClientProvider>);
-    await screen.findByRole("heading", { name: "添加供应商" });
-    expect(screen.queryByLabelText("请求地址")).not.toBeInTheDocument();
+    await screen.findByLabelText("API Key");
+    expect(screen.getByLabelText("请求地址")).toBeVisible();
     expect(screen.queryByRole("button", { name: "获取模型列表" })).not.toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "gpt-6.1-sol 默认输出 token" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("API Key")).toBeInTheDocument();
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-6.1-sol");
     expect(screen.getByRole("button", { name: "保存" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    openTab("输出限制");
     expect(screen.getByRole("spinbutton", { name: "gpt-6.1-sol 默认输出 token" })).toHaveValue(16384);
     expect(screen.getByRole("spinbutton", { name: "gpt-6.1-sol 单次输出上限 token" })).toHaveValue(128000);
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "transient-quick-key" } });
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     await user.click(screen.getByRole("checkbox", { name: "选择模型 gpt-6-astra" }));
     await user.click(screen.getByRole("button", { name: "添加所选模型" }));
+    openTab("连接");
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-6.1-sol");
+    openTab("输出限制");
     await user.click(screen.getByRole("checkbox", { name: "gpt-6-astra 自定义输出限制" }));
+    openTab("模型列表");
     expect(screen.getByRole("checkbox", { name: "选择模型 gpt-6-astra" })).toBeChecked();
+    openTab("输出限制");
     fireEvent.change(screen.getByRole("spinbutton", { name: "gpt-6-astra 单次输出上限 token" }), { target: { value: "64000" } });
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(controls.upsertProviderDefinition).toHaveBeenCalledTimes(1));
@@ -394,17 +423,19 @@ describe("V2 custom Provider settings", () => {
 
   it("describes the inherited Gemini output policy with its own numbers", async () => {
     const controls = createClient();
-    const user = userEvent.setup();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <V2ProviderSettings client={controls.client} initialPreset={{ ...openAIPreset, id: "official-google-gemini",
         endpointURL: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         transport: "openai_chat_completions", models: ["gemini-4-neon"], defaultModel: "gemini-4-neon" }} />
     </QueryClientProvider>);
-    await screen.findByRole("heading", { name: "添加供应商" });
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
-    expect(screen.getByText(/默认输出 8,192 token/)).toBeInTheDocument();
-    expect(screen.getByText(/65,536 token 上限/)).toBeInTheDocument();
-    expect(screen.queryByText(/16,384 token/)).not.toBeInTheDocument();
+    await screen.findByLabelText("API Key");
+    openTab("输出限制");
+    const policy = screen.getByRole("article", { name: "gemini-4-neon 输出策略" });
+    for (const [field, value] of [["默认输出", 8192], ["单次输出上限", 65536], ["上下文窗口", 512000]] as const) {
+      const input = within(policy).getByRole("spinbutton", { name: `gemini-4-neon ${field} token` });
+      expect(input).toHaveValue(value);
+      expect(input).toBeDisabled();
+    }
   });
 
   it("invalidates cached qualification and route state after saving a changed output policy", async () => {
@@ -417,6 +448,7 @@ describe("V2 custom Provider settings", () => {
     for (const key of [availabilityKey, routesKey, threadRouteKey]) queryClient.setQueryData(key, { qualification: "old-revision" });
     render(<QueryClientProvider client={queryClient}><V2ProviderSettings client={controls.client} /></QueryClientProvider>);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("输出限制");
     await user.click(screen.getByRole("checkbox", { name: "acme-pro 自定义输出限制" }));
     await user.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByRole("button", { name: /Acme AI/u });
@@ -430,6 +462,7 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     const view = renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     const signal = controls.discoverProviderModels.mock.calls[0][1] as AbortSignal;
     view.unmount();
@@ -441,6 +474,7 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("输出限制");
     await user.click(screen.getByRole("checkbox", { name: "acme-pro 自定义输出限制" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "acme-pro 单次输出上限 token" }), { target: { value: "31744" } });
     await user.click(screen.getByRole("button", { name: "保存" }));
@@ -462,19 +496,22 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(controls.discoverProviderModels).toHaveBeenCalledWith({ version: "provider_model_discovery.v1", provider_id: "acme",
       endpoint_url: "https://api.acme.example/v1/chat/completions", transport: "openai_chat_completions",
       advanced_config: advanced, confirm_discovery: true, expected_definition_revision: 4 }, expect.any(AbortSignal));
     expect(screen.getByText(/结果不完整/u)).toBeInTheDocument();
     expect(screen.getByText(/输入 200,000 token · 输出 64,000 token/u)).toBeInTheDocument();
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox", { name: "选择模型 acme-new" }));
     await user.click(screen.getByRole("button", { name: "添加所选模型" }));
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro\nacme-new");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro\nacme-new");
+    openTab("连接");
     expect(screen.getByLabelText("默认模型")).toHaveValue("acme-pro");
+    openTab("高级");
     expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual(advanced);
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(controls.upsertProviderDefinition).toHaveBeenCalledTimes(1));
@@ -490,14 +527,18 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     const signal = controls.discoverProviderModels.mock.calls[0][1] as AbortSignal;
+    if (field === "高级 JSON") openTab("高级");
+    else openTab("连接");
     fireEvent.change(field === "高级 JSON" ? screen.getByRole("textbox", { name: field }) : screen.getByLabelText(field), { target: { value: ({ "请求地址": "https://new.example/v1", "API Key": "new-transient-key", "协议": "openai_responses", "高级 JSON": '{"extension":true}' })[field] } });
     expect(signal.aborted).toBe(true);
     resolve({ version: "provider_model_discovery.v1", source: "provider_api", models: [{ id: "stale-model" }], truncated: false });
+    openTab("模型列表");
     await waitFor(() => expect(screen.getByRole("button", { name: "获取模型列表" })).toBeEnabled());
     expect(screen.queryByRole("checkbox", { name: "选择模型 stale-model" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro");
   });
 
   it("aborts discovery on close and rejects late results after opening a different provider", async () => {
@@ -507,13 +548,15 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     const signal = controls.discoverProviderModels.mock.calls[0][1] as AbortSignal;
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(signal.aborted).toBe(true);
     await user.click(screen.getByRole("button", { name: /Other AI/u }));
+    openTab("模型列表");
     resolve({ models: [{ id: "stale-model" }], truncated: false });
-    await waitFor(() => expect(screen.getByLabelText("模型列表")).toHaveValue("other-model"));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("other-model"));
     expect(screen.queryByRole("checkbox", { name: "选择模型 stale-model" })).not.toBeInTheDocument();
   });
 
@@ -528,6 +571,7 @@ describe("V2 custom Provider settings", () => {
     expect(await screen.findByText("无法读取 API Key 状态")).toBeVisible();
     expect(screen.queryByText("已存储")).not.toBeInTheDocument();
 
+    openTab("模型列表");
     const discover = screen.getByRole("button", { name: "获取模型列表" });
     await user.click(discover);
     expect(controls.discoverProviderModels).toHaveBeenCalledWith({
@@ -536,14 +580,20 @@ describe("V2 custom Provider settings", () => {
       expected_definition_revision: saved.revision,
     }, expect.any(AbortSignal));
 
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("协议"), { target: { value: "openai_responses" } });
+    openTab("模型列表");
     await user.click(discover);
     expect(controls.discoverProviderModels).toHaveBeenCalledTimes(1);
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("协议"), { target: { value: saved.transport } });
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://new.example/v1" } });
+    openTab("模型列表");
     await user.click(discover);
     expect(controls.discoverProviderModels).toHaveBeenCalledTimes(1);
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "temporary-api-key" } });
+    openTab("模型列表");
     await user.click(discover);
     const request = controls.discoverProviderModels.mock.calls[1][0];
     expect(request.secret).toBe("temporary-api-key");
@@ -558,6 +608,7 @@ describe("V2 custom Provider settings", () => {
       items: [{ provider: "acme", configured: true, store_available: true }],
     });
     await userEvent.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await userEvent.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(controls.providerCredentialStatuses).not.toHaveBeenCalled();
     expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
@@ -569,14 +620,18 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://new.example/v1" } });
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(controls.discoverProviderModels).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("请求地址或协议已变更");
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "new-key-for-new-endpoint" } });
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(controls.discoverProviderModels.mock.calls[0][0]).toMatchObject({ secret: "new-key-for-new-endpoint", endpoint_url: "https://new.example/v1" });
     expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
+    openTab("连接");
     expect(screen.getByLabelText("API Key")).toHaveValue("new-key-for-new-endpoint");
   });
 
@@ -586,14 +641,15 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("服务暂时无法访问");
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro");
     fireEvent.change(screen.getByLabelText("手动添加模型"), { target: { value: "acme-new" } });
     await user.click(screen.getByRole("button", { name: "添加模型" }));
     fireEvent.change(screen.getByLabelText("手动添加模型"), { target: { value: "acme-pro, acme-next" } });
     fireEvent.keyDown(screen.getByLabelText("手动添加模型"), { key: "Enter" });
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro\nacme-new\nacme-next");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro\nacme-new\nacme-next");
     expect(screen.getByLabelText("手动添加模型")).toHaveValue("");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
   });
@@ -603,14 +659,15 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     const manual = screen.getByLabelText("手动添加模型");
     fireEvent.change(manual, { target: { value: "acme-new" } });
     fireEvent.keyDown(manual, { key: "Enter", isComposing: true });
     fireEvent.keyDown(manual, { key: "Enter", keyCode: 229 });
     expect(manual).toHaveValue("acme-new");
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro");
     fireEvent.keyDown(manual, { key: "Enter" });
-    expect(screen.getByLabelText("模型列表")).toHaveValue("acme-pro\nacme-new");
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro\nacme-new");
     expect(manual).toHaveValue("");
   });
 
@@ -624,11 +681,12 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     await user.click(screen.getByRole("checkbox", { name: "选择模型 one-too-many" }));
     await user.click(screen.getByRole("button", { name: "添加所选模型" }));
     expect(screen.getByRole("alert")).toHaveTextContent("129 个模型，超过 128 个上限");
-    expect(screen.getByLabelText("模型列表")).toHaveValue(models.join("\n"));
+    expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue(models.join("\n"));
     expect(screen.getByRole("checkbox", { name: "选择模型 one-too-many" })).toBeChecked();
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
   });
@@ -640,17 +698,22 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("输出限制");
     expect(screen.getAllByRole("article", { name: "wire-model 输出策略" })).toHaveLength(1);
     expect(screen.getByRole("spinbutton", { name: "wire-model 单次输出上限 token" })).toHaveValue(4096);
-    expect(screen.getByText(/服务端实际限制未知/u)).toBeInTheDocument();
+    expect(screen.getByText(/供应商上限未知/u)).toBeInTheDocument();
     await user.click(screen.getByRole("checkbox", { name: "wire-model 自定义输出限制" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "wire-model 默认输出 token" }), { target: { value: "8000" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "wire-model 单次输出上限 token" }), { target: { value: "16000" } });
-    expect(screen.getByText("用户覆盖")).toBeInTheDocument();
+    expect(screen.getByText("自定义")).toBeInTheDocument();
+    openTab("高级");
     expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual({ ...advanced,
       model_context_windows: { "wire-model": { window_tokens: 32768, default_output_tokens: 8000, max_output_tokens: 16000 } } });
+    openTab("输出限制");
     await user.click(screen.getByRole("checkbox", { name: "wire-model 自定义输出限制" }));
+    openTab("高级");
     expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual(advanced);
+    openTab("输出限制");
     await user.click(screen.getByRole("checkbox", { name: "wire-model 自定义输出限制" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "wire-model 单次输出上限 token" }), { target: { value: "24000" } });
     await user.click(screen.getByRole("button", { name: "保存" }));
@@ -665,10 +728,12 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("输出限制");
     expect(screen.getByRole("checkbox", { name: "acme-pro 自定义输出限制" })).toBeDisabled();
     expect(screen.getByRole("spinbutton", { name: "acme-pro 默认输出 token" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "保存" }));
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
+    openTab("高级");
     expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual(advanced);
   });
 
@@ -677,12 +742,15 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: "添加供应商" }));
+    openTab("搜索与图片");
     const section = screen.getByRole("region", { name: "图片输入" });
     const empty = within(section).getByText("先填写模型列表。");
     expect(empty.parentElement).toHaveClass("v2-provider-grid");
     expect(empty).toHaveClass("v2-provider-field-help", "is-wide");
+    openTab("高级");
     fireEvent.change(screen.getByRole("textbox", { name: "高级 JSON" }), { target: { value: "{" } });
-    expect(within(section).getByText("先修正下方高级 JSON，再设置图片能力。").parentElement).toBe(empty.parentElement);
+    openTab("搜索与图片");
+    expect(within(section).getByText("请先在“高级”中修正 JSON。").parentElement).toBe(empty.parentElement);
   });
 
   it.each(["remove", "rename"])("keeps image declarations aligned when models %s without transferring vision support", async (action) => {
@@ -693,9 +761,12 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
-    fireEvent.change(screen.getByLabelText("模型列表"), { target: { value: action === "remove" ? "acme-pro" : "acme-pro\nacme-renamed" } });
+    openTab("模型列表");
+    fireEvent.change(screen.getByRole("textbox", { name: "模型列表" }), { target: { value: action === "remove" ? "acme-pro" : "acme-pro\nacme-renamed" } });
+    openTab("搜索与图片");
     if (action === "rename") expect(screen.getByRole("combobox", { name: "acme-renamed 图片输入" })).toHaveValue("unknown");
     const expected = { custom_extension: { keep: "unchanged" }, model_capabilities: { "acme-pro": { vision: "unknown" } } };
+    openTab("高级");
     expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual(expected);
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(controls.upsertProviderDefinition).toHaveBeenCalledTimes(1));
@@ -710,11 +781,17 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("高级");
     const original = (screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value;
+    openTab("搜索与图片");
     expect(screen.getByRole("combobox", { name: "acme-pro 图片输入" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("模型列表"), { target: { value: "acme-renamed" } });
+    openTab("模型列表");
+    fireEvent.change(screen.getByRole("textbox", { name: "模型列表" }), { target: { value: "acme-renamed" } });
+    openTab("连接");
     await user.selectOptions(screen.getByLabelText("默认模型"), "acme-renamed");
+    openTab("高级");
     expect(screen.getByRole("textbox", { name: "高级 JSON" })).toHaveValue(original);
+    openTab("搜索与图片");
     expect(screen.getByRole("combobox", { name: "acme-renamed 图片输入" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "保存" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("原内容已保留");
@@ -749,6 +826,7 @@ describe("V2 custom Provider settings", () => {
     await fillRequiredProvider(user);
     const endpoint = "http://127.0.0.1:18867/v1/chat/completions";
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: endpoint } });
+    openTab("高级");
     fireEvent.change(screen.getByLabelText("官网链接"), { target: { value: "http://localhost/" } });
     await user.click(screen.getByRole("button", { name: "保存" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("官网链接必须是 HTTPS URL");
@@ -770,9 +848,11 @@ describe("V2 custom Provider settings", () => {
     expect(within(row).getByText("本机 · 可不填密钥")).toBeInTheDocument();
     await user.click(row);
     expect(screen.getByText(/本机模型未引用凭据，可留空并进行连接验证/u)).toBeInTheDocument();
-    const verify = screen.getByRole("button", { name: "测试连接与模型" });
+    openTab("模型列表");
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
     expect(controls.discoverProviderModels.mock.calls[0][0]).not.toHaveProperty("expected_definition_revision");
+    openTab("连接");
+    const verify = screen.getByRole("button", { name: "测试连接与模型" });
     expect(verify).toBeEnabled();
     await user.click(verify);
     const dialog = screen.getByRole("dialog", { name: "测试连接与模型？" });
@@ -797,7 +877,7 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
     expect(screen.getByRole("button", { name: "测试连接与模型" })).toBeDisabled();
-    expect(screen.getByText(/请先把 API Key 保存到系统凭据管理器/u)).toBeInTheDocument();
+    expect(screen.getByText("请先保存 API Key。")).toBeInTheDocument();
     expect(controls.diagnoseProvider).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });
@@ -814,22 +894,24 @@ describe("V2 custom Provider settings", () => {
     </QueryClientProvider>);
 
     expect(screen.getByRole("heading", { name: "连接 OpenAI" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "添加供应商" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("供应商 ID")).not.toBeInTheDocument();
+    await screen.findByLabelText("API Key");
+    expect(screen.getByLabelText("供应商 ID")).toBeVisible();
     expect(screen.getByLabelText("API Key")).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+
     expect(screen.getByLabelText("供应商 ID")).toHaveValue("official-openai");
     expect(screen.getByLabelText("请求地址")).toHaveValue("https://api.openai.com/v1/responses");
     expect(screen.getByLabelText("协议")).toHaveValue("openai_responses");
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-5");
+    openTab("高级");
     expect(screen.getByRole("textbox", { name: "高级 JSON" })).toHaveValue(
       JSON.stringify({ request_body: { store: false } }, null, 2),
     );
 
+    openTab("连接");
     await user.clear(screen.getByLabelText("显示名称"));
     await user.type(screen.getByLabelText("显示名称"), "我的 OpenAI");
-    await user.click(screen.getByRole("button", { name: "收起高级设置" }));
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    await user.click(screen.getByRole("tab", { name: "高级" }));
+    await user.click(screen.getByRole("tab", { name: "连接" }));
     expect(screen.getByLabelText("显示名称")).toHaveValue("我的 OpenAI");
     const changedPreset = { ...openAIPreset, displayName: "不应覆盖用户输入" };
     view.rerender(<QueryClientProvider client={queryClient}>
@@ -858,8 +940,8 @@ describe("V2 custom Provider settings", () => {
       <V2ProviderSettings client={controls.client} initialPreset={openAIPreset} />
     </QueryClientProvider>);
 
-    expect(await screen.findByRole("heading", { name: "编辑供应商" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    expect(await screen.findByRole("heading", { name: "编辑 团队 OpenAI" })).toBeInTheDocument();
+
     expect(screen.getByLabelText("供应商 ID")).toBeDisabled();
     expect(screen.getByLabelText("显示名称")).toHaveValue("团队 OpenAI");
     expect(screen.getByLabelText("请求地址")).toHaveValue("https://gateway.example/v1/responses");
@@ -880,7 +962,7 @@ describe("V2 custom Provider settings", () => {
         onExit={onExit} onSaved={onSaved} />
     </QueryClientProvider>);
 
-    await screen.findByRole("heading", { name: "添加供应商" });
+    await screen.findByLabelText("API Key");
     await user.type(screen.getByLabelText("API Key"), "preset-one-time-key-123456");
     await user.click(screen.getByRole("button", { name: "保存" }));
 
@@ -891,6 +973,7 @@ describe("V2 custom Provider settings", () => {
       },
     ));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(onExit).toHaveBeenCalledWith("official-openai");
     expect(onSaved.mock.calls[0][0].advanced_config).toEqual({
       request_body: { store: false },
       request_headers: {
@@ -913,8 +996,8 @@ describe("V2 custom Provider settings", () => {
         prepareForDraft onReady={onReady} />
     </QueryClientProvider></StrictMode>);
 
-    await screen.findByRole("heading", { name: "添加供应商" });
-    expect(screen.queryByLabelText("请求地址")).not.toBeInTheDocument();
+    await screen.findByLabelText("API Key");
+    expect(screen.getByLabelText("请求地址")).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "高级 JSON" })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("默认模型"), "gpt-5-mini");
     await user.type(screen.getByLabelText("API Key"), "first-model-key-123456");
@@ -934,17 +1017,18 @@ describe("V2 custom Provider settings", () => {
     expect(controls.availableModelRoutes).toHaveBeenCalledTimes(1);
   });
 
-  it("reveals an invalid custom connection after collapsing advanced settings without losing it", async () => {
+  it("returns to the connection tab when a hidden endpoint is invalid", async () => {
     const user = userEvent.setup();
     const controls = createClient();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <V2ProviderSettings client={controls.client} initialPreset={openAIPreset} prepareForDraft />
     </QueryClientProvider>);
-    await user.click(await screen.findByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    await screen.findByLabelText("API Key");
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "http://remote.example/v1" } });
-    await user.click(screen.getByRole("button", { name: "收起高级设置" }));
+    await user.click(screen.getByRole("tab", { name: "高级" }));
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("请求地址必须使用 HTTPS");
+    expect(screen.getByLabelText("请求地址")).toBeVisible();
     expect(screen.getByLabelText("请求地址")).toHaveValue("http://remote.example/v1");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
@@ -961,7 +1045,7 @@ describe("V2 custom Provider settings", () => {
         prepareForDraft onReady={onReady} />
     </QueryClientProvider></StrictMode>);
 
-    await screen.findByRole("heading", { name: "添加供应商" });
+    await screen.findByLabelText("API Key");
     await user.type(screen.getByLabelText("API Key"), "first-model-key-123456");
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
     await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
@@ -980,7 +1064,7 @@ describe("V2 custom Provider settings", () => {
         prepareForDraft onReady={onReady} />
     </QueryClientProvider></StrictMode>);
 
-    await screen.findByRole("heading", { name: "添加供应商" });
+    await screen.findByLabelText("API Key");
     await user.type(screen.getByLabelText("API Key"), "first-model-key-123456");
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("temporary Provider failure");
@@ -1009,7 +1093,7 @@ describe("V2 custom Provider settings", () => {
       <V2ProviderSettings client={controls.client} initialPreset={openAIPreset}
         prepareForDraft onReady={onReady} />
     </QueryClientProvider>);
-    await screen.findByRole("heading", { name: "添加供应商" });
+    await screen.findByLabelText("API Key");
     await user.type(screen.getByLabelText("API Key"), "billing-test-key-123456");
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("供应商额度或容量不足，请检查账单或服务状态");
@@ -1036,19 +1120,21 @@ describe("V2 custom Provider settings", () => {
         prepareForDraft onReady={vi.fn()} />
     </QueryClientProvider>);
 
-    await screen.findByRole("heading", { name: "添加供应商" });
+    await screen.findByLabelText("API Key");
     await user.type(screen.getByLabelText("API Key"), "first-model-key-123456");
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
     await waitFor(() => expect(controls.qualifyModelHarness).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText("默认模型")).toBeDisabled();
     expect(screen.getByLabelText("API Key")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" })).toBeDisabled();
+    expect(screen.getByRole("tab", { name: "高级" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "返回供应商列表" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "正在保存…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "正在检查模型…" })).toBeDisabled();
     rejectCheck(new Error("bounded check stopped"));
     expect(await screen.findByRole("alert")).toHaveTextContent("bounded check stopped");
+    expect(screen.queryByText(/正在检查/u)).not.toBeInTheDocument();
+    expect(screen.getByText("已保存 OpenAI")).toBeVisible();
     expect(screen.getByLabelText("默认模型")).toBeEnabled();
-    expect(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" })).toBeEnabled();
+    expect(screen.getByRole("tab", { name: "高级" })).toBeEnabled();
   });
 
   it("lists providers without redisplaying their stored API key and inserts a credential reference", async () => {
@@ -1064,6 +1150,7 @@ describe("V2 custom Provider settings", () => {
     expect(keyInput).toHaveValue("");
     expect(keyInput).toHaveAttribute("type", "password");
     expect(keyInput).toHaveAttribute("placeholder", "留空以保留现有密钥");
+    openTab("高级");
     await user.click(screen.getByRole("button", { name: "插入凭据引用" }));
     expect(screen.getByRole("textbox", { name: "高级 JSON" })).toHaveValue(
       JSON.stringify({ request_headers: {
@@ -1079,9 +1166,8 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
 
     await user.click(await screen.findByRole("button", { name: "添加供应商" }));
-    const verifyButton = screen.getByRole("button", { name: "测试连接与模型" });
-    expect(verifyButton).toBeDisabled();
-    expect(screen.getByText("先保存供应商配置后才能验证。")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "测试连接与模型" })).not.toBeInTheDocument();
+
     expect(controls.diagnoseProvider).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });
@@ -1092,24 +1178,29 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
 
     await user.click(await screen.findByRole("button", { name: "添加供应商" }));
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("auto");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("auto");
+    expect(screen.getByLabelText("供应商支持内置搜索")).not.toBeChecked();
 
+    openTab("连接");
     await user.selectOptions(screen.getByLabelText("协议"), "openai_responses");
 
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("auto");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
-    expect(screen.getByRole("option", { name: "供应商原生" })).toBeEnabled();
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("auto");
+    expect(screen.getByLabelText("供应商支持内置搜索")).not.toBeChecked();
+    expect(screen.getByRole("option", { name: "供应商内置搜索" })).toBeEnabled();
 
-    await user.selectOptions(screen.getByLabelText("搜索策略"), "provider_native");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).toBeChecked();
+    await user.selectOptions(screen.getByLabelText("搜索方式"), "provider_native");
+    expect(screen.getByLabelText("供应商支持内置搜索")).toBeChecked();
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     expect(controls.diagnoseProvider).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
 
+    openTab("连接");
     await user.selectOptions(screen.getByLabelText("协议"), "openai_chat_completions");
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("auto");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("auto");
+    expect(screen.getByLabelText("供应商支持内置搜索")).not.toBeChecked();
   });
 
   it.each(["https://api.deepseek.com/responses", "https://API.DEEPSEEK.COM./responses",
@@ -1122,13 +1213,16 @@ describe("V2 custom Provider settings", () => {
         id: "official-deepseek", displayName: "DeepSeek", endpointURL,
         models: ["deepseek-v4-flash"], defaultModel: "deepseek-v4-flash" }} />
     </QueryClientProvider>);
-    const policy = await screen.findByLabelText("搜索策略");
+    await screen.findByLabelText("API Key");
+    openTab("搜索与图片");
+    const policy = await screen.findByLabelText("搜索方式");
     expect(policy).toHaveValue("provider_native");
     await user.selectOptions(policy, "web");
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("web");
-    await user.selectOptions(screen.getByLabelText("搜索策略"), "provider_native");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).toBeChecked();
+    openTab("连接");
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("web");
+    await user.selectOptions(screen.getByLabelText("搜索方式"), "provider_native");
+    expect(screen.getByLabelText("供应商支持内置搜索")).toBeChecked();
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
   });
@@ -1141,11 +1235,13 @@ describe("V2 custom Provider settings", () => {
       <V2ProviderSettings client={controls.client} initialPreset={{ ...openAIPreset,
         id: "official-deepseek", endpointURL: existing.endpoint_url }} />
     </QueryClientProvider>);
-    await screen.findByRole("heading", { name: "编辑供应商" });
-    fireEvent.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("provider_native");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).toBeChecked();
-    expect(screen.getByRole("option", { name: "供应商原生" })).toBeEnabled();
+    await screen.findByLabelText("API Key");
+
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("provider_native");
+    expect(screen.getByLabelText("供应商支持内置搜索")).toBeChecked();
+    expect(screen.getByRole("option", { name: "供应商内置搜索" })).toBeEnabled();
+    openTab("连接");
     expect(screen.getByLabelText("默认模型")).toHaveValue(existing.default_model);
     expect(screen.getByLabelText("API Key")).toHaveValue("");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
@@ -1157,10 +1253,11 @@ describe("V2 custom Provider settings", () => {
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
-    await user.selectOptions(screen.getByLabelText("搜索策略"), "web");
+    openTab("搜索与图片");
+    await user.selectOptions(screen.getByLabelText("搜索方式"), "web");
     expect(screen.getByRole("option", { name: "普通网页搜索（DuckDuckGo）" })).toBeInTheDocument();
     expect(screen.getByText(/搜索查询会发送到 DuckDuckGo/u)).toHaveTextContent("遵循当前任务的网页访问范围");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
+    expect(screen.getByLabelText("供应商支持内置搜索")).not.toBeChecked();
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(controls.upsertProviderDefinition).toHaveBeenCalledTimes(1));
@@ -1178,15 +1275,21 @@ describe("V2 custom Provider settings", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <V2ProviderSettings client={controls.client} initialPreset={openAIPreset} />
     </QueryClientProvider>);
-    await screen.findByRole("heading", { name: "添加供应商" });
-    fireEvent.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("provider_native");
+    await screen.findByLabelText("API Key");
+
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("provider_native");
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://api.deepseek.com/responses" } });
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("provider_native");
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("provider_native");
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("协议"), { target: { value: "openai_chat_completions" } });
-    expect(screen.getByLabelText("搜索策略")).toHaveValue("auto");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
-    expect(screen.getByRole("option", { name: "供应商原生" })).toBeDisabled();
+    openTab("搜索与图片");
+    expect(screen.getByLabelText("搜索方式")).toHaveValue("auto");
+    expect(screen.getByLabelText("供应商支持内置搜索")).not.toBeChecked();
+    expect(screen.getByRole("option", { name: "供应商内置搜索" })).toBeDisabled();
+    openTab("连接");
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-5");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
   });
@@ -1243,6 +1346,7 @@ describe("V2 custom Provider settings", () => {
     await user.click(await screen.findByRole("button", { name: "添加供应商" }));
     await fillRequiredProvider(user);
     const plaintextSecret = "sk-live-super-secret-123456";
+    openTab("高级");
     fireEvent.change(screen.getByRole("textbox", { name: "高级 JSON" }), { target: { value:
       JSON.stringify({ request_headers: { Authorization: `Bearer ${plaintextSecret}` } }),
     } });
@@ -1277,6 +1381,7 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
 
+    openTab("高级");
     fireEvent.change(screen.getByRole("textbox", { name: "高级 JSON" }), { target: { value:
       JSON.stringify({ api_key: "first-secret-value", password: "second-secret-value" }),
     } });
@@ -1300,6 +1405,7 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: "添加供应商" }));
     await fillRequiredProvider(user);
+    openTab("高级");
     fireEvent.change(screen.getByRole("textbox", { name: "高级 JSON" }), {
       target: { value: '{"region":"one","r\\u0065gion":"two"}' },
     });
@@ -1341,7 +1447,9 @@ describe("V2 custom Provider settings", () => {
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: "添加供应商" }));
     await fillRequiredProvider(user);
-    await user.click(screen.getByRole("checkbox", { name: /把凭据引用同步到高级 JSON/u }));
+    openTab("高级");
+    await user.click(screen.getByRole("checkbox", { name: /自动插入凭据引用/u }));
+    openTab("连接");
     await user.type(screen.getByLabelText("API Key"), "one-time-key-123456");
     await user.click(screen.getByRole("button", { name: "保存" }));
 
@@ -1382,11 +1490,31 @@ describe("V2 custom Provider settings", () => {
     expect(controls.upsertProviderDefinition.mock.invocationCallOrder[0])
       .toBeLessThan(controls.changeProviderCredential.mock.invocationCallOrder[0]);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "供应商定义已保存，但 API Key 未写入系统凭据",
+      "供应商已保存，但 API Key 保存失败",
     );
-    expect(screen.getByRole("heading", { name: "编辑供应商" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "编辑 Nova Cloud" })).toBeInTheDocument();
     expect(screen.getByLabelText("供应商 ID")).toBeDisabled();
     expect(screen.getByLabelText("API Key")).toHaveValue("");
+    expect(controls.deleteProviderDefinition).not.toHaveBeenCalled();
+  });
+
+  it("requires confirmation before removing a stored key and leaves the provider intact", async () => {
+    const controls = createClient([provider()]);
+    const user = userEvent.setup();
+    renderSettings(controls.client);
+    await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    const remove = await screen.findByRole("button", { name: "移除密钥" });
+    await user.click(remove);
+    expect(screen.getByRole("dialog", { name: "移除 Acme AI 的密钥？" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(remove).toHaveFocus());
+    expect(controls.changeProviderCredential).not.toHaveBeenCalled();
+    await user.click(remove);
+    const dialog = screen.getByRole("dialog", { name: "移除 Acme AI 的密钥？" });
+    await user.click(within(dialog).getByRole("button", { name: "移除密钥" }));
+    expect(controls.changeProviderCredential).toHaveBeenCalledWith("acme", {
+      action: "delete", confirm: true, secret: "", version: "provider_credential.v1",
+    });
     expect(controls.deleteProviderDefinition).not.toHaveBeenCalled();
   });
 
@@ -1405,7 +1533,7 @@ describe("V2 custom Provider settings", () => {
       expected_definition_revision: 4, confirm: true,
     }));
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "编辑供应商" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "编辑 Acme AI" })).not.toBeInTheDocument());
   });
 
   it.each(["供应商仍被路由引用", "供应商版本已过期", "系统凭据清理失败，原配置已恢复"])(
@@ -1423,10 +1551,10 @@ describe("V2 custom Provider settings", () => {
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
     await waitFor(() => expect(controls.providerDefinitions).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(controls.providerCredentialStatuses).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("heading", { name: "编辑供应商" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "编辑 Acme AI" })).toBeInTheDocument();
   });
 
-  it("streamlines first model onboarding with accessible primary actions and lossless on-demand advanced settings", async () => {
+  it("preserves edits between connection and limits during first setup", async () => {
     const user = userEvent.setup();
     const controls = createClient();
     const onReady = vi.fn();
@@ -1434,29 +1562,25 @@ describe("V2 custom Provider settings", () => {
       <V2ProviderSettings client={controls.client} initialPreset={openAIPreset} onReady={onReady} prepareForDraft />
     </QueryClientProvider>);
 
-    // 1. Verify default view only shows necessary fields and accessible primary action
-    expect(await screen.findByRole("heading", { name: "添加供应商" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "OpenAI" })).toBeInTheDocument();
+    await screen.findByLabelText("API Key");
+    expect(screen.getByRole("heading", { name: "连接 OpenAI" })).toBeInTheDocument();
     expect(screen.getByLabelText("API Key")).toBeInTheDocument();
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-5");
     expect(screen.getByRole("button", { name: "保存并检查" })).toBeInTheDocument();
 
-    // Verify model catalog, output limits and advanced connection are collapsed by default
-    expect(screen.queryByLabelText("请求地址")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("请求地址")).toBeVisible();
     expect(screen.queryByRole("button", { name: "获取模型列表" })).not.toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "gpt-5 默认输出 token" })).not.toBeInTheDocument();
 
-    // 2. Expand advanced settings on demand, edit advanced configuration, and collapse back
-    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
     expect(screen.getByLabelText("请求地址")).toHaveValue("https://api.openai.com/v1/responses");
+    openTab("输出限制");
     expect(screen.getByRole("spinbutton", { name: "gpt-5 默认输出 token" })).toBeInTheDocument();
+    openTab("连接");
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://custom-gateway.openai.com/v1/responses" } });
 
-    await user.click(screen.getByRole("button", { name: "收起高级设置" }));
-    expect(screen.queryByLabelText("请求地址")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("请求地址")).toHaveValue("https://custom-gateway.openai.com/v1/responses");
     expect(screen.getByRole("button", { name: "保存并检查" })).toBeInTheDocument();
 
-    // 3. Fill API Key and complete save-and-check workflow
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "sk-streamlined-test-key" } });
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
 
@@ -1489,11 +1613,14 @@ it("keeps the provider draft when language changes and validates duplicate keys 
   </QueryClientProvider></LocaleProvider>);
   await user.click(await screen.findByRole("button", { name: "添加供应商" }));
   await fillRequiredProvider(user);
+  openTab("高级");
   fireEvent.change(screen.getByRole("textbox", { name: "高级 JSON" }), {
     target: { value: '{"region":"one","region":"two"}' },
   });
   await user.click(screen.getByRole("button", { name: "Switch to English" }));
+  openTab("Connection");
   expect(screen.getByLabelText("Display name")).toHaveValue("Nova Cloud");
+  openTab("Advanced");
   expect(screen.getByRole("textbox", { name: "Advanced JSON" })).toHaveValue('{"region":"one","region":"two"}');
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent('Advanced JSON contains the duplicate field "region".');

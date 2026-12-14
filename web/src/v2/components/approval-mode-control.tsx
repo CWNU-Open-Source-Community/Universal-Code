@@ -120,10 +120,11 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
         </button>;
       })}
     </div>
-    {fullActivation === "unavailable" && <details className="v2-permission-availability">
+    {fullActivation === "unavailable" && (variant === "settings" ?
+      <p className="v2-permission-availability" id={`${id}-unavailable`}>{unavailable}</p> : <details className="v2-permission-availability">
       <summary>{t("查看完全访问的启用条件", "View Full access requirements")}</summary>
       <p id={`${id}-unavailable`}>{unavailable}</p>
-    </details>}
+    </details>)}
   </>;
 
   return <div aria-busy={pending} className={`v2-permission-control is-${variant}`} ref={shellRef}>
@@ -159,9 +160,10 @@ export function V2ApprovalModeControl({ mode, fullActivation, fullUnavailableRea
         }} ref={menuRef} role="menu" tabIndex={-1}>
         <header><strong>{t("执行权限", "Execution permissions")}</strong>{effect && <span>{effect}</span>}</header>{options}
       </div>}
-    </> : <section aria-label={t("执行权限", "Execution permissions")} className="v2-settings-card v2-permission-settings-card"
+    </> : <section aria-label={t("执行权限", "Execution permissions")} className="v2-settings-section v2-permission-choices"
       ref={settingsRef} tabIndex={-1}>
-      <header><div><h2>{t("执行权限", "Execution permissions")}</h2>{effect && <p role="status">{effect}</p>}</div></header>{options}
+      <h2>{t("执行权限", "Execution permissions")}</h2>
+      {effect && <p role="status">{effect}</p>}{options}
     </section>}
     {pending && <span role="status">{t("正在更新权限…", "Updating permissions…")}</span>}
     {error && <p className="v2-inline-error" role="alert">{error.trim() || t("权限更新失败", "Failed to update permissions")}</p>}

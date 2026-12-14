@@ -1,76 +1,119 @@
-import { useId, useMemo, useRef, useState } from "react";
-import type { WebAccessMode } from "../../api/types";
-import { V2ConfirmDialog } from "./dialog";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { APIClient } from "../../api/client";
+import type { AvailableModelRouteView, WebAccessMode } from "../../api/types";
+import { modelDisplayName, useConversationModels } from "../conversation-models";
+import { searchModeLabel, useProviderDefinitions } from "./provider-settings";
+import { SettingsDialog } from "./settings-ui";
 import { canonicalizeExactNetworkTargets, exactNetworkTargetLooksValid, parseExactNetworkTargets } from "./network-scope-control";
 import { V2WebAccessModeSelect, webAccessModeDetail } from "./web-access-mode";
 import { useLocale } from "../../lib/locale";
 
-export function V2WebAccessSettings({ mode, targets, onChange, onOpenPermissions,
-  onOpenEnvironment, hasThread }: {
+function SearchSource({ client, model, onOpenModels }: {
+  client: APIClient;
+  model: AvailableModelRouteView;
+  onOpenModels: () => void;
+}) {
+  const { t } = useLocale();
+  const definitions = useProviderDefinitions(client);
+  const provider = definitions.data?.providers.find((entry) => entry.id === model.provider_id);
+  const name = modelDisplayName(model.model);
+  const value = definitions.isError ? t("无法读取搜索设置", "Couldn’t load search settings")
+    : definitions.isPending ? t("正在读取…", "Loading…")
+    : provider?.enabled && provider.revision === model.definition_revision && provider.models.includes(model.model)
+      ? `${name} · ${searchModeLabel(t, provider.search_mode)}`
+      : t("请检查默认模型", "Check the default model");
+  return <div className="v2-setting-row">
+    <div><strong>{t("默认模型的搜索来源", "Search provider for the default model")}</strong>
+      <span role={definitions.isError ? "alert" : undefined}>{value}</span></div>
+    <div className="v2-setting-value">
+      <button onClick={onOpenModels} type="button">{t("模型设置", "Model settings")}</button>
+    </div>
+  </div>;
+}
+
+export function V2WebAccessSettings({ client, mode, targets, onChange, onOpenPermissions, onOpenModels,
+  hasThread }: {
+  client: APIClient;
+  onOpenModels: () => void;
   mode: WebAccessMode;
   targets: string[];
   onChange?: (mode: WebAccessMode, targets: string[]) => void;
   onOpenPermissions: () => void;
-  onOpenEnvironment: () => void;
   hasThread: boolean;
 }) {
   const { t } = useLocale();
+  const showSource = mode !== "disabled" && Boolean(client.hasProviderDefinitions && client.hasModelControl);
+  const { catalog, defaultModel } = useConversationModels(client, showSource);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const saveRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const detailID = useId();
   const raw = useMemo(() => parseExactNetworkTargets(draft), [draft]);
   const invalid = raw.filter((target) => !exactNetworkTargetLooksValid(target));
   const parsed = useMemo(() => invalid.length === 0 ? canonicalizeExactNetworkTargets(raw) : [], [invalid.length, raw]);
 
+  const close = () => { setEditing(false); setConfirmOpen(false); };
+  useLayoutEffect(() => {
+    if (editing) (confirmOpen ? backRef : inputRef).current?.focus();
+  }, [editing, confirmOpen]);
+
   return <>
-    <h1>{t("配置", "Configuration")}</h1>
-    <section className="v2-settings-section"><h2>{t("新对话默认设置", "New conversation defaults")}</h2>
-      <div className="v2-settings-card v2-web-access-settings">
-        <div className="v2-setting-row">
-          <div><strong>{t("网页搜索", "Web search")}</strong><span id={detailID}>{webAccessModeDetail(mode, t)}</span></div>
-          <div className="v2-setting-value"><V2WebAccessModeSelect mode={mode} describedBy={detailID}
-            disabled={!onChange} onChange={(next) => {
-              setEditing(false); setConfirmOpen(false);
-              onChange?.(next, next === "rules" ? targets : []);
-            }} /></div>
-        </div>
-        {mode === "rules" && <>
-          <div className="v2-setting-row">
-            <div><strong>{t("预先允许的域名", "Preapproved domains")}</strong><span>{targets.length
-              ? targets.join(t("、", ", ")) : t("无", "None")}</span></div>
-            <div className="v2-setting-value"><button aria-expanded={editing} disabled={!onChange}
-              onClick={() => { setDraft(targets.join("\n")); setEditing((value) => !value); }} ref={editRef} type="button">{editing ? t("收起", "Collapse") : t("编辑域名", "Edit domains")}</button></div>
-          </div>
-          {editing && <div className="v2-web-access-target-editor">
-            <label><span>{t("允许直接读取的 HTTPS 域名", "HTTPS domains allowed for direct access")}</span><textarea aria-label={t("新对话允许的 HTTPS 域名", "Allowed HTTPS domains for new conversations")}
-              onChange={(event) => setDraft(event.target.value)} placeholder={"docs.example.com\nhttps://example.org"}
-              rows={4} spellCheck={false} value={draft} /></label>
-            <p>{t("每行填写一个公网 HTTPS 主机或 origin。", "Enter one public HTTPS host or origin per line.")}</p>
-            {invalid.length > 0 && <p className="v2-network-error" role="alert">{t("只接受无路径、查询或通配符的公网 HTTPS 目标：", "Only public HTTPS targets without paths, queries, or wildcards are accepted: ")}{invalid.join(t("、", ", "))}</p>}
-            <button disabled={invalid.length > 0} ref={saveRef} onClick={() => setConfirmOpen(true)} type="button">{t("保存域名", "Save domains")}</button>
-          </div>}
-        </>}
+    <header className="v2-settings-heading"><h1>{t("网页访问", "Web access")}</h1></header>
+    <section className="v2-settings-section v2-web-access-settings">
+      <div className="v2-setting-row">
+        <div><strong>{t("新对话的联网权限", "Web access in new chats")}</strong><span id={detailID}>{webAccessModeDetail(mode, t)}</span></div>
+        <div className="v2-setting-value"><V2WebAccessModeSelect mode={mode} describedBy={detailID}
+          disabled={!onChange} onChange={(next) => {
+            close();
+            onChange?.(next, next === "rules" ? targets : []);
+          }} /></div>
       </div>
+      {mode === "rules" && <div className="v2-setting-row">
+        <div><strong>{t("预先允许的域名", "Preapproved domains")}</strong>
+          {targets.length > 0 && <span>{targets.join(t("、", ", "))}</span>}</div>
+        <div className="v2-setting-value"><button aria-haspopup="dialog" disabled={!onChange} ref={editRef} type="button"
+          onClick={() => { setDraft(targets.join("\n")); setEditing(true); }}>{t("编辑域名", "Edit domains")}</button></div>
+      </div>}
+      {showSource && catalog.isError && <div className="v2-setting-row">
+        <div role="alert">{t("无法读取默认模型", "Couldn’t load the default model")}</div>
+        <div className="v2-setting-value"><button onClick={() => void catalog.refetch()} type="button">{t("重试", "Retry")}</button></div>
+      </div>}
+      {showSource && catalog.isSuccess && defaultModel && defaultModel.definition_revision > 0 &&
+        <SearchSource client={client} model={defaultModel} onOpenModels={onOpenModels} />}
+      {hasThread && <div className="v2-setting-row">
+        <div><strong>{t("当前任务", "Current task")}</strong></div>
+        <div className="v2-setting-value"><button onClick={onOpenPermissions} type="button">{t("管理网页权限", "Manage web permissions")}</button></div>
+      </div>}
     </section>
-    <section className="v2-settings-section"><h2>{t("任务与执行", "Tasks & execution")}</h2>
-      <div className="v2-settings-card">
-        <div className="v2-setting-row"><div><strong>{t("当前任务权限", "Current task permissions")}</strong>
-          {!hasThread && <span>{t("请先打开一个对话。", "Open a chat first.")}</span>}</div>
-          <div className="v2-setting-value"><button disabled={!hasThread} onClick={onOpenPermissions} type="button">{t("管理", "Manage")}</button></div></div>
-        <div className="v2-setting-row"><div><strong>{t("执行环境", "Execution environment")}</strong></div>
-          <div className="v2-setting-value"><button onClick={onOpenEnvironment} type="button">{t("设置环境", "Configure environment")}</button></div></div>
-      </div>
-    </section>
-    <V2ConfirmDialog confirmLabel={t("保存域名", "Save domains")} description={parsed.length
-      ? t(`新对话将允许直接读取 ${parsed.length} 个公网 HTTPS 域名，其他网页读取仍按请求批准。`, `New conversations will allow direct access to ${parsed.length} public HTTPS domains. Other pages will still require approval.`)
-      : t("新对话中的网页读取将按请求批准。", "Web reads in new conversations will require approval.")}
-      title={t("保存新对话网页规则？", "Save web rules for new conversations?")} open={confirmOpen} returnFocusRef={saveRef}
-      onCancel={() => setConfirmOpen(false)} onConfirm={() => {
-        onChange?.("rules", parsed); setConfirmOpen(false); setEditing(false);
-        requestAnimationFrame(() => editRef.current?.focus());
-      }} />
+    <SettingsDialog open={editing && mode === "rules"} onClose={close} returnFocusRef={editRef} initialFocusRef={inputRef}
+      title={confirmOpen ? t("保存新对话网页规则？", "Save web rules for new conversations?") : t("编辑域名", "Edit domains")}
+      footer={<>
+        <button className="v2-settings-button" type="button" ref={backRef}
+          onClick={confirmOpen ? () => setConfirmOpen(false) : close}>{confirmOpen ? t("返回编辑", "Back to edit") : t("取消", "Cancel")}</button>
+        <button className="v2-settings-button is-primary" disabled={!onChange || invalid.length > 0} type="button"
+          onClick={() => {
+            if (!confirmOpen) { setConfirmOpen(true); return; }
+            onChange?.("rules", parsed);
+            close();
+          }}>{confirmOpen ? t("保存域名", "Save domains") : t("检查域名", "Review domains")}</button>
+      </>}>
+      {confirmOpen ? <div className="v2-web-access-target-editor">
+        <p>{parsed.length
+          ? t("新对话可以直接读取以下域名，其他网站仍需批准。", "New chats can read these domains directly. Other sites still require approval.")
+          : t("清空后，新对话每次读取网页都需要批准。", "Clearing this list will require approval for web reads in new chats.")}</p>
+        {parsed.length > 0 && <ul>{parsed.map((host) => <li key={host}><code>{host}</code></li>)}</ul>}
+      </div> : <div className="v2-web-access-target-editor">
+        <label><span>{t("每行一个公网 HTTPS 域名", "One public HTTPS domain per line")}</span>
+          <textarea aria-label={t("新对话允许的 HTTPS 域名", "Allowed HTTPS domains for new conversations")}
+            aria-invalid={invalid.length > 0} ref={inputRef} onChange={(event) => setDraft(event.target.value)}
+            placeholder={"docs.example.com\nhttps://example.org"} rows={5} spellCheck={false} value={draft} /></label>
+        {invalid.length > 0 && <p className="v2-network-error" role="alert">
+          {t("只接受无路径、查询或通配符的公网 HTTPS 域名。请修改 ", "Remove paths, queries and wildcards. Check these public HTTPS domains ")}
+          {invalid.join(t("、", ", "))}</p>}
+      </div>}
+    </SettingsDialog>
   </>;
 }

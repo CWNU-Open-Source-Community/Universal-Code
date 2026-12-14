@@ -64,16 +64,17 @@ describe("ChatGPT account settings", () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const clipboard = vi.spyOn(navigator.clipboard, "writeText");
     await openAccount(user);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Continue with ChatGPT" })).toBeEnabled());
-    await user.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "登录 ChatGPT" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "登录 ChatGPT" }));
     expect(await screen.findByText("等待 ChatGPT 登录…")).toBeVisible();
     expect(controls.startChatGPTLogin).toHaveBeenCalledWith(base);
     await waitFor(() => expect(screen.getByRole("button", { name: "复制登录链接" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "复制登录链接" }));
     expect(clipboard).toHaveBeenCalledWith(localURL);
+    expect(screen.queryByText(localURL)).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: /Manage usage/u }));
+    await user.click(screen.getByRole("button", { name: /管理用量/u }));
     await waitFor(() => expect(controls.openChatGPTUsage).toHaveBeenCalledWith(base));
     await waitFor(() => expect(screen.getByRole("button", { name: "取消登录" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "取消登录" }));
@@ -132,7 +133,7 @@ describe("ChatGPT account settings", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "退出账户" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "退出账户" }));
     await waitFor(() => expect(controls.logoutChatGPTAccount).toHaveBeenCalledWith({ ...base, account_id: "account-one" }));
-    expect(await screen.findByRole("button", { name: "Continue with ChatGPT，重新登录所选账户" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "重新登录" })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "ChatGPT 模型" })).toBeDisabled();
   });
 
@@ -145,7 +146,26 @@ describe("ChatGPT account settings", () => {
     await controls.queryClient.invalidateQueries({ queryKey: chatGPTStatusQueryKey });
     expect(await screen.findByRole("alert")).toHaveTextContent("无法读取 ChatGPT 账户状态");
     expect(screen.queryByRole("button", { name: "检查模型" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue with ChatGPT" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "登录 ChatGPT" })).toBeDisabled();
+  });
+
+  it("allows a reload after the credential store recovers and locks the editor while checking", async () => {
+    const user = userEvent.setup();
+    const controls = fixture({ ...initialStatus(), available: false });
+    await openAccount(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("操作系统凭据库当前不可用");
+    controls.setStatus({ ...initialStatus(), accounts: [account()] });
+    await user.click(screen.getByRole("button", { name: "重新读取账户" }));
+    let reject!: (error: Error) => void;
+    controls.qualifyModelHarness.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; }));
+    await user.click(await screen.findByRole("button", { name: "检查模型" }));
+    expect(screen.getByRole("button", { name: "正在检查模型…" })).toBeDisabled();
+    const back = screen.getByRole("button", { name: "返回模型选择" });
+    expect(back).toBeDisabled();
+    reject(new Error("Offline"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Offline");
+    await waitFor(() => expect(back).toBeEnabled());
+    expect(controls.qualifyModelHarness).toHaveBeenCalledTimes(1);
   });
 });
 

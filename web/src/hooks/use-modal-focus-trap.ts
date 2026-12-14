@@ -112,10 +112,10 @@ export function useModalFocusTrap<T extends HTMLElement>(open: boolean, onEscape
       const first = currentCandidates[0];
       const last = currentCandidates.at(-1)!;
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      } else if (!event.shiftKey && (active === last || active === dialog || !dialog.contains(active))) {
         event.preventDefault();
         first.focus();
       }
@@ -133,8 +133,17 @@ export function useModalFocusTrap<T extends HTMLElement>(open: boolean, onEscape
   }, [open, options?.isolateBackground, options?.trapFocus]);
 
   useLayoutEffect(() => {
-    if (!open || !dialogRef.current || escapeDisabled) return;
+    if (!open || !dialogRef.current) return;
     const dialog = dialogRef.current;
+    if (escapeDisabled) {
+      // Disabling a focused submit button can move focus to the document body.
+      const active = document.activeElement;
+      if (options?.isolateBackground && !dialog.closest("[inert]") &&
+        (active === document.body || (dialog.contains(active) && active?.matches(":disabled")))) {
+        dialog.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (!dialog.contains(document.activeElement)) {
       const candidates = focusableElements(dialog);
       const preferred = initialFocusRef?.current && dialog.contains(initialFocusRef.current)
@@ -142,7 +151,7 @@ export function useModalFocusTrap<T extends HTMLElement>(open: boolean, onEscape
         : candidates.find((element) => element.hasAttribute("autofocus")) ?? candidates[0];
       (preferred ?? dialog).focus();
     }
-  }, [open, escapeDisabled, initialFocusRef]);
+  }, [open, escapeDisabled, initialFocusRef, options?.isolateBackground]);
 
   return dialogRef;
 }

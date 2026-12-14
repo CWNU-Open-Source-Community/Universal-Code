@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
 import type { APIClient } from "../../api/client";
 import { useLocale } from "../../lib/locale";
 import { useChatShortcuts } from "../chat-preferences";
+import { modelDisplayName, useConversationModels } from "../conversation-models";
 import { moveMenuFocus } from "../menu-focus";
 import type { AvailableModelRouteCollectionView, AvailableModelRouteView,
   ThreadModelRouteView } from "../../api/types";
@@ -28,36 +29,6 @@ const knownProviderNames: Record<string, string> = {
   "opencode-go": "OpenCode Go",
   "github-copilot": "GitHub Copilot",
 };
-
-const modelVariantNames: Record<string, string> = {
-  flash: "Flash", pro: "Pro", chat: "Chat", reasoner: "Reasoner", coder: "Coder",
-  thinking: "Thinking", instruct: "Instruct", mini: "Mini", nano: "Nano",
-  terra: "Terra", sol: "Sol", luna: "Luna", astra: "Astra", codex: "Codex",
-};
-
-function modelDisplayName(model: string): string {
-  const basename = model.split("/").filter(Boolean).at(-1) || model;
-  const variants = (parts: string[]) => parts.map((part) => modelVariantNames[part.toLowerCase()] ?? part).join(" ");
-  const deepseek = /^deepseek-([vr]\d+(?:\.\d+)?)((?:-[a-z0-9.]+)*)$/iu.exec(basename);
-  if (deepseek) return ["DeepSeek", deepseek[1].toUpperCase(), variants(deepseek[2].split("-").filter(Boolean))].filter(Boolean).join(" ");
-  const gpt = /^gpt-(\d+(?:\.\d+)?o?)((?:-[a-z0-9.]+)*)$/iu.exec(basename);
-  if (gpt) return [`GPT-${gpt[1]}`, variants(gpt[2].split("-").filter(Boolean))].filter(Boolean).join(" ");
-  const claude = /^claude-(sonnet|opus|haiku|fable)-(\d{1,2})(?:-(\d{1,2}))?((?:-[a-z0-9.]+)*)$/iu.exec(basename);
-  if (claude) {
-    const suffix = claude[4].split("-").filter(Boolean);
-    // Only the known Claude snapshot position may omit a valid calendar date.
-    // Keep all remaining variant tokens, including unrecognized/custom ones.
-    if (/^20\d{6}$/u.test(suffix[0] ?? "")) {
-      const stamp = suffix[0];
-      const year = Number(stamp.slice(0, 4)), month = Number(stamp.slice(4, 6)), day = Number(stamp.slice(6, 8));
-      const date = new Date(Date.UTC(year, month - 1, day));
-      if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) suffix.shift();
-    }
-    const family = claude[1][0].toUpperCase() + claude[1].slice(1).toLowerCase();
-    return ["Claude", family, `${claude[2]}${claude[3] ? `.${claude[3]}` : ""}`, variants(suffix)].filter(Boolean).join(" ");
-  }
-  return basename;
-}
 
 function unavailableReason(route: V2AvailableModelRoute, t: ReturnType<typeof useLocale>["t"]): string {
   const reason = route.unavailable_reason.trim();
@@ -109,7 +80,6 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
   const open = level !== "closed";
   const pendingFocusOriginRef = useRef<HTMLElement | null>(null);
   const routeKey = ["v2", "thread", threadID, "model-route"] as const;
-  const catalogKey = ["v2", "models", "available-routes"] as const;
 
   useChatShortcuts({ modelPicker: () => {
     if (!routeControlAvailable || rootRef.current?.closest("[inert]")) return false;
@@ -136,12 +106,8 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     enabled: routeControlAvailable && Boolean(threadID),
     staleTime: 15_000,
   });
-  const catalogQuery = useQuery({
-    queryKey: catalogKey,
-    queryFn: ({ signal }) => client.availableModelRoutes(signal),
-    enabled: routeControlAvailable && (level !== "closed" || (!threadID && !pendingRoute)),
-    staleTime: 30_000,
-  });
+  const { catalog: catalogQuery, selectable, defaultModel: fallback } = useConversationModels(client,
+    routeControlAvailable && (level !== "closed" || (!threadID && !pendingRoute)));
   const mutation = useMutation({
     mutationFn: (intent: { action: "select"; route: V2AvailableModelRoute } |
       { action: "reset" }) => client.selectThreadModelRoute(threadID, intent.action === "reset"
@@ -237,11 +203,7 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     }
     return [...grouped.entries()].map(([id, value]) => ({ id, ...value }));
   }, [catalogQuery.data?.routes]);
-  const selectable = catalogQuery.data?.routes.filter((route) => route.selectable) ?? [];
   const hasSelectableRoutes = selectable.length > 0;
-  // Preview the same route the server would use. Keep the draft unpinned
-  // until the user makes an explicit choice.
-  const fallback = selectable.find((route) => route.default_for_routes?.includes("code")) ?? selectable[0];
   const current = threadID ? routeQuery.data
     : pendingRoute ? { ...pendingRoute, source: "composer_override" }
       : fallback ? { provider: fallback.provider_id, model: fallback.model, source: "default" } : undefined;

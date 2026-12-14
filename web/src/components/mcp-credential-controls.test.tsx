@@ -15,9 +15,8 @@ function mount(client = new APIClient("read", "/api/v1", "control"), server = cr
     view.rerender(<QueryClientProvider client={queries}><MCPCredentialControls client={nextClient} server={next} capability={capability} /></QueryClientProvider>);
   } };
 }
-const confirmLabel = /I confirm changing this system credential name/u;
+const confirmLabel = /I confirm changing this system credential for all services/u;
 const tokenLabel = /Bearer token \(8–2560 bytes/u;
-async function open() { await userEvent.click(screen.getByText("Manage MCP authentication token")); }
 
 it("enters, updates and removes a token explicitly, clears plaintext and preserves review separation", async () => {
   const user = userEvent.setup();
@@ -25,23 +24,23 @@ it("enters, updates and removes a token explicitly, clears plaintext and preserv
   vi.spyOn(client, "mcpCredentialStatus").mockResolvedValue(credentialStatus());
   const change = vi.spyOn(client, "changeMCPCredential").mockImplementation(async (body) => credentialStatus(undefined, body.action === "set"));
   const view = mount(client);
-  await screen.findByText("No local token stored"); await open();
+  await screen.findByText("No local token stored");
   await user.type(screen.getByLabelText(tokenLabel), "synthetic-first-token");
   expect(change).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Save local token" })).toBeDisabled();
   await user.click(screen.getByRole("checkbox", { name: confirmLabel }));
   await user.click(screen.getByRole("button", { name: "Save local token" }));
-  await screen.findByText("Token saved and local presence verified.");
+  await screen.findByText("Token saved.");
   expect(screen.getByLabelText(tokenLabel)).toHaveValue("");
   expect(change.mock.calls[0][0]).toMatchObject({ action: "set", binding: credentialBinding(), secret: "synthetic-first-token", confirm: true });
-  expect(screen.getByText(/first review the descriptor and select Approve discovery/u)).toBeInTheDocument();
+  expect(screen.getByText(/Review the configuration and approve the connection under Server/u)).toBeInTheDocument();
   await user.type(screen.getByLabelText(tokenLabel), "synthetic-updated-token");
   await user.click(screen.getByRole("checkbox", { name: confirmLabel }));
   await user.click(screen.getByRole("button", { name: "Update local token" }));
   await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
   await user.click(screen.getByRole("checkbox", { name: confirmLabel }));
   await user.click(screen.getByRole("button", { name: "Remove local token" }));
-  await screen.findByText("Local token removed and absence verified.");
+  await screen.findByText("Local token removed.");
   expect(change.mock.calls[2][0]).not.toHaveProperty("secret");
   expect(JSON.stringify(view.queries.getQueryCache().getAll().map((query) => query.state.data))).not.toContain("synthetic-first-token");
   expect(JSON.stringify(view.queries.getMutationCache().getAll().map((mutation) => mutation.state))).not.toContain("synthetic-first-token");
@@ -52,21 +51,21 @@ it("updates available next steps when the server review state changes with a sto
   const client = new APIClient("read", "/api/v1", "control");
   vi.spyOn(client, "mcpCredentialStatus").mockResolvedValue(credentialStatus(undefined, true));
   const change = vi.spyOn(client, "changeMCPCredential");
-  const view = mount(client); await open(); await screen.findByText("Local token stored");
+  const view = mount(client); await screen.findByText("Local token stored");
   for (const state of ["staged", "disabled", "quarantined"]) {
     view.switchServer({ ...view.server, state });
-    expect(screen.getByText(/first review the descriptor and select Approve discovery/u)).toBeInTheDocument();
+    expect(screen.getByText(/Review the configuration and approve the connection under Server/u)).toBeInTheDocument();
   }
   view.switchServer({ ...view.server, state: "discovery_approved" });
-  expect(screen.getByText(/Once discovery completes, review the capability fingerprint/u)).toBeInTheDocument();
-  expect(screen.queryByText(/first review the descriptor and select Approve discovery/u)).not.toBeInTheDocument();
+  expect(screen.getByText(/Discover capabilities under Server/u)).toBeInTheDocument();
+  expect(screen.queryByText(/Review the configuration and approve the connection under Server/u)).not.toBeInTheDocument();
   view.switchServer({ ...view.server, state: "capabilities_pending" });
-  expect(screen.getByText(/Then review the capability fingerprint and select Review and enable capabilities/u)).toBeInTheDocument();
+  expect(screen.getByText(/Verify the latest capability fingerprint under Server/u)).toBeInTheDocument();
   view.switchServer({ ...view.server, state: "enabled" });
-  expect(screen.getByText(/then follow the returned review state/u)).toBeInTheDocument();
+  expect(screen.getByText(/Rediscover capabilities to check authentication/u)).toBeInTheDocument();
   view.switchServer({ ...view.server, state: "revoked" });
-  expect(screen.getByText(/register and review a new server descriptor/iu)).toBeInTheDocument();
-  expect(screen.queryByText(/select Rediscover/u)).not.toBeInTheDocument();
+  expect(screen.getByText(/This server was revoked/iu)).toBeInTheDocument();
+  expect(screen.queryByText(/Rediscover capabilities/u)).not.toBeInTheDocument();
   expect(change).not.toHaveBeenCalled();
 });
 
@@ -77,7 +76,7 @@ it.each(["readonly", "unsupported-store", "endpoint-conflict"])("shows presence 
   if (kind === "endpoint-conflict") { data.endpoint_conflict = true; data.registration_count = 2; }
   vi.spyOn(client, "mcpCredentialStatus").mockResolvedValue(data);
   const change = vi.spyOn(client, "changeMCPCredential");
-  mount(client); await open();
+  mount(client);
   await waitFor(() => expect(screen.getByLabelText(tokenLabel)).toBeDisabled());
   expect(screen.getByRole("button", { name: "Save local token" })).toBeDisabled();
   expect(change).not.toHaveBeenCalled();
@@ -98,11 +97,11 @@ it("discards old presence and token input when descriptor/scope or connection ch
   let resolveOld!: (value: MCPCredentialStatusView) => void;
   const oldClient = new APIClient("read", "/api/v1", "control");
   vi.spyOn(oldClient, "mcpCredentialStatus").mockImplementation(() => new Promise((resolve) => { resolveOld = resolve; }));
-  const view = mount(oldClient); await open();
+  const view = mount(oldClient);
   const server = { ...credentialServer(), workspace_id: "workspace-two", descriptor_fingerprint: "f".repeat(64) };
   const nextClient = new APIClient("read-two", "/api/v1", "control-two");
   vi.spyOn(nextClient, "mcpCredentialStatus").mockResolvedValue(credentialStatus(server));
-  view.switchServer(server, nextClient); await open();
+  view.switchServer(server, nextClient);
   await screen.findByText("No local token stored");
   await act(async () => { resolveOld(credentialStatus(undefined, true)); });
   expect(screen.queryByText("Local token stored")).not.toBeInTheDocument();
@@ -116,17 +115,17 @@ it("a late mutation updates only its original binding and cannot show success in
   vi.spyOn(client, "mcpCredentialStatus").mockImplementation(async (binding) => credentialStatus(
     { ...credentialServer(), id: binding.server_id, workspace_id: binding.workspace_id, descriptor_fingerprint: binding.expected_descriptor_fingerprint }));
   vi.spyOn(client, "changeMCPCredential").mockImplementation(() => new Promise((resolve) => { resolveChange = resolve; }));
-  const view = mount(client); await open();
+  const view = mount(client);
   await screen.findByText("No local token stored");
   await user.type(screen.getByLabelText(tokenLabel), "synthetic-pending-token");
   await user.click(screen.getByRole("checkbox", { name: confirmLabel }));
   await user.click(screen.getByRole("button", { name: "Save local token" }));
   expect(screen.getByLabelText(tokenLabel)).toHaveValue("");
   const server = { ...credentialServer(), id: "second-mcp", descriptor_fingerprint: "f".repeat(64) };
-  view.switchServer(server); await open();
+  view.switchServer(server);
   await screen.findByText("No local token stored");
   await act(async () => { resolveChange(credentialStatus(undefined, true)); });
-  expect(screen.queryByText("Token saved and local presence verified.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Token saved.")).not.toBeInTheDocument();
   expect(screen.getByLabelText(tokenLabel)).toHaveValue("");
   expect(screen.getByRole("checkbox", { name: confirmLabel })).not.toBeChecked();
 });
@@ -135,7 +134,7 @@ it("requires a new confirmation after sharing metadata changes", async () => {
   const user = userEvent.setup();
   const client = new APIClient("read", "/api/v1", "control");
   vi.spyOn(client, "mcpCredentialStatus").mockResolvedValue(credentialStatus());
-  const view = mount(client); await open(); await screen.findByText("No local token stored");
+  const view = mount(client); await screen.findByText("No local token stored");
   await user.type(screen.getByLabelText(tokenLabel), "synthetic-local-token");
   await user.click(screen.getByRole("checkbox", { name: confirmLabel }));
   expect(screen.getByRole("button", { name: "Save local token" })).toBeEnabled();
@@ -145,16 +144,16 @@ it("requires a new confirmation after sharing metadata changes", async () => {
   });
   await waitFor(() => expect(screen.getByRole("checkbox", { name: confirmLabel })).not.toBeChecked());
   expect(screen.getByRole("button", { name: "Save local token" })).toBeDisabled();
-  expect(screen.getByText(/Multiple MCP registrations share/u)).toBeInTheDocument();
+  expect(screen.getByText(/2 MCP servers share/u)).toBeInTheDocument();
 });
 
 it("a failed refresh reports unknown presence even when older cached metadata exists", async () => {
   const client = new APIClient("read", "/api/v1", "control");
   const read = vi.spyOn(client, "mcpCredentialStatus").mockResolvedValueOnce(credentialStatus(undefined, true))
     .mockRejectedValueOnce(new Error("MCP credential presence could not be verified"));
-  mount(client); await open(); await screen.findByText("Local token stored");
+  mount(client); await screen.findByText("Local token stored");
   await userEvent.click(screen.getByRole("button", { name: "Refresh credential presence" }));
-  await screen.findByText("Credential presence is unknown; refresh.");
+  await screen.findByText("Credential status unknown. Refresh to retry.");
   expect(read).toHaveBeenCalledTimes(2);
   expect(screen.queryByText("Local token stored")).not.toBeInTheDocument();
   expect(screen.getByLabelText(tokenLabel)).toBeDisabled();

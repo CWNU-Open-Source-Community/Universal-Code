@@ -636,10 +636,10 @@ describe("V2Workbench resource navigation", () => {
   });
 
   it.each([
-    { threadID: "", source: "#/history", button: "打开新任务输入区" },
-    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/records`, button: "打开任务输入区" },
-    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/runs/historical-run`, button: "打开任务输入区" },
-    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/sessions/historical-session`, button: "打开任务输入区" },
+    { threadID: "", source: "#/history", button: "新建任务" },
+    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/records`, button: "返回任务" },
+    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/runs/historical-run`, button: "返回任务" },
+    { threadID: createdThread.id, source: `#/threads/${createdThread.id}/sessions/historical-session`, button: "返回任务" },
   ])("opens the composer from $source extension settings while retaining draft and identity ($threadID)",
     async ({ threadID, source, button }) => {
       const base = threadID ? `#/threads/${threadID}` : "#/new";
@@ -663,7 +663,8 @@ describe("V2Workbench resource navigation", () => {
         window.history.replaceState({}, "", `${source}/settings/extensions`);
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
-      if (!threadID) await user.selectOptions(await screen.findByRole("combobox", { name: "接入工作区" }), workspace.id);
+      if (!threadID) await user.selectOptions(await screen.findByRole("combobox", { name: "工作区" }), workspace.id);
+      await user.click(await screen.findByRole("button", { name: "管理 " + mcpServer("enabled").name }));
       await user.click(await screen.findByRole("button", { name: button }));
       expect(window.location.hash).toBe(base);
       expect(await screen.findByRole("textbox", { name: inputName })).toHaveValue("接入扩展前未发送的需求");
@@ -1805,7 +1806,7 @@ it("switches the new conversation and shell language without changing user proje
   expect(screen.queryByRole("heading", { name: "接下来要做什么？" })).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Conversation navigation" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Task budget and project configuration" })).toHaveTextContent("Task configuration");
+  expect(screen.getByRole("button", { name: "Task configuration" })).toHaveTextContent("Task configuration");
   expect(screen.getByRole("button", { name: "Connect project" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Plan mode" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Rule-based search" })).not.toBeInTheDocument();

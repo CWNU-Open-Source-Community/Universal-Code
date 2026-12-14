@@ -1,0 +1,33 @@
+.v2-environment-panel { min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
+.v2-environment-panel > p, .v2-environment-panel [role="alert"] p {
+  color: var(--v2-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-block: 10px;
+}
+.v2-environment-panel > p[role="alert"], .v2-environment-panel [role="alert"] p { color: var(--v2-danger); }
+.v2-environment-panel .v2-setting-row input:not([type="checkbox"]) {
+  background: var(--v2-control);
+  border: 1px solid var(--v2-border);
+  border-radius: var(--universal-code-radius-control);
+  box-sizing: border-box;
+  color: var(--v2-ink);
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+.v2-environment-panel .v2-setting-row input[aria-invalid="true"] { border-color: var(--v2-danger); }
+.v2-environment-panel input[type="checkbox"] { accent-color: var(--universal-code-primary-bg); cursor: pointer; width: 17px; height: 17px; margin: 0; }
+.v2-environment-panel :is(input, select):disabled { cursor: default; opacity: .6; }
+.v2-environment-panel :is(input, select):focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
+.v2-environment-panel .v2-setting-row label { font: inherit; color: inherit; }
+@container (max-width: 510px) {
+  .v2-environment-panel .v2-setting-row:has(select, input:not([type="checkbox"])) { align-items: stretch; flex-direction: column; gap: 8px; }
+  .v2-environment-panel .v2-setting-row:has(select, input:not([type="checkbox"])) .v2-setting-value { max-width: none; justify-content: flex-start; }
+  .v2-environment-panel .v2-setting-value select { width: 100%; }
+}
+
+.v2-environment-panel .v2-setting-row:has(input[type="checkbox"]) { align-items: center; flex-direction: row; }
+.v2-environment-panel .v2-setting-row:has(input[type="checkbox"]) label { display: inline-block; padding-block: 4px; }

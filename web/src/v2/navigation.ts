@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { V2SettingsSection } from "./components/sidebar";
+import { settingsSections, type V2SettingsSection } from "./settings-navigation";
 import { useFileEditLeave } from "../components/file-edit-drafts";
 
 export type V2RunPane = "context" | "checkpoints" | "tools" | "ui-evidence";
 export type V2Route = { kind: "initial" | "new" | "thread" | "history" | "run" | "session" | "automations" | "invalid";
   threadID?: string; messageID?: string; section?: V2SettingsSection;
   panel?: "records"; resourceID?: string; pane?: V2RunPane };
-const sections: string[] = ["general", "models", "permissions", "appearance", "records", "archived",
-  "extensions", "skills", "advanced-models", "about", "shortcuts", "connections", "task-configuration", "environment", "configuration", "usage"];
-
 // Fragments work with both the loopback UI and the existing Desktop asset
 // server. History contains navigation identity only, never tokens or drafts.
 export function readV2Route(hash: string, pathname = "/"): V2Route {
@@ -16,9 +13,9 @@ export function readV2Route(hash: string, pathname = "/"): V2Route {
   if (!hash || hash === "#") return { kind: "initial" };
   const settings = /\/settings\/([^/]+)$/u.exec(hash);
   const path = settings ? hash.slice(0, settings.index) : hash;
-  const section = (settings?.[1] === "plugins" ? "extensions" : settings?.[1] === "keyboard" ? "shortcuts"
+  const section = (settings?.[1] === "keyboard" ? "shortcuts"
     : settings?.[1]) as V2SettingsSection | undefined;
-  if (section && !sections.includes(section)) return { kind: "invalid" };
+  if (section && !settingsSections.some((id) => id === section)) return { kind: "invalid" };
   const parts = path.split("/");
   if (parts.shift() !== "#") return { kind: "invalid" };
   let threadID: string | undefined;

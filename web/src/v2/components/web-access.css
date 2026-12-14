@@ -17,14 +17,15 @@
 .v2-web-access-select:disabled { opacity: .5; }
 .v2-web-access-select option:disabled { color: var(--v2-muted); }
 .v2-web-access-settings .v2-setting-row > div:first-child span { overflow-wrap: anywhere; }
-.v2-web-access-target-editor { border-top: 1px solid var(--v2-border); display: grid; gap: 10px; padding: 15px; }
+.v2-web-access-target-editor { display: grid; gap: 10px; overflow-wrap: anywhere; }
 .v2-web-access-target-editor label { display: grid; gap: 7px; }
-.v2-web-access-target-editor label > span { font-size: 12px; }
+.v2-web-access-target-editor label > span { font-size: 14px; }
+.v2-web-access-target-editor ul { margin: 0; padding-inline-start: 20px; }
 .v2-web-access-target-editor textarea {
   background: var(--universal-code-panel-strong); border: 1px solid var(--v2-border); border-radius: 9px;
   color: var(--v2-ink); font: inherit; box-sizing: border-box; padding: 9px; resize: vertical; width: 100%;
 }
-.v2-web-access-target-editor p { color: var(--v2-muted); font-size: 12px; line-height: 1.5; margin: 0; }
+.v2-web-access-target-editor p { color: var(--v2-muted); font-size: 13px; line-height: 1.5; margin: 0; }
 .v2-web-access-target-editor p.v2-network-error { color: var(--v2-danger); }
 .v2-web-access-target-editor button {
   background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: 9px; color: var(--v2-ink);

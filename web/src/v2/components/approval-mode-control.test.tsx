@@ -1,4 +1,4 @@
-import { StrictMode, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { cleanup, fireEvent, render as renderComponent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -98,7 +98,7 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
     await open(user);
     expect(screen.getByRole("status")).toHaveTextContent("Updating permissions…");
     expect(screen.getByRole("alert")).toHaveTextContent("Failed to update permissions");
-    await user.click(screen.getByText("View Full access requirements"));
+    if (variant === "menu") await user.click(screen.getByText("View Full access requirements"));
     expect(screen.getByText("Provider has disabled this capability")).toBeVisible();
     expect(view.container.textContent).not.toMatch(/[\u3400-\u9fff]/u);
     expect(initial.onRequestChange).not.toHaveBeenCalled();
@@ -121,19 +121,22 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl English %s",
 
 it("updates an open confirmation when locale changes without changing consent or preference", async () => {
   const user = userEvent.setup(); const initial = props({ variant: "settings" });
-  function Host() {
+  function Host({ locale }: { locale: UniversalCodeLocale }) {
     const { setLocale } = useLocale();
-    return <><button onClick={() => setLocale("en-US")}>Use English</button><V2ApprovalModeControl {...initial} /></>;
+    useEffect(() => setLocale(locale), [locale, setLocale]);
+    return <V2ApprovalModeControl {...initial} />;
   }
-  render(<Host />);
+  const view = render(<Host locale="zh-CN" />);
   await user.click(screen.getByRole("button", { name: "完全访问权限" }));
   expect(screen.getByRole("dialog", { name: "启用完全访问权限？" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Use English" }));
+  expect(view.container).toHaveAttribute("inert");
+  view.rerender(<Host locale="en-US" />);
   const dialog = screen.getByRole("dialog", { name: "Enable Full access?" });
   expect(dialog.textContent).not.toMatch(/[\u3400-\u9fff]/u);
   expect(initial.onRequestChange).not.toHaveBeenCalled();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(view.container).not.toHaveAttribute("inert");
   expect(screen.getByRole("button", { name: "Full access" })).toHaveFocus();
 });
 
@@ -292,8 +295,10 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl %s", (varian
     const full = screen.getByRole(role, { name: "完全访问权限" });
     expect(full).toBeDisabled();
     expect(full).toHaveAccessibleDescription("当前不可用 供应商未开放此能力");
-    expect(screen.getByText("供应商未开放此能力")).not.toBeVisible();
-    await user.click(screen.getByText("查看完全访问的启用条件"));
+    if (variant === "menu") {
+      expect(screen.getByText("供应商未开放此能力")).not.toBeVisible();
+      await user.click(screen.getByText("查看完全访问的启用条件"));
+    } else expect(screen.queryByText("查看完全访问的启用条件")).not.toBeInTheDocument();
     expect(screen.getByText("供应商未开放此能力")).toBeVisible();
     await user.click(full);
     expect(initial.onRequestChange).not.toHaveBeenCalled();

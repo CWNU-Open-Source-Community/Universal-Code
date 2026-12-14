@@ -10,7 +10,7 @@ import { V2HighRiskActivationDialog } from "./high-risk-activation-dialog";
 afterEach(cleanup);
 
 describe("V2HighRiskActivationDialog", () => {
-  it.each(["full_access", "debug"] as const)("keeps %s keyboard confirmation inside its portal form", async (profile) => {
+  it.each(["full_access", "debug"] as const)("keeps %s keyboard confirmation within its portal", async (profile) => {
     const user = userEvent.setup(); const onConfirm = vi.fn(); const parentSubmit = vi.fn();
     render(<form onSubmit={(event) => { event.preventDefault(); parentSubmit(); }}>
       <textarea defaultValue="独立的未发送草稿" aria-label="父表单草稿" />
@@ -66,7 +66,7 @@ describe("V2HighRiskActivationDialog", () => {
     await user.keyboard("{Escape}");
     expect(onCancel).toHaveBeenCalledTimes(1);
 
-    const overlay = document.body.querySelector<HTMLElement>(".v2-high-risk-overlay");
+    const overlay = document.body.querySelector<HTMLElement>(".v2-settings-overlay");
     expect(overlay).not.toBeNull();
     fireEvent.mouseDown(overlay!);
     expect(onCancel).toHaveBeenCalledTimes(2);

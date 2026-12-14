@@ -61,7 +61,9 @@ function ThreadPermissionControl({ client, threadID, variant = "menu" }: Permiss
   });
   if (!threadID) return <p className="v2-settings-empty">{t("先从侧栏打开一个对话。", "Open a conversation from the sidebar first.")}</p>;
   if (query.isPending) return <span role="status">{t("正在读取权限…", "Reading permissions…")}</span>;
-  if (query.isError || !query.data) return <p role="alert">{t("无法读取权限设置", "Unable to read permission settings")}</p>;
+  if (query.isError || !query.data) return <p role="alert">{t("无法读取权限设置", "Unable to read permission settings")}
+    {variant === "settings" && <> <button type="button" className="v2-settings-button" disabled={query.isFetching}
+      onClick={() => void query.refetch()}>{t("重试", "Retry")}</button></>}</p>;
   const permission = query.data.execution_permission;
   return <div className={`v2-permission-host is-${variant}`}>
     <V2ApprovalModeControl mode={permission.approval_mode} fullActivation={permission.full_activation}
@@ -71,5 +73,7 @@ function ThreadPermissionControl({ client, threadID, variant = "menu" }: Permiss
       error={mutation.isError ? mutation.error instanceof Error ? mutation.error.message
         : t("权限更新失败", "Failed to update permissions") : undefined}
       onRequestChange={(request) => { mutation.reset(); mutation.mutate(request); }} />
+    {variant === "settings" && !client.hasExecutionPermissionControl &&
+      <p>{t("当前连接仅可查看审批设置。", "Approval settings are read-only on this connection.")}</p>}
   </div>;
 }

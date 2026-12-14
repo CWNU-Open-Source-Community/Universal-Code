@@ -25,6 +25,8 @@ it("requests permission only after clicking Allow and persists the chosen mode",
 it("explains denied or unsupported notification delivery", async () => {
   requestPermission.mockResolvedValue("denied");
   const view = render(<LocaleProvider><V2NotificationSettings /></LocaleProvider>);
+  expect(screen.queryByRole("button", { name: "允许通知" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("回复提醒方式"), { target: { value: "always" } });
   fireEvent.click(screen.getByRole("button", { name: "允许通知" }));
   await waitFor(() => expect(screen.getByText(/通知已被阻止/)).toBeVisible());
   view.unmount();

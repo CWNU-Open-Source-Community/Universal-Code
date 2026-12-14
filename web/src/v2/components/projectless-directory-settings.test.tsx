@@ -36,7 +36,7 @@ it("shows the configured directory in General and saves the server directory wit
   const user = userEvent.setup();
   const controls = fixture({}, true);
   expect(await screen.findByText(initial.directory_path)).toBeVisible();
-  expect(screen.getByText(/新建的本地聊天各用一个子目录/)).toBeVisible();
+  expect(screen.getByText(/新聊天会在这里创建独立子目录/)).toBeVisible();
   await user.click(screen.getByRole("button", { name: "更改目录" }));
   await user.type(screen.getByLabelText("服务电脑上的目录"), next.directory_path);
   await user.click(screen.getByRole("button", { name: "使用此目录" }));
@@ -81,12 +81,12 @@ it("does not offer renderer path input in desktop when native selection is disab
   native.available = true;
   fixture();
   await screen.findByText(initial.directory_path);
-  expect(screen.getByRole("button", { name: "更改目录" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "更改目录" })).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
 it("keeps the setting hidden for a server without the capability", () => {
   const controls = fixture({ hasProjectlessWorkspaces: false });
-  expect(screen.queryByRole("heading", { name: "本地聊天目录" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "本地聊天目录" })).not.toBeInTheDocument();
   expect(controls.getProjectlessDirectory).not.toHaveBeenCalled();
 });

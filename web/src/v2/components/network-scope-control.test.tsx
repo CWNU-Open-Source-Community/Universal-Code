@@ -20,7 +20,10 @@ describe("V2NetworkScopeControl", () => {
     await user.click(screen.getByRole("button", { name: "Rule-based search" }));
     const panel = screen.getByRole("dialog", { name: "New conversation web access" });
     expect(within(panel).getByRole("combobox", { name: "Web search mode" })).toHaveValue("rules");
-    expect(within(panel).getByRole("option", { name: "Cached search (coming soon)" })).toBeDisabled();
+    const choices = within(panel).getAllByRole("option");
+    expect(choices.map(option => option.textContent)).toEqual(["Search disabled", "Rule-based search", "Full access"]);
+    expect(choices.map(option => (option as HTMLOptionElement).value)).toEqual(["disabled", "rules", "full"]);
+    for (const choice of choices) expect(choice).toBeEnabled();
     await user.type(within(panel).getByRole("textbox", { name: "Allowed HTTPS targets" }), "https://Docs.Example.COM:443/");
     await user.click(within(panel).getByRole("button", { name: "Save domains" }));
     expect(onChange).not.toHaveBeenCalled();

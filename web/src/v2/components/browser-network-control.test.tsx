@@ -25,6 +25,19 @@ function setup(mode: BrowserNetworkAccess = "off") {
 }
 afterEach(() => localStorage.removeItem("universal-code.locale.v1"));
 
+it("explains why the browser scope is read-only and does not offer to save a project preference", async () => {
+  const { client, putControl, wrapper } = setup("restricted");
+  const readOnly = { ...client, hasControl: false } as APIClient;
+  render(<V2BrowserNetworkControl client={readOnly} target={runTarget} />, { wrapper });
+  const toggle = await screen.findByRole("switch", { name: "允许联网" });
+  await waitFor(() => expect(toggle).toHaveAccessibleDescription("当前连接仅可查看浏览器联网设置。"));
+  expect(toggle).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "访问范围" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "网站白名单" })).toBeDisabled();
+  expect(screen.queryByText(/保存为项目偏好/u)).not.toBeInTheDocument();
+  expect(putControl).not.toHaveBeenCalled();
+});
+
 it("enables browser internet and remembers the project with one gesture, without a Full confirmation", async () => {
   const { client, putControl, wrapper } = setup();
   render(<V2BrowserNetworkControl client={client} target={runTarget} />, { wrapper });
@@ -68,8 +81,7 @@ it("restores the specified sites after switching browser internet off and on", a
 it("configures specified sites while offline and enables only those sites", async () => {
   const { client, putControl, wrapper } = setup();
   render(<V2BrowserNetworkControl client={client} target={runTarget} />, { wrapper });
-  await userEvent.click(await screen.findByText("高级设置"));
-  await userEvent.click(screen.getByRole("checkbox", { name: "仅指定网站" }));
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "访问范围" }), "restricted");
   fireEvent.change(screen.getByRole("textbox", { name: "网站白名单" }), { target: { value: "https://docs.example.com" } });
   await userEvent.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(putControl).toHaveBeenCalledOnce());
@@ -82,13 +94,12 @@ it("configures specified sites while offline and enables only those sites", asyn
   expect(putControl.mock.calls[1][1]).toMatchObject({ browser_network_access: "restricted", browser_origins: ["https://docs.example.com"] });
 });
 
-it("keeps the optional allowlist inside collapsed advanced settings and saves exact sites", async () => {
+it("edits specified sites in place, locks internet changes during edits and saves exact sites", async () => {
   const { client, putControl, wrapper } = setup("internet");
   render(<V2BrowserNetworkControl client={client} target={runTarget} />, { wrapper });
-  const advanced = await screen.findByText("高级设置");
-  expect(advanced.closest("details")).not.toHaveAttribute("open");
-  await userEvent.click(advanced);
-  await userEvent.click(screen.getByRole("checkbox", { name: "仅指定网站" }));
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "访问范围" }), "restricted");
+  expect(screen.getByRole("switch", { name: "允许联网" })).toBeDisabled();
+  expect(screen.queryByText("高级设置")).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "网站白名单" }), { target: { value: "https://docs.example.com\nhttps://app.example.com" } });
   await userEvent.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(putControl).toHaveBeenCalledWith("/runs/run-1/browser-network", expect.objectContaining({

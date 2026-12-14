@@ -46,6 +46,17 @@ function control(executionPermission = permission()): ThreadExecutionPermissionC
 }
 
 describe("Composer permission integration", () => {
+  it("allows a failed settings read to be retried and explains a read-only result", async () => {
+    const read = vi.fn().mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue(control());
+    const client = { getThreadExecutionPermission: read, hasExecutionPermissionControl: false } as unknown as APIClient;
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queries}><V2PermissionControl client={client} threadID="thread-1" variant="settings" /></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "重试" }));
+    expect(await screen.findByText("当前连接仅可查看审批设置。")).toBeVisible();
+    expect(screen.getByRole("button", { name: "完全访问权限" })).toBeDisabled();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["ask", "full"] as const)("shows the actual %s Run application result without a separate CDP switch", async (mode) => {
     const future = { ...control(permission({ mode: "full", approval_mode: "full", full_activation: "active" })),
       current_run_mode: mode, current_run_effect: mode === "ask" ? "deferred" : "applied", current_run_synchronized: mode === "full" };

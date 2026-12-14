@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { FileArchive, FolderOpen, LoaderCircle, PackageCheck, ShieldCheck, X } from "lucide-react";
+import { FolderOpen, LoaderCircle } from "lucide-react";
+import { SettingsDialog } from "../v2/components/settings-ui";
+import { InfoList, stateLabel } from "./extension-ui";
 import {
   desktopErrorMessage,
   installDesktopSkillPackage,
@@ -9,10 +11,9 @@ import {
 } from "../lib/desktop-bridge";
 import { formatBytes, formatNumber } from "../lib/format";
 import { useLocale } from "../lib/locale";
-import { OperationReceipt } from "./operation-receipt";
-import { useModalFocusTrap } from "../hooks/use-modal-focus-trap";
 
-export function DesktopSkillPreviewDialog({ open, onClose, installationEnabled = false }: {
+export function DesktopSkillPreviewDialog({ open, onClose, onInstalled, installationEnabled = false }: {
+  onInstalled?: () => void;
   open: boolean;
   onClose: () => void;
   installationEnabled?: boolean;
@@ -25,11 +26,12 @@ export function DesktopSkillPreviewDialog({ open, onClose, installationEnabled =
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const operationKey = useRef("");
-  const dialogRef = useModalFocusTrap<HTMLElement>(open, onClose, loading);
+
 
   useEffect(() => {
     if (!open) {
       setPreview(null);
+      setSurface("code");
       setInstalled(null);
       setConfirmed(false);
       setError("");
@@ -68,6 +70,7 @@ export function DesktopSkillPreviewDialog({ open, onClose, installationEnabled =
     setError("");
     try {
       setInstalled(await installDesktopSkillPackage(preview, surface, operationKey.current));
+      onInstalled?.();
     } catch (caught) {
       setError(desktopErrorMessage(caught));
     } finally {
@@ -75,119 +78,67 @@ export function DesktopSkillPreviewDialog({ open, onClose, installationEnabled =
     }
   };
 
-  return (
-    <div className="desktop-dialog-backdrop" role="presentation">
-      <section aria-labelledby="desktop-skill-title" aria-modal="true" className="desktop-dialog desktop-skill-preview"
-        ref={dialogRef} role="dialog" tabIndex={-1}>
-        <header>
-          <div>
-            <span className="dialog-icon"><FileArchive aria-hidden="true" size={18} /></span>
-            <h2 id="desktop-skill-title">{t("Skill 包预览", "Skill package preview")}</h2>
-          </div>
-          <button aria-label={t("关闭", "Close")} className="icon-button" disabled={loading} onClick={onClose} title={t("关闭", "Close")} type="button">
-            <X aria-hidden="true" size={17} />
-          </button>
-        </header>
-
-        <div className="desktop-dialog-body">
-          {!preview && (
-            <div className="desktop-package-empty">
-              <FileArchive aria-hidden="true" size={28} />
-              <button className="desktop-select-command" disabled={loading} onClick={() => void select()} type="button">
-                {loading ? <LoaderCircle aria-hidden="true" className="spin" size={17} /> : <FolderOpen aria-hidden="true" size={17} />}
-                {t("选择 SKILL.md、plugin.json 或 .zip", "Select SKILL.md, plugin.json or .zip")}
-              </button>
-            </div>
-          )}
-          {preview && <SkillPreviewDetails preview={preview} />}
-          {preview && installationEnabled && !installed && <div className="desktop-install-controls">
-            <div aria-label={t("Skill 工作面", "Skill surface")} className="segmented-control" role="group">
-              <button aria-pressed={surface === "code"} onClick={() => setSurface("code")}
-                type="button">Code</button>
-              <button aria-pressed={surface === "cyber"} onClick={() => setSurface("cyber")}
-                type="button">Cyber</button>
-            </div>
-            <label className="desktop-install-confirmation">
-              <input checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)}
-                type="checkbox" />
-              <span>{t("确认以不受信任状态登记，执行时遵循任务权限与审批", "Register as untrusted; execution follows task permissions and approvals")}</span>
-            </label>
-          </div>}
-          {installed && <div className="desktop-install-success" role="status">
-            <PackageCheck aria-hidden="true" size={17} />
-            <span>{"installation" in installed
-              ? t(`${installed.installation.manifest.name} 已登记（${installed.installation.state}）。请到扩展设置审阅并启用。`,
-                `${installed.installation.manifest.name} registered (${installed.installation.state}). Review and enable it in Extensions.`)
-              : t(`${installed.name} ${installed.version} 已登记到 ${installed.surface}`, `${installed.name} ${installed.version} registered for ${installed.surface}`)}</span>
-          </div>}
-          {installed && "receipt" in installed && <OperationReceipt receipt={installed.receipt} />}
-          {error && <div className="connection-error" role="alert">{error}</div>}
-        </div>
-
-        {preview && (
-          <footer>
-            <span><ShieldCheck aria-hidden="true" size={15} />{installed ? t("已登记到技能库", "Registered in the skill library") : t("结构已验证，待确认安装", "Structure validated; ready for install confirmation")}</span>
-            <div className="desktop-dialog-actions">
-              {installationEnabled && !installed &&
-                <button className="desktop-select-command" disabled={loading || !confirmed}
-                  onClick={() => void install()} type="button">
-                  {loading ? <LoaderCircle aria-hidden="true" className="spin" size={16} />
-                    : <PackageCheck aria-hidden="true" size={16} />}{t("安装", "Install")}
-                </button>}
-              <button className="desktop-select-command" disabled={loading} onClick={() => void select()} type="button">
-                <FolderOpen aria-hidden="true" size={16} />{t("重新选择", "Choose again")}
-              </button>
-            </div>
-          </footer>
-        )}
-      </section>
+  const choose = <button className="v2-settings-button" disabled={loading} onClick={() => void select()} type="button">
+    {loading ? <LoaderCircle aria-hidden="true" className="spin" size={15} /> : <FolderOpen aria-hidden="true" size={15} />}
+    {preview ? t("重新选择", "Choose again") : t("选择文件", "Choose file")}
+  </button>;
+  return <SettingsDialog open busy={loading} onClose={onClose}
+    title={installationEnabled ? t("导入技能", "Import skill") : t("预览技能", "Preview skill")}
+    footer={preview && <>
+      {choose}
+      {installed ? <button className="v2-settings-button is-primary" type="button" onClick={onClose}>{t("完成", "Done")}</button>
+        : installationEnabled && <button className="v2-settings-button is-primary" disabled={loading || !confirmed}
+          onClick={() => void install()} type="button">{loading ? t("正在导入…", "Importing…") : t("导入", "Import")}</button>}
+    </>}>
+    <div className="extension-stack">
+      {!preview && <>
+        <p>{t("支持 SKILL.md、plugin.json 和 ZIP 文件。", "Choose SKILL.md, plugin.json or a ZIP file.")}</p>
+        {choose}
+      </>}
+      {preview && <SkillPreviewDetails preview={preview} />}
+      {preview && installationEnabled && !installed && <div className="extension-form">
+        <label>{t("安装到", "Install in")}
+          <select value={surface} disabled={loading} onChange={(event) => {
+            setSurface(event.target.value as "code" | "cyber");
+            setConfirmed(false);
+            operationKey.current = `desktop-skill-install-${crypto.randomUUID()}`;
+          }}>
+            <option value="code">Code</option><option value="cyber">Cyber</option>
+          </select>
+        </label>
+        {"skill_count" in preview && <p>{t("导入后需审查并启用。", "Review and enable after importing.")}</p>}
+        <label><input checked={confirmed} disabled={loading} onChange={(event) => setConfirmed(event.target.checked)} type="checkbox" />
+          {t("确认以未受信任状态导入。运行时仍需任务授权。", "Import as untrusted. Execution requires task permission.")}</label>
+      </div>}
+      {installed && <p role="status">{"installation" in installed ?
+        stateLabel(installed.installation.state, t) + (installed.installation.state === "staged" ? t("。请在已安装列表中审查并启用。", ". Review and enable it under Installed.") : "") :
+        installed.receipt.replayed ? t("已确认上次安装成功。", "Previous installation confirmed.") :
+          t(`已安装到 ${installed.surface}。`, `Installed in ${installed.surface}.`)}</p>}
+      {error && <p role="alert">{error}</p>}
     </div>
-  );
+  </SettingsDialog>;
 }
 
 function SkillPreviewDetails({ preview }: { preview: DesktopSkillPreview }) {
   const { t } = useLocale();
-  if ("skill_count" in preview) {
-    return <div className="desktop-package-preview">
-      <div className="desktop-package-heading"><strong>{preview.name}</strong><span>{preview.version}</span></div>
-      <dl className="desktop-package-metrics">
-        <div><dt>{t("格式", "Format")}</dt><dd>{preview.format}</dd></div>
-        <div><dt>Skills</dt><dd>{formatNumber(preview.skill_count)}</dd></div>
-        <div><dt>{t("文件条目", "Entries")}</dt><dd>{formatNumber(preview.entry_count)}</dd></div>
-        <div><dt>{t("归档大小", "Archive")}</dt><dd>{formatBytes(preview.archive_bytes)}</dd></div>
-      </dl>
-      <small>{t("原文件已保留。安装后需审阅并启用。", "Original files retained. Review and enable after installation.")}</small>
-      <code>{preview.archive_sha256.slice(0, 12)}</code>
-    </div>;
-  }
-  return (
-    <div className="desktop-package-preview">
-      <div className="desktop-package-heading">
-        <div><strong>{preview.name}</strong><span>{preview.version}</span></div>
-        <code>{preview.trust_class}</code>
-      </div>
-      <dl className="desktop-package-metrics">
-        <div><dt>{t("配置档", "Profiles")}</dt><dd>{preview.profiles.join(", ")}</dd></div>
-        <div><dt>{t("工具", "Tools")}</dt><dd>{formatNumber(preview.declared_tool_count)}</dd></div>
-        <div><dt>{t("内容", "Content")}</dt><dd>{formatBytes(preview.content_bytes)}</dd></div>
-        <div><dt>{t("令牌", "Tokens")}</dt><dd>{formatNumber(preview.content_token_upper_bound)}</dd></div>
-        <div><dt>{t("压缩包", "Archive")}</dt><dd>{formatBytes(preview.archive_bytes)}</dd></div>
-        <div><dt>{t("条目", "Entries")}</dt><dd>{formatNumber(preview.entry_count)}</dd></div>
-      </dl>
-      <div className="desktop-package-list">
-        <span>{t("声明的工具", "Declared tools")}</span>
-        <div>{preview.declared_tools.length > 0
-          ? preview.declared_tools.map((tool) => <code key={tool}>{tool}</code>)
-          : <small>{t("无", "none")}</small>}</div>
-      </div>
-      <div className="desktop-package-list">
-        <span>{t("风险代码", "Risk codes")}</span>
-        <div>{preview.risk_codes.map((risk) => <code key={risk}>{risk}</code>)}</div>
-      </div>
-      <div className="desktop-package-digests">
-        <span>{t("压缩包", "Archive")} <code>{preview.archive_sha256.slice(0, 12)}</code></span>
-        <span>{t("包", "Package")} <code>{preview.package_fingerprint.slice(0, 12)}</code></span>
-      </div>
-    </div>
-  );
+  const native = "skill_count" in preview;
+  const risks: Record<string, string> = {
+    untrusted_instructions: t("技能指令来自未受信任的来源。", "The skill contains untrusted instructions."),
+    declared_tools_not_capabilities: t("工具权限需单独批准。", "Tools require separate permission."),
+  };
+  return <>
+    <strong>{preview.name} {preview.version}</strong>
+    <InfoList items={[
+      [t("技能数", "Skills"), native && formatNumber(preview.skill_count)],
+      [t("适用模式", "Modes"), !native && preview.profiles.join(", ")],
+      [t("所需工具", "Tools"), !native && preview.declared_tools.join(", ")],
+      [t("内容大小", "Content size"), !native && formatBytes(preview.content_bytes)],
+      [t("令牌上限", "Token limit"), !native && formatNumber(preview.content_token_upper_bound)],
+      [t("文件数", "Files"), formatNumber(preview.entry_count)],
+      [t("压缩包大小", "Archive size"), formatBytes(preview.archive_bytes)],
+      ["SHA-256", <code>{preview.archive_sha256}</code>],
+      [t("包指纹", "Package fingerprint"), !native && <code>{preview.package_fingerprint}</code>],
+    ]} />
+    {!native && preview.risk_codes.length > 0 && <p className="inline-warning">{preview.risk_codes.map((risk) => risks[risk] ?? risk).join(" ")}</p>}
+  </>;
 }

@@ -17,6 +17,7 @@ import { V2ConfirmDialog } from "./components/dialog";
 import { V2LazySurface } from "./components/lazy-surface";
 import type { HistoryRecordPosition } from "./components/history-record-browser";
 import type { V2NetworkMode } from "./components/network-scope-control";
+import { settingsCategory } from "./settings-navigation";
 import { V2SettingsSidebar, V2Sidebar, type V2SettingsSection } from "./components/sidebar";
 import { V2SidebarLayout } from "./components/sidebar-layout";
 import { V2Titlebar } from "./components/titlebar";
@@ -281,8 +282,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         onOptionsChange({ ...options, modelRoute: route })}
       pendingModelRoute={modelRoute}
       projectTools={sketchbook ? projectTools(browserTrigger) : undefined}
-      projectControls={<button aria-label={t("任务预算与项目配置", "Task budget and project configuration")} className="v2-composer-chip"
-        title={t("任务预算与项目配置", "Task budget and project configuration")}
+      projectControls={<button aria-label={t("任务配置", "Task configuration")} className="v2-composer-chip"
         onClick={onOpenTaskConfiguration} type="button"><SlidersHorizontal aria-hidden="true" size={14} /><span>{t("任务配置", "Task configuration")}{budget ? t(" · 自定义", " · Custom") : ""}</span></button>}
       newThreadControls={<><V2PhasePicker phase={phase} onChange={onPhaseChange}
         disabled={!client.hasThreadControl} planAvailable={client.hasPlanDelivery} />
@@ -344,6 +344,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   }, [route.kind, route.resourceID]);
   const surface = route.section ? "settings" : route.kind === "thread" || route.kind === "new" ? "conversation" : "resource";
   const settingsSection = route.section ?? "general";
+  const [settingsVisit, setSettingsVisit] = useState(0);
   const newConversation = !selectedThreadID;
   const [narrowLayout, setNarrowLayout] = useState(() => Boolean(window.matchMedia?.("(max-width: 720px)").matches));
   const [desktopSidebarVisible, setDesktopSidebarVisible] = useState(true);
@@ -633,7 +634,9 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     closeNavigationSidebar();
   };
   const setSettingsSection = (section: V2SettingsSection) => {
-    if (section !== "models" && section !== "advanced-models") updateModelSetupToken("");
+    if (section !== "models") updateModelSetupToken("");
+    // A repeated search should open its panel again after the user dismissed it.
+    if (section === route.section && section !== settingsCategory(section)) setSettingsVisit((visit) => visit + 1);
     const source = route.kind === "initial" || route.kind === "invalid" ? { kind: "new" as const } : route;
     navigate({ ...source, section }, Boolean(route.section));
     closeNavigationSidebar();
@@ -784,7 +787,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
         {route.kind === "invalid" ? <div className="v2-notice" role="alert">{t("任务地址无法识别。", "The task address is not recognized.")}
           <button onClick={() => startNew()} type="button">{t("打开新对话", "Open new conversation")}</button></div>
           : surface === "settings" ? <V2LazySurface resetKey="settings" loadingText={t("正在加载设置…", "Loading settings…")} errorLabel={t("设置", "Settings")}>
-          <V2Settings client={client} onOpenHistory={openHistory}
+          <V2Settings key={settingsVisit} client={client} onOpenHistory={openHistory}
           onSelectSection={setSettingsSection} onOpenThread={openConversation} onOpenTask={(workspaceID) => {
             if (!selectedThreadID && workspaceID) selectWorkspace(workspaceID);
             openTask();

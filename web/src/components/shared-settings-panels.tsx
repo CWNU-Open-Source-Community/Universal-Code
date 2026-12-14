@@ -1,74 +1,23 @@
-import { useRef, useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Cpu, LoaderCircle, PackageSearch, PlugZap, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
+import { Plus, RefreshCw } from "lucide-react";
 import type { APIClient } from "../api/client";
-import type { CodeIntelQualificationView, CodeIntelServerView, ExtensionMCPServerView,
-  ExtensionPluginInstallationView, HealthView } from "../api/types";
+import type { HealthView, WorkspaceView } from "../api/types";
 import { useLocale } from "../lib/locale";
-import { HookDiagnostics, PluginLifecycleControls } from "./plugin-lifecycle";
-import { UniversalCodeBrand } from "./universal-code-brand";
-import { MCPRegistrationForm, MCPReviewControls, PluginImportForm, PluginReviewControls } from "./extension-onboarding";
-import { LSPConfigurationCard, LSPConfigurationForm } from "./lsp-onboarding";
-import { NativeSkillImport } from "./native-skill-import";
 import { isBuiltinComputerUseServer } from "../api/computer-use";
+import { formatBytes } from "../lib/format";
+import { desktopWorkspaceImportEnabled } from "../lib/desktop-bridge";
+import { ProjectDialog } from "../v2/components/workspace-start";
+import { SettingsTabs } from "../v2/components/settings-ui";
+import { HookDiagnostics } from "./plugin-lifecycle";
+import { extensionChange, ExtensionDialog, ExtensionRow, InfoList, stateLabel } from "./extension-ui";
+import { MCPManager, PluginManager, PluginRow } from "./extension-management";
+import { UniversalCodeBrand } from "./universal-code-brand";
+import { MCPRegistrationForm, PluginImportForm } from "./extension-onboarding";
+import { LanguageManager, LSPConfigurationForm, languageEntries } from "./lsp-onboarding";
 
+export { WebSkillInstall } from "./native-skill-import";
 export { readDensity, persistDensity, type Density } from "../lib/ui-density";
-
-export function WebSkillInstall({ client }: { client: APIClient }) {
-  const { t } = useLocale();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const operationKey = useRef("");
-  const [selected, setSelected] = useState<File | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const [message, setMessage] = useState("");
-  const install = useMutation({
-    mutationFn: (file: File) => file.arrayBuffer().then((buffer) => {
-      let binary = "";
-      const bytes = new Uint8Array(buffer);
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-      }
-      return client.installSkillPackage({
-        version: "skill_package_installation.v1", archive_base64: btoa(binary),
-        surface: "code", confirm_untrusted: true,
-      }, operationKey.current);
-    }),
-    onSuccess: () => setMessage(t("Skill 包已安装", "Skill package installed")),
-  });
-  return <div className="settings-web-skill">
-    <input accept="application/zip,.zip" aria-label="选择 Skill ZIP 包" disabled={install.isPending}
-      hidden ref={inputRef} type="file"
-      onChange={(event) => {
-        const file = event.target.files?.[0];
-        if (file) {
-          setSelected(file);
-          setConfirmed(false);
-          setMessage("");
-          install.reset();
-          operationKey.current = `web-skill-install-${globalThis.crypto.randomUUID()}`;
-        }
-        event.currentTarget.value = "";
-      }} />
-    <button className="settings-action" disabled={install.isPending}
-      onClick={() => inputRef.current?.click()} type="button">
-      {install.isPending ? <LoaderCircle aria-hidden="true" className="spin" size={15} /> : <PackageSearch aria-hidden="true" size={15} />}
-      {t("选择 Skill ZIP 包", "Choose Skill ZIP package")}
-    </button>
-    {selected && <div className="shared-skill-confirmation">
-      <p>{selected.name}</p>
-      <label><input checked={confirmed} disabled={install.isPending || install.isSuccess}
-        onChange={(event) => setConfirmed(event.target.checked)} type="checkbox" />
-        {t("确认将此包以不受信任状态登记到 Code，执行时遵循任务权限与审批", "Register this package as untrusted in Code; execution follows task permissions and approvals")}</label>
-      <button className="settings-action" disabled={!client.hasSkillInstallation || !confirmed ||
-        install.isPending || install.isSuccess} onClick={() => install.mutate(selected)} type="button">
-        {t("安装 Skill 包", "Install Skill package")}</button>
-    </div>}
-    {message && <span className="projection-placeholder">{message}</span>}
-    {install.error && <span className="inline-warning">{install.error instanceof Error ? install.error.message : t("安装失败", "Install failed")}</span>}
-    <NativeSkillImport client={client} />
-  </div>;
-}
 
 export function ShortcutSettings() {
   const { t } = useLocale();
@@ -84,331 +33,191 @@ export function ShortcutSettings() {
   </section>;
 }
 
-export function AboutSettings({ desktop, health }: { desktop: boolean; health: HealthView | null }) {
+export function AboutSettings({ desktop, health }: { desktop: boolean; health: HealthView }) {
   const { t } = useLocale();
-  return <section className="settings-page-section about-universal-code">
-    <UniversalCodeBrand className="about-mark" variant="icon" />
-    <h1>Universal-Code</h1>
-    <dl className="settings-row-list">
-      <div><dt>{t("应用版本", "Application version")}</dt><dd>{health?.app_version ?? "dev"}</dd></div>
-      <div><dt>{t("API 协议", "API version")}</dt><dd>{health?.api_version ?? "api.v1"}</dd></div>
-      <div><dt>{t("数据库", "Database")}</dt><dd>schema v{health?.schema_version ?? "-"}</dd></div>
-      <div><dt>{t("运行界面", "Surface")}</dt><dd>{desktop ? t("桌面端", "Desktop") : t("网页端", "Web")}</dd></div>
-    </dl>
+  return <section className="v2-settings-section v2-about">
+    <UniversalCodeBrand className="v2-about-mark" variant="icon" />
+    <div><h2>Universal-Code</h2>
+      <span>{desktop ? t("桌面端", "Desktop") : t("网页端", "Web")} · {health.app_version}</span></div>
   </section>;
 }
 
-type ExtensionAction =
-  | { kind: "refresh-mcp"; server: ExtensionMCPServerView }
-  | { kind: "disable-mcp"; server: ExtensionMCPServerView }
-  | { kind: "disable-plugin"; installation: ExtensionPluginInstallationView };
+type ExtensionTab = "mcp" | "lsp" | "plugins";
+type ExtensionPanel = { kind: "add" } | { kind: ExtensionTab | "call"; id: string };
 
-export function ExtensionSettings({ client, selectedRunID, selectedWorkspaceID = "", onOpenTask }: {
+export function ExtensionSettings({ client, selectedRunID, selectedWorkspaceID = "", workspaces: availableWorkspaces = [], onOpenTask,
+  initialTab = "mcp", allowWorkspaceSelection = false }: {
   client: APIClient;
   selectedRunID: string;
   selectedWorkspaceID?: string;
+  workspaces?: WorkspaceView[];
   onOpenTask?: (workspaceID?: string) => void;
+  initialTab?: ExtensionTab;
+  allowWorkspaceSelection?: boolean;
 }) {
-  const { t } = useLocale();
-  const queryClient = useQueryClient();
+  const { t, locale } = useLocale();
+  const [tab, setTab] = useState<string>(initialTab);
+  const [projectOpen, setProjectOpen] = useState(false);
+  const [added, setAdded] = useState<WorkspaceView>();
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focusAfterCreate = useRef(false);
+  const busy = useIsMutating({ mutationKey: extensionChange }) > 0;
+  const workspaces = added && !availableWorkspaces.some((item) => item.id === added.id) ?
+    [added, ...availableWorkspaces] : availableWorkspaces;
+  const [workspaceID, setWorkspaceID] = useState(selectedWorkspaceID);
+  const [panel, setPanel] = useState<ExtensionPanel>();
+  const [addWorkspaceID, setAddWorkspaceID] = useState("");
   const inventory = useQuery({
-    queryKey: ["extensions", selectedRunID, selectedWorkspaceID],
-    queryFn: ({ signal }) => selectedWorkspaceID ? client.extensionInventory(selectedRunID, signal, selectedWorkspaceID)
+    queryKey: ["extensions", selectedRunID, workspaceID],
+    queryFn: ({ signal }) => workspaceID ? client.extensionInventory(selectedRunID, signal, workspaceID)
       : client.extensionInventory(selectedRunID, signal),
   });
-  const codeIntelWorkspaceID = selectedWorkspaceID || (selectedRunID ? (inventory.data?.workspace_id ?? "") : "");
+  const scope = workspaceID || (selectedRunID ? inventory.data?.workspace_id ?? "" : "");
+  const canReadLanguage = tab === "lsp" && (!selectedRunID || Boolean(scope));
   const codeIntel = useQuery({
-    queryKey: ["code-intel", codeIntelWorkspaceID],
-    queryFn: ({ signal }) => client.codeIntelInventory(codeIntelWorkspaceID, signal),
-    enabled: selectedRunID === "" || codeIntelWorkspaceID !== "",
+    queryKey: ["code-intel", scope],
+    queryFn: ({ signal }) => client.codeIntelInventory(scope, signal),
+    enabled: canReadLanguage,
   });
-  const action = useMutation<unknown, Error, ExtensionAction>({
-    mutationFn: (value: ExtensionAction) => {
-      if (value.kind === "refresh-mcp") {
-        return client.refreshMCPServer(value.server.id);
-      }
-      if (value.kind === "disable-mcp") {
-        return client.reviewMCPServer(value.server.id, {
-          version: "extension-control.v1", action: "disable",
-          expected_descriptor_fingerprint: value.server.descriptor_fingerprint,
-        });
-      }
-      return client.reviewPluginInstallation(value.installation.id, {
-        version: "extension-control.v1", action: "disable",
-        expected_package_fingerprint: value.installation.package_fingerprint,
-        expected_generation: value.installation.generation,
-        confirm_untrusted: false,
-      });
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["extensions"] }),
-    onError: (_error, value) => {
-      if (value.kind === "refresh-mcp") {
-        return queryClient.invalidateQueries({ queryKey: ["extensions"] });
-      }
-    },
-  });
-  const qualificationOnly = codeIntel.data?.qualifications.filter((qualification) =>
-    !codeIntel.data.servers.some((server) => server.workspace_id === qualification.workspace_id &&
-      server.server_id === qualification.server_id)) ?? [];
-  const codeIntelCount = new Set([
-    ...(codeIntel.data?.servers ?? []).map((item) => `${item.workspace_id}/${item.server_id}`),
-    ...(codeIntel.data?.qualifications ?? []).map((item) => `${item.workspace_id}/${item.server_id}`),
-    ...(codeIntel.data?.configurations ?? []).map((item) => `${item.workspace_id}/${item.server_id}`),
-  ]).size;
-  const configurationWorkspaceID = selectedWorkspaceID || (selectedRunID ? inventory.data?.workspace_id ?? "" : "");
   const onboarding = inventory.data?.onboarding;
-  return <section className="settings-page-section extension-settings">
-    <header className="extension-heading">
-      <h1>{t("Code Intel、MCP 与 Plugin", "Code Intel, MCP and Plugins")}</h1>
-      <button className="settings-action" disabled={inventory.isFetching || codeIntel.isFetching}
-        onClick={() => { void inventory.refetch(); if (!selectedRunID || codeIntelWorkspaceID) void codeIntel.refetch(); }} type="button">
-        <RefreshCw aria-hidden="true"
-          className={inventory.isFetching || codeIntel.isFetching ? "spin" : ""} size={15} />
-        {t("刷新", "Refresh")}
-      </button>
-    </header>
-    {inventory.error && <p className="inline-warning">{inventory.error instanceof Error ?
-      inventory.error.message : t("扩展状态读取失败", "Failed to read extension state")}</p>}
-    {action.error && <p className="inline-warning">{action.error instanceof Error ?
-      action.error.message : t("扩展操作失败", "Extension action failed")}</p>}
-    {codeIntel.error && <p className="inline-warning">{codeIntel.error instanceof Error ?
-      codeIntel.error.message : t("语言服务器状态读取失败", "Failed to read language-server state")}</p>}
-    {(inventory.isLoading || codeIntel.isLoading) && <p role="status">{t("正在读取扩展状态与接入能力…", "Loading extension state and onboarding capabilities…")}</p>}
-    <ExtensionCollection title="Code Intel / LSP" count={codeIntelCount}>
-      <LSPConfigurationForm capabilityKnown={Boolean(inventory.data)} client={client} enabled={Boolean(client.hasExtensionControl && onboarding?.lsp_configuration)}
-        workspaceID={configurationWorkspaceID} />
-      {codeIntel.data?.configurations?.map((configuration) => <LSPConfigurationCard client={client}
-        enabled={Boolean(client.hasExtensionControl && onboarding?.lsp_configuration)}
-        configuration={configuration} key={`${configuration.workspace_id}/${configuration.server_id}/${configuration.descriptor_fingerprint}/${configuration.review_state}`} />)}
-      {codeIntel.data?.servers.map((server) => <CodeIntelServerCard
-        key={`${server.workspace_id}/${server.server_id}`} server={server}
-        qualification={codeIntel.data.qualifications.find((item) =>
-          item.workspace_id === server.workspace_id && item.server_id === server.server_id)} />)}
-      {qualificationOnly.map((qualification) => <CodeIntelQualificationCard
-        key={`${qualification.workspace_id}/${qualification.server_id}/qualification`}
-        qualification={qualification} />)}
-      {codeIntel.data && codeIntelCount === 0 && !codeIntel.data.configurations?.length &&
-        <ExtensionEmpty>{t("暂无语言服务器。", "No language servers.")}</ExtensionEmpty>}
-    </ExtensionCollection>
-    <ExtensionCollection title="MCP Client" count={inventory.data?.mcp_servers.length ?? 0}>
-      <MCPRegistrationForm capabilityKnown={Boolean(inventory.data)} client={client} enabled={Boolean(client.hasExtensionControl && onboarding?.mcp_registration)}
-        runID={selectedRunID} workspaceID={configurationWorkspaceID} />
-      {inventory.data?.mcp_servers.map((server) => <MCPServerCard action={action}
-        client={client} key={server.id} onOpenTask={onOpenTask} server={server} credentialCapability={onboarding?.mcp_credentials} />)}
-      {inventory.data && inventory.data.mcp_servers.length === 0 &&
-        <ExtensionEmpty>{t("此范围尚未登记 MCP Server。", "No MCP servers registered in this scope.")}</ExtensionEmpty>}
-    </ExtensionCollection>
-    <ExtensionCollection title={t("MCP 实际调用记录", "Actual MCP calls")} count={inventory.data?.mcp_calls.length ?? 0}>
-      <div className="extension-call-list">
-        {inventory.data?.mcp_calls.map((call) => <article key={call.id}>
-          <strong>{call.server_id} · {call.tool_name}</strong>
-          <p>{t("调用状态", "Call status")}: {call.status}{call.error_code ? ` · ${call.error_code}` : ""}</p>
-          <p>Run: {call.run_id} · {t("完成时间", "Completed")}: {call.completed_at}</p>
-          <p>{t("结果大小", "Result size")}: {call.result_bytes} bytes · {call.truncated ? t("已截断", "Truncated") : t("未截断", "Not truncated")}</p>
-          <Fingerprint label={t("本次能力指纹", "Call capability fingerprint")} value={call.capability_fingerprint} />
-        </article>)}
-        {inventory.data && inventory.data.mcp_calls.length === 0 && <ExtensionEmpty>{selectedRunID
-          ? t("当前任务尚无 MCP 调用记录。", "No MCP calls for this task.")
-          : t("打开一个任务以查看该执行的 MCP 调用记录。", "Open a task to inspect MCP calls for that execution.")}</ExtensionEmpty>}
+  const addingMCP = Boolean(client.hasExtensionControl && onboarding?.mcp_registration);
+  const addingLSP = Boolean(client.hasExtensionControl && onboarding?.lsp_configuration);
+  const addingPlugin = Boolean(client.hasExtensionControl && onboarding?.plugin_import);
+  const canAdd = tab === "mcp" ? addingMCP : tab === "lsp" ? addingLSP : addingPlugin;
+  const addTitle = tab === "mcp" ? t("添加 MCP 服务", "Add MCP server") : tab === "lsp" ?
+    t("添加语言服务", "Add language server") : t("导入插件", "Import plugin");
+  const loading = inventory.isLoading || (canReadLanguage && codeIntel.isLoading);
+  const refreshing = inventory.isFetching || (canReadLanguage && codeIntel.isFetching);
+  useEffect(() => {
+    if (!focusAfterCreate.current || inventory.isPending) return;
+    focusAfterCreate.current = false;
+    addButton.current?.focus();
+  }, [added, inventory.isPending]);
+  const workspaceName = (id: string) => workspaces.find((item) => item.id === id)?.name || id;
+  const needsWorkspace = tab !== "plugins" && !scope;
+  const noWorkspace = needsWorkspace && (!allowWorkspaceSelection || !workspaces.length);
+  const canCreateProject = allowWorkspaceSelection && (client.hasWorkspaceImport || desktopWorkspaceImportEnabled());
+  const close = () => setPanel(undefined);
+  const scopePicker = allowWorkspaceSelection && workspaces.length > 0 ?
+    <label className="extension-scope-picker">{t("工作区", "Workspace")}
+      <select value={workspaceID} onChange={(event) => { close(); setWorkspaceID(event.target.value); }}>
+        <option value="">{t("全部工作区", "All workspaces")}</option>
+        {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+      </select>
+    </label> : scope ? <span className="extension-note">{workspaceName(scope)}</span> : null;
+  const services = inventory.data?.mcp_servers ?? [];
+  const calls = inventory.data?.mcp_calls ?? [];
+  const plugins = inventory.data?.plugins ?? [];
+  const languages = languageEntries(codeIntel.data);
+  const mcp = panel?.kind === "mcp" && services.find((item) => item.id === panel.id);
+  const plugin = panel?.kind === "plugins" && plugins.find((item) => item.id === panel.id);
+  const language = panel?.kind === "lsp" && languages.find((item) => item.key === panel.id);
+  const call = panel?.kind === "call" && calls.find((item) => item.id === panel.id);
+  const taskButton = (workspace?: string) => onOpenTask && <button className="v2-settings-button" type="button"
+    disabled={busy} onClick={() => onOpenTask(workspace)}>
+    {allowWorkspaceSelection ? t("新建任务", "New task") : t("返回任务", "Return to task")}
+  </button>;
+  const content = mcp ? <MCPManager client={client} server={mcp} workspace={workspaceName(mcp.workspace_id)}
+    credentialCapability={onboarding?.mcp_credentials} taskButton={taskButton(mcp.workspace_id)} />
+    : plugin ? <PluginManager client={client} installation={plugin} />
+    : language ? <LanguageManager client={client} entry={language} enabled={addingLSP}
+      workspace={workspaceName(language.workspaceID)} />
+    : call ? <InfoList items={[
+      [t("服务", "Server"), call.server_id], [t("结果", "Result"), stateLabel(call.status, t)],
+      [t("错误", "Error"), call.error_code], [t("完成时间", "Completed"), new Date(call.completed_at).toLocaleString(locale)],
+      [t("结果大小", "Result size"), formatBytes(call.result_bytes) + (call.truncated ? t("（已截断）", " (truncated)") : "")],
+      [t("任务执行 ID", "Run ID"), call.run_id], [t("能力指纹", "Capability fingerprint"), <code>{call.capability_fingerprint}</code>],
+    ]} /> : null;
+  const error = inventory.error || (canReadLanguage && codeIntel.error);
+  const workspaceControl = scopePicker && <div className="extension-tools">{scopePicker}</div>;
+  const selectedWorkspace = scope || addWorkspaceID;
+  const chooseWorkspace = needsWorkspace && workspaces.length > 1;
+  const managementUnavailable = inventory.data && !canAdd;
+  return <>
+    <header className="v2-settings-heading">
+      <h1>{t("扩展", "Extensions")}</h1>
+      <div className="v2-settings-actions">
+        <button className="v2-settings-button" disabled={refreshing}
+          onClick={() => { void inventory.refetch(); if (canReadLanguage) void codeIntel.refetch(); }} type="button">
+          <RefreshCw aria-hidden="true" className={refreshing ? "spin" : ""} size={15} />{t("刷新", "Refresh")}
+        </button>
+        {!noWorkspace && <button className="v2-settings-button is-primary" ref={addButton} disabled={!canAdd}
+          onClick={() => { setAddWorkspaceID(workspaces.length === 1 ? workspaces[0].id : ""); setPanel({ kind: "add" }); }} type="button">
+          <Plus aria-hidden="true" size={15} />{addTitle}
+        </button>}
       </div>
-    </ExtensionCollection>
-    <ExtensionCollection title="Plugin" count={inventory.data?.plugins.length ?? 0}>
-      <PluginImportForm capabilityKnown={Boolean(inventory.data)} client={client} enabled={Boolean(client.hasExtensionControl && onboarding?.plugin_import)}
-        sourceEnabled={Boolean(client.hasExtensionControl && onboarding?.plugin_source_import)} />
-      {inventory.data?.plugins.map((installation) => <PluginCard action={action}
-        client={client} installation={installation} key={installation.id} lifecycle={onboarding?.plugin_lifecycle} />)}
-      {inventory.data && inventory.data.plugins.length === 0 &&
-        <ExtensionEmpty>{t("暂无插件。", "No plugins.")}</ExtensionEmpty>}
-    </ExtensionCollection>
-    {onboarding?.hook_diagnostics && <HookDiagnostics client={client} runID={selectedRunID} workspaceID={configurationWorkspaceID}
-      key={`${selectedRunID}/${configurationWorkspaceID}`} />}
-  </section>;
-}
-
-function CodeIntelQualificationCard({ qualification }: {
-  qualification: CodeIntelQualificationView;
-}) {
-  const { t } = useLocale();
-  return <article className="extension-card code-intel-card">
-    <header><div><Cpu aria-hidden="true" size={17} />
-      <div><strong>{qualification.server_id}</strong>
-        <span>{qualification.workspace_id}</span></div></div>
-      <ExtensionState state={qualification.health} /></header>
-    <dl className="extension-facts">
-      <div><dt>{t("资格", "Qualification")}</dt><dd>{qualification.eligible ?
-        t("已通过", "Eligible") : t("未通过", "Ineligible")}</dd></div>
-      <div><dt>{t("人工审查", "Human review")}</dt><dd>{qualification.reviewed ?
-        t("已完成", "Reviewed") : t("未完成", "Pending")}</dd></div>
-      <div><dt>{t("可执行文件哈希", "Executable hash")}</dt>
-        <dd>{qualification.executable_hash_matched ?
-          t("匹配", "Matched") : t("不匹配", "Mismatch")}</dd></div>
-      <div><dt>{t("最小环境", "Minimal environment")}</dt>
-        <dd>{qualification.minimal_environment ? t("是", "Yes") : t("否", "No")}</dd></div>
-    </dl>
-    <Fingerprint label={t("描述符指纹", "Descriptor fingerprint")}
-      value={qualification.descriptor_fingerprint} />
-    {qualification.reason && <p className="inline-warning code-intel-error">
-      {qualification.reason}</p>}
-  </article>;
-}
-
-function CodeIntelServerCard({ qualification, server }: {
-  qualification?: CodeIntelQualificationView;
-  server: CodeIntelServerView;
-}) {
-  const { t } = useLocale();
-  const enabledCapabilities = Object.values(server.capabilities)
-    .filter((enabled) => enabled).length;
-  return <article className="extension-card code-intel-card">
-    <header><div><Cpu aria-hidden="true" size={17} />
-      <div><strong>{server.server_name}</strong>
-        <span>{server.workspace_id} · {server.server_id}</span></div></div>
-      <ExtensionState state={server.health} /></header>
-    <dl className="extension-facts">
-      <div><dt>{t("语言", "Languages")}</dt><dd>{server.languages.join(", ")}</dd></div>
-      <div><dt>{t("能力", "Capabilities")}</dt><dd>{enabledCapabilities} / 10</dd></div>
-      <div><dt>{t("来源", "Source")}</dt><dd>{server.source_kind}</dd></div>
-      <div><dt>{t("版本", "Version")}</dt><dd>{server.server_version || "—"}</dd></div>
-      <div><dt>{t("代次", "Generation")}</dt>
-        <dd>{server.generation ? server.generation.slice(0, 12) : "—"}</dd></div>
-      <div><dt>{t("模型工具", "Model tools")}</dt>
-        <dd>{server.model_visible_tools.length}</dd></div>
-      <div><dt>{t("资格", "Qualification")}</dt><dd>{qualification ?
-        (qualification.eligible ? t("已通过", "Eligible") : t("未通过", "Ineligible")) :
-        t("未检查", "Not checked")}</dd></div>
-      {qualification && <div><dt>{t("审查与哈希", "Review and hash")}</dt>
-        <dd>{qualification.reviewed && qualification.executable_hash_matched ?
-          t("已固定", "Pinned") : t("不完整", "Incomplete")}</dd></div>}
-    </dl>
-    <p className="extension-target" title={server.source_label}>{server.source_label}</p>
-    <Fingerprint label={t("能力指纹", "Capability fingerprint")}
-      value={server.capability_fingerprint || server.descriptor_fingerprint} />
-    {server.model_visible_tools.length > 0 && <p className="code-intel-tools"
-      title={server.model_visible_tools.join(", ")}>{server.model_visible_tools.join(", ")}</p>}
-    {server.last_error && <p className="inline-warning code-intel-error">{server.last_error}</p>}
-    {qualification?.reason && <p className="inline-warning code-intel-error">
-      {qualification.reason}</p>}
-  </article>;
-}
-
-function ExtensionCollection({ title, count, children }: {
-  title: string; count: number; children: ReactNode;
-}) {
-  return <section className="extension-collection">
-    <header><h2>{title}</h2><span>{count}</span></header>
-    <div className="extension-card-list">{children}</div>
-  </section>;
-}
-
-function MCPServerCard({ action, client, server, onOpenTask, credentialCapability }: {
-  action: { isPending: boolean; mutate: (value: ExtensionAction) => void };
-  client: APIClient;
-  server: ExtensionMCPServerView;
-  onOpenTask?: (workspaceID?: string) => void;
-  credentialCapability?: boolean;
-}) {
-  const { t } = useLocale();
-  const refreshable = ["discovery_approved", "capabilities_pending", "enabled",
-    "quarantined"].includes(server.state);
-  const disableable = !["disabled", "revoked"].includes(server.state);
-  const builtin = isBuiltinComputerUseServer(server);
-  const target = builtin ? t("由 Universal-Code 宿主提供的 Windows 应用操作", "Windows app control provided by the Universal-Code host") : server.native_source
-    ? `${t("插件组件", "Plugin component")}: ${server.native_source.component_id}` : server.target;
-  return <article className="extension-card">
-    <header><div><PlugZap aria-hidden="true" size={17} />
-      <div><strong>{server.name}</strong><span>{server.id}</span></div></div>
-      <ExtensionState state={server.state} /></header>
-    <dl className="extension-facts">
-      <div><dt>{t("传输", "Transport")}</dt><dd>{server.transport}</dd></div>
-      <div><dt>{t("健康", "Health")}</dt><dd>{server.health}</dd></div>
-      <div><dt>{t("范围", "Scope")}</dt><dd>{server.scope}</dd></div>
-      <div><dt>{t("工具", "Tools")}</dt><dd>{server.capabilities.tools.length}</dd></div>
-      {!builtin && <div><dt>{t("凭据引用", "Credential ref")}</dt><dd>{server.credential_ref || "—"}</dd></div>}
-      <div><dt>{t("来源", "Source")}</dt><dd>{builtin ? t("内置 · 随宿主提供", "Built in · provided by the host") : server.source.kind}</dd></div>
-      {builtin && <div><dt>{t("版本", "Version")}</dt><dd>{server.source.version}</dd></div>}
-    </dl>
-    <p className="extension-target" title={target}>{target}</p>
-    <p className="extension-target" title={server.source.uri}>{server.source.uri}</p>
-    <p>{t("所属工作区", "Workspace")}: {server.workspace_id}{server.run_id ? ` · Run: ${server.run_id}` : ""}</p>
-    <Fingerprint label={t("描述符指纹", "Descriptor fingerprint")} value={server.descriptor_fingerprint} />
-    <Fingerprint label={t("能力指纹", "Capability fingerprint")}
-      value={server.capabilities.fingerprint || ""} />
-    <MCPReviewControls client={client} key={`${server.state}/${server.descriptor_fingerprint}/${server.capabilities.fingerprint}`}
-      onOpenTask={onOpenTask} server={server} credentialCapability={credentialCapability} />
-    <div className="extension-actions">
-      <button className="settings-action" disabled={!client.hasExtensionControl ||
-        !refreshable || action.isPending}
-        onClick={() => action.mutate({ kind: "refresh-mcp", server })} type="button">
-        <RefreshCw aria-hidden="true" size={14} />{t("重新发现", "Rediscover")}
-      </button>
-      <button className="settings-action danger" disabled={!client.hasExtensionControl ||
-        !disableable || action.isPending}
-        onClick={() => action.mutate({ kind: "disable-mcp", server })} type="button">
-        <Ban aria-hidden="true" size={14} />{t("立即关闭", "Disable now")}
-      </button>
-    </div>
-  </article>;
-}
-
-function PluginCard({ action, client, installation, lifecycle }: {
-  action: { isPending: boolean; mutate: (value: ExtensionAction) => void };
-  client: APIClient;
-  installation: ExtensionPluginInstallationView;
-  lifecycle?: boolean;
-}) {
-  const { t } = useLocale();
-  const disableable = !["disabled", "revoked", "rolled_back"].includes(installation.state);
-  return <article className="extension-card">
-    <header><div><PackageSearch aria-hidden="true" size={17} />
-      <div><strong>{installation.manifest.name}</strong>
-        <span>{[installation.manifest.publisher, installation.manifest.version ?
-          `v${installation.manifest.version}` : ""].filter(Boolean).join(" · ") ||
-          t("未提供作者或版本", "No author or version provided")}</span></div></div>
-      <ExtensionState state={installation.state} /></header>
-    <dl className="extension-facts">
-      <div><dt>{t("签名", "Signature")}</dt><dd>{installation.signature_valid ?
-        t("有效", "Valid") : installation.signature_present ? t("无效", "Invalid") :
-          t("未签名", "Unsigned")}</dd></div>
-      <div><dt>{t("来源", "Source")}</dt><dd>{installation.source.kind}</dd></div>
-      <div><dt>{t("已启用", "Enabled")}</dt>
-        <dd>{installation.enabled_capabilities.join(", ") || "—"}</dd></div>
-      <div><dt>{t("代次", "Generation")}</dt><dd>{installation.generation}</dd></div>
-    </dl>
-    <p className="extension-target" title={installation.source.uri}>{installation.source.uri}</p>
-    <Fingerprint label={t("包指纹", "Package fingerprint")}
-      value={installation.package_fingerprint} />
-    <p>{t("范围", "Scope")}: {t("本机安装；任务按已启用贡献加载", "Local installation; tasks load enabled contributions")}</p>
-    <PluginReviewControls client={client} installation={installation} key={`${installation.state}/${installation.generation}`} />
-    {lifecycle && <PluginLifecycleControls client={client} installationID={installation.id} />}
-    <div className="extension-actions">
-      <button className="settings-action danger" disabled={!client.hasExtensionControl ||
-        !disableable || action.isPending}
-        onClick={() => action.mutate({ kind: "disable-plugin", installation })} type="button">
-        <Ban aria-hidden="true" size={14} />{t("立即关闭", "Disable now")}
-      </button>
-    </div>
-  </article>;
-}
-
-function ExtensionState({ state }: { state: string }) {
-  const { t } = useLocale();
-  const labels: Record<string, [string, string]> = {
-    staged: ["待审查", "Awaiting review"], discovery_approved: ["待发现能力", "Ready for discovery"],
-    capabilities_pending: ["待启用能力", "Awaiting enablement"], approved: ["已审查", "Reviewed"],
-    enabled: ["已启用", "Enabled"], disabled: ["已停用", "Disabled"], revoked: ["已撤销", "Revoked"],
-    quarantined: ["需重新审查", "Review needed"], rolled_back: ["已回退", "Rolled back"],
-    ready: ["已就绪", "Ready"], healthy: ["运行正常", "Healthy"], starting: ["正在启动", "Starting"],
-    stopped: ["已停止", "Stopped"], degraded: ["需检查", "Needs attention"], failed: ["运行失败", "Failed"],
-  };
-  const label = labels[state];
-  return <span className={`extension-state state-${state}`}>{label ? t(label[0], label[1]) : state.replaceAll("_", " ")}</span>;
-}
-
-function Fingerprint({ label, value }: { label: string; value: string }) {
-  return <div className="extension-fingerprint"><span>{label}</span>
-    <code title={value}>{value ? `${value.slice(0, 12)}…${value.slice(-8)}` : "—"}</code></div>;
-}
-
-function ExtensionEmpty({ children }: { children: ReactNode }) {
-  return <p className="extension-empty">{children}</p>;
+    </header>
+    <SettingsTabs label={t("扩展类型", "Extension type")} value={tab} onChange={setTab} items={[
+      { id: "mcp", label: t("MCP 服务", "MCP servers"), content: <>
+        {workspaceControl}
+        {services.map((server) => <ExtensionRow key={server.id} name={server.name} state={server.state}
+          description={[isBuiltinComputerUseServer(server) && t("应用内置", "Built in"),
+            !scope && workspaceName(server.workspace_id), server.health !== "unknown" && stateLabel(server.health, t),
+            server.health_message].filter(Boolean).join(" · ")}
+          action={client.hasExtensionControl && server.state === "staged" ? t("审查", "Review") : undefined}
+          onOpen={() => setPanel({ kind: "mcp", id: server.id })} />)}
+        {inventory.data && !services.length && !noWorkspace && <p className="extension-empty-message">{t("尚未添加 MCP 服务。", "No MCP servers added.")}</p>}
+        {selectedRunID && inventory.data && <section className="v2-settings-section extension-calls">
+          <h2>{t("当前任务的调用记录", "Calls in this task")}</h2>
+          {calls.map((item) => <ExtensionRow key={item.id} name={item.tool_name} state={item.status}
+            description={item.server_id + " · " + new Date(item.completed_at).toLocaleString(locale)}
+            action={t("详情", "Details")} onOpen={() => setPanel({ kind: "call", id: item.id })} />)}
+          {!calls.length && <p className="extension-note">{t("本次任务还没有调用 MCP 工具。", "No MCP tools called in this task.")}</p>}
+        </section>}
+      </> },
+      { id: "lsp", label: t("语言服务", "Language servers"), content: <>
+        {workspaceControl}
+        {languages.map((entry) => <ExtensionRow key={entry.key} name={entry.name} state={entry.state}
+          description={[!scope && workspaceName(entry.workspaceID), entry.languages].filter(Boolean).join(" · ")}
+          action={addingLSP && entry.configuration ? entry.configuration.review_state === "reviewed" ? t("测试", "Test") : t("审查", "Review") : t("详情", "Details")}
+          onOpen={() => setPanel({ kind: "lsp", id: entry.key })} />)}
+        {codeIntel.data && !languages.length && !noWorkspace && <p className="extension-empty-message">{t("尚未添加语言服务。", "No language servers added.")}</p>}
+      </> },
+      { id: "plugins", label: t("插件", "Plugins"), content: <>
+        {onboarding?.hook_diagnostics && <div className="extension-tools">
+          {scopePicker}
+          <HookDiagnostics client={client} runID={selectedRunID} workspaceID={scope} key={scope} />
+        </div>}
+        {plugins.map((installation) => <PluginRow client={client} installation={installation} key={installation.id}
+          lifecycle={onboarding?.plugin_lifecycle} onOpen={() => setPanel({ kind: "plugins", id: installation.id })} />)}
+        {inventory.data && !plugins.length && <p className="extension-empty-message">{t("尚未导入插件。", "No plugins imported.")}</p>}
+      </> },
+    ]} />
+    {loading && <p className="extension-note" role="status">{t("正在加载扩展…", "Loading extensions…")}</p>}
+    {error && <p role="alert" className="inline-warning">{error.message}</p>}
+    {managementUnavailable && <p className="extension-note" role="status">{!client.hasExtensionControl ?
+      t("当前连接仅可查看扩展。", "This connection has read-only access to extensions.") : tab === "lsp" ?
+      t("当前服务不支持在此配置语言服务。使用 LSP 配置文件时，请直接编辑该文件。",
+        "This service does not support setup here. If you use an LSP configuration file, edit it directly.")
+      : tab === "mcp" ? t("当前服务不支持添加 MCP 服务。", "This service does not support adding MCP servers.")
+      : t("当前服务不支持导入插件。", "This service does not support plugin imports.")}</p>}
+    {noWorkspace && canAdd && !loading && <div className="extension-tools">
+      <span role="status" className="extension-note">{tab === "mcp" ?
+        t("添加 MCP 服务需要先选择项目。", "Choose a project before adding an MCP server.") :
+        t("添加语言服务需要先选择项目。", "Choose a project before adding a language server.")}</span>
+      {canCreateProject ? <button className="v2-settings-button is-primary" type="button" onClick={() => setProjectOpen(true)}>
+        <Plus aria-hidden="true" size={15} />{t("添加项目", "Add project")}
+      </button> : taskButton()}
+    </div>}
+    {projectOpen && <ProjectDialog client={client} onClose={() => setProjectOpen(false)}
+      onSaved={(workspace) => { focusAfterCreate.current = true; setAdded(workspace); setWorkspaceID(workspace.id); }} />}
+    {panel && <ExtensionDialog onClose={close} title={mcp ? mcp.name : plugin ? plugin.manifest.name :
+      language ? language.name : call ? call.tool_name : addTitle}>
+      {panel.kind === "add" ? <>
+        {chooseWorkspace && <div className="extension-form">
+          <label>{t("工作区", "Workspace")}<select value={addWorkspaceID} disabled={busy} onChange={(event) => setAddWorkspaceID(event.target.value)}>
+            <option value="">{t("选择工作区", "Choose a workspace")}</option>
+            {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+          </select></label>
+        </div>}
+        {!chooseWorkspace && selectedWorkspace && tab !== "plugins" && <InfoList items={[[t("工作区", "Workspace"), workspaceName(selectedWorkspace)]]} />}
+        {tab === "plugins" && <PluginImportForm client={client} enabled={addingPlugin} sourceEnabled={Boolean(addingPlugin && onboarding?.plugin_source_import)}
+          onAdded={(id) => setPanel({ kind: "plugins", id })} />}
+        {tab === "mcp" && selectedWorkspace && <MCPRegistrationForm key={selectedWorkspace} client={client} enabled={addingMCP}
+          runID={selectedRunID} workspaceID={selectedWorkspace} onAdded={(id) => setPanel({ kind: "mcp", id })} />}
+        {tab === "lsp" && selectedWorkspace && <LSPConfigurationForm key={selectedWorkspace} client={client} enabled={addingLSP}
+          workspaceID={selectedWorkspace} onAdded={(id) => setPanel({ kind: "lsp", id })} />}
+      </> : content ?? <p role="alert">{t("未找到该项，请关闭后刷新列表。", "Item unavailable. Close and refresh the list.")}</p>}
+    </ExtensionDialog>}
+  </>;
 }

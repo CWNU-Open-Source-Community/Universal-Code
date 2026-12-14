@@ -66,6 +66,20 @@ it("does not mark a cancelled native save as enabled or restart the application"
   expect(native.restart).not.toHaveBeenCalled();
 });
 
+it("protects a changed verification setting if native confirmation returns a newer revision", async () => {
+  native.save.mockResolvedValue({ status: "cancelled", view: view(true) });
+  const user = userEvent.setup(); mount();
+  await user.click(await screen.findByRole("checkbox", { name: "批量验证（Go / npm）" }));
+  await user.click(screen.getByRole("button", { name: "保存验证设置" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("验证设置已在别处更改");
+  expect(screen.getByRole("button", { name: "保存验证设置" })).toBeDisabled();
+  native.read.mockResolvedValue(view(true));
+  await user.click(screen.getByRole("button", { name: "重新读取验证设置" }));
+  await waitFor(() => expect(screen.getByRole("checkbox", { name: "浏览器验证" })).toBeChecked());
+  expect(screen.getByRole("checkbox", { name: "批量验证（Go / npm）" })).not.toBeChecked();
+  expect(native.save).toHaveBeenCalledTimes(1);
+});
+
 it("rereads an uncertain save before allowing another write", async () => {
   native.save.mockRejectedValue(new Error("connection closed"));
   const user = userEvent.setup(); mount();

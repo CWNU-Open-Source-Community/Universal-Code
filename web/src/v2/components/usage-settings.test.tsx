@@ -54,8 +54,8 @@ it("mounts Usage in Settings, counts cache inside input, and opens the selected 
   expect(screen.getByText(/2 \/ 4 calls reported cache details/)).toHaveTextContent("Calls without token usage: 1.");
   expect(screen.getByText("1 calls have no conversation and are included in totals.")).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("/usage", { period: "30d", utc_offset_minutes: -new Date().getTimezoneOffset() }, expect.any(AbortSignal));
-  expect(screen.getByRole("button", { name: "All chats" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("button", { name: "Current chat" })).toBeDisabled();
+  expect(screen.queryByRole("group", { name: "Usage scope" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Current chat" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Open conversation: 修复设置布局" }));
   expect(onOpenThread).toHaveBeenCalledExactlyOnceWith("thread-a");
 });
@@ -104,8 +104,8 @@ it("isolates in-flight chat responses and returns to global usage when no chat i
   expect(within(screen.getByRole("region", { name: "Usage overview" })).getByText("2,400")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Usage overview" })).queryByText("1,200")).not.toBeInTheDocument();
   rendered.rerender(view(""));
-  expect(screen.getByRole("button", { name: "Current chat" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "All chats" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("button", { name: "Current chat" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Usage scope" })).not.toBeInTheDocument();
   expect(within(await screen.findByRole("region", { name: "Usage overview" })).getByText("1,500")).toBeInTheDocument();
 });
 
@@ -328,4 +328,19 @@ it("highlights a heatmap date and shows its tokens on hover, click, and keyboard
   await user.tab();
   expect(screen.getByRole("button", { name: "Outside heatmap" })).toHaveFocus();
   expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+});
+
+it("skips zero charts and zero summaries while leaving period selection and count definitions usable", async () => {
+  setup(vi.fn().mockResolvedValue({ ...data, totals: emptyTotals, activity_days: [], models: [], recent_sessions: [], days: [],
+    cost: { currency: "USD", known_cost_micros: 0, priced_calls: 0, unpriced_calls: 0, untracked_calls: 0 } }));
+  await screen.findByText("No model calls in this period.");
+  expect(screen.queryByRole("region", { name: "Usage overview" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: /Daily activity/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "All time" })).toBeEnabled();
+  const method = screen.getByRole("button", { name: "How usage is counted" });
+  await userEvent.click(method);
+  expect(screen.getByRole("dialog")).toHaveTextContent("settlement time");
+  await userEvent.keyboard("{Escape}");
+  expect(method).toHaveFocus();
 });

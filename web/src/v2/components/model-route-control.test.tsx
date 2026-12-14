@@ -203,6 +203,7 @@ describe("V2ModelRouteControl", () => {
   });
 
   it.each([
+    ["deepseek-flash", "DeepSeek Flash"],
     ["deepseek-v4-flash", "DeepSeek V4 Flash"],
     ["claude-sonnet-4-5-20250929", "Claude Sonnet 4.5"],
     ["claude-fable-5-2", "Claude Fable 5.2"],

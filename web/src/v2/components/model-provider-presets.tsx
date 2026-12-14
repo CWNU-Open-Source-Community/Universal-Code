@@ -47,7 +47,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-anthropic",
       displayName: t("Claude 官方 API", "Official Claude API"),
-      note: t("Anthropic 官方 Messages API；默认使用服务方原生搜索，首次搜索会核实可用性。API Key 仅保存到操作系统凭据库。", "Official Anthropic Messages API. Uses provider-native search by default and verifies availability on first search. API keys are stored only in OS credentials."),
+      note: t("默认使用内置搜索，首次搜索会检查可用性。", "Built-in search is checked on first use."),
       websiteURL: "https://www.anthropic.com/",
       endpointURL: "https://api.anthropic.com/v1/messages",
       transport: "anthropic_messages",
@@ -66,7 +66,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-openai",
       displayName: t("OpenAI 官方 API", "Official OpenAI API"),
-      note: t("OpenAI 官方 Responses API；支持由 Harness 探测并启用原生 Web Search。", "Official OpenAI Responses API. Harness can detect and enable native Web Search."),
+      note: "",
       websiteURL: "https://openai.com/",
       endpointURL: "https://api.openai.com/v1/responses",
       transport: "openai_responses",
@@ -85,7 +85,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-deepseek",
       displayName: t("DeepSeek 官方 API", "Official DeepSeek API"),
-      note: t("DeepSeek 官方 Responses API；默认关闭私有推理以保证无状态多工具续传，高级 JSON 可显式调整。", "Official DeepSeek Responses API. Private reasoning is disabled by default for stateless multi-tool continuation. Override it in advanced JSON."),
+      note: t("默认关闭深度思考，可在高级 JSON 中调整。", "Thinking is off by default. Change it in advanced JSON."),
       websiteURL: "https://www.deepseek.com/",
       endpointURL: "https://api.deepseek.com/responses",
       transport: "openai_responses",
@@ -104,7 +104,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-google-gemini",
       displayName: t("Google Gemini 官方 API", "Official Google Gemini API"),
-      note: t("Google 官方 OpenAI 兼容接口（Beta）；高级 JSON 可继续覆盖兼容参数。", "Google's official OpenAI-compatible endpoint (Beta). Override compatibility parameters in advanced JSON."),
+      note: t("Google 提供的 OpenAI 兼容接口（测试版）。", "Google’s OpenAI-compatible API (beta)."),
       websiteURL: "https://ai.google.dev/",
       endpointURL: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       transport: "openai_chat_completions",
@@ -123,7 +123,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-xai",
       displayName: t("xAI Grok 官方 API", "Official xAI Grok API"),
-      note: t("xAI 官方 Responses API；支持由 Harness 探测并启用原生搜索。", "Official xAI Responses API. Harness can detect and enable native search."),
+      note: "",
       websiteURL: "https://x.ai/",
       endpointURL: "https://api.x.ai/v1/responses",
       transport: "openai_responses",
@@ -142,7 +142,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-minimax",
       displayName: t("MiniMax 官方 API", "Official MiniMax API"),
-      note: t("MiniMax 官方 Responses API。", "Official MiniMax Responses API."),
+      note: "",
       websiteURL: "https://www.minimax.io/",
       endpointURL: "https://api.minimax.io/v1/responses",
       transport: "openai_responses",
@@ -161,7 +161,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-mimo",
       displayName: t("Xiaomi MiMo 官方 API", "Official Xiaomi MiMo API"),
-      note: t("MiMo 按量付费 Responses API；请使用此服务的专用凭据。Token Plan 请单独配置对应端点和凭据。", "MiMo pay-as-you-go Responses API. Use credentials for this service. Configure the Token Plan endpoint and credentials separately."),
+      note: t("按量付费。Token Plan 需单独设置地址和密钥。", "Pay as you go. Token Plan requires a separate endpoint and key."),
       websiteURL: "https://mimo.xiaomi.com/",
       endpointURL: "https://api.xiaomimimo.com/v1/responses",
       transport: "openai_responses",
@@ -180,7 +180,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-kimi",
       displayName: t("Kimi 官方 API", "Official Kimi API"),
-      note: t("Moonshot 普通开放平台 API；与 Kimi for Coding 的会员 Key、域名和配额分开。", "Moonshot's standard platform API. Its keys, endpoint and quota are separate from Kimi for Coding."),
+      note: t("使用 Moonshot 开放平台的密钥，与 Kimi for Coding 分开计费。", "Use a Moonshot API key. Kimi for Coding is billed separately."),
       websiteURL: "https://platform.moonshot.ai/",
       endpointURL: "https://api.moonshot.ai/v1/chat/completions",
       transport: "openai_chat_completions",
@@ -199,7 +199,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "official-kimi-coding",
       displayName: "Kimi for Coding",
-      note: t("Kimi Code 会员接口；使用专属会员 Key，并保留真实客户端身份。", "Kimi Code subscription endpoint. Use its subscription key and preserve the real client identity."),
+      note: t("使用 Kimi Code 会员密钥。", "Use a Kimi Code subscription key."),
       websiteURL: "https://www.kimi.com/code",
       endpointURL: "https://api.kimi.com/coding/v1/responses",
       transport: "openai_responses",
@@ -218,7 +218,7 @@ export const localizedModelProviderPresets = (t: LocaleText): readonly V2Configu
     draft: {
       id: "opencode-go",
       displayName: "OpenCode Go",
-      note: t("OpenCode Go 订阅网关；请使用 Go API Key。OpenCode Zen 请单独配置对应路由。", "OpenCode Go subscription gateway. Use a Go API key. Configure OpenCode Zen routes separately."),
+      note: t("使用 OpenCode Go 的密钥，Zen 需另行配置。", "Use an OpenCode Go key. Configure Zen separately."),
       websiteURL: "https://opencode.ai/",
       endpointURL: "https://opencode.ai/inference/go/openai/v1/responses",
       transport: "openai_responses",

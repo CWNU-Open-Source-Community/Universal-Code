@@ -59,7 +59,7 @@ describe("V2SearchDiagnosticsControl", () => {
     }, expect.any(AbortSignal));
 
     resolve(diagnostic());
-    expect(await screen.findByText("真实探针通过")).toBeInTheDocument();
+    expect(await screen.findByText("连接检查通过")).toBeInTheDocument();
     expect(screen.getByText("provider / model")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "重新检查搜索连接" })).toBeEnabled();
@@ -117,7 +117,7 @@ describe("V2SearchDiagnosticsControl", () => {
 
     await waitFor(() => expect(signals[0]?.aborted).toBe(true));
     expect(screen.getByRole("button", { name: "检查搜索连接" })).toBeEnabled();
-    expect(screen.queryByText("真实探针通过")).not.toBeInTheDocument();
+    expect(screen.queryByText("连接检查通过")).not.toBeInTheDocument();
   });
 });
 

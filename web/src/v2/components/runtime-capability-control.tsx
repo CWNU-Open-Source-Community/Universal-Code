@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type MouseEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Bug, LoaderCircle, RotateCw, ShieldCheck } from "lucide-react";
+import { LoaderCircle, RotateCw } from "lucide-react";
 import {
   desktopCurrentRiskProfile,
   desktopDebugRestartEnabled,
@@ -20,11 +20,11 @@ const sessionCopy = (t: LocaleText): Record<DesktopRuntimeRiskProfile, {
 }> => ({
   safe: {
     label: t("标准运行时", "Standard runtime"),
-    detail: t("完全访问可在当前任务中即时确认；持久终端和后台调试运行时未开启。", "Full access can be confirmed for the current task. Persistent terminal and background debug runtimes are not enabled."),
+    detail: t("开启完全访问前，先暂停任务并等待资源释放。重启后需重新确认权限。", "Pause the task and wait for resources to be released before enabling Full access. Confirm it again after restart."),
   },
   debug: {
     label: t("调试已开启", "Debug enabled"),
-    detail: t("本次应用会话已初始化持久终端、后台进程和限时终端输入运行时。", "Persistent terminals, background processes and time-limited terminal input are initialized for this app session."),
+    detail: t("持久终端和后台进程还需本地执行、Debug 交互及任务的完全访问权限。", "Persistent terminals and background processes require local execution, Debug interaction and Full access."),
   },
 });
 
@@ -68,37 +68,21 @@ export function V2RuntimeCapabilityControl() {
   const phase = restarting ? "restarting" : mutation.isPending ? "confirming" : "idle";
   const status = current ? sessionCopy(t)[current] : {
     label: t("无法读取", "Unavailable"),
-    detail: t("当前页面没有可验证的桌面运行时能力信息。", "Verified desktop runtime capability information is unavailable on this page."),
+    detail: t("请在桌面应用中启用调试模式。", "Enable debug mode in the desktop app."),
   };
 
-  return <section aria-labelledby={titleID}
-    className="v2-settings-card v2-runtime-capability-card">
-    <header>
-      <div><span className="v2-runtime-icon"><ShieldCheck aria-hidden="true" size={18} /></span>
-        <h2 id={titleID}>{t("调试运行时", "Debug runtime")}</h2></div>
-      <span className={`v2-runtime-status is-${current ?? "unavailable"}`}>{status.label}</span>
-    </header>
-    <div className="v2-runtime-capability-body">
-      <p className="v2-runtime-session-detail">{status.detail}</p>
-      <div aria-label={t("调试运行时能力", "Debug runtime capabilities")} className="v2-runtime-actions" role="group">
-        {(() => {
-          const action = actionState(current, restartEnabled, t);
-          return <article>
-            <span><Bug aria-hidden="true" size={18} /></span>
-            <div><strong>{t("调试模式", "Debug mode")}</strong><p>
-              {t("使用持久终端和后台进程需要本地执行、Debug 交互及当前任务的完全访问权限。", "Persistent terminals and background processes require local execution, Debug interaction and full access for this task.")}</p></div>
-            <button aria-label={action.label} disabled={action.disabled || mutation.isPending || restarting}
-              onClick={beginActivation} type="button">
-              {mutation.isPending
-                ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
-                : !action.disabled ? <RotateCw aria-hidden="true" size={14} /> : null}
-              {action.label}
-            </button>
-          </article>;
-        })()}
-      </div>
-      <p className="v2-runtime-boundary">
-        {t("启用调试模式会重启应用。开启完全访问前，先暂停任务并等待资源释放，重启后需重新确认。", "Debug mode restarts the app. Pause the task and wait for resources to be released before enabling full access. Confirm access again after restart.")}</p>
+  const action = actionState(current, restartEnabled, t);
+  return <section aria-labelledby={titleID} className="v2-settings-section">
+    <h2 id={titleID}>{t("调试运行时", "Debug runtime")}</h2>
+    <div className="v2-setting-row" role="group" aria-label={t("调试运行时能力", "Debug runtime capabilities")}>
+      <div><strong className="v2-runtime-state">{status.label}</strong>
+        <span>{status.detail}</span></div>
+      <div className="v2-setting-value"><button aria-label={action.label} disabled={action.disabled || mutation.isPending || restarting}
+        className="v2-settings-button" onClick={beginActivation} type="button">
+        {mutation.isPending ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
+          : !action.disabled ? <RotateCw aria-hidden="true" size={14} /> : null}
+        {action.label}
+      </button></div>
     </div>
     <V2HighRiskActivationDialog error={mutation.isError
       ? desktopErrorMessage(mutation.error) : undefined}

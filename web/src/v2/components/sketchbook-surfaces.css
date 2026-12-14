@@ -69,11 +69,11 @@
     }
     .about-universal-code > h1 { margin-inline: auto; margin-bottom: 18px; }
     .about-universal-code > h1::after { inset-inline: 0; margin-inline: auto; }
-    :is(.connection-heading, .about-mark) .universal-code-brand-icon { filter: grayscale(1); }
+    :is(.connection-heading, .v2-about) .universal-code-brand-icon { filter: grayscale(1); }
 
     /* Frame whole groups. Keep the rows, field labels and data tables unadorned. */
     :is(
-      .v2-settings-card, .v2-connection-task, .v2-archive-list, .v2-provider-list,
+      .v2-provider-list,
       .v2-history-collections, .v2-record-list:not(:empty), .v2-automations-page .automation-mode-picker
     ) {
       background-color: var(--universal-code-surface-solid);

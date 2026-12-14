@@ -366,6 +366,75 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await expect(draft).toHaveValue("保留这段草稿");
 });
 
+test("settings search reopens tools and preserves the draft through a narrow domain review", async ({ page }) => {
+  await connect(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const draft = page.getByRole("textbox", { name: "开始新对话" });
+  await draft.fill("等我调整好设置再发");
+  await button("设置").click();
+  const search = page.getByRole("searchbox", { name: "搜索设置" });
+  for (const [term, tab] of [["PowerShell", "终端"], ["LSP", "语言服务"], ["MCP", "MCP 服务"]]) {
+    await search.fill(term);
+    await search.press("Enter");
+    await expect(search).toHaveValue("");
+    await expect(page.getByRole("tab", { name: tab, exact: true, selected: true })).toBeVisible();
+  }
+  await page.getByRole("tab", { selected: true }).press("End");
+  await expect(page.getByRole("tab", { name: "插件", selected: true })).toBeFocused();
+  for (const title of ["模型价格", "模型价格", "模型诊断"]) {
+    await search.fill(title);
+    await search.press("Enter");
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(button(title)).toBeFocused();
+  }
+
+  await button("网页访问").click();
+  await button("编辑域名").click();
+  const editor = page.getByRole("dialog", { name: "编辑域名" });
+  const input = editor.getByRole("textbox");
+  await expect(input).toBeFocused();
+  await page.setViewportSize({ width: 380, height: 480 });
+  await input.fill("*.example.org");
+  await expect(editor.getByRole("alert")).toBeVisible();
+  await expect(button("检查域名")).toBeDisabled();
+  const domains = "docs.example.org\nHTTPS://Docs.example.org:443/";
+  await input.fill(domains);
+  await button("检查域名").click();
+  const review = page.getByRole("dialog");
+  await expect(review.getByRole("listitem")).toHaveCount(1);
+  await expect(review).toBeInViewport({ ratio: 1 });
+  expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(button("返回编辑")).toBeFocused();
+  await button("返回编辑").click();
+  await expect(input).toHaveValue(domains);
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("编辑域名")).toBeFocused();
+
+  // Selecting a result closes the compact sidebar. Its own focus restoration
+  // must not steal focus back from the newly opened dialog.
+  await button("显示侧栏").click();
+  await search.fill("定价");
+  await search.press("Enter");
+  const pricing = page.getByRole("dialog", { name: "模型价格" });
+  await expect(pricing.locator(":focus")).toHaveCount(1);
+  const chooser = page.waitForEvent("filechooser");
+  await pricing.getByRole("button", { name: "选择 JSON 文件" }).click();
+  const json = '{"protocol_version":"price_snapshot.v1","id":"preview-only"}';
+  await (await chooser).setFiles({ name: "prices.json", mimeType: "application/json", buffer: Buffer.from(json) });
+  await expect(pricing.getByRole("textbox", { name: "价格文档" })).toHaveValue(json);
+  await expect(pricing.getByRole("button", { name: "导入价格表" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(button("模型价格")).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await button("返回应用").click();
+  await expect(draft).toHaveValue("等我调整好设置再发");
+});
+
 test("a new chat keeps both model menu levels clear of the title bar as the window shrinks", async ({ page }) => {
   await connect(page);
   const trigger = page.getByRole("button", { name: /^模型路由/ });
@@ -394,10 +463,11 @@ test("a new chat keeps both model menu levels clear of the title bar as the wind
 test("long model IDs wrap inside their columns and keyboard focus clears the sticky provider actions", async ({ page }) => {
   await connect(page);
   await page.getByRole("button", { name: "接入模型", exact: true }).click();
-  await page.getByRole("button", { name: "打开自定义模型配置" }).click();
-  await page.getByRole("button", { name: "添加供应商", exact: true }).click();
+  await page.getByRole("button", { name: "自定义供应商", exact: true }).click();
+  await page.getByRole("tab", { name: "模型列表" }).click();
   const models = page.getByRole("textbox", { name: "模型列表" });
   await models.fill("team/DeepCoderAutocompletionProductionReviewEngineReleaseCandidate\nacme-pro");
+  await page.getByRole("tab", { name: "搜索与图片" }).click();
   const images = page.getByRole("region", { name: "图片输入" });
   await expect(images.getByRole("combobox")).toHaveCount(2);
   for (const [width, height] of [[1280, 720], [390, 844], [840, 550]]) {
@@ -409,8 +479,10 @@ test("long model IDs wrap inside their columns and keyboard focus clears the sti
     })).toBe(true);
   }
 
+  await page.getByRole("tab", { name: "模型列表" }).click();
   await models.fill("acme-pro\nacme-extra");
-  const firstField = page.getByPlaceholder("例如 acme-ai");
+  await page.getByRole("tab", { name: "连接" }).click();
+  const firstField = page.getByRole("textbox", { name: "供应商 ID" });
   const save = page.locator(".v2-provider-actions button[type=submit]");
   await firstField.focus();
   for (const [key, destination] of [["Tab", save], ["Shift+Tab", firstField]] as const) {

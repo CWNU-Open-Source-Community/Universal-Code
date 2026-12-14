@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { SettingsDialog } from "./settings-ui";
 import { useLocale } from "../../lib/locale";
 
 export type UsageDay = { date: string; total_tokens: number; calls: number };
@@ -21,7 +22,9 @@ export function UsageTrend({ days }: { days: UsageDay[] }) {
   const { locale, t } = useLocale();
   const titleID = useId();
   const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const byMonth = days.length > 180;
+  const detailsTitle = byMonth ? t("每月明细", "Monthly details") : t("每日明细", "Daily details");
   const points: Array<{ date: string; total: number }> = [];
   for (const day of days) {
     const date = byMonth ? day.date.slice(0, 7) : day.date;
@@ -39,12 +42,14 @@ export function UsageTrend({ days }: { days: UsageDay[] }) {
   const dateLabel = (date: string) => byMonth ? date : date.slice(5).replace("-", "/");
   return <section className="v2-usage-trend" aria-labelledby={titleID}>
     <header className="v2-usage-section-heading"><h2 id={titleID}>{t("用量趋势", "Usage over time")}</h2>
-      <span>{byMonth ? t("按月", "Monthly") : t("按日", "Daily")}{" / "}{t("峰值", "Peak")} {compact.format(peak)}</span></header>
+      <div className="v2-settings-actions"><span>{byMonth ? t("按月", "Monthly") : t("按日", "Daily")}{" / "}{t("峰值", "Peak")} {compact.format(peak)}</span>
+        <button type="button" className="v2-settings-button" onClick={() => setDetailsOpen(true)}>{detailsTitle}</button>
+      </div></header>
     <div className="v2-usage-plot"><div className="v2-usage-y-axis" aria-hidden="true">
       {(peak > 0 ? [1, 0.5, 0] : [0]).map((fraction) => <span key={fraction} style={{ top: `${(bottom - fraction * (bottom - top)) / height * 100}%` }}>{compact.format(peak * fraction)}</span>)}
     </div><svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={t(
-      `${byMonth ? "每月" : "每日"} Token 用量，峰值 ${peak.toLocaleString(locale)}。下方可展开明细。`,
-      `${byMonth ? "Monthly" : "Daily"} token usage, peak ${peak.toLocaleString(locale)}. Expand the details below for values.`)}>
+      `${byMonth ? "每月" : "每日"} Token 用量，峰值 ${peak.toLocaleString(locale)}。`,
+      `${byMonth ? "Monthly" : "Daily"} token usage, peak ${peak.toLocaleString(locale)}.`)}>
       {(peak > 0 ? [0, 0.5, 1] : [0]).map((fraction) => <line key={fraction} className="v2-usage-gridline" x1={left} x2={width - right} y1={bottom - fraction * (bottom - top)} y2={bottom - fraction * (bottom - top)} />)}
       {coordinates.length > 1 && <><polygon className="v2-usage-area" points={`${left},${bottom} ${line} ${width - right},${bottom}`} />
         <polyline className="v2-usage-line" points={line} /></>}
@@ -53,12 +58,12 @@ export function UsageTrend({ days }: { days: UsageDay[] }) {
     {points.length > 0 && <div className="v2-usage-axis-labels"><span>{dateLabel(points[0].date)}</span>
       {points.length > 2 && <span>{dateLabel(points[Math.floor(points.length / 2)].date)}</span>}
       {points.length > 1 && <span>{dateLabel(points[points.length - 1].date)}</span>}</div>}
-    <details className="v2-usage-daily-details"><summary>{byMonth ? t("每月明细", "Monthly details") : t("每日明细", "Daily details")}</summary>
-      <div tabIndex={0} role="region" aria-label={t("用量明细", "Usage details")}><table>
+    <SettingsDialog open={detailsOpen} title={detailsTitle} onClose={() => setDetailsOpen(false)}>
+      <div className="v2-usage-daily-details" role="region" aria-label={t("用量明细", "Usage details")}><table>
         <thead><tr><th scope="col">{t("日期", "Date")}</th><th scope="col">Token</th></tr></thead>
         <tbody>{points.map((point) => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.total.toLocaleString(locale)}</td></tr>)}</tbody>
       </table></div>
-    </details>
+    </SettingsDialog>
   </section>;
 }
 
