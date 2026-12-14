@@ -1502,11 +1502,16 @@ describe("V2 custom Provider settings", () => {
     const controls = createClient([provider()]);
     const user = userEvent.setup();
     renderSettings(controls.client);
-    await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
-    const remove = await screen.findByRole("button", { name: "移除密钥" });
+    // The editor must focus before the next frame, even if a dialog opens immediately.
+    fireEvent.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    expect(screen.getByLabelText("显示名称")).toHaveFocus();
+    const remove = screen.getByRole("button", { name: "移除密钥" });
     await user.click(remove);
-    expect(screen.getByRole("dialog", { name: "移除 Acme AI 的密钥？" })).toBeVisible();
+    const confirmation = screen.getByRole("dialog", { name: "移除 Acme AI 的密钥？" });
+    expect(confirmation).toBeVisible();
+    expect(within(confirmation).getByRole("button", { name: "关闭" })).toHaveFocus();
     await user.keyboard("{Escape}");
+    expect(confirmation).not.toBeInTheDocument();
     await waitFor(() => expect(remove).toHaveFocus());
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
     await user.click(remove);

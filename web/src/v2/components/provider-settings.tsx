@@ -1,5 +1,5 @@
 import { useLocale, type LocaleText } from "../../lib/locale";
-import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, Check, ChevronRight, CircleAlert, KeyRound, LoaderCircle,
@@ -624,10 +624,9 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
     setDraft(existing ? draftFromDefinition(existing) : draftFromPreset(initialPreset));
   }, [definitions.data, initialPreset]);
 
-  useEffect(() => {
-    if (!draft) return;
-    const frame = requestAnimationFrame(() => firstFieldRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
+  useLayoutEffect(() => {
+    // A deferred focus can steal keyboard input from a newly opened confirmation.
+    if (draft) firstFieldRef.current?.focus();
   }, [draft !== null, draft?.existing?.id]);
 
   const openEditor = (next: ProviderDraft, trigger: HTMLElement) => {
