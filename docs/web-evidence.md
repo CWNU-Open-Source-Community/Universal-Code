@@ -4,18 +4,19 @@
 
 ## 当前搜索配置 / Current search setup
 
-在桌面 **设置 → 模型** 中连接供应商，在其搜索设置中选择策略：
+在 **设置 → 模型** 中选择供应商，打开 **搜索与图片 → 搜索方式**。新建的 DeepSeek 官方 Responses 连接默认使用供应商内置搜索。已有连接保留上次保存的选择。
 
 | 策略 / Strategy | 行为 / Behavior |
 | --- | --- |
-| 自动 / Auto | 优先使用已声明且通过验证的供应商原生搜索；否则只回退到已配置的 SearXNG。Prefers qualified provider-native search; falls back only to configured SearXNG. |
-| 供应商原生 / Provider native | 使用当前模型服务的原生搜索能力；兼容 Responses API 本身不足以证明支持 `web_search`。Requires actual native search support, not just Responses API compatibility. |
+| 自动选择 / Automatic | 优先使用已声明且通过验证的供应商原生搜索；否则只回退到已配置的 SearXNG。Prefers qualified provider-native search; falls back only to configured SearXNG. |
+| 供应商内置搜索 / Provider search | 使用当前模型服务的原生搜索能力；兼容 Responses API 本身不足以证明支持 `web_search`。Requires actual native search support, not just Responses API compatibility. |
 | SearXNG | 使用下方显式配置的服务。Uses the explicitly configured endpoint below. |
-| DuckDuckGo | 需要明确选择，可能遇到机器人验证；不会静默启用。Explicit selection only; bot challenges can make it unavailable. |
+| 普通网页搜索 / Web search (DuckDuckGo) | 需要明确选择，可能遇到机器人验证。Bot challenges can make this opt-in service unavailable. |
+| 关闭 / Off | 不使用联网搜索。Disables web search. |
 
-原生搜索首次真实调用仍需验证，可能产生供应商费用。连接诊断失败、额度不足、搜索能力不支持与网页抓取失败是不同原因，应按界面提示分别处理。连接了模型不等于搜索已经可用。
+配置页不发起搜索。首次实际搜索会验证模型能力，可能产生供应商费用。查询近期进展时，模型可从不同角度检索，再按作者、版本或机构追查原始来源。查看链接时请区分事件日期和页面更新时间。输入框下的缓存命中率统计模型输入 Token。
 
-Configure the strategy under **Settings → Models** for the selected provider. Initial native-search validation can incur provider charges. Model connectivity, available quota, search support, and page retrieval are separate checks.
+In **Settings → Models**, select a provider and open **Search and images → Search method**. New official DeepSeek Responses connections use provider search by default. Existing connections keep their saved choice. The first search verifies support and may incur provider charges. For recent developments, the model can follow up on authors, releases or organizations to find original sources. Page updates may postdate an event. The cache hit rate below the composer measures cached model input tokens.
 
 ### GitHub、Hacker News 与 RSS/Atom
 

@@ -16,7 +16,7 @@
 
 - 官方 DeepSeek Responses 预设默认选用 `provider_native`。实际发出的模型名决定工具类型。Flash 使用 [DeepSeek 联网工具](https://api-docs.deepseek.com/zh-cn/guides/web_tools/) 的 `deepseek_web_search`，V4 Pro 使用 [Responses API](https://api-docs.deepseek.com/guides/responses_api/) 的 `web_search`。两种声明互斥。未知模型、未适配的过滤条件或无效配置不能假装具备能力。别名按映射后的模型判定。
 - 配置页面不发验证查询。第一次实际搜索使用用户的问题。只有服务端完成的搜索动作中的可用 HTTPS 来源才能成为供应商引用。回答正文、伪造的 JSON、未执行工具的纯文本都不能充当证据。模型没有执行查询时限制本轮重复调用，不让一次回答锁住后续问题。
-- 用户明确保存的关闭、DuckDuckGo 或 SearXNG 配置保持原样。旧版用户可在“接入模型 → DeepSeek → 搜索策略”选“供应商原生”。没有自动转向[单独计费的 Search API](https://api-docs.deepseek.com/guides/search/)，没有替换模型、追加密钥或扩大权限。
+- 用户明确保存的关闭、DuckDuckGo 或 SearXNG 配置保持原样。已有连接可在“设置 → 模型”中打开 DeepSeek 的“搜索与图片”页，将“搜索方式”改为“供应商内置搜索”。没有自动转向[单独计费的 Search API](https://api-docs.deepseek.com/guides/search/)，没有替换模型、追加密钥或扩大权限。
 - 代理连接保留公网地址校验、域名证书校验及原有代理。多个已校验地址可在发送 HTTP 内容前选择可用连接。证书错误不重试，提交后的 POST 不重放。网页继续遵守站点读取规则。
 - “允许一次”只授权当前操作。“本对话允许此站点”只对当前对话中的确切主机生效。若拒绝，同轮换个问题再次请求相同页面也不会重新弹卡。引用已保存的正文仍须核对本次运行、来源、快照、正文状态与引用范围。
 
