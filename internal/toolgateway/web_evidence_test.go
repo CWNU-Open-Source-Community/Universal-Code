@@ -61,6 +61,10 @@ func TestWebEvidenceDefinitionsAndPayloadsAreClosed(t *testing.T) {
 		t.Fatal("returned definition mutated the registry")
 	}
 
+	if !strings.Contains(fresh.Description, "web_search.v1") || !strings.Contains(string(fresh.InputSchema), `"version":{"type":"string","const":"web_search.v1"}`) {
+		t.Fatal("model must see the required search protocol version")
+	}
+
 	valid := map[ToolName]json.RawMessage{
 		WebSearchTool: json.RawMessage("{\"version\":\"web_search.v1\",\"query\":\" public\\n  spec \",\"limit\":3}"),
 		SourceSearchTool: json.RawMessage(
@@ -96,6 +100,7 @@ func TestWebEvidenceDefinitionsAndPayloadsAreClosed(t *testing.T) {
 		payload string
 	}{
 		{WebSearchTool, `{"version":"web_search.v1","query":"x","limit":1,"authority":true}`},
+		{WebSearchTool, `{"query":"x","limit":1}`},
 		{WebSearchTool, `{"version":"web_search.v0","query":"x","limit":1}`},
 		{SourceSearchTool, `{"version":"source_search.v1","connectors":["auto","github"],"query":"x","limit":1}`},
 		{SourceSearchTool, `{"version":"source_search.v1","connectors":["rss"],"query":"x","limit":1}`},

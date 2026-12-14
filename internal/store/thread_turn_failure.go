@@ -185,6 +185,9 @@ func (s *SQLiteStore) EndFailedThreadTurn(ctx context.Context, threadID, runID, 
 	if err := settleFileApplyBeforeBoundaryFailureTx(ctx, tx, run, checkpoint, handoff); err != nil {
 		return empty, false, err
 	}
+	if err := settleCancelledWebSearchesTx(ctx, tx, run, checkpoint, handoff); err != nil {
+		return empty, false, err
+	}
 	if err := requireThreadToolEffectsSettledTx(ctx, tx, runID); err != nil {
 		return empty, false, err
 	}

@@ -313,6 +313,14 @@ describe.each(["menu", "settings"] as const)("V2ApprovalModeControl pre-creation
     if (variant === "menu") await user.click(screen.getByRole("button", { expanded: false }));
   }
 
+  it("locks the selected mode during creation without announcing an unrelated permission update", async () => {
+    const view = render(<V2ApprovalModeControl {...props({ variant, selectionOnly: true, pending: true })} />);
+    expect(view.container.querySelector(".v2-permission-control")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText(/正在更新权限/)).not.toBeInTheDocument();
+    await open(userEvent.setup());
+    for (const choice of screen.getAllByRole(role)) expect(choice).toBeDisabled();
+  });
+
   it("confirms the choice once without presenting a running activation", async () => {
     const user = userEvent.setup();
     const initial = props({ variant, selectionOnly: true });

@@ -2469,6 +2469,29 @@ describe("APIClient", () => {
     await expect(client.pollPublicModelStream("run-1")).resolves.toEqual(publicModelStreamData);
   });
 
+  it.each([0, 4, 5, 9, 24, 101, 217, 218, -1, 5.5])(
+    "checks the same execution round %s for live model polls and saved transcripts", async (round) => {
+      const snapshot = { ...publicModelStreamData, call: { ...publicModelStreamData.call, tool_round: round } };
+      const item = { version: "thread_transcript.v1", id: "event-1", canonical_id: "item-1",
+        run_id: "run-1", run_ordinal: 1, sequence: 9, activity_type: "checkpoint", stage: "started",
+        kind: "model_call", source: "harness", title: "Call", tool_round: round, verifiable: true,
+        instruction_authorized: false, provisional: false, durable: true, created_at: snapshot.call.started_at };
+      vi.stubGlobal("fetch", vi.fn()
+        .mockResolvedValueOnce(Response.json({ version: "api.v1", request_id: "poll",
+          data: { version: "model_public_stream_poll.v1", active: true, snapshot } }))
+        .mockResolvedValueOnce(Response.json({ version: "api.v1", request_id: "history",
+          data: [item], page: { limit: 100 } })));
+      const client = new APIClient("read-secret", "/api/v1");
+      const history = () => client.getPage("/threads/thread-1/transcript", { limit: 100 });
+      if (Number.isInteger(round) && round >= 0 && round <= 217) {
+        await expect(client.pollPublicModelStream("run-1")).resolves.toEqual(snapshot);
+        await expect(history()).resolves.toMatchObject({ items: [item] });
+      } else {
+        await expect(client.pollPublicModelStream("run-1")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+        await expect(history()).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+      }
+    });
+
   it("rejects contradictory public model stream poll projections", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({

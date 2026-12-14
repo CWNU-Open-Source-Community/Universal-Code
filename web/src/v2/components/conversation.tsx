@@ -1,4 +1,4 @@
-import { fullPermissionNotReadyMessage, localUIMessage } from "../../lib/local-ui-message";
+import { localUIMessage } from "../../lib/local-ui-message";
 import { Fragment, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +38,8 @@ import { V2ThreadContext } from "./thread-context";
 import { V2ComposerStats } from "./composer-stats";
 import { V2ThreadPinPrompt } from "./thread-context-controls";
 import { V2ThreadPlanControl } from "./thread-plan";
-import { useV2ThreadSubmissions, useV2ThreadTurn, V2SubmissionError, V2RecoveredSubmissionError, removeV2Submission, v2TurnFailed, v2TurnOutcomeKnown, v2TurnWasNotQueued, type V2TurnInput } from "../use-thread-turn";
+import { useV2ThreadSubmissions, useV2ThreadTurn, V2SubmissionError, V2RecoveredSubmissionError, removeV2Submission, v2TurnFailed, v2TurnNeedsStopCheck, v2TurnOutcomeKnown, v2TurnWasNotQueued, type V2TurnInput } from "../use-thread-turn";
+import { V2SubmissionNotice, type SubmissionObservation } from "./submission-notice";
 import { inspectV2SteeringRequest, inspectV2TurnRequest } from "../recovery-api";
 import { useV2RecoveryStore } from "../recovery-storage";
 import { settleRecoveryTurn } from "../recovery-session";
@@ -290,7 +291,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const recovery = useV2RecoveryStore();
   const checkedRecovery = useRef(new Set<string>());
   const [checking, setChecking] = useState<string[]>([]);
-  const [observations, setObservations] = useState<Record<string, string>>({});
+  const [observations, setObservations] = useState<Record<string, SubmissionObservation>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [exportThreadID, setExportThreadID] = useState<string | null>(null);
   useEffect(() => setExportThreadID(null), [threadID]);
@@ -436,10 +437,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       const result = input.deliveryMode === "steer"
         ? await inspectV2SteeringRequest(client, input)
         : await inspectV2TurnRequest(client, input);
+      if ("workspace_id" in result && result.workspace_id !== input.workspaceID) {
+        throw new Error(t("消息所属项目不匹配。", "The message belongs to a different project."));
+      }
       if (result.state === "not_received" || (result.state === "received" && !result.message_id)) {
-        setObservations((current) => ({ ...current, [input.operationKey]: result.state === "not_received"
-          ? t("服务端暂未找到原提交。请继续核对；确认需要重试时，可主动发送原消息。", "The original submission was not found on the server. Check again, or explicitly resend the original message if needed.")
-          : t("原提交已登记，但消息尚未入队。可以继续核对，或主动继续提交原消息。", "The submission was recorded, but the message has not been queued. Check again or explicitly resume the original submission.") }));
+        setObservations((current) => ({ ...current, [input.operationKey]: result.state === "not_received" ? "not_received" : "reserved" }));
         return "unresolved";
       }
       const accepted = result.state !== "rejected" &&
@@ -466,20 +468,26 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       ]);
       return accepted ? "accepted" : "rejected";
     } catch (error) {
-      setObservations((current) => ({ ...current, [input.operationKey]: t("暂时无法读取原提交结果，原消息和新草稿均已保留。", "Could not read the original submission result. The original message and new draft are kept.") }));
+      setObservations((current) => ({ ...current, [input.operationKey]: "unavailable" }));
       throw new V2SubmissionError(input, error);
     } finally { setChecking((current) => current.filter((key) => key !== input.operationKey)); }
   };
-  useEffect(() => {
-    for (const { input, error } of submissions) {
-      if (!(error instanceof V2RecoveredSubmissionError) || checkedRecovery.current.has(input.operationKey)) continue;
-      checkedRecovery.current.add(input.operationKey);
-      void confirmSubmission(input).catch(() => undefined);
-    }
-  }, [submissions]);
   const executionQuery = useV2ThreadExecution(client, threadID);
   const confirmedExecution = client.hasThreadExecutionRead === true && !executionQuery.isError &&
     executionQuery.data?.thread_id === threadID ? executionQuery.data : undefined;
+  const interrupted = confirmedExecution?.state === "idle" && confirmedExecution.last_turn_interrupted;
+  const needsInspection = (input: V2TurnInput, error: unknown) => Boolean(recovery && error && !v2TurnOutcomeKnown(error) &&
+    (error instanceof V2RecoveredSubmissionError || (input.deliveryMode !== "steer" &&
+      typeof client.inspectThreadTurnRequest === "function" && (interrupted || v2TurnNeedsStopCheck(error)))));
+  useEffect(() => {
+    for (const { input, error } of submissions) {
+      // A stop receipt belongs to the execution, not every queued follow-up.
+      // Read the original operation before retiring its exact draft or key.
+      if (!needsInspection(input, error) || checkedRecovery.current.has(input.operationKey)) continue;
+      checkedRecovery.current.add(input.operationKey);
+      void confirmSubmission(input).catch(() => undefined);
+    }
+  }, [submissions, interrupted, recovery, client]);
   const stopAction = useV2ThreadStop(client, threadID, confirmedExecution);
   const scrollRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -575,6 +583,20 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const queueQuery = useV2QueuedMessagesQuery(client, queueBinding, false);
   const eventStream = useRunEventStream(client, streamEnabled ? streamRunID : "");
   const publicStream = usePublicModelStream(client, streamRunID, streamEnabled);
+  // Keep the first retries quiet while the other stream and durable history continue to update.
+  const progressStopped = Boolean(eventStream.status === "stopped" && eventStream.error ||
+    publicStream.status === "stopped" && publicStream.error);
+  const progressRetrying = Boolean(eventStream.status === "reconnecting" && eventStream.error ||
+    publicStream.status === "reconnecting" && publicStream.error);
+  const [delayedRunID, setDelayedRunID] = useState("");
+  useEffect(() => {
+    if (!progressRetrying) {
+      setDelayedRunID("");
+      return;
+    }
+    const timer = window.setTimeout(() => setDelayedRunID(streamRunID), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [progressRetrying, streamRunID]);
   const latestTranscriptQuery = useV2ThreadTranscript(client, threadID, {
     // Events drive ordinary updates. A slower head-only check also covers a
     // quiet connection or a durable write that follows its notification.
@@ -607,17 +629,18 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     }
   }, [streamRunID, threadID]);
   const previousStream = useRef<{ threadID: string; runID: string; enabled: boolean;
-    events: string; finalizing: boolean } | null>(null);
+    events: string; model: string; finalizing: boolean } | null>(null);
   useEffect(() => {
     const previous = previousStream.current;
     const finalizing = publicStream.status === "finalizing" || Boolean(previous?.threadID === threadID &&
       previous.runID === streamRunID && previous.finalizing);
     const modelSettled = finalizing && publicStream.status === "waiting";
     previousStream.current = { threadID, runID: streamRunID, enabled: streamEnabled,
-      events: eventStream.status, finalizing: finalizing && !modelSettled && streamEnabled };
+      events: eventStream.status, model: publicStream.status, finalizing: finalizing && !modelSettled && streamEnabled };
     if (!previous || previous.threadID !== threadID) return;
     const finished = previous.enabled && (!streamEnabled || previous.runID !== streamRunID);
-    const reconnected = previous.events === "reconnecting" && eventStream.status === "live";
+    const reconnected = previous.events === "reconnecting" && eventStream.status === "live" ||
+      previous.model === "reconnecting" && (publicStream.status === "live" || publicStream.status === "waiting");
     if (finished || modelSettled || reconnected) {
       // If an older read is still in flight, request one sequential catch-up
       // pass so it cannot hide a terminal write or a changed historical status.
@@ -680,8 +703,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     return contents;
   }, [submissions, confirmedSubmission, durableNarrative, threadID, submissionWorkspaceID]);
   const failedSubmissions = submissions.filter(({ pending, error }) => !pending && error);
-  const submissionNotices = failedSubmissions.filter(({ error }) => !(error instanceof APIRequestError &&
-    error.turnFailed && narrativeRepresentsFailedSubmission(durableNarrative, threadID, error.turnFailure)));
   const isPaginatingOlder = useCallback(() => olderScrollAnchorRef.current?.threadID === threadID, [threadID]);
   const handleAfterScrollStateChange = useCallback(() => { reportReplyReadingRef.current(); }, []);
   const scrollMemory = useV2ScrollMemory({
@@ -860,8 +881,18 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const currentRun = detail.active_run ?? detail.last_run;
   const stoppedInTranscript = visibleNarrative.findLast((entry) => entry.kind === "user" ||
     (entry.kind === "notice" && entry.stoppedRunID === currentRun.id))?.kind === "notice";
-  const stoppedInExecution = confirmedExecution?.state === "idle" && confirmedExecution.last_turn_interrupted &&
+  const stoppedSubmission = (error: unknown) => error instanceof APIRequestError && error.turnFailed &&
+    error.code === "CANCELLED" && error.turnFailure?.thread_id === threadID && error.turnFailure.run_id === currentRun.id;
+  const stoppedInExecution = (interrupted || !turnSubmitting && stoppedSubmission(failedSubmissions.at(-1)?.error)) &&
     detail.recovery?.run_id !== currentRun.id;
+  const submissionNotices = failedSubmissions.filter(({ error }) => !stoppedSubmission(error) && !(error instanceof APIRequestError &&
+    error.turnFailed && narrativeRepresentsFailedSubmission(durableNarrative, threadID, error.turnFailure)));
+  const canSubmit = client.hasThreadControl && detail.thread.status === "active";
+  const checkingSubmission = (input: V2TurnInput, error: unknown) => checking.includes(input.operationKey) ||
+    (!observations[input.operationKey] && needsInspection(input, error));
+  const submissionBlocked = reconciling || failedSubmissions.some(({ input, error }) => checkingSubmission(input, error)) ||
+    executionQuery.data?.state === "stopping" ||
+    executionQuery.data?.state === "stop_failed";
   currentRunIDRef.current = currentRun.id;
   const workspace = workspaces.find(({ id }) => id === detail.thread.workspace_id);
   const runActive = executionQuery.data ? executionQuery.data.state !== "idle"
@@ -899,7 +930,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       if (outcome === "unresolved") {
         if (recovery) {
           if (JSON.stringify([input.deliveryMode ?? "next_turn", input.content, input.files ?? [], imageIdentities(input.images), fileAttachmentIdentities(input.attachments), mcpReferenceIdentities(input.mcpReferences)]) === fingerprint) { await submitTrackedTurn(input); return; }
-          throw new V2SubmissionError(input, new Error(t("原提交尚未确认。新草稿已保留，请先核对或继续提交原消息。", "The original submission is unconfirmed. Your new draft is kept; check or retry the original message first.")));
+          throw new V2SubmissionError(input, new Error(t("请先核对或重发原消息。新草稿已保留。", "The original submission is unconfirmed. Your new draft is kept; check or retry the original message first.")));
         }
         replaced = input.operationKey;
       }
@@ -953,8 +984,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     execution: executionQuery.data, executionReadable: client.hasThreadExecutionRead === true,
     executionError: executionQuery.isError, submitting: turnSubmitting, reconciling,
     snapshot: liveSnapshot, streamStatus: publicStream.status,
-    progressError: Boolean(eventStream.error || publicStream.error || transcriptQuery.isError),
-    transcript: transcriptItems }, t);
+    progressError: progressStopped ? "stopped" : progressRetrying && delayedRunID === streamRunID ? "reconnecting" : undefined,
+    transcript: transcriptQuery.isError && !transcriptQuery.isFetchNextPageError ? [] : transcriptItems }, t);
   const appendDraftAndReveal = (content: string) => {
     if (content) onDraftChange?.(draft?.trim() ? `${draft}\n\n${content}` : content);
     setContextOpen(false);
@@ -1177,28 +1208,22 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
           onBranch={client.hasThreadControl && onBranchCreated ? branchReply : undefined} onOpenThread={onOpenThread}
           onCompose={client.hasThreadControl && onDraftChange && detail.thread.status !== "archived" ? composeMessage : undefined} />
         {submissionNotices.map(({ input, error }) =>
-          <div className="v2-notice tone-warning" key={input.operationKey} role="alert">
-            <p>{v2TurnWasNotQueued(error) ? t("这条消息未入队，草稿与引用已保留。请重新选择、移除引用或处理当前限制后重试。", "This message was not queued. Your draft and references are kept. Update the references or resolve the current restrictions, then retry.")
-              : v2TurnFailed(error) && error instanceof APIRequestError && error.code === "FAILED_PRECONDITION" && error.message === fullPermissionNotReadyMessage ? localUIMessage(fullPermissionNotReadyMessage, t)
-              : v2TurnFailed(error) ? t("本轮执行未完成，失败记录与已完成的修改会保留。可以直接发送“继续”或补充要求。", "This turn did not finish. The failure history and completed changes are kept. Send “continue” or add instructions.")
-              : observations[input.operationKey] ?? t("暂时无法确认这条消息的结果。草稿与引用已保留；发送新要求时会先核对原提交，也可以重试核对。", "The result of this message is not yet confirmed. Your draft and references are kept. Sending new instructions will first check the original submission; you can also retry the check.")}</p>
-            <details><summary>{t("查看原因", "Show reason")}</summary>{error instanceof Error ? localUIMessage(error.message, t) : t("请求失败", "Request failed")}</details>
-            {!v2TurnOutcomeKnown(error) &&
-              <button disabled={turnSubmitting || checking.includes(input.operationKey)} onClick={() => {
-                void confirmSubmission(input).catch(() => undefined);
-              }} type="button">{checking.includes(input.operationKey) ? t("正在核对…", "Checking…") : t("重试核对", "Retry check")}</button>}
-            {recovery && observations[input.operationKey] && !v2TurnOutcomeKnown(error) &&
-              <button disabled={turnSubmitting || checking.includes(input.operationKey)} onClick={() => {
-                void submitTrackedTurn(input).then(() => {
-                  if (!managedDraft && !input.draftVersion && draft === (input.draft ?? input.content)) onDraftChange?.("", draft);
-                }).catch(() => undefined);
-              }} type="button">{t("继续提交原消息", "Continue original submission")}</button>}
-            {onDraftChange && <button disabled={draft?.trim() === input.content.trim()}
-              onClick={() => appendDraftAndReveal(input.content)}
-              type="button">{draft?.trim() ? t("添加到草稿", "Add to draft") : t("放回输入框", "Restore to editor")}</button>}
-          </div>)}
-        {(eventStream.error || publicStream.error) && working && <div className="v2-notice tone-warning"
-          role="status">{t("实时进度暂不可用；持久工作记录仍会继续同步。", "Live progress is temporarily unavailable. Saved work history will continue to sync.")}</div>}
+          <V2SubmissionNotice key={input.operationKey} error={error} observation={observations[input.operationKey]}
+            busy={turnSubmitting || submissionBlocked} checking={checkingSubmission(input, error)}
+            onCheck={!v2TurnOutcomeKnown(error) && (recovery || canSubmit) ? () => {
+              void confirmSubmission(input).then((outcome) => {
+                if (outcome !== "unresolved" && document.activeElement === document.body) focusComposer();
+              }).catch(() => undefined);
+            } : undefined}
+            onResume={recovery && canSubmit && !v2TurnOutcomeKnown(error) ? () => {
+              void submitTrackedTurn(input).then(() => {
+                if (!managedDraft && !input.draftVersion && draft === (input.draft ?? input.content)) onDraftChange?.("", draft);
+                if (document.activeElement === document.body) focusComposer();
+              }).catch(() => undefined);
+            } : undefined}
+            append={Boolean(draft?.trim())}
+            onRestore={canSubmit && onDraftChange && input.content.trim() && draft?.trim() !== input.content.trim()
+              ? () => appendDraftAndReveal(input.content) : undefined} />)}
         {detail.active_run && <div className="v2-command-approvals">
           <ControlledCommandProposalPanel client={client} runID={currentRun.id} threadID={threadID} />
           <HostCommandProposalPanel client={client} runID={currentRun.id} threadID={threadID} />
@@ -1247,8 +1272,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       {executionQuery.data?.state === "stop_failed" && <p className="v2-composer-caption" role="alert">
         {t("停止尚未完成。请重试停止，确认后再发送；已受理的要求会保留。", "Stopping has not finished. Retry stopping and confirm before sending. Accepted instructions are kept.")}
       </p>}
-      {reconciling ? <p className="v2-composer-caption" role="status">{t("正在核对上次提交，避免重复执行。可以继续编辑，核对完成后再发送。", "Checking the previous submission to avoid duplicate execution. You can keep editing and send when the check finishes.")}</p>
-        : executionQuery.data?.state === "stopping" && <p className="v2-composer-caption" role="status">{t("正在停止执行。可以继续编辑，停止完成后再发送。", "Stopping execution. You can keep editing and send when stopping finishes.")}</p>}
+      {reconciling ? <p className="v2-composer-caption" role="status">{t("正在核对上次提交…", "Checking the last submission…")}</p>
+        : executionQuery.data?.state === "stopping" && <p className="v2-composer-caption" role="status">{t("正在停止，完成后可继续发送。", "Stopping. You can send again once stopped.")}</p>}
       {detail.recovery && <V2ThreadRunRecovery recovery={detail.recovery}
         approvalSaved={narrative.some((entry) => recoveryRepresentsNotice(entry, detail.recovery))} />}
       <p className={stoppedInExecution && !stoppedInTranscript ? "v2-composer-caption" : "sr-only"}
@@ -1276,12 +1301,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         </Fragment>}
       </div>}
       <div className="v2-shared-composer" ref={composerContainerRef} data-thread-id={threadID}>
-      <V2Composer client={client} disabled={!client.hasThreadControl ||
-        detail.thread.status !== "active"}
-        submitDisabled={reconciling || executionQuery.data?.state === "stopping" ||
-          executionQuery.data?.state === "stop_failed"}
+      <V2Composer client={client} disabled={!canSubmit}
+        submitDisabled={submissionBlocked}
         draft={draft} onDraftChange={onDraftChange}
-        onStartNextMessage={working && draft && onDraftChange && submittedContents.has(draft.trim())
+        onStartNextMessage={!managedDraft && working && draft && onDraftChange && submittedContents.has(draft.trim())
           ? () => onDraftChange("") : undefined}
         onStop={stopAction?.request} stopState={stopAction?.state}
         threadControls={(hasUnsentDraft) => <V2ThreadPlanControl client={client} threadID={threadID} runID={currentRun.id}

@@ -562,6 +562,56 @@ test("normal entry reads a real project file and retains the task after reload",
   } finally { await record(timings, info); }
 });
 
+test("a stopped turn checks delivery once and keeps the next draft editable", async ({ page }, info) => {
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  const composer = page.getByRole("textbox", { name: "继续对话", exact: true });
+  const message = "搜索吧";
+  const reason = "The earlier turn still has unresolved tool work; its recorded results must settle before a new turn";
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let posts = 0;
+  let inspections = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.endsWith("/turn-request") && request.method() === "GET") inspections++;
+  });
+  await page.route("**/api/v1/threads/*/turns", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    await held;
+    await route.fulfill({ status: 412, json: { version: "api.v1", request_id: "stopped-journey",
+      error: { code: "FAILED_PRECONDITION", message: reason } } });
+  });
+  await composer.fill(message);
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  try {
+    await expect.poll(() => posts).toBe(1);
+    await expect(page.getByText(message, { exact: true })).toHaveCount(1);
+    await expect(composer).toHaveValue("");
+    await composer.fill("先保留这条新草稿");
+  } finally {
+    release();
+  }
+  const notice = page.locator(".v2-submission-notice");
+  await expect(notice).toContainText("上次操作尚未结束");
+  await expect(notice.getByRole("button", { name: "重发原消息" })).toBeEnabled();
+  await expect(page.getByText(reason)).toHaveCount(0);
+  await expect(notice.getByRole("button", { name: "复制错误详情" })).toBeVisible();
+  await expect(composer).toHaveValue("先保留这条新草稿");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 680 });
+    await withinViewport(notice, page);
+    await withinViewport(composer, page);
+    const box = (await notice.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual((await composer.boundingBox())!.y);
+    expect(await notice.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(`stopped-${width}.png`), animations: "disabled" });
+  }
+  expect(posts).toBe(1);
+  expect(inspections).toBe(1);
+});
+
 test("queued message edits retain the composer and conversation after reload", async ({ page }, info) => {
   const browserNotice = page.getByRole("button", { name: "关闭浏览器提示", exact: true });
   // Older workbenches show this optional notice in the conversation. The queue

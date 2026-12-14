@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { APIClient } from "../api/client";
+import { APIRequestError, type APIClient } from "../api/client";
 import type { ThreadDetailView, ThreadView, WorkspaceView } from "../api/types";
 import { useConnectionStore } from "../state/connection";
 import { LocaleProvider } from "../lib/locale";
@@ -114,6 +114,9 @@ async function sendAndClose(f: ReturnType<typeof fixture>, content = "Original e
   await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(1));
   const originalCall = f.submit.mock.calls[0];
   expect(stored(`turn:${originalCall[2]}`)).toMatchObject({ content, operationKey: originalCall[2], files: originalFiles });
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "继续对话" })).toHaveValue(""));
+  expect(stored(`draft:thread:${thread.id}`)).toBe(content);
+  expect(stored(fileRecordKey)).toEqual(originalFiles);
   page.unmount();
   page.queries.clear();
   return { originalCall, originalFiles };
@@ -150,6 +153,91 @@ it("restores an unsent draft and exact selected file identities after a full Wor
   expect(f.submit).not.toHaveBeenCalled();
   expect(f.inspect).not.toHaveBeenCalled();
   expect(f.client.attachEvidence).not.toHaveBeenCalled();
+});
+
+it("shows a pending request once and keeps a new version with identical text after admission", async () => {
+  const f = fixture();
+  mount(f.client);
+  const user = userEvent.setup();
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  await user.type(input, "继续");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(input).toHaveValue(""));
+  expect(screen.getByText("继续").closest(".v2-user-turn")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "编写下一条" })).not.toBeInTheDocument();
+  const key = f.submit.mock.calls[0][2];
+  expect(stored(`turn:${key}`)).toMatchObject({ content: "继续" });
+  await user.type(input, "继续");
+  expect(input).toHaveValue("继续");
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
+  await act(async () => f.pending.resolve({ steering: { id: "original-message" } }));
+  await waitFor(() => expect(stored(`turn:${key}`)).toBeUndefined());
+  expect(input).toHaveValue("继续");
+  expect(stored(`draft:thread:${thread.id}`)).toBe("继续");
+  expect(f.submit).toHaveBeenCalledOnce();
+});
+
+const toolsPending = "The earlier turn still has unresolved tool work; its recorded results must settle before a new turn";
+const stopReference = { thread_id: thread.id, run_id: "run-recovery", message_id: "message-original", event_sequence: 42 };
+
+it.each(["sealed", "legacy"] as const)("retires a %s stopped request only once and accepts a fresh follow-up", async (mode) => {
+  const f = fixture();
+  Object.assign(f.client, { hasThreadExecutionRead: true, threadExecution: vi.fn().mockResolvedValue({
+    version: "thread_execution.v1", thread_id: thread.id, state: "idle", last_turn_interrupted: true,
+    queued_messages: 0, capability_grant: false }) });
+  f.submit.mockRejectedValueOnce(mode === "sealed"
+    ? new APIRequestError("stopped", "CANCELLED", 499, "request-stop", undefined, undefined, true, stopReference)
+    : new APIRequestError(toolsPending, "FAILED_PRECONDITION", 412, "request-stop"));
+  f.inspect.mockResolvedValue({ ...completed(), state: "failed", error_code: "turn_failed", turn_failure: stopReference });
+  const user = userEvent.setup();
+  mount(f.client);
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  await user.type(input, "搜索吧");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledOnce());
+  const key = f.submit.mock.calls[0][2];
+  await waitFor(() => expect(stored(`turn:${key}`)).toBeUndefined());
+  if (mode === "legacy") expect(f.inspect).toHaveBeenCalledWith(thread.id, key, undefined);
+  else expect(f.inspect).not.toHaveBeenCalled();
+  expect(await screen.findByText("已停止")).toHaveAttribute("role", "status");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重试核对" })).not.toBeInTheDocument();
+  expect(input).toHaveValue("");
+  f.submit.mockResolvedValue({ steering: { id: "next-message" } });
+  await user.type(input, "继续");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(2));
+  expect(f.submit.mock.calls[1][2]).not.toBe(key);
+  expect(f.submit.mock.calls[1][1].content).toBe("继续");
+});
+
+it("keeps an unverified follow-up after a stop and checks its exact key without resubmitting", async () => {
+  const f = fixture();
+  f.submit.mockRejectedValue(new APIRequestError(toolsPending, "FAILED_PRECONDITION", 412, "request-unknown"));
+  f.inspect.mockResolvedValueOnce({ ...completed(), workspace_id: "other-project" });
+  const user = userEvent.setup();
+  mount(f.client);
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  await user.type(input, "待核对");
+  await chooseFile(user, "README.md");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  const notice = await screen.findByText("上次操作尚未结束，暂时无法确认消息是否送达。");
+  await waitFor(() => expect(f.inspect).toHaveBeenCalledOnce());
+  expect(notice.closest('[role="alert"]')?.querySelector("details")).toBeNull();
+  expect(screen.queryByText(toolsPending)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重发原消息" })).not.toBeInTheDocument();
+  expect(input).toHaveValue("待核对");
+  const key = f.submit.mock.calls[0][2];
+  expect(stored(`turn:${key}`)).toMatchObject({ content: "待核对", files: [{ path: "README.md" }] });
+  f.inspect.mockResolvedValueOnce({ ...completed(), state: "received", settled: false, message_status: "pending" });
+  fireEvent.change(input, { target: { value: "新的草稿" } });
+  await user.click(screen.getByRole("button", { name: "重试核对" }));
+  await waitFor(() => expect(stored(`turn:${key}`)).toBeUndefined());
+  expect(f.inspect).toHaveBeenCalledTimes(2);
+  expect(f.inspect.mock.calls[1]).toEqual([thread.id, key, undefined]);
+  expect(f.submit).toHaveBeenCalledOnce();
+  expect(input).toHaveValue("新的草稿");
+  expect(screen.getByRole("button", { name: "移除引用 README.md" })).toBeInTheDocument();
 });
 
 it("reopens an unknown original turn using only read-only inspection, including a failed inspection retry", async () => {
@@ -209,7 +297,7 @@ it("sends a not-received original request only after explicit action, preserving
     workspace_id: workspace.id, thread_id: thread.id } satisfies ThreadRequestObservation);
   f.submit.mockResolvedValue({ steering: { id: "message-original" } });
   mount(f.client);
-  const button = await screen.findByRole("button", { name: "继续提交原消息" });
+  const button = await screen.findByRole("button", { name: "重发原消息" });
   expect(f.submit).toHaveBeenCalledTimes(1);
   fireEvent.change(screen.getByRole("textbox", { name: "继续对话" }), { target: { value: "New text is not the old request" } });
   await userEvent.setup().click(button);

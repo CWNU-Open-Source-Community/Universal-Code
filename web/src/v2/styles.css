@@ -1366,6 +1366,29 @@
 .v2-notice { border-left: 2px solid var(--v2-border-strong); color: var(--v2-muted); padding: 5px 10px; }
 .v2-notice.tone-warning { border-color: var(--universal-code-warning); color: var(--universal-code-warning); }
 .v2-notice.tone-success { border-color: var(--universal-code-success); color: var(--universal-code-success); }
+.v2-submission-notice {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px;
+  color: var(--v2-ink); margin: 12px 0 0; padding-inline: 4px; font-size: 13px; line-height: 1.55;
+}
+.v2-submission-notice > svg { flex: none; color: var(--universal-code-warning); }
+.v2-submission-notice > span { max-width: calc(100% - 23px); overflow-wrap: anywhere; }
+.v2-submission-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; max-width: 100%; }
+.v2-submission-actions button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 30px;
+  padding: 4px 7px; color: var(--v2-accent); font: 500 13px/1.4 var(--universal-code-font-ui);
+  border: 0; border-radius: var(--universal-code-radius-inner); background: transparent; cursor: pointer;
+}
+.v2-submission-actions button:hover:not(:disabled) { background: var(--v2-control-hover); }
+.v2-submission-actions button:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 1px; }
+.v2-submission-actions button:disabled { cursor: default; color: var(--v2-muted); }
+.v2-submission-actions .v2-delivery-action:not(:disabled) {
+  background: var(--v2-selection); color: var(--v2-selection-ink); padding-inline: 10px;
+}
+.v2-submission-actions .v2-delivery-action:hover:not(:disabled) { background: color-mix(in srgb, var(--v2-selection-ink) 17%, transparent); }
+.v2-submission-actions :is(.v2-check-delivery, .v2-copy-diagnostic) { color: var(--v2-muted); min-width: 30px; }
+@container (max-width: 480px) {
+  .v2-submission-actions { margin-inline-start: 23px; max-width: calc(100% - 23px); }
+}
 .v2-transcript-loading,
 .v2-transcript-empty { align-items: center; color: var(--v2-muted); display: flex; gap: 9px; justify-content: center; min-height: 120px; }
 .v2-transcript-empty p { margin: 0; }

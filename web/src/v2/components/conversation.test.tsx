@@ -17,14 +17,14 @@ import * as desktopBridge from "../../lib/desktop-bridge";
 import { V2Conversation, V2FileDrawer, V2TerminalDrawer, parseProjectFileLink } from "./conversation";
 
 const composerFiles = vi.hoisted(() => ({ current: undefined as V2FileReference[] | undefined }));
-const streams = vi.hoisted(() => ({ events: "live", model: "waiting" }));
+const streams = vi.hoisted(() => ({ events: "live", model: "waiting", eventError: "", modelError: "" }));
 
 vi.mock("../../hooks/use-run-event-stream", () => ({
-  useRunEventStream: () => ({ error: null, frames: [], status: streams.events }),
+  useRunEventStream: () => ({ error: streams.eventError, frames: [], status: streams.events }),
 }));
 
 vi.mock("../../hooks/use-public-model-stream", () => ({
-  usePublicModelStream: () => ({ error: null, snapshot: null, status: streams.model }),
+  usePublicModelStream: () => ({ error: streams.modelError, snapshot: null, status: streams.model }),
 }));
 
 vi.mock("../projection/narrative", async (original) => ({
@@ -72,7 +72,11 @@ vi.mock("../../components/user-terminal-panel", () => ({
   </div>,
 }));
 
-afterEach(() => { cleanup(); composerFiles.current = undefined; streams.events = "live"; streams.model = "waiting"; });
+afterEach(() => {
+  cleanup();
+  composerFiles.current = undefined;
+  Object.assign(streams, { events: "live", model: "waiting", eventError: "", modelError: "" });
+});
 
 const workspaces = [{ id: "workspace-1", name: "Workspace 1" }] as WorkspaceView[];
 const sourceLine = (text: string) => (_: string, element: Element | null) =>
@@ -368,6 +372,40 @@ describe("V2Conversation", () => {
     expect(ui.container.querySelector(".v2-approval-dock")).not.toBeInTheDocument();
   });
 
+  it("keeps brief progress retries quiet and reports a persistent outage only once", async () => {
+    const execution: ThreadExecutionView = { version: "thread_execution.v1", thread_id: "thread-a",
+      state: "running", execution_id: "execution-a", queued_messages: 0, capability_grant: false };
+    const active = { ...detail("thread-a"), active_run: { id: "run-thread-a", status: "running" } };
+    const ui = renderConversation(baseClient({ hasThreadExecutionRead: true, threadExecution: vi.fn(async () => execution),
+      get: vi.fn(async () => active) } as Partial<APIClient>));
+    await screen.findByText("正在工作");
+    vi.useFakeTimers();
+    try {
+      Object.assign(streams, { model: "reconnecting", modelError: "disconnected" });
+      ui.rerenderThread("thread-a");
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(screen.queryByText(/实时进度/u)).not.toBeInTheDocument();
+      expect(screen.getByText("正在工作")).toBeVisible();
+      Object.assign(streams, { model: "waiting", modelError: "" });
+      ui.rerenderThread("thread-a");
+      await act(async () => vi.advanceTimersByTimeAsync(3_000));
+      expect(screen.queryByText(/实时进度/u)).not.toBeInTheDocument();
+
+      Object.assign(streams, { events: "reconnecting", eventError: "offline", model: "reconnecting", modelError: "offline" });
+      ui.rerenderThread("thread-a");
+      await act(async () => vi.advanceTimersByTimeAsync(3_000));
+      expect(screen.getByText(/实时进度/u)).toHaveTextContent("正在恢复实时进度");
+      Object.assign(streams, { events: "live", eventError: "", model: "live", modelError: "" });
+      ui.rerenderThread("thread-a");
+      expect(screen.queryByText(/实时进度/u)).not.toBeInTheDocument();
+      Object.assign(streams, { events: "stopped", eventError: "forbidden" });
+      ui.rerenderThread("thread-a");
+      expect(screen.getByText(/实时进度/u)).toHaveTextContent("实时进度暂不可用");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("synchronizes durable records after reconnect, model finalization and the Run becoming terminal", async () => {
     const active = { ...detail("thread-a"), active_run: { id: "run-thread-a", status: "running" } };
     let items = [transcriptItem("first", "First", 1)];
@@ -381,18 +419,24 @@ describe("V2Conversation", () => {
     streams.events = "live";
     ui.rerenderThread("thread-a");
     await screen.findByText("Recovered after disconnect");
+    streams.model = "reconnecting";
+    ui.rerenderThread("thread-a");
+    items = [...items, transcriptItem("model-recovered", "Saved during model disconnect", 3)];
+    streams.model = "live";
+    ui.rerenderThread("thread-a");
+    await screen.findByText("Saved during model disconnect");
     streams.model = "finalizing";
     ui.rerenderThread("thread-a");
     streams.model = "reconnecting";
     ui.rerenderThread("thread-a");
-    items = [...items, transcriptItem("settled", "Final commentary persisted", 3)];
+    items = [...items, transcriptItem("settled", "Final commentary persisted", 4)];
     streams.model = "waiting";
     ui.rerenderThread("thread-a");
     await screen.findByText("Final commentary persisted");
-    items = [...items, transcriptItem("done", "Terminal work persisted", 4)];
+    items = [...items, transcriptItem("done", "Terminal work persisted", 5)];
     await act(async () => { ui.queryClient.setQueryData(v2QueryKeys.thread("thread-a"), detail("thread-a")); });
     await screen.findByText("Terminal work persisted");
-    expect(getPage).toHaveBeenCalledTimes(4);
+    expect(getPage).toHaveBeenCalledTimes(5);
   });
 
   it.each([false, true])("holds the reading anchor until older history arrives during live output (retry: %s)", async (retry) => {
@@ -898,13 +942,19 @@ describe("V2Conversation", () => {
     expect(screen.queryByText(/排队消息的取消/u)).not.toBeInTheDocument();
   });
 
-  it("retains the exact failure reason in conversation details", async () => {
+  it("copies the exact failure reason and request ID without showing a disclosure in the transcript", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     const reason = new APIRequestError("Recorded provider failure at model call call-17", "UNAVAILABLE", 503,
       "request-failed", undefined, undefined, true);
     renderConversation(baseClient({ submitThreadTurn: vi.fn().mockRejectedValue(reason) }));
     fireEvent.click(await screen.findByRole("button", { name: "发送 thread-a" }));
-    const originalReason = await screen.findByText(reason.message);
-    expect(originalReason.closest("details")).toHaveTextContent("查看原因");
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector("details")).toBeNull();
+    expect(alert).not.toHaveTextContent(reason.message);
+    await user.click(within(alert).getByRole("button", { name: "复制错误详情" }));
+    expect(writeText).toHaveBeenCalledWith([reason.message, reason.code, reason.requestID].join("\n"));
+    expect(within(alert).getByRole("button", { name: "已复制错误详情" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "重试核对" })).not.toBeInTheDocument();
   });
 

@@ -996,12 +996,12 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if exposureErr != nil {
 			return result, s.recordFailure(ctx, &result, exposureErr, 0)
 		}
-		searchUnavailable := webSearchUnavailableThisTurn(prepared.toolRounds)
+		searchGuidance, searchUnavailable := webSearchTurnGuidance(prepared.toolRounds)
 		if searchUnavailable {
 			modelRequest.Tools = slices.DeleteFunc(slices.Clone(modelRequest.Tools), func(tool llm.ToolSpec) bool {
 				return tool.Name == string(toolgateway.WebSearchTool)
 			})
-			exposure.Unavailable[string(toolgateway.WebSearchTool)] = webSearchOutageGuidance
+			exposure.Unavailable[string(toolgateway.WebSearchTool)] = searchGuidance
 		}
 		awaitingInput := supervisorUserInputBoundary(prepared.toolRounds)
 		awaitingChild := subagentWaitTarget(prepared.toolRounds)
@@ -1082,6 +1082,9 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
 		historyEnd := modelContextLayout.HistoryStart + modelContextLayout.HistoryCount
+		if !searchUnavailable && searchGuidance != "" {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + searchGuidance)
+		}
 		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
 		if prepared.codingReplay != nil && receiptedRounds == 0 {
 			modelRequest.Messages = slices.Clone(modelRequest.Messages)
@@ -1323,9 +1326,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			case searchUnavailable && !slices.ContainsFunc(response.ToolCalls, func(call llm.ToolCall) bool {
 				return call.Name != string(toolgateway.WebSearchTool)
 			}):
-				// The prior search has a durable failure. Ask for a final
-				// explanation rather than requiring a fresh tool invocation.
-				parseErr = errors.New(webSearchOutageGuidance)
+				// The next response can answer directly without another tool call.
+				parseErr = errors.New(searchGuidance)
 				repairableRootResponse = true
 			default:
 				var preparedCalls []llm.ToolCall

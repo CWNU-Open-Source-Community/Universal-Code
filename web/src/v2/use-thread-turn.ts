@@ -54,6 +54,15 @@ export const v2TurnFailed = (error: unknown) =>
 
 export const v2TurnOutcomeKnown = (error: unknown) => v2TurnWasNotQueued(error) || v2TurnFailed(error);
 
+// Older servers can report a stop before settling the final tool. Neither
+// response proves whether this particular message was admitted.
+export const v2TurnAwaitingTools = (error: unknown) => error instanceof APIRequestError &&
+  error.code === "FAILED_PRECONDITION" &&
+  error.message === "The earlier turn still has unresolved tool work; its recorded results must settle before a new turn";
+
+export const v2TurnNeedsStopCheck = (error: unknown) => !v2TurnOutcomeKnown(error) &&
+  (v2TurnAwaitingTools(error) || error instanceof APIRequestError && error.code === "CANCELLED");
+
 const mutationKey = ["v2", "submit-turn"] as const;
 
 export class V2RecoveredSubmissionError extends Error {
@@ -130,7 +139,8 @@ export function useV2ThreadTurn(client: APIClient) {
     gcTime: Infinity,
     // A lost response is reconciled with the exact original intent once. The
     // server owns deduplication; a known failed turn is never executed again.
-    retry: (failureCount, error) => failureCount < 1 && !v2TurnOutcomeKnown(error),
+    retry: (failureCount, error) => failureCount < 1 && !v2TurnOutcomeKnown(error) &&
+      !(recovery && typeof client.inspectThreadTurnRequest === "function" && v2TurnNeedsStopCheck(error)),
     retryDelay: 400,
     onMutate: () => useConnectionStore.getState(),
     mutationFn: async (input: V2TurnInput) => {

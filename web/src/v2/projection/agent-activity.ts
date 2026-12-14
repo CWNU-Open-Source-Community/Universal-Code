@@ -22,7 +22,7 @@ interface ActivityInput {
   reconciling: boolean;
   snapshot: PublicModelStreamSnapshot | null;
   streamStatus: PublicModelStreamStatus;
-  progressError: boolean;
+  progressError?: "reconnecting" | "stopped";
   transcript: ThreadTranscriptItemView[];
 }
 
@@ -49,10 +49,10 @@ export function projectAgentActivity(input: ActivityInput, t: LocaleText = (chin
   if (input.runID && ["completed", "failed", "cancelled", "archived"].includes(input.runStatus ?? "")) {
     return input.runStatus === "failed" ? { label: t("本轮未完成", "This turn did not finish"), attention: true } : null;
   }
-  if (input.progressError) return { label: t("实时进度暂不可用", "Live progress is unavailable"), attention: true };
-
   const snapshot = input.snapshot?.call.run_id === input.runID ? input.snapshot : null;
   if (snapshot?.call.cancel_requested) return { label: t("正在停止", "Stopping") };
+  if (input.progressError === "reconnecting") return { label: t("正在恢复实时进度", "Reconnecting to live progress") };
+  if (input.progressError === "stopped") return { label: t("实时进度暂不可用", "Live progress is unavailable"), attention: true };
   const items = input.transcript.filter((item) => item.run_id === input.runID && item.durable && !item.provisional);
   // Durable sequence retains sub-millisecond ordering; Date.parse does not.
   const modelCalls = items.filter((item) => item.kind === "model_call");

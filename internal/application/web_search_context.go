@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"strings"
 	"time"
 
@@ -22,6 +23,68 @@ const (
 )
 
 const webSearchOutageGuidance = "The search provider did not execute a search this turn. Do not retry with different queries, inspect host settings, or use shell commands to work around it. Avoid asking for a series of page approvals. If one known primary source is available, try just that page. Otherwise explain what could not be verified in plain language. Continue unrelated work if requested."
+
+const groundedSearchGuidance = "Search returned citeable sources. Answer the user's question now when supported, in their language, using inline links from the visible results. Do not repeat the same search with different wording or open pages just to cite them. Briefly state any remaining uncertainty."
+
+const repeatedSearchGuidance = "Recent searches mostly returned sources already available. Use the existing results to answer with inline links, indicate any gaps, and continue unrelated work. Do not repeat searches or switch to other tools just to search again."
+
+// A batch of parallel queries counts once. Only stop repeated, grounded
+// lookups when a majority of the latest links appeared in the previous two
+// batches. Distinct follow-up research, discovery and empty results stay open.
+func webSearchTurnGuidance(rounds []domain.SupervisorToolRound) (guidance string, suspend bool) {
+	if webSearchUnavailableThisTurn(rounds) {
+		return webSearchOutageGuidance, true
+	}
+	var latest map[string]struct{}
+	previous := make(map[string]struct{})
+	batches := 0
+	for i := len(rounds) - 1; i >= 0 && batches < 3; i-- {
+		links := make(map[string]struct{})
+		for _, call := range rounds[i].Calls {
+			if call.ToolName == string(toolgateway.HistoryReadTool) {
+				continue
+			}
+			if call.ToolName != string(toolgateway.WebSearchTool) || call.Status != domain.SupervisorToolCompleted {
+				return guidance, false
+			}
+			var envelope supervisorToolResultEnvelope
+			var result webevidence.SearchResult
+			if !decodeKnownWebSearchContextJSON(call.ResultJSON, &envelope) ||
+				envelope.Version != supervisorToolResultVersion || envelope.Status != string(call.Status) || envelope.Tool != call.ToolName ||
+				envelope.Metadata["provider_qualified"] != "true" || envelope.Metadata["citeable"] != "true" ||
+				envelope.Metadata["provenance"] != webevidence.ProviderGroundedProvenance ||
+				!decodeKnownWebSearchContextJSON(envelope.Stdout, &result) ||
+				result.ProtocolVersion != webevidence.SearchProtocolVersion || !result.HasProviderGroundedCitations() {
+				return guidance, false
+			}
+			for _, source := range result.Sources {
+				links[source.CanonicalURL] = struct{}{}
+			}
+		}
+		if len(links) == 0 {
+			continue
+		}
+		batches++
+		if latest == nil {
+			latest = links
+			guidance = groundedSearchGuidance
+		} else {
+			maps.Copy(previous, links)
+		}
+	}
+	if batches == 3 {
+		repeated := 0
+		for url := range latest {
+			if _, seen := previous[url]; seen {
+				repeated++
+			}
+		}
+		if repeated*2 > len(latest) {
+			return repeatedSearchGuidance, true
+		}
+	}
+	return guidance, false
+}
 
 // Stop when the provider could not be reached or declined to execute any search.
 // An empty result set or a successful sibling query still permits refinement.

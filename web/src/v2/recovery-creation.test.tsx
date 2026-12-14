@@ -55,6 +55,33 @@ beforeEach(() => window.localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("first-message creation recovery", () => {
+  it("shows recovery only for older requests until the active creation needs a retry", async () => {
+    const client = fixture();
+    let helper!: ReturnType<typeof useV2CreationRecovery>;
+    let store!: V2RecoveryStore;
+    function Probe({ busy }: { busy: boolean }) {
+      store = useV2RecoveryStore()!;
+      helper = useV2CreationRecovery(client as unknown as APIClient, workspaceID, vi.fn(), busy);
+      return helper.notice;
+    }
+    const page = (busy: boolean) => <V2RecoveryProvider client={client} scopeID="creation-db"><Probe busy={busy} /></V2RecoveryProvider>;
+    const view = render(page(false));
+    act(() => { helper.prepare({ ...request, goal: "Older request" }, "Older request", [], "Older request"); });
+    view.rerender(page(true));
+    let intent!: CreationIntent;
+    act(() => { intent = helper.prepare(request, request.goal, files, request.goal); });
+    expect(store.entries("creation:")).toHaveLength(2);
+    expect(screen.getByText("Older request")).toBeVisible();
+    expect(screen.queryByText(request.goal)).not.toBeInTheDocument();
+    client.createThread.mockRejectedValueOnce(new Error("create failed"));
+    await act(async () => { await expect(helper.resolve(intent)).rejects.toThrow("create failed"); });
+    view.rerender(page(false));
+    expect(screen.getByText(request.goal)).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "重新核对" })).toHaveLength(2);
+    expect(store.read(`creation:${intent.operationID}`, null)).toEqual(intent);
+    expect(client.submitThreadTurn).not.toHaveBeenCalled();
+  });
+
   const prepareApproval = (view: ReturnType<typeof mount>, mode: "ask" | "auto" | "full") => {
     let intent!: CreationIntent;
     act(() => { intent = view.helper().prepare(request, request.goal, files, request.goal, [], undefined, [], undefined, [], mode); });

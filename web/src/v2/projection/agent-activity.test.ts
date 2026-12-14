@@ -11,7 +11,7 @@ const snapshot: PublicModelStreamSnapshot = { version: "public_model_stream.v1",
 } as unknown as PublicModelStreamSnapshot;
 const base = { threadID: "thread-a", runID: "run-a", runStatus: "running", archived: false,
   execution, executionReadable: true, executionError: false, submitting: false, reconciling: false,
-  snapshot: null, streamStatus: "waiting" as const, progressError: false, transcript: [] };
+  snapshot: null, streamStatus: "waiting" as const, transcript: [] };
 function tool(patch: Partial<ThreadTranscriptItemView> = {}): ThreadTranscriptItemView {
   return { version: "thread_transcript.v1", id: "tool-1", canonical_id: "item-1", durable_call_id: "call-1",
     run_id: "run-a", attempt_id: "attempt-a", run_ordinal: 1, sequence: 10, kind: "tool_call", stage: "running",
@@ -51,7 +51,7 @@ describe("Agent activity reflects execution evidence", () => {
       execution: { ...execution, state: "stop_failed" } })?.attention).toBe(true);
   });
   it("does not animate after a failed status/progress read or a mismatched thread", () => {
-    for (const patch of [{ executionError: true }, { progressError: true },
+    for (const patch of [{ executionError: true }, { progressError: "stopped" as const }, { progressError: "reconnecting" as const },
       { execution: { ...execution, thread_id: "other" } }]) {
       expect(projectAgentActivity({ ...base, snapshot, streamStatus: "live", transcript: [tool()], ...patch })?.mode)
         .toBeUndefined();
