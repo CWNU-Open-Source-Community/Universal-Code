@@ -12,11 +12,19 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
-// KimiReasoningScope describes only the official K3 Chat Completions contract.
-// The caller resolves the wire model through its existing runtime mapping.
+// KimiReasoningScope describes only the official K3 and K3.1 Chat Completions
+// contract. The caller resolves the wire model through its existing runtime mapping.
 func KimiReasoningScope(endpoint, wireModel string) bool {
 	_, ok := kimiOpenAIEndpoint(endpoint)
-	return ok && wireModel == "kimi-k3"
+	return ok && kimiReasoningModel(wireModel)
+}
+
+func kimiReasoningModel(wireModel string) bool {
+	switch wireModel {
+	case "kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed":
+		return true
+	}
+	return false
 }
 
 func kimiOpenAIEndpoint(endpoint string) (string, bool) {
@@ -246,7 +254,7 @@ func validateKimiProviderReplay(r *ProviderReplay) error {
 					[]string{"reasoning_content"}, []string{"reasoning_content"}) != nil || decodeKimiReplayJSON(part.Opaque, &metadata) != nil {
 				return errors.New("Kimi replay metadata is invalid")
 			}
-			if metadata.WireModel != "kimi-k3" || (metadata.ContentState != "absent" && metadata.ContentState != "null" && metadata.ContentState != "string") {
+			if !kimiReasoningModel(metadata.WireModel) || (metadata.ContentState != "absent" && metadata.ContentState != "null" && metadata.ContentState != "string") {
 				return errors.New("Kimi replay model or content state is invalid")
 			}
 			if model, err := normalizeOpenAIModel(metadata.UpstreamModel); err != nil || model != metadata.UpstreamModel {

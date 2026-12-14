@@ -29,7 +29,7 @@ providers:
 # Configure the trusted process environment instead:
 #   UNIVERSAL_CODE_OPENAI_API_KEY=<secret>
 #   UNIVERSAL_CODE_OPENAI_BASE_URL=https://api.openai.com
-#   UNIVERSAL_CODE_OPENAI_MODEL=gpt-4.1-mini
+#   UNIVERSAL_CODE_OPENAI_MODEL=gpt-6.3-astra
 #   UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS=120  # optional total request limit, 1..1800
 # The API key may alternatively be stored under the `openai` entry in the
 # Go-owned operating-system credential store.
@@ -38,7 +38,7 @@ openai_compatible_example:
   type: openai_compatible
   transport: openai_chat_completions
   default_base_url: https://api.openai.com
-  default_model: gpt-4.1-mini
+  default_model: gpt-6.3-astra
   timeout_seconds: 60
   timeout_seconds_supported_range: [1, 1800]
   request_headers: [Authorization, Content-Type, Accept]

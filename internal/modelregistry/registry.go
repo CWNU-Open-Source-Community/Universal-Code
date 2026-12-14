@@ -48,13 +48,13 @@ const (
 
 const (
 	defaultMimoBaseURL     = "https://token-plan-cn.xiaomimimo.com/anthropic"
-	DefaultMimoModel       = "mimo-v2.5-pro"
+	DefaultMimoModel       = "mimo-v2.6-pro"
 	defaultDeepSeekBaseURL = "https://api.deepseek.com/anthropic"
-	DefaultDeepSeekModel   = "deepseek-v4-flash"
+	DefaultDeepSeekModel   = "deepseek-flash"
 	defaultAnthropicURL    = "https://api.anthropic.com"
-	DefaultAnthropicModel  = "claude-3-5-sonnet-latest"
+	DefaultAnthropicModel  = "claude-opus-5-5"
 	defaultOpenAIBaseURL   = "https://api.openai.com"
-	DefaultOpenAIModel     = "gpt-4.1-mini"
+	DefaultOpenAIModel     = "gpt-6.3-astra"
 	DefaultOpenAITimeout   = llm.DefaultProviderRequestTimeout
 	defaultOllamaBaseURL   = llm.OllamaDefaultBaseURL
 	ollamaProbeTimeout     = 5 * time.Second

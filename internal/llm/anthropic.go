@@ -67,7 +67,7 @@ func NewAnthropicCompatibleProvider(config AnthropicCompatibleConfig) (*Anthropi
 	}
 	defaultModel := strings.TrimSpace(config.DefaultModel)
 	if defaultModel == "" {
-		defaultModel = "claude-3-5-sonnet-latest"
+		defaultModel = "claude-opus-5-5"
 	}
 	return &AnthropicCompatibleProvider{
 		name:            name,

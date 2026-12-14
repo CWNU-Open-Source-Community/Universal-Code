@@ -115,6 +115,42 @@ func TestKimiReplayScopeAndMappedRouteIsolation(t *testing.T) {
 	}
 }
 
+func TestKimiReasoningScopeCoversK31Models(t *testing.T) {
+	for _, model := range []string{"kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"} {
+		if !KimiReasoningScope(kimiReplayTestEndpoint, model) {
+			t.Errorf("official Kimi model left the reasoning scope: %s", model)
+		}
+	}
+	for _, model := range []string{"kimi-k3.1", "kimi-k3.1-pro-preview", "kimi-k3.1-pro-highspeed-2", "KIMI-K3.1-PRO", " kimi-k3.1-pro "} {
+		if KimiReasoningScope(kimiReplayTestEndpoint, model) {
+			t.Errorf("unmapped model entered the Kimi reasoning scope: %s", model)
+		}
+	}
+}
+
+func TestKimiK31ReplayEnvelopeValidates(t *testing.T) {
+	for _, model := range []string{"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"} {
+		p, err := NewOpenAICompatibleProvider(OpenAICompatibleConfig{Name: "kimi-fixture", BaseURL: kimiReplayTestEndpoint,
+			APIKey: "fixture-only", DefaultModel: "route-alias",
+			Runtime: kimiReplayTestRuntime{wireModel: model, digest: "a"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := "answer"
+		message := openAIMessage{Role: "assistant", ReasoningContent: json.RawMessage(`"private"`),
+			ContentRaw: json.RawMessage(`"answer"`), Content: &text}
+		response := openAIChatResponse{ID: "k31-replay", Model: "upstream-snapshot",
+			Choices: []openAIChoice{{Message: message, FinishReason: "stop"}}}
+		result := &ChatResponse{Text: text}
+		if err := p.captureKimiResponse("route-alias", model, response, result); err != nil || result.Replay == nil {
+			t.Fatalf("%s replay was not captured: %v", model, err)
+		}
+		if err := validateKimiProviderReplay(result.Replay); err != nil {
+			t.Fatalf("%s replay envelope rejected: %v", model, err)
+		}
+	}
+}
+
 func TestKimiReplayPreservesNullableReasoningAndContent(t *testing.T) {
 	p := kimiHelperProvider(t, kimiReplayTestEndpoint)
 	nonempty, _ := json.Marshal(" \n秘密 +/= ")

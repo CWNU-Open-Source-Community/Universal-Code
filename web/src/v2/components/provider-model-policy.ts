@@ -83,8 +83,16 @@ export function inheritedProviderModelPolicy(endpointURL: string, transport: str
   if (endpoint.hostname === "api.openai.com" &&
     ((transport === "openai_responses" && ["", "/v1", "/v1/responses"].includes(path)) ||
       (transport === "openai_chat_completions" && ["", "/v1", "/v1/chat/completions"].includes(path))) &&
-    ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna"].includes(wireModel)) {
-    return { policy: { window_tokens: 1050000, default_output_tokens: 16384, max_output_tokens: 128000 }, source: "known", explicitDefault: true };
+    ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"].includes(wireModel)) {
+    return { policy: { window_tokens: 272000, default_output_tokens: 16384, max_output_tokens: 128000 }, source: "known", explicitDefault: true };
+  }
+  if (endpoint.hostname === "generativelanguage.googleapis.com") {
+    if (transport !== "openai_chat_completions" ||
+      (path !== "/v1beta/openai/chat/completions" && path !== "/v1beta/openai")) return fallback;
+    const window = wireModel === "gemini-4-hydrogen" ? 1000000
+      : ["gemini-4-carbon", "gemini-4-neon"].includes(wireModel) ? 512000 : 0;
+    if (window === 0) return fallback;
+    return { policy: { window_tokens: window, default_output_tokens: 8192, max_output_tokens: 65536 }, source: "known", explicitDefault: true };
   }
   if (endpoint.hostname !== "api.deepseek.com" ||
     !["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro"].includes(wireModel)) return fallback;

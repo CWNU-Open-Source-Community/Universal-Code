@@ -24,12 +24,18 @@ models is not a new minimum or an authorization to enlarge the K3 probe budget.
 
 ## Decision
 
-Enable this contract only for the resolved wire model `kimi-k3` on HTTPS
-`api.moonshot.ai` or `api.moonshot.cn`, using `/v1` or the complete
-`/v1/chat/completions` path. Bind the configured route, actual wire model,
-canonical origin/path, runtime generation and native response identity. Provider
-names, proxy endpoints, Kimi Code, older Kimi models and guessed aliases do not
-enter this scope.
+Enable this contract only for the resolved wire models `kimi-k3`,
+`kimi-k3.1-pro` and `kimi-k3.1-pro-highspeed` on HTTPS `api.moonshot.ai` or
+`api.moonshot.cn`, using `/v1` or the complete `/v1/chat/completions` path. Bind
+the configured route, actual wire model, canonical origin/path, runtime
+generation and native response identity. Provider names, proxy endpoints, Kimi
+Code, older Kimi models and guessed aliases do not enter this scope.
+
+K3.1 Pro and K3.1 Pro Highspeed join the scope because the official
+[K3.1 Pro quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart)
+requires returning the complete assistant message unchanged across multi-turn
+conversations and tool calls and streams a separate `reasoning_content`, the
+same contract this ledger already preserves for K3.
 
 Numeric private envelope v4 stores only typed native metadata: a presence-aware
 nullable reasoning string, the accepted assistant content shape/text, upstream

@@ -13,6 +13,34 @@ import (
 	"time"
 )
 
+func TestAnthropicCompatibleProviderFallsBackToCurrentDefaultModel(t *testing.T) {
+	var captured anthropicMessageRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&captured); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"msg_test","type":"message","role":"assistant","model":"claude-fable-5-2",
+			"content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":1,"output_tokens":1}}`))
+	}))
+	defer server.Close()
+	provider, err := NewAnthropicCompatibleProvider(AnthropicCompatibleConfig{
+		Name: "anthropic", BaseURL: server.URL, APIKey: "secret",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Chat(context.Background(), ChatRequest{
+		Messages: []Message{{Role: "user", Content: "say hello"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if captured.Model != "claude-opus-5-5" {
+		t.Fatalf("default model = %q", captured.Model)
+	}
+}
+
 func TestAnthropicCompatibleProviderChat(t *testing.T) {
 	var captured struct {
 		Path             string

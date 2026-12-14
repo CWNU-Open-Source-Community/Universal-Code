@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	defaultOpenAIModel        = "gpt-4.1-mini"
+	defaultOpenAIModel        = "gpt-6.3-astra"
 	maxOpenAIResponseBytes    = 2 << 20
 	maxOpenAIStreamLineBytes  = 1 << 20
 	maxOpenAIStreamEventBytes = 1 << 20

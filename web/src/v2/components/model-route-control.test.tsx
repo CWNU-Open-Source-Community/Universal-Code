@@ -189,6 +189,7 @@ describe("V2ModelRouteControl", () => {
   it.each([
     ["deepseek-v4-flash", "DeepSeek V4 Flash"],
     ["claude-sonnet-4-5-20250929", "Claude Sonnet 4.5"],
+    ["claude-fable-5-2", "Claude Fable 5.2"],
     ["gpt-5.6-terra", "GPT-5.6 Terra"],
     ["claude-sonnet-4-5-20250929-thinking", "Claude Sonnet 4.5 Thinking"],
     ["deepseek-v4-coder-thinking", "DeepSeek V4 Coder Thinking"],

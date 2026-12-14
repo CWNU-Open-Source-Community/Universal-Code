@@ -52,6 +52,17 @@ func NewChatGPTProvider(config ChatGPTProviderConfig) (*ChatGPTProvider, error) 
 		models: cloneChatGPTModels(config.Models)}, nil
 }
 
+// ModelContextWindow keeps the ChatGPT plan defaults. Plan usage is not billed
+// per token, so Sol keeps its 500,000-token plan default instead of the API's
+// 272,000-token long-context repricing cap applied by the embedded provider.
+func (p *ChatGPTProvider) ModelContextWindow(model string) ContextWindow {
+	window := p.OpenAIResponsesProvider.ModelContextWindow(model)
+	if window.Source == "local_model_default" && (model == "gpt-6.1-sol" || model == "gpt-6.2-sol") {
+		window.WindowTokens = 500_000
+	}
+	return window
+}
+
 func cloneChatGPTModels(models []ModelInfo) []ModelInfo {
 	copy := append([]ModelInfo(nil), models...)
 	for i := range copy {

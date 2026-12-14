@@ -77,11 +77,46 @@ func TestOpenAILocalDefaultReachesActualWireWithoutRunBudget(t *testing.T) {
 	}
 }
 
+func TestOfficialGeminiModelOutputMetadata(t *testing.T) {
+	for _, endpoint := range []string{
+		"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+		"https://generativelanguage.googleapis.com/v1beta/openai",
+		"https://generativelanguage.googleapis.com/v1beta/openai/",
+	} {
+		for model, window := range map[string]int{
+			"gemini-4-carbon": 512_000, "gemini-4-neon": 512_000, "gemini-4-hydrogen": 1_000_000,
+		} {
+			w := httpModelContextWindow(endpoint, model, HarnessTransportOpenAIChatCompletions, nil, false)
+			if w.Validate() != nil || w.WindowTokens != window || w.DefaultOutputTokens != 8_192 ||
+				w.MaxOutputTokens != 65_536 || w.Source != "local_model_default" {
+				t.Fatalf("metadata %s at %s: %#v", model, endpoint, w)
+			}
+		}
+	}
+	endpoint := "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+	for _, untrusted := range []string{
+		"https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent",
+		"https://generativelanguage.googleapis.com.example.org/v1beta/openai/chat/completions",
+		"http://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+		"https://generativelanguage.googleapis.com:8443/v1beta/openai/chat/completions",
+	} {
+		if w := httpModelContextWindow(untrusted, "gemini-4-neon", HarnessTransportOpenAIChatCompletions, nil, false); w.Source != "conservative_default" {
+			t.Fatalf("untrusted origin received metadata: %s %#v", untrusted, w)
+		}
+	}
+	if w := httpModelContextWindow(endpoint, "gemini-4-neon", HarnessTransportOpenAIResponses, nil, false); w.Source != "conservative_default" {
+		t.Fatalf("unsupported transport received metadata: %#v", w)
+	}
+	if w := httpModelContextWindow(endpoint, "gemini-3.7-flash", HarnessTransportOpenAIChatCompletions, nil, false); w.Source != "conservative_default" {
+		t.Fatalf("unknown model received metadata: %#v", w)
+	}
+}
+
 func TestOfficialOpenAIModelOutputMetadataAndOriginBinding(t *testing.T) {
 	for _, transport := range []string{HarnessTransportOpenAIChatCompletions, HarnessTransportOpenAIResponses} {
-		for _, model := range []string{"gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna"} {
+		for _, model := range []string{"gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 			w := httpModelContextWindow("https://api.openai.com/v1", model, transport, nil, false)
-			if w.Validate() != nil || w.WindowTokens != 1_050_000 || w.DefaultOutputTokens != 16_384 || w.MaxOutputTokens != 128_000 || w.Source != "local_model_default" {
+			if w.Validate() != nil || w.WindowTokens != 272_000 || w.DefaultOutputTokens != 16_384 || w.MaxOutputTokens != 128_000 || w.Source != "local_model_default" {
 				t.Fatalf("metadata %s %s: %#v", transport, model, w)
 			}
 		}

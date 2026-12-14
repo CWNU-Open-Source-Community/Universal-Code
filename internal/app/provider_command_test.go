@@ -48,7 +48,7 @@ func TestDeepSeekProviderRegistersFromEnvironmentAndUsesDefaults(t *testing.T) {
 	}
 	output, stderr, code := executeTestCommand(t, "provider", "test", "deepseek/"+defaultDeepSeekModel)
 	if code != 0 || stderr != "" || !strings.Contains(output, "provider: deepseek") ||
-		!strings.Contains(output, "model: deepseek-v4-flash") ||
+		!strings.Contains(output, "model: "+defaultDeepSeekModel) ||
 		!strings.Contains(output, "status: reachable") ||
 		!strings.Contains(output, "failure_reason: none") ||
 		!strings.Contains(output, "response_content_returned: false") {
