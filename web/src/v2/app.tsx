@@ -135,6 +135,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
     if (projectSkills?.refs.length && !projectSkills.confirmUntrustedContext) throw new Error(t("请在任务配置中确认所选技能上下文。草稿已保留。", "Confirm the selected skill context in task configuration. Your draft has been kept."));
     normalizedTaskBudget(budget);
     if (phase === "plan" && !client.hasPlanDelivery) throw new Error(t("当前连接未启用计划确认。请检查连接，或选择直接执行。", "This connection does not support plan confirmation. Check the connection or choose direct execution."));
+    if (approval?.mode === "full" && !client.hasFullAccessControl) throw new Error(t("当前连接不支持完全访问权限，请切换档位。草稿已保留。", "This connection does not support Full access. Choose another mode. Your draft has been kept."));
     if (approval?.mode === "full" && !approval.confirmed) throw new Error(t("请先确认完全访问权限，草稿已保留。", "Confirm Full access first. Your draft has been kept."));
     const selectedApproval = approval;
     const selectedApprovalMode = client.hasExecutionPermissionControl ? selectedApproval?.mode ?? "ask" : undefined;
@@ -286,7 +287,9 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
       newThreadControls={<><V2PhasePicker phase={phase} onChange={onPhaseChange}
         disabled={!client.hasThreadControl} planAvailable={client.hasPlanDelivery} />
       <V2ApprovalModeControl selectionOnly mode={approval?.mode ?? "ask"}
-        fullActivation={approval?.confirmed ? "active" : "inactive"} pending={applyingApproval}
+        fullActivation={!client.hasFullAccessControl ? "unavailable" : approval?.confirmed ? "active" : "inactive"}
+        fullUnavailableReason={t("当前连接未开启完全访问权限。", "This connection does not allow Full access.")}
+        pending={applyingApproval}
         disabled={!client.hasExecutionPermissionControl} onRequestChange={(choice) => {
           setApprovalChoice({ workspaceID, mode: choice.mode, confirmed: choice.confirmFull });
         }} /></>}

@@ -44,7 +44,7 @@ test("native Agent Browser uses the production API and visible workbench", async
     await page.getByRole("button", { name: "请求批准", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "完全访问权限", exact: true }).click();
     await page.getByRole("button", { name: "确认启用", exact: true }).click();
-    await expect(page.getByRole("button", { name: /完全访问权限 · 已激活/u })).toBeVisible();
+    await expect(page.getByRole("button", { name: "完全访问权限", exact: true })).toBeVisible();
   } else {
     await expect(card).toHaveCount(0);
     await expect(page.getByRole("switch", { name: "允许联网", exact: true })).toHaveCount(0);

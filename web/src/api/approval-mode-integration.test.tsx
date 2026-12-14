@@ -48,6 +48,14 @@ function install(initial = states()[0]) {
 }
 
 describe("actual permission API to shared selector", () => {
+  it("requires both the connection's Full capability and permission control before offering Full on creation", () => {
+    const create = (executionPermissionControlEnabled: boolean, dangerFullAccessEnabled: boolean) =>
+      new APIClient("read", "/api/v1", "control", { executionPermissionControlEnabled, dangerFullAccessEnabled });
+    expect(create(true, true).hasFullAccessControl).toBe(true);
+    expect(create(false, true).hasFullAccessControl).toBe(false);
+    expect(create(true, false).hasFullAccessControl).toBe(false);
+  });
+
   it.each(["ask", "auto", "full", "cold"])("reads %s without issuing a write", async (mode) => {
     const initial = states()[["ask", "auto", "full", "cold"].indexOf(mode)];
     const fixture = install(initial);
@@ -84,11 +92,12 @@ describe("actual permission API to shared selector", () => {
     const user = userEvent.setup();
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={queries}><V2PermissionControl client={fixture.client} threadID={fixture.threadID} /></QueryClientProvider>);
-    await user.click(await screen.findByRole("button", { name: "完全访问权限 · 未激活" }));
+    await user.click(await screen.findByRole("button", { name: "完全访问权限 · 待确认" }));
     expect(fixture.posts()).toHaveLength(0);
-    await user.click(screen.getByRole("menuitem", { name: /重新激活完全访问权限/u }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "确认重新激活" }));
-    await waitFor(() => expect(fixture.posts()).toHaveLength(1));
+    await user.click(screen.getByRole("menuitemradio", { name: "完全访问权限" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "确认" }));
+    expect(await screen.findByRole("button", { name: "完全访问权限" })).toBeVisible();
+    expect(fixture.posts()).toHaveLength(1);
   });
 
   it.each(["conservative", "workspace_access", "approval", "full_access", "debug"])("projects old %s history without rewriting it", async (mode) => {

@@ -1632,7 +1632,7 @@
   width: 100%;
 }
 .v2-permission-options > button:hover:not(:disabled) { background: var(--v2-control-hover); }
-.v2-permission-options > button:disabled:not([aria-pressed="true"]) { opacity: .47; }
+.v2-permission-options > button:disabled:not([aria-pressed="true"]):not([aria-checked="true"]) { opacity: .47; }
 .v2-permission-options > button.is-risk { color: color-mix(in srgb, var(--v2-danger) 82%, var(--v2-ink)); }
 .v2-permission-options > button span { display: grid; gap: 1px; }
 .v2-permission-options > button small { color: var(--v2-muted); font-size: 11px; }
@@ -1941,26 +1941,6 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
 .v2-settings-nav button.is-active,
 .v2-settings-archive button.is-active { background: var(--v2-control-hover); }
 .v2-settings-archive { border-top: 1px solid color-mix(in srgb, var(--v2-border) 55%, transparent); padding: 8px 10px; }
-.v2-permission-downgrade {
-  align-items: center;
-  background: color-mix(in srgb, var(--v2-accent) 7%, var(--v2-control));
-  border: 1px solid color-mix(in srgb, var(--v2-accent) 18%, var(--v2-border));
-  border-radius: 10px;
-  color: var(--v2-ink);
-  display: flex;
-  gap: 9px;
-  margin: 0 8px 8px;
-  min-height: 43px;
-  padding: 7px 10px;
-  text-align: left;
-  width: calc(100% - 16px);
-}
-.v2-permission-downgrade > svg { color: var(--v2-accent); flex: 0 0 auto; }
-.v2-permission-downgrade > span { display: grid; gap: 1px; }
-.v2-permission-downgrade strong { font-size: 12px; }
-.v2-permission-downgrade small { color: var(--v2-muted); font-size: 11px; }
-.v2-permission-downgrade:hover:not(:disabled) { background: color-mix(in srgb, var(--v2-accent) 11%, var(--v2-control)); }
-.v2-permission-downgrade:disabled { cursor: default; opacity: .55; }
 .v2-browser-cdp-control {
   align-items: center;
   border-top: 1px solid var(--v2-border);
@@ -2012,8 +1992,7 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
 .v2-cdp-switch[aria-checked="true"] { background: var(--v2-accent); }
 .v2-cdp-switch[aria-checked="true"] i { transform: translateX(16px); }
 .v2-cdp-switch:disabled { cursor: default; opacity: .44; }
-.v2-cdp-switch:focus-visible,
-.v2-permission-downgrade:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
+.v2-cdp-switch:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
 .v2-full-cdp-session {
   background: color-mix(in srgb, var(--v2-control) 74%, transparent);
   border: 1px solid var(--v2-border);

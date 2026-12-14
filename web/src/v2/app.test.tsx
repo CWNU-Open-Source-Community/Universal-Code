@@ -1514,12 +1514,36 @@ describe("V2Workbench first turn", () => {
     expect(submitThreadTurn).toHaveBeenCalledTimes(1);
   });
 
+  it("prevents selecting unavailable Full access before creating a conversation or sending a draft", async () => {
+    window.history.replaceState({}, "", "#/new");
+    const client = {
+      hasThreadControl: true, hasExecutionPermissionControl: true, hasFullAccessControl: false,
+      getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [], page: { limit: 100 }, requestID: path })),
+      availableModelRoutes: readyModelCatalog(),
+      createThread: vi.fn(), changeThreadExecutionPermission: vi.fn(), submitThreadTurn: vi.fn(),
+    } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2Workbench client={client} /></QueryClientProvider>);
+    const user = userEvent.setup();
+    const draft = await screen.findByRole("textbox", { name: "开始新对话" });
+    await user.type(draft, "保留草稿");
+    await user.click(screen.getByRole("button", { name: "请求批准" }));
+    const full = screen.getByRole("menuitemradio", { name: "完全访问权限" });
+    expect(full).toBeDisabled();
+    expect(full).toHaveAccessibleDescription(/当前连接未开启完全访问权限/u);
+    await user.click(full);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(draft).toHaveValue("保留草稿");
+    expect(client.createThread).not.toHaveBeenCalled();
+    expect(client.changeThreadExecutionPermission).not.toHaveBeenCalled();
+    expect(client.submitThreadTurn).not.toHaveBeenCalled();
+  });
+
   it.each(["auto", "full"] as const)("applies %s before submitting the first message from the new conversation composer", async (mode) => {
     window.history.replaceState({}, "", "#/new");
     const activation = deferred<any>();
     const changeThreadExecutionPermission = vi.fn(() => activation.promise);
     const client = {
-      hasThreadControl: true, hasExecutionPermissionControl: true,
+      hasThreadControl: true, hasExecutionPermissionControl: true, hasFullAccessControl: true,
       getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [], page: { limit: 100 }, requestID: path })),
       availableModelRoutes: readyModelCatalog(),
       createThread: vi.fn().mockResolvedValue({ thread: createdThread }),
