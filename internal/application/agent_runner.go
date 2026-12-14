@@ -996,6 +996,13 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if exposureErr != nil {
 			return result, s.recordFailure(ctx, &result, exposureErr, 0)
 		}
+		searchUnavailable := webSearchUnavailableThisTurn(prepared.toolRounds)
+		if searchUnavailable {
+			modelRequest.Tools = slices.DeleteFunc(slices.Clone(modelRequest.Tools), func(tool llm.ToolSpec) bool {
+				return tool.Name == string(toolgateway.WebSearchTool)
+			})
+			exposure.Unavailable[string(toolgateway.WebSearchTool)] = webSearchOutageGuidance
+		}
 		awaitingInput := supervisorUserInputBoundary(prepared.toolRounds)
 		awaitingChild := subagentWaitTarget(prepared.toolRounds)
 		modelContextLayout := prepared.layout
@@ -1313,9 +1320,19 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				parseErr = errors.New("supervisor tool-call budget is exhausted for this run")
 			case boundary.ContextPressure:
 				parseErr = errors.New("private-history context window pressure prevents further tool calls in this segment")
+			case searchUnavailable && !slices.ContainsFunc(response.ToolCalls, func(call llm.ToolCall) bool {
+				return call.Name != string(toolgateway.WebSearchTool)
+			}):
+				// The prior search has a durable failure. Ask for a final
+				// explanation rather than requiring a fresh tool invocation.
+				parseErr = errors.New(webSearchOutageGuidance)
+				repairableRootResponse = true
 			default:
 				var preparedCalls []llm.ToolCall
 				offeredOptions := prepared.tools.options
+				if searchUnavailable {
+					offeredOptions.WebEvidence.Capabilities.SearchAvailable = false
+				}
 				offeredOptions.OfficeDocument = supervisorOffersTool(modelRequest.Tools, string(toolgateway.OfficeDocumentTool))
 				preparedCalls, parseErr = prepareSupervisorToolCalls(response.ToolCalls,
 					turn.Run.ID, turn.Checkpoint.NextTurn, len(prepared.toolRounds)+1,

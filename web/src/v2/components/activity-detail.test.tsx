@@ -722,6 +722,27 @@ describe("V2ActivityGroup", () => {
     expect(screen.queryByText(/payload_json/u)).not.toBeInTheDocument();
   });
 
+  it("shows a blocked page instead of reporting a completed read", async () => {
+    const detail = typedDetail("web_fetch");
+    if (detail.kind !== "web_fetch") throw new Error("expected fetch fixture");
+    Object.assign(detail.web_fetch, { operation: "抓取网页", state: "blocked", http_status: 0,
+      robots: "unknown", robots_policy: "enforce", citeable: false });
+    const threadActivityDetail = vi.fn().mockResolvedValue({
+      version: "thread_activity_detail.v2", activity_ref: "blocked-read", run_id: "run-1",
+      tools: [{ name: "web_fetch", label: "网页读取", agent_id: "agent-root", agent_role: "root",
+        agent_label: "Root Agent", status: "completed", duration_milliseconds: 20, detail }],
+    });
+    renderActivity({ threadActivityDetail } as unknown as APIClient, activity({
+      activity: "read", status: "blocked", items: [{ title: "抓取受阻", detail: "safe summary", status: "blocked",
+        provisional: false, detailRef: "blocked-read", detailAvailable: true }],
+    }));
+    const url = await screen.findByText("https://example.com/reference");
+    const card = url.closest("article")!;
+    expect(card).toHaveTextContent("受阻");
+    expect(card).toHaveTextContent("未能核实抓取规则");
+    expect(card).not.toHaveTextContent(/已完成|结果来自外部来源|HTTP 0/);
+  });
+
   it.each(["failed", "completed"] as const)("describes a %s search with no sources using its actual outcome", async (status) => {
     const detail = typedDetail("web_search");
     if (detail.kind !== "web_search") throw new Error("expected search fixture");

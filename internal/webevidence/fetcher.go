@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+var errRobotsUnverified = errors.New("web fetch blocked because robots policy is unknown")
+
 type FetchedContent struct {
 	RequestedURL        string
 	FinalURL            string
@@ -108,8 +110,7 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string,
 				if robotsPolicy == RobotsPolicyAuditOnly {
 					return nil
 				}
-				return fmt.Errorf("web fetch blocked because robots policy is unknown: %w",
-					robotsErr)
+				return fmt.Errorf("%w: %w", errRobotsUnverified, robotsErr)
 			}
 			if !decision.Allowed {
 				if robotsPolicy == RobotsPolicyAuditOnly {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/contextmgr"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
@@ -19,6 +20,46 @@ const (
 	webSearchContextTitleTokens   = 32
 	webSearchContextSnippetTokens = 64
 )
+
+const webSearchOutageGuidance = "The search provider is unreachable this turn. Do not retry with different queries, inspect host settings, or use shell commands to work around it. Tell the user what could not be verified. Continue unrelated work if requested."
+
+// Only a batch of transport failures says the provider is unreachable.
+// An empty result set or a successful sibling query still permits refinement.
+// Reconstruct from this turn's receipts so a resume observes the same limit.
+func webSearchUnavailableThisTurn(rounds []domain.SupervisorToolRound) bool {
+	for i := len(rounds) - 1; i >= 0; i-- {
+		unreachable := false
+		for _, call := range rounds[i].Calls {
+			if call.ToolName != string(toolgateway.WebSearchTool) {
+				continue
+			}
+			var envelope supervisorToolResultEnvelope
+			if call.Status != domain.SupervisorToolFailed || call.ErrorCode != string(apperror.CodeUnavailable) ||
+				json.Unmarshal([]byte(call.ResultJSON), &envelope) != nil {
+				return false
+			}
+			switch webSearchFailureReason(envelope.Message) {
+			case webevidence.SearchFailureReasonUnreachable, webevidence.NativeSearchReasonTransportUnavailable:
+				unreachable = true
+			default:
+				return false
+			}
+		}
+		if unreachable {
+			return true
+		}
+	}
+	return false
+}
+
+func webSearchFailureReason(message string) string {
+	const prefix = "web search provider request failed ("
+	const suffix = "); no fallback provider was attempted"
+	if !strings.HasPrefix(message, prefix) || !strings.HasSuffix(message, suffix) {
+		return ""
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(message, prefix), suffix)
+}
 
 type webSearchContextSource struct {
 	SourceID         string `json:"source_id"`

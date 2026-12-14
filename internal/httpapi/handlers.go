@@ -855,10 +855,7 @@ func (a *API) runApprovals(request *http.Request, runID string) (any, *Page, err
 		return nil, nil, err
 	}
 	recoverableByApproval := map[string]domain.WebFetchAuthorization{}
-	recordIndexByApproval := make(map[string]int, len(records))
-	for index, record := range records {
-		recordIndexByApproval[record.ID] = index
-	}
+	var recordIndexByApproval map[string]int
 	if source, ok := a.store.(interface {
 		ListRecoverableWebFetchAuthorizations(context.Context, string, int) (
 			[]domain.WebFetchAuthorization, error)
@@ -868,10 +865,20 @@ func (a *API) runApprovals(request *http.Request, runID string) (any, *Page, err
 		if loadErr != nil {
 			return nil, nil, loadErr
 		}
-		for _, value := range recoverable {
-			if _, exists := recoverableByApproval[value.ApprovalID]; exists {
-				continue
+		if len(recoverable) > 0 {
+			lease, found, err := a.store.GetRunExecutionLease(request.Context(), run.ID)
+			if err != nil {
+				return nil, nil, err
 			}
+			now := time.Now().UTC()
+			records, recoverable = operatorWebFetchApprovals(records, recoverable,
+				found && lease.ActiveAt(now), a.webFetchAuthorizationSchedulerEnabled, now)
+			recordIndexByApproval = make(map[string]int, len(records))
+			for index, record := range records {
+				recordIndexByApproval[record.ID] = index
+			}
+		}
+		for _, value := range recoverable {
 			record, loadErr := a.store.GetApproval(request.Context(), value.ApprovalID)
 			if loadErr != nil {
 				return nil, nil, loadErr
@@ -954,6 +961,35 @@ func upsertApprovalQueueRecord(records []approval.Record, indexByID map[string]i
 	}
 	indexByID[record.ID] = len(records)
 	return append(records, record)
+}
+
+// The durable outbox also covers a crash after the fetch but before the next
+// model step. It must stay intact for reconciliation. During live execution
+// those rows are history, not operator work. The query returns decisions in
+// ascending order for the one open turn, which needs at most one continuation.
+func operatorWebFetchApprovals(pending []approval.Record, decisions []domain.WebFetchAuthorization,
+	active, scheduled bool, now time.Time,
+) ([]approval.Record, []domain.WebFetchAuthorization) {
+	decided := make(map[string]bool, len(decisions))
+	for _, value := range decisions {
+		decided[value.ApprovalID] = true
+	}
+	// A decision can commit between the pending and outbox queries.
+	remaining := pending[:0]
+	for _, record := range pending {
+		if !decided[record.ID] {
+			remaining = append(remaining, record)
+		}
+	}
+	if active || len(decisions) == 0 {
+		return remaining, nil
+	}
+	latest := decisions[len(decisions)-1]
+	// Give the desktop reconciler two polling intervals to claim the lease.
+	if scheduled && latest.DecidedAt != nil && now.Before(latest.DecidedAt.Add(4*time.Second)) {
+		return remaining, nil
+	}
+	return remaining, decisions[len(decisions)-1:]
 }
 
 func recoverableWebFetchApprovalActions(value domain.WebFetchAuthorization) []application.ApprovalControlAction {

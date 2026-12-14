@@ -557,6 +557,8 @@ func TestServicePersistsPartialBlockedAndFailedFetchEvidence(t *testing.T) {
 			Robots: "allowed", Parsed: ParsedDocument{Title: "Partial page", Body: "bounded text",
 				MIME: "application/pdf", Charset: "binary", Partial: true}, Truncated: true}},
 			wantState: SourcePartial},
+		{name: "unverified", backend: &scriptedFetchBackend{err: errRobotsUnverified},
+			wantState: SourceBlocked, wantCode: "robots_unverified"},
 		{name: "blocked", backend: &scriptedFetchBackend{err: errors.New("web fetch blocked by robots policy")},
 			wantState: SourceBlocked, wantCode: "robots_blocked"},
 		{name: "dns-blocked", backend: &scriptedFetchBackend{
@@ -577,6 +579,7 @@ func TestServicePersistsPartialBlockedAndFailedFetchEvidence(t *testing.T) {
 				URL: "https://docs.example.com/" + test.name}, "fetch-"+test.name)
 			if err != nil || test.backend.calls != 1 || result.Snapshot.State != test.wantState ||
 				result.Snapshot.ErrorCode != test.wantCode ||
+				(test.wantCode == "robots_unverified" && result.Snapshot.Robots != "unknown") ||
 				result.Snapshot.StaleAt.Sub(result.Snapshot.FetchedAt) != DefaultStaleAfter {
 				t.Fatalf("result=%#v calls=%d err=%v", result, test.backend.calls, err)
 			}

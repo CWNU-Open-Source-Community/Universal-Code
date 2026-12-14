@@ -1722,9 +1722,14 @@
   scrollbar-width: thin;
   width: 100%;
 }
+.v2-approval-dock:has([data-web-read]) { max-height: min(34dvh, 300px); }
 .v2-approval-dock:not(:empty) + .v2-shared-composer { margin-top: 8px; flex: none; }
 .v2-queued-messages + .v2-approval-dock:not(:empty) { margin-top: 8px; }
 .v2-approval-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.v2-approval-pages { align-items: center; color: var(--v2-muted); display: flex; font-size: 12px; font-variant-numeric: tabular-nums; gap: 6px; justify-content: end; }
+.v2-approval-pages button { background: none; border: 0; border-radius: 6px; cursor: pointer; display: grid; height: 24px; place-items: center; width: 26px; }
+.v2-approval-pages button:hover:not(:disabled) { background: var(--v2-control-hover); }
+.v2-approval-pages button:disabled { cursor: default; opacity: .4; }
 .v2-approval-stack:empty, .v2-approval-dock:empty { display: none; }
 .v2-approval-card {
   --approval-surface: light-dark(var(--universal-code-surface-solid), #262626);
@@ -1748,6 +1753,12 @@
   width: 100%;
 }
 :where([data-universal-code-theme="light"], [data-universal-code-theme="glass"], [data-universal-code-theme="sketchbook"]) .v2-approval-card { color-scheme: light; }
+.v2-approval-card[data-web-read] { gap: 6px; padding: 12px 16px; }
+.v2-approval-card[data-web-read] .v2-approval-target { color: var(--v2-muted); margin: 0; padding: 0; }
+.v2-approval-card[data-web-read] .v2-approval-question { font-size: 14px; line-height: 20px; }
+.v2-approval-card[data-web-read="resume"] { gap: 4px; }
+.v2-approval-card[data-web-read="pending"]:has(.v2-approval-menu-trigger) { min-height: 126px; }
+.v2-approval-card[data-web-read] .v2-approval-actions { align-self: end; }
 article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: -3px; }
 .v2-approval-source { align-items: center; color: color-mix(in srgb, var(--approval-ink) 65%, var(--approval-surface)); display: flex; gap: 8px; line-height: 20px; padding-inline-end: 24px; }
 .v2-approval-source svg { flex: none; color: var(--universal-code-task-attention); }

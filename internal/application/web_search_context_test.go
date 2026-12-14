@@ -14,6 +14,32 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
 )
 
+func TestWebSearchUnavailableThisTurn(t *testing.T) {
+	search := func(reason string) domain.SupervisorToolCall {
+		body, _ := json.Marshal(supervisorToolResultEnvelope{Message: "web search provider request failed (" + reason + "); no fallback provider was attempted"})
+		return domain.SupervisorToolCall{ToolName: "web_search", Status: domain.SupervisorToolFailed, ErrorCode: "UNAVAILABLE", ResultJSON: string(body)}
+	}
+	outage := search(webevidence.SearchFailureReasonUnreachable)
+	empty := search(webevidence.SearchFailureReasonNoUsableResults)
+	ok := domain.SupervisorToolCall{ToolName: "web_search", Status: domain.SupervisorToolCompleted}
+	for _, tc := range []struct {
+		calls []domain.SupervisorToolCall
+		want  bool
+	}{
+		{[]domain.SupervisorToolCall{outage, outage}, true},
+		{[]domain.SupervisorToolCall{search(webevidence.NativeSearchReasonTransportUnavailable)}, true},
+		{[]domain.SupervisorToolCall{outage, ok}, false},
+		{[]domain.SupervisorToolCall{outage, empty}, false},
+		{[]domain.SupervisorToolCall{empty}, false},
+		{[]domain.SupervisorToolCall{search("unknown")}, false},
+	} {
+		rounds := []domain.SupervisorToolRound{{Calls: tc.calls}, {Calls: []domain.SupervisorToolCall{{ToolName: "web_fetch"}}}}
+		if webSearchUnavailableThisTurn(rounds) != tc.want {
+			t.Errorf("unexpected search availability for %#v", tc.calls)
+		}
+	}
+}
+
 func TestSupervisorSourceSearchContextPreservesFailuresAndOriginalReceipt(t *testing.T) {
 	call, _ := searchContextFixture(t)
 	call.ToolName = "source_search"

@@ -1018,6 +1018,8 @@ func classifyFetchError(err error) string {
 	}
 	value := strings.ToLower(err.Error())
 	switch {
+	case errors.Is(err, errRobotsUnverified):
+		return "robots_unverified"
 	case strings.Contains(value, "robots"):
 		return "robots_blocked"
 	case strings.Contains(value, "http 401"), strings.Contains(value, "http 403"):
@@ -1041,7 +1043,7 @@ func classifyFetchError(err error) string {
 
 func blockedFetchErrorCode(code string) bool {
 	switch code {
-	case "robots_blocked", "access_blocked", "redirect_blocked", "dns_blocked",
+	case "robots_unverified", "robots_blocked", "access_blocked", "redirect_blocked", "dns_blocked",
 		"target_blocked":
 		return true
 	default:

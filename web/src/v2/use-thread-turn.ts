@@ -1,5 +1,5 @@
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { APIRequestError, type APIClient } from "../api/client";
 import { v2QueryKeys } from "./query-keys";
 import { v2FileReferenceKey, type V2FileReference } from "./components/file-context";
@@ -14,6 +14,8 @@ import { mcpReferenceIdentities, validMCPReferences, type MCPDraftReference } fr
 import { v2MCPReferenceKey } from "./components/mcp-reference-picker";
 import { notifyTurnReply } from "./turn-notifications";
 import { useConnectionStore } from "../state/connection";
+import { getV2DraftDocument } from "./draft-context";
+import { inspectV2TurnRequest } from "./recovery-api";
 
 export interface V2TurnInput {
   threadID: string;
@@ -89,12 +91,39 @@ export function removeV2Submission(client: ReturnType<typeof useQueryClient>, in
   }
 }
 
+// The turn POST can stay open throughout a long tool loop. Retire only the
+// exact draft version once the server confirms admission by operation key.
+// Keep the request journal until the POST settles, including after a restart.
+function observeDraftAdmission(client: APIClient, input: V2TurnInput,
+  store: ReturnType<typeof useV2RecoveryStore>) {
+  const version = input.draftVersion;
+  if (!store || !version || !client.inspectThreadTurnRequest) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const inspect = async () => {
+    try {
+      const result = await inspectV2TurnRequest(client, { threadID: input.threadID, operationKey: input.operationKey, signal });
+      if (signal.aborted || result.workspace_id !== input.workspaceID) return;
+      if (result.message_id && (result.message_status === "pending" || result.message_status === "committed") &&
+          (result.state === "received" || result.state === "completed" || result.state === "failed")) {
+        getV2DraftDocument(store).settle(version.scope, version.ref);
+      } else if (!result.settled) {
+        timer = window.setTimeout(inspect, 1500);
+      }
+    } catch {
+      // An unconfirmed read must leave the draft for normal POST settlement.
+    }
+  };
+  let timer = window.setTimeout(inspect, 400);
+  return () => { window.clearTimeout(timer); controller.abort(); };
+}
+
 // Mutation lifetime belongs to the QueryClient, so changing views does not hide
 // an in-flight submission or its failure. Execution remains owned by Go.
 export function useV2ThreadTurn(client: APIClient) {
   const queryClient = useQueryClient();
   const recovery = useV2RecoveryStore();
-  return useMutation({
+  const turn = useMutation({
     mutationKey,
     // Drafts survive view changes for this page's lifetime. Their unresolved
     // operation identities must survive equally long, including first turns.
@@ -205,6 +234,15 @@ export function useV2ThreadTurn(client: APIClient) {
       }
     },
   });
+  // Only the mounted editor observes early admission. A remount uses the
+  // recovery journal and must not race an observer from the previous page.
+  // The retry path already reconciles the same key. Do not race its
+  // backoff or a subsequent explicit inspection after a transport error.
+  const pending = turn.isPending && !turn.isPaused && turn.failureCount === 0 ? turn.variables : undefined;
+  useEffect(() => {
+    if (pending && pending.deliveryMode !== "steer") return observeDraftAdmission(client, pending, recovery);
+  }, [client, pending, recovery]);
+  return turn;
 }
 
 export function useV2ThreadSubmissions(threadID: string) {

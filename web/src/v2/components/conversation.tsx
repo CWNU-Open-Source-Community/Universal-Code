@@ -545,20 +545,21 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const activeRun = detailQuery.data?.active_run;
   const streamRunID = activeRun?.id ?? "";
   // The approval cards own polling. Queue and activity indicators share their snapshot.
-  const { data: pendingApproval } = useQuery({
+  const { data: approvalState } = useQuery({
     queryKey: v2QueryKeys.approvals(streamRunID),
     queryFn: ({ signal }) => client.approvalQueue(streamRunID, signal),
     enabled: false,
-    select: (queue) => queue.items.some((item) => item.status === "pending"),
+    select: (queue) => queue.items.some((item) => item.status === "pending") ? "pending" : queue.items.length ? "recovery" : null,
   });
+  const pendingApproval = approvalState === "pending";
   const previousApprovalThread = useRef<string | null>(null);
   useEffect(() => {
-    const settledHere = previousApprovalThread.current === threadID && !pendingApproval;
-    previousApprovalThread.current = pendingApproval ? threadID : null;
+    const settledHere = previousApprovalThread.current === threadID && !approvalState;
+    previousApprovalThread.current = approvalState ? threadID : null;
     if (settledHere && client.hasThreadControl && document.activeElement === document.body) {
       setComposerFocusRequest({ threadID });
     }
-  }, [pendingApproval, threadID, client.hasThreadControl]);
+  }, [approvalState, threadID, client.hasThreadControl]);
   const focusComposer = useCallback(() => setComposerFocusRequest({ threadID }), [threadID]);
   const composeMessage = useCallback((text: string) => {
     const current = composeTarget.current;
@@ -948,7 +949,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   };
 
   const agentActivity = projectAgentActivity({ threadID, runID: detail.active_run?.id,
-    runStatus: currentRun.status, approvalVisible: Boolean(pendingApproval), archived: detail.thread.status !== "active",
+    runStatus: currentRun.status, approvalVisible: Boolean(approvalState), archived: detail.thread.status !== "active",
     execution: executionQuery.data, executionReadable: client.hasThreadExecutionRead === true,
     executionError: executionQuery.isError, submitting: turnSubmitting, reconciling,
     snapshot: liveSnapshot, streamStatus: publicStream.status,
@@ -1256,7 +1257,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       </p>
       <div className="v2-queue-composer-stack">
       {queueBinding && <V2QueuedMessages client={client} {...queueBinding} running={working || runActive}
-        preparedInTranscript={pendingApproval ? preparedInTranscript : undefined}
+        preparedInTranscript={preparedInTranscript}
         canPromote={client.hasThreadExecutionRead === true
           ? executionQuery.isSuccess && executionQuery.data.state === "running" &&
             executionQuery.data.execution_id === queueQuery.data?.execution_id

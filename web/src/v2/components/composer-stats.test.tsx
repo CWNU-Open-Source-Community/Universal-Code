@@ -72,7 +72,7 @@ it("distinguishes small cache hits from zero and marks the rate unavailable in z
   expect(screen.getByText("缓存命中 <0.001%")).toBeInTheDocument();
   view.rerender(<LocaleProvider><V2ComposerStats statistics={{ ...value,
     input_tokens: 0, total_tokens: 10, cache_read_tokens: 0 }} /></LocaleProvider>);
-  const usage = screen.getByRole("button", { name: "10 tok" });
+  const usage = screen.getByRole("button", { name: /累计\s*10 tok/u });
   await userEvent.setup().click(usage);
   expect(screen.getByRole("note")).toHaveTextContent("输入 0 Token（含缓存），输出 10 Token。缓存命中 —。");
 });

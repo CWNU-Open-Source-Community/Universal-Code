@@ -16,10 +16,10 @@ export const v2QueryKeys = {
   usage: (period: string, utcOffsetMinutes: number, threadID = "") => ["v2", "usage", period, utcOffsetMinutes, threadID] as const,
 };
 
-export function removeDecidedApproval(client: QueryClient, runID: string, matches: (item: ApprovalQueueItemView) => boolean) {
+export function removeDecidedApproval(client: QueryClient, runID: string, matches: (item: ApprovalQueueItemView) => boolean, resumed = false) {
   client.setQueryData<ApprovalQueueView>(v2QueryKeys.approvals(runID), (queue) => {
     if (queue?.run_id !== runID) return undefined;
-    const items = queue.items.filter((item) => item.status !== "pending" || !matches(item));
+    const items = queue.items.filter((item) => (!resumed && item.status !== "pending") || !matches(item));
     return items.length < queue.items.length ? { ...queue, items } : undefined;
   });
 }

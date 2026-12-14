@@ -202,6 +202,56 @@ func (s *legacyWebHistoryStore) rewrite(ctx context.Context, call domain.Supervi
 	s.callID, s.authority, s.result, s.rewritten = call.CallID, string(raw), call.ResultJSON, true
 }
 
+type unreachableWebSearch struct{ applicationWebSearchProvider }
+
+func (p *unreachableWebSearch) Search(context.Context, string, int, webevidence.NetworkAuthority) ([]webevidence.ProviderResult, error) {
+	p.calls++
+	return nil, context.DeadlineExceeded
+}
+
+func TestAgentRunnerWebSearchTransportOutageIsTurnScoped(t *testing.T) {
+	state, err := store.Open(filepath.Join(t.TempDir(), "independent-web.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	runs := application.NewRunService(state)
+	_, run, err := runs.Create(t.Context(), application.CreateRunRequest{
+		Goal: "search configured public sources", Profile: "review", Surface: "code", Phase: "deliver",
+		ModelRoute: "tool-loop/model", NetworkMode: "disabled",
+		Budget: domain.Budget{MaxTurns: 8, MaxToolCalls: 12},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setWebTestPermission(t, state, run.ID, domain.RunExecutionPermissionFull)
+	if _, err := runs.Start(t.Context(), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	search := &unreachableWebSearch{}
+	web := webevidence.NewService(state, search, &applicationWebFetchBackend{})
+	model := &scriptedToolProvider{}
+	supervisor := newToolLoopSupervisor(state, model).WithExecutionPermissionCapabilities(
+		webSupervisorTestCapabilities(t, state, run.ID)).WithWebEvidence(web).WithWebFetchAuthorizationScheduler(true)
+	for turn := 1; turn <= 2; turn++ {
+		offset := len(model.Requests())
+		for _, query := range []string{"public documentation", "alternative keywords"} {
+			payload, _ := json.Marshal(toolgateway.WebSearchPayload{Version: "web_search.v1", Query: query, Limit: 1})
+			model.responses = append(model.responses, toolResponse(fmt.Sprintf("search-%d-%d", turn, len(query)), string(toolgateway.WebSearchTool), string(payload)))
+		}
+		model.responses = append(model.responses, textResponse(rootActionResponse(domain.RootActionContinue, "搜索服务不可达", "", "")))
+		result, err := supervisor.Step(t.Context(), run.ID)
+		if err != nil || result.ToolCalls != 1 || result.Text != "搜索服务不可达" || search.calls != turn {
+			t.Fatalf("turn %d: tools=%d searches=%d text=%q err=%v", turn, result.ToolCalls, search.calls, result.Text, err)
+		}
+		requests := model.Requests()[offset:]
+		if len(requests) != 3 || !hasToolSpec(requests[0], "web_search") || hasToolSpec(requests[1], "web_search") ||
+			!hasToolSpec(requests[1], "web_fetch") || hasToolSpec(requests[2], "web_search") {
+			t.Fatalf("turn %d did not restrict just web_search after the outage (%d requests)", turn, len(requests))
+		}
+	}
+}
+
 func TestAgentRunnerWebSearchAcrossModesWithoutShellNetwork(t *testing.T) {
 	for _, hosted := range []bool{false, true} {
 		route := "configured"

@@ -505,6 +505,24 @@ describe("V2Conversation", () => {
       ?.pages[0].items).toEqual(items);
   });
 
+  it("shows an admitted running input just once without requiring a pending approval", async () => {
+    const queue = queueSnapshot();
+    const original = { ...queue.items[0], prepared: true };
+    const input = queuedTranscript("input-event", original.id, { canonical_id: original.id });
+    const task = { id: "task-current", input_message_id: original.id, state: "running" as const };
+    const client = baseClient({
+      get: vi.fn(async (path: string) => path.endsWith("/queued-messages")
+        ? { ...queue, pending: 0, prepared: 1, items: [original] }
+        : { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "running" } }),
+      getPage: vi.fn(async () => page([{ ...input, task }])),
+    } as unknown as Partial<APIClient>);
+    const ui = renderConversation(client);
+    expect(await screen.findByText(original.content)).toBeVisible();
+    await waitFor(() => expect(ui.container.querySelector(".v2-queued-messages")).toBeNull());
+    expect(screen.queryByText("处理中")).not.toBeInTheDocument();
+    expect(screen.getAllByText(original.content)).toHaveLength(1);
+  });
+
   it("keeps queued follow-ups above MCP inputs and approvals without repeating the current input", async () => {
     const queue = queueSnapshot();
     const original = { ...queue.items[0], prepared: true };
@@ -835,8 +853,8 @@ describe("V2Conversation", () => {
 
     renderConversation(client);
 
-    expect(await screen.findByText("恢复上次网页读取")).toBeInTheDocument();
-    expect(screen.getByText("已允许，等待恢复")).toBeInTheDocument();
+    expect(await screen.findByText("网页读取中断")).toBeInTheDocument();
+    expect(screen.getByText("已允许本次读取。")).toBeInTheDocument();
   });
 
   it("keeps a failed Thread sendable without exposing manual Run controls", async () => {

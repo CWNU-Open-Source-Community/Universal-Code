@@ -46,6 +46,7 @@ describe("Agent activity reflects execution evidence", () => {
     const waiting = { ...base, runStatus: "waiting_approval" };
     expect(projectAgentActivity(waiting)?.label).toBe("等待批准");
     expect(projectAgentActivity({ ...waiting, approvalVisible: true })).toBeNull();
+    expect(projectAgentActivity({ ...base, runStatus: "running", transcript: [tool()], approvalVisible: true })).toBeNull();
     expect(projectAgentActivity({ ...waiting, approvalVisible: true,
       execution: { ...execution, state: "stop_failed" } })?.attention).toBe(true);
   });

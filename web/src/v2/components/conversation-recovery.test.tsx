@@ -327,11 +327,13 @@ it("refocuses the same draft after the last confirmed decision even if refreshin
   approvalQueue.mockRejectedValue(new Error("Queue offline"));
   await act(async () => { queryClient.setQueryData(v2QueryKeys.approvals(runID), { ...empty, items }); });
   const first = await screen.findByRole("article", { name: /one\.example\.org/ });
-  const second = await screen.findByRole("article", { name: /two\.example\.org/ });
+  expect(screen.getAllByRole("article")).toHaveLength(1);
   await user.click(within(first).getByRole("button", { name: "拒绝" }));
   expect(await screen.findByText(/Queue offline/)).toBeVisible();
   expect(first).not.toBeInTheDocument();
+  const second = await screen.findByRole("article", { name: /two\.example\.org/ });
   expect(second).toBeVisible();
+  expect(screen.getByText("已拒绝读取 one.example.org")).toBeVisible();
   expect(input).toBeVisible();
   await user.click(within(second).getByRole("button", { name: "拒绝" }));
   await waitFor(() => expect(input).toHaveFocus());

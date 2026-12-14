@@ -325,9 +325,13 @@ function TypedToolDetail({ client, runID, typed }: {
   const detail = typed.detail;
   const duration = durationLabel(typed.duration_ms, typed.status);
   const { boundary, operation } = typedDetailCommon(detail);
+  const fetchState = detail.kind === "web_fetch" ? detail.web_fetch.state : "";
+  const status = typed.status === "completed" && fetchState && ["blocked", "failed", "partial", "stale"].includes(fetchState)
+    ? fetchState : typed.status;
+  const noPage = fetchState === "blocked" || fetchState === "failed";
   return <article className="v2-command-detail v2-tool-facts">
-    <header><strong>{typedKindLabel(detail.kind, t)} · {operation}</strong>
-      <span className={isFailedStatus(typed.status) ? "is-failed" : ""}><StatusLabel status={typed.status} /></span>
+    <header><strong>{typedKindLabel(detail.kind, t)}{operation !== "抓取网页" && <> · {operation}</>}</strong>
+      <span className={isFailedStatus(status) ? "is-failed" : ""}><StatusLabel status={status} /></span>
     </header>
     <dl>
       <dt>Agent</dt><dd><AgentIdentity id={typed.agent_id} label={typed.agent_label} /></dd>
@@ -335,7 +339,7 @@ function TypedToolDetail({ client, runID, typed }: {
       {duration && <><dt>{t("耗时", "Duration")}</dt><dd>{duration}</dd></>}
     </dl>
     <TypedDetailBody client={client} detail={detail} runID={runID} status={typed.status} />
-    {boundary.untrusted && <p className="v2-untrusted-output">
+    {boundary.untrusted && !noPage && <p className="v2-untrusted-output">
       {t("结果来自外部来源，作为参考资料展示。操作授权以任务要求和审批为准。", "Results from external sources are shown as references. Task instructions and approvals determine action permissions.")}</p>}
   </article>;
 }
@@ -385,11 +389,14 @@ function TypedDetailBody({ client, detail, runID, status }: {
         <dt>URL</dt><dd>{value.url.startsWith("https://")
           ? <a href={value.url} rel="noreferrer" target="_blank">{value.url}</a>
           : <code>{value.url}</code>}</dd>
-        <dt>{t("抓取状态", "Fetch status")}</dt><dd><StatusLabel status={value.state || "unknown"} />
-          {value.http_status ? ` · HTTP ${value.http_status}` : ""}</dd>
-        <dt>Robots</dt><dd>{value.robots || t("未记录", "Not recorded")}
-          {value.robots_policy ? ` · ${value.robots_policy}` : ""}</dd>
-        <dt>{t("重定向", "Redirects")}</dt><dd>{value.redirects}</dd>
+        {value.http_status > 0 && <><dt>HTTP</dt><dd>{value.http_status}</dd></>}
+        <dt>Robots</dt><dd>{value.robots === "unknown" ? t("未能核实抓取规则", "Could not verify crawl rules")
+          : value.robots === "blocked" ? t("抓取受阻", "Fetch blocked")
+          : value.robots === "allowed" ? t("允许抓取", "Allowed")
+          : value.robots || t("未记录", "Not recorded")}
+          {value.robots_policy === "enforce" ? t(" · 已执行检查", " · Enforced")
+            : value.robots_policy === "audit_only" ? t(" · 仅记录", " · Audit only") : ""}</dd>
+        {value.redirects > 0 && <><dt>{t("重定向", "Redirects")}</dt><dd>{value.redirects}</dd></>}
         <dt>{t("证据", "Evidence")}</dt><dd>{value.citeable ? t("可引用", "Citeable") : t("不可引用", "Not citeable")}
           {value.partial ? t("· 部分内容", " · Partial content") : ""}</dd>
       </dl>;
@@ -605,7 +612,8 @@ export function V2ActivityGroup({ client, entry, threadID }: {
   // Tool completion confirms a request was handled, not that a file was written.
   // The transcript exposes event IDs, not a shared edit ID: retain the audit
   // leaves without presenting their count as a number of changed files.
-  const label = entry.activity === "plan" ? t("规划", "Plan") : entry.activity === "edit"
+  const webTitleOnly = !entry.detail && (entry.title === t("联网搜索", "Web search") || entry.title === t("抓取网页", "Fetch page"));
+  const label = webTitleOnly && entry.count === 1 ? entry.title : entry.activity === "plan" ? t("规划", "Plan") : entry.activity === "edit"
     ? distinctChanges.size === 1 ? fileChangeLabel(fileChanges[0], t) : t("文件修改记录", "File edit records")
     : entry.count > 1 ? t(`${labels[entry.activity]}了 ${entry.count} 项`, `${labels[entry.activity]} · ${entry.count} items`) : labels[entry.activity];
   const detail = entry.activity === "edit"
@@ -613,7 +621,7 @@ export function V2ActivityGroup({ client, entry, threadID }: {
     : latestItem?.summary ? [latestItem.summary.command,
     itemSummaryStatus(latestItem), itemSummaryMeta(latestItem, t)].filter(Boolean).map((part, index) =>
       <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>) :
-    entry.detail || entry.title;
+    webTitleOnly ? "" : entry.detail || entry.title;
   const failed = entry.items.some(itemFailed);
   const [open, setOpen] = useState(failed);
   useEffect(() => {

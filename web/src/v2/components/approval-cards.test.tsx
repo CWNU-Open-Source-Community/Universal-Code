@@ -340,7 +340,8 @@ describe("V2ApprovalCards", () => {
     const { decideApproval } = renderCards(pending(), {}, vi.fn(), [{ item: other, preview: {} }]);
     await screen.findByText("https://example.com/");
     const first = screen.getByRole("article", { name: /arxiv\.org/ });
-    const second = screen.getByRole("article", { name: /example\.com/ });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByText("1 / 2")).toBeVisible();
     await user.keyboard("{Enter}{Escape}");
     const trigger = within(first).getByRole("button", { name: "审批选项" });
     trigger.focus();
@@ -351,12 +352,18 @@ describe("V2ApprovalCards", () => {
     await user.keyboard("{Escape}");
     expect(trigger).toHaveFocus();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "下一条网页请求" }));
+    expect(first).not.toBeVisible();
+    const second = screen.getByRole("article", { name: /example\.com/ });
     second.focus();
     await user.keyboard("{Control>}{Enter}{/Control}");
     expect(decideApproval).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
     expect(decideApproval).toHaveBeenCalledWith("run-1", other.id, { version: "approval_control.v1", action: "approve_once" }, expect.any(String));
-    first.focus();
+    const previous = screen.queryByRole("button", { name: "上一条网页请求" });
+    if (previous) await user.click(previous);
+    const current = await screen.findByRole("article", { name: /arxiv\.org/ });
+    current.focus();
     await user.keyboard("{Escape}");
     expect(decideApproval).toHaveBeenCalledWith("run-1", pending().id, { version: "approval_control.v1", action: "deny" }, expect.any(String));
     expect(decideApproval).toHaveBeenCalledTimes(2);
@@ -368,7 +375,7 @@ describe("V2ApprovalCards", () => {
     const { approvalQueue, queryClient } = renderCards(first, {}, vi.fn(), [{ item: next, preview: {} }]);
     await screen.findByText(next.canonical_url!);
     const firstCard = within(screen.getByRole("article", { name: /arxiv\.org/ }));
-    const nextCard = within(screen.getByRole("article", { name: /example\.org/ }));
+    const nextCard = within(screen.getByText(next.canonical_url!).closest("article")!);
     const queueKey = v2QueryKeys.approvals("run-1");
     const queue = queryClient.getQueryData<ApprovalQueueView>(queueKey)!;
     async function refreshQueue(items: ApprovalQueueItemView[]) {
@@ -566,17 +573,32 @@ describe("V2ApprovalCards", () => {
     await waitFor(() => expect(approvalPreview).toHaveBeenCalledTimes(2));
   });
 
+  it("acknowledges scheduled reads without resurrecting a stale approval on refresh", async () => {
+    const { decideApproval, approvalQueue, queryClient } = renderCards(pending());
+    decideApproval.mockResolvedValueOnce({ retry_scheduled: true });
+    await screen.findByText(pending().canonical_url!);
+    await userEvent.click(screen.getByRole("button", { name: "允许一次" }));
+    expect(await screen.findByText("已允许本次读取 arxiv.org")).toBeVisible();
+    await waitFor(() => expect(approvalQueue).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    const queueKey = v2QueryKeys.approvals("run-1");
+    const queue = queryClient.getQueryData<ApprovalQueueView>(queueKey)!;
+    act(() => { queryClient.setQueryData(queueKey, { ...queue, items: [{ ...pending(), version: pending().version + 1 }] }); });
+    expect(await screen.findByRole("article")).toBeVisible();
+    expect(screen.queryByText("已允许本次读取 arxiv.org")).not.toBeInTheDocument();
+  });
+
   it("replays a persisted web decision without offering a different choice", async () => {
     const user = userEvent.setup();
     const recovered = { ...pending(), allowed_actions: ["approve_for_thread"],
       status: "approved" } as unknown as ApprovalQueueItemView;
     const { decideApproval } = renderCards(recovered);
 
-    expect(await screen.findByText("恢复上次网页读取")).toBeInTheDocument();
-    expect(screen.getByText("已允许，等待恢复")).toBeInTheDocument();
+    expect(await screen.findByText("网页读取中断")).toBeInTheDocument();
+    expect(screen.getByText("本对话已允许读取此站点。")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "拒绝" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "允许一次" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "继续恢复" }));
+    await user.click(screen.getByRole("button", { name: "继续任务" }));
     await waitFor(() => expect(decideApproval).toHaveBeenCalledWith(
       "run-1", "approval-web-fetch-1", {
         version: "approval_control.v1", action: "approve_for_thread",

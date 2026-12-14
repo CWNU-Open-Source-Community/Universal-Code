@@ -326,7 +326,8 @@ export function projectThreadNarrative(
           (fileChange ? localizedFileChangeLabels(t)[fileChange] : undefined) ??
           evidence?.title ?? item.activity_summary?.command ??
           safeToolActivityTitle(item.tool_name ?? "", item.title, t),
-        detail: evidence?.detail ?? item.detail?.trim() ?? "",
+        detail: evidence?.detail ?? (item.detail?.trim() === item.tool_name &&
+          (item.tool_name === "web_search" || item.tool_name === "web_fetch") ? "" : item.detail?.trim() ?? ""),
         status: evidence?.status ?? item.status?.trim() ?? item.stage?.trim() ?? "",
         provisional: item.provisional,
         ...(item.activity_detail_ref ? { detailRef: item.activity_detail_ref } : {}),
