@@ -139,7 +139,7 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
   const catalogQuery = useQuery({
     queryKey: catalogKey,
     queryFn: ({ signal }) => client.availableModelRoutes(signal),
-    enabled: routeControlAvailable && level !== "closed",
+    enabled: routeControlAvailable && (level !== "closed" || (!threadID && !pendingRoute)),
     staleTime: 30_000,
   });
   const mutation = useMutation({
@@ -237,15 +237,14 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     }
     return [...grouped.entries()].map(([id, value]) => ({ id, ...value }));
   }, [catalogQuery.data?.routes]);
-  const hasSelectableRoutes = Boolean(catalogQuery.data?.routes.some((route) => route.selectable));
-  const current = threadID ? routeQuery.data : pendingRoute ? {
-    protocol_version: "thread_model_route.v1" as const,
-    thread_id: "",
-    provider: pendingRoute.provider,
-    model: pendingRoute.model,
-    source: "composer_override",
-    applies_to: "next_run" as const,
-  } : undefined;
+  const selectable = catalogQuery.data?.routes.filter((route) => route.selectable) ?? [];
+  const hasSelectableRoutes = selectable.length > 0;
+  // Preview the same route the server would use. Keep the draft unpinned
+  // until the user makes an explicit choice.
+  const fallback = selectable.find((route) => route.default_for_routes?.includes("code")) ?? selectable[0];
+  const current = threadID ? routeQuery.data
+    : pendingRoute ? { ...pendingRoute, source: "composer_override" }
+      : fallback ? { provider: fallback.provider_id, model: fallback.model, source: "default" } : undefined;
   const label = current?.model || (routeQuery.isLoading ? t("正在读取模型", "Loading model") : t("模型", "Model"));
   const providerLabel = current ? catalogQuery.data?.routes.find((route) =>
     route.provider_id === current.provider)?.provider_name ||

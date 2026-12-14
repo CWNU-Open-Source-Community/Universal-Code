@@ -142,7 +142,7 @@ function draftFromDefinition(definition: ProviderDefinitionView): ProviderDraft 
 }
 
 function draftFromPreset(preset: V2ProviderDraftPreset): ProviderDraft {
-  const nativeUnsupported = knownNativeSearchUnsupported(preset.endpointURL);
+  const nativeUnsupported = knownNativeSearchUnsupported(preset.endpointURL, preset.transport);
   return {
     existing: null,
     id: preset.id,
@@ -166,7 +166,8 @@ function normalizeModels(value: string): string[] {
   return [...new Set(value.split(/[\n,]/u).map((model) => model.trim()).filter(Boolean))];
 }
 
-function knownNativeSearchUnsupported(endpoint: string): boolean {
+function knownNativeSearchUnsupported(endpoint: string, transport: ProviderDraft["transport"]): boolean {
+  if (transport === "openai_responses") return false;
   try {
     return new URL(endpoint).hostname.toLowerCase().replace(/\.$/u, "") === "api.deepseek.com";
   } catch {
@@ -1116,6 +1117,27 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
     onChange={(event) => update("syncCredentialReference", event.target.checked)} type="checkbox" />
     <span><strong>{t("把凭据引用同步到高级 JSON", "Sync credential reference to advanced JSON")}</strong>
       <small>{t("新密钥以 $credential 引用写入 request_headers。", "New keys are referenced in request_headers using $credential.")}</small></span></label>;
+  const searchPolicyField = <label className="is-wide">{t("搜索策略", "Search policy")}<select aria-label={t("搜索策略", "Search policy")} onChange={(event) => {
+    const mode = event.target.value as ProviderDraft["searchMode"];
+    setDraft((current) => current ? { ...current, searchMode: mode,
+      nativeSearchDeclared: mode === "provider_native" || current.nativeSearchDeclared } : current);
+    setError("");
+    setNotice("");
+    setHarnessError("");
+    setDiagnostic(null);
+    setPreparedDefinition(null);
+    setQualification(null);
+  }} value={draft.searchMode}>
+    <option value="disabled">{t("关闭", "Off")}</option><option value="auto">{t("自动选择", "Automatic")}</option>
+    <option value="web">{t("普通网页搜索（DuckDuckGo）", "Web search (DuckDuckGo)")}</option>
+    <option value="searxng">SearXNG</option>
+    <option disabled={knownNativeSearchUnsupported(draft.endpointURL, draft.transport)} value="provider_native">{t("供应商原生", "Provider native")}</option>
+  </select>
+    {draft.searchMode === "provider_native" && <small>{t("由所选模型联网搜索。搜索和回答会消耗模型额度。", "Uses the selected model’s built-in search. Model usage applies.")}</small>}
+    {draft.searchMode === "web" && <small>{t("搜索查询会发送到 DuckDuckGo，网页访问遵循当前任务的网页访问范围。", "Queries go to DuckDuckGo. The task’s web access permissions still apply.")}</small>}
+    {draft.searchMode === "auto" && <small>{t("优先使用已验证的原生搜索，其次使用已配置的 SearXNG。", "Prefers verified native search, then a configured SearXNG service.")}</small>}
+    {draft.searchMode === "searxng" && <small>{t("请在桌面启动配置中设置 SearXNG 地址。", "Set the SearXNG URL in desktop startup settings.")}</small>}
+  </label>;
   const parsedDraftDefinition = definitionFromDraft(t, draft).definition;
   const parsedCapabilities = parseAdvancedJSON(t, draft.advancedJSON).value;
   const modelCapabilities = isRecord(parsedCapabilities?.model_capabilities) ? parsedCapabilities.model_capabilities : {};
@@ -1156,7 +1178,9 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
         <p className="v2-provider-help" id="provider-key-help">{client.hasProviderCredentials
           ? t("密钥保存在系统凭据管理器中，保存后输入框会清空。", "The key is stored in your system credential manager. The field clears after saving.")
           : t("使用支持系统凭据存储的桌面版本后，可在此保存密钥。", "Use a desktop version with system credential storage to save keys here.")}</p>
-        <div className="v2-provider-grid">{modelField}</div>
+        <div className="v2-provider-grid">{modelField}
+          {!showAdvanced && initialPreset?.nativeSearchDeclared && searchPolicyField}
+        </div>
       </section>}
       {quickSetup && <button aria-expanded={advancedOpen} aria-controls="provider-advanced-connection"
         className="v2-model-advanced-toggle" onClick={() => setAdvancedOpen((open) => !open)} type="button">
@@ -1187,7 +1211,7 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
               invalidateDiscovery();
               const endpointURL = event.target.value;
               setDraft((current) => current ? { ...current, endpointURL,
-                ...(knownNativeSearchUnsupported(endpointURL) ? {
+                ...(knownNativeSearchUnsupported(endpointURL, current.transport) ? {
                   searchMode: current.searchMode === "provider_native" ? "auto" : current.searchMode,
                   nativeSearchDeclared: false,
                 } : {}),
@@ -1334,33 +1358,10 @@ export function V2ProviderSettings({ client, initialPreset, onExit, onSaved,
       {showAdvanced && <section className="v2-settings-card v2-provider-fields" aria-labelledby="provider-search-title">
         <header><h2 id="provider-search-title">{t("网页搜索", "Web search")}</h2></header>
         <div className="v2-provider-grid">
-          <label className="is-wide">{t("搜索策略", "Search policy")}<select aria-label={t("搜索策略", "Search policy")} onChange={(event) => {
-            const mode = event.target.value as ProviderDraft["searchMode"];
-            setDraft((current) => current ? { ...current, searchMode: mode,
-              nativeSearchDeclared: mode === "provider_native" || current.nativeSearchDeclared } : current);
-            setError("");
-            setNotice("");
-            setHarnessError("");
-            setDiagnostic(null);
-            setQualification(null);
-          }} value={draft.searchMode}>
-            <option value="disabled">{t("关闭", "Off")}</option><option value="auto">{t("自动选择", "Automatic")}</option>
-            <option value="web">{t("普通网页搜索（DuckDuckGo）", "Web search (DuckDuckGo)")}</option>
-            <option value="searxng">SearXNG</option>
-            <option disabled={knownNativeSearchUnsupported(draft.endpointURL)} value="provider_native">{t("供应商原生", "Provider native")}</option>
-          </select>
-            {draft.searchMode === "web" && <small>{t("搜索查询会发送到 DuckDuckGo，网页访问遵循当前任务的网页访问范围。", "Queries go to DuckDuckGo. The task’s web access permissions still apply.")}</small>}
-            {draft.searchMode === "auto" && <small>{t("优先使用已验证的原生搜索，其次使用已配置的 SearXNG。", "Prefers verified native search, then a configured SearXNG service.")}</small>}
-            {draft.searchMode === "searxng" && <small>{t("请在桌面启动配置中设置 SearXNG 地址。", "Set the SearXNG URL in desktop startup settings.")}</small>}
-          </label>
-          {knownNativeSearchUnsupported(draft.endpointURL) && <p className="is-wide">
-            {draft.existing && draft.searchMode === "provider_native"
-              ? t("此官方 DeepSeek 旧配置仍选择了原生搜索，需要更换搜索方式。请选择“普通网页搜索”，或配置 SearXNG 后选择“自动选择”。", "This older official DeepSeek configuration still selects native search. Select Web search, or configure SearXNG and select Automatic.")
-              : t("此官方 DeepSeek 地址可使用“普通网页搜索”。也可配置 SearXNG 后选择“自动选择”。", "This official DeepSeek endpoint can use Web search, or Automatic after configuring SearXNG.")}
-          </p>}
+          {searchPolicyField}
           <label className="v2-provider-check is-wide"><input aria-label={t("声明供应商具备原生 Web Search", "Declare native Web Search support")}
             checked={draft.nativeSearchDeclared}
-            disabled={knownNativeSearchUnsupported(draft.endpointURL)}
+            disabled={draft.searchMode === "provider_native" || knownNativeSearchUnsupported(draft.endpointURL, draft.transport)}
             onChange={(event) => update("nativeSearchDeclared", event.target.checked)} type="checkbox" />
             <span><strong>{t("声明供应商具备原生 Web Search", "Declare native Web Search support")}</strong>
               <small>{t("首次搜索会发送验证请求，可能产生 API 费用。网页读取仍受任务权限限制。", "The first search sends a verification request that may incur API charges. Task permissions apply to page reads.")}</small></span></label>

@@ -80,13 +80,13 @@ func TestProviderNativeWebSearchKnownUnsupportedUsesExactAPIHost(t *testing.T) {
 	}
 }
 
-func TestRegistryProjectsUnsupportedNativeSearchWithoutChangingSavedRoute(t *testing.T) {
+func TestRegistryPreservesResponsesDeclarationWithoutGrantingRuntime(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		endpoint   string
 		capability string
 	}{
-		{"official", "https://api.deepseek.com/responses", NativeWebSearchUnsupported},
+		{"official", "https://api.deepseek.com/responses", NativeWebSearchDeclaredUnverified},
 		{"proxy_declaration_preserved", "https://proxy.example.com/responses", NativeWebSearchDeclaredUnverified},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

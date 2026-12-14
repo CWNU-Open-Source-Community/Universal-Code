@@ -75,7 +75,9 @@ func TestProviderSearchResolverNeverSilentlyFallsBackToDDG(t *testing.T) {
 		t.Run(tc.mode, func(t *testing.T) {
 			definition := testProviderSearchDefinition("official-deepseek", tc.mode)
 			definition.EndpointURL = "https://api.deepseek.com/responses"
-			definition.Transport = modelregistry.ProviderTransportOpenAIResponses
+			// This route has no hosted search adapter. Neither automatic nor
+			// native mode may send the query to an ordinary web engine.
+			definition.Transport = modelregistry.ProviderTransportOpenAIChatCompletions
 			definition.NativeWebSearchCapability = modelregistry.NativeWebSearchDeclaredUnverified
 			registry, settings, credentials := testProviderSearchRegistry(t, definition)
 			requests := 0

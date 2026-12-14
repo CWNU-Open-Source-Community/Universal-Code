@@ -1806,6 +1806,8 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
   min-width: 0;
   padding: 3px 9px;
 }
+.v2-approval-actions > .v2-approval-site { border: 1px solid var(--approval-line); margin-inline-end: auto; overflow-wrap: anywhere; }
+.v2-approval-actions > .v2-approval-site:hover:not(:disabled) { background: var(--v2-control-hover); color: inherit; }
 .v2-approval-actions > .v2-approval-deny { background: light-dark(transparent, rgb(255 255 255 / 3%)); border: 1px solid var(--approval-line); padding-inline: 8px; }
 .v2-approval-actions > .v2-approval-deny:hover:not(:disabled) { background: var(--v2-control-hover); }
 .v2-approval-primary-group { align-items: stretch; background: var(--approval-ink); border-radius: 999px; color: light-dark(#fcfcfc, #1b1c1f); display: inline-flex; max-width: 100%; min-width: 0; position: relative; }

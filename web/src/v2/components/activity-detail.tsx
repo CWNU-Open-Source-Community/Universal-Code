@@ -329,8 +329,11 @@ function TypedToolDetail({ client, runID, typed }: {
   const status = typed.status === "completed" && fetchState && ["blocked", "failed", "partial", "stale"].includes(fetchState)
     ? fetchState : typed.status;
   const noPage = fetchState === "blocked" || fetchState === "failed";
+  const kindLabel = typedKindLabel(detail.kind, t);
+  const showOperation = operation && operation !== kindLabel && operation !== "抓取网页" &&
+    operation !== "联网搜索" && operation !== detail.kind;
   return <article className="v2-command-detail v2-tool-facts">
-    <header><strong>{typedKindLabel(detail.kind, t)}{operation !== "抓取网页" && <> · {operation}</>}</strong>
+    <header><strong>{kindLabel}{showOperation && <> · {operation}</>}</strong>
       <span className={isFailedStatus(status) ? "is-failed" : ""}><StatusLabel status={status} /></span>
     </header>
     <dl>
@@ -369,11 +372,14 @@ function TypedDetailBody({ client, detail, runID, status }: {
   switch (detail.kind) {
     case "web_search": {
       const value = detail.web_search;
+      const policy = value.search_policy === "provider_native" ? t("模型原生搜索", "Built-in model search")
+        : value.search_policy === "auto" ? t("自动选择", "Automatic")
+          : value.search_policy === "web" ? "DuckDuckGo" : value.search_policy;
       return <><dl>
         <dt>{t("查询", "Query")}</dt><dd><code>{value.query}</code></dd>
         {value.provider && <><dt>{t("提供商", "Provider")}</dt><dd>{value.provider}</dd></>}
-        {value.search_policy && <><dt>{t("搜索策略", "Search policy")}</dt><dd>{value.search_policy}</dd></>}
-        {value.selection_reason && <><dt>{t("路由原因", "Routing reason")}</dt><dd>{value.selection_reason}</dd></>}
+        {value.search_policy && <><dt>{t("搜索策略", "Search policy")}</dt><dd>{policy}</dd></>}
+        {value.selection_reason && value.selection_reason !== "declared_provider_native" && <><dt>{t("路由原因", "Routing reason")}</dt><dd>{value.selection_reason}</dd></>}
         <dt>{t("结果", "Result")}</dt><dd>{isFailedStatus(status) && value.source_count === 0 ? t("未取得搜索结果", "No search results retrieved")
           : t(`${value.source_count} 个来源 · ${value.citeable ? "可引用" : "待验证"}`, `${value.source_count} sources · ${value.citeable ? "Citeable" : "Unverified"}`)}</dd>
       </dl>{value.sources.length > 0 && <section className="v2-tool-facts-list" aria-label={t("搜索来源", "Search sources")}>

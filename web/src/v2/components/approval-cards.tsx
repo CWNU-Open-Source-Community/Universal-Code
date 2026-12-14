@@ -320,7 +320,9 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
     : primaryAction === alternative?.action && alternative ? alternative.label : computerUse ? t("本次允许", "Allow once")
     : dryRun ? t("批准模拟一次", "Approve simulation once") : webFetch || terminal ? t("允许一次", "Allow once") : t("批准一次", "Approve once");
   const primaryDisabled = primaryAction === "review" ? preview.isFetching : primaryAction === "deny" ? mutation.isPending : !canApprove;
-  const menuOption = primaryAction && alternative?.action !== primaryAction ? alternative : undefined;
+  const secondary = primaryAction && alternative?.action !== primaryAction ? alternative : undefined;
+  const siteOption = secondary?.action === "approve_for_thread" && webHost ? secondary : undefined;
+  const menuOption = siteOption ? undefined : secondary;
   const scope = preview.data && (computerUse && !item.allowed_actions.includes("approve_for_run_app")
     ? t("本次允许仅批准当前操作；后续需要授权的操作将再次询问。", "Allow once approves only this action. Later actions requiring permission will ask again.")
     : webFetch && !item.allowed_actions.includes("approve_for_thread") ? t("仅限此网址的一次公开 HTTPS 读取。", "One public HTTPS read of this URL.")
@@ -432,6 +434,11 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
         onClick={() => decide("approve_for_run")}>{t("确认本条命令并计入有界审批", "Confirm command within bounded approval")}</button>
     </fieldset>}
     <footer className="v2-approval-actions">
+      {siteOption && <button className="secondary v2-approval-site" type="button" disabled={!canApprove}
+        aria-label={siteOption.label} title={siteOption.label}
+        onClick={(event) => activate(siteOption.action, event.currentTarget)}>
+        {t("本对话允许此站点", "Allow this site in this chat")}
+      </button>}
       {canDeny && <button aria-keyshortcuts="Escape" className="secondary v2-approval-deny" disabled={mutation.isPending} ref={deny}
         onClick={() => decide("deny")} type="button">{t("拒绝", "Deny")}{!mutation.isPending && <kbd aria-hidden="true">Esc</kbd>}</button>}
       {actionable && (primaryAction || hasDetails) && <div className="v2-approval-primary-group">

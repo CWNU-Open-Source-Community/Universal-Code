@@ -30,14 +30,10 @@ const (
 	nativeSearchMaxNestedItems     = 512
 	nativeSearchMaxOutputTokens    = 512
 	nativeSearchDeepSeekMaxTokens  = 2048
-	nativeSearchMaxStructuredText  = 128 * 1024
-	nativeSearchMaxJSONCandidates  = 256
+	nativeSearchDeepSeekFlash      = "deepseek_web_search"
 	nativeSearchNegativeCacheLimit = 8
-	// Qualification uses a concrete, stable public target. Vague capability
-	// prose can make DeepSeek's hosted search spend its bounded continuation
-	// rounds without producing a final structured result.
-	nativeSearchQualificationQuery  = "OpenAI official website"
-	nativeSearchDeepSeekInstruction = "You must use web_search at least once. After searching, return only JSON matching the requested schema. Include only source URLs grounded in the search results."
+	nativeSearchQualificationQuery = "OpenAI official website"
+	nativeSearchDeepSeekPrompt     = "Please search the web now for the latest information on the following query. Cite the original authoritative sources in one sentence.\n\n"
 )
 
 var nativeSearchToolVariants = [...]string{
@@ -412,6 +408,9 @@ func (p *OpenAIResponsesSearchProvider) resolveState(ctx context.Context,
 	if err != nil || !validBoundedText(mapped, 512, false) || redact.String(mapped) != mapped {
 		return responsesSearchState{}, nativeSearchError(NativeSearchReasonModelMappingInvalid)
 	}
+	if p.deepSeek && deepSeekHostedTool(mapped) == "" {
+		return responsesSearchState{}, nativeSearchError(NativeSearchReasonToolUnsupported)
+	}
 	binding := strings.TrimSpace(p.runtime.BindingDigest())
 	if !validResponsesRuntimeBinding(binding) {
 		return responsesSearchState{}, nativeSearchError(NativeSearchReasonRuntimeInvalid)
@@ -430,6 +429,14 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 	candidates, err := nativeSearchCandidatesAfter(startAfter)
 	if err != nil {
 		return "", nil, false, err
+	}
+	// DeepSeek accepts exactly one hosted tool dialect per model. Never
+	// send a second query with unrelated preview or dated aliases.
+	if p.deepSeek {
+		if startAfter != "" {
+			return "", nil, false, nativeSearchError(NativeSearchReasonToolUnsupported)
+		}
+		candidates = candidates[:1]
 	}
 	if tool, found := p.cachedTool(state); found {
 		return tool, nil, false, nil
@@ -605,6 +612,15 @@ func (p *OpenAIResponsesSearchProvider) prepareRequestWithFilter(state responses
 	if !validNativeSearchTool(tool) {
 		return nil, nil, nativeSearchError(NativeSearchReasonRuntimeInvalid)
 	}
+	if p.deepSeek {
+		if tool != nativeSearchTool || filter.Policy() != "" {
+			return nil, nil, nativeSearchError(NativeSearchReasonToolUnsupported)
+		}
+		tool = deepSeekHostedTool(state.mappedModel)
+		if tool == "" {
+			return nil, nil, nativeSearchError(NativeSearchReasonToolUnsupported)
+		}
+	}
 	toolBody := map[string]any{"type": tool}
 	if filter.Policy() != "" {
 		if tool != nativeSearchTool {
@@ -619,13 +635,10 @@ func (p *OpenAIResponsesSearchProvider) prepareRequestWithFilter(state responses
 		toolBody["filters"] = filters
 	}
 	body := map[string]any{
-		"model":       state.mappedModel,
-		"input":       query,
-		"tools":       []any{toolBody},
-		"tool_choice": "required",
-		// DeepSeek currently ignores these three OpenAI-compatible fields.
-		// They remain protected request-shape fields, but neither qualification
-		// nor result validation relies on the Provider enforcing them.
+		"model":               state.mappedModel,
+		"input":               query,
+		"tools":               []any{toolBody},
+		"tool_choice":         "required",
 		"max_tool_calls":      1,
 		"max_output_tokens":   nativeSearchMaxOutputTokens,
 		"parallel_tool_calls": false,
@@ -633,11 +646,12 @@ func (p *OpenAIResponsesSearchProvider) prepareRequestWithFilter(state responses
 		"store":               false,
 	}
 	if p.deepSeek {
-		body["input"] = "Search query: " + query
-		body["instructions"] = nativeSearchDeepSeekInstruction
+		// Search must be chosen by the model. Flash rejects forcing a tool
+		// and already includes action.sources without an include argument.
+		body["input"] = nativeSearchDeepSeekPrompt + query
 		body["tool_choice"] = "auto"
 		body["max_output_tokens"] = nativeSearchDeepSeekMaxTokens
-		body["text"] = deepSeekSearchTextFormat()
+		delete(body, "include")
 	}
 	headers := make(http.Header)
 	headers.Set("Authorization", "Bearer "+state.secret)
@@ -666,15 +680,14 @@ func validNativeSearchTool(tool string) bool {
 func protectedResponsesSearchBody(body map[string]any, model, query, tool string,
 	deepSeek bool, filter SearchDomainFilter,
 ) bool {
-	expectedInput := query
 	expectedChoice := any("required")
 	expectedTokens := nativeSearchMaxOutputTokens
 	if deepSeek {
-		expectedInput = "Search query: " + query
+		query = nativeSearchDeepSeekPrompt + query
 		expectedChoice = "auto"
 		expectedTokens = nativeSearchDeepSeekMaxTokens
 	}
-	if body == nil || body["model"] != model || body["input"] != expectedInput ||
+	if body == nil || body["model"] != model || body["input"] != query ||
 		body["tool_choice"] != expectedChoice || body["max_tool_calls"] != 1 ||
 		body["max_output_tokens"] != expectedTokens ||
 		body["parallel_tool_calls"] != false || body["store"] != false {
@@ -686,15 +699,29 @@ func protectedResponsesSearchBody(body map[string]any, model, query, tool string
 	} else if len(filter.BlockedDomains) > 0 {
 		expectedTool["filters"] = map[string]any{"blocked_domains": filter.BlockedDomains}
 	}
-	if !reflect.DeepEqual(body["tools"], []any{expectedTool}) ||
-		!reflect.DeepEqual(body["include"], []any{"web_search_call.action.sources"}) {
+	if !reflect.DeepEqual(body["tools"], []any{expectedTool}) {
 		return false
 	}
 	if !deepSeek {
-		return true
+		return reflect.DeepEqual(body["include"], []any{"web_search_call.action.sources"})
 	}
-	return body["instructions"] == nativeSearchDeepSeekInstruction &&
-		reflect.DeepEqual(body["text"], deepSeekSearchTextFormat())
+	_, included := body["include"]
+	return !included && body["instructions"] == nil &&
+		tool == deepSeekHostedTool(model) && body["text"] == nil
+}
+
+// Responses has distinct, mutually exclusive hosted tools for Flash and Pro.
+// Select on the mapped wire model, never on the display name or provider ID.
+// https://api-docs.deepseek.com/guides/web_tools/
+func deepSeekHostedTool(model string) string {
+	switch model {
+	case "deepseek-v4-flash", "deepseek-flash":
+		return nativeSearchDeepSeekFlash
+	case "deepseek-v4-pro":
+		return nativeSearchTool
+	default:
+		return ""
+	}
 }
 
 func deepSeekResponsesCompatibility(endpoint string) bool {
@@ -704,30 +731,6 @@ func deepSeekResponsesCompatibility(endpoint string) bool {
 	}
 	path := strings.TrimRight(parsed.EscapedPath(), "/")
 	return path == "/responses" || path == "/v1/responses"
-}
-
-func deepSeekSearchTextFormat() map[string]any {
-	return map[string]any{"format": map[string]any{
-		"type": "json_schema", "name": "web_search_results",
-		"schema": map[string]any{
-			"type": "object", "additionalProperties": false,
-			"required": []any{"results"},
-			"properties": map[string]any{
-				"results": map[string]any{
-					"type": "array", "maxItems": MaxSources,
-					"items": map[string]any{
-						"type": "object", "additionalProperties": false,
-						"required": []any{"url", "title", "snippet"},
-						"properties": map[string]any{
-							"url":     map[string]any{"type": "string"},
-							"title":   map[string]any{"type": "string"},
-							"snippet": map[string]any{"type": "string"},
-						},
-					},
-				},
-			},
-		},
-	}}
 }
 
 func validNativeSearchSecret(secret string) bool {
@@ -822,6 +825,11 @@ func (p *OpenAIResponsesSearchProvider) storeNegative(state responsesSearchState
 	}
 	var qualification *NativeSearchQualificationError
 	if !errors.As(err, &qualification) || qualification == nil {
+		return
+	}
+	// With automatic tool choice, a plain answer is specific to the query.
+	// It cannot invalidate the entire model route for the next question.
+	if p.deepSeek && qualification.Reason == NativeSearchReasonSearchNotPerformed {
 		return
 	}
 	ttl := nativeSearchNegativeTTL(qualification.Reason)
@@ -1033,7 +1041,6 @@ func parseResponsesSearchResults(body []byte, limit int,
 	}
 	collector := newResponsesResultCollector(limit)
 	observed := false
-	structured := make([]ProviderResult, 0, limit)
 	for _, raw := range envelope.Output {
 		var item struct {
 			Type    string            `json:"type"`
@@ -1057,11 +1064,14 @@ func parseResponsesSearchResults(body []byte, limit int,
 			if item.Status != "completed" {
 				return nil, false, errors.New("Responses web search call is not completed")
 			}
-			observed = true
+			if !deepSeek {
+				observed = true
+			}
 			if len(item.Action) == 0 || string(item.Action) == "null" {
 				continue
 			}
 			var action struct {
+				Type    string `json:"type"`
 				Sources []struct {
 					URL           string `json:"url"`
 					Title         string `json:"title"`
@@ -1074,6 +1084,10 @@ func parseResponsesSearchResults(body []byte, limit int,
 				len(action.Sources) > nativeSearchMaxNestedItems {
 				return nil, false, errors.New("Responses search sources are invalid")
 			}
+			if deepSeek && action.Type != "search" {
+				continue
+			}
+			observed = true
 			for _, source := range action.Sources {
 				published := source.PublishedAt
 				if published == "" {
@@ -1082,13 +1096,17 @@ func parseResponsesSearchResults(body []byte, limit int,
 				collector.add(source.URL, source.Title, source.Snippet, published)
 			}
 		case "message":
+			// For DeepSeek the evidence is the server's completed search
+			// action, never a URL or JSON object generated in assistant text.
+			if deepSeek {
+				continue
+			}
 			if len(item.Content) > nativeSearchMaxNestedItems {
 				return nil, false, errors.New("Responses message content is invalid")
 			}
 			for _, contentRaw := range item.Content {
 				var content struct {
 					Type        string `json:"type"`
-					Text        string `json:"text"`
 					Annotations []struct {
 						Type        string `json:"type"`
 						URL         string `json:"url"`
@@ -1102,12 +1120,6 @@ func parseResponsesSearchResults(body []byte, limit int,
 				if err := json.Unmarshal(contentRaw, &content); err != nil ||
 					len(content.Annotations) > nativeSearchMaxNestedItems {
 					return nil, false, errors.New("Responses annotations are invalid")
-				}
-				if deepSeek && observed && item.Status == "completed" &&
-					content.Type == "output_text" {
-					if parsed, ok := parseDeepSeekSearchResults(content.Text); ok {
-						structured = parsed
-					}
 				}
 				for _, annotation := range content.Annotations {
 					if annotation.Type != "url_citation" {
@@ -1126,84 +1138,10 @@ func parseResponsesSearchResults(body []byte, limit int,
 	if !observed {
 		return nil, false, errResponsesSearchNotPerformed
 	}
-	if deepSeek {
-		if len(structured) == 0 {
-			return nil, observed, errors.New(
-				"DeepSeek Responses search returned no grounded structured results")
-		}
-		for _, result := range structured {
-			collector.add(result.URL, result.Title, result.Snippet, "")
-		}
-		if len(collector.results) == 0 {
-			return nil, observed, errors.New(
-				"DeepSeek Responses search returned no grounded structured results")
-		}
+	if deepSeek && len(collector.results) == 0 {
+		return nil, observed, errors.New("DeepSeek search returned no usable hosted sources")
 	}
 	return collector.results, observed, nil
-}
-
-func parseDeepSeekSearchResults(text string) ([]ProviderResult, bool) {
-	if text == "" || len(text) > nativeSearchMaxStructuredText || !utf8.ValidString(text) {
-		return nil, false
-	}
-	var last []ProviderResult
-	offset := 0
-	candidates := 0
-	for offset < len(text) {
-		relative := strings.IndexByte(text[offset:], '{')
-		if relative < 0 {
-			break
-		}
-		start := offset + relative
-		candidates++
-		if candidates > nativeSearchMaxJSONCandidates {
-			return nil, false
-		}
-		decoder := json.NewDecoder(strings.NewReader(text[start:]))
-		decoder.UseNumber()
-		var raw json.RawMessage
-		if err := decoder.Decode(&raw); err == nil {
-			if parsed, ok := parseDeepSeekSearchResultObject(raw); ok {
-				last = parsed
-			}
-		}
-		offset = start + 1
-	}
-	return last, len(last) > 0
-}
-
-func parseDeepSeekSearchResultObject(raw json.RawMessage) ([]ProviderResult, bool) {
-	if len(raw) == 0 || len(raw) > nativeSearchMaxStructuredText {
-		return nil, false
-	}
-	var response struct {
-		Results []struct {
-			URL     *string `json:"url"`
-			Title   *string `json:"title"`
-			Snippet *string `json:"snippet"`
-		} `json:"results"`
-	}
-	decoder := json.NewDecoder(strings.NewReader(string(raw)))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&response); err != nil {
-		return nil, false
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) ||
-		len(response.Results) == 0 || len(response.Results) > MaxSources {
-		return nil, false
-	}
-	results := make([]ProviderResult, 0, len(response.Results))
-	for _, item := range response.Results {
-		if item.URL == nil || item.Title == nil || item.Snippet == nil {
-			return nil, false
-		}
-		if _, err := CanonicalizePublicHTTPSURL(*item.URL); err != nil {
-			continue
-		}
-		results = append(results, ProviderResult{URL: *item.URL,
-			Title: *item.Title, Snippet: *item.Snippet})
-	}
-	return results, len(results) > 0
 }
 
 type responsesResultCollector struct {

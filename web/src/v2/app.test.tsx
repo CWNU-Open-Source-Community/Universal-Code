@@ -1302,7 +1302,7 @@ describe("V2Workbench first turn", () => {
     expect(screen.getByRole("button", { name: "计划模式" })).toHaveAttribute("aria-pressed", String(phase === "plan"));
     expect(createThread).not.toHaveBeenCalled();
     expect(submitThreadTurn).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "模型路由，当前 默认 · 模型；推理强度：随模型" }));
+    await user.click(screen.getByRole("button", { name: /模型路由，当前/u }));
     await user.click(screen.getByRole("menuitem", { name: /^模型/ }));
     await user.click(await screen.findByRole("menuitemradio", { name: /deepseek-v4-flash/ }));
     await user.type(composer, content);

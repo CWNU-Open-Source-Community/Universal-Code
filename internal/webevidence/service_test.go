@@ -291,6 +291,11 @@ func TestServiceRequiresFetchBeforeSameRunCitationAndReplays(t *testing.T) {
 		t.Fatalf("fetch replay=%#v calls=%d err=%v", fetchReplay, fetcher.calls, err)
 	}
 
+	// A one-time grant does not enable network access after the fetch.
+	scope.Authority = NetworkAuthority{Mode: "disabled"}
+	if _, err := service.Fetch(ctx, scope, FetchRequest{SourceID: fetch.Source.ID}, "refetch-disabled"); apperror.CodeOf(err) != apperror.CodeFailedPrecondition || fetcher.calls != 1 {
+		t.Fatalf("new fetch should still be blocked: calls=%d err=%v", fetcher.calls, err)
+	}
 	now = now.Add(25 * time.Hour)
 	citation, err := service.Cite(ctx, scope, CiteRequest{SourceID: fetch.Source.ID,
 		SnapshotID: fetch.Snapshot.ID, Claim: "The measured value is 42.",

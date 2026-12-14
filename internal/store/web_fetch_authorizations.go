@@ -143,6 +143,18 @@ func (s *SQLiteStore) PrepareWebFetchAuthorization(ctx context.Context,
 		}
 		return grant, true, nil
 	}
+	// The model can rephrase a question or switch from source_id to URL.
+	// Neither creates a new user decision for a refused page in this turn.
+	var denied bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM web_fetch_authorizations
+		WHERE run_id = ? AND supervisor_turn = ? AND canonical_url = ? AND status = ?)`,
+		run.ID, request.SupervisorTurn, boundURL, domain.WebFetchAuthorizationDenied).Scan(&denied); err != nil {
+		return domain.WebFetchAuthorization{}, false, err
+	}
+	if denied {
+		return domain.WebFetchAuthorization{}, false, apperror.New(apperror.CodePolicyDenied,
+			"operator already declined this page in this turn; use available evidence and do not ask again")
+	}
 	now := time.Now().UTC()
 	approvalRecord, _, err := ensureApprovalTx(ctx, tx, approval.Proposal{
 		IdempotencyKey: approval.ProposalIdempotencyKey("web_fetch", request.ID),

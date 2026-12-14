@@ -348,7 +348,8 @@ describe("V2ApprovalCards", () => {
     await user.keyboard("{ArrowUp}");
     expect(within(first).getByRole("menuitem", { name: "请求详情" })).toHaveFocus();
     await user.keyboard("{ArrowUp}");
-    expect(within(first).getByRole("menuitem", { name: /本对话允许.*arxiv\.org/ })).toHaveFocus();
+    expect(within(first).getByRole("menuitem", { name: "请求详情" })).toHaveFocus();
+    expect(within(first).getByRole("button", { name: /本对话允许.*arxiv\.org/ })).toBeEnabled();
     await user.keyboard("{Escape}");
     expect(trigger).toHaveFocus();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -530,8 +531,7 @@ describe("V2ApprovalCards", () => {
     expect(screen.getByRole("button", { name: "允许一次" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "拒绝" })).toBeEnabled();
 
-    await user.click(screen.getByRole("button", { name: "审批选项" }));
-    await user.click(screen.getByRole("menuitem", { name: /本对话允许.*arxiv\.org/ }));
+    await user.click(screen.getByRole("button", { name: /本对话允许.*arxiv\.org/ }));
     await waitFor(() => expect(decideApproval).toHaveBeenCalledWith(
       "run-1", "approval-web-fetch-1", {
         version: "approval_control.v1", action: "approve_for_thread",
@@ -558,7 +558,7 @@ describe("V2ApprovalCards", () => {
     expect(await screen.findByText("操作已变化或审批已处理，请刷新最新状态。")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "允许一次" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "审批选项" }));
-    expect(screen.getByRole("menuitem", { name: /本对话允许.*arxiv\.org/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /本对话允许.*arxiv\.org/ })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: "请求详情" })).toBeEnabled();
     await userEvent.setup().click(screen.getByRole("button", { name: "拒绝" }));
     await waitFor(() => expect(decideApproval).toHaveBeenCalledWith("run-1", pending().id,

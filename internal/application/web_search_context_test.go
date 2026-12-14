@@ -28,6 +28,8 @@ func TestWebSearchUnavailableThisTurn(t *testing.T) {
 	}{
 		{[]domain.SupervisorToolCall{outage, outage}, true},
 		{[]domain.SupervisorToolCall{search(webevidence.NativeSearchReasonTransportUnavailable)}, true},
+		{[]domain.SupervisorToolCall{search(webevidence.NativeSearchReasonSearchNotPerformed)}, true},
+		{[]domain.SupervisorToolCall{search(webevidence.NativeSearchReasonSearchNotPerformed), ok}, false},
 		{[]domain.SupervisorToolCall{outage, ok}, false},
 		{[]domain.SupervisorToolCall{outage, empty}, false},
 		{[]domain.SupervisorToolCall{empty}, false},

@@ -241,7 +241,7 @@ func (s *Service) resolveSearch(ctx context.Context, scope ExecutionScope) (
 func (s *Service) Search(ctx context.Context, scope ExecutionScope, request SearchRequest,
 	operationKey string,
 ) (SearchResult, error) {
-	if err := s.readySearch(scope); err != nil {
+	if err := s.readyScope(scope); err != nil {
 		return SearchResult{}, err
 	}
 	query := boundedCleanText(request.Query, MaxQueryRunes)
@@ -735,7 +735,9 @@ func (s *Service) Fetch(ctx context.Context, scope ExecutionScope, request Fetch
 func (s *Service) Cite(ctx context.Context, scope ExecutionScope, request CiteRequest,
 	operationKey string,
 ) (CitationResult, error) {
-	if err := s.ready(scope); err != nil {
+	// An inline grant may have expired as soon as Fetch completed. Cite
+	// only reads this Run's stored snapshot and never sends a request.
+	if err := s.readyScope(scope); err != nil {
 		return CitationResult{}, err
 	}
 	request.SourceID = strings.TrimSpace(request.SourceID)
@@ -811,22 +813,17 @@ func (s *Service) Cite(ctx context.Context, scope ExecutionScope, request CiteRe
 }
 
 func (s *Service) ready(scope ExecutionScope) error {
-	if s == nil || s.store == nil || s.fetcher == nil || s.now == nil {
-		return apperror.New(apperror.CodeFailedPrecondition,
-			"web evidence service is unavailable")
+	if err := s.readyScope(scope); err != nil {
+		return err
 	}
 	if scope.Authority.Mode == "disabled" {
 		return apperror.New(apperror.CodeFailedPrecondition,
 			"web_evidence_network_disabled: enable Run network_mode=allowlist and add an allowed target")
 	}
-	if err := scope.Validate(); err != nil {
-		return apperror.Wrap(apperror.CodeInvalidArgument,
-			"web evidence execution scope is invalid", err)
-	}
 	return nil
 }
 
-func (s *Service) readySearch(scope ExecutionScope) error {
+func (s *Service) readyScope(scope ExecutionScope) error {
 	if s == nil || s.store == nil || s.fetcher == nil || s.now == nil {
 		return apperror.New(apperror.CodeFailedPrecondition,
 			"web evidence service is unavailable")

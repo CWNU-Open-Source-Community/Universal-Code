@@ -148,7 +148,7 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 ## 网页证据、搜索与受控浏览器
 
 - 网页证据与 Full CDP 是两条独立能力。`web_search` / `web_fetch` / `web_citation` 用于公网资料检索、受限抓取和可追溯引用；Full CDP 只操作用户已显式打开的任务专属浏览器会话，不得替代搜索授权。
-- 搜索后端按当前模型供应商的显式策略选择：`provider_native` 使用已经通过能力探测的供应商托管搜索，`searxng` 使用用户配置的自托管搜索，`disabled` 不提供搜索；`auto` 只在已验证原生能力可用时选 `provider_native`，否则选择已显式配置的 SearXNG。不得仅凭 URL 含 `/responses` 推断托管工具，也不得在失败后暗中切换到另一个收费服务。
+- 搜索遵循当前供应商的显式策略。`provider_native` 使用供应商托管搜索，`web` 选择 DuckDuckGo，`searxng` 选择自托管搜索，`disabled` 关闭搜索。`auto` 优先原生能力，在有明确配置时可选择 SearXNG。DeepSeek 官方 Responses 预设按实际模型选择原生工具，首次搜索以真实工具记录核实结果。不得在失败后暗中切到其他服务。详见[原生搜索验收](../../../docs/UX_NATIVE_SEARCH_VALIDATION.md)。
 - 供应商设置页负责选择搜索策略；当前 SearXNG JSON endpoint 仍由 Desktop 启动配置 `UNIVERSAL_CODE_WEB_SEARCH_ENDPOINT` 绑定。SearXNG 是通用兜底，不是所有模型的必经代理；没有可用搜索后端时，`web_fetch` 与引用能力仍可用，`web_search` 必须明确报告 provider unavailable。后续若增加页面内 endpoint 编辑，必须使用独立、无凭据的持久配置与热重载契约，不能把 endpoint 塞进未执行的高级 JSON。
 - 供应商原生搜索结果必须归一化为 Universal-Code 的 Run-local Source/Citation 证据链，并标注 `provider_grounded`、供应商 binding 和来源 URL。由供应商搜索工具返回的来源可直接成为“供应商佐证引用”，无需再次 `web_fetch` 才能回答；正文仍是不可信内容，后续直接抓取、浏览器访问和本地网络权限保持独立。原生搜索不等于任意 URL 抓取，更不等于浏览器控制。
 - Provider API 出站与网页抓取授权必须彻底分离。调用模型/托管搜索只使用当前 Provider endpoint 的私有传输 authority，不得把该 endpoint 写入网页白名单，也不得据此扩大 `web_fetch`。
@@ -170,7 +170,7 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 - 当前 HTTP Harness 只执行 `request_headers`、`request_body` 与 `model_mapping` 三个标准容器；`env` 和任意未知扩展仍完整持久化、可编辑和导出，但在存在对应进程型 Harness 前不得擅自写入应用环境或执行。用户 JSON 的“可保存”与某个适配器的“会解释”必须在页面上明确区分。
 - 协议类型至少区分 Anthropic Messages、OpenAI Chat Completions、OpenAI Responses 和本地 Ollama。所谓“OpenAI-compatible”只说明 wire shape；函数工具、严格 JSON、流式 item、原生 web search 等能力必须分别探测、保存 binding digest 并经过 Harness qualification，不能按品牌或路径猜测。
 - 用户可填写 Base URL 或完整请求 URL，但 UI 必须显示最终 canonical endpoint 和实际认证方式；禁止 URL 内凭证、跟随跨源凭证重定向和任意认证字段名。高级 JSON 中的认证只能引用当前供应商的系统凭据；公网端点默认 HTTPS，loopback 本地供应商使用单独、明确的本地端点模式。
-- 每个供应商保存 `provider_native / searxng / auto / disabled` 搜索策略。切换供应商、模型、端点或定义 revision 会使旧能力探测与 Harness qualification 失效；路由只能选择当前可用且与 exact model binding 匹配的供应商。
+- 每个供应商保存 `provider_native / web / searxng / auto / disabled` 搜索策略。切换供应商、模型、端点或定义 revision 会使旧能力探测与 Harness qualification 失效；路由只能选择当前可用且与 exact model binding 匹配的供应商。
 - Composer 发送按钮左侧提供线程级模型路由切换器。第一层显示模型、推理强度、速度与重置默认；模型第二层按供应商分组列出 `provider + exact model`，不可选择项原位显示凭据或 Harness 未就绪原因，底部固定“管理模型供应商…”并返回设置中的模型模块。
 - 新对话选择的 `provider + model` 必须随 `thread_creation.v1` 原子固化，保证首轮就使用所选路由；不得先创建后补写。已有 Thread 的切换只写入 successor/next Run，当前正在运行的 Run 保持不变，并在 Composer 明确标注“下一轮”。
 

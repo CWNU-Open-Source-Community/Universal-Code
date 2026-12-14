@@ -90,6 +90,25 @@ func TestSafeHTTPProxyConnectPinsIPAndVerifiesOriginTLS(t *testing.T) {
 	var connects atomic.Int32
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		connects.Add(1)
+		if r.Host == "93.184.216.33:443" {
+			// Proxy accepts the tunnel, consumes the ClientHello and closes
+			// before replying. No HTTP body may have been sent.
+			conn, buf, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer conn.Close()
+			_, _ = buf.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n")
+			_ = buf.Flush()
+			var header [5]byte
+			if _, err = io.ReadFull(buf, header[:]); err != nil || header[0] != 22 {
+				t.Error("expected TLS ClientHello")
+				return
+			}
+			_, _ = io.CopyN(io.Discard, buf, int64(header[3])<<8|int64(header[4]))
+			return
+		}
 		if r.Method != http.MethodConnect || r.Host != "93.184.216.34:443" || r.URL.Host != "93.184.216.34:443" {
 			t.Error("proxy CONNECT did not use the verified public IP")
 			w.WriteHeader(http.StatusBadRequest)
@@ -145,6 +164,19 @@ func TestSafeHTTPProxyConnectPinsIPAndVerifiesOriginTLS(t *testing.T) {
 		[]byte(`{"input":"one request"}`), 1024, nil, nil)
 	if err == nil || connects.Load() != 2 || originRequests.Load() != 1 {
 		t.Fatalf("wrong-host TLS rejection: err=%v CONNECT=%d origin requests=%d", err, connects.Load(), originRequests.Load())
+	}
+	client.Resolver = resolverFunc(func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("2606:4700:4700::1111"), netip.MustParseAddr("93.184.216.33"), netip.MustParseAddr("93.184.216.34")}, nil
+	})
+	document, err = client.PostJSONAuthorizedNoRedirect(t.Context(), "https://example.com/responses",
+		[]byte(`{"input":"one request"}`), 1024, http.Header{"Authorization": {"Bearer origin-only"}}, nil)
+	if err != nil || document.StatusCode != http.StatusServiceUnavailable || connects.Load() != 4 || originRequests.Load() != 2 {
+		t.Fatalf("TLS failover status=%d err=%v CONNECT=%d POST=%d", document.StatusCode, err, connects.Load(), originRequests.Load())
+	}
+	_, err = client.PostJSONAuthorizedNoRedirect(t.Context(), "https://wrong.example.org/responses",
+		[]byte(`{"input":"one request"}`), 1024, nil, nil)
+	if err == nil || connects.Load() != 6 || originRequests.Load() != 2 {
+		t.Fatalf("must stop at invalid certificate: err=%v CONNECT=%d origin requests=%d", err, connects.Load(), originRequests.Load())
 	}
 }
 

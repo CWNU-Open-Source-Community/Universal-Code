@@ -21,14 +21,14 @@ const (
 	webSearchContextSnippetTokens = 64
 )
 
-const webSearchOutageGuidance = "The search provider is unreachable this turn. Do not retry with different queries, inspect host settings, or use shell commands to work around it. Tell the user what could not be verified. Continue unrelated work if requested."
+const webSearchOutageGuidance = "The search provider did not execute a search this turn. Do not retry with different queries, inspect host settings, or use shell commands to work around it. Avoid asking for a series of page approvals. If one known primary source is available, try just that page. Otherwise explain what could not be verified in plain language. Continue unrelated work if requested."
 
-// Only a batch of transport failures says the provider is unreachable.
+// Stop when the provider could not be reached or declined to execute any search.
 // An empty result set or a successful sibling query still permits refinement.
 // Reconstruct from this turn's receipts so a resume observes the same limit.
 func webSearchUnavailableThisTurn(rounds []domain.SupervisorToolRound) bool {
 	for i := len(rounds) - 1; i >= 0; i-- {
-		unreachable := false
+		unavailable := false
 		for _, call := range rounds[i].Calls {
 			if call.ToolName != string(toolgateway.WebSearchTool) {
 				continue
@@ -39,13 +39,13 @@ func webSearchUnavailableThisTurn(rounds []domain.SupervisorToolRound) bool {
 				return false
 			}
 			switch webSearchFailureReason(envelope.Message) {
-			case webevidence.SearchFailureReasonUnreachable, webevidence.NativeSearchReasonTransportUnavailable:
-				unreachable = true
+			case webevidence.SearchFailureReasonUnreachable, webevidence.NativeSearchReasonTransportUnavailable, webevidence.NativeSearchReasonSearchNotPerformed:
+				unavailable = true
 			default:
 				return false
 			}
 		}
-		if unreachable {
+		if unavailable {
 			return true
 		}
 	}

@@ -1112,24 +1112,23 @@ describe("V2 custom Provider settings", () => {
     expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
   });
 
-  it.each([
-    ["https://api.deepseek.com/responses", false],
-    ["https://API.DEEPSEEK.COM./responses", false],
-    ["https://api.deepseek.com.proxy.example/responses", true],
-    ["https://gateway.example/responses", true],
-  ] as const)("uses exact endpoint support for a new preset at %s", async (endpointURL, declared) => {
+  it.each(["https://api.deepseek.com/responses", "https://API.DEEPSEEK.COM./responses",
+    "https://api.deepseek.com.proxy.example/responses", "https://gateway.example/responses"])(
+    "preserves the explicit Responses search choice across quick and advanced settings at %s", async (endpointURL) => {
     const controls = createClient();
+    const user = userEvent.setup();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <V2ProviderSettings client={controls.client} initialPreset={{ ...openAIPreset,
-        id: "official-deepseek", displayName: "DeepSeek", endpointURL }} />
+        id: "official-deepseek", displayName: "DeepSeek", endpointURL,
+        models: ["deepseek-v4-flash"], defaultModel: "deepseek-v4-flash" }} />
     </QueryClientProvider>);
-    await screen.findByRole("heading", { name: "添加供应商" });
-    fireEvent.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
-    expect(screen.getByLabelText("搜索策略")).toHaveValue(declared ? "provider_native" : "auto");
-    expect(screen.getByLabelText("声明供应商具备原生 Web Search").getAttribute("type")).toBe("checkbox");
-    if (declared) expect(screen.getByLabelText("声明供应商具备原生 Web Search")).toBeChecked();
-    else expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
-    expect(screen.getByLabelText("请求地址")).toHaveValue(endpointURL);
+    const policy = await screen.findByLabelText("搜索策略");
+    expect(policy).toHaveValue("provider_native");
+    await user.selectOptions(policy, "web");
+    await user.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
+    expect(screen.getByLabelText("搜索策略")).toHaveValue("web");
+    await user.selectOptions(screen.getByLabelText("搜索策略"), "provider_native");
+    expect(screen.getByLabelText("声明供应商具备原生 Web Search")).toBeChecked();
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
   });
@@ -1146,7 +1145,7 @@ describe("V2 custom Provider settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
     expect(screen.getByLabelText("搜索策略")).toHaveValue("provider_native");
     expect(screen.getByLabelText("声明供应商具备原生 Web Search")).toBeChecked();
-    expect(screen.getByText(/需要更换搜索方式/u)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "供应商原生" })).toBeEnabled();
     expect(screen.getByLabelText("默认模型")).toHaveValue(existing.default_model);
     expect(screen.getByLabelText("API Key")).toHaveValue("");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
@@ -1174,7 +1173,7 @@ describe("V2 custom Provider settings", () => {
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });
 
-  it("clears an inherited native claim when the operator changes to the known unsupported endpoint", async () => {
+  it("keeps native search for DeepSeek Responses and clears it for an unsupported transport", async () => {
     const controls = createClient();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <V2ProviderSettings client={controls.client} initialPreset={openAIPreset} />
@@ -1183,6 +1182,8 @@ describe("V2 custom Provider settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "高级设置：自定义连接、模型与搜索" }));
     expect(screen.getByLabelText("搜索策略")).toHaveValue("provider_native");
     fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://api.deepseek.com/responses" } });
+    expect(screen.getByLabelText("搜索策略")).toHaveValue("provider_native");
+    fireEvent.change(screen.getByLabelText("协议"), { target: { value: "openai_chat_completions" } });
     expect(screen.getByLabelText("搜索策略")).toHaveValue("auto");
     expect(screen.getByLabelText("声明供应商具备原生 Web Search")).not.toBeChecked();
     expect(screen.getByRole("option", { name: "供应商原生" })).toBeDisabled();

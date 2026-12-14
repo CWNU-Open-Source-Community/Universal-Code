@@ -44,8 +44,8 @@ describe("v2 model provider presets", () => {
       transport: "openai_responses",
       defaultModel: "deepseek-flash",
       models: ["deepseek-v4-pro", "deepseek-flash"],
-      searchMode: "web",
-      nativeSearchDeclared: false,
+      searchMode: "provider_native",
+      nativeSearchDeclared: true,
       advancedConfig: { request_body: { reasoning: { effort: "none" } } },
     });
     expect(byID.get("official-deepseek")?.modelName).toBe("deepseek-flash");

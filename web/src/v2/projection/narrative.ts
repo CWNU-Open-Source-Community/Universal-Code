@@ -327,7 +327,7 @@ export function projectThreadNarrative(
           evidence?.title ?? item.activity_summary?.command ??
           safeToolActivityTitle(item.tool_name ?? "", item.title, t),
         detail: evidence?.detail ?? (item.detail?.trim() === item.tool_name &&
-          (item.tool_name === "web_search" || item.tool_name === "web_fetch") ? "" : item.detail?.trim() ?? ""),
+          (item.tool_name === "web_search" || item.tool_name === "web_fetch" || item.tool_name === "web_citation") ? "" : item.detail?.trim() ?? ""),
         status: evidence?.status ?? item.status?.trim() ?? item.stage?.trim() ?? "",
         provisional: item.provisional,
         ...(item.activity_detail_ref ? { detailRef: item.activity_detail_ref } : {}),
@@ -687,6 +687,7 @@ function safeToolActivityTitle(toolName: string, fallback: string, t: LocaleText
   case "web_search": return t("联网搜索", "Web search");
   case "source_search": return t("搜索专业来源", "Search specialist sources");
   case "web_fetch": return t("抓取网页", "Fetch page");
+  case "web_citation": return t("引用网页", "Cite page");
   case "command_runtime": return t("运行命令", "Run command");
   }
   return toolName || fallback;
