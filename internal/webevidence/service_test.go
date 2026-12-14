@@ -402,7 +402,7 @@ func TestServicePersistsProviderGroundedCitationsWithoutDirectFetchAuthority(t *
 	provider := &fakeGroundedSearchProvider{fakeSearchProvider: &fakeSearchProvider{
 		name: "provider_native:responses", endpoint: "https://api.provider.com/v1/responses",
 		results: []ProviderResult{{URL: "https://docs.example.net/grounded",
-			Title: "Grounded source", Snippet: "Provider-hosted result"}},
+			Title: "Grounded source", Snippet: "Provider-hosted result", PublishedAt: "2024-02-29"}},
 	}}
 	providerAuthority := NetworkAuthority{Mode: "allowlist",
 		AllowedTargets: []string{"api.provider.com"}}
@@ -425,7 +425,7 @@ func TestServicePersistsProviderGroundedCitationsWithoutDirectFetchAuthority(t *
 	}
 	stub := result.Sources[0]
 	citation := stub.ProviderGroundedCitation
-	if citation == nil || citation.Validate() != nil || !stub.Citeable ||
+	if stub.PublishedAt != "2024-02-29" || citation == nil || citation.Validate() != nil || !stub.Citeable ||
 		stub.Provenance != ProviderGroundedProvenance || stub.LocallyVerified ||
 		!stub.Untrusted || stub.InstructionAuthorized || citation.LocallyVerified ||
 		!citation.ProviderQualified || citation.ProviderBinding != scope.ProviderFingerprint {
@@ -438,8 +438,25 @@ func TestServicePersistsProviderGroundedCitationsWithoutDirectFetchAuthority(t *
 	replayed, err := service.Search(t.Context(), scope,
 		SearchRequest{Query: "grounded evidence", Limit: 1}, "provider-grounded-operation")
 	if err != nil || !replayed.Replayed || provider.calls != 1 ||
-		replayed.Sources[0].ProviderGroundedCitation.ID != citation.ID {
+		replayed.Sources[0].PublishedAt != stub.PublishedAt || replayed.Sources[0].ProviderGroundedCitation.ID != citation.ID {
 		t.Fatalf("grounded replay=%#v calls=%d err=%v", replayed, provider.calls, err)
+	}
+	// A new operation may see a revised page. Its date must not come from the
+	// original immutable source, or become attached to the older receipt.
+	provider.results[0].PublishedAt = "2024-03-01T08:30:00+08:00"
+	revised, err := service.Search(t.Context(), scope, SearchRequest{Query: "revised edition", Limit: 1}, "second-edition")
+	if err != nil || len(revised.Sources) != 1 || revised.Sources[0].SourceID != stub.SourceID ||
+		revised.Sources[0].PublishedAt != provider.results[0].PublishedAt || stub.PublishedAt != "2024-02-29" {
+		t.Fatalf("wrong edition date: %#v, %v", revised, err)
+	}
+	key, _ := ScopedOperationKeyDigest(scope.RunID, "second-edition")
+	revised.Sources[0].PublishedAt = "yesterday"
+	if validateStoredSearchResult(scope.RunID, key, revised) == nil {
+		t.Fatal("accepted a relative age on replay")
+	}
+	revised.Sources[0].PublishedAt = ""
+	if err := validateStoredSearchResult(scope.RunID, key, revised); err != nil {
+		t.Fatalf("legacy receipt without publication date: %v", err)
 	}
 }
 

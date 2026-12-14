@@ -33,7 +33,6 @@ const (
 	nativeSearchDeepSeekFlash      = "deepseek_web_search"
 	nativeSearchNegativeCacheLimit = 8
 	nativeSearchQualificationQuery = "OpenAI official website"
-	nativeSearchDeepSeekPrompt     = "Please search the web now for the latest information on the following query. Cite the original authoritative sources in one sentence.\n\n"
 )
 
 var nativeSearchToolVariants = [...]string{
@@ -251,7 +250,7 @@ func (p *OpenAIResponsesSearchProvider) Qualify(ctx context.Context,
 		return p.publicBinding(state, tool), nil
 	}
 	tool, _, _, err := p.probe(ctx, state, authority,
-		nativeSearchQualificationQuery, "")
+		nativeSearchQualificationQuery, MaxSources, "")
 	if err != nil {
 		return "", err
 	}
@@ -326,14 +325,11 @@ func (p *OpenAIResponsesSearchProvider) Search(ctx context.Context, query string
 		}
 		p.invalidateTool(state, tool)
 		_, results, performed, probeErr := p.probe(ctx, state, authority,
-			query, tool)
+			query, limit, tool)
 		if probeErr != nil {
 			return nil, probeErr
 		}
 		if performed {
-			if len(results) > limit {
-				results = results[:limit]
-			}
 			return results, nil
 		}
 		cached, found := p.cachedTool(state)
@@ -346,14 +342,11 @@ func (p *OpenAIResponsesSearchProvider) Search(ctx context.Context, query string
 		}
 		return final.results, final.err
 	}
-	_, results, performed, err := p.probe(ctx, state, authority, query, "")
+	_, results, performed, err := p.probe(ctx, state, authority, query, limit, "")
 	if err != nil {
 		return nil, err
 	}
 	if performed {
-		if len(results) > limit {
-			results = results[:limit]
-		}
 		return results, nil
 	}
 	tool, found := p.cachedTool(state)
@@ -424,7 +417,7 @@ func (p *OpenAIResponsesSearchProvider) resolveState(ctx context.Context,
 
 func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 	state responsesSearchState, authority NetworkAuthority, query string,
-	startAfter string,
+	limit int, startAfter string,
 ) (string, []ProviderResult, bool, error) {
 	candidates, err := nativeSearchCandidatesAfter(startAfter)
 	if err != nil {
@@ -473,7 +466,7 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 		err: nativeSearchError(NativeSearchReasonToolUnsupported)}
 	for _, candidate := range candidates {
 		tool = candidate
-		attempt = p.execute(ctx, state, authority, query, MaxSources, tool)
+		attempt = p.execute(ctx, state, authority, query, limit, tool)
 		if !attempt.unsupported {
 			break
 		}
@@ -606,6 +599,15 @@ func (p *OpenAIResponsesSearchProvider) prepareRequest(state responsesSearchStat
 	return p.prepareRequestWithFilter(state, query, tool, SearchDomainFilter{})
 }
 
+// The hosted search has its own model context. It cannot see the supervisor's
+// clock or the rest of the conversation. Keep the original query intact.
+func deepSeekSearchInput(query string, today time.Time) string {
+	return "Search the web now for the query below. Today is " + today.UTC().Format(time.DateOnly) + " UTC. " +
+		"Preserve explicit dates, named sources, quoted terms and identifiers. For a targeted lookup prioritize the original document on the issuer's own site, in its original language. " +
+		"For broad recent developments only, use complementary queries in the same search: recent days (" + RecentSearchDates(today.UTC()) + ") unless another period is specified, and original releases, records or independent verification. " +
+		"Look for precise dates in primary evidence. Page timestamps do not establish event dates. Cite original sources in one sentence.\n\n" + query
+}
+
 func (p *OpenAIResponsesSearchProvider) prepareRequestWithFilter(state responsesSearchState,
 	query, tool string, filter SearchDomainFilter,
 ) ([]byte, http.Header, error) {
@@ -648,7 +650,8 @@ func (p *OpenAIResponsesSearchProvider) prepareRequestWithFilter(state responses
 	if p.deepSeek {
 		// Search must be chosen by the model. Flash rejects forcing a tool
 		// and already includes action.sources without an include argument.
-		body["input"] = nativeSearchDeepSeekPrompt + query
+		query = deepSeekSearchInput(query, p.nowUTC())
+		body["input"] = query
 		body["tool_choice"] = "auto"
 		body["max_output_tokens"] = nativeSearchDeepSeekMaxTokens
 		delete(body, "include")
@@ -683,7 +686,6 @@ func protectedResponsesSearchBody(body map[string]any, model, query, tool string
 	expectedChoice := any("required")
 	expectedTokens := nativeSearchMaxOutputTokens
 	if deepSeek {
-		query = nativeSearchDeepSeekPrompt + query
 		expectedChoice = "auto"
 		expectedTokens = nativeSearchDeepSeekMaxTokens
 	}
@@ -1141,17 +1143,16 @@ func parseResponsesSearchResults(body []byte, limit int,
 	if deepSeek && len(collector.results) == 0 {
 		return nil, observed, errors.New("DeepSeek search returned no usable hosted sources")
 	}
-	return collector.results, observed, nil
+	return selectNativeSources(collector.results, limit), observed, nil
 }
 
 type responsesResultCollector struct {
-	limit   int
 	results []ProviderResult
 	indexes map[string]int
 }
 
 func newResponsesResultCollector(limit int) *responsesResultCollector {
-	return &responsesResultCollector{limit: limit,
+	return &responsesResultCollector{
 		results: make([]ProviderResult, 0, limit), indexes: make(map[string]int, limit)}
 }
 
@@ -1175,7 +1176,7 @@ func (c *responsesResultCollector) add(rawURL, title, snippet, published string)
 		}
 		return
 	}
-	if len(c.results) >= c.limit {
+	if len(c.results) >= nativeSearchMaxNestedItems {
 		return
 	}
 	c.indexes[canonical] = len(c.results)

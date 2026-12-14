@@ -140,7 +140,7 @@ describe("V2ApprovalCards", () => {
 
   it("leaves no placeholder after successfully reading an empty queue", async () => {
     const { container, fetchMock } = renderReadOnlyCards(null);
-    expect(screen.getByText("正在读取待审批操作…")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveClass("sr-only");
     await waitFor(() => expect(container).toBeEmptyDOMElement());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

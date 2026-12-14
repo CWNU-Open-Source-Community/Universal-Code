@@ -432,7 +432,8 @@ func (s *Service) Search(ctx context.Context, scope ExecutionScope, request Sear
 		}
 		stub := SearchStub{SourceID: source.ID,
 			CanonicalURL: source.CanonicalURL, Title: stubTitle, Snippet: stubSnippet,
-			Rank: len(result.Sources) + 1, Provider: stubProvider, Fetched: false,
+			PublishedAt: searchPublicationDate(item.PublishedAt),
+			Rank:        len(result.Sources) + 1, Provider: stubProvider, Fetched: false,
 			Untrusted: true}
 		if providerGrounded {
 			citation, citationErr := SealProviderGroundedCitation(
@@ -972,6 +973,7 @@ func validateStoredSearchResult(runID, operationDigest string, result SearchResu
 			StableSourceID(runID, canonical) != source.SourceID ||
 			!validBoundedText(source.Title, 1024, true) ||
 			!validBoundedBytes(source.Snippet, MaxSnippetBytes) ||
+			source.PublishedAt != searchPublicationDate(source.PublishedAt) ||
 			!validBoundedText(source.Provider, 256, false) ||
 			source.Rank != index+1 || source.Fetched {
 			return errors.New("stored web search source binding is invalid")

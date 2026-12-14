@@ -136,6 +136,40 @@ describe("user task narrative",()=>{
     expect(view.container.querySelector(".is-task-progress")).not.toBeNull();
     expect(view.threadChanges).not.toHaveBeenCalled();
   });
+  it("shows one stop label whether the cancelled search is expanded or collapsed", async () => {
+    const interrupted = { ...task, state: "interrupted" as const, finalMessageID: undefined };
+    const rows: NarrativeEntry[] = [
+      { id: "tools", kind: "activity", activity: "search", title: "Web search", detail: "",
+        status: "cancelled", createdAt: "", runId: task.runId, count: 2, provisional: false, task: interrupted,
+        items: ["completed", "cancelled"].map((status) => ({ title: "Web search", detail: "", webSearch: true as const,
+          status, provisional: false, detailAvailable: false })) },
+      { id: "stop", kind: "notice", text: "Stopped", tone: "neutral", createdAt: "", task: interrupted, stoppedRunID: task.runId },
+    ];
+    const user = userEvent.setup();
+    const view = setup(rows);
+    const summary = screen.getByText("Search stopped · 1/2 completed");
+    const notice = screen.getByText("Stopped");
+    expect(summary).toBeVisible();
+    expect(notice).not.toBeVisible();
+    const toggle = view.container.querySelector<HTMLButtonElement>(".v2-task-process-heading button")!;
+    await user.click(toggle);
+    expect(summary).not.toBeVisible();
+    expect(notice).toBeVisible();
+    await user.click(toggle);
+    expect(summary).toBeVisible();
+    expect(notice).not.toBeVisible();
+  });
+
+  it("does not hide a separate stop event from another run", () => {
+    setup([
+      { id: "tools", kind: "activity", activity: "search", title: "Web search", detail: "",
+        status: "cancelled", createdAt: "", runId: "other", count: 1, provisional: false,
+        items: [{ title: "Web search", detail: "", webSearch: true, status: "cancelled", provisional: false, detailAvailable: false }] },
+      { id: "stop", kind: "notice", text: "Stopped", tone: "neutral", createdAt: "", stoppedRunID: task.runId },
+    ]);
+    expect(screen.getByText("Stopped")).toBeVisible();
+  });
+
   it("keeps interrupted work expanded and its changes available without inventing a final response",async()=>{
     const interrupted={...task,state:"interrupted" as const,finalMessageID:undefined,changeSourceEventID:"ending-event"};
     const view=setup(entries(interrupted));

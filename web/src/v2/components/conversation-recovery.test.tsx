@@ -510,7 +510,7 @@ it.each(["stopping", "stop_failed"] as const)("keeps a draft editable while %s p
   const input = await screen.findByRole("textbox", { name: "继续对话" });
   await user.type(input, "Next requirement");
   await screen.findByText(state === "stopping"
-    ? "正在停止，完成后可继续发送。"
+    ? "正在停止"
     : "停止尚未完成。请重试停止，确认后再发送；已受理的要求会保留。");
   expect(input).toHaveValue("Next requirement");
   expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();

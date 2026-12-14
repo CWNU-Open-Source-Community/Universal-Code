@@ -11,6 +11,7 @@ import type { PageResult, ThreadDetailView, ThreadExecutionView, ThreadTranscrip
 import type { ThreadTranscriptActivityItem } from "../projection/narrative";
 import type { ThreadReview } from "../../api/task-delivery";
 import { v2QueryKeys } from "../query-keys";
+import { useV2ThreadTurn } from "../use-thread-turn";
 import { getThreadWorkspaceState } from "../workspace-tabs";
 import { V2RecoveryProvider } from "../recovery-storage";
 import * as desktopBridge from "../../lib/desktop-bridge";
@@ -549,14 +550,42 @@ describe("V2Conversation", () => {
       ?.pages[0].items).toEqual(items);
   });
 
-  it("shows an admitted running input just once without requiring a pending approval", async () => {
+  it("keeps a new thread's first message in its bubble when the queue arrives before the transcript", async () => {
     const queue = queueSnapshot();
-    const original = { ...queue.items[0], prepared: true };
+    const first = queue.items[0]!;
+    const followUp = { ...first, id: "another-message", sequence: 2 };
+    const admission = deferred<Awaited<ReturnType<APIClient["submitThreadTurn"]>>>();
+    const pendingQueue = deferred<unknown>();
+    const client = baseClient({
+      submitThreadTurn: vi.fn(() => admission.promise),
+      get: vi.fn(async (path: string) => path.endsWith("/queued-messages") ? pendingQueue.promise :
+        { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "running" } }),
+    } as unknown as Partial<APIClient>);
+    function CreateFirstTurn() {
+      const turn = useV2ThreadTurn(client);
+      return <button type="button" onClick={() => turn.mutate({ threadID: "thread-a", workspaceID: "workspace-1",
+        content: first.content, operationKey: "v2-thread-create-turn-123", createdAt: first.created_at })}>Create first turn</button>;
+    }
+    const ui = renderConversation(client, "thread-a", <CreateFirstTurn />);
+    await userEvent.click(screen.getByText("Create first turn"));
+    expect(await screen.findByText(first.content)).toBeVisible();
+    await act(async () => { pendingQueue.resolve({ ...queue, pending: 2, items: [first, followUp] }); });
+    expect(await screen.findByRole("button", { name: "查看消息 2 全文" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "待处理 1 条" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "查看消息 1 全文" })).toBeNull();
+    expect(within(ui.container.querySelector(".v2-narrative")!).getByText(first.content)).toBeVisible();
+    await act(async () => { admission.resolve({ steering: { id: first.id } } as Awaited<ReturnType<APIClient["submitThreadTurn"]>>);
+      await admission.promise; });
+  });
+
+  it.each([true, false])("shows an admitted running input just once even if queue prepared is %s", async (prepared) => {
+    const queue = queueSnapshot();
+    const original = { ...queue.items[0], prepared };
     const input = queuedTranscript("input-event", original.id, { canonical_id: original.id });
     const task = { id: "task-current", input_message_id: original.id, state: "running" as const };
     const client = baseClient({
       get: vi.fn(async (path: string) => path.endsWith("/queued-messages")
-        ? { ...queue, pending: 0, prepared: 1, items: [original] }
+        ? { ...queue, pending: prepared ? 0 : 1, prepared: prepared ? 1 : 0, items: [original] }
         : { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "running" } }),
       getPage: vi.fn(async () => page([{ ...input, task }])),
     } as unknown as Partial<APIClient>);

@@ -250,6 +250,16 @@ function MessageMarkdown({ entry, onOpenFile }: {
   >{entry.text}</ReactMarkdown>;
 }
 
+// Keep the stop event for navigation and the live region. A visible search
+// summary already shows the same outcome, including partial completion.
+function searchShowsStop(entry: NarrativeEntry, previous?: NarrativeEntry | NarrativeTaskGroup): boolean {
+  return entry.kind === "notice" && entry.tone === "neutral" && !!entry.stoppedRunID &&
+    previous?.kind === "activity" && previous.runId === entry.stoppedRunID &&
+    previous.items.every((item) => item.webSearch && !item.provisional && !item.summary &&
+      (item.status === "completed" || item.status === "cancelled")) &&
+    previous.items.some((item) => item.status === "cancelled");
+}
+
 const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpenFile, onBranch, onOpenThread, onCompose, presentation, hidden }: NarrativeRowProps) {
   const { t } = useLocale();
   if (entry.kind === "files") return <li className="v2-presented-files" data-conv-entry-key={entry.id} tabIndex={-1}>
@@ -272,10 +282,9 @@ const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpe
     <div className="v2-user-bubble"><div className="v2-user-markdown"><MessageMarkdown entry={entry} onOpenFile={onOpenFile} /></div><V2ImagePreview client={client} images={entry.images ?? []} />
       <V2FileAttachments client={client} attachments={entry.attachments ?? []} />{entry.status === "cancelled" &&
       <small className="v2-message-status">{t("已取消，不会继续处理", "Cancelled; will not be processed")}</small>}
-      {entry.status === "pending" && <small className="v2-message-status">{t("已接收", "Received")}</small>}
       {entry.deliveryMode === "steer" && entry.status !== "cancelled" && entry.status !== "pending" &&
         <small className="v2-message-status">{t("已加入当前任务", "Added to current task")}</small>}
-      {entry.provisional && !entry.status && <small className="v2-message-status">{t("正在发送…", "Sending…")}</small>}</div>
+    </div>
     {!entry.provisional && entry.status !== "pending" && <AssistantMessageActions user text={entry.text} createdAt={entry.createdAt}
       branchSourceID={entry.branchSourceID} onBranch={onBranch} onCompose={onCompose} loadText={async () => {
         const saved = await client.get<ThreadSavedMessageView>(`/threads/${encodeURIComponent(threadID)}/messages/${encodeURIComponent(entry.id)}`);
@@ -289,7 +298,7 @@ const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpe
   </li>;
   if (entry.kind === "activity") return <li hidden={hidden} className="v2-activity-turn" data-conv-entry-key={entry.id} tabIndex={-1}>
     <V2ActivityGroup client={client} entry={entry} threadID={threadID} /></li>;
-  return <li className={`v2-notice tone-${entry.tone}`} data-conv-entry-key={entry.id} tabIndex={-1}>{entry.text}</li>;
+  return <li hidden={hidden} className={`v2-notice tone-${entry.tone}`} data-conv-entry-key={entry.id} tabIndex={-1}>{entry.text}</li>;
 }, (previous, next) => previous.client === next.client && previous.threadID === next.threadID &&
   previous.onOpenFile === next.onOpenFile &&
   previous.onBranch === next.onBranch &&
@@ -343,11 +352,12 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
         {duration ?? t("查看过程", "View work")}<ChevronRight aria-hidden="true" size={14} />
       </button>
     </div>}
-    <ol className="v2-task-entries" id={contentID}>{work.map((entry) => {
+    <ol className="v2-task-entries" id={contentID}>{work.map((entry, index) => {
       // Inputs, external messages and failure/recovery notices stay visible.
       const process = entry.kind === "assistant" || entry.kind === "activity";
       return <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} {...actions}
-        presentation={process ? "process" : undefined} hidden={process && terminal && !open} />;
+        presentation={process ? "process" : undefined}
+        hidden={process ? terminal && !open : (!terminal || open) && searchShowsStop(entry, work[index - 1])} />;
     })}</ol>
     {finalReply && <ol className="v2-task-final"><NarrativeRow client={client} entry={finalReply}
       threadID={threadID} presentation="final" {...actions} /></ol>}
@@ -382,9 +392,9 @@ export const V2Narrative = memo(function V2Narrative({ client, entries, threadID
 }) {
   const resources = useMemo(() => ({ workspaceID }), [workspaceID]);
   const groups = useMemo(() => groupNarrativeTasks(entries), [entries]);
-  return <ChatResourceContext.Provider value={resources}><ChatLinkErrors /><ol className="v2-narrative v2-conv-entries">{groups.map((entry) =>
+  return <ChatResourceContext.Provider value={resources}><ChatLinkErrors /><ol className="v2-narrative v2-conv-entries">{groups.map((entry, index) =>
     entry.kind === "task" ? <NarrativeTaskRow client={client} group={entry} key={`task:${entry.id}`} threadID={threadID}
       locatedMessageID={locatedMessageID} onOpenFile={onOpenFile} onBranch={onBranch} onOpenThread={onOpenThread} onCompose={onCompose} />
       : <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} onOpenFile={onOpenFile} onBranch={onBranch}
-        onOpenThread={onOpenThread} onCompose={onCompose} />)}</ol></ChatResourceContext.Provider>;
+        hidden={searchShowsStop(entry, groups[index - 1])} onOpenThread={onOpenThread} onCompose={onCompose} />)}</ol></ChatResourceContext.Provider>;
 });

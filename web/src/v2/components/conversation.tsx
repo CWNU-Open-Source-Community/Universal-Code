@@ -80,6 +80,10 @@ export { parseProjectFileLink, type FileLinkTarget } from "./narrative";
 
 const V2ExecutionRecords = lazy(() => import("./execution-records").then((module) => ({ default: module.V2ExecutionRecords })));
 
+function messageContentKey(text: string, { images, attachments }: Pick<V2TurnInput, "images" | "attachments">) {
+  return JSON.stringify([text, imageIdentities(images), fileAttachmentIdentities(attachments)]);
+}
+
 function conversationMenuItems(menu: HTMLElement | null) {
   return Array.from(menu?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
     .filter((item) => getComputedStyle(item).display !== "none");
@@ -654,21 +658,29 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     runId: streamRunID, snapshot: liveSnapshot, status: publicStream.status,
   }), [messageID, durableNarrative, liveSnapshot, publicStream.status, streamRunID, preparedNarrative]);
   const existingUserText = useMemo(() => new Set(durableNarrative.filter((entry) => entry.kind === "user")
-    .map((entry) => JSON.stringify([entry.text, imageIdentities(entry.images), fileAttachmentIdentities(entry.attachments)]))),
+    .map((entry) => messageContentKey(entry.text, entry))),
   [durableNarrative]);
   const narrative = useMemo(() => {
     if (messageID) return durableNarrative;
-    const pending: NarrativeEntry[] = optimistic.filter(({ text, images, attachments }) => !existingUserText.has(JSON.stringify([text, imageIdentities(images), fileAttachmentIdentities(attachments)])))
+    const pending: NarrativeEntry[] = optimistic.filter((input) => !existingUserText.has(messageContentKey(input.text, input)))
       .map((entry) => ({ id: entry.id, kind: "user", text: entry.text,
         images: entry.images, attachments: entry.attachments, createdAt: entry.createdAt, provisional: true }));
     return mergePendingNarrative(liveNarrative, pending);
   }, [messageID, durableNarrative, liveNarrative, existingUserText, optimistic]);
   const transcriptSources = useMemo(() => new Map(transcriptItems.map((item) => [item.id, item])), [transcriptItems]);
-  const { visibleNarrative, preparedInTranscript } = useMemo(() => {
+  const { visibleNarrative, messagesInTranscript } = useMemo(() => {
     // The complete queue is identity checked by readQueuedMessages. A failed
     // refresh or a different Run must keep every unconfirmed historical row.
     const queuedIDs = new Set(queueQuery.isSuccess ? queueQuery.data.items.map((item) => item.id) : []);
-    const preparedInTranscript = new Set<string>();
+    const messagesInTranscript = new Set<string>();
+    // The creation request can reach the queue before its transcript event.
+    // Only the original first input belongs to that provisional bubble.
+    const first = queueQuery.isSuccess ? queueQuery.data.items.find((item) => item.sequence === 1) : undefined;
+    if (first && first.revision === 0 && !first.content_redacted && !messageID &&
+      optimistic.some((input) => input.id.startsWith("v2-thread-create-turn-") &&
+        messageContentKey(input.text, input) === messageContentKey(first.content, first))) {
+      messagesInTranscript.add(first.id);
+    }
     const visibleNarrative = narrative.filter((entry) => {
       if (recoveryRepresentsNotice(entry, detailQuery.data?.recovery)) return false;
       const source = entry.kind === "user" ? transcriptSources.get(entry.id) : undefined;
@@ -677,16 +689,16 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       // already started; only inputs still waiting belong solely to the queue.
       if (source?.task && source.task.input_message_id === source.canonical_id) {
         if (source.run_id === queueBinding?.runID && source.durable && !source.provisional && source.source_ref) {
-          preparedInTranscript.add(source.source_ref);
+          messagesInTranscript.add(source.source_ref);
         }
         return true;
       }
       return !(source?.source === "operator" && source.kind === "operator_input" && source.status === "pending" &&
         source.durable && !source.provisional && source.run_id === queueBinding?.runID &&
-        source.source_ref && queuedIDs.has(source.source_ref));
+        source.source_ref && queuedIDs.has(source.source_ref) && !messagesInTranscript.has(source.source_ref));
     });
-    return { visibleNarrative, preparedInTranscript };
-  }, [narrative, detailQuery.data?.recovery, queueBinding?.runID, queueQuery.data, queueQuery.isSuccess, transcriptSources]);
+    return { visibleNarrative, messagesInTranscript };
+  }, [narrative, optimistic, messageID, detailQuery.data?.recovery, queueBinding?.runID, queueQuery.data, queueQuery.isSuccess, transcriptSources]);
   // Contents the user already submitted: in-flight, just confirmed, or the
   // latest durable user entry. A draft identical to any of these is leftover
   // from a sent message, so the composer offers to clear it before the user
@@ -883,7 +895,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     (entry.kind === "notice" && entry.stoppedRunID === currentRun.id))?.kind === "notice";
   const stoppedSubmission = (error: unknown) => error instanceof APIRequestError && error.turnFailed &&
     error.code === "CANCELLED" && error.turnFailure?.thread_id === threadID && error.turnFailure.run_id === currentRun.id;
-  const stoppedInExecution = (interrupted || !turnSubmitting && stoppedSubmission(failedSubmissions.at(-1)?.error)) &&
+  const stoppedInExecution = !turnSubmitting && (interrupted || stoppedSubmission(failedSubmissions.at(-1)?.error)) &&
     detail.recovery?.run_id !== currentRun.id;
   const submissionNotices = failedSubmissions.filter(({ error }) => !stoppedSubmission(error) && !(error instanceof APIRequestError &&
     error.turnFailed && narrativeRepresentsFailedSubmission(durableNarrative, threadID, error.turnFailure)));
@@ -1272,8 +1284,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       {executionQuery.data?.state === "stop_failed" && <p className="v2-composer-caption" role="alert">
         {t("停止尚未完成。请重试停止，确认后再发送；已受理的要求会保留。", "Stopping has not finished. Retry stopping and confirm before sending. Accepted instructions are kept.")}
       </p>}
-      {reconciling ? <p className="v2-composer-caption" role="status">{t("正在核对上次提交…", "Checking the last submission…")}</p>
-        : executionQuery.data?.state === "stopping" && <p className="v2-composer-caption" role="status">{t("正在停止，完成后可继续发送。", "Stopping. You can send again once stopped.")}</p>}
+      {reconciling && <p className="v2-composer-caption" role="status">{t("正在核对上次提交…", "Checking the last submission…")}</p>}
       {detail.recovery && <V2ThreadRunRecovery recovery={detail.recovery}
         approvalSaved={narrative.some((entry) => recoveryRepresentsNotice(entry, detail.recovery))} />}
       <p className={stoppedInExecution && !stoppedInTranscript ? "v2-composer-caption" : "sr-only"}
@@ -1282,7 +1293,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       </p>
       <div className="v2-queue-composer-stack">
       {queueBinding && <V2QueuedMessages client={client} {...queueBinding} running={working || runActive}
-        preparedInTranscript={preparedInTranscript}
+        messagesInTranscript={messagesInTranscript}
         canPromote={client.hasThreadExecutionRead === true
           ? executionQuery.isSuccess && executionQuery.data.state === "running" &&
             executionQuery.data.execution_id === queueQuery.data?.execution_id

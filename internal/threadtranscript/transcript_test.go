@@ -421,6 +421,39 @@ func TestImportedBranchReplyRetainsItsOrigin(t *testing.T) {
 	}
 }
 
+func TestStoppedSearchKeepsAuditIdentityAndDistinguishesFailures(t *testing.T) {
+	for _, tc := range []struct{ source, tool, code, want string }{
+		{"run_supervisor", "web_search", "CANCELLED", "cancelled"},
+		{"run_supervisor", "web_search", "DEADLINE_EXCEEDED", "failed"},
+		{"run_supervisor", "web_fetch", "CANCELLED", "failed"},
+		{"other", "web_search", "CANCELLED", "failed"},
+	} {
+		payload, err := json.Marshal(map[string]string{"tool": tc.tool, "status": "failed", "error_code": tc.code,
+			"stream_item_id": "item-search", "durable_call_id": "call-search"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		record := eventSource("run-1", 1, 1, events.SupervisorToolResultEvent, string(payload), time.Now().UTC())
+		record.Event.Source = tc.source
+		items, err := Build("thread-1", []Source{record})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, item := range items {
+			if item.DurableCallID == "call-search" {
+				found = true
+				if item.Status != tc.want || item.CanonicalID != "item-search" || item.Stage != StageBlocked {
+					t.Fatalf("%+v: unexpected tool projection %+v", tc, item)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("%+v: tool result missing", tc)
+		}
+	}
+}
+
 func eventSource(runID string, ordinal, sequence int64, eventType, payload string,
 	createdAt time.Time,
 ) Source {

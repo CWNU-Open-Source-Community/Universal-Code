@@ -210,6 +210,16 @@ describe("V2NavigatorRail", () => {
     window.localStorage.clear();
   });
 
+  it("shows a deliberate stop as the turn outcome without an error marker", () => {
+    const stops = extractNavigatorStops([sampleEntries[0]!, {
+      kind: "notice", id: "stop", text: "已停止", createdAt: "2026-11-17T09:05:12Z", tone: "neutral",
+      stoppedRunID: "run-1", failureOrigin: { runId: "run-1", sourceRef: "stop-1", eventSequence: 31 },
+    }]);
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toMatchObject({ kind: "turn", outcomePreview: "已停止" });
+    expect(stops[0]?.hasError).toBeFalsy();
+  });
+
   it("extracts numbered user prompt turns, checkpoints/phases, and tool/runtime errors cleanly", () => {
     const stops = extractNavigatorStops(sampleEntries);
     expect(stops.map((stop) => ({

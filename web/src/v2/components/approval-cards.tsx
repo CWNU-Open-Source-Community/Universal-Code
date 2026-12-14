@@ -152,7 +152,7 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile }: {
   };
   return <>
     {notice && (items?.length === 0 || (notice.scheduledVersion !== undefined && !items?.some((item) => item.id === notice.approvalID))) && <p className="v2-notice" role="status">{notice.message}</p>}
-    {query.isLoading && <p className="v2-notice" role="status">{t("正在读取待审批操作…", "Loading pending approvals…")}</p>}
+    {query.isLoading && <p className="sr-only" role="status">{t("正在读取待审批操作…", "Loading pending approvals…")}</p>}
     {query.isError && <div className="v2-notice tone-warning" role="alert">
       {t("无法读取待审批操作，请重试后再作决定。", "Could not load pending approvals. Retry before deciding.")} {query.error instanceof Error && query.error.message}
       <button onClick={() => void query.refetch()} type="button">{t("重试审批队列", "Retry approval queue")}</button>

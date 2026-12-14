@@ -99,7 +99,8 @@ func TestDeepSeekSearchSelectsMappedModelAndUsesOnlyHostedSources(t *testing.T) 
 		"deepseek-v4-flash": "deepseek_web_search", "deepseek-flash": "deepseek_web_search", "deepseek-v4-pro": "web_search",
 	} {
 		t.Run(model, func(t *testing.T) {
-			const query = "Riemann hypothesis"
+			const query = "latest research"
+			now := time.Date(2027, 1, 2, 4, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60))
 			runtime := newResponsesSearchRuntimeStub("deepseek-credential")
 			runtime.mapped = model
 			requests := 0
@@ -110,7 +111,9 @@ func TestDeepSeekSearchSelectsMappedModelAndUsesOnlyHostedSources(t *testing.T) 
 					t.Fatal(err)
 				}
 				tools, _ := json.Marshal(body["tools"])
-				if body["input"] != nativeSearchDeepSeekPrompt+query || body["model"] != model || body["text"] != nil || body["include"] != nil ||
+				input, _ := body["input"].(string)
+				if !strings.HasSuffix(input, "\n\n"+query) || !strings.Contains(input, "2027-01-01 UTC") ||
+					!strings.Contains(input, "December 30 2026, December 31 2026, January 1 2027") || body["model"] != model || body["text"] != nil || body["include"] != nil ||
 					body["instructions"] != nil || body["tool_choice"] != "auto" ||
 					body["max_output_tokens"] != float64(nativeSearchDeepSeekMaxTokens) ||
 					string(tools) != `[{"type":"`+tool+`"}]` {
@@ -130,6 +133,7 @@ func TestDeepSeekSearchSelectsMappedModelAndUsesOnlyHostedSources(t *testing.T) 
 				t.Fatal(err)
 			}
 			authority := NetworkAuthority{Mode: "allowlist", AllowedTargets: []string{"api.deepseek.com"}}
+			provider.now = func() time.Time { return now }
 			if _, err := provider.DeclaredCapabilityBinding(t.Context(), authority); err != nil || requests != 0 {
 				t.Fatalf("unexpected preflight: %v requests=%d", err, requests)
 			}
@@ -892,7 +896,7 @@ func TestOpenAIResponsesSearchProviderDelayedProbeUsesNegativeCache(t *testing.T
 					qualification, requests.Load(), err)
 			}
 			tool, results, performed, err := provider.probe(t.Context(), state,
-				authority, "delayed query", test.startAfter)
+				authority, "delayed query", MaxSources, test.startAfter)
 			qualification = nil
 			if !errors.As(err, &qualification) ||
 				qualification.Reason != NativeSearchReasonProviderRejected ||

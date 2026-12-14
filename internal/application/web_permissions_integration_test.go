@@ -274,7 +274,9 @@ func TestAgentRunnerWebSearchGroundedLoopIsTurnScoped(t *testing.T) {
 		}
 		feedback, evidence := false, false
 		for _, msg := range requests[1].Messages {
-			feedback = feedback || strings.Contains(msg.Content, "Search returned citeable sources")
+			feedback = feedback || strings.Contains(msg.Content, "Search returned citeable sources") &&
+				strings.Contains(msg.Content, "check event and publication dates") &&
+				strings.Contains(msg.Content, "one distinct search")
 			for _, res := range msg.ToolResults {
 				evidence = evidence || strings.Contains(res.Content, "https://docs.example.net/"+queries[0]+"/source-0")
 			}

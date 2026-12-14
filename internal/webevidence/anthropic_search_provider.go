@@ -654,13 +654,7 @@ func (l *anthropicSearchLedger) finish(stopReason string) ([]ProviderResult, err
 			l.results[index].Snippet = citation.Text
 		}
 	}
-	if len(l.results) > l.limit {
-		l.results = l.results[:l.limit]
-	}
-	for index := range l.results {
-		l.results[index].Rank = index + 1
-	}
-	return append([]ProviderResult(nil), l.results...), nil
+	return append([]ProviderResult(nil), selectNativeSources(l.results, l.limit)...), nil
 }
 
 func anthropicSearchErrorReason(code string) string {
