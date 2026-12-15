@@ -569,6 +569,59 @@ test("a new chat keeps both model menu levels clear of the title bar as the wind
   await expect(trigger).toBeFocused();
 });
 
+test("reasoning discovery checks metadata first and keeps the selected level on a narrow screen", async ({ page }) => {
+  const sent: Array<Record<string, unknown>> = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/v1/models/model-discovery" && request.method() === "POST") {
+      sent.push(request.postDataJSON());
+    }
+  });
+  await connect(page);
+  await importProject(page);
+  const trigger = page.getByRole("button", { name: /^模型路由/ });
+  await trigger.click();
+  const effort = page.getByRole("menuitem", { name: /^推理强度/ });
+  await effort.press("ArrowRight");
+  const check = page.getByRole("menuitem", { name: "检测可用档位" });
+  await check.click();
+  const probe = page.getByRole("menuitem", { name: "测试兼容性" });
+  await expect(probe).toHaveAccessibleDescription(/可能计费/);
+  expect(sent).toEqual([{ version: "provider_model_discovery.v1", confirm_discovery: true,
+    provider_id: "anthropic", reasoning_model: "journey-model" }]);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await probe.click();
+  const high = page.getByRole("menuitemradio", { name: "高", exact: true });
+  await expect(high).toBeVisible();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual({ ...sent[0], confirm_effort_probe: true });
+  await expect(check).toBeFocused();
+  await expect.poll(() => page.getByRole("menu", { name: "推理强度" }).evaluate(menu => {
+    const rect = menu.getBoundingClientRect();
+    return rect.top >= document.querySelector(".v2-titlebar")!.getBoundingClientRect().bottom &&
+      rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth && menu.scrollWidth <= menu.clientWidth + 1;
+  })).toBe(true);
+  await high.click();
+  await expect(trigger).toHaveAccessibleName(/推理强度：高/);
+  await trigger.click();
+  await effort.click();
+  await expect(high).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("JOURNEY_EFFORT: verify selected level");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.getByText('Received effort "high" and max_tokens 19000.', { exact: true })).toBeVisible();
+  await expect(trigger).toHaveAccessibleName(/推理强度：高/);
+  await trigger.click();
+  await effort.click();
+  await page.getByRole("menuitemradio", { name: "随模型", exact: true }).click();
+  await expect(trigger).not.toHaveAccessibleName(/推理强度：高/);
+  await page.getByRole("textbox", { name: "继续对话" }).fill("JOURNEY_EFFORT: verify model default");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.getByText('Received effort "" and max_tokens 19000.', { exact: true })).toBeVisible();
+  expect(sent).toHaveLength(2);
+});
+
 test("long model IDs wrap inside their columns and keyboard focus clears the sticky provider actions", async ({ page }) => {
   await connect(page);
   await page.getByRole("button", { name: "接入模型", exact: true }).click();

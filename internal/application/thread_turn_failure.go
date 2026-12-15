@@ -31,6 +31,8 @@ func failedProductTurnError(failure domain.ThreadTurnFailure) error {
 	message := "This turn ended with a recorded failure. Your input and completed work are preserved; send a new message to continue this conversation"
 	if code == apperror.CodeCancelled {
 		message = "This turn was stopped. Your input and completed work are preserved; send a new message to continue this conversation"
+	} else if code == apperror.CodeResourceExhausted && failure.FailureStage == domain.ThreadFailureOutputLimit {
+		message = "The model reached its output limit. Ask it to continue in smaller steps."
 	} else if code == apperror.CodeResourceExhausted && failure.FailureStage == domain.ThreadFailureContextWindowExceeded {
 		message = "The task context exceeds this model's input window. History and completed work are preserved; shorten the current input, shorten or remove a fixed requirement, or select a model with a larger context window"
 	} else if code == apperror.CodeFailedPrecondition {

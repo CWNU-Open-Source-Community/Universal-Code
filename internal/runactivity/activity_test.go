@@ -130,6 +130,8 @@ func TestBuildFailureStageCannotRelabelCancellationOrLeakDiagnostic(t *testing.T
 		{`{"error_code":"FAILED_PRECONDITION","failure_stage":"invalid_model_response","error":"private response"}`, "模型答复格式无效"},
 		{`{"error_code":"FAILED_PRECONDITION"}`, "本轮执行失败"},
 		{`{"error_code":"RESOURCE_EXHAUSTED","failure_stage":"context_window_exceeded"}`, "当前模型的上下文空间不足"},
+		{`{"error_code":"RESOURCE_EXHAUSTED","failure_stage":"output_limit"}`, "模型单次输出达到上限"},
+		{`{"error_code":"FAILED_PRECONDITION","failure_stage":"output_limit"}`, "本轮执行失败"},
 		{`{"error_code":"RESOURCE_EXHAUSTED"}`, "本轮执行失败"},
 		{`{"error_code":"CANCELLED","failure_stage":"context_window_exceeded"}`, "本轮已停止"},
 	} {

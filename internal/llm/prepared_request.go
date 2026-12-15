@@ -3,6 +3,7 @@ package llm
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -92,8 +93,17 @@ func (r *Router) providerForRequestLocked(ref ModelRef, request ChatRequest) (Pr
 	}
 	profile, err := r.harnessProfileLocked(ref, provider)
 	if err != nil || profile.BindingDigest != binding.profile.BindingDigest ||
+		r.contextWindowLocked(ref, provider) != binding.window ||
 		r.qualifications[ref.Provider+"\x00"+ref.Model] != binding.qualification {
 		return nil, false, ErrPreparedRequestChanged
+	}
+	// A fresh discovery can retract one effort without changing the token
+	// window or harness. Reject before dispatch so reservations are released.
+	if request.ReasoningEffort != "" {
+		source, ok := provider.(interface{ reasoningBinding() reasoningBinding })
+		if !ok || !slices.Contains(source.reasoningBinding().levels(ref.Model), request.ReasoningEffort) {
+			return nil, false, ErrPreparedRequestChanged
+		}
 	}
 	if binding.workload != "" {
 		if !profile.StrictJSONQualified || (len(request.Tools) > 0 &&

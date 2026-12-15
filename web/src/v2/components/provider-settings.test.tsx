@@ -492,7 +492,8 @@ describe("V2 custom Provider settings", () => {
       extension: { keep: true } };
     const controls = createClient([provider({ advanced_config: advanced })]);
     controls.discoverProviderModels.mockResolvedValue({ version: "provider_model_discovery.v1", source: "provider_api",
-      models: [{ id: "acme-pro" }, { id: "acme-new", input_token_limit: 200000, output_token_limit: 64000 }], truncated: true });
+      models: [{ id: "acme-pro", input_token_limit: 16384, reasoning_unsupported: true },
+        { id: "acme-new", input_token_limit: 200000, output_token_limit: 64000, reasoning_efforts: ["low", "high"] }], truncated: true });
     const user = userEvent.setup();
     renderSettings(controls.client);
     await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
@@ -503,21 +504,60 @@ describe("V2 custom Provider settings", () => {
       advanced_config: advanced, confirm_discovery: true, expected_definition_revision: 4 }, expect.any(AbortSignal));
     expect(screen.getByText(/结果不完整/u)).toBeInTheDocument();
     expect(screen.getByText(/输入 200,000 token · 输出 64,000 token/u)).toBeInTheDocument();
+    expect(screen.getByText("推理强度 low · high")).toBeInTheDocument();
+    expect(screen.getByText("不支持推理强度")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox", { name: "选择模型 acme-new" }));
     await user.click(screen.getByRole("button", { name: "添加所选模型" }));
     expect(screen.getByRole("textbox", { name: "模型列表" })).toHaveValue("acme-pro\nacme-new");
+    openTab("输出限制");
+    expect(screen.getByText("供应商返回的上限")).toBeInTheDocument();
+    expect(screen.getByText(/上下文窗口最多为 16,384 token/u)).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "acme-new 单次输出上限 token" })).toHaveValue(64000);
+    expect(screen.getByRole("spinbutton", { name: "acme-new 上下文窗口 token" })).toHaveValue(200000);
+    expect(screen.getByRole("checkbox", { name: "acme-new 自定义输出限制" })).not.toBeChecked();
     openTab("连接");
     expect(screen.getByLabelText("默认模型")).toHaveValue("acme-pro");
     openTab("高级");
-    expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual(advanced);
+    const updated = { ...advanced, model_catalog_limits: {
+      endpoint_url: "https://api.acme.example/v1/chat/completions", transport: "openai_chat_completions",
+      models: [{ id: "acme-pro", input_token_limit: 16384, reasoning_efforts: [] },
+        { id: "acme-new", input_token_limit: 200000, output_token_limit: 64000, reasoning_efforts: ["low", "high"] }],
+    } };
+    expect(JSON.parse((screen.getByRole("textbox", { name: "高级 JSON" }) as HTMLTextAreaElement).value)).toEqual(updated);
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(controls.upsertProviderDefinition).toHaveBeenCalledTimes(1));
-    expect(controls.upsertProviderDefinition.mock.calls[0][1].definition).toMatchObject({ models: ["acme-pro", "acme-new"], default_model: "acme-pro", advanced_config: advanced });
+    expect(controls.upsertProviderDefinition.mock.calls[0][1].definition).toMatchObject({ models: ["acme-pro", "acme-new"], default_model: "acme-pro", advanced_config: updated });
     expect(controls.changeProviderCredential).not.toHaveBeenCalled();
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
+  });
+
+  it("refreshes configured wire models on discovery without overwriting custom limits or saving automatically", async () => {
+    const advanced = { model_mapping: { "acme-pro": "wire" }, model_context_windows: {
+      wire: { window_tokens: 100000, default_output_tokens: 8000, max_output_tokens: 32000 },
+    } };
+    const controls = createClient([provider({ advanced_config: advanced })]);
+    controls.discoverProviderModels.mockResolvedValue({ models: [
+      { id: "wire", output_token_limit: 1024 }, { id: "other", output_token_limit: 512 },
+    ], truncated: false });
+    const user = userEvent.setup();
+    renderSettings(controls.client);
+    await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    openTab("模型列表");
+    await user.click(screen.getByRole("button", { name: "获取模型列表" }));
+    openTab("输出限制");
+    expect(screen.getByText(/供应商将单次输出限制在 1,024 token/u)).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "wire 单次输出上限 token" })).toHaveValue(32000);
+    expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: "wire 自定义输出限制" }));
+    expect(screen.getByRole("spinbutton", { name: "wire 单次输出上限 token" })).toHaveValue(1024);
+    openTab("连接");
+    fireEvent.change(screen.getByLabelText("请求地址"), { target: { value: "https://other.example/v1" } });
+    openTab("输出限制");
+    expect(screen.getByRole("spinbutton", { name: "wire 单次输出上限 token" })).toHaveValue(4096);
+    expect(controls.discoverProviderModels).toHaveBeenCalledTimes(1);
   });
 
   it.each(["请求地址", "API Key", "协议", "高级 JSON"])("aborts model discovery and discards a stale response when %s changes", async (field) => {

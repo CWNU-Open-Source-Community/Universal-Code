@@ -293,6 +293,7 @@ export type { ClientCapabilities } from "./client/capabilities";
 export { APIRequestError } from "./client/protocol";
 export { StreamProtocolError } from "./client/protocol";
 export { clientCapabilitiesFromRuntime } from "./client/capabilities";
+export { isReasoningEffortList, validReasoningEffort } from "./client/responses/models";
 export { parseSkillPackageInventory } from "./client/responses/skills";
 export { parseSkillPackageRemoval } from "./client/responses/skills";
 export { canonicalWebAccessSettings } from "./client/responses/permissions";

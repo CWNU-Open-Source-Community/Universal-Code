@@ -81,3 +81,50 @@ func TestProviderModelDiscoveryDraftKeyNotPersistedAndStoredKeyBound(t *testing.
 		t.Fatalf("endpoint/key interleaving dispatched HTTP: %v calls%d", err, calls.Load())
 	}
 }
+
+func TestConfiguredDiscoveryRejectsDraftAndBindsExactModel(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" {
+			t.Error("unconfirmed probe reached the provider")
+		}
+		fmt.Fprint(w, `{"data":[{"id":"code-model","max_output_tokens":25000,"reasoning_efforts":["medium","high"]},{"id":"fast-model","reasoning_efforts":["low"]}]}`)
+	}))
+	defer srv.Close()
+	d := customProviderDefinition("test-route")
+	d.EndpointURL = srv.URL + "/v1"
+	registry := modelregistry.New(nil)
+	svc, err := NewProviderDefinitionService(newProviderDefinitionMemoryStore(), registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Upsert(t.Context(), ProviderDefinitionUpsertRequest{Version: ProviderDefinitionControlProtocolVersion, Definition: d, Confirm: true}); err != nil {
+		t.Fatal(err)
+	}
+	valid := ProviderModelDiscoveryRequest{Version: modelregistry.ModelDiscoveryVersion, ProviderID: d.ID, ReasoningModel: d.DefaultModel, ConfirmDiscovery: true}
+	for _, mutate := range []func(*ProviderModelDiscoveryRequest){
+		func(r *ProviderModelDiscoveryRequest) { r.EndpointURL = srv.URL + "/other" },
+		func(r *ProviderModelDiscoveryRequest) { r.Transport = d.Transport },
+		func(r *ProviderModelDiscoveryRequest) { r.Secret = "not-a-real-key" },
+		func(r *ProviderModelDiscoveryRequest) { r.ExpectedDefinitionRevision = 1 },
+		func(r *ProviderModelDiscoveryRequest) { r.AdvancedConfig = []byte("{}") },
+		func(r *ProviderModelDiscoveryRequest) { r.ConfirmDiscovery = false },
+		func(r *ProviderModelDiscoveryRequest) { r.ReasoningModel = "not-registered" },
+		func(r *ProviderModelDiscoveryRequest) { r.ReasoningModel = ""; r.ConfirmEffortProbe = true },
+	} {
+		req := valid
+		mutate(&req)
+		if _, err := svc.DiscoverModels(t.Context(), req); err == nil {
+			t.Error("mixed or unconfirmed discovery accepted")
+		}
+	}
+	if requests.Load() != 0 {
+		t.Fatal("invalid requests reached upstream")
+	}
+	reply, err := svc.DiscoverModels(t.Context(), valid)
+	if err != nil || len(reply.Models) != 1 || reply.Models[0].ID != d.DefaultModel ||
+		len(reply.Models[0].ReasoningEfforts) != 2 || reply.ReasoningSource != "catalog" || requests.Load() != 1 {
+		t.Fatalf("unexpected discovery %+v %v", reply, err)
+	}
+}

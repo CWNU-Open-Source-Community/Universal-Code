@@ -208,6 +208,10 @@ func projectEvent(event events.Event) (Item, bool) {
 			base.Title, base.Status = "本轮已停止", "cancelled"
 			base.Detail = "本轮已停止。已完成的修改和已受理的补充要求已保留，可发送消息继续。"
 		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" &&
+			stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureOutputLimit {
+			base.Title = "模型单次输出达到上限"
+			base.Detail = "这次输出被截断，未执行其中的操作。请让模型分步继续。"
+		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" &&
 			stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureContextWindowExceeded {
 			base.Title = "当前模型的上下文空间不足"
 			base.Detail = "任务上下文超出当前模型的输入窗口，本轮已结束。历史和已完成的操作已保留；请缩短本次输入，或切换到上下文窗口更大的模型后继续。"

@@ -2,9 +2,21 @@ import type { LocaleText } from "./locale";
 
 export const fullPermissionNotReadyMessage = "Full 权限在当前应用中尚未就绪。请在聊天权限中重新确认 Full，或切换为 Ask / Auto 后重试。";
 
+// A token budget, context overflow and a truncated completion can all use
+// RESOURCE_EXHAUSTED. Show only the matching, server-owned failure message.
+export function actionableTurnFailure(code: string, message: string, t: LocaleText): string | undefined {
+  if (code === "FAILED_PRECONDITION" && message === fullPermissionNotReadyMessage) return localUIMessage(message, t);
+  if (code === "RESOURCE_EXHAUSTED" && message === "The model reached its output limit. Ask it to continue in smaller steps.") {
+    return t("模型单次输出达到上限。已完成的操作已保留，可让模型分步继续。", message);
+  }
+  return undefined;
+}
+
 // Local recovery records retain their original messages. Translate these known
 // interface messages only when displayed; unfamiliar server errors remain intact.
 const messages: Record<string, string> = {
+  "模型单次输出达到上限": "The model reached its output limit",
+  "这次输出被截断，未执行其中的操作。请让模型分步继续。": "The response was cut off. No actions from it were run. Ask the model to continue in smaller steps.",
   [fullPermissionNotReadyMessage]: "Full permission is not ready in this app process. Reconfirm Full in the chat permissions, or switch to Ask / Auto, then retry.",
   "原创建请求无法可靠核对；已保留原记录，未创建或发送新消息。": "The original creation request could not be checked reliably. Its record is preserved; no new conversation or message was created.",
   "当前连接尚未提供数据存储身份，草稿仅保留在本窗口。": "This connection has no storage identity. Drafts are kept only in this window.",

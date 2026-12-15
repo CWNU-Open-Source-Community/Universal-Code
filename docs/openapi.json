@@ -6227,7 +6227,7 @@
       "get": {
         "operationId": "listAvailableModelRoutes",
         "summary": "List selectable Provider/model routes",
-        "description": "Returns the credential-free, qualification-aware model routes that the Thread composer may display. The selectable flag is the server-authoritative admission decision; no credential plaintext is returned.",
+        "description": "Returns the model routes the Thread composer may display. The selectable flag controls admission. The optional reasoning_discovery flag indicates that the configured adapter can check upstream reasoning support. No credential plaintext is returned.",
         "tags": [
           "Models"
         ],
@@ -39652,6 +39652,18 @@
             ],
             "type": "string"
           },
+          "reasoning_discovery": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "reasoning_efforts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "selectable": {
             "type": "boolean"
           },
@@ -45757,6 +45769,15 @@
           "output_token_limit": {
             "format": "int32",
             "type": "integer"
+          },
+          "reasoning_efforts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reasoning_unsupported": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -55399,6 +55420,9 @@
             "maxItems": 512,
             "type": "array"
           },
+          "reasoning_source": {
+            "type": "string"
+          },
           "source": {
             "enum": [
               "provider_api"
@@ -59544,6 +59568,9 @@
           "confirm_discovery": {
             "type": "boolean"
           },
+          "confirm_effort_probe": {
+            "type": "boolean"
+          },
           "endpoint_url": {
             "type": "string"
           },
@@ -59554,6 +59581,9 @@
           "provider_id": {
             "maxLength": 256,
             "minLength": 1,
+            "type": "string"
+          },
+          "reasoning_model": {
             "type": "string"
           },
           "secret": {
@@ -59578,9 +59608,6 @@
         "required": [
           "version",
           "provider_id",
-          "endpoint_url",
-          "transport",
-          "advanced_config",
           "confirm_discovery"
         ],
         "type": "object"
@@ -61909,6 +61936,9 @@
             "type": "string"
           },
           "project_instructions_fingerprint": {
+            "type": "string"
+          },
+          "reasoning_effort": {
             "type": "string"
           },
           "requested_budget": {
@@ -71854,6 +71884,10 @@
             "maxLength": 128,
             "type": "string"
           },
+          "reasoning_effort": {
+            "maxLength": 7,
+            "type": "string"
+          },
           "surface": {
             "enum": [
               "code",
@@ -73089,6 +73123,10 @@
             "maxLength": 128,
             "type": "string"
           },
+          "reasoning_effort": {
+            "maxLength": 7,
+            "type": "string"
+          },
           "requested_by": {
             "type": "string"
           },
@@ -73135,6 +73173,9 @@
             "type": "string"
           },
           "provider": {
+            "type": "string"
+          },
+          "reasoning_effort": {
             "type": "string"
           },
           "replayed": {

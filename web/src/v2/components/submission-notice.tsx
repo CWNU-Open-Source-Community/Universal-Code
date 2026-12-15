@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, CircleAlert, Copy, LoaderCircle, RefreshCw } from "lucide-react";
 import { APIRequestError } from "../../api/client";
 import { useLocale, type LocaleText } from "../../lib/locale";
-import { fullPermissionNotReadyMessage, localUIMessage } from "../../lib/local-ui-message";
+import { actionableTurnFailure, localUIMessage } from "../../lib/local-ui-message";
 import { V2RecoveredSubmissionError, v2TurnAwaitingTools, v2TurnFailed, v2TurnWasNotQueued } from "../use-thread-turn";
 
 export type SubmissionObservation = "not_received" | "reserved" | "unavailable";
@@ -10,8 +10,8 @@ export type SubmissionObservation = "not_received" | "reserved" | "unavailable";
 function submissionMessage(error: unknown, observation: SubmissionObservation | undefined, t: LocaleText) {
   if (v2TurnWasNotQueued(error)) return t("这条消息未入队，请检查引用或权限后重试。", "Message not queued. Check references and permissions, then retry.");
   if (v2TurnFailed(error)) {
-    if (error instanceof APIRequestError && error.code === "FAILED_PRECONDITION" && error.message === fullPermissionNotReadyMessage)
-      return localUIMessage(error.message, t);
+    const action = error instanceof APIRequestError && actionableTurnFailure(error.code, error.message, t);
+    if (action) return action;
     return t("本轮执行未完成，可发送新消息继续。", "This turn did not finish. Send a new message to continue.");
   }
   if (v2TurnAwaitingTools(error)) {

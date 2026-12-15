@@ -543,7 +543,7 @@ func (s *ThreadService) prepareSuccessor(ctx context.Context, threadRecord domai
 			selectable := false
 			for _, route := range catalog.Routes {
 				if route.ProviderID == preference.Provider && route.Model == preference.Model &&
-					route.Selectable {
+					route.Selectable && route.SupportsReasoningEffort(preference.ReasoningEffort) {
 					selectable = true
 					break
 				}
@@ -557,12 +557,14 @@ func (s *ThreadService) prepareSuccessor(ctx context.Context, threadRecord domai
 			// predecessor Run and its Session remain immutable even if they are
 			// still executing while the operator changes the next model.
 			config.ModelRoute = preference.Provider + "/" + preference.Model
+			config.ReasoningEffort = preference.ReasoningEffort
 			linkedSession.Route = config.ModelRoute
 		} else if found {
 			// A reset tombstone is an explicit instruction to return to the
 			// Mission profile's named Registry route. Copying the predecessor
 			// would incorrectly preserve the old direct Provider/model ref.
 			config.ModelRoute = string(mission.Profile)
+			config.ReasoningEffort = ""
 			linkedSession.Route = config.ModelRoute
 		}
 	}

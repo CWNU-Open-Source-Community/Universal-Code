@@ -364,6 +364,9 @@ func validateAdvancedSemanticContainer(key string, value any, providerID string)
 	case "model_capabilities":
 		_, err := parseVisionCapabilities(value)
 		return err
+	case "model_catalog_limits":
+		_, err := parseModelCatalogLimits(value)
+		return err
 	case "env", "model_mapping", "request_body", "request_headers":
 		object, ok := value.(map[string]any)
 		if !ok {
@@ -409,6 +412,8 @@ func canonicalAdvancedSemanticContainer(key string) (string, bool) {
 		return "model_mapping", true
 	case "model_capabilities":
 		return "model_capabilities", true
+	case "model_catalog_limits":
+		return "model_catalog_limits", true
 	case "request_body":
 		return "request_body", true
 	case "request_headers":

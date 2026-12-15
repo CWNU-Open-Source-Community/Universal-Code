@@ -8,11 +8,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
@@ -22,6 +25,7 @@ type CatalogModel struct {
 	DisplayName      string
 	InputTokenLimit  int
 	OutputTokenLimit int
+	ReasoningEfforts []string // nil: unknown, empty: explicitly unsupported
 }
 
 type ModelCatalog struct {
@@ -209,20 +213,121 @@ func listProviderCatalog(ctx context.Context, o ModelCatalogRequest) ([]ModelInf
 	return models, nil
 }
 
+// Capacity metadata is optional. Ignore malformed or out-of-range fields
+// individually so they cannot discard a valid model (or its entire page).
+func catalogLimit(maximum int, fields ...json.RawMessage) int {
+	for _, raw := range fields {
+		if n, err := strconv.Atoi(string(raw)); err == nil && n > 0 && n <= maximum {
+			return n
+		}
+	}
+	return 0
+}
+
+// ValidCatalogReasoningEffort excludes the empty local selection, which
+// means the provider default and is never an advertised effort level.
+func ValidCatalogReasoningEffort(value string) bool {
+	return value != "" && domain.ValidReasoningEffort(value)
+}
+
+type catalogEffortFields struct {
+	Effort                    json.RawMessage `json:"effort"`
+	SupportedReasoningEfforts json.RawMessage `json:"supported_reasoning_efforts"`
+	ReasoningEfforts          json.RawMessage `json:"reasoning_efforts"`
+	Capabilities              json.RawMessage `json:"capabilities"`
+}
+
+// Only explicit per-level declarations are actionable. A reasoning flag,
+// default value or parameter name alone does not identify supported levels.
+func (fields catalogEffortFields) supportedEfforts() []string {
+	var effort struct {
+		Levels    json.RawMessage `json:"supported_levels"`
+		Supported *bool           `json:"supported"`
+	}
+	if len(fields.Effort) > 0 {
+		if json.Unmarshal(fields.Effort, &effort) != nil {
+			effort.Levels = nil
+		} else if effort.Supported != nil && !*effort.Supported {
+			return []string{}
+		}
+	}
+	// A negative declaration overrides even a conflicting list of levels.
+	var capabilities struct {
+		Effort map[string]json.RawMessage `json:"effort"`
+	}
+	if len(fields.Capabilities) > 0 && json.Unmarshal(fields.Capabilities, &capabilities) == nil {
+		if enabled, found := capabilities.Effort["supported"]; found {
+			switch string(enabled) {
+			case "false":
+				return []string{}
+			case "true":
+			default:
+				capabilities.Effort = nil
+			}
+		}
+	}
+	var result []string
+	for _, raw := range []json.RawMessage{effort.Levels, fields.SupportedReasoningEfforts, fields.ReasoningEfforts} {
+		var entries []json.RawMessage
+		if len(raw) == 0 || json.Unmarshal(raw, &entries) != nil {
+			continue
+		}
+		for _, item := range entries {
+			var level string
+			if json.Unmarshal(item, &level) != nil {
+				var option struct {
+					Effort    string `json:"effort"`
+					Supported *bool  `json:"supported"`
+				}
+				if json.Unmarshal(item, &option) != nil || (option.Supported != nil && !*option.Supported) {
+					continue
+				}
+				level = option.Effort
+			}
+			if ValidCatalogReasoningEffort(level) && !slices.Contains(result, level) {
+				result = append(result, level)
+			}
+		}
+		if len(result) > 0 {
+			return result
+		}
+	}
+	// Anthropic exposes capabilities.effort.<level>.supported flags.
+	for _, level := range []string{"low", "medium", "high", "xhigh", "max"} {
+		var option struct {
+			Supported bool `json:"supported"`
+		}
+		if raw := capabilities.Effort[level]; len(raw) > 0 && json.Unmarshal(raw, &option) == nil && option.Supported {
+			result = append(result, level)
+		}
+	}
+	return result
+}
+
 func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogModel, string, bool, error) {
 	var page struct {
 		Data []struct {
-			ID          string `json:"id"`
-			DisplayName string `json:"display_name"`
-			MaxInput    int    `json:"max_input_tokens"`
-			MaxOutput   int    `json:"max_tokens"`
+			catalogEffortFields
+			ID            string          `json:"id"`
+			DisplayName   string          `json:"display_name"`
+			Name          string          `json:"name"`
+			ContextWindow json.RawMessage `json:"context_window"`
+			ContextLength json.RawMessage `json:"context_length"`
+			MaxInput      json.RawMessage `json:"max_input_tokens"`
+			InputLimit    json.RawMessage `json:"input_token_limit"`
+			MaxOutput     json.RawMessage `json:"max_output_tokens"`
+			OutputLimit   json.RawMessage `json:"output_token_limit"`
+			MaxCompletion json.RawMessage `json:"max_completion_tokens"`
+			MaxTokens     json.RawMessage `json:"max_tokens"`
+			TopProvider   json.RawMessage `json:"top_provider"`
 		} `json:"data"`
 		Models []struct {
-			Name        string   `json:"name"`
-			DisplayName string   `json:"displayName"`
-			Input       int      `json:"inputTokenLimit"`
-			Output      int      `json:"outputTokenLimit"`
-			Methods     []string `json:"supportedGenerationMethods"`
+			catalogEffortFields
+			Name        string          `json:"name"`
+			DisplayName string          `json:"displayName"`
+			Input       json.RawMessage `json:"inputTokenLimit"`
+			Output      json.RawMessage `json:"outputTokenLimit"`
+			Methods     []string        `json:"supportedGenerationMethods"`
 		} `json:"models"`
 		Error   json.RawMessage `json:"error"`
 		HasMore bool            `json:"has_more"`
@@ -235,19 +340,13 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 		return nil, "", false, errors.New("invalid catalog")
 	}
 	models := []CatalogModel{}
-	add := func(id, display string, input, output int) {
+	add := func(id, display string, input, output int, efforts catalogEffortFields) {
 		if id == "" || !safeCatalogText(id, 256, secret, true) {
 			return
 		}
-		model := CatalogModel{ID: id}
+		model := CatalogModel{ID: id, InputTokenLimit: input, OutputTokenLimit: output, ReasoningEfforts: efforts.supportedEfforts()}
 		if safeCatalogText(display, 256, secret, false) {
 			model.DisplayName = display
-		}
-		if input > 0 && input <= 2*1024*1024 {
-			model.InputTokenLimit = input
-		}
-		if output > 0 && output <= 1_000_000 {
-			model.OutputTokenLimit = output
 		}
 		models = append(models, model)
 	}
@@ -255,7 +354,8 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 		for _, model := range page.Models {
 			for _, method := range model.Methods {
 				if method == "generateContent" {
-					add(strings.TrimPrefix(model.Name, "models/"), model.DisplayName, model.Input, model.Output)
+					add(strings.TrimPrefix(model.Name, "models/"), model.DisplayName,
+						catalogLimit(MaxContextWindowTokens, model.Input), catalogLimit(1_000_000, model.Output), model.catalogEffortFields)
 					break
 				}
 			}
@@ -263,7 +363,22 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 		return models, page.Next, page.Next != "", nil
 	}
 	for _, model := range page.Data {
-		add(model.ID, model.DisplayName, model.MaxInput, model.MaxOutput)
+		var top struct {
+			ContextLength json.RawMessage `json:"context_length"`
+			MaxCompletion json.RawMessage `json:"max_completion_tokens"`
+		}
+		if len(model.TopProvider) > 0 {
+			_ = json.Unmarshal(model.TopProvider, &top)
+		}
+		if model.DisplayName == "" {
+			model.DisplayName = model.Name
+		}
+		// DeepSeek reports a combined context_window and max_output_tokens.
+		// Anthropic reports max_input_tokens and max_tokens. A total window
+		// bounds input planning and must never be used as an output limit.
+		add(model.ID, model.DisplayName,
+			catalogLimit(MaxContextWindowTokens, model.ContextWindow, model.ContextLength, top.ContextLength, model.MaxInput, model.InputLimit),
+			catalogLimit(1_000_000, model.MaxOutput, model.OutputLimit, model.MaxCompletion, top.MaxCompletion, model.MaxTokens), model.catalogEffortFields)
 	}
 	return models, page.LastID, page.HasMore, nil
 }

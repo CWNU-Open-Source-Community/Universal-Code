@@ -28,7 +28,7 @@ func parseProviderRequestTimeout(value any) (time.Duration, error) {
 func environmentRequestTimeout(lookup EnvironmentLookup, name string) (time.Duration, error) {
 	value, present := lookup(name)
 	if !present {
-		return llm.DefaultProviderRequestTimeout, nil
+		return 0, nil // let the adapter distinguish the default from an explicit 60-second total
 	}
 	seconds, err := strconv.ParseInt(value, 10, 64)
 	if err != nil {

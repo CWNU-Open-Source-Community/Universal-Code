@@ -212,6 +212,17 @@ describe("V2Composer", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(fullPermissionNotReadyMessage);
   });
 
+  it.each([
+    ["The model reached its output limit. Ask it to continue in smaller steps.", "模型单次输出达到上限"],
+    ["unrelated user budget", "本轮执行失败"],
+  ])("only suggests smaller steps for a confirmed output limit (%s)", async (message, expected) => {
+    const reason = new APIRequestError(message, "RESOURCE_EXHAUSTED", 429, "request-output", undefined, undefined, true);
+    renderComposer(vi.fn().mockRejectedValue(reason));
+    fireEvent.change(screen.getByRole("textbox", { name: "开始新对话" }), { target: { value: "整理这些文件" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+  });
+
   it("requires a workspace before enabling submission", () => {
     const missing = renderComposer(vi.fn(async () => undefined), "");
     fireEvent.change(screen.getByRole("textbox", { name: "开始新对话" }),

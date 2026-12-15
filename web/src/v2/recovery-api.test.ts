@@ -37,7 +37,7 @@ it.each(["not_received", "received"])("does not POST or declare %s settled", asy
   expect(fetcher.mock.calls[0][1].method).toBe("GET");
 });
 
-it.each(["empty_model_response","full_permission_not_ready"])("returns the exact sealed %s failure without calling the retry endpoint", async (stage) => {
+it.each(["empty_model_response", "full_permission_not_ready", "output_limit"])("returns the exact sealed %s failure without calling the retry endpoint", async (stage) => {
   const value = { ...completed, state: "failed", error_code: "turn_failed", failure_stage: stage,
     turn_failure: { thread_id: "thread-1", run_id: "run-original", message_id: "message-1", event_sequence: 42 } };
   const fetcher = respond(value);

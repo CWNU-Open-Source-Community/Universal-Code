@@ -42,12 +42,14 @@ type OpenAICompatibleConfig struct {
 // OpenAICompatibleProvider implements the protocol-neutral Provider contract
 // using the OpenAI Chat Completions wire protocol.
 type OpenAICompatibleProvider struct {
-	name         string
-	baseURL      string
-	apiKey       string
-	defaultModel string
-	client       *http.Client
-	runtime      HTTPProviderRuntime
+	name                 string
+	baseURL              string
+	apiKey               string
+	defaultModel         string
+	client               *http.Client
+	runtime              HTTPProviderRuntime
+	discovered           map[string]CatalogModel
+	defaultStreamTimeout bool
 }
 
 func NewOpenAICompatibleProvider(config OpenAICompatibleConfig) (*OpenAICompatibleProvider, error) {
@@ -81,7 +83,8 @@ func NewOpenAICompatibleProvider(config OpenAICompatibleConfig) (*OpenAICompatib
 	return &OpenAICompatibleProvider{
 		name: name, baseURL: baseURL, apiKey: config.APIKey,
 		defaultModel: model, client: client,
-		runtime: config.Runtime,
+		runtime:              config.Runtime,
+		defaultStreamTimeout: config.HTTPClient == nil || config.HTTPClient.Timeout == 0,
 	}, nil
 }
 
@@ -103,7 +106,7 @@ func (p *OpenAICompatibleProvider) Chat(ctx context.Context, request ChatRequest
 	if err != nil {
 		return nil, openAILocalError(p.name, "provider credential is unavailable")
 	}
-	payload, err := providerRequestPayload(p.runtime, secret, wire)
+	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
 		return nil, openAILocalError(p.name, "could not encode request")
 	}
@@ -169,7 +172,7 @@ func (p *OpenAICompatibleProvider) StreamChat(ctx context.Context, request ChatR
 	if err != nil {
 		return nil, openAILocalError(p.name, "provider credential is unavailable")
 	}
-	payload, err := providerRequestPayload(p.runtime, secret, wire)
+	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
 		return nil, openAILocalError(p.name, "could not encode streaming request")
 	}
@@ -181,7 +184,7 @@ func (p *OpenAICompatibleProvider) StreamChat(ctx context.Context, request ChatR
 	if err := applyOpenAIRequestHeaders(httpReq, true, secret, p.runtime); err != nil {
 		return nil, openAILocalError(p.name, "could not prepare streaming request headers")
 	}
-	resp, err := p.client.Do(httpReq)
+	resp, err := doProviderStream(p.client, httpReq, p.defaultStreamTimeout)
 	if err != nil {
 		return nil, openAITransportError(ctx, p.name)
 	}
@@ -238,6 +241,12 @@ func (p *OpenAICompatibleProvider) DescribeModelHarness(model string) ModelHarne
 	}
 }
 
+// The Chat output limit field is independent of reasoning and tool support.
+func openAIChatUsesCompletionTokens(endpoint string) bool {
+	return strings.EqualFold(endpoint, "https://api.openai.com/v1/chat/completions") ||
+		strings.EqualFold(endpoint, "https://api.openai.com:443/v1/chat/completions")
+}
+
 func (p *OpenAICompatibleProvider) prepareRequest(request ChatRequest, stream bool) (string, openAIChatRequest, error) {
 	selectedModel := strings.TrimSpace(request.Model)
 	if selectedModel == "" {
@@ -264,7 +273,11 @@ func (p *OpenAICompatibleProvider) prepareRequest(request ChatRequest, stream bo
 	if maxTokens < 0 || maxTokens > 1_000_000 {
 		return "", openAIChatRequest{}, errors.New("max tokens exceeds the provider request limit")
 	}
+	maxTokens = request.OptionalOutputTokens(p.ModelContextWindow(selectedModel))
 	wire := openAIChatRequest{Model: wireModel, MaxTokens: maxTokens, Stream: stream}
+	if openAIChatUsesCompletionTokens(p.endpoint("/v1/chat/completions")) {
+		wire.MaxCompletionTokens, wire.MaxTokens = maxTokens, 0
+	}
 	if err := validateRequestImages(p, selectedModel, request.Messages); err != nil {
 		return "", openAIChatRequest{}, err
 	}
@@ -726,14 +739,15 @@ func isOpenAIContextLimit(wire openAIError) bool {
 }
 
 type openAIChatRequest struct {
-	Model          string                `json:"model"`
-	Messages       []openAIMessage       `json:"messages"`
-	Tools          []openAITool          `json:"tools,omitempty"`
-	Temperature    *float64              `json:"temperature,omitempty"`
-	MaxTokens      int                   `json:"max_tokens,omitempty"`
-	ResponseFormat *openAIResponseFormat `json:"response_format,omitempty"`
-	Stream         bool                  `json:"stream,omitempty"`
-	StreamOptions  *openAIStreamOptions  `json:"stream_options,omitempty"`
+	Model               string                `json:"model"`
+	Messages            []openAIMessage       `json:"messages"`
+	Tools               []openAITool          `json:"tools,omitempty"`
+	Temperature         *float64              `json:"temperature,omitempty"`
+	MaxTokens           int                   `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int                   `json:"max_completion_tokens,omitempty"`
+	ResponseFormat      *openAIResponseFormat `json:"response_format,omitempty"`
+	Stream              bool                  `json:"stream,omitempty"`
+	StreamOptions       *openAIStreamOptions  `json:"stream_options,omitempty"`
 }
 
 type openAIMessage struct {

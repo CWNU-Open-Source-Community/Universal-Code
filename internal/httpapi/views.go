@@ -701,6 +701,7 @@ type MissionView struct {
 type RunConfigView struct {
 	RequestedBudget                *domain.Budget `json:"requested_budget,omitempty"`
 	ModelRoute                     string         `json:"model_route"`
+	ReasoningEffort                string         `json:"reasoning_effort,omitempty"`
 	Interactive                    bool           `json:"interactive"`
 	BrowserOrigins                 []string       `json:"browser_origins,omitempty"`
 	ProjectConfigFingerprint       string         `json:"project_config_fingerprint,omitempty"`
@@ -1703,6 +1704,7 @@ func runView(value domain.Run) RunView {
 	return RunView{
 		ID: value.ID, MissionID: value.MissionID, SessionID: value.SessionID, Status: string(value.Status),
 		Config: RunConfigView{ModelRoute: value.Config.ModelRoute, Interactive: value.Config.Interactive, RequestedBudget: value.Config.RequestedBudget,
+			ReasoningEffort:                value.Config.ReasoningEffort,
 			BrowserOrigins:                 append([]string(nil), value.Config.BrowserOrigins...),
 			ProjectConfigFingerprint:       value.Config.ProjectConfigFingerprint,
 			ProjectInstructionsFingerprint: value.Config.ProjectInstructionsFingerprint,

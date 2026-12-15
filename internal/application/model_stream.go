@@ -20,12 +20,13 @@ const (
 )
 
 type modelStreamResult struct {
-	Response      *llm.ChatResponse
-	Events        int
-	Bytes         int
-	Usage         *llm.Usage
-	ToolCallCount int
-	DecodeMillis  *int64
+	Response        *llm.ChatResponse
+	Events          int
+	Bytes           int
+	Usage           *llm.Usage
+	ToolCallCount   int
+	DecodeMillis    *int64
+	FileCallStarted bool
 }
 
 type modelStreamAggregator struct {
@@ -48,6 +49,7 @@ type modelStreamAggregator struct {
 	pendingBoundaries []llm.StreamBoundary
 	observedUsage     *llm.Usage
 	observedToolCalls int
+	fileCallStarted   bool
 	decodeMillis      *int64
 }
 
@@ -238,6 +240,9 @@ func (a *modelStreamAggregator) acceptStreamEvents(items []llm.StreamEvent) erro
 				"item stream sequence moved backwards", nil)
 		}
 		a.streamSequence = item.Sequence
+		if item.Type == llm.StreamToolCallStarted && item.ToolName == "workspace_change" {
+			a.fileCallStarted = true
+		}
 		if boundary, ok := llm.BoundaryForEvent(item); ok {
 			a.pendingBoundaries = append(a.pendingBoundaries, boundary)
 		}
@@ -350,7 +355,7 @@ func (a *modelStreamAggregator) observeUsage(chunk llm.ChatChunk) {
 
 func (a *modelStreamAggregator) result(response *llm.ChatResponse) modelStreamResult {
 	return modelStreamResult{Response: response, Events: a.events, Bytes: a.durableBytes,
-		Usage: a.observedUsage, ToolCallCount: a.observedToolCalls, DecodeMillis: a.decodeMillis}
+		Usage: a.observedUsage, ToolCallCount: a.observedToolCalls, DecodeMillis: a.decodeMillis, FileCallStarted: a.fileCallStarted}
 }
 
 // Call only after ItemStreamAccumulator.Consume has validated the terminal.

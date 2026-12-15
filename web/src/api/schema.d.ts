@@ -1139,7 +1139,7 @@ export interface paths {
         };
         /**
          * List selectable Provider/model routes
-         * @description Returns the credential-free, qualification-aware model routes that the Thread composer may display. The selectable flag is the server-authoritative admission decision; no credential plaintext is returned.
+         * @description Returns the model routes the Thread composer may display. The selectable flag controls admission. The optional reasoning_discovery flag indicates that the configured adapter can check upstream reasoning support. No credential plaintext is returned.
          */
         get: operations["listAvailableModelRoutes"];
         put?: never;
@@ -6920,6 +6920,9 @@ export interface components {
             provider_name: string;
             /** @enum {string} */
             qualification_status: "unavailable" | "not_configured" | "available" | "protocol_mismatch" | "auth_failed" | "network_failed" | "rate_limit" | "capacity" | "model_unsupported" | "response_incomplete" | "trusted_builtin" | "qualification_required" | "verified";
+            /** @enum {boolean} */
+            reasoning_discovery?: true;
+            reasoning_efforts?: string[];
             selectable: boolean;
             /** @enum {string} */
             unavailable_reason: "" | "provider_disabled" | "credential_not_configured" | "invalid_configuration" | "provider_unavailable" | "harness_qualification_required" | "not_configured" | "protocol_mismatch" | "auth_failed" | "network_failed" | "rate_limit" | "capacity" | "model_unsupported" | "response_incomplete";
@@ -8447,6 +8450,8 @@ export interface components {
             input_token_limit?: number;
             /** Format: int32 */
             output_token_limit?: number;
+            reasoning_efforts?: string[];
+            reasoning_unsupported?: boolean;
         };
         DockerEnvironmentView: {
             feature_enabled: boolean;
@@ -10904,6 +10909,7 @@ export interface components {
         };
         ModelDiscoveryResult: {
             models: components["schemas"]["DiscoveredModel"][];
+            reasoning_source?: string;
             /** @enum {string} */
             source: "provider_api";
             truncated: boolean;
@@ -11939,15 +11945,17 @@ export interface components {
             tool_called: boolean;
         };
         ProviderModelDiscoveryRequest: {
-            advanced_config: unknown;
+            advanced_config?: unknown;
             confirm_discovery: boolean;
-            endpoint_url: string;
+            confirm_effort_probe?: boolean;
+            endpoint_url?: string;
             /** Format: int64 */
             expected_definition_revision?: number;
             provider_id: string;
+            reasoning_model?: string;
             secret?: string;
             /** @enum {string} */
-            transport: "openai_chat_completions" | "openai_responses" | "anthropic_messages";
+            transport?: "openai_chat_completions" | "openai_responses" | "anthropic_messages";
             /** @enum {string} */
             version: "provider_model_discovery.v1";
         };
@@ -12539,6 +12547,7 @@ export interface components {
             model_route: string;
             project_config_fingerprint?: string;
             project_instructions_fingerprint?: string;
+            reasoning_effort?: string;
             requested_budget?: components["schemas"]["Budget"];
         };
         RunContextDiagnosticView: {
@@ -15005,6 +15014,7 @@ export interface components {
             /** @enum {string} */
             profile?: "code" | "review" | "learn" | "script";
             provider?: string;
+            reasoning_effort?: string;
             /** @enum {string} */
             surface?: "code" | "cyber";
             /** @enum {string} */
@@ -15292,6 +15302,7 @@ export interface components {
             model?: string;
             operation_key: string;
             provider?: string;
+            reasoning_effort?: string;
             requested_by: string;
             /** @enum {string} */
             version: "thread_model_route_control.v1";
@@ -15305,6 +15316,7 @@ export interface components {
             /** @enum {string} */
             protocol_version: "thread_model_route.v1";
             provider: string;
+            reasoning_effort?: string;
             replayed: boolean;
             /** @enum {string} */
             source: "thread_preference" | "default" | "active_run";

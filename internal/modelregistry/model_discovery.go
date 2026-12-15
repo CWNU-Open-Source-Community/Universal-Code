@@ -12,17 +12,20 @@ import (
 const ModelDiscoveryVersion = "provider_model_discovery.v1"
 
 type DiscoveredModel struct {
-	ID               string `json:"id"`
-	DisplayName      string `json:"display_name,omitempty"`
-	InputTokenLimit  int    `json:"input_token_limit,omitempty"`
-	OutputTokenLimit int    `json:"output_token_limit,omitempty"`
+	ID                   string   `json:"id"`
+	DisplayName          string   `json:"display_name,omitempty"`
+	InputTokenLimit      int      `json:"input_token_limit,omitempty"`
+	OutputTokenLimit     int      `json:"output_token_limit,omitempty"`
+	ReasoningEfforts     []string `json:"reasoning_efforts,omitempty"`
+	ReasoningUnsupported bool     `json:"reasoning_unsupported,omitempty"`
 }
 
 type ModelDiscoveryResult struct {
-	Version   string            `json:"version"`
-	Source    string            `json:"source"`
-	Models    []DiscoveredModel `json:"models"`
-	Truncated bool              `json:"truncated"`
+	Version         string            `json:"version"`
+	Source          string            `json:"source"`
+	ReasoningSource string            `json:"reasoning_source,omitempty"`
+	Models          []DiscoveredModel `json:"models"`
+	Truncated       bool              `json:"truncated"`
 }
 
 type ModelDiscoveryOptions struct {
@@ -82,6 +85,8 @@ func DiscoverProviderModels(ctx context.Context, o ModelDiscoveryOptions) (Model
 		result.Models = append(result.Models, DiscoveredModel{
 			ID: model.ID, DisplayName: model.DisplayName,
 			InputTokenLimit: model.InputTokenLimit, OutputTokenLimit: model.OutputTokenLimit,
+			ReasoningEfforts:     model.ReasoningEfforts,
+			ReasoningUnsupported: model.ReasoningEfforts != nil && len(model.ReasoningEfforts) == 0,
 		})
 	}
 	return result, nil

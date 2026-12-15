@@ -18,7 +18,7 @@ import (
 // providerRequestRuntime is created from an already validated and normalized
 // Provider definition. It deliberately interprets only the documented
 // request_headers, request_body, request_timeout_seconds, model_mapping,
-// model_context_windows, and model_capabilities
+// model_context_windows, model_catalog_limits, and model_capabilities
 // containers. Capability declarations stay local and never enter the HTTP
 // payload. Other advanced JSON remains inert operator-owned extension data.
 type providerRequestRuntime struct {
@@ -31,7 +31,8 @@ type providerRequestRuntime struct {
 	models         map[string]string
 	vision         map[string]llm.VisionSupport
 	contextWindows map[string]llm.ContextWindow
-	requestTimeout time.Duration
+	catalogLimits  modelCatalogLimits
+	requestTimeout time.Duration // Zero lets the adapter distinguish its streaming and buffered defaults.
 	binding        string
 }
 
@@ -77,15 +78,14 @@ func newProviderRequestRuntime(definition ProviderDefinition,
 		return nil, errors.New("custom Provider advanced config runtime is invalid")
 	}
 	runtime := &providerRequestRuntime{
-		providerID:     definition.ID,
-		transport:      definition.Transport,
-		endpoint:       definition.EndpointURL,
-		credential:     credentials,
-		headers:        map[string]any{},
-		body:           map[string]any{},
-		models:         map[string]string{},
-		vision:         map[string]llm.VisionSupport{},
-		requestTimeout: llm.DefaultProviderRequestTimeout,
+		providerID: definition.ID,
+		transport:  definition.Transport,
+		endpoint:   definition.EndpointURL,
+		credential: credentials,
+		headers:    map[string]any{},
+		body:       map[string]any{},
+		models:     map[string]string{},
+		vision:     map[string]llm.VisionSupport{},
 	}
 	if value, found := root["request_timeout_seconds"]; found {
 		runtime.requestTimeout, err = parseProviderRequestTimeout(value)
@@ -101,6 +101,12 @@ func newProviderRequestRuntime(definition ProviderDefinition,
 	}
 	if value, found := root["model_context_windows"]; found {
 		runtime.contextWindows, err = parseModelContextWindows(value)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if value, found := root["model_catalog_limits"]; found {
+		runtime.catalogLimits, err = parseModelCatalogLimits(value)
 		if err != nil {
 			return nil, err
 		}

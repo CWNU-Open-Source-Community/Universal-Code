@@ -1986,9 +1986,9 @@ Price entries accept optional `cache_read_per_million_micros`, `cache_creation_p
 
 The existing Run overview displays recorded input/output and cache categories plus the local monetary estimate, open reservations, remaining budget, and unpriced-call count. Costs are recorded only for Runs with an enabled monetary budget. These figures support the local budget ledger; use the provider's bill to confirm actual charges.
 
-The optional `mimo`, `deepseek`, `anthropic`, and `openai` Providers load credentials from the process environment first and may then use the Go-owned system credential store. OpenAI-compatible configuration uses `UNIVERSAL_CODE_OPENAI_API_KEY`, `UNIVERSAL_CODE_OPENAI_BASE_URL`, `UNIVERSAL_CODE_OPENAI_MODEL`, and the optional `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS`; the base URL and model default to `https://api.openai.com` and `gpt-6.3-astra`. Its strict Chat Completions profile defaults to a 60-second total HTTP deadline, follows no redirects, sends only `Authorization`, `Content-Type`, and `Accept`, and accepts no caller- or repository-supplied custom headers or compatibility fields. The OS credential name is `openai`. Do not use generic `OPENAI_*` variables for this adapter.
+The optional `mimo`, `deepseek`, `anthropic`, and `openai` Providers load credentials from the process environment first and may then use the Go-owned system credential store. OpenAI-compatible configuration uses `UNIVERSAL_CODE_OPENAI_API_KEY`, `UNIVERSAL_CODE_OPENAI_BASE_URL`, `UNIVERSAL_CODE_OPENAI_MODEL`, and the optional `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS`; the base URL and model default to `https://api.openai.com` and `gpt-6.3-astra`. Its strict Chat Completions profile uses the request timeouts below, follows no redirects, sends only `Authorization`, `Content-Type`, and `Accept`, and accepts no caller- or repository-supplied custom headers or compatibility fields. The OS credential name is `openai`. Do not use generic `OPENAI_*` variables for this adapter.
 
-### Provider request total timeout
+### Provider request timeout
 
 Custom Providers use the existing Advanced JSON editor/import path in Desktop,
 HTTP Provider definition control, and CLI Provider definition files. Set the
@@ -1999,8 +1999,7 @@ top-level `request_timeout_seconds` to an integer from **1 through 1800**:
 ```
 
 This is local HTTP-client policy; it is not placed inside `request_body` or sent
-to the upstream service. The saved definition includes the configured value;
-an absent field means the effective default of **60 seconds**. Zero, negative,
+to the upstream service. The saved definition includes any explicit total timeout. Zero, negative,
 fractional, null, string, overflowing, and out-of-range values are rejected
 before the definition is saved. Use the canonical lowercase field name.
 Existing Provider definition readback shows the value, and the normal Registry
@@ -2017,28 +2016,30 @@ Built-in Providers use their existing process-environment configuration:
 | `openai` | `UNIVERSAL_CODE_OPENAI_TIMEOUT_SECONDS` |
 | `ollama` | `UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS` |
 
-These variables have the same 1–1800 second range and 60 second default. An
+These variables have the same 1–1800 second range. An
 explicit empty or invalid value marks only that Provider's configuration
 invalid; it never selects unlimited waiting or silently falls back to 60.
 Set the variable before launching CLI, API, or Desktop, or before a normal
 Registry reload in an already-running host whose process environment changed.
 Neither repository YAML nor a model response supplies this configuration.
 
-The effective deadline is the earliest of this request total timeout, the
-caller's deadline, and the Run's remaining time budget. Stop still cancels an
-active request immediately. The total includes connection setup, response-header
-waiting, and all response-body reads, including both continuously flowing and
-stalled streams; receiving another delta does not restart the timer. Separate
-connection/header limits and an independent streaming idle timeout are not
-configurable in this phase. Diagnostics and qualification keep their existing
-shorter caller deadlines (15 and 30 seconds).
+Without an override, a non-streaming request has a **60-second** total
+deadline. Streaming requests allow **60 seconds** to receive response headers
+and **60 seconds** of inactivity between reads, with a **30-minute** total
+deadline. A model that is still sending data can continue past the first minute.
+
+An explicit timeout always limits the entire request, including connection
+setup and all response reads. For example, a value of 60 ends a stream after
+one minute even if the model is still sending data. Caller deadlines, the Run's
+remaining time budget and the Stop action can end a request earlier.
+Diagnostics and qualification retain their shorter deadlines (15 and 30 seconds).
 
 The 1800 second ceiling is a local resource bound, allowing a deliberately long
 generation while keeping one request finite; it is not a Provider protocol
 limit or an extension of the Run budget. Existing retry limits, error privacy,
 known/unknown-cost accounting, and rejection of partial tools remain in force.
 For the real HTTP regression, run
-`go test -count=1 -timeout 3m ./internal/modelregistry -run '^TestConfiguredProviderStreamCompletesBeyondOneMinute$'`.
+`go test -count=1 -timeout 3m -parallel 8 ./internal/modelregistry -run '^TestConfiguredProviderStreamCompletesBeyondOneMinute$'`.
 It sends local, synthetic output for 65 seconds across Chat, Responses,
 Anthropic, and Ollama; `-short` skips this long test for focused checks.
 

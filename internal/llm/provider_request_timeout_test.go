@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -97,6 +98,63 @@ func TestLongProviderRequestStillStopsOnCallerCancellation(t *testing.T) {
 			if stopped.IsZero() || ctx.Err() != context.Canceled || time.Since(stopped) > time.Second {
 				t.Fatalf("long request did not stop promptly after partial output: stopped=%v ctx=%v", stopped, ctx.Err())
 			}
+		})
+	}
+}
+
+// A controlled clock verifies inactivity and the total bound without making
+// a stalled test wait for a real minute.
+func TestDefaultStreamIdleAndTotalDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		defaults     bool
+		delay        time.Duration
+		wantDeadline time.Duration
+	}{
+		{"early headers", true, 59 * time.Second, MaxProviderRequestTimeout},
+		{"no headers", true, 61 * time.Second, MaxProviderRequestTimeout},
+		{"explicit 60", false, 61 * time.Second, DefaultProviderRequestTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var observed context.Context
+				client := &http.Client{Timeout: DefaultProviderRequestTimeout, Transport: metadataTestTransport(func(req *http.Request) (*http.Response, error) {
+					observed = req.Context()
+					deadline, ok := observed.Deadline()
+					if !ok || time.Until(deadline) != tc.wantDeadline {
+						t.Fatalf("stream deadline %s", time.Until(deadline))
+					}
+					select {
+					case <-time.After(tc.delay):
+						return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
+					case <-observed.Done():
+						return nil, context.Cause(observed)
+					}
+				})}
+				req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://fixture.invalid", nil)
+				resp, err := doProviderStream(client, req, tc.defaults)
+				if client.Timeout != DefaultProviderRequestTimeout {
+					t.Fatal("stream changed shared client's deadline")
+				}
+				if tc.delay > DefaultProviderRequestTimeout {
+					if err == nil || observed.Err() == nil {
+						t.Fatal("stalled request was not cancelled")
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer resp.Body.Close()
+				time.Sleep(59 * time.Second)
+				if observed.Err() != nil {
+					t.Fatal("headers did not renew inactivity timer")
+				}
+				time.Sleep(2 * time.Second)
+				if observed.Err() == nil {
+					t.Fatal("stalled response body did not expire")
+				}
+			})
 		})
 	}
 }

@@ -54,6 +54,7 @@ func (s Scope) Validate() error {
 
 type RunConfig struct {
 	ModelRoute      string  `json:"model_route"`
+	ReasoningEffort string  `json:"reasoning_effort,omitempty"`
 	Interactive     bool    `json:"interactive"`
 	RequestedBudget *Budget `json:"requested_budget,omitempty"`
 	// ProjectConfig is the immutable narrowing-only .universal-code snapshot pinned at
@@ -90,6 +91,9 @@ func (c RunConfig) Validate() error {
 	}
 	if strings.TrimSpace(c.ModelRoute) == "" {
 		return errors.New("model route is required")
+	}
+	if !ValidReasoningEffort(c.ReasoningEffort) {
+		return errors.New("model reasoning effort is invalid")
 	}
 	if len(c.ProjectInstructions) == 0 {
 		if c.ProjectInstructionsFingerprint != "" {

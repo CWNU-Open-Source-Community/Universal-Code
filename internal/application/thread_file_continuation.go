@@ -66,7 +66,8 @@ func (s *ThreadService) prepareFileContinuation(ctx context.Context, request Sub
 	}
 	if found {
 		p.ModelPreference = &preference
-		if preference.Selected && candidate.Config.ModelRoute != preference.Provider+"/"+preference.Model {
+		if preference.ReasoningEffort != candidate.Config.ReasoningEffort ||
+			(preference.Selected && candidate.Config.ModelRoute != preference.Provider+"/"+preference.Model) {
 			return nil, apperror.New(apperror.CodeConflict, "Thread model changed before continuation")
 		}
 	}

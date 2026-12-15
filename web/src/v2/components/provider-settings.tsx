@@ -20,7 +20,7 @@ import { modelCheckLabel } from "../../components/model-check-label";
 import "./model-settings.css";
 import {
   inheritedProviderModelPolicy, policyShape, providerModelGroups, providerModelLimit,
-  providerModelPolicyError, providerPolicyControlsError, withProviderModelPolicy,
+  providerModelPolicyError, providerPolicyControlsError, withProviderCatalogLimits, withProviderModelPolicy,
   type ProviderModelPolicy,
 } from "./provider-model-policy";
 
@@ -194,12 +194,13 @@ function knownVisionDeclaration(value: unknown): value is { vision: string } {
     typeof value.vision === "string" && ["supported", "unsupported", "unknown"].includes(value.vision);
 }
 
-function draftWithModels(t: LocaleText, draft: ProviderDraft, models: string): ProviderDraft {
+function draftWithModels(t: LocaleText, draft: ProviderDraft, models: string, discovered: DiscoveredProviderModelView[] | null): ProviderDraft {
   const next = { ...draft, models };
   const advanced = parseAdvancedJSON(t, draft.advancedJSON).value;
-  if (!advanced || !isRecord(advanced.model_capabilities)) return next;
+  if (!advanced) return next;
   const selected = new Set(normalizeModels(models));
-  const capabilities = { ...advanced.model_capabilities };
+  const updated = withProviderCatalogLimits(advanced, draft.endpointURL, draft.transport, [...selected], discovered ?? []);
+  const capabilities = isRecord(advanced.model_capabilities) ? { ...advanced.model_capabilities } : {};
   let changed = false;
   for (const model of normalizeModels(draft.models)) {
     // Removing a model also removes its exact, understood declaration. A new
@@ -210,7 +211,8 @@ function draftWithModels(t: LocaleText, draft: ProviderDraft, models: string): P
       changed = true;
     }
   }
-  return changed ? { ...next, advancedJSON: JSON.stringify({ ...advanced, model_capabilities: capabilities }, null, 2) } : next;
+  if (!changed && updated === advanced) return next;
+  return { ...next, advancedJSON: JSON.stringify(changed ? { ...updated, model_capabilities: capabilities } : updated, null, 2) };
 }
 
 function modelCapabilitiesError(t: LocaleText, config: Record<string, unknown>, models: string[]): string | undefined {
@@ -677,7 +679,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
       setDiscoveryError(t(`合并后共有 ${models.length} 个模型，超过 128 个上限。请减少勾选，或先从模型列表移除不需要的项；当前列表已保留。`, `Adding these would total ${models.length} models, exceeding the 128-model limit. Select fewer or remove existing models first. The current list is preserved.`));
       return false;
     }
-    setDraft((current) => current ? draftWithModels(t, current, models.join("\n")) : current);
+    setDraft((current) => current ? draftWithModels(t, current, models.join("\n"), discoveredModels) : current);
     setDiscoveryError(""); setError(""); setNotice("");
     setHarnessError(""); setDiagnostic(null); setQualification(null); setPreparedDefinition(null);
     return true;
@@ -715,6 +717,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
       if (!mountedRef.current || controller.signal.aborted || version !== discoveryVersionRef.current) return;
       setDiscoveredModels(result.models);
       setDiscoveryTruncated(result.truncated);
+      setDraft((current) => current ? draftWithModels(t, current, current.models, result.models) : current);
     } catch (reason) {
       if (!mountedRef.current || controller.signal.aborted || version !== discoveryVersionRef.current) return;
       setDiscoveryError(reason instanceof Error ? reason.message : t("无法获取模型列表。当前模型与配置已保留，可手动添加。", "Could not fetch models. Existing models and configuration are preserved; add models manually if needed."));
@@ -1257,7 +1260,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
             aria-label={t("模型列表", "Model list")}
             onChange={(event) => {
               const models = event.target.value;
-              setDraft((current) => current ? draftWithModels(t, current, models) : current);
+              setDraft((current) => current ? draftWithModels(t, current, models, discoveredModels) : current);
               setError(""); setNotice(""); setHarnessError(""); setDiagnostic(null); setQualification(null); setPreparedDefinition(null);
             }}
             placeholder={"model-a\nmodel-b"} rows={3} spellCheck={false} value={draft.models} />
@@ -1267,6 +1270,8 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
           {discoveryError && <p className="v2-inline-error is-wide" role="alert">{discoveryError}</p>}
           {discoveredModels && <div aria-label={t("获取到的模型", "Fetched models")} className="v2-provider-discovery is-wide">
             <p aria-live="polite">{discoveredModels.length ? t(`找到 ${discoveredModels.length} 个模型`, `${discoveredModels.length} models found`) : t("服务没有返回模型。可手动添加模型名。", "No models returned. Enter a model name manually.")}</p>
+            {discoveredModels.some((model) => model.output_token_limit) && <p>{t("保存后，已添加的模型会使用供应商返回的输出上限，并保留更低的自定义限制。",
+              "Saving applies the reported output limits to added models and keeps lower custom limits.")}</p>}
             {discoveryTruncated && <p>{t("结果不完整，可手动添加未列出的模型。", "The list is incomplete. Unlisted models can be entered manually.")}</p>}
             <div className="v2-provider-discovery-options">{discoveredModels.map((model) => {
               const added = modelOptions.includes(model.id);
@@ -1275,9 +1280,11 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
                 onChange={(event) => setSelectedDiscoveredModels((current) => event.target.checked ? [...current, model.id] : current.filter((id) => id !== model.id))} />
                 <span><strong>{model.id}{added ? t(" · 已添加", "· Added") : ""}</strong>
                   {model.display_name && model.display_name !== model.id && <small>{model.display_name}</small>}
-                  {(model.input_token_limit !== undefined || model.output_token_limit !== undefined) && <small>{t("供应商上限 ", "Provider limits ")}{model.input_token_limit !== undefined && t(`输入 ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Input ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}
+                  {model.reasoning_efforts?.length ? <small>{t("推理强度 ", "Reasoning effort ")}{model.reasoning_efforts.join(" · ")}</small> : null}
+                  {model.reasoning_unsupported && <small>{t("不支持推理强度", "Reasoning effort unsupported")}</small>}
+                  {(model.input_token_limit !== undefined || model.output_token_limit !== undefined) && <small>{t("供应商上限 ", "Provider limits ")}{model.input_token_limit !== undefined && t(`上下文/输入 ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Context/input ${model.input_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}
                     {model.input_token_limit !== undefined && model.output_token_limit !== undefined && " · "}
-                    {model.output_token_limit !== undefined && t(`输出 ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Output ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}{t("，可在输出限制中手动设置。", ". Set these manually under Output limits.")}</small>}
+                    {model.output_token_limit !== undefined && t(`输出 ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} token`, `Output ${model.output_token_limit.toLocaleString(t("zh-CN", "en-US"))} tokens`)}</small>}
                 </span></label>;
             })}</div>
             {discoveredModels.length > 0 && <button className="v2-settings-button" disabled={!selectedDiscoveredModels.some((model) => !modelOptions.includes(model))}
@@ -1289,7 +1296,8 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
   const limits = (
       <section className="v2-provider-fields" data-provider-tab="limits" aria-labelledby="provider-output-title">
         <header><div><h2 id="provider-output-title">{t("模型输出限制", "Model output limits")}</h2>
-          <p>{t("输出预算包括推理和可见文字。", "Output budgets include reasoning and visible text.")}</p></div></header>
+          <p>{t("自动模式使用已知的单次输出上限。自定义模式使用默认输出。可用上下文和任务预算会限制实际输出，推理也计入其中。",
+            "Automatic mode uses the known per-request limit. Custom mode uses the default output. Available context and task budgets limit the total, including reasoning.")}</p></div></header>
         <div className="v2-provider-grid">
           {!modelOptions.length && <p className="v2-provider-field-help is-wide">{t("先填写模型列表。", "Enter models first.")}</p>}
           {!parsedCapabilities && <p className="v2-provider-field-help is-wide">{t("请先在“高级”中修正 JSON。", "Fix the JSON under Advanced first.")}</p>}
@@ -1301,13 +1309,20 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
             const rawPolicy = modelPolicies[wireModel];
             const invalidShape = custom && !policyShape(rawPolicy);
             const policy = custom && policyShape(rawPolicy) ? rawPolicy : inherited.policy;
+            const providerLimit = inherited.reportedOutput ?? (inherited.source === "known" ? inherited.policy.max_output_tokens : undefined);
             const disabled = !parsedCapabilities || Boolean(policyControlsError) || invalidShape;
-            const source = custom ? t("自定义", "Custom") : inherited.source === "known"
-              ? t("默认值", "Default") : t("估算值，供应商上限未知", "Estimate, provider limits unknown");
+            const source = custom ? t("自定义", "Custom") : inherited.source === "catalog" ? t("供应商返回的上限", "Provider catalog")
+              : inherited.source === "known" ? t("已知模型上限", "Known model limits") : t("估算值，供应商上限未知", "Estimate, provider limits unknown");
             return <article aria-label={t(`${wireModel} 输出策略`, `${wireModel} output policy`)} className="v2-provider-policy is-wide" key={wireModel}>
               <div className="v2-provider-policy-heading"><strong>{aliases.join(" / ")}</strong><span>{source}</span></div>
               {(aliases.length > 1 || aliases[0] !== wireModel) &&
                 <p>{t(`以上名称共用 ${wireModel} 的限制。`, `These names share the limits for ${wireModel}.`)}</p>}
+              {custom && inherited.reportedInput !== undefined && inherited.reportedInput < policy.window_tokens &&
+                <p>{t(`根据供应商返回的限制，上下文窗口最多为 ${inherited.reportedInput.toLocaleString("zh-CN")} token。`,
+                  `The provider limit caps the context window at ${inherited.reportedInput.toLocaleString("en-US")} tokens.`)}</p>}
+              {custom && providerLimit !== undefined && providerLimit < policy.max_output_tokens &&
+                <p>{t(`供应商将单次输出限制在 ${providerLimit.toLocaleString("zh-CN")} token 以内。`,
+                  `The provider limits output to ${providerLimit.toLocaleString("en-US")} tokens per request.`)}</p>}
               <label className="v2-provider-check"><input aria-label={t(`${wireModel} 自定义输出限制`, `${wireModel} custom output limits`)} type="checkbox" checked={custom} disabled={disabled}
                 onChange={(event) => changePolicy(wireModel, event.target.checked ? inherited.policy : null)} />{t("自定义输出限制", "Customize output limits")}</label>
               <div className="v2-provider-policy-fields">{([

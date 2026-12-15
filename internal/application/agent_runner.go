@@ -972,6 +972,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 	}
 
 	forceContextPressure := false
+	outputRecoveryRound := -1
 	for {
 		// Each logical model request uses the current confirmed records. A
 		// transport retry remains bound to the same prepared request and audit.
@@ -992,6 +993,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			request.Tools = refreshBrowserModelTools(request.Tools, prepared.tools.options.BrowserActions.Capabilities)
 		}
 		modelRequest := request
+		modelRequest.ReasoningEffort = turn.Run.Config.ReasoningEffort
 		exposure, exposureErr := s.supervisorToolExposureContext(ctx, turn, prepared.tools.permission, prepared.tools.options, request.Tools)
 		if exposureErr != nil {
 			return result, s.recordFailure(ctx, &result, exposureErr, 0)
@@ -1085,6 +1087,10 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if !searchUnavailable && searchGuidance != "" {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + searchGuidance)
 		}
+		replanning := outputRecoveryRound == len(prepared.toolRounds)
+		if replanning {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + outputRecoveryGuidance)
+		}
 		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
 		if prepared.codingReplay != nil && receiptedRounds == 0 {
 			modelRequest.Messages = slices.Clone(modelRequest.Messages)
@@ -1100,6 +1106,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				recoveryLimit = &limit
 			}
 		}
+		// A model's maximum output must not crowd the assembled prompt out of the window.
+		modelRequest = fitSupervisorOutput(modelRequest, modelWindow, turn.Run.Budget, turn.Checkpoint)
 		// Receipt growth must not consume the Run's remaining output allowance.
 		// Preserve the existing budget path for requests without either receipt.
 		receiptBudget := domain.Budget{}
@@ -1186,7 +1194,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				modelRequest.Messages[historyEnd:], len(prepared.toolRounds))
 		}
 		modelCall, err := s.callModelWithRetry(ctx, turn, prepared.ref, modelRequest, protocolRepair,
-			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance)
+			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance, replanning)
 		if modelCall.Checkpoint.RunID != "" {
 			turn.Checkpoint = modelCall.Checkpoint
 			result.Checkpoint = modelCall.Checkpoint
@@ -1208,6 +1216,14 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 					continue
 				}
 				return result, apperror.Normalize(err)
+			}
+			if outputRecoveryRound < 0 && modelCall.canReplanFile(turn, modelRequest, protocolRepair) {
+				// Rebuild from committed tool receipts only. The failed batch never
+				// crossed the dispatch boundary. The normal loop rechecks authority,
+				// cancellation, steering, context and cost before the next call.
+				outputRecoveryRound = len(prepared.toolRounds)
+				prepared.codingReplay = nil
+				continue
 			}
 			if modelCall.Attempt.FailureReason == llm.ProviderFailureContextLimit && modelCall.FailureRecorded {
 				if recovery, supported := s.store.(supervisorContextRecoveryStore); supported {

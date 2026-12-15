@@ -26,8 +26,8 @@ func TestProviderRequestTimeoutConfigIsBoundedAndCanonical(t *testing.T) {
 	}
 	definition := validCustomDefinition("http://127.0.0.1:1/v1/chat/completions")
 	runtime, err := newProviderRequestRuntime(definition, nil)
-	if err != nil || runtime.requestTimeout != llm.DefaultProviderRequestTimeout {
-		t.Fatalf("default request timeout changed: runtime=%+v err=%v", runtime, err)
+	if err != nil || runtime.requestTimeout != 0 {
+		t.Fatalf("omitted timeout became an explicit override: runtime=%+v err=%v", runtime, err)
 	}
 	for _, value := range []string{`0`, `-1`, `1801`, `9223372036854775808`, `1.5`, `1e3`, `null`, `true`, `"120"`, `{}`, `[]`} {
 		raw := json.RawMessage(`{"request_timeout_seconds":` + value + `}`)

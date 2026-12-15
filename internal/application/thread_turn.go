@@ -521,7 +521,7 @@ func (s *ThreadTurnService) pendingEpochConfiguration(ctx context.Context,
 				return false, apperror.New(apperror.CodeFailedPrecondition,
 					"Thread model route is no longer resolvable")
 			}
-			if activeRef != desiredRef {
+			if activeRef != desiredRef || active.Config.ReasoningEffort != preference.ReasoningEffort {
 				// Resolve alone only parses a model reference. Reuse the same
 				// eligibility projection as successor preparation before ending
 				// the current Run; the successor still validates it again.
@@ -530,7 +530,8 @@ func (s *ThreadTurnService) pendingEpochConfiguration(ctx context.Context,
 					return false, catalogErr
 				}
 				if !slices.ContainsFunc(catalog.Routes, func(route ModelRouteCatalogItem) bool {
-					return route.ProviderID == desiredRef.Provider && route.Model == desiredRef.Model && route.Selectable
+					return route.ProviderID == desiredRef.Provider && route.Model == desiredRef.Model &&
+						route.Selectable && route.SupportsReasoningEffort(preference.ReasoningEffort)
 				}) {
 					return false, apperror.New(apperror.CodeFailedPrecondition,
 						"selected Thread model route is no longer eligible")

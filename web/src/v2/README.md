@@ -173,7 +173,9 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 - 用户可填写 Base URL 或完整请求 URL，但 UI 必须显示最终 canonical endpoint 和实际认证方式；禁止 URL 内凭证、跟随跨源凭证重定向和任意认证字段名。高级 JSON 中的认证只能引用当前供应商的系统凭据；公网端点默认 HTTPS，loopback 本地供应商使用单独、明确的本地端点模式。
 - 每个供应商保存 `provider_native / web / searxng / auto / disabled` 搜索策略。切换供应商、模型、端点或定义 revision 会使旧能力探测与 Harness qualification 失效；路由只能选择当前可用且与 exact model binding 匹配的供应商。
 - Composer 发送按钮左侧提供线程级模型路由切换器。第一层显示模型、推理强度、速度与重置默认；模型第二层按供应商分组列出 `provider + exact model`，不可选择项原位显示凭据或 Harness 未就绪原因，底部固定“管理模型供应商…”并返回设置中的模型模块。
-- 新对话选择的 `provider + model` 必须随 `thread_creation.v1` 原子固化，保证首轮就使用所选路由；不得先创建后补写。已有 Thread 的切换只写入 successor/next Run，当前正在运行的 Run 保持不变，并在 Composer 明确标注“下一轮”。
+- 推理强度菜单按当前供应商与模型的 `reasoning_efforts` 显示档位。“随模型”清除强度设置，保留所选模型。切换模型时，仅在目标模型支持原档位时保留该档位。
+- 仅当所选路由声明 `reasoning_discovery: true` 时，菜单显示“检测可用档位”。先查询已配置供应商的模型目录。目录未列出档位时，用户可再点“测试兼容性”，最多发送一次可能计费的简短请求。菜单按刷新后的路由显示可选档位，不会自动切换。
+- 新对话选择的 `provider + model` 和可选的 `reasoning_effort` 必须随 `thread_creation.v1` 原子固化，保证首轮就使用所选设置。已有 Thread 的切换只写入 successor/next Run，当前正在运行的 Run 保持不变，并在 Composer 明确标注“下一轮”。
 
 ## 记录页面、任务权限与调试运行时
 

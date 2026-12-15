@@ -79,7 +79,8 @@ func (s *ThreadBranchService) Branch(ctx context.Context, request domain.ThreadB
 	creationRequest, err := inheritProjectBrowserNetworkAccess(ctx, s.store, CreateRunRequest{
 		Goal: mission.Goal, Profile: string(mission.Profile), WorkspaceID: mission.WorkspaceID,
 		Surface: string(mode.Surface), Phase: string(mode.Phase), ModelRoute: run.Config.ModelRoute,
-		Interactive: true, Budget: run.Budget, RequestedBudget: run.Config.RequestedBudget,
+		ReasoningEffort: run.Config.ReasoningEffort,
+		Interactive:     true, Budget: run.Budget, RequestedBudget: run.Config.RequestedBudget,
 		RequestedBy: request.RequestedBy, WebAccessMode: string(mode.Scope.WebAccessMode),
 		WebAllowedTargets: append([]string(nil), mode.Scope.WebAllowedTargets...),
 	})

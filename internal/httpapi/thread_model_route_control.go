@@ -30,6 +30,8 @@ type AvailableModelRouteView struct {
 	ProviderID          string               `json:"provider_id"`
 	ProviderName        string               `json:"provider_name"`
 	Model               string               `json:"model"`
+	ReasoningEfforts    []string             `json:"reasoning_efforts,omitempty"`
+	ReasoningDiscovery  bool                 `json:"reasoning_discovery,omitempty"`
 	DefinitionRevision  uint64               `json:"definition_revision"`
 	Enabled             bool                 `json:"enabled"`
 	CredentialStatus    string               `json:"credential_status"`
@@ -52,6 +54,7 @@ type ThreadModelRouteView struct {
 	ThreadID           string               `json:"thread_id"`
 	Provider           string               `json:"provider"`
 	Model              string               `json:"model"`
+	ReasoningEffort    string               `json:"reasoning_effort,omitempty"`
 	Source             string               `json:"source"`
 	EffectiveRunID     string               `json:"effective_run_id,omitempty"`
 	AppliesTo          string               `json:"applies_to"`
@@ -61,12 +64,13 @@ type ThreadModelRouteView struct {
 }
 
 type ThreadModelRouteControlRequestView struct {
-	Version      string                        `json:"version"`
-	Action       domain.ThreadModelRouteAction `json:"action"`
-	Provider     string                        `json:"provider,omitempty"`
-	Model        string                        `json:"model,omitempty"`
-	OperationKey string                        `json:"operation_key"`
-	RequestedBy  string                        `json:"requested_by"`
+	Version         string                        `json:"version"`
+	Action          domain.ThreadModelRouteAction `json:"action"`
+	Provider        string                        `json:"provider,omitempty"`
+	Model           string                        `json:"model,omitempty"`
+	ReasoningEffort string                        `json:"reasoning_effort,omitempty"`
+	OperationKey    string                        `json:"operation_key"`
+	RequestedBy     string                        `json:"requested_by"`
 }
 
 func matchThreadModelRoutePath(requestPath string) (string, bool) {
@@ -160,7 +164,8 @@ func (a *API) serveThreadModelRoute(writer http.ResponseWriter, request *http.Re
 			application.ChangeThreadModelRouteRequest{Version: view.Version,
 				ThreadID: threadID, Action: view.Action, Provider: view.Provider,
 				Model: view.Model, OperationKey: view.OperationKey,
-				RequestedBy: view.RequestedBy})
+				ReasoningEffort: view.ReasoningEffort,
+				RequestedBy:     view.RequestedBy})
 		if err != nil {
 			a.writeError(writer, requestID, err, 0)
 			return
@@ -179,6 +184,8 @@ func availableModelRouteCollectionView(catalog application.ModelRouteCatalog) Av
 	for index, route := range catalog.Routes {
 		routes[index] = AvailableModelRouteView{ProviderID: route.ProviderID,
 			ProviderName: route.ProviderName, Model: route.Model, Enabled: route.Enabled,
+			ReasoningEfforts:    route.ReasoningEfforts,
+			ReasoningDiscovery:  route.ReasoningDiscovery,
 			DefinitionRevision:  route.DefinitionRevision,
 			CredentialStatus:    route.CredentialStatus,
 			QualificationStatus: route.QualificationStatus,
@@ -194,7 +201,8 @@ func availableModelRouteCollectionView(catalog application.ModelRouteCatalog) Av
 func threadModelRouteView(value application.ThreadModelRouteView) ThreadModelRouteView {
 	return ThreadModelRouteView{ProtocolVersion: value.ProtocolVersion,
 		ThreadID: value.ThreadID, Provider: value.Provider, Model: value.Model,
-		Source: value.Source, EffectiveRunID: value.EffectiveRunID,
+		ReasoningEffort: value.ReasoningEffort,
+		Source:          value.Source, EffectiveRunID: value.EffectiveRunID,
 		AppliesTo: value.AppliesTo, ActiveRunUnchanged: value.ActiveRunUnchanged,
 		Replayed: value.Replayed, VisionCapability: value.VisionCapability}
 }

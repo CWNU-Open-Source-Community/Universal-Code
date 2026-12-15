@@ -67,22 +67,26 @@ func TestOptionalOutputBudgetReachesHTTPWithoutImplicit1024(t *testing.T) {
 	}
 }
 
-func TestOfficialDeepSeekOutputUsesModelDefault(t *testing.T) {
-	provider, err := NewAnthropicCompatibleProvider(AnthropicCompatibleConfig{Name: "deepseek", BaseURL: "https://api.deepseek.com/anthropic", APIKey: "synthetic", DefaultModel: "deepseek-v4-flash", DisableThinking: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	wire, err := provider.toRequest("deepseek-v4-flash", ChatRequest{Model: "deepseek-v4-flash", Messages: []Message{{Role: "user", Content: "hello"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if wire.MaxTokens != 8192 {
-		t.Fatalf("known non-thinking model default=%d, want 8192", wire.MaxTokens)
-	}
-	router := NewRouter(ModelRef{Provider: "deepseek", Model: "deepseek-v4-flash"})
-	router.RegisterProvider(provider)
-	window := router.ContextWindow(router.Resolve("code"))
-	if window.MaxOutputTokens <= 4096 || window.DefaultOutputTokens != 8192 {
-		t.Fatalf("official model still uses generic limits: %+v", window)
+func TestOfficialDeepSeekOutputUsesCapacityWithThinkingDisabled(t *testing.T) {
+	for _, model := range []string{"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"} {
+		provider, err := NewAnthropicCompatibleProvider(AnthropicCompatibleConfig{Name: "deepseek", BaseURL: "https://api.deepseek.com/anthropic", APIKey: "synthetic", DefaultModel: model, DisableThinking: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		router := NewRouter(ModelRef{Provider: "deepseek", Model: model})
+		router.RegisterProvider(provider)
+		window := router.ContextWindow(router.Resolve("code"))
+		if window.MaxOutputTokens != 393216 || window.DefaultOutputTokens != 8192 {
+			t.Fatalf("lost distinct provider default and maximum: %+v", window)
+		}
+		for _, tools := range [][]ToolSpec{nil, {{Name: "write", Parameters: []byte(`{"type":"object"}`)}}} {
+			for _, tc := range []struct{ requested, want int }{{0, 393216}, {2048, 2048}, {400000, 393216}} {
+				req := ChatRequest{Model: model, MaxTokens: tc.requested, Tools: tools, Messages: []Message{{Role: "user", Content: "hello"}}}
+				wire, err := provider.toRequest(model, req)
+				if err != nil || wire.MaxTokens != tc.want {
+					t.Fatalf("%s with %d tools, requested %d: got %d, err=%v, want %d", model, len(tools), tc.requested, wire.MaxTokens, err, tc.want)
+				}
+			}
+		}
 	}
 }

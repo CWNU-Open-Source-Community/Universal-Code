@@ -11,6 +11,7 @@ import {
 import { maximumFileBytes } from "../../file-attachments";
 import { normalizedTaskBudget } from "../../task-configuration";
 import { APIRequestError } from "../protocol";
+import { validReasoningEffort } from "../responses/models";
 import { normalizeRequestedNetworkAuthority, normalizeRequestedWebAccess } from "../responses/permissions";
 import {
   parseSessionArchiveControl,
@@ -126,6 +127,7 @@ export class SessionsClient {
     const routePairAbsent = body.provider === undefined && body.model === undefined;
     if (!this.features.hasThreadControl || !this.features.hasRunCreation || !this.features.hasSessionMessages ||
       body.version !== "thread_creation.v1" || (!routePairPresent && !routePairAbsent) ||
+      (body.reasoning_effort !== undefined && (!routePairPresent || !validReasoningEffort(body.reasoning_effort))) ||
       (routePairPresent && (!boundedIdentity(body.provider) || !boundedIdentity(body.model) ||
         body.provider!.includes("/") || body.model!.includes("/")))) {
       throw new Error("Thread creation capability and a normalized Provider/model pair are required");

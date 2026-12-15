@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ type ModelRouteCatalogItem struct {
 	ProviderID          string
 	ProviderName        string
 	Model               string
+	ReasoningEfforts    []string
+	ReasoningDiscovery  bool
 	DefinitionRevision  uint64
 	Enabled             bool
 	CredentialStatus    string
@@ -29,6 +32,10 @@ type ModelRouteCatalogItem struct {
 	DefaultForRoutes    []string
 	VisionCapability    llm.VisionCapability
 	Custom              bool
+}
+
+func (item ModelRouteCatalogItem) SupportsReasoningEffort(effort string) bool {
+	return effort == "" || slices.Contains(item.ReasoningEfforts, effort)
 }
 
 type ModelRouteCatalog struct {
@@ -62,6 +69,7 @@ type ThreadModelRouteView struct {
 	ThreadID           string
 	Provider           string
 	Model              string
+	ReasoningEffort    string
 	Source             string
 	EffectiveRunID     string
 	AppliesTo          string
@@ -71,13 +79,14 @@ type ThreadModelRouteView struct {
 }
 
 type ChangeThreadModelRouteRequest struct {
-	Version      string
-	ThreadID     string
-	Action       domain.ThreadModelRouteAction
-	Provider     string
-	Model        string
-	OperationKey string
-	RequestedBy  string
+	Version         string
+	ThreadID        string
+	Action          domain.ThreadModelRouteAction
+	Provider        string
+	Model           string
+	ReasoningEffort string
+	OperationKey    string
+	RequestedBy     string
 
 	customProvider                     bool
 	expectedProviderDefinitionRevision uint64
@@ -95,6 +104,7 @@ func (s *ThreadModelRouteService) Catalog(_ context.Context) (ModelRouteCatalog,
 			"Thread model route Registry is required")
 	}
 	snapshot := s.registry.Snapshot()
+	router := s.registry.Router()
 	defaults := make(map[string][]string)
 	for _, route := range snapshot.Routes {
 		key := route.Provider + "\x00" + route.Model
@@ -118,13 +128,17 @@ func (s *ThreadModelRouteService) Catalog(_ context.Context) (ModelRouteCatalog,
 				latest != modelregistry.QualificationStatusAvailable {
 				selectable = false
 			}
+			ref := llm.ModelRef{Provider: provider.Name, Model: model}
 			item := ModelRouteCatalogItem{ProviderID: provider.Name,
 				ProviderName: provider.DisplayName, Model: model, Enabled: provider.Enabled,
 				CredentialStatus: credentialStatus, QualificationStatus: qualificationStatus,
 				HarnessReady: harnessReady, Selectable: selectable,
 				DefaultForRoutes: append([]string(nil), defaults[provider.Name+"\x00"+model]...),
 				Custom:           provider.Custom, DefinitionRevision: provider.DefinitionRevision,
-				VisionCapability: s.registry.Router().DescribeVision(llm.ModelRef{Provider: provider.Name, Model: model}),
+				VisionCapability: router.DescribeVision(ref),
+				ReasoningEfforts: router.ReasoningEfforts(ref),
+				ReasoningDiscovery: provider.Enabled && provider.Status == modelregistry.ProviderAvailable &&
+					router.SupportsReasoningDiscovery(ref),
 			}
 			if item.ProviderName == "" {
 				item.ProviderName = item.ProviderID
@@ -168,6 +182,7 @@ func (s *ThreadModelRouteService) Get(ctx context.Context,
 		return ThreadModelRouteView{}, apperror.Normalize(err)
 	}
 	var desired llm.ModelRef
+	effort := preference.ReasoningEffort
 	source := "default"
 	if found && preference.Selected {
 		desired = llm.ModelRef{Provider: preference.Provider, Model: preference.Model}
@@ -183,12 +198,12 @@ func (s *ThreadModelRouteService) Get(ctx context.Context,
 				"Thread default model route is invalid", err)
 		}
 	} else {
-		desired, err = s.inheritedRoute(ctx, threadRecord)
+		desired, effort, err = s.inheritedRoute(ctx, threadRecord)
 		if err != nil {
 			return ThreadModelRouteView{}, err
 		}
 	}
-	return s.routeView(ctx, threadRecord, desired, source)
+	return s.routeView(ctx, threadRecord, desired, effort, source)
 }
 
 func (s *ThreadModelRouteService) Change(ctx context.Context,
@@ -212,6 +227,10 @@ func (s *ThreadModelRouteService) Change(ctx context.Context,
 		for _, route := range catalog.Routes {
 			if route.ProviderID == request.Provider && route.Model == request.Model &&
 				route.Selectable {
+				if !route.SupportsReasoningEffort(request.ReasoningEffort) {
+					return ThreadModelRouteView{}, apperror.New(apperror.CodeInvalidArgument,
+						"reasoning effort is not supported by the selected Provider model")
+				}
 				selectable = true
 				customProvider = route.Custom
 				definitionRevision = route.DefinitionRevision
@@ -232,9 +251,11 @@ func (s *ThreadModelRouteService) Change(ctx context.Context,
 	fingerprint := runmutation.Fingerprint("thread_model_route_request.v1",
 		request.ThreadID, string(request.Action), request.Provider, request.Model,
 		request.RequestedBy)
+	fingerprint = domain.WithReasoningEffortFingerprint(fingerprint, request.ReasoningEffort)
 	result, err := s.store.ChangeThreadModelRoutePreference(ctx,
 		domain.ThreadModelRouteMutation{Version: request.Version, ThreadID: request.ThreadID,
 			Action: request.Action, Provider: request.Provider, Model: request.Model,
+			ReasoningEffort:                    request.ReasoningEffort,
 			CustomProvider:                     request.customProvider,
 			ExpectedProviderDefinitionRevision: request.expectedProviderDefinitionRevision,
 			OperationKey:                       request.OperationKey, RequestFingerprint: fingerprint,
@@ -252,29 +273,30 @@ func (s *ThreadModelRouteService) Change(ctx context.Context,
 
 func (s *ThreadModelRouteService) inheritedRoute(ctx context.Context,
 	threadRecord domain.Thread,
-) (llm.ModelRef, error) {
+) (llm.ModelRef, string, error) {
 	runID := threadRecord.ActiveRunID
 	if runID == "" {
 		runID = threadRecord.LastRunID
 	}
 	run, err := s.store.GetRun(ctx, runID)
 	if err != nil {
-		return llm.ModelRef{}, apperror.Normalize(err)
+		return llm.ModelRef{}, "", apperror.Normalize(err)
 	}
 	ref, err := resolveConfiguredModelRef(s.registry.Router(), run.Config.ModelRoute)
 	if err != nil {
-		return llm.ModelRef{}, apperror.Wrap(apperror.CodeFailedPrecondition,
+		return llm.ModelRef{}, "", apperror.Wrap(apperror.CodeFailedPrecondition,
 			"Thread default model route is invalid", err)
 	}
-	return ref, nil
+	return ref, run.Config.ReasoningEffort, nil
 }
 
 func (s *ThreadModelRouteService) routeView(ctx context.Context, threadRecord domain.Thread,
-	desired llm.ModelRef, source string,
+	desired llm.ModelRef, effort, source string,
 ) (ThreadModelRouteView, error) {
 	view := ThreadModelRouteView{ProtocolVersion: domain.ThreadModelRouteProtocolVersion,
 		ThreadID: threadRecord.ID, Provider: desired.Provider, Model: desired.Model,
-		Source: source, AppliesTo: "next_run", VisionCapability: s.registry.Router().DescribeVision(desired)}
+		ReasoningEffort: effort,
+		Source:          source, AppliesTo: "next_run", VisionCapability: s.registry.Router().DescribeVision(desired)}
 	if threadRecord.ActiveRunID == "" {
 		return view, nil
 	}
@@ -287,7 +309,7 @@ func (s *ThreadModelRouteService) routeView(ctx context.Context, threadRecord do
 		return ThreadModelRouteView{}, apperror.Wrap(apperror.CodeFailedPrecondition,
 			"Thread active Run model route is invalid", err)
 	}
-	if activeRef == desired {
+	if activeRef == desired && active.Config.ReasoningEffort == effort {
 		view.AppliesTo = "current_and_next"
 		view.EffectiveRunID = active.ID
 		if source == "default" {
@@ -327,9 +349,9 @@ func normalizeThreadModelRouteRequest(request *ChangeThreadModelRouteRequest) er
 				"Thread model route selection is invalid")
 		}
 	case domain.ThreadModelRouteReset:
-		if request.Provider != "" || request.Model != "" {
+		if request.Provider != "" || request.Model != "" || request.ReasoningEffort != "" {
 			return apperror.New(apperror.CodeInvalidArgument,
-				"Thread model route reset cannot contain a Provider or model")
+				"Thread model route reset cannot contain a Provider, model or reasoning effort")
 		}
 	default:
 		return apperror.New(apperror.CodeInvalidArgument,

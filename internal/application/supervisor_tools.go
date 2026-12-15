@@ -1618,6 +1618,14 @@ func boundedSupervisorToolMessage(value string) string {
 // projection. Re-reading raw pages at a boundary can otherwise advance a saved
 // cursor past text the model never received.
 func supervisorToolContextResult(call domain.SupervisorToolCall) (string, error) {
+	content, err := supervisorProjectedToolResult(call)
+	if err != nil || len(content) <= llm.MaxProviderToolResultSize {
+		return content, err
+	}
+	return supervisorOversizedToolResult(call, content)
+}
+
+func supervisorProjectedToolResult(call domain.SupervisorToolCall) (string, error) {
 	switch toolgateway.ToolName(call.ToolName) {
 	case toolgateway.WorkspaceReadTool:
 		return supervisorWorkspaceReadContextResult(call)
