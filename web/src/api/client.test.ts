@@ -1561,6 +1561,33 @@ describe("APIClient", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("requires a paired reasoning effort and verifies the first Run uses that effort", async () => {
+    const request = { version: "thread_creation.v1" as const, goal: "Create parser", workspace_id: "workspace-1",
+      provider: "deepseek", model: "deepseek-flash", reasoning_effort: "high" };
+    const reply = (effort?: string) => new Response(JSON.stringify({
+      version: "api.v1", request_id: "req-thread-create-effort", data: {
+        ...threadCreationData,
+        run: { ...threadCreationData.run, config: { ...threadCreationData.run.config,
+          model_route: "deepseek/deepseek-flash", reasoning_effort: effort } },
+        session: { ...threadCreationData.session, route: "deepseek/deepseek-flash" },
+      },
+    }), { status: 202, headers: { "Content-Type": "application/json" } });
+    const fetchMock = vi.fn().mockResolvedValueOnce(reply("high")).mockResolvedValueOnce(reply())
+      .mockResolvedValueOnce(reply("low"));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new APIClient("read-secret", "/api/v1", "control-secret");
+    await expect(client.createThread(request, "web-thread-create-effort-0001"))
+      .resolves.toMatchObject({ run: { config: { reasoning_effort: "high" } } });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject(request);
+    await expect(client.createThread(request, "web-thread-create-effort-0002")).rejects.toThrow("identity binding");
+    await expect(client.createThread(request, "web-thread-create-effort-0003")).rejects.toThrow("identity binding");
+    await expect(client.createThread({ ...request, model: undefined, provider: undefined },
+      "web-thread-create-effort-0004")).rejects.toThrow("Provider/model pair");
+    await expect(client.createThread({ ...request, reasoning_effort: "invalid" },
+      "web-thread-create-effort-0005")).rejects.toThrow("Provider/model pair");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("submits Thread messages and lifecycle changes through the stable Thread URL", async () => {
     const archivedThread = { ...threadData, status: "archived", version: 3,
       composer_state: "unavailable", archived_at: "2026-08-24T00:02:00Z",
@@ -3345,21 +3372,21 @@ describe("APIClient", () => {
   it("lists bounded model routes and controls a Thread route through GET and PUT", async () => {
     const catalog = {
       protocol_version: "model_route_catalog.v1", generation: 9,
-      routes: [{ provider_id: "deepseek", provider_name: "DeepSeek", model: "deepseek-chat",
+      routes: [{ provider_id: "deepseek", provider_name: "DeepSeek", model: "deepseek-flash",
 		definition_revision: 0,
         enabled: true, credential_status: "configured", qualification_status: "verified",
         harness_ready: true, selectable: true, unavailable_reason: "",
-        default_for_routes: ["code"] }],
+        default_for_routes: ["code"], reasoning_discovery: true, reasoning_efforts: ["none", "low", "high", "max"] }],
     };
     const current = {
       protocol_version: "thread_model_route.v1", thread_id: "thread-1",
-      provider: "deepseek", model: "deepseek-chat", source: "active_run",
+      provider: "deepseek", model: "deepseek-flash", source: "active_run", reasoning_effort: "low",
       effective_run_id: "run-1", applies_to: "current_and_next",
       active_run_unchanged: false, replayed: false,
     };
     const selected = {
       protocol_version: "thread_model_route.v1", thread_id: "thread-1",
-      provider: "openai", model: "gpt-5-mini", source: "thread_preference",
+      provider: "openai", model: "gpt-5-mini", source: "thread_preference", reasoning_effort: "high",
       applies_to: "next_run", active_run_unchanged: true, replayed: false,
     };
     const fetchMock = vi.fn()
@@ -3381,7 +3408,7 @@ describe("APIClient", () => {
     await expect(client.threadModelRoute("thread-1")).resolves.toEqual(current);
     await expect(client.selectThreadModelRoute("thread-1", {
       version: "thread_model_route_control.v1", action: "select", provider: "openai",
-      model: "gpt-5-mini", operation_key: "route-operation-0001",
+      model: "gpt-5-mini", operation_key: "route-operation-0001", reasoning_effort: "high",
       requested_by: "desktop-ui",
     })).resolves.toEqual(selected);
 
@@ -3390,8 +3417,48 @@ describe("APIClient", () => {
     const [putURL, putInit] = fetchMock.mock.calls[2] as [string, RequestInit];
     expect(putURL).toBe("/api/v1/threads/thread-1/model-route");
     expect(putInit.method).toBe("PUT");
+    expect(JSON.parse(String(putInit.body))).toMatchObject({ reasoning_effort: "high" });
     expect(putInit.headers).toMatchObject({ Authorization: "Bearer control-secret" });
     expect(putInit.headers).not.toHaveProperty("Idempotency-Key");
+  });
+
+  it("rejects malformed reasoning efforts, ignored selections and effort-bearing resets", async () => {
+    const respond = (data: unknown) => new Response(JSON.stringify({
+      version: "api.v1", request_id: "req-effort", data,
+    }), { headers: { "Content-Type": "application/json" } });
+    const invalidCapabilities = [
+      ...["high", [], ["low", "low"], ["invalid"], [""], [null]].map((reasoning_efforts) => ({ reasoning_efforts })),
+      ...[false, "true", 1, null].map((reasoning_discovery) => ({ reasoning_discovery })),
+    ];
+    const fetchMock = vi.fn();
+    for (const capability of invalidCapabilities) {
+      fetchMock.mockResolvedValueOnce(respond({
+        protocol_version: "model_route_catalog.v1", generation: 9,
+        routes: [{ provider_id: "deepseek", provider_name: "DeepSeek", model: "deepseek-flash",
+          definition_revision: 0, enabled: true, credential_status: "configured", qualification_status: "verified",
+          harness_ready: true, selectable: true, unavailable_reason: "", default_for_routes: ["code"], ...capability }],
+      }));
+    }
+    const current = { protocol_version: "thread_model_route.v1", thread_id: "thread-1",
+      provider: "deepseek", model: "deepseek-flash", source: "thread_preference",
+      applies_to: "next_run", active_run_unchanged: true, replayed: false };
+    fetchMock.mockResolvedValueOnce(respond({ ...current, reasoning_effort: ["high"] }))
+      .mockResolvedValueOnce(respond(current))
+      .mockResolvedValueOnce(respond({ ...current, source: "default", reasoning_effort: "low" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new APIClient("read-secret", "/api/v1", "control-secret", { modelControlEnabled: true });
+    for (const _ of invalidCapabilities) await expect(client.availableModelRoutes()).rejects.toThrow("Available model route response");
+    await expect(client.threadModelRoute("thread-1")).rejects.toThrow("Thread model route response");
+    const intent = { version: "thread_model_route_control.v1" as const,
+      operation_key: "route-operation-effort-0001", requested_by: "desktop-ui" };
+    const select = { ...intent, action: "select" as const, provider: "deepseek", model: "deepseek-flash" };
+    await expect(client.selectThreadModelRoute("thread-1", { ...select, reasoning_effort: "high" })).rejects.toThrow("exact binding");
+    await expect(client.selectThreadModelRoute("thread-1", { ...intent, action: "reset" })).rejects.toThrow("exact binding");
+    await expect(client.selectThreadModelRoute("thread-1", { ...intent, action: "reset", reasoning_effort: "low" }))
+      .rejects.toThrow("exact Thread model route intent");
+    await expect(client.selectThreadModelRoute("thread-1", { ...select, reasoning_effort: "invalid" }))
+      .rejects.toThrow("exact Thread model route intent");
+    expect(fetchMock).toHaveBeenCalledTimes(invalidCapabilities.length + 3);
   });
 
   it("fails closed for contradictory model catalogs and rebound Thread routes", async () => {

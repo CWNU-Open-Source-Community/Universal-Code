@@ -2,7 +2,7 @@ import { useLocale } from "../lib/locale";
 import { localUIMessage } from "../lib/local-ui-message";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { canonicalExactNetworkTarget, canonicalWebAccessSettings } from "../api/client";
+import { canonicalExactNetworkTarget, canonicalWebAccessSettings, validReasoningEffort } from "../api/client";
 import type { APIClient } from "../api/client";
 import type { TaskBudgetSettings, ThreadCreationControlRequestView, ThreadDetailView, ThreadView } from "../api/types";
 import { normalizedTaskBudget } from "../api/task-configuration";
@@ -45,7 +45,7 @@ const text = (value: unknown, maxBytes = 16384): value is string => typeof value
   value.trim().length > 0 && new TextEncoder().encode(value).byteLength <= maxBytes;
 const creationKey = (intent: CreationIntent) => `creation:${intent.operationID}`;
 const createOperationKey = (intent: CreationIntent) => `v2-thread-create-${intent.operationID}`;
-const allowedRequestKeys = new Set(["version", "workspace_id", "goal", "profile", "surface", "phase", "network_mode", "allowed_targets", "web_access_mode", "web_allowed_targets", "provider", "model", "budget"]);
+const allowedRequestKeys = new Set(["version", "workspace_id", "goal", "profile", "surface", "phase", "network_mode", "allowed_targets", "web_access_mode", "web_allowed_targets", "provider", "model", "reasoning_effort", "budget"]);
 
 function validRequest(value: unknown): value is CreationIntent["request"] {
   if (!record(value) || Object.keys(value).some((key) => !allowedRequestKeys.has(key)) ||
@@ -54,6 +54,7 @@ function validRequest(value: unknown): value is CreationIntent["request"] {
     (value.surface !== undefined && !["code", "cyber"].includes(String(value.surface))) ||
     (value.phase !== undefined && !["plan", "deliver"].includes(String(value.phase))) ||
     (value.network_mode !== undefined && !["disabled", "allowlist"].includes(String(value.network_mode))) ||
+    (value.reasoning_effort !== undefined && (value.provider === undefined || !validReasoningEffort(value.reasoning_effort))) ||
     ((value.provider === undefined) !== (value.model === undefined))) return false;
   try { normalizedTaskBudget(value.budget as TaskBudgetSettings | undefined); } catch { return false; }
   if (value.web_access_mode !== undefined || value.web_allowed_targets !== undefined) {

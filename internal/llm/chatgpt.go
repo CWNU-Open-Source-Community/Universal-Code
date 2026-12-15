@@ -47,6 +47,7 @@ func NewChatGPTProvider(config ChatGPTProviderConfig) (*ChatGPTProvider, error) 
 	if err != nil {
 		return nil, err
 	}
+	responses.defaultStreamTimeout = config.HTTPClient == nil || config.HTTPClient.Timeout == 0
 	responses.toolNamespace = ChatGPTToolNamespace
 	return &ChatGPTProvider{OpenAIResponsesProvider: responses,
 		models: cloneChatGPTModels(config.Models)}, nil

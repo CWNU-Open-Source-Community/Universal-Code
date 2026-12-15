@@ -15,6 +15,7 @@ import (
 
 type modelCallResult struct {
 	FailureRecorded    bool
+	FileCallTruncated  bool
 	Response           *llm.ChatResponse
 	Attempt            llm.ModelAttempt
 	Checkpoint         domain.SupervisorCheckpoint
@@ -25,7 +26,7 @@ type modelCallResult struct {
 
 func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.SupervisorTurn, ref llm.ModelRef,
 	request llm.ChatRequest, protocolRepair int, toolRound int, steeringSequence int64,
-	contextAudit *llm.ModelContextAudit, skillReadGuidance portableSkillReadGuidance,
+	contextAudit *llm.ModelContextAudit, skillReadGuidance portableSkillReadGuidance, replanning bool,
 ) (modelCallResult, error) {
 	policy := normalizeModelRetryPolicy(s.retryPolicy)
 	var nextGlobalAttempt, nextTransportAttempt int
@@ -64,6 +65,16 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			return result, err
 		}
 		request, err = supervisorRequestWithinBudget(request, turn.Run.Budget, result.Checkpoint)
+		if err != nil {
+			return result, err
+		}
+		if window, ok := request.PreparedContextWindow(); ok {
+			request, err = fitDispatchOutput(request, window, turn.Run.Budget, result.Checkpoint, replanning)
+			if err != nil {
+				return result, err
+			}
+		}
+		request, err = s.monetary.fitOutputCost(ctx, turn.Run, ref, request)
 		if err != nil {
 			return result, err
 		}
@@ -199,6 +210,8 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 		providerErr := llm.NormalizeProviderError(ref.Provider, callErr)
 		attempt.Outcome = providerErr.Kind
 		attempt.FailureReason = providerErr.Reason
+		result.FileCallTruncated = providerErr.Reason == llm.ProviderFailureOutputLimit &&
+			streamed.FileCallStarted && streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0
 		attempt.ErrorText = providerErr.Error()
 		attempt.RetryAfter = providerErr.RetryAfter
 		attempt.RetryPlanned = providerErr.Kind.Retryable() && transportAttempt < policy.MaxAttempts && ctx.Err() == nil &&

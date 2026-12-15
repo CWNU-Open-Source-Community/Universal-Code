@@ -48,6 +48,7 @@ type ThreadCreationControlRequestView struct {
 	Budget            *domain.TaskBudgetSettings `json:"budget,omitempty"`
 	Provider          string                     `json:"provider,omitempty"`
 	Model             string                     `json:"model,omitempty"`
+	ReasoningEffort   string                     `json:"reasoning_effort,omitempty"`
 }
 
 type ThreadCreationControlView struct {
@@ -695,6 +696,11 @@ func (a *API) serveThreadCreationControl(writer http.ResponseWriter, request *ht
 			"Thread creation Provider and model must be supplied together"), 0)
 		return
 	}
+	if view.ReasoningEffort != "" && view.Provider == "" {
+		a.writeError(writer, requestID, apperror.New(apperror.CodeInvalidArgument,
+			"Thread creation reasoning effort requires a Provider and model"), 0)
+		return
+	}
 	if view.Provider != "" {
 		if a.threadModelRouteController == nil {
 			a.writeError(writer, requestID, apperror.New(apperror.CodeFailedPrecondition,
@@ -709,6 +715,11 @@ func (a *API) serveThreadCreationControl(writer http.ResponseWriter, request *ht
 		eligible := false
 		for _, route := range catalog.Routes {
 			if route.ProviderID == view.Provider && route.Model == view.Model && route.Selectable {
+				if !route.SupportsReasoningEffort(view.ReasoningEffort) {
+					a.writeError(writer, requestID, apperror.New(apperror.CodeInvalidArgument,
+						"reasoning effort is not supported by the selected Provider model"), 0)
+					return
+				}
 				eligible = true
 				customModelProvider = route.Custom
 				expectedProviderDefinitionRevision = route.DefinitionRevision
@@ -783,6 +794,7 @@ func (a *API) serveThreadCreationControl(writer http.ResponseWriter, request *ht
 			Goal: view.Goal, WorkspaceID: view.WorkspaceID, Profile: view.Profile,
 			Surface: view.Surface, Phase: view.Phase, NetworkMode: view.NetworkMode, Budget: view.Budget,
 			ModelRoute:                         modelRoute,
+			ReasoningEffort:                    view.ReasoningEffort,
 			CustomModelProvider:                customModelProvider,
 			ExpectedProviderDefinitionRevision: expectedProviderDefinitionRevision,
 			AllowedTargets:                     append([]string(nil), view.AllowedTargets...), OperationKey: operationKey,

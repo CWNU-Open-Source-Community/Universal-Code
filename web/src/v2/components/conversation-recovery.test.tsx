@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
-import type { RenderOptions } from "@testing-library/react";
-import { LocaleProvider } from "../../lib/locale";
+import { LocaleProvider, type UniversalCodeLocale } from "../../lib/locale";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -29,7 +28,8 @@ function recoveredThread(threadID: string): ThreadDetailView {
   } as unknown as ThreadDetailView;
 }
 
-function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: Partial<APIClient> = {}, scopeID?: string) {
+function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: Partial<APIClient> = {}, scopeID?: string,
+  locale: UniversalCodeLocale = "zh-CN") {
   const client = { hasThreadControl: true, submitThreadTurn,
     get: vi.fn((path: string) => Promise.resolve(recoveredThread(path.split("/").at(-1)!))),
     getPage: vi.fn().mockResolvedValue({ items: [], page: { limit: 100 }, requestID: "fixture" }),
@@ -47,7 +47,7 @@ function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: P
           expected === undefined || current[threadID] === expected ? { ...current, [threadID]: next } : current)} />
     </QueryClientProvider>;
   }
-  return { ...render(scopeID ? <V2RecoveryProvider client={client} scopeID={scopeID}><Harness /></V2RecoveryProvider> : <Harness />), queryClient };
+  return { ...render(scopeID ? <V2RecoveryProvider client={client} scopeID={scopeID}><Harness /></V2RecoveryProvider> : <Harness />, locale), queryClient };
 }
 
 async function submitOriginal(user: ReturnType<typeof userEvent.setup>) {
@@ -89,6 +89,34 @@ it("shows the Full recovery instruction through the existing durable failure not
   await submitOriginal(userEvent.setup());
   await waitFor(() => expect(screen.getAllByText(fullPermissionNotReadyMessage)).toHaveLength(1));
   expect(screen.queryByText(/本轮执行未完成/)).not.toBeInTheDocument();
+});
+
+it("shows one localized output limit notice after submission and when reopening the conversation", async () => {
+  const detail = "这次输出被截断，未执行其中的操作。请让模型分步继续。";
+  const transient = "The model reached its output limit. Ask it to continue in smaller steps.";
+  let transcript: ThreadTranscriptItemView[] = [];
+  const submit = vi.fn().mockImplementationOnce(() => {
+    transcript = [{ ...failureItem("long-file", 42, detail), title: "模型单次输出达到上限" }];
+    throw new APIRequestError(transient, "RESOURCE_EXHAUSTED", 429, "output-limit", undefined, undefined, true,
+      { thread_id: "thread-a", run_id: "run-thread-a", message_id: "long-file", event_sequence: 42 });
+  });
+  const open = () => renderRecovery(submit, {
+    getPage: vi.fn().mockImplementation(() => Promise.resolve({ items: transcript, page: { limit: 100 }, requestID: "output-page" })),
+  }, undefined, "en-US");
+  const check = async () => {
+    expect(await screen.findByText(/^The response was cut off\./)).toBeInTheDocument();
+    expect(screen.getAllByText(/continue in smaller steps/)).toHaveLength(1);
+    expect(screen.queryByText(detail)).not.toBeInTheDocument();
+  };
+  const user = userEvent.setup();
+  const current = open();
+  await user.type(await screen.findByRole("textbox", { name: "Continue conversation" }), "Create a file");
+  await user.click(screen.getByRole("button", { name: "Send message" }));
+  await check();
+  current.unmount();
+  open();
+  await check();
+  expect(submit).toHaveBeenCalledTimes(1);
 });
 
 it("shows the exact approval failure once while retaining another identical historical failure", async () => {
@@ -722,7 +750,7 @@ it("does not clear another task's error or draft when an automatic confirmation 
 // Retain textarea coverage through the supported plain-text editing mode.
 beforeEach(() => localStorage.setItem("universal-code.composer-plain-text", "true"));
 
-function render(ui: ReactElement, options?: RenderOptions) {
-  window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
-  return renderComponent(ui, { wrapper: LocaleProvider, ...options });
+function render(ui: ReactElement, locale: UniversalCodeLocale) {
+  window.localStorage.setItem("universal-code.locale.v1", locale);
+  return renderComponent(ui, { wrapper: LocaleProvider });
 }

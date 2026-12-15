@@ -68,9 +68,10 @@ type OllamaModelProbe struct {
 // from probed daemon metadata and stay unknown (therefore unsupported) until
 // observed.
 type OllamaProvider struct {
-	name    string
-	baseURL string
-	client  *http.Client
+	name                 string
+	baseURL              string
+	client               *http.Client
+	defaultStreamTimeout bool
 
 	mu     sync.RWMutex
 	models map[string]ollamaModelState
@@ -101,7 +102,8 @@ func NewOllamaProvider(config OllamaConfig) (*OllamaProvider, error) {
 	}
 	return &OllamaProvider{
 		name: name, baseURL: baseURL, client: client,
-		models: make(map[string]ollamaModelState),
+		defaultStreamTimeout: config.HTTPClient == nil || config.HTTPClient.Timeout == 0,
+		models:               make(map[string]ollamaModelState),
 	}, nil
 }
 
@@ -374,7 +376,7 @@ func (p *OllamaProvider) StreamChat(ctx context.Context, request ChatRequest) (<
 		return nil, ollamaLocalError(p.name, "could not create streaming request")
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	resp, err := p.client.Do(httpReq)
+	resp, err := doProviderStream(p.client, httpReq, p.defaultStreamTimeout)
 	if err != nil {
 		return nil, ollamaTransportError(ctx, p.name)
 	}

@@ -305,27 +305,34 @@ export type ProviderCredentialListView = components["schemas"]["ProviderCredenti
 export type ProviderCredentialRequestView = components["schemas"]["ProviderCredentialRequestView"];
 export type ProviderCredentialStatusView = components["schemas"]["ProviderCredentialStatusView"];
 export type ProviderDefinitionView = components["schemas"]["ProviderDefinition"];
-export interface ProviderModelDiscoveryRequestView {
+export type ProviderModelDiscoveryRequestView = {
   version: "provider_model_discovery.v1";
   provider_id: string;
+  confirm_discovery: true;
+} & ({
   endpoint_url: string;
   transport: "openai_chat_completions" | "openai_responses" | "anthropic_messages";
   advanced_config: Record<string, unknown>;
   secret?: string;
   expected_definition_revision?: number;
-  confirm_discovery: true;
-}
+} | {
+  reasoning_model: string;
+  confirm_effort_probe?: true;
+});
 export interface DiscoveredProviderModelView {
   id: string;
   display_name?: string;
   input_token_limit?: number;
   output_token_limit?: number;
+  reasoning_efforts?: string[];
+  reasoning_unsupported?: true;
 }
 export interface ProviderModelDiscoveryView {
   version: "provider_model_discovery.v1";
   source: "provider_api";
   models: DiscoveredProviderModelView[];
   truncated: boolean;
+  reasoning_source?: "catalog" | "probe" | "unknown" | "unsupported";
 }
 export type ProviderDefinitionCollectionView =
   components["schemas"]["ProviderDefinitionCollectionView"];

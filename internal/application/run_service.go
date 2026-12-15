@@ -69,6 +69,7 @@ type CreateRunRequest struct {
 	WorkspaceID          string
 	SessionID            string
 	ModelRoute           string
+	ReasoningEffort      string
 	Interactive          bool
 	NetworkMode          string
 	AllowedTargets       []string
@@ -380,6 +381,7 @@ func prepareRun(ctx context.Context, req CreateRunRequest,
 		Status:    domain.RunCreated,
 		Config: domain.RunConfig{
 			ModelRoute:                     route,
+			ReasoningEffort:                req.ReasoningEffort,
 			Interactive:                    req.Interactive,
 			BrowserOrigins:                 browserOrigins,
 			BrowserNetworkAccess:           browserNetworkAccess,

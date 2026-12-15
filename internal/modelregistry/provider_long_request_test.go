@@ -22,95 +22,102 @@ func TestConfiguredProviderStreamCompletesBeyondOneMinute(t *testing.T) {
 	if testing.Short() {
 		t.Skip("real HTTP integration requires more than one minute")
 	}
-	for _, transport := range []string{ProviderTransportOpenAIChatCompletions,
-		ProviderTransportOpenAIResponses, ProviderTransportAnthropicMessages, llm.HarnessTransportOllamaChat} {
-		t.Run(transport, func(t *testing.T) {
-			t.Parallel()
-			const count = 65
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var body map[string]any
-				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-					t.Error(err)
-					return
-				}
-				if body["stream"] != true || body["request_timeout_seconds"] != nil {
-					t.Error("stream request did not preserve local timeout policy")
-					return
-				}
-				w.Header().Set("Content-Type", "text/event-stream")
-				if transport == llm.HarnessTransportOllamaChat {
-					w.Header().Set("Content-Type", "application/x-ndjson")
-				}
-				writeTimeoutStreamStart(w, transport)
-				w.(http.Flusher).Flush()
-				ticker := time.NewTicker(time.Second)
-				defer ticker.Stop()
-				for n := 0; n < count; n++ {
-					select {
-					case <-r.Context().Done():
+	for _, setting := range []string{"default", "explicit"} {
+		for _, transport := range []string{ProviderTransportOpenAIChatCompletions,
+			ProviderTransportOpenAIResponses, ProviderTransportAnthropicMessages, llm.HarnessTransportOllamaChat} {
+			t.Run(transport+"/"+setting, func(t *testing.T) {
+				t.Parallel()
+				const count = 65
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					var body map[string]any
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Error(err)
 						return
-					case <-ticker.C:
 					}
-					writeTimeoutStreamDelta(w, transport)
+					if body["stream"] != true || body["request_timeout_seconds"] != nil {
+						t.Error("stream request did not preserve local timeout policy")
+						return
+					}
+					w.Header().Set("Content-Type", "text/event-stream")
+					if transport == llm.HarnessTransportOllamaChat {
+						w.Header().Set("Content-Type", "application/x-ndjson")
+					}
+					writeTimeoutStreamStart(w, transport)
 					w.(http.Flusher).Flush()
-				}
-				writeTimeoutStreamEnd(w, transport, count)
-				w.(http.Flusher).Flush()
-			}))
-			defer server.Close()
-			registry := New(func(name string) (string, bool) {
+					ticker := time.NewTicker(time.Second)
+					defer ticker.Stop()
+					for n := 0; n < count; n++ {
+						select {
+						case <-r.Context().Done():
+							return
+						case <-ticker.C:
+						}
+						writeTimeoutStreamDelta(w, transport)
+						w.(http.Flusher).Flush()
+					}
+					writeTimeoutStreamEnd(w, transport, count)
+					w.(http.Flusher).Flush()
+				}))
+				defer server.Close()
+				registry := New(func(name string) (string, bool) {
+					if transport != llm.HarnessTransportOllamaChat {
+						return "", false
+					}
+					values := map[string]string{"UNIVERSAL_CODE_OLLAMA_BASE_URL": server.URL,
+						"UNIVERSAL_CODE_OLLAMA_MODEL": "acme-code"}
+					if setting == "explicit" {
+						values["UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS"] = "120"
+					}
+					value, found := values[name]
+					return value, found
+				})
+				ref := llm.ModelRef{Provider: "ollama", Model: "acme-code"}
 				if transport != llm.HarnessTransportOllamaChat {
-					return "", false
+					definition := validCustomDefinition(server.URL)
+					definition.Transport = transport
+					if setting == "explicit" {
+						definition.AdvancedConfig = json.RawMessage(`{"request_timeout_seconds":120}`)
+					}
+					settings := routeSettings{ProviderDefinitionsSettingKey: providerDefinitionSetting(t, definition, 1)}
+					if err := registry.LoadRouteSettings(t.Context(), settings); err != nil {
+						t.Fatal(err)
+					}
+					ref.Provider = definition.ID
 				}
-				values := map[string]string{"UNIVERSAL_CODE_OLLAMA_BASE_URL": server.URL,
-					"UNIVERSAL_CODE_OLLAMA_MODEL": "acme-code", "UNIVERSAL_CODE_OLLAMA_TIMEOUT_SECONDS": "120"}
-				value, found := values[name]
-				return value, found
-			})
-			ref := llm.ModelRef{Provider: "ollama", Model: "acme-code"}
-			if transport != llm.HarnessTransportOllamaChat {
-				definition := validCustomDefinition(server.URL)
-				definition.Transport = transport
-				definition.AdvancedConfig = json.RawMessage(`{"request_timeout_seconds":120}`)
-				settings := routeSettings{ProviderDefinitionsSettingKey: providerDefinitionSetting(t, definition, 1)}
-				if err := registry.LoadRouteSettings(t.Context(), settings); err != nil {
+				started := time.Now()
+				chunks, err := registry.Router().StreamChatModelRef(t.Context(), ref, llm.ChatRequest{
+					Messages: []llm.Message{{Role: "user", Content: "fixture"}}, MaxTokens: 128,
+				})
+				if err != nil {
 					t.Fatal(err)
 				}
-				ref.Provider = definition.ID
-			}
-			started := time.Now()
-			chunks, err := registry.Router().StreamChatModelRef(t.Context(), ref, llm.ChatRequest{
-				Messages: []llm.Message{{Role: "user", Content: "fixture"}}, MaxTokens: 128,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var text strings.Builder
-			var usage *llm.Usage
-			done, terminals := 0, 0
-			for chunk := range chunks {
-				if chunk.Err != nil {
-					t.Fatalf("long configured stream failed after %s: %v", time.Since(started), chunk.Err)
-				}
-				text.WriteString(chunk.Text)
-				if chunk.Done {
-					done++
-					usage = chunk.Usage
-				}
-				for _, event := range chunk.Events {
-					if event.Type == llm.StreamResponseCompleted {
-						terminals++
+				var text strings.Builder
+				var usage *llm.Usage
+				done, terminals := 0, 0
+				for chunk := range chunks {
+					if chunk.Err != nil {
+						t.Fatalf("long configured stream failed after %s: %v", time.Since(started), chunk.Err)
+					}
+					text.WriteString(chunk.Text)
+					if chunk.Done {
+						done++
+						usage = chunk.Usage
+					}
+					for _, event := range chunk.Events {
+						if event.Type == llm.StreamResponseCompleted {
+							terminals++
+						}
 					}
 				}
-			}
-			elapsed := time.Since(started)
-			if elapsed <= time.Minute || done != 1 || terminals != 1 || text.String() != strings.Repeat("x", count) ||
-				usage == nil || usage.TotalTokens != count+2 {
-				t.Fatalf("long stream did not complete exactly once: elapsed=%s done=%d terminals=%d bytes=%d usage=%+v",
-					elapsed, done, terminals, text.Len(), usage)
-			}
-			t.Logf("production config completed one terminal after %s, total_tokens=%d", elapsed, usage.TotalTokens)
-		})
+				elapsed := time.Since(started)
+				if elapsed <= time.Minute || done != 1 || terminals != 1 || text.String() != strings.Repeat("x", count) ||
+					usage == nil || usage.TotalTokens != count+2 {
+					t.Fatalf("long stream did not complete exactly once: elapsed=%s done=%d terminals=%d bytes=%d usage=%+v",
+						elapsed, done, terminals, text.Len(), usage)
+				}
+				t.Logf("production config completed one terminal after %s, total_tokens=%d", elapsed, usage.TotalTokens)
+			})
+		}
 	}
 }
 

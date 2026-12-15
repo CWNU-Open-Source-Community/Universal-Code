@@ -18,11 +18,11 @@ const catalog: V2ModelRouteCatalog = {
     { provider_id: "official-deepseek", provider_name: "DeepSeek", model: "deepseek-v4-flash",
 	  definition_revision: 1,
       enabled: true, credential_status: "configured", qualification_status: "verified",
-      harness_ready: true, selectable: true, unavailable_reason: "", default_for_routes: ["code"] },
+      harness_ready: true, selectable: true, unavailable_reason: "", default_for_routes: ["code"], reasoning_discovery: true },
     { provider_id: "official-deepseek", provider_name: "DeepSeek", model: "deepseek-v4-pro",
 	  definition_revision: 1,
       enabled: true, credential_status: "configured", qualification_status: "verified",
-      harness_ready: true, selectable: true, unavailable_reason: "", default_for_routes: [] },
+      harness_ready: true, selectable: true, unavailable_reason: "", default_for_routes: [], reasoning_discovery: true },
     { provider_id: "official-openai", provider_name: "OpenAI", model: "gpt-5.6-terra",
 	  definition_revision: 1,
       enabled: true, credential_status: "not_configured", qualification_status: "qualification_required",
@@ -42,6 +42,13 @@ const current: V2ThreadModelRoute = {
   replayed: false,
 };
 
+const flash = { ...catalog.routes[0], provider_id: "deepseek", model: "deepseek-flash",
+  reasoning_efforts: ["none", "low", "high", "max"] };
+const effortCatalog = { ...catalog, routes: [
+  { ...flash, provider_id: "gateway", provider_name: "Gateway", default_for_routes: [], reasoning_efforts: ["medium"] },
+  flash, { ...catalog.routes[1], reasoning_efforts: ["high"] }, catalog.routes[2],
+] };
+
 type TestRouteClient = APIClient & {
   availableModelRoutes: ReturnType<typeof vi.fn>;
   threadModelRoute: ReturnType<typeof vi.fn>;
@@ -54,12 +61,21 @@ function routeClient(overrides: Record<string, unknown> = {}): TestRouteClient {
     availableModelRoutes: vi.fn().mockResolvedValue(catalog),
     threadModelRoute: vi.fn().mockResolvedValue(current),
     selectThreadModelRoute: vi.fn().mockImplementation(async (_threadID: string, body: {
-      action: "select" | "reset"; provider?: string; model?: string;
+      action: "select" | "reset"; provider?: string; model?: string; reasoning_effort?: string;
     }) => ({ ...current, provider: body.provider ?? "official-deepseek",
       model: body.model ?? "deepseek-v4-flash", source: body.action === "reset" ? "default" : "thread_preference",
+      reasoning_effort: body.reasoning_effort,
       active_run_unchanged: true })),
     ...overrides,
   } as unknown as TestRouteClient;
+}
+
+function effortClient(effort?: string) {
+  return routeClient({
+    availableModelRoutes: vi.fn().mockResolvedValue(effortCatalog),
+    threadModelRoute: vi.fn().mockResolvedValue({ ...current, provider: flash.provider_id,
+      model: flash.model, reasoning_effort: effort }),
+  });
 }
 
 function renderControl(client: TestRouteClient = routeClient(), options: {
@@ -77,6 +93,258 @@ function renderControl(client: TestRouteClient = routeClient(), options: {
 }
 
 describe("V2ModelRouteControl", () => {
+  async function openEffort(client: TestRouteClient) {
+    const user = userEvent.setup();
+    renderControl(client);
+    const trigger = await screen.findByRole("button", { name: /deepseek-v4-flash/u });
+    await user.click(trigger);
+    const row = screen.getByRole("menuitem", { name: /推理强度/u });
+    await waitFor(() => expect(row).toBeEnabled());
+    await user.click(row);
+    return { trigger, user, check: screen.getByRole("menuitem", { name: "检测可用档位" }) };
+  }
+
+  const checkRequest = { version: "provider_model_discovery.v1", provider_id: current.provider,
+    reasoning_model: current.model, confirm_discovery: true };
+  const checkedCatalog = { ...catalog, routes: [
+    { ...catalog.routes[0], reasoning_efforts: ["low", "high"] }, ...catalog.routes.slice(1),
+  ] };
+
+  it.each([
+    { provider: "chatgpt", provider_name: "ChatGPT", levels: ["high"] },
+    { provider: "ollama", provider_name: "Ollama", levels: undefined },
+  ])("keeps $provider choices independent of the ability to discover more levels", async ({ provider, provider_name, levels }) => {
+    const user = userEvent.setup();
+    const route = { ...catalog.routes[0], provider_id: provider, provider_name,
+      model: "test-model", reasoning_efforts: levels, reasoning_discovery: undefined };
+    const discoverProviderModels = vi.fn();
+    const client = routeClient({ hasProviderDefinitions: true, discoverProviderModels,
+      availableModelRoutes: vi.fn().mockResolvedValue({ ...catalog, routes: [route] }),
+      threadModelRoute: vi.fn().mockResolvedValue({ ...current, provider, model: route.model }) });
+    renderControl(client);
+    await user.click(await screen.findByRole("button", { name: /test-model/u }));
+    await screen.findByText(`${provider_name}（${provider}）`);
+    const row = screen.getByRole("menuitem", { name: /推理强度/u });
+    if (levels) {
+      await user.click(row);
+      expect(screen.queryByRole("menuitem", { name: "检测可用档位" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("menuitemradio", { name: "高" }));
+      await waitFor(() => expect(client.selectThreadModelRoute).toHaveBeenCalledWith("thread-1",
+        expect.objectContaining({ provider, model: route.model, reasoning_effort: "high" })));
+    } else {
+      expect(row).toBeDisabled();
+    }
+    expect(discoverProviderModels).not.toHaveBeenCalled();
+  });
+
+  it("checks a configured model on demand and presents only the refreshed route's supported choices", async () => {
+    const discoverProviderModels = vi.fn().mockResolvedValue({ reasoning_source: "catalog",
+      models: [{ id: current.model, reasoning_efforts: ["low", "high", "max"] }] });
+    const client = routeClient({ hasProviderDefinitions: true, discoverProviderModels,
+      availableModelRoutes: vi.fn().mockResolvedValueOnce(catalog).mockResolvedValue(checkedCatalog) });
+    const { user, check } = await openEffort(client);
+    expect(discoverProviderModels).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1);
+    await user.click(check);
+    await screen.findByText("已更新可用档位。");
+    expect(discoverProviderModels).toHaveBeenCalledExactlyOnceWith(checkRequest);
+    expect(client.availableModelRoutes).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["随模型", "低", "高"]);
+    expect(screen.queryByRole("menuitem", { name: "测试兼容性" })).not.toBeInTheDocument();
+    expect(client.selectThreadModelRoute).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("menuitemradio", { name: "高" }));
+    await waitFor(() => expect(client.selectThreadModelRoute).toHaveBeenCalledWith("thread-1",
+      expect.objectContaining({ provider: current.provider, model: current.model, reasoning_effort: "high" })));
+  });
+
+  it("only probes after a separate click with the billing notice and ignores repeated clicks while pending", async () => {
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    const discoverProviderModels = vi.fn().mockResolvedValueOnce({ reasoning_source: "unknown" }).mockReturnValue(pending);
+    const client = routeClient({ hasProviderDefinitions: true, discoverProviderModels,
+      availableModelRoutes: vi.fn().mockResolvedValueOnce(catalog).mockResolvedValueOnce(catalog).mockResolvedValue(checkedCatalog) });
+    const { user, check } = await openEffort(client);
+    await user.click(check);
+    const probe = await screen.findByRole("menuitem", { name: "测试兼容性" });
+    expect(probe).toHaveAccessibleDescription("最多发送 1 次简短请求，可能计费。");
+    expect(discoverProviderModels).toHaveBeenCalledExactlyOnceWith(checkRequest);
+    await user.dblClick(probe);
+    expect(discoverProviderModels).toHaveBeenCalledTimes(2);
+    expect(discoverProviderModels).toHaveBeenLastCalledWith({ ...checkRequest, confirm_effort_probe: true });
+    expect(check).toHaveAttribute("aria-disabled", "true");
+    await act(async () => { finish({ reasoning_source: "probe" }); await pending; });
+    await screen.findByText("已更新可用档位。");
+    expect(check).toHaveFocus();
+    expect(screen.queryByRole("menuitem", { name: "测试兼容性" })).not.toBeInTheDocument();
+    expect(client.selectThreadModelRoute).not.toHaveBeenCalled();
+  });
+
+  it("offers a retry after discovery fails and does not probe an unsupported model", async () => {
+    const discoverProviderModels = vi.fn().mockRejectedValueOnce(new Error("private upstream response"))
+      .mockResolvedValueOnce({ reasoning_source: "unsupported" });
+    const client = routeClient({ hasProviderDefinitions: true, discoverProviderModels });
+    const { user, check } = await openEffort(client);
+    await user.click(check);
+    expect(await screen.findByRole("alert")).toHaveTextContent("检测失败，请重试。");
+    await user.click(check);
+    await screen.findByText("当前连接不支持调节推理强度。");
+    expect(screen.queryByRole("menuitem", { name: "测试兼容性" })).not.toBeInTheDocument();
+    expect(discoverProviderModels.mock.calls).toEqual([[checkRequest], [checkRequest]]);
+    expect(client.selectThreadModelRoute).not.toHaveBeenCalled();
+  });
+
+  it("does not reissue an inconclusive compatibility test when the operator refreshes the catalog", async () => {
+    const discoverProviderModels = vi.fn().mockResolvedValue({ reasoning_source: "unknown" });
+    const client = routeClient({ hasProviderDefinitions: true, discoverProviderModels });
+    const { user, check } = await openEffort(client);
+    await user.click(check);
+    await user.click(await screen.findByRole("menuitem", { name: "测试兼容性" }));
+    await screen.findByText("未能确认可用档位。");
+    expect(screen.queryByRole("menuitem", { name: "测试兼容性" })).not.toBeInTheDocument();
+    await user.click(check);
+    await screen.findByRole("menuitem", { name: "测试兼容性" });
+    expect(discoverProviderModels.mock.calls).toEqual([
+      [checkRequest], [{ ...checkRequest, confirm_effort_probe: true }], [checkRequest],
+    ]);
+  });
+
+  it("does not carry a pending model's compatibility prompt across a model switch", async () => {
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    const discoverProviderModels = vi.fn().mockReturnValue(pending);
+    const client = routeClient({ hasProviderDefinitions: true, discoverProviderModels });
+    const { user, trigger, check } = await openEffort(client);
+    await user.click(check);
+    await user.click(screen.getByRole("menuitem", { name: "返回模型设置" }));
+    await user.click(screen.getByRole("menuitem", { name: /^模型/u }));
+    await user.click(screen.getByRole("menuitemradio", { name: "deepseek-v4-pro" }));
+    await waitFor(() => expect(trigger).toHaveTextContent("DeepSeek V4 Pro"));
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /推理强度/u }));
+    await act(async () => { finish({ reasoning_source: "unknown" }); await pending; });
+    await waitFor(() => expect(client.availableModelRoutes).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("menuitem", { name: "检测可用档位" })).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByRole("menuitem", { name: "测试兼容性" })).not.toBeInTheDocument();
+    expect(discoverProviderModels).toHaveBeenCalledExactlyOnceWith(checkRequest);
+  });
+
+  it("opens the exact provider's effort choices by keyboard and applies a selection to the next turn", async () => {
+    const client = effortClient("low");
+    const user = userEvent.setup();
+    renderControl(client, { runActive: true });
+    const trigger = await screen.findByRole("button", { name: /deepseek-flash；推理强度：低/u });
+    await user.click(trigger);
+    const row = screen.getByRole("menuitem", { name: /推理强度/u });
+    await waitFor(() => expect(row).toBeEnabled());
+    await user.keyboard("{ArrowDown}");
+    expect(row).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    const choices = within(screen.getByRole("menu", { name: "推理强度" })).getAllByRole("menuitemradio");
+    expect(choices.map((choice) => choice.textContent)).toEqual(["随模型", "关闭", "低", "高", "最高"]);
+    expect(choices[2]).toHaveAttribute("aria-checked", "true");
+    expect(choices[2]).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("menuitem", { name: /推理强度/u })).toHaveFocus();
+    expect(client.selectThreadModelRoute).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+    await waitFor(() => expect(trigger).toHaveAccessibleName(/deepseek-flash；推理强度：高/u));
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveTextContent("DeepSeek Flash下一轮");
+    expect(client.selectThreadModelRoute).toHaveBeenCalledExactlyOnceWith("thread-1", {
+      version: "thread_model_route_control.v1", action: "select", provider: "deepseek",
+      model: "deepseek-flash", reasoning_effort: "high", operation_key: expect.any(String), requested_by: "desktop-ui",
+    });
+    await user.click(trigger);
+    expect(screen.getByRole("menuitem", { name: /速度/u })).toBeDisabled();
+    expect(screen.getByText("新设置将在下一轮生效。")).toBeVisible();
+    await user.click(screen.getByRole("menuitem", { name: /推理强度/u }));
+    expect(screen.getByRole("menuitemradio", { name: "高" })).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByRole("menuitemradio", { name: "随模型" }));
+    await waitFor(() => expect(trigger).toHaveAccessibleName(/deepseek-flash；推理强度：随模型/u));
+    const body = client.selectThreadModelRoute.mock.calls[1][1];
+    expect(body).toMatchObject({ action: "select", provider: "deepseek", model: "deepseek-flash" });
+    expect(body).not.toHaveProperty("reasoning_effort");
+  });
+
+  it.each(["high", "max"])("carries %s across model changes only when the new route lists it", async (effort) => {
+    const client = effortClient(effort);
+    const user = userEvent.setup();
+    renderControl(client);
+    const trigger = await screen.findByRole("button", { name: /deepseek-flash/u });
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /^模型/u }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "deepseek-v4-pro" }));
+    await waitFor(() => expect(trigger).toHaveTextContent("DeepSeek V4 Pro"));
+    const body = client.selectThreadModelRoute.mock.calls[0][1];
+    expect(body).toMatchObject({ provider: "official-deepseek", model: "deepseek-v4-pro" });
+    if (effort === "high") expect(body.reasoning_effort).toBe("high");
+    else expect(body).not.toHaveProperty("reasoning_effort");
+    expect(trigger).toHaveAccessibleName(expect.stringContaining(effort === "high" ? "推理强度：高" : "推理强度：随模型"));
+  });
+
+  it("stages effort on the default route for a new draft and can reset both without writing a Thread", async () => {
+    const client = effortClient();
+    const onPendingRouteChange = vi.fn();
+    const user = userEvent.setup();
+    const queries = new QueryClient();
+    const view = (pendingRoute?: { provider: string; model: string; reasoning_effort: string }) =>
+      <QueryClientProvider client={queries}>
+        <V2ModelRouteControl client={client} threadID="" pendingRoute={pendingRoute}
+          onManageModels={vi.fn()} onPendingRouteChange={onPendingRouteChange} />
+      </QueryClientProvider>;
+    const { rerender } = render(view());
+    const trigger = await screen.findByRole("button", { name: /deepseek-flash/u });
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /推理强度/u }));
+    await user.click(screen.getByRole("menuitemradio", { name: "关闭" }));
+    const selection = { provider: "deepseek", model: "deepseek-flash", reasoning_effort: "none" };
+    expect(onPendingRouteChange).toHaveBeenCalledExactlyOnceWith(selection);
+    rerender(view(selection));
+    expect(trigger).toHaveAccessibleName(/推理强度：关闭/u);
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: "重置为默认设置" }));
+    expect(onPendingRouteChange).toHaveBeenLastCalledWith(null);
+    expect(client.threadModelRoute).not.toHaveBeenCalled();
+    expect(client.selectThreadModelRoute).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unavailable route's effort disabled even when another provider supports that model", async () => {
+    const client = effortClient();
+    client.availableModelRoutes.mockResolvedValue({ ...effortCatalog, routes: [
+      effortCatalog.routes[0], { ...flash, selectable: false, unavailable_reason: "provider_disabled" },
+    ] });
+    const user = userEvent.setup();
+    renderControl(client);
+    await user.click(await screen.findByRole("button", { name: /deepseek-flash/u }));
+    await screen.findByText("DeepSeek（deepseek）");
+    expect(screen.getByRole("menuitem", { name: /推理强度/u })).toBeDisabled();
+  });
+
+  it("keeps the saved selection checked and restores keyboard focus when an effort change fails", async () => {
+    const client = effortClient("high");
+    let reject!: (error: Error) => void;
+    const pending = new Promise<V2ThreadModelRoute>((_, fail) => { reject = fail; });
+    client.selectThreadModelRoute.mockReturnValue(pending);
+    const user = userEvent.setup();
+    renderControl(client);
+    const trigger = await screen.findByRole("button", { name: /deepseek-flash/u });
+    await user.click(trigger);
+    const row = screen.getByRole("menuitem", { name: /推理强度/u });
+    await waitFor(() => expect(row).toBeEnabled());
+    await user.click(row);
+    const low = screen.getByRole("menuitemradio", { name: "低" });
+    await user.click(low);
+    await waitFor(() => expect(low).toBeDisabled());
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute("tabindex");
+    reject(new Error("推理强度不可用"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("推理强度不可用");
+    expect(low).toHaveFocus();
+    expect(screen.getByRole("menuitemradio", { name: "高" })).toHaveAttribute("aria-checked", "true");
+    expect(trigger).toHaveAccessibleName(/推理强度：高/u);
+  });
+
   it("previews the selectable code default on a fresh conversation without writing a route", async () => {
     const client = routeClient({ availableModelRoutes: vi.fn().mockResolvedValue({
       ...catalog, routes: [catalog.routes[2], catalog.routes[1], catalog.routes[0]],
@@ -430,8 +698,8 @@ describe("V2ModelRouteControl", () => {
 
   it("resets the thread override through the explicit reset action", async () => {
     const user = userEvent.setup();
-    const controls = renderControl();
-    await user.click(await screen.findByRole("button", { name: /模型路由/ }));
+    const controls = renderControl(effortClient("high"));
+    await user.click(await screen.findByRole("button", { name: /推理强度：高/u }));
     await user.click(screen.getByRole("menuitem", { name: "重置为默认设置" }));
 
     await waitFor(() => expect(controls.client.selectThreadModelRoute).toHaveBeenCalledWith(
@@ -440,6 +708,7 @@ describe("V2ModelRouteControl", () => {
     const body = vi.mocked(controls.client.selectThreadModelRoute).mock.calls[0]?.[1] as Record<string, unknown>;
     expect(body).not.toHaveProperty("provider");
     expect(body).not.toHaveProperty("model");
+    expect(body).not.toHaveProperty("reasoning_effort");
   });
 
   it("shows the backend's safe selection error instead of hiding the cause", async () => {
@@ -502,7 +771,13 @@ describe("V2ModelRouteControl", () => {
 import { readFileSync } from "node:fs";
 
 it("switches the open model menus while retaining route identities and requiring an explicit selection", async () => {
-  const client = routeClient();
+  const client = routeClient({
+    hasProviderDefinitions: true, discoverProviderModels: vi.fn().mockResolvedValue({ reasoning_source: "unknown" }),
+    availableModelRoutes: vi.fn().mockResolvedValue({ ...catalog, routes: [
+      { ...catalog.routes[0], reasoning_efforts: ["none", "low", "high", "max"] }, ...catalog.routes.slice(1),
+    ] }),
+    threadModelRoute: vi.fn().mockResolvedValue({ ...current, reasoning_effort: "high" }),
+  });
   const onManageModels = vi.fn();
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   function LanguageControl() {
@@ -527,6 +802,26 @@ it("switches the open model menus while retaining route identities and requiring
   expect(within(identity).getByText("deepseek-v4-flash")).toBeInTheDocument();
   expect(within(identity).getByText("official-deepseek", { exact: false })).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Reset to defaults" })).toBeInTheDocument();
+  const effort = screen.getByRole("menuitem", { name: /Reasoning effort/u });
+  await waitFor(() => expect(effort).toBeEnabled());
+  await user.click(effort);
+  const effortMenu = screen.getByRole("menu", { name: "Reasoning effort" });
+  expect(within(effortMenu).getAllByRole("menuitemradio").map((item) => item.textContent))
+    .toEqual(["Model default", "Off", "Low", "High", "Max"]);
+  const high = within(effortMenu).getByRole("menuitemradio", { name: "High" });
+  expect(high).toHaveAttribute("aria-checked", "true");
+  fireEvent.change(screen.getByRole("combobox", { name: "Test language" }), { target: { value: "zh-CN" } });
+  expect(screen.getByRole("menu", { name: "推理强度" })).toBe(effortMenu);
+  expect(high).toHaveAccessibleName("高");
+  expect(high).toHaveFocus();
+  expect(trigger).toHaveAccessibleName(/推理强度：高/u);
+  fireEvent.change(screen.getByRole("combobox", { name: "Test language" }), { target: { value: "en-US" } });
+  await user.click(screen.getByRole("menuitem", { name: "Check available levels" }));
+  const probe = await screen.findByRole("menuitem", { name: "Test compatibility" });
+  expect(probe).toHaveAccessibleDescription("Sends up to one short request. Charges may apply.");
+  expect(effortMenu.textContent).not.toMatch(/[\u3400-\u9fff]/u);
+  await user.click(screen.getByRole("menuitem", { name: "Back to model settings" }));
+  expect(screen.getByRole("menuitem", { name: /Reasoning effort/u })).toHaveFocus();
   await user.click(screen.getByRole("menuitem", { name: "ModelDeepSeek V4 Flash" }));
   const models = screen.getByRole("menu", { name: "Select model route" });
   const selected = await within(models).findByRole("menuitemradio", { name: "deepseek-v4-flash" });

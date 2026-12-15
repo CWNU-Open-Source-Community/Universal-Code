@@ -257,8 +257,11 @@ func (s *SQLiteStore) EndFailedThreadTurn(ctx context.Context, threadID, runID, 
 		return empty, false, err
 	}
 	value := domain.ThreadTurnFailure{ThreadID: threadID, RunID: runID, HandoffOperationID: handoffID, MessageID: messageID, AttemptID: checkpoint.AttemptID, Turn: checkpoint.NextTurn, UserMessageID: original.ID, OutcomeMessageID: control.ID, ErrorCode: strings.ToUpper(handoff.Result.ErrorCode)}
-	if value.ErrorCode == string(apperror.CodeResourceExhausted) && handoff.Result.StopReason == domain.ThreadFailureContextWindowExceeded {
-		value.FailureStage = domain.ThreadFailureContextWindowExceeded
+	if value.ErrorCode == string(apperror.CodeResourceExhausted) {
+		switch handoff.Result.StopReason {
+		case domain.ThreadFailureContextWindowExceeded, domain.ThreadFailureOutputLimit:
+			value.FailureStage = handoff.Result.StopReason
+		}
 	}
 	if value.ErrorCode == string(apperror.CodeFailedPrecondition) {
 		value.FailureStage, err = recordedThreadHandoffFailureStage(ctx, tx, handoffID)

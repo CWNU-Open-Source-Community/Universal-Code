@@ -49,6 +49,7 @@ type ControlledRunCreationRequest struct {
 	WebAccessMode     string
 	WebAllowedTargets []string
 	ModelRoute        string
+	ReasoningEffort   string
 	Budget            *domain.TaskBudgetSettings
 	// CustomModelProvider and ExpectedProviderDefinitionRevision are internal
 	// admission facts supplied by the model Registry. They are deliberately not
@@ -113,6 +114,7 @@ func (s *ControlledRunCreationService) Create(ctx context.Context,
 		normalized.WorkspaceID, string(normalized.Profile), string(normalized.Surface),
 		string(normalized.Phase), normalized.NetworkMode, normalized.AllowedTargets,
 		normalized.ModelRoute, normalized.RequestedBy, normalized.Budget, domain.Scope{WebAccessMode: normalized.WebAccessMode, WebAllowedTargets: normalized.WebAllowedTargets})
+	requestFingerprint = domain.WithReasoningEffortFingerprint(requestFingerprint, normalized.InitialModelRoutePin.ReasoningEffort)
 
 	if existing, found, err := s.store.GetRunCreationOperation(ctx, keyDigest); err != nil {
 		return ControlledRunCreationResult{}, apperror.Normalize(err)
@@ -149,8 +151,9 @@ func (s *ControlledRunCreationService) Create(ctx context.Context,
 		Goal: normalized.Goal, Profile: string(normalized.Profile),
 		Surface: string(normalized.Surface), Phase: string(normalized.Phase),
 		WorkspaceID: normalized.WorkspaceID, ModelRoute: normalized.ModelRoute,
-		NetworkMode:   normalized.NetworkMode,
-		WebAccessMode: string(normalized.WebAccessMode), WebAllowedTargets: normalized.WebAllowedTargets,
+		ReasoningEffort: normalized.InitialModelRoutePin.ReasoningEffort,
+		NetworkMode:     normalized.NetworkMode,
+		WebAccessMode:   string(normalized.WebAccessMode), WebAllowedTargets: normalized.WebAllowedTargets,
 		AllowedTargets: append([]string(nil), normalized.AllowedTargets...),
 		Interactive:    true, Budget: normalized.Budget, RequestedBudget: &normalized.Budget, RequestedBy: normalized.RequestedBy,
 		ProjectConfig:       project,
@@ -217,6 +220,10 @@ func (s *ControlledRunCreationService) loadResult(ctx context.Context,
 	if err != nil {
 		return ControlledRunCreationResult{}, apperror.Normalize(err)
 	}
+	fingerprint := domain.ControlledCreationFingerprint(
+		mission.Goal, mission.WorkspaceID, string(mission.Profile), string(mode.Surface),
+		string(mode.Phase), mission.Scope.NetworkMode, mission.Scope.AllowedTargets,
+		run.Config.ModelRoute, operation.RequestedBy, run.Config.CreationBudget(), mission.Scope)
 	if run.MissionID != mission.ID || run.SessionID != linkedSession.ID ||
 		mission.ID != operation.MissionID || mission.WorkspaceID != operation.WorkspaceID ||
 		linkedSession.WorkspaceID != operation.WorkspaceID || mode.RunID != run.ID ||
@@ -236,10 +243,7 @@ func (s *ControlledRunCreationService) loadResult(ctx context.Context,
 		!linkedSession.CreatedAt.Equal(operation.CreatedAt) ||
 		!linkedSession.UpdatedAt.Equal(operation.CreatedAt) ||
 		!mode.CreatedAt.Equal(operation.CreatedAt) ||
-		operation.RequestFingerprint != domain.ControlledCreationFingerprint(
-			mission.Goal, mission.WorkspaceID, string(mission.Profile), string(mode.Surface),
-			string(mode.Phase), mission.Scope.NetworkMode, mission.Scope.AllowedTargets,
-			run.Config.ModelRoute, operation.RequestedBy, run.Config.CreationBudget(), mission.Scope) {
+		operation.RequestFingerprint != domain.WithReasoningEffortFingerprint(fingerprint, run.Config.ReasoningEffort) {
 		return ControlledRunCreationResult{}, apperror.New(
 			apperror.CodeConflict, "stored controlled Run creation binding is inconsistent")
 	}
@@ -301,7 +305,7 @@ func normalizeControlledRunCreationRequest(request ControlledRunCreationRequest)
 			apperror.CodeInvalidArgument, "Run model route is invalid")
 	}
 	if request.ModelRoute == "" {
-		if request.CustomModelProvider || request.ExpectedProviderDefinitionRevision != 0 {
+		if request.ReasoningEffort != "" || request.CustomModelProvider || request.ExpectedProviderDefinitionRevision != 0 {
 			return normalizedControlledRunCreationRequest{}, apperror.New(
 				apperror.CodeInvalidArgument,
 				"default Run model route cannot carry Provider admission metadata")
@@ -310,6 +314,7 @@ func normalizeControlledRunCreationRequest(request ControlledRunCreationRequest)
 		parts := strings.SplitN(modelRoute, "/", 2)
 		initialModelRoutePin = domain.InitialThreadModelRoutePin{
 			Provider: parts[0], Model: parts[1],
+			ReasoningEffort:                    request.ReasoningEffort,
 			CustomProvider:                     request.CustomModelProvider,
 			ExpectedProviderDefinitionRevision: request.ExpectedProviderDefinitionRevision,
 		}

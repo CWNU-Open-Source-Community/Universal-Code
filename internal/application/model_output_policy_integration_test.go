@@ -69,8 +69,8 @@ func TestOutputPolicyRejectsReloadWithoutSendingOrCharging(t *testing.T) {
 }
 
 func TestOutputPolicyUsesModelAllowanceInSupervisor(t *testing.T) {
-	for _, cost := range []float64{0, 1} {
-		t.Run(map[bool]string{true: "cost", false: "uncapped"}[cost > 0], func(t *testing.T) {
+	for _, cost := range []float64{0, 1, 0.10} {
+		t.Run(fmt.Sprintf("budget-%g", cost), func(t *testing.T) {
 			st, err := store.Open(filepath.Join(t.TempDir(), "default.db"))
 			if err != nil {
 				t.Fatal(err)
@@ -104,8 +104,14 @@ func TestOutputPolicyUsesModelAllowanceInSupervisor(t *testing.T) {
 			if _, err := supervisor.Step(ctx, run.ID); err != nil {
 				t.Fatal(err)
 			}
-			if p.lastMaxTokens != 8192 {
-				t.Fatalf("Supervisor lost model default: %d", p.lastMaxTokens)
+			if cost == 0.10 {
+				// At two micros per output token, 50,000 is the ceiling before
+				// input is counted. The affordable budget still exceeds 8192.
+				if p.lastMaxTokens <= 8192 || p.lastMaxTokens >= 50000 {
+					t.Fatalf("expected a cost-limited completion, got %d", p.lastMaxTokens)
+				}
+			} else if p.lastMaxTokens != w.MaxOutputTokens {
+				t.Fatalf("Supervisor did not use the model output capacity: %d", p.lastMaxTokens)
 			}
 		})
 	}

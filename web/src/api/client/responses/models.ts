@@ -176,13 +176,27 @@ export function validVisionCapability(value: unknown): boolean {
     ["operator_declared", "provider_metadata", "unknown", "adapter_unsupported"].includes(String(value.source));
 }
 
+// The route catalog supplies the supported subset for each exact model.
+const reasoningEfforts = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
+export function validReasoningEffort(value: unknown): value is string {
+  return typeof value === "string" && (value === "" || reasoningEfforts.has(value));
+}
+
+export function isReasoningEffortList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= reasoningEfforts.size &&
+    value.every((effort) => reasoningEfforts.has(effort)) && new Set(value).size === value.length;
+}
+
 export function parseAvailableModelRoute(value: unknown): AvailableModelRouteCollectionView["routes"][number] {
 	const required = ["credential_status", "default_for_routes", "enabled",
 		"definition_revision", "harness_ready", "model", "provider_id", "provider_name", "qualification_status",
     "selectable", "unavailable_reason"];
-  if (!isRecord(value) || !hasOnlyKeys(value, [...required, "vision_capability"]) ||
+  if (!isRecord(value) || !hasOnlyKeys(value, [...required, "vision_capability", "reasoning_efforts", "reasoning_discovery"]) ||
     required.some((key) => !Object.prototype.hasOwnProperty.call(value, key)) ||
     (value.vision_capability !== undefined && !validVisionCapability(value.vision_capability)) ||
+    (value.reasoning_discovery !== undefined && value.reasoning_discovery !== true) ||
+    (value.reasoning_efforts !== undefined && !isReasoningEffortList(value.reasoning_efforts)) ||
     !boundedIdentity(value.provider_id) || !boundedText(value.provider_name, 256) ||
 		!boundedIdentity(value.model) || !safeBoundedCount(value.definition_revision, Number.MAX_SAFE_INTEGER) ||
 		typeof value.enabled !== "boolean" ||
@@ -229,8 +243,9 @@ export function parseThreadModelRoute(value: unknown, threadID: string,
   request?: ThreadModelRouteControlRequestView): ThreadModelRouteView {
   const required = ["active_run_unchanged", "applies_to", "model", "protocol_version",
     "provider", "replayed", "source", "thread_id"];
-  if (!isRecord(value) || !hasOnlyKeys(value, [...required, "effective_run_id", "vision_capability"]) ||
+  if (!isRecord(value) || !hasOnlyKeys(value, [...required, "effective_run_id", "vision_capability", "reasoning_effort"]) ||
     (value.vision_capability !== undefined && !validVisionCapability(value.vision_capability)) ||
+    (value.reasoning_effort !== undefined && !validReasoningEffort(value.reasoning_effort)) ||
     required.some((key) => !Object.prototype.hasOwnProperty.call(value, key)) ||
     value.protocol_version !== "thread_model_route.v1" || value.thread_id !== threadID ||
     !boundedIdentity(value.thread_id) || !boundedIdentity(value.provider) ||
@@ -246,8 +261,9 @@ export function parseThreadModelRoute(value: unknown, threadID: string,
     (value.active_run_unchanged && currentAndNext) ||
     (value.source === "active_run" && !currentAndNext) ||
     (request?.action === "select" &&
-      (value.provider !== request.provider || value.model !== request.model)) ||
-    (request?.action === "reset" && value.source === "thread_preference")) {
+      (value.provider !== request.provider || value.model !== request.model ||
+        (value.reasoning_effort ?? "") !== (request.reasoning_effort ?? ""))) ||
+    (request?.action === "reset" && (value.source === "thread_preference" || value.reasoning_effort))) {
     throw new APIRequestError("Thread model route response violated its exact binding",
       "INVALID_RESPONSE", 502);
   }

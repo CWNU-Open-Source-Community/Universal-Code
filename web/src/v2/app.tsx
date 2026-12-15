@@ -8,6 +8,7 @@ import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, Thre
 import { normalizedTaskBudget } from "../api/task-configuration";
 import { useConnectionStore } from "../state/connection";
 import { V2Composer, v2ComposerNotSubmitted } from "./components/composer";
+import type { V2PendingModelRoute } from "./components/model-route-control";
 import { V2ApprovalModeControl } from "./components/approval-mode-control";
 import type { ExecutionApprovalMode } from "./components/approval-mode-contract";
 import { applyCreationApproval } from "./creation-approval";
@@ -56,7 +57,7 @@ import { adoptDraftSharedBrowser, bindDraftSharedBrowser } from "./shared-browse
 
 type CreationAttempt = Map<string, { operationID: string; approvalMode?: ExecutionApprovalMode; approvalRevision: number }>;
 type NewThreadOptions = { networkMode: V2NetworkMode; allowedTargets: string[];
-  modelRoute: { provider: string; model: string } | null };
+  modelRoute: V2PendingModelRoute | null };
 import "./styles.css";
 import "./shared-shell.css";
 import "./mist.css";
@@ -162,10 +163,15 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         const catalog = await client.availableModelRoutes();
         if (!requestIsCurrent()) return v2ComposerNotSubmitted;
         const selectable = catalog.routes.filter((route) => route.selectable);
-        const selectedReady = !modelRoute || selectable.some((route) =>
+        const selected = modelRoute && selectable.find((route) =>
           route.provider_id === modelRoute.provider && route.model === modelRoute.model);
-        if (!selectable.length || !selectedReady) {
+        if (!selectable.length || (modelRoute && !selected)) {
           onManageModels(true);
+          return v2ComposerNotSubmitted;
+        }
+        if (modelRoute?.reasoning_effort && !selected?.reasoning_efforts?.includes(modelRoute.reasoning_effort)) {
+          queryClient.setQueryData(["v2", "models", "available-routes"], catalog);
+          setModelCatalogError(t("所选推理强度已不可用，请重新选择。", "The selected reasoning effort is no longer available. Choose another level."));
           return v2ComposerNotSubmitted;
         }
       } catch (error) {
@@ -188,8 +194,8 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         web_access_mode: networkMode,
         web_allowed_targets: networkMode === "rules" ? allowedTargets : [],
         ...(budget ? { budget } : {}),
-        ...(modelRoute ? { provider: modelRoute.provider, model: modelRoute.model } : {}),
-      } as Parameters<APIClient["createThread"]>[0] & { provider?: string; model?: string };
+        ...modelRoute,
+      } satisfies Parameters<APIClient["createThread"]>[0];
       try {
         // Confirmation belongs to this attempt, never to a restored draft.
         if (selectedApproval?.mode === "full") setApprovalChoice((current) => current === selectedApproval ? { ...current, confirmed: false } : current);
@@ -279,8 +285,10 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
       <V2Composer client={client}
       draft={draft} onDraftChange={onDraftChange}
       disabled={!client.hasThreadControl} submitDisabled={!configurationValid || !webAccessValid || creationRecovery.pending} onSubmit={create}
-      onManageModels={onManageModels} onPendingModelRouteChange={(route) =>
-        onOptionsChange({ ...options, modelRoute: route })}
+      onManageModels={onManageModels} onPendingModelRouteChange={(route) => {
+        setModelCatalogError("");
+        onOptionsChange({ ...options, modelRoute: route });
+      }}
       pendingModelRoute={modelRoute}
       projectTools={sketchbook ? projectTools(browserTrigger) : undefined}
       projectControls={<button aria-label={t("任务配置", "Task configuration")} className="v2-composer-chip"

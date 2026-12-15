@@ -92,10 +92,10 @@ func providerRequestModel(runtime HTTPProviderRuntime, model string) (string, er
 	return mapped, nil
 }
 
-func providerRequestPayload(runtime HTTPProviderRuntime, secret string,
-	wire any,
+func providerRequestPayload(binding reasoningBinding, secret string, wire any, effort string,
 ) ([]byte, error) {
-	if runtime == nil {
+	runtime := binding.runtime
+	if runtime == nil && effort == "" {
 		return json.Marshal(wire)
 	}
 	base, err := json.Marshal(wire)
@@ -108,8 +108,16 @@ func providerRequestPayload(runtime HTTPProviderRuntime, secret string,
 	if err := decoder.Decode(&body); err != nil || body == nil {
 		return nil, errors.New("provider request body is invalid")
 	}
-	if err := runtime.Apply(secret, nil, body); err != nil {
-		return nil, errors.New("provider request customization is invalid")
+	if runtime != nil {
+		if err := runtime.Apply(secret, nil, body); err != nil {
+			return nil, errors.New("provider request customization is invalid")
+		}
+	}
+	if effort != "" {
+		wireModel, _ := body["model"].(string)
+		if err := binding.policy(wireModel).apply(body, effort); err != nil {
+			return nil, err
+		}
 	}
 	return json.Marshal(body)
 }

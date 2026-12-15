@@ -256,12 +256,9 @@ func NormalizeProviderDefinition(definition ProviderDefinition) (ProviderDefinit
 }
 
 // providerCompatibilityDefaults keeps an existing saved DeepSeek Responses
-// definition usable with a multi-round tool loop. DeepSeek's Responses API is
-// stateless and enables private reasoning by default; a continuation that omits
-// the private reasoning item is rejected after tool results. Universal-Code does not
-// persist or expose chain-of-thought, so the safe compatibility default is
-// explicit non-thinking mode. An operator-owned request_body.reasoning value is
-// never overwritten and remains visible/editable in Advanced JSON.
+// definition usable with a multi-round tool loop. Keep thinking disabled by
+// default. Explicit reasoning can use binding-scoped private replay to continue
+// tool calls without exposing reasoning to the UI. Preserve operator settings.
 func providerCompatibilityDefaults(definition ProviderDefinition,
 	advanced json.RawMessage,
 ) (json.RawMessage, error) {

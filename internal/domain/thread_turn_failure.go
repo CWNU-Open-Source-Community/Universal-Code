@@ -5,6 +5,7 @@ const (
 	ThreadFailureEmptyModelResponse     = "empty_model_response"
 	ThreadFailureInvalidModelResponse   = "invalid_model_response"
 	ThreadFailureContextWindowExceeded  = "context_window_exceeded"
+	ThreadFailureOutputLimit            = "output_limit"
 	ThreadFailureFullPermissionNotReady = "full_permission_not_ready"
 )
 

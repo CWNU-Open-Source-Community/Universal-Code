@@ -27,13 +27,15 @@ type OpenAIResponsesConfig struct {
 }
 
 type OpenAIResponsesProvider struct {
-	name          string
-	baseURL       string
-	apiKey        string
-	defaultModel  string
-	client        *http.Client
-	runtime       HTTPProviderRuntime
-	toolNamespace string
+	name                 string
+	baseURL              string
+	apiKey               string
+	defaultModel         string
+	client               *http.Client
+	runtime              HTTPProviderRuntime
+	discovered           map[string]CatalogModel
+	defaultStreamTimeout bool
+	toolNamespace        string
 }
 
 func NewOpenAIResponsesProvider(config OpenAIResponsesConfig) (*OpenAIResponsesProvider, error) {
@@ -66,7 +68,8 @@ func NewOpenAIResponsesProvider(config OpenAIResponsesConfig) (*OpenAIResponsesP
 	return &OpenAIResponsesProvider{
 		name: name, baseURL: baseURL, apiKey: config.APIKey,
 		defaultModel: model, client: client,
-		runtime: config.Runtime,
+		runtime:              config.Runtime,
+		defaultStreamTimeout: config.HTTPClient == nil || config.HTTPClient.Timeout == 0,
 	}, nil
 }
 
@@ -90,7 +93,7 @@ func (p *OpenAIResponsesProvider) Chat(ctx context.Context,
 	if err != nil {
 		return nil, openAILocalError(p.name, "provider credential is unavailable")
 	}
-	payload, err := providerRequestPayload(p.runtime, secret, wire)
+	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
 		return nil, openAILocalError(p.name, "could not encode Responses request")
 	}
@@ -136,7 +139,7 @@ func (p *OpenAIResponsesProvider) StreamChat(ctx context.Context,
 	if err != nil {
 		return nil, openAILocalError(p.name, "provider credential is unavailable")
 	}
-	payload, err := providerRequestPayload(p.runtime, secret, wire)
+	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
 		return nil, openAILocalError(p.name, "could not encode streaming Responses request")
 	}
@@ -148,7 +151,7 @@ func (p *OpenAIResponsesProvider) StreamChat(ctx context.Context,
 	if err := applyOpenAIRequestHeaders(httpRequest, true, secret, p.runtime); err != nil {
 		return nil, openAILocalError(p.name, "could not prepare streaming Responses headers")
 	}
-	response, err := p.client.Do(httpRequest)
+	response, err := doProviderStream(p.client, httpRequest, p.defaultStreamTimeout)
 	if err != nil {
 		return nil, openAITransportError(ctx, p.name)
 	}
@@ -226,6 +229,7 @@ func (p *OpenAIResponsesProvider) prepareRequest(request ChatRequest,
 	if maxTokens < 0 || maxTokens > 1_000_000 {
 		return "", openAIResponsesRequest{}, errors.New("max output tokens exceeds the provider request limit")
 	}
+	maxTokens = request.OptionalOutputTokens(p.ModelContextWindow(selectedModel))
 	wire := openAIResponsesRequest{Model: wireModel, MaxOutputTokens: maxTokens,
 		Store: false, Stream: stream}
 	if err := validateRequestImages(p, selectedModel, request.Messages); err != nil {
@@ -240,7 +244,8 @@ func (p *OpenAIResponsesProvider) prepareRequest(request ChatRequest,
 		var items []any
 		if strings.EqualFold(strings.TrimSpace(message.Role), "assistant") && message.Replay != nil &&
 			message.Replay.matchesSource(p.name, selectedModel, HarnessTransportOpenAIResponses, binding) {
-			items, replayCallIDs, err = openAIResponsesReplayInput(message, message.Replay)
+			items, replayCallIDs, err = openAIResponsesReplayInput(message, message.Replay,
+				p.supportsReasoningContent(selectedModel))
 		} else {
 			resultIDs := map[string]string(nil)
 			if strings.EqualFold(strings.TrimSpace(message.Role), "user") && len(message.ToolResults) > 0 {
@@ -391,7 +396,7 @@ func openAIResponsesInput(message Message, replayCallIDs map[string]string) ([]a
 	}
 }
 
-func openAIResponsesReplayInput(message Message, replay *ProviderReplay) ([]any, map[string]string, error) {
+func openAIResponsesReplayInput(message Message, replay *ProviderReplay, allowReasoningContent bool) ([]any, map[string]string, error) {
 	if replay == nil || message.Content != replay.AssistantText() {
 		return nil, nil, errors.New("Responses replay text changed")
 	}
@@ -407,6 +412,9 @@ func openAIResponsesReplayInput(message Message, replay *ProviderReplay) ([]any,
 			var item map[string]any
 			if json.Unmarshal(part.Opaque, &item) != nil {
 				return nil, nil, errors.New("Responses replay private item is invalid")
+			}
+			if _, present := item["content"]; present && !allowReasoningContent {
+				return nil, nil, errors.New("Responses reasoning content is unsupported by this endpoint")
 			}
 			items = append(items, item)
 		case "text":
@@ -562,10 +570,18 @@ func responsesIncompleteFinishReason(details *openAIResponsesIncompleteDetails) 
 	}
 }
 
+// DeepSeek's stateless Responses tool loop requires its reasoning_text parts
+// alongside the function call. Only the exact endpoint and mapped model may
+// capture or replay these typed parts through the existing private store.
+func (p *OpenAIResponsesProvider) supportsReasoningContent(selectedModel string) bool {
+	wireModel, err := providerRequestModel(p.runtime, selectedModel)
+	return err == nil && p.reasoningBinding().policy(wireModel).host == "api.deepseek.com"
+}
+
 func (p *OpenAIResponsesProvider) responsesReplay(selectedModel string,
 	output []openAIResponsesOutputItem, calls []ToolCall,
 ) (*ProviderReplay, error) {
-	parts, err := responsesReplayParts(output)
+	parts, err := responsesReplayParts(output, p.supportsReasoningContent(selectedModel))
 	if err != nil {
 		return nil, err
 	}
@@ -573,7 +589,7 @@ func (p *OpenAIResponsesProvider) responsesReplay(selectedModel string,
 		p.DescribeModelHarness(selectedModel).BindingDigest, parts, calls)
 }
 
-func responsesReplayParts(output []openAIResponsesOutputItem) ([]providerReplayPart, error) {
+func responsesReplayParts(output []openAIResponsesOutputItem, allowReasoningContent bool) ([]providerReplayPart, error) {
 	parts := make([]providerReplayPart, 0, len(output))
 	callIndex := 0
 	for _, item := range output {
@@ -585,6 +601,16 @@ func responsesReplayParts(output []openAIResponsesOutputItem) ([]providerReplayP
 			}
 			if item.EncryptedContent != "" {
 				opaque["encrypted_content"] = item.EncryptedContent
+			}
+			if allowReasoningContent && item.Type == "reasoning" && len(item.Content) > 0 {
+				content := make([]map[string]string, len(item.Content))
+				for index, part := range item.Content {
+					if part.Type != "reasoning_text" || part.Refusal != "" {
+						return nil, errors.New("Responses reasoning content is invalid")
+					}
+					content[index] = map[string]string{"type": part.Type, "text": part.Text}
+				}
+				opaque["content"] = content
 			}
 			if item.Type == "reasoning" && len(item.Summary) > 0 {
 				var summary any
@@ -838,22 +864,23 @@ type responsesStreamItem struct {
 }
 
 type responsesStreamState struct {
-	provider       string
-	toolNamespace  string
-	selectedModel  string
-	responseID     string
-	events         providerStreamEvents
-	items          map[string]*responsesStreamItem
-	itemOrder      []string
-	toolCalls      []ToolCall
-	binding        string
-	started        bool
-	terminal       bool
-	publicItems    int
-	wireEvents     int
-	pendingToolErr error
-	refused        bool
-	refusalBytes   int
+	provider              string
+	allowReasoningContent bool
+	toolNamespace         string
+	selectedModel         string
+	responseID            string
+	events                providerStreamEvents
+	items                 map[string]*responsesStreamItem
+	itemOrder             []string
+	toolCalls             []ToolCall
+	binding               string
+	started               bool
+	terminal              bool
+	publicItems           int
+	wireEvents            int
+	pendingToolErr        error
+	refused               bool
+	refusalBytes          int
 }
 
 func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error) {
@@ -1001,7 +1028,7 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 		}
 		var replay *ProviderReplay
 		if len(calls) > 0 {
-			parts, err := responsesReplayParts(output)
+			parts, err := responsesReplayParts(output, s.allowReasoningContent)
 			if err != nil {
 				return nil, false, openAIProtocolError(s.provider, "returned invalid replayable Responses stream output")
 			}
@@ -1274,9 +1301,10 @@ func (p *OpenAIResponsesProvider) readStream(ctx context.Context, body io.ReadCl
 	defer close(chunks)
 	defer body.Close()
 	state := responsesStreamState{provider: p.name, selectedModel: selectedModel,
-		toolNamespace: p.toolNamespace,
-		binding:       p.DescribeModelHarness(selectedModel).BindingDigest,
-		items:         make(map[string]*responsesStreamItem)}
+		allowReasoningContent: p.supportsReasoningContent(selectedModel),
+		toolNamespace:         p.toolNamespace,
+		binding:               p.DescribeModelHarness(selectedModel).BindingDigest,
+		items:                 make(map[string]*responsesStreamItem)}
 	send := func(chunk ChatChunk) bool {
 		select {
 		case <-ctx.Done():

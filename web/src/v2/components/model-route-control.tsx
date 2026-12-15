@@ -1,20 +1,46 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
-  LoaderCircle, RotateCcw, Settings } from "lucide-react";
+  LoaderCircle, RefreshCw, RotateCcw, Settings } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import { useLocale } from "../../lib/locale";
 import { useChatShortcuts } from "../chat-preferences";
 import { modelDisplayName, useConversationModels } from "../conversation-models";
 import { moveMenuFocus } from "../menu-focus";
 import type { AvailableModelRouteCollectionView, AvailableModelRouteView,
-  ThreadModelRouteView } from "../../api/types";
+  ProviderModelDiscoveryView, ThreadModelRouteView } from "../../api/types";
 
 export type V2AvailableModelRoute = AvailableModelRouteView;
 export type V2ModelRouteCatalog = AvailableModelRouteCollectionView;
 export type V2ThreadModelRoute = ThreadModelRouteView;
 
-export type V2PendingModelRoute = { provider: string; model: string };
+export type V2PendingModelRoute = Pick<V2ThreadModelRoute, "provider" | "model" | "reasoning_effort">;
+
+function effortLabel(effort: string, t: ReturnType<typeof useLocale>["t"]): string {
+  switch (effort) {
+    case "": return t("随模型", "Model default");
+    case "none": return t("关闭", "Off");
+    case "minimal": return t("最低", "Minimal");
+    case "low": return t("低", "Low");
+    case "medium": return t("中", "Medium");
+    case "high": return t("高", "High");
+    case "xhigh": return t("超高", "Extra high");
+    case "max": return t("最高", "Max");
+    default: return effort;
+  }
+}
+
+function effortCheckStatus(source: ProviderModelDiscoveryView["reasoning_source"], probe: boolean,
+  hasLevels: boolean, t: ReturnType<typeof useLocale>["t"]): string {
+  if (!source) return "";
+  if (source === "unknown") return probe
+    ? t("未能确认可用档位。", "No levels could be confirmed.")
+    : t("供应商目录未列出推理档位。", "The provider catalog does not list reasoning levels.");
+  if (source === "unsupported" || !hasLevels) {
+    return t("当前连接不支持调节推理强度。", "This connection does not support adjustable reasoning effort.");
+  }
+  return t("已更新可用档位。", "Available levels updated.");
+}
 
 const knownProviderNames: Record<string, string> = {
   "official-anthropic": "Claude",
@@ -72,11 +98,16 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     ? true
     : typeof onPendingRouteChange === "function");
   const queryClient = useQueryClient();
-  const [level, setLevel] = useState<"closed" | "settings" | "models">("closed");
+  const [level, setLevel] = useState<"closed" | "settings" | "models" | "effort">("closed");
   const [nextRunNotice, setNextRunNotice] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const effortButtonRef = useRef<HTMLButtonElement>(null);
+  const checkButtonRef = useRef<HTMLButtonElement>(null);
+  const probeButtonRef = useRef<HTMLButtonElement>(null);
+  const probeNoticeID = useId();
+  const previousLevel = useRef(level);
   const open = level !== "closed";
   const pendingFocusOriginRef = useRef<HTMLElement | null>(null);
   const routeKey = ["v2", "thread", threadID, "model-route"] as const;
@@ -109,20 +140,24 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
   const { catalog: catalogQuery, selectable, defaultModel: fallback } = useConversationModels(client,
     routeControlAvailable && (level !== "closed" || (!threadID && !pendingRoute)));
   const mutation = useMutation({
-    mutationFn: (intent: { action: "select"; route: V2AvailableModelRoute } |
-      { action: "reset" }) => client.selectThreadModelRoute(threadID, intent.action === "reset"
-      ? { version: "thread_model_route_control.v1", action: "reset",
-        operation_key: globalThis.crypto.randomUUID(), requested_by: "desktop-ui" }
-      : { version: "thread_model_route_control.v1", action: "select",
-        provider: intent.route.provider_id, model: intent.route.model,
-        operation_key: globalThis.crypto.randomUUID(), requested_by: "desktop-ui" }),
+    mutationFn: (route: V2PendingModelRoute | null) => client.selectThreadModelRoute(threadID, {
+      version: "thread_model_route_control.v1", action: route ? "select" : "reset",
+      ...route, operation_key: globalThis.crypto.randomUUID(), requested_by: "desktop-ui",
+    }),
     onSuccess: (route) => {
       queryClient.setQueryData(routeKey, route);
       setNextRunNotice(runActive && route.applies_to === "next_run");
       closeMenu();
     },
-    onError: () => { pendingFocusOriginRef.current = null; },
   });
+
+  useLayoutEffect(() => {
+    if (!mutation.isError) return;
+    // A disabled choice may lose focus while saving. Wait until it is enabled again.
+    const origin = pendingFocusOriginRef.current;
+    pendingFocusOriginRef.current = null;
+    if (document.activeElement === document.body && origin && rootRef.current?.contains(origin)) origin.focus();
+  }, [mutation.isError]);
 
   useEffect(() => {
     if (!runActive) setNextRunNotice(false);
@@ -191,7 +226,13 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
   }, [open]);
 
   useLayoutEffect(() => {
-    menuRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')?.focus();
+    const menu = menuRef.current;
+    const returningFromEffort = previousLevel.current === "effort" && level === "settings";
+    previousLevel.current = level;
+    const selected = level === "effort"
+      ? menu?.querySelector<HTMLButtonElement>('[aria-checked="true"]:not(:disabled)')
+      : returningFromEffort && !effortButtonRef.current?.disabled ? effortButtonRef.current : null;
+    (selected ?? menu?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)'))?.focus();
   }, [level]);
 
   const groups = useMemo(() => {
@@ -204,41 +245,70 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     return [...grouped.entries()].map(([id, value]) => ({ id, ...value }));
   }, [catalogQuery.data?.routes]);
   const hasSelectableRoutes = selectable.length > 0;
-  const current = threadID ? routeQuery.data
+  const current: (V2PendingModelRoute & { source: string }) | undefined = threadID ? routeQuery.data
     : pendingRoute ? { ...pendingRoute, source: "composer_override" }
       : fallback ? { provider: fallback.provider_id, model: fallback.model, source: "default" } : undefined;
   const label = current?.model || (routeQuery.isLoading ? t("正在读取模型", "Loading model") : t("模型", "Model"));
-  const providerLabel = current ? catalogQuery.data?.routes.find((route) =>
-    route.provider_id === current.provider)?.provider_name ||
+  const currentRoute = catalogQuery.data?.routes.find((route) =>
+    route.provider_id === current?.provider && route.model === current.model);
+  const providerLabel = current ? currentRoute?.provider_name ||
     knownProviderNames[current.provider] || current.provider : "";
-  const triggerLabel = modelDisplayName(label);
-  const routeDescription = t(`${providerLabel || "默认"} · ${label}；推理强度：随模型`,
-    `${providerLabel || "Default"} · ${label}; Reasoning effort: model default`);
-  const selectRoute = (route: V2AvailableModelRoute) => {
-    if (!threadID) {
-      onPendingRouteChange?.({ provider: route.provider_id, model: route.model });
-      closeMenu();
-      return;
-    }
-    pendingFocusOriginRef.current = rootRef.current?.contains(document.activeElement)
-      ? document.activeElement as HTMLElement : null;
-    mutation.mutate({ action: "select", route });
+  const effort = current?.reasoning_effort ?? "";
+  const efforts = currentRoute?.reasoning_efforts ?? [];
+  const editable = routeControlAvailable && currentRoute?.selectable && !mutation.isPending;
+  const canCheck = editable && currentRoute.reasoning_discovery === true &&
+    client.hasProviderDefinitions && typeof client.discoverProviderModels === "function";
+  const canSetEffort = editable && !catalogQuery.isError && (efforts.length > 0 || !!effort);
+  const discovery = useMutation({
+    mutationKey: ["v2", "models", "reasoning", currentRoute?.provider_id, currentRoute?.model, currentRoute?.definition_revision],
+    retry: false,
+    mutationFn: async ({ route, probe }: { route: V2AvailableModelRoute; probe: boolean }) => {
+      const result = await client.discoverProviderModels({
+        version: "provider_model_discovery.v1", provider_id: route.provider_id, reasoning_model: route.model,
+        confirm_discovery: true, ...(probe ? { confirm_effort_probe: true } : {}),
+      });
+      // The route catalog applies the transport's support rules to upstream levels.
+      await catalogQuery.refetch({ throwOnError: true });
+      return result.reasoning_source;
+    },
+    onSettled: () => {
+      if (document.activeElement === probeButtonRef.current) checkButtonRef.current?.focus();
+    },
+  });
+  const checkEffort = (probe: boolean) => {
+    if (!canCheck || !currentRoute || discovery.isPending) return;
+    discovery.mutate({ route: currentRoute, probe });
   };
-  const resetRoute = () => {
+  const probing = discovery.variables?.probe === true;
+  const showProbe = probing ? discovery.isPending : discovery.data === "unknown";
+  const detectionStatus = effortCheckStatus(discovery.data, probing, efforts.length > 0, t);
+  const effortTitle = t("推理强度", "Reasoning effort");
+  const effortValue = effortLabel(effort, t);
+  const triggerLabel = modelDisplayName(label);
+  const routeDescription = t(`${providerLabel || "默认"} · ${label}；推理强度：${effortValue}`,
+    `${providerLabel || "Default"} · ${label}; Reasoning effort: ${effortValue}`);
+  const selectRoute = (route: V2AvailableModelRoute | null, nextEffort = effort) => {
+    const selection = route ? {
+      provider: route.provider_id, model: route.model,
+      ...(nextEffort && route.reasoning_efforts?.includes(nextEffort) ? { reasoning_effort: nextEffort } : {}),
+    } : null;
     if (!threadID) {
-      onPendingRouteChange?.(null);
+      onPendingRouteChange?.(selection);
       closeMenu();
       return;
     }
     pendingFocusOriginRef.current = rootRef.current?.contains(document.activeElement)
       ? document.activeElement as HTMLElement : null;
-    mutation.mutate({ action: "reset" });
+    mutation.mutate(selection);
   };
   const closeForNavigation = () => {
     pendingFocusOriginRef.current = null;
     setLevel("closed");
     onManageModels(!threadID && catalogQuery.isSuccess && !hasSelectableRoutes);
   };
+  const updateError = mutation.isError && <p className="v2-model-route-error" role="alert">
+    <CircleAlert aria-hidden="true" size={14} />{mutation.error instanceof Error
+      ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</p>;
 
   return <div className="v2-model-route-control" ref={rootRef}>
     <button aria-expanded={level !== "closed"} aria-haspopup="menu"
@@ -253,9 +323,10 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     </button>
 
     {open && <div ref={menuRef} className="v2-model-route-popover" role="menu"
-      aria-label={level === "settings" ? t("模型与响应设置", "Model and response settings") : t("选择模型路由", "Select model route")}
+      aria-label={level === "settings" ? t("模型与响应设置", "Model and response settings")
+        : level === "effort" ? effortTitle : t("选择模型路由", "Select model route")}
       onKeyDown={(event) => {
-        if (level === "models" && event.key === "ArrowLeft") {
+        if (level !== "settings" && event.key === "ArrowLeft") {
           event.preventDefault();
           setLevel("settings");
           return;
@@ -272,26 +343,55 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
         }} role="menuitem" type="button">
           <span>{t("模型", "Model")}</span><strong title={routeDescription}>{triggerLabel}</strong><ChevronRight aria-hidden="true" size={15} />
         </button>
-        <button disabled role="menuitem" title={t("当前供应商尚未声明 reasoning_effort", "The current provider has not declared reasoning_effort")} type="button">
-          <span>{t("推理强度", "Reasoning effort")}</span><strong>{t("随模型", "Model default")}</strong><ChevronRight aria-hidden="true" size={15} />
+        <button ref={effortButtonRef} disabled={!canSetEffort && !canCheck} role="menuitem" type="button"
+          aria-haspopup="menu" onClick={() => setLevel("effort")} onKeyDown={(event) => {
+            if (event.key === "ArrowRight") { event.preventDefault(); setLevel("effort"); }
+          }}>
+          <span>{effortTitle}</span><strong>{effortValue}</strong><ChevronRight aria-hidden="true" size={15} />
         </button>
         <button disabled role="menuitem" title={t("速度由当前模型路由决定", "Speed is determined by the current model route")} type="button">
           <span>{t("速度", "Speed")}</span><strong>{t("自动", "Automatic")}</strong><ChevronRight aria-hidden="true" size={15} />
         </button>
         <i aria-hidden="true" />
-        <button disabled={mutation.isPending || !current || current.source === "default"}
-          onClick={resetRoute} role="menuitem" type="button">
+        <button disabled={mutation.isPending || !current || (current.source === "default" && !effort)}
+          onClick={() => selectRoute(null)} role="menuitem" type="button">
           <RotateCcw aria-hidden="true" size={15} /><span>{t("重置为默认设置", "Reset to defaults")}</span>
         </button>
-        {nextRunNotice && <p className="v2-model-route-notice">{t("当前执行继续使用原模型，下一轮使用所选模型。", "The current execution keeps its model. The selected model will be used in the next turn.")}</p>}
-        {mutation.isError && <p className="v2-model-route-error" role="alert">
-          <CircleAlert aria-hidden="true" size={14} />{mutation.error instanceof Error
-            ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</p>}
-      </div> : <div key="models" className="v2-model-route-list">
+        {nextRunNotice && <p className="v2-model-route-notice">{t("新设置将在下一轮生效。", "Changes apply next turn.")}</p>}
+        {updateError}
+      </div> : <div key={level} className="v2-model-route-list">
         <header><button aria-label={t("返回模型设置", "Back to model settings")} onClick={() => setLevel("settings")}
           role="menuitem" type="button"><ChevronLeft aria-hidden="true" size={16} /></button>
-          <strong>{t("模型", "Model")}</strong></header>
-        <div className="v2-model-route-scroll">
+          <strong>{level === "effort" ? effortTitle : t("模型", "Model")}</strong></header>
+        {level === "effort" ? <div className="v2-model-route-scroll">
+          <section>
+            {["", ...efforts].map((value) => <button key={value} type="button"
+              role="menuitemradio" aria-checked={value === effort} disabled={!editable || catalogQuery.isError || discovery.isPending}
+              onClick={() => value === effort ? closeMenu() : currentRoute && selectRoute(currentRoute, value)}>
+              <span><strong>{effortLabel(value, t)}</strong></span>
+              {value === effort && <Check aria-hidden="true" size={16} />}
+            </button>)}
+          </section>
+          {canCheck && <section>
+            <button type="button" role="menuitem" ref={checkButtonRef} onClick={() => checkEffort(false)}
+              aria-disabled={discovery.isPending} aria-busy={discovery.isPending && !probing}>
+              <span><strong>{discovery.isPending && !probing ? t("正在检测…", "Checking…")
+                : t("检测可用档位", "Check available levels")}</strong></span>
+              {discovery.isPending && !probing ? <LoaderCircle className="spin" aria-hidden="true" size={15} />
+                : <RefreshCw aria-hidden="true" size={15} />}
+            </button>
+            {discovery.isError && <p className="v2-model-route-error" role="alert">
+              {t("检测失败，请重试。", "Could not check reasoning levels. Try again.")}</p>}
+            {detectionStatus && <p className="v2-model-route-notice" role="status">{detectionStatus}</p>}
+            {showProbe && <button type="button" role="menuitem" ref={probeButtonRef} onClick={() => checkEffort(true)}
+              aria-disabled={discovery.isPending} aria-busy={discovery.isPending} aria-describedby={probeNoticeID}
+              aria-label={t("测试兼容性", "Test compatibility")}>
+              <span><strong>{discovery.isPending ? t("正在测试…", "Testing…") : t("测试兼容性", "Test compatibility")}</strong>
+                <small id={probeNoticeID}>{t("最多发送 1 次简短请求，可能计费。", "Sends up to one short request. Charges may apply.")}</small></span>
+              {discovery.isPending && <LoaderCircle className="spin" aria-hidden="true" size={15} />}
+            </button>}
+          </section>}
+        </div> : <div className="v2-model-route-scroll">
           {catalogQuery.isLoading && <p className="v2-model-route-empty">
             <LoaderCircle aria-hidden="true" className="spin" size={15} />{t("正在读取可用模型…", "Loading available models…")}</p>}
           {catalogQuery.isError && <p className="v2-model-route-error" role="alert">
@@ -312,13 +412,13 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
               </button>;
             })}
           </section>)}
-        </div>
-        <footer>{mutation.isError && <span className="v2-model-route-error" role="alert">
-            <CircleAlert aria-hidden="true" size={14} />{mutation.error instanceof Error
-              ? mutation.error.message : t("模型路由更新失败", "Failed to update model route")}</span>}
-          <button onClick={closeForNavigation} role="menuitem" type="button">
-          <Settings aria-hidden="true" size={15} /><span>{hasSelectableRoutes ? t("管理模型供应商…", "Manage model providers…") : t("添加模型供应商", "Add model provider")}</span>
-        </button></footer>
+        </div>}
+        {(level === "models" || mutation.isError) && <footer>
+          {updateError}
+          {level === "models" && <button onClick={closeForNavigation} role="menuitem" type="button">
+            <Settings aria-hidden="true" size={15} /><span>{hasSelectableRoutes ? t("管理模型供应商…", "Manage model providers…") : t("添加模型供应商", "Add model provider")}</span>
+          </button>}
+        </footer>}
       </div>}
     </div>}
   </div>;

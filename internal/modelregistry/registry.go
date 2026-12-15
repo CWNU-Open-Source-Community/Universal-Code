@@ -449,6 +449,7 @@ func (r *Registry) LoadRouteSettings(ctx context.Context, reader RouteSettingRea
 	r.mu.Lock()
 	r.credentialRevisions = credentialRevisions
 	r.mu.Unlock()
+	r.loadDetectedModels(ctx, reader)
 	if err := r.loadHarnessQualifications(ctx, reader); err != nil {
 		return err
 	}

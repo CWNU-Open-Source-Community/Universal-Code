@@ -21,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -165,6 +166,10 @@ func randomID() string {
 }
 
 type modelRequest struct {
+	MaxTokens    int `json:"max_tokens"`
+	OutputConfig struct {
+		Effort string `json:"effort"`
+	} `json:"output_config"`
 	System   json.RawMessage `json:"system"`
 	Messages []struct {
 		Role    string          `json:"role"`
@@ -190,7 +195,9 @@ type contentBlock struct {
 func serveModel(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && r.URL.Path == "/v1/models" {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": model, "display_name": "Journey model"}}, "has_more": false})
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{
+			"id": model, "display_name": "Journey model", "context_window": 128000, "max_output_tokens": 19000,
+		}}, "has_more": false})
 		return
 	}
 	if r.Method != http.MethodPost || r.URL.Path != "/v1/messages" {
@@ -200,6 +207,17 @@ func serveModel(w http.ResponseWriter, r *http.Request) {
 	var request modelRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	// The catalog does not advertise efforts. Like a strict upstream, only
+	// disclose the enum when a request fails validation on that field.
+	levels := []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+	if effort := request.OutputConfig.Effort; effort != "" && !slices.Contains(levels, effort) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{
+			"param": "output_config.effort", "supported_values": levels,
+		}})
 		return
 	}
 	block, err := nextResponse(request)
@@ -289,6 +307,9 @@ func nextResponse(request modelRequest) (contentBlock, error) {
 			return tool("universal_code_harness_echo", map[string]string{"nonce": nonce[1]})
 		}
 		return text(map[string]string{"version": "model_harness_probe.v1", "status": "ok", "nonce": nonce[1]})
+	}
+	if strings.Contains(history, "JOURNEY_EFFORT:") {
+		return rootReply(fmt.Sprintf("Received effort %q and max_tokens %d.", request.OutputConfig.Effort, request.MaxTokens))
 	}
 	if strings.Contains(history, "JOURNEY_BROWSER:") {
 		return nextBrowserJourneyResponse(request, results, tool, text)

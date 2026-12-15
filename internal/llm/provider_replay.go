@@ -334,7 +334,8 @@ func validateReplayOpaque(part providerReplayPart) error {
 		return errors.New("invalid opaque object")
 	}
 	for key := range value {
-		if key != "id" && key != "type" && key != "status" && key != "encrypted_content" && !(part.Kind == "reasoning" && key == "summary") {
+		if key != "id" && key != "type" && key != "status" && key != "encrypted_content" &&
+			!(part.Kind == "reasoning" && (key == "summary" || key == "content")) {
 			return errors.New("unexpected opaque item field")
 		}
 	}
@@ -350,6 +351,25 @@ func validateReplayOpaque(part providerReplayPart) error {
 	}
 	if part.Kind == "compaction" && encrypted == "" {
 		return errors.New("missing opaque compaction payload")
+	}
+	if raw, ok := value["content"]; ok {
+		var parts []json.RawMessage
+		if _, encryptedPresent := value["encrypted_content"]; encryptedPresent ||
+			decodeAnthropicReplayJSON(raw, &parts) != nil ||
+			len(parts) == 0 || len(parts) > MaxProviderOutputItems {
+			return errors.New("invalid private reasoning content")
+		}
+		for _, rawPart := range parts {
+			var content struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			}
+			if checkAnthropicReplayFields(rawPart, []string{"type", "text"}, nil) != nil ||
+				json.Unmarshal(rawPart, &content) != nil || content.Type != "reasoning_text" ||
+				!utf8.ValidString(content.Text) {
+				return errors.New("invalid private reasoning content part")
+			}
+		}
 	}
 	if raw, ok := value["summary"]; ok {
 		var summaries []struct {

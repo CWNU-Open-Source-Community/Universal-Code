@@ -60,6 +60,21 @@ func TestModelDiscoveryErrorsNeverFallbackOrLeakSecrets(t *testing.T) {
 
 }
 
+func TestModelDiscoveryDistinguishesUnavailableAndUnknownReasoning(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[{"id":"denied","context_window":16384,"effort":{"supported":false}},{"id":"unknown"}]}`)
+	}))
+	defer srv.Close()
+	result, err := DiscoverProviderModels(t.Context(), ModelDiscoveryOptions{ProviderID: "draft-models", EndpointURL: srv.URL + "/v1/responses", Transport: llm.HarnessTransportOpenAIResponses})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(result.Models)
+	if err != nil || string(raw) != `[{"id":"denied","input_token_limit":16384,"reasoning_unsupported":true},{"id":"unknown"}]` {
+		t.Fatalf("unexpected discovery data %s, err=%v", raw, err)
+	}
+}
+
 func TestModelDiscoveryCancellationAndBoundedCatalog(t *testing.T) {
 	entered := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(entered); <-r.Context().Done() }))

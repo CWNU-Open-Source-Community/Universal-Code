@@ -36,13 +36,15 @@ type AnthropicCompatibleConfig struct {
 }
 
 type AnthropicCompatibleProvider struct {
-	name            string
-	baseURL         string
-	apiKey          string
-	defaultModel    string
-	disableThinking bool
-	client          *http.Client
-	runtime         HTTPProviderRuntime
+	name                 string
+	baseURL              string
+	apiKey               string
+	defaultModel         string
+	disableThinking      bool
+	client               *http.Client
+	runtime              HTTPProviderRuntime
+	discovered           map[string]CatalogModel
+	defaultStreamTimeout bool
 }
 
 func NewAnthropicCompatibleProvider(config AnthropicCompatibleConfig) (*AnthropicCompatibleProvider, error) {
@@ -70,13 +72,14 @@ func NewAnthropicCompatibleProvider(config AnthropicCompatibleConfig) (*Anthropi
 		defaultModel = "claude-opus-5-5"
 	}
 	return &AnthropicCompatibleProvider{
-		name:            name,
-		baseURL:         baseURL,
-		apiKey:          config.APIKey,
-		defaultModel:    defaultModel,
-		disableThinking: config.DisableThinking,
-		client:          client,
-		runtime:         config.Runtime,
+		name:                 name,
+		baseURL:              baseURL,
+		apiKey:               config.APIKey,
+		defaultModel:         defaultModel,
+		disableThinking:      config.DisableThinking,
+		client:               client,
+		runtime:              config.Runtime,
+		defaultStreamTimeout: config.HTTPClient == nil || config.HTTPClient.Timeout == 0,
 	}, nil
 }
 
@@ -154,7 +157,7 @@ func (p *AnthropicCompatibleProvider) Chat(ctx context.Context, req ChatRequest)
 		return nil, NewProviderError(OutcomePermanent, p.name,
 			"provider credential is unavailable", nil)
 	}
-	payload, err := providerRequestPayload(p.runtime, secret, body)
+	payload, err := providerRequestPayload(p.reasoningBinding(), secret, body, req.ReasoningEffort)
 	if err != nil {
 		return nil, NewProviderError(OutcomePermanent, p.name, "could not encode request", err)
 	}
@@ -412,7 +415,7 @@ func (p *AnthropicCompatibleProvider) StreamChat(ctx context.Context, req ChatRe
 		return nil, NewProviderError(OutcomePermanent, p.name,
 			"provider credential is unavailable", nil)
 	}
-	payload, err := providerRequestPayload(p.runtime, secret, body)
+	payload, err := providerRequestPayload(p.reasoningBinding(), secret, body, req.ReasoningEffort)
 	if err != nil {
 		return nil, NewProviderError(OutcomePermanent, p.name, "could not encode streaming request", err)
 	}
@@ -424,7 +427,7 @@ func (p *AnthropicCompatibleProvider) StreamChat(ctx context.Context, req ChatRe
 		return nil, NewProviderError(OutcomePermanent, p.name,
 			"could not prepare streaming request headers", nil)
 	}
-	resp, err := p.client.Do(httpReq)
+	resp, err := doProviderStream(p.client, httpReq, p.defaultStreamTimeout)
 	if err != nil {
 		return nil, anthropicTransportError(ctx, p.name, err)
 	}
@@ -580,8 +583,10 @@ func (p *AnthropicCompatibleProvider) toRequest(model string, req ChatRequest) (
 	if maxTokens < 0 || maxTokens > 1_000_000 {
 		return anthropicMessageRequest{}, errors.New("max tokens is outside the provider request limit")
 	}
+	window := p.ModelContextWindow(selectedModel)
+	maxTokens = req.OptionalOutputTokens(window)
 	if maxTokens == 0 {
-		maxTokens = req.PlannedOutputTokens(p.ModelContextWindow(selectedModel))
+		maxTokens = req.PlannedOutputTokens(window)
 	}
 	out := anthropicMessageRequest{
 		Model:     model,
@@ -589,7 +594,7 @@ func (p *AnthropicCompatibleProvider) toRequest(model string, req ChatRequest) (
 		Messages:  make([]anthropicMessage, 0, len(req.Messages)),
 		Tools:     make([]anthropicTool, 0, len(req.Tools)),
 	}
-	if p.disableThinking {
+	if p.disableThinking && req.ReasoningEffort == "" {
 		out.Thinking = &anthropicThinking{Type: "disabled"}
 	}
 	if req.Temperature > 0 {

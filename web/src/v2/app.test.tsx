@@ -878,6 +878,44 @@ describe("V2Workbench model navigation", () => {
 });
 
 describe("V2Workbench first turn", () => {
+  it("refreshes an expired effort before sending the first message and keeps the draft", async () => {
+    window.history.replaceState({}, "", "#/new");
+    const catalog = selectableModelCatalog("deepseek", "deepseek-flash");
+    const availableModelRoutes = vi.fn()
+      .mockResolvedValueOnce({ ...catalog, routes: [{ ...catalog.routes[0], reasoning_efforts: ["low", "max"] }] })
+      .mockResolvedValue({ ...catalog, generation: 2, routes: [{ ...catalog.routes[0], reasoning_efforts: ["low"] }] });
+    const createThread = vi.fn().mockResolvedValue({ thread: createdThread });
+    const submitThreadTurn = vi.fn().mockResolvedValue({ accepted: true });
+    const client = { hasThreadControl: true, hasModelControl: true, availableModelRoutes, createThread, submitThreadTurn,
+      getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [],
+        page: { limit: 100 }, requestID: path })),
+    } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    const user = userEvent.setup();
+    const composer = await screen.findByRole("textbox", { name: "开始新对话" });
+    await user.type(composer, "保留原始内容");
+    const trigger = await screen.findByRole("button", { name: /deepseek-flash/u });
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /推理强度/u }));
+    await user.click(screen.getByRole("menuitemradio", { name: "最高" }));
+    await user.click(screen.getByRole("button", { name: "发送消息" }));
+    const alert = await screen.findByText("所选推理强度已不可用，请重新选择。");
+    expect(createThread).not.toHaveBeenCalled();
+    expect(composer).toHaveValue("保留原始内容");
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /推理强度/u }));
+    expect(screen.queryByRole("menuitemradio", { name: "最高" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "低" }));
+    expect(alert).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() => expect(submitThreadTurn).toHaveBeenCalledTimes(1));
+    expect(createThread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      provider: "deepseek", model: "deepseek-flash", reasoning_effort: "low", goal: "保留原始内容",
+    }), expect.any(String));
+  });
+
   it.each([false, true])("submits the first turn and reports browser adoption failure with recovery=%s", async (durable) => {
     window.history.replaceState({}, "", "#/new");
     if (durable) useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1",
@@ -1268,8 +1306,8 @@ describe("V2Workbench first turn", () => {
       protocol_version: "model_route_catalog.v1",
       generation: 1,
       routes: [{ provider_id: "official-deepseek", provider_name: "DeepSeek",
-        model: "deepseek-v4-flash", enabled: true, credential_status: "configured",
-        qualification_status: "qualified", harness_ready: true, selectable: true,
+        model: "deepseek-v4-flash", enabled: true, credential_status: "configured", reasoning_efforts: ["none", "low", "high", "max"],
+        qualification_status: "verified", harness_ready: true, selectable: true,
         unavailable_reason: "", default_for_routes: ["code"] }],
     });
     const client = {
@@ -1306,6 +1344,11 @@ describe("V2Workbench first turn", () => {
     await user.click(screen.getByRole("button", { name: /模型路由，当前/u }));
     await user.click(screen.getByRole("menuitem", { name: /^模型/ }));
     await user.click(await screen.findByRole("menuitemradio", { name: /deepseek-v4-flash/ }));
+    if (phase === "plan") {
+      await user.click(screen.getByRole("button", { name: /模型路由，当前/u }));
+      await user.click(screen.getByRole("menuitem", { name: /推理强度/u }));
+      await user.click(screen.getByRole("menuitemradio", { name: "高" }));
+    }
     await user.type(composer, content);
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -1329,6 +1372,8 @@ describe("V2Workbench first turn", () => {
       provider: "official-deepseek",
       model: "deepseek-v4-flash",
     });
+    if (phase === "plan") expect(createBody.reasoning_effort).toBe("high");
+    else expect(createBody).not.toHaveProperty("reasoning_effort");
     expect(turnThreadID).toBe(createdThread.id);
     expect(turnBody).toEqual({
       version: "thread_message_submission.v1",

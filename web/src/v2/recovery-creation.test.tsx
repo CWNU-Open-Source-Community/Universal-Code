@@ -372,6 +372,25 @@ describe("first-message creation recovery", () => {
     expect(client.submitThreadTurn).not.toHaveBeenCalled();
   });
 
+  it("retains the effort on retry and gives a changed effort a new creation key", async () => {
+    const client = fixture();
+    client.createThread.mockRejectedValueOnce(new Error("response lost"));
+    const body = { ...request, provider: "deepseek", model: "deepseek-flash", reasoning_effort: "high" };
+    const first = mount(client);
+    const original = prepare(first, body);
+    await act(async () => { await expect(first.helper().resolve(original)).rejects.toThrow("response lost"); });
+    first.unmount();
+
+    const reopened = mount(client);
+    const resumed = prepare(reopened, body);
+    expect(resumed.operationID).toBe(original.operationID);
+    expect(prepare(reopened, { ...body, reasoning_effort: "none" }).operationID).not.toBe(original.operationID);
+    await act(async () => { await reopened.helper().resolve(resumed); });
+    expect(client.createThread).toHaveBeenLastCalledWith(body, `v2-thread-create-${original.operationID}`);
+    expect(() => prepare(reopened, { ...request, reasoning_effort: "low" })).toThrow("原创建请求无法可靠核对");
+    expect(() => prepare(reopened, { ...body, reasoning_effort: "invalid" })).toThrow("原创建请求无法可靠核对");
+  });
+
   it("retries a lost creation with its original web policy and distinguishes a changed policy", async () => {
     const client = fixture();
     client.createThread.mockRejectedValueOnce(new Error("response lost"));

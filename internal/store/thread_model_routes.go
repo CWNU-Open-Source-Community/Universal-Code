@@ -29,7 +29,8 @@ func insertInitialThreadModelRoutePreferenceTx(ctx context.Context, tx *sql.Tx,
 	preference := domain.ThreadModelRoutePreference{
 		ProtocolVersion: domain.ThreadModelRouteProtocolVersion,
 		ThreadID:        threadID, Selected: true, Provider: pin.Provider, Model: pin.Model,
-		UpdatedAt: run.CreatedAt.UTC(),
+		ReasoningEffort: pin.ReasoningEffort,
+		UpdatedAt:       run.CreatedAt.UTC(),
 	}
 	if err := preference.Validate(); err != nil {
 		return apperror.Wrap(apperror.CodeInvalidArgument,
@@ -55,11 +56,15 @@ func insertInitialThreadModelRoutePreferenceTx(ctx context.Context, tx *sql.Tx,
 		string(encodedPreference), ts(preference.UpdatedAt)); err != nil {
 		return err
 	}
-	payload, err := json.Marshal(map[string]any{
+	event := map[string]any{
 		"provider": preference.Provider, "model": preference.Model,
 		"requested_by": requestedBy, "applies_to": "current_and_next",
 		"active_run_unchanged": false, "initial_selection": true,
-	})
+	}
+	if preference.ReasoningEffort != "" {
+		event["reasoning_effort"] = preference.ReasoningEffort
+	}
+	payload, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
@@ -165,6 +170,7 @@ func (s *SQLiteStore) ChangeThreadModelRoutePreference(ctx context.Context,
 		ProtocolVersion: domain.ThreadModelRouteProtocolVersion,
 		ThreadID:        mutation.ThreadID, Selected: mutation.Action == domain.ThreadModelRouteSelect,
 		Provider: mutation.Provider, Model: mutation.Model, UpdatedAt: mutation.At.UTC(),
+		ReasoningEffort: mutation.ReasoningEffort,
 	}
 	if err := preference.Validate(); err != nil {
 		return domain.ThreadModelRouteMutationResult{}, apperror.Wrap(
@@ -229,11 +235,18 @@ func (s *SQLiteStore) ChangeThreadModelRoutePreference(ctx context.Context,
 	if !preference.Selected {
 		eventType = "thread.model_route_reset"
 	}
-	payload, _ := json.Marshal(map[string]any{
+	event := map[string]any{
 		"provider": preference.Provider, "model": preference.Model,
 		"requested_by": mutation.RequestedBy, "applies_to": "next_run",
 		"active_run_unchanged": true,
-	})
+	}
+	if preference.ReasoningEffort != "" {
+		event["reasoning_effort"] = preference.ReasoningEffort
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return domain.ThreadModelRouteMutationResult{}, err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO thread_events
 		(thread_id, run_id, type, source, payload_json, created_at)
 		VALUES (?, ?, ?, 'thread_model_route', ?, ?)`, mutation.ThreadID,

@@ -7,6 +7,7 @@ import {
   parseSpecialistModelCancellation,
 } from "../responses/model-streams";
 import {
+  isReasoningEffortList,
   parseAvailableModelRouteCollection,
   parseModelAvailability,
   parseModelHarnessQualification,
@@ -25,6 +26,7 @@ import {
   validCustomProviderID,
   validProviderAdvancedConfig,
   validProviderCredentialName,
+  validReasoningEffort,
 } from "../responses/models";
 import {
   boundedIdentity,
@@ -138,6 +140,7 @@ export class ModelsClient {
       body.version !== "thread_model_route_control.v1" || (!select && !reset) ||
       !boundedIdentity(body.operation_key) || !boundedIdentity(body.requested_by) ||
       (select && (!boundedIdentity(body.provider) || !boundedIdentity(body.model))) ||
+      (body.reasoning_effort !== undefined && (reset || !validReasoningEffort(body.reasoning_effort))) ||
       (reset && (body.provider !== undefined || body.model !== undefined))) {
       throw new Error("A normalized, exact Thread model route intent is required");
     }
@@ -226,8 +229,19 @@ export class ModelsClient {
 
   async discoverProviderModels(body: ProviderModelDiscoveryRequestView,
     signal?: AbortSignal): Promise<ProviderModelDiscoveryView> {
+    const configured = "reasoning_model" in body;
     if (!this.features.hasProviderDefinitions || body.version !== "provider_model_discovery.v1" ||
-      body.confirm_discovery !== true || !validCustomProviderID(body.provider_id) ||
+      body.confirm_discovery !== true) {
+      throw new Error("Confirmed model discovery capability is required");
+    }
+    if (configured) {
+      const fields = ["version", "provider_id", "reasoning_model", "confirm_discovery"];
+      if (body.confirm_effort_probe === true) fields.push("confirm_effort_probe");
+      if (!hasExactKeys(body, fields) || !validProviderCredentialName(body.provider_id) ||
+        !boundedIdentity(body.reasoning_model) || /[\x00-\x1f\x7f]/.test(body.reasoning_model)) {
+        throw new Error("An exact configured provider and model are required");
+      }
+    } else if ("confirm_effort_probe" in body || !validCustomProviderID(body.provider_id) ||
       typeof body.endpoint_url !== "string" || !body.endpoint_url || body.endpoint_url.length > 2048 ||
       !["openai_chat_completions", "openai_responses", "anthropic_messages"].includes(body.transport) ||
       !validProviderAdvancedConfig(body.advanced_config) ||
@@ -237,20 +251,37 @@ export class ModelsClient {
       throw new Error("Confirmed model discovery capability and a valid draft are required");
     }
     const value = await this.transport.sendControlRequest<unknown>("/models/model-discovery", body, signal);
+    const secret = configured ? undefined : body.secret;
     const safeText = (text: unknown, limit: number): text is string => typeof text === "string" &&
       text.length <= limit && text.trim() === text && !/[\x00-\x1f\x7f]/.test(text) &&
-      (!body.secret || !text.includes(body.secret));
-    if (!hasExactKeys(value, ["version", "source", "models", "truncated"]) ||
+      (!secret || !text.includes(secret));
+    const fields = ["version", "source", "models", "truncated"];
+    const modelFields = ["id", "input_token_limit", "output_token_limit", "reasoning_efforts"];
+    if (configured) fields.push("reasoning_source");
+    else modelFields.push("display_name", "reasoning_unsupported");
+    if (!hasExactKeys(value, fields) ||
       value.version !== "provider_model_discovery.v1" || value.source !== "provider_api" ||
       typeof value.truncated !== "boolean" || !Array.isArray(value.models) || value.models.length > 512 ||
       value.models.some((model: unknown) => !isRecord(model) ||
-        Object.keys(model).some((key) => !["id", "display_name", "input_token_limit", "output_token_limit"].includes(key)) ||
+        Object.keys(model).some((key) => !modelFields.includes(key)) ||
         !boundedIdentity(model.id) || !safeText(model.id, 256) ||
+        (model.reasoning_efforts !== undefined && !isReasoningEffortList(model.reasoning_efforts)) ||
+        (model.reasoning_unsupported !== undefined && (model.reasoning_unsupported !== true || model.reasoning_efforts !== undefined)) ||
         (model.display_name !== undefined && !safeText(model.display_name, 256)) ||
         (model.input_token_limit !== undefined && (!safePositiveInteger(model.input_token_limit) || Number(model.input_token_limit) > 2_097_152)) ||
         (model.output_token_limit !== undefined && (!safePositiveInteger(model.output_token_limit) || Number(model.output_token_limit) > 1_000_000))) ||
       new Set(value.models.map((m: { id: unknown }) => m.id)).size !== value.models.length) {
       throw new APIRequestError("Provider model discovery returned an invalid catalog", "INVALID_RESPONSE", 502);
+    }
+    if (configured) {
+      const source = value.reasoning_source;
+      const model = value.models[0];
+      const detected = source === "catalog" || source === "probe";
+      if (value.truncated || value.models.length !== 1 || model.id !== body.reasoning_model ||
+        (!detected && source !== "unknown" && source !== "unsupported") ||
+        (source === "probe" && !body.confirm_effort_probe) || detected !== !!model.reasoning_efforts) {
+        throw new APIRequestError("Provider model discovery returned an invalid catalog", "INVALID_RESPONSE", 502);
+      }
     }
     return value as unknown as ProviderModelDiscoveryView;
   }

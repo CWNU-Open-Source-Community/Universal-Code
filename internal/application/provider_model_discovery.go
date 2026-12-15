@@ -11,11 +11,13 @@ import (
 type ProviderModelDiscoveryRequest struct {
 	Version                    string          `json:"version"`
 	ProviderID                 string          `json:"provider_id"`
-	EndpointURL                string          `json:"endpoint_url"`
-	Transport                  string          `json:"transport"`
-	AdvancedConfig             json.RawMessage `json:"advanced_config"`
+	EndpointURL                string          `json:"endpoint_url,omitempty"`
+	Transport                  string          `json:"transport,omitempty"`
+	AdvancedConfig             json.RawMessage `json:"advanced_config,omitempty"`
 	Secret                     string          `json:"secret,omitempty"`
 	ExpectedDefinitionRevision uint64          `json:"expected_definition_revision,omitempty"`
+	ReasoningModel             string          `json:"reasoning_model,omitempty"`
+	ConfirmEffortProbe         bool            `json:"confirm_effort_probe,omitempty"`
 	ConfirmDiscovery           bool            `json:"confirm_discovery"`
 }
 
@@ -30,6 +32,23 @@ func (s *ProviderDefinitionService) DiscoverModels(ctx context.Context, r Provid
 	var empty modelregistry.ModelDiscoveryResult
 	if s == nil || ctx == nil || r.Version != modelregistry.ModelDiscoveryVersion || !r.ConfirmDiscovery {
 		return empty, apperror.New(apperror.CodeInvalidArgument, "confirmed model discovery request is required")
+	}
+	if r.ReasoningModel != "" || r.ConfirmEffortProbe {
+		if !validModelControlValue(r.ProviderID, 128) || !validModelControlValue(r.ReasoningModel, 256) ||
+			r.EndpointURL != "" || r.Transport != "" || len(r.AdvancedConfig) > 0 || r.Secret != "" || r.ExpectedDefinitionRevision != 0 {
+			return empty, apperror.New(apperror.CodeInvalidArgument, "configured model discovery requires an existing model without draft settings")
+		}
+		registry, ok := s.registry.(interface {
+			DetectModelCapabilities(context.Context, modelregistry.RouteSettingStore, string, string, bool) (modelregistry.ModelDiscoveryResult, error)
+		})
+		if !ok {
+			return empty, apperror.New(apperror.CodeFailedPrecondition, "configured model discovery is unavailable")
+		}
+		result, err := registry.DetectModelCapabilities(ctx, s.store, r.ProviderID, r.ReasoningModel, r.ConfirmEffortProbe)
+		if err != nil {
+			return empty, apperror.New(apperror.CodeFailedPrecondition, err.Error())
+		}
+		return result, nil
 	}
 	o := modelregistry.ModelDiscoveryOptions{ProviderID: r.ProviderID, EndpointURL: r.EndpointURL, Transport: r.Transport, AdvancedConfig: r.AdvancedConfig, Secret: r.Secret}
 	if modelregistry.ValidateModelDiscoveryDraft(o) != nil {

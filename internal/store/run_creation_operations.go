@@ -167,18 +167,19 @@ func validateControlledRunCreation(mission domain.Mission, run domain.Run,
 		return err
 	}
 	if pin.Empty() {
-		if run.Config.ModelRoute != string(mission.Profile) {
+		if run.Config.ModelRoute != string(mission.Profile) || run.Config.ReasoningEffort != "" {
 			return apperror.New(apperror.CodeInvalidArgument,
 				"explicit controlled Run model route requires an initial Thread pin")
 		}
-	} else if run.Config.ModelRoute != pin.Provider+"/"+pin.Model {
+	} else if run.Config.ModelRoute != pin.Provider+"/"+pin.Model || run.Config.ReasoningEffort != pin.ReasoningEffort {
 		return apperror.New(apperror.CodeInvalidArgument,
 			"initial Thread model route pin does not match the controlled Run")
 	}
-	if operation.RequestFingerprint != domain.ControlledCreationFingerprint(
+	fingerprint := domain.ControlledCreationFingerprint(
 		mission.Goal, mission.WorkspaceID, string(mission.Profile), string(mode.Surface),
 		string(mode.Phase), mission.Scope.NetworkMode, mission.Scope.AllowedTargets,
-		run.Config.ModelRoute, operation.RequestedBy, run.Config.CreationBudget(), mission.Scope) {
+		run.Config.ModelRoute, operation.RequestedBy, run.Config.CreationBudget(), mission.Scope)
+	if operation.RequestFingerprint != domain.WithReasoningEffortFingerprint(fingerprint, run.Config.ReasoningEffort) {
 		return apperror.New(apperror.CodeInvalidArgument,
 			"Run creation request fingerprint does not match the controlled Run")
 	}

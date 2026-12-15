@@ -115,7 +115,9 @@ export function parseThreadCreationControl(value: unknown,
     network_mode: request.network_mode, allowed_targets: request.allowed_targets, budget: request.budget,
     web_access_mode: request.web_access_mode, web_allowed_targets: request.web_allowed_targets,
   }, requestedModelRoute);
+  const { reasoning_effort: effort = "" } = runCreation.run.config;
   if (thread.status !== "active" || thread.workspace_id !== workspaceID ||
+    effort !== (request.reasoning_effort ?? "") ||
     thread.mission_id !== runCreation.mission.id || thread.title !== request.goal ||
     thread.active_run_id !== runCreation.run.id || thread.last_run_id !== runCreation.run.id ||
     thread.composer_state !== "ready") {

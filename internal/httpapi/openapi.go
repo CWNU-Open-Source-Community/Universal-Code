@@ -809,7 +809,7 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			DataType:    reflect.TypeOf(ModelAvailabilityView{})},
 		{Path: AvailableModelRoutesPath, OperationID: "listAvailableModelRoutes",
 			Summary: "List selectable Provider/model routes", Tag: "Models",
-			Description: "Returns the credential-free, qualification-aware model routes that the Thread composer may display. The selectable flag is the server-authoritative admission decision; no credential plaintext is returned.",
+			Description: "Returns the model routes the Thread composer may display. The selectable flag controls admission. The optional reasoning_discovery flag indicates that the configured adapter can check upstream reasoning support. No credential plaintext is returned.",
 			DataType:    reflect.TypeOf(AvailableModelRouteCollectionView{})},
 		{Path: ProviderDefinitionsPath, OperationID: "listProviderDefinitions",
 			Summary: "List credential-free custom Provider definitions", Tag: "Models",
@@ -2990,6 +2990,9 @@ func applyOpenAPIFieldMetadata(typeName string, fieldName string, schema map[str
 	if typeName == "memoryCandidateConfirmRequestView" && fieldName == "confirm" {
 		schema["enum"] = []bool{true}
 	}
+	if typeName == "AvailableModelRouteView" && fieldName == "reasoning_discovery" {
+		schema["enum"] = []bool{true}
+	}
 	if typeName == "MCPCredentialStatusView" && fieldName == "plaintext_returned" {
 		schema["enum"] = []bool{false}
 	}
@@ -4589,8 +4592,10 @@ var openAPIFieldMaxLengths = map[string]int{
 	"ThreadCreationControlRequestView.goal":                      domain.MaxRunCreationGoalBytes,
 	"ThreadCreationControlRequestView.provider":                  128,
 	"ThreadCreationControlRequestView.model":                     256,
+	"ThreadCreationControlRequestView.reasoning_effort":          7,
 	"ThreadModelRouteControlRequestView.provider":                128,
 	"ThreadModelRouteControlRequestView.model":                   256,
+	"ThreadModelRouteControlRequestView.reasoning_effort":        7,
 	"ThreadModelRouteControlRequestView.operation_key":           domain.MaxAgentOperationKeyBytes,
 	"SessionMessageControlRequestView.content":                   domain.MaxOperatorSteeringContentBytes,
 	"SessionSteeringCancellationRequestView.reason":              domain.MaxOperatorSteeringReasonBytes,

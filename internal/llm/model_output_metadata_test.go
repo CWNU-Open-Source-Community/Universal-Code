@@ -12,23 +12,22 @@ type metadataTestTransport func(*http.Request) (*http.Response, error)
 
 func (f metadataTestTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestOpenAILocalDefaultReachesActualWireWithoutRunBudget(t *testing.T) {
+func TestOpenAIOutputCapacityReachesActualWireWithoutRunBudget(t *testing.T) {
 	for _, transport := range []string{"chat", "responses"} {
 		t.Run(transport, func(t *testing.T) {
-			field := "max_tokens"
+			field := "max_completion_tokens"
 			if transport == "responses" {
 				field = "max_output_tokens"
 			}
-			calls := 0
+			requests := make(chan map[string]any, 3)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
 				var body map[string]any
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-					t.Fatal(err)
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
 				}
-				if body[field] != float64(16384) {
-					t.Errorf("default not sent on actual wire: %s=%v", field, body[field])
-				}
+				requests <- body
 				w.Header().Set("Content-Type", "application/json")
 				if transport == "responses" {
 					_, _ = w.Write([]byte(`{"id":"r","object":"response","status":"completed","model":"gpt-6.1-sol","output":[{"id":"m","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}`))
@@ -63,15 +62,20 @@ func TestOpenAILocalDefaultReachesActualWireWithoutRunBudget(t *testing.T) {
 				t.Fatal(err)
 			}
 			if req.AllowsDefaultOutput() {
-				t.Fatal("local request default would be omitted")
+				t.Fatal("known output capacity would be omitted")
 			}
 			// Same no-budget preparation branch used by AgentRunner.
 			window, _ := req.PreparedContextWindow()
-			if req.MaxTokens <= 0 && !req.AllowsDefaultOutput() {
+			for _, tc := range []struct{ requested, want int }{{0, 128000}, {768, 768}, {200000, 128000}} {
+				req.MaxTokens = tc.requested
 				req.MaxTokens = req.PlannedOutputTokens(window)
-			}
-			if _, err = router.ChatModelRef(t.Context(), ref, req); err != nil || calls != 1 {
-				t.Fatalf("actual HTTP result err=%v calls=%d", err, calls)
+				if _, err = router.ChatModelRef(t.Context(), ref, req); err != nil {
+					t.Fatal(err)
+				}
+				body := <-requests
+				if body[field] != float64(tc.want) || body["max_tokens"] != nil {
+					t.Fatalf("request %d: %s=%v max_tokens=%v, want %d", tc.requested, field, body[field], body["max_tokens"], tc.want)
+				}
 			}
 		})
 	}
