@@ -66,6 +66,20 @@ export default async function setup() {
       const onExit = (code: number | null) => finish(new Error(`Journey API exited ${code}\n${stdout}\n${stderr}`));
       child.once("error", onError); child.once("exit", onExit);
     });
+    // Opening a new chat reserves a folder in OS Documents even with a temporary app home.
+    // Keep those reservations under the harness-owned root before any page connects.
+    const { temp_root, control_token } = JSON.parse(process.env.WORKBENCH_JOURNEY_METADATA!);
+    const chats = resolve(temp_root, "chats");
+    await mkdir(chats);
+    const response = await fetch(process.env.WORKBENCH_JOURNEY_URL + "/api/v1/settings/projectless-directory", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${control_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ version: "projectless_directory.v1", directory_path: chats, confirmed: true }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok || (await response.json()).data?.directory_path !== chats) {
+      throw new Error(`Journey chat directory setup failed (HTTP ${response.status})`);
+    }
   } catch (error) {
     await shutdown(); throw error;
   }
