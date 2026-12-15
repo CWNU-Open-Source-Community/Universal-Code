@@ -425,15 +425,19 @@ type WorkspaceChangePayload struct {
 // Whole-file actions require a present content field even for an empty file.
 // Keep that distinction when normalized arguments are stored and replayed.
 func (value WorkspaceChangePayload) MarshalJSON() ([]byte, error) {
+	return json.Marshal(value.jsonFields())
+}
+
+func (value WorkspaceChangePayload) jsonFields() any {
 	type payload WorkspaceChangePayload
 	var content *string
 	if value.Action == "create" || value.Action == "replace" || value.Content != "" {
 		content = &value.Content
 	}
-	return json.Marshal(struct {
+	return struct {
 		payload
 		Content *string `json:"content,omitempty"`
-	}{payload(value), content})
+	}{payload(value), content}
 }
 
 type WorkspaceApplyPayload struct {
@@ -632,10 +636,31 @@ func NormalizeAgentCodePayload(name ToolName, payload json.RawMessage) (json.Raw
 	}
 }
 
+// JSON permits these UTF-8 separators. encoding/json always escapes them
+// for JavaScript safety, even with HTML escaping off. Match paired backslashes
+// first so file contents such as the literal "\u2028" stay byte-for-byte intact.
+var fileJSONEscapes = strings.NewReplacer(`\\`, `\\`, `\u2028`, "\u2028", `\u2029`, "\u2029")
+
 func marshalAgentCodePayload(value any) (json.RawMessage, error) {
-	canonical, err := json.Marshal(value)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	change, fileChange := value.(WorkspaceChangePayload)
+	if fileChange {
+		// This JSON goes back through the same decoder before execution.
+		// Escaping every HTML delimiter can triple a valid SVG's size.
+		// Keep the external MarshalJSON representation unchanged.
+		value = change.jsonFields()
+		enc.SetEscapeHTML(false)
+	}
+	if err := enc.Encode(value); err != nil {
 		return nil, err
+	}
+	canonical := bytes.TrimSuffix(buf.Bytes(), []byte{'\n'})
+	if fileChange && bytes.Contains(canonical, []byte(`\u202`)) {
+		canonical = []byte(fileJSONEscapes.Replace(string(canonical)))
+	}
+	if len(canonical) > MaxAgentCodePayloadBytes {
+		return nil, errors.New("normalized agent code tool payload exceeds the byte limit")
 	}
 	if redact.String(string(canonical)) != string(canonical) {
 		return nil, errors.New("agent code tool payload contains secret-like material")
