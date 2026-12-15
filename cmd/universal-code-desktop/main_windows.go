@@ -53,6 +53,33 @@ func checkDesktopPrerequisites() error {
 	})
 }
 
+var errDesktopUpgradeCanceled = errors.New("desktop upgrade canceled")
+
+func confirmDesktopProvider(id, origin string) (bool, error) {
+	return confirmProviderDialog(id, origin, syswindows.MessageBox)
+}
+
+func confirmProviderDialog(id, origin string, show func(syswindows.HWND, *uint16, *uint16, uint32) (int32, error)) (bool, error) {
+	message, err := syswindows.UTF16PtrFromString(fmt.Sprintf(
+		"是否继续使用 Universal-Code 已保存的密钥？\r\n\r\n%s  ·  %s\r\n\r\n"+
+			"旧版密钥会保留。后续请求可能计入不同账户。选择“取消”可退出升级。", id, origin))
+	if err != nil {
+		return false, err
+	}
+	title, err := syswindows.UTF16PtrFromString(app.Name)
+	if err != nil {
+		return false, err
+	}
+	button, err := show(0, message, title, syswindows.MB_OKCANCEL|syswindows.MB_ICONWARNING|syswindows.MB_DEFBUTTON2|syswindows.MB_SETFOREGROUND)
+	if err != nil {
+		return false, err
+	}
+	if button != 1 { // IDOK. Cancellation, ESC and close leave both stores untouched.
+		return false, errDesktopUpgradeCanceled
+	}
+	return true, nil
+}
+
 func reportDesktopStartupFailure(err error) {
 	fmt.Fprintln(os.Stderr, "error:", err)
 	message, messageErr := syswindows.UTF16PtrFromString(desktopStartupFailureMessage(err))
@@ -65,6 +92,10 @@ func reportDesktopStartupFailure(err error) {
 }
 
 func desktopStartupFailureMessage(err error) string {
+	if errors.Is(err, errDesktopHome) {
+		return "Universal-Code 无法打开本地数据目录。\r\n\r\n" +
+			"请关闭其他版本后重试。若有多个数据目录，请将 UNIVERSAL_CODE_HOME 指向要使用的目录。"
+	}
 	if errors.Is(err, errWebView2RuntimeRequired) {
 		return "Universal-Code requires Microsoft Edge WebView2 Runtime " +
 			minimumWebView2RuntimeVersion + " or newer.\r\n\r\n" +

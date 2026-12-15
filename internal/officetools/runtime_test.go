@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
 )
 
 func TestOfficeDirectoryFollowsApplicationHome(t *testing.T) {
@@ -21,6 +23,16 @@ func TestOfficeDirectoryFollowsApplicationHome(t *testing.T) {
 	t.Setenv("UNIVERSAL_CODE_OFFICE_RUNTIME", "")
 	if got, err := DefaultDirectory(); err != nil || got != filepath.Join(root, ".universal-code", "office", "0.2.4") {
 		t.Fatalf("unexpected default runtime path: %q %v", got, err)
+	}
+	previous := filepath.Join(root, homepath.PreviousDir)
+	if err := os.Mkdir(previous, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(previous, homepath.DatabaseName), []byte("upgraded"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := DefaultDirectory(); err != nil || got != filepath.Join(previous, "office", "0.2.4") {
+		t.Fatalf("runtime lost the in-place home: %q %v", got, err)
 	}
 	custom := filepath.Join(root, "custom")
 	t.Setenv("UNIVERSAL_CODE_HOME", " "+custom+" ")

@@ -19,7 +19,7 @@ func TestMigrateGlobalAndHomeScopedCredentials(t *testing.T) {
 	if err := next.Put(ctx, "provider", "opaque-provider"); err != nil {
 		t.Fatal(err)
 	}
-	err := migrate(ctx, prior, next, names, "chatgpt-session-first", "chatgpt-session-new", func(s Store) error {
+	err := migrate(ctx, prior, next, names, "chatgpt-session-first", "chatgpt-session-new", nil, func(s Store) error {
 		for _, name := range names {
 			if _, found, err := prior.Get(ctx, name); err != nil || !found {
 				t.Fatalf("original removed before publication: %s", name)
@@ -73,7 +73,7 @@ func TestMigrateKeepsOriginalsOnFailure(t *testing.T) {
 			if scenario == "readback" {
 				next = corruptingStore{next}
 			}
-			err := migrate(ctx, prior, next, names, "", "", func(s Store) error {
+			err := migrate(ctx, prior, next, names, "", "", nil, func(s Store) error {
 				if scenario == "publish" {
 					return errors.New("injected filesystem failure")
 				}
@@ -97,6 +97,85 @@ func TestMigrateKeepsOriginalsOnFailure(t *testing.T) {
 				}
 				if got, _, _ := next.Get(ctx, "second"); got != "sensitive-existing" {
 					t.Fatal("destination overwritten")
+				}
+			}
+		})
+	}
+}
+
+func TestKeepCurrentOnlyForApprovedAndUnchangedPair(t *testing.T) {
+	for _, tc := range []string{"approved", "declined", "canceled", "changed-previous", "changed-current", "session", "publish-failed"} {
+		t.Run(tc, func(t *testing.T) {
+			ctx := t.Context()
+			prior, next := NewMemoryStore(), NewMemoryStore()
+			name := "provider"
+			if tc == "session" {
+				name = "chatgpt-session-office"
+			}
+			put := func(s Store, value string) {
+				t.Helper()
+				if err := s.Put(ctx, name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			put(prior, "original-value")
+			put(next, "current-value")
+			if err := prior.Put(ctx, "other", "other-value"); err != nil {
+				t.Fatal(err)
+			}
+			calls := 0
+			confirm := func(got string) (bool, error) {
+				calls++
+				if got != name || tc == "session" {
+					t.Fatal("unexpected decision")
+				}
+				switch tc {
+				case "declined":
+					return false, nil
+				case "canceled":
+					return false, context.Canceled
+				case "changed-previous":
+					put(prior, "changed-value")
+				case "changed-current":
+					put(next, "changed-value")
+				}
+				return true, nil
+			}
+			published := false
+			err := migrate(ctx, prior, next, []string{"other", name}, name, name, confirm, func(Store) error {
+				published = true
+				if tc == "publish-failed" {
+					return errors.New("failed to publish")
+				}
+				return nil
+			})
+			if (err == nil) != (tc == "approved") || published != (tc == "approved" || tc == "publish-failed") {
+				t.Fatalf("incorrect publication: %t, %v", published, err)
+			}
+			if tc == "session" && calls != 0 || tc != "session" && calls != 1 {
+				t.Fatalf("decision count: %d", calls)
+			}
+			if err != nil && strings.Contains(err.Error(), "-value") {
+				t.Fatal("error contained a credential")
+			}
+			for which, s := range map[string]Store{"previous": prior, "current": next} {
+				want := "current-value"
+				if which == "previous" {
+					want = "original-value"
+				}
+				if tc == "changed-"+which {
+					want = "changed-value"
+				}
+				if got, found, err := s.Get(ctx, name); err != nil || !found || got != want {
+					t.Fatalf("%s conflict value was replaced or removed", which)
+				}
+			}
+			if tc == "approved" {
+				if _, exists, err := prior.Get(ctx, "other"); err != nil || exists {
+					t.Fatal("unrelated verified migration was skipped")
+				}
+				if got, ok, err := next.Get(ctx, "other"); err != nil || !ok || got != "other-value" {
+					t.Fatal("other credential was not migrated")
 				}
 			}
 		})

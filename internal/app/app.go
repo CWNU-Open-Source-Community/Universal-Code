@@ -23,6 +23,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/mcp"
@@ -291,7 +292,7 @@ func (a *App) newDockerSandboxProposalExecutor() *application.DockerSandboxPropo
 	return executor
 }
 
-// DefaultHome resolves the configured path without reading or migrating files.
+// DefaultHome resolves the configured path without modifying files.
 func DefaultHome() string {
 	if home := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME")); home != "" {
 		return home
@@ -300,20 +301,23 @@ func DefaultHome() string {
 	if err != nil {
 		return ".universal-code"
 	}
-	return filepath.Join(userHome, ".universal-code")
+	return homepath.Default(userHome)
 }
 
 // PrepareHome must precede both the first database open and credential lookup.
 func PrepareHome(ctx context.Context) (string, error) {
+	return PrepareHomeWithProviderConfirmation(ctx, nil)
+}
+
+// PrepareHomeWithProviderConfirmation lets an interactive desktop resolve
+// saved provider conflicts. Unattended callers must leave them unresolved.
+func PrepareHomeWithProviderConfirmation(ctx context.Context, confirm identitymigration.ConfirmProvider) (string, error) {
 	home := DefaultHome()
 	if !filepath.IsAbs(home) {
 		return "", apperror.New(apperror.CodeInvalidArgument, "UNIVERSAL_CODE_HOME must be an absolute path")
 	}
-	home = filepath.Clean(home)
-	if err := identitymigration.Prepare(ctx, home, strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME")) == ""); err != nil {
-		return "", err
-	}
-	return home, nil
+	useDefault := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME")) == ""
+	return identitymigration.Prepare(ctx, filepath.Clean(home), useDefault, confirm)
 }
 
 func (a *App) Close() {
