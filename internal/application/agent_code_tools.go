@@ -208,12 +208,12 @@ func (e *AgentCodeToolExecutor) ExecuteAgentCode(ctx context.Context,
 		autoAuthorized := e.hasFileEditAutoAuthorizationForRun(ctx, result.ID, scope.RunID)
 		if result.Status == fileedit.StatusApplied && replayed {
 			appliedResult := ApplyFileEditResult{Edit: result, Replayed: true, FileWritten: false}
-			value = e.agentCodeAppliedChangeResult(ctx, scope, appliedResult, pathPolicy,
+			editResult := e.agentCodeAppliedChangeResult(ctx, scope, appliedResult, pathPolicy,
 				appliedDiagnosticsFeedback{Status: "unavailable", Reason: "not_captured"}, autoAuthorized)
 			metadata["edit_id"] = result.ID
 			metadata["status"] = result.Status
 			metadata["operation"] = result.Operation
-			encoded, err := json.Marshal(value)
+			encoded, err := marshalAgentCodeEditResult(editResult)
 			return toolgateway.AgentCodeExecutionResult{JSON: string(encoded),
 				Metadata: metadata, Replayed: true}, err
 		}
@@ -222,20 +222,20 @@ func (e *AgentCodeToolExecutor) ExecuteAgentCode(ctx context.Context,
 			if err != nil {
 				return toolgateway.AgentCodeExecutionResult{}, err
 			}
-			value = e.agentCodeAppliedChangeResult(ctx, scope, applied, pathPolicy, baseline, true)
+			editResult := e.agentCodeAppliedChangeResult(ctx, scope, applied, pathPolicy, baseline, true)
 			metadata["edit_id"] = applied.Edit.ID
 			metadata["status"] = applied.Edit.Status
 			metadata["operation"] = applied.Edit.Operation
-			encoded, err := json.Marshal(value)
+			encoded, err := marshalAgentCodeEditResult(editResult)
 			return toolgateway.AgentCodeExecutionResult{JSON: string(encoded),
 				Metadata: metadata, Replayed: applied.Replayed}, err
 		}
-		value = e.agentCodeEditResult(ctx, scope, result,
+		editResult := e.agentCodeEditResult(ctx, scope, result,
 			result.Operation == fileedit.OperationDelete)
 		metadata["edit_id"] = result.ID
 		metadata["status"] = result.Status
 		metadata["operation"] = result.Operation
-		encoded, err := json.Marshal(value)
+		encoded, err := marshalAgentCodeEditResult(editResult)
 		return toolgateway.AgentCodeExecutionResult{JSON: string(encoded),
 			Metadata: metadata, Replayed: replayed}, err
 	case toolgateway.WorkspaceApplyTool:
@@ -270,11 +270,11 @@ func (e *AgentCodeToolExecutor) ExecuteAgentCode(ctx context.Context,
 			if err != nil {
 				return toolgateway.AgentCodeExecutionResult{}, err
 			}
-			value = e.agentCodeEditResult(ctx, scope, result, true)
+			editResult := e.agentCodeEditResult(ctx, scope, result, true)
 			metadata["edit_id"] = result.ID
 			metadata["status"] = result.Status
 			metadata["operation"] = result.Operation
-			encoded, err := json.Marshal(value)
+			encoded, err := marshalAgentCodeEditResult(editResult)
 			return toolgateway.AgentCodeExecutionResult{JSON: string(encoded),
 				Metadata: metadata, Replayed: replayed}, err
 		}
@@ -889,6 +889,19 @@ func (e *AgentCodeToolExecutor) agentCodeEditResult(ctx context.Context,
 			EditID: edit.ID, ExpectedAction: edit.Operation, ExpectedOriginalSHA256: edit.OriginalHash, ExpectedProposedSHA256: edit.ProposedHash}
 	}
 	return result
+}
+
+// A replacement diff can include both file versions. Keep the receipt valid
+// before the gateway's stdout byte limit can cut it mid-JSON. FileEdit still
+// owns the complete diff for review and rollback.
+func marshalAgentCodeEditResult(result map[string]any) ([]byte, error) {
+	encoded, err := json.Marshal(result)
+	if err != nil || len(encoded) <= toolgateway.MaxResultStdoutBytes {
+		return encoded, err
+	}
+	delete(result, "diff")
+	result["diff_omitted"] = true
+	return json.Marshal(result)
 }
 
 func agentCodeApplyResult(result ApplyFileEditResult) map[string]any {

@@ -4,11 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +13,12 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 )
 
 // Exercise the actual streaming decoder, supervisor, checked file gateway and
@@ -30,8 +31,14 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 			st, run, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 100, MaxToolCalls: 100}, "deepseek/"+model, nil)
 			input.Content = "Create demo.html and replace placeholder with final."
 			target := filepath.Join(root, "demo.html")
-			const initial = "<html>placeholder</html>"
-			const final = "<html>final</html>"
+			// A valid first write can still overflow the next provider result:
+			// the JSON-escaped diff is larger than the HTML itself.
+			element := "<path d='M0 0 L80 100 Z' fill='gray'/>"
+			if repeat {
+				element = "<text>中文长文件测试行!</text>"
+			}
+			initial := "<html><title>placeholder</title><svg>" + strings.Repeat(element, 1500) + "</svg></html>"
+			final := strings.Replace(initial, "placeholder", "final", 1)
 			runtimeAuthority := domain.NewExecutionPermissionRuntimeAuthority()
 			caps := domain.ExecutionPermissionRuntimeCapabilities{OperatorApprovalEnabled: true, DangerFullAccessEnabled: true, RuntimeAuthority: runtimeAuthority}
 			selected, err := application.NewRunExecutionPermissionService(st, caps).Change(ctx, application.ChangeRunExecutionPermissionRequest{
@@ -71,12 +78,15 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 				if bytes.Contains(raw, []byte("discard-this-payload")) {
 					t.Error("truncated file arguments reentered prompt")
 				}
+				if n == 2 && (!bytes.Contains(raw, []byte("diff_omitted")) || !bytes.Contains(raw, []byte(fileedit.HashText(initial)))) {
+					t.Error("missing compact file receipt or proposed hash in the next request")
+				}
 				if n == 3 {
 					if !bytes.Contains(raw, []byte("The last response reached its output limit")) {
 						t.Error("no replanning instruction")
 					}
 					if got, err := os.ReadFile(target); err != nil || string(got) != initial {
-						t.Errorf("incomplete change on disk %q: %v", got, err)
+						t.Errorf("incomplete change on disk (%d bytes): %v", len(got), err)
 					}
 				}
 				w := httptest.NewRecorder()
@@ -91,7 +101,9 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 				} else {
 					name := "workspace_change"
 					args := fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"create","path":"demo.html","expected_sha256":"missing","content":%q}`, initial)
-					if n == 2 || (repeat && n == 3) {
+					if n == 1 {
+						amount = 20480
+					} else if n == 2 || (repeat && n == 3) {
 						args = `{"version":"agent-code-tools.v1","action":"propose_patch","path":"demo.html","replacements":[{"old_text":"placeholder","new_text":"` + strings.Repeat("discard-this-payload", 1600)
 						reason = "max_tokens"
 						amount = 8192
@@ -99,7 +111,10 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 						args = fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"propose_patch","path":"demo.html","expected_sha256":%q,"replacements":[{"old_text":"placeholder","new_text":"final","expected_occurrences":1}]}`, fileedit.HashText(initial))
 					}
 					event(map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": fmt.Sprintf("t%d", n), "name": name, "input": map[string]any{}}})
-					event(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": args}})
+					fragments := []rune(args)
+					for pos := 0; pos < len(fragments); pos += 127 {
+						event(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": string(fragments[pos:min(pos+127, len(fragments))])}})
+					}
 				}
 				event(map[string]any{"type": "content_block_stop", "index": 0})
 				event(map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": reason}, "usage": map[string]any{"output_tokens": amount}})
@@ -136,6 +151,15 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// Pages are newest-first. Check the original create, even if the
+			// later patch has a larger diff that was omitted by the gateway.
+			if len(rounds) == 0 || len(rounds[len(rounds)-1].Calls) != 1 {
+				t.Fatal("missing initial file creation")
+			}
+			created := rounds[len(rounds)-1].Calls[0]
+			if len(created.ResultJSON) <= llm.MaxProviderToolResultSize || !strings.Contains(created.ResultJSON, fileedit.HashText(initial)) {
+				t.Fatal("expected the full oversized tool result in the durable record")
+			}
 			got, fileErr := os.ReadFile(target)
 			failure, found, err := st.GetLatestThreadTurnFailure(ctx, input.ThreadID)
 			if err != nil {
@@ -143,10 +167,10 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 			}
 			if repeat {
 				if turnErr == nil || !found || failure.FailureStage != domain.ThreadFailureOutputLimit || requests.Load() != 3 || len(rounds) != 1 || string(current.Status) != "paused" || fileErr != nil || string(got) != initial {
-					t.Fatalf("expected one bounded retry, requests=%d rounds=%d status=%s stage=%q file=%q fileErr=%v turnErr=%v", requests.Load(), len(rounds), current.Status, failure.FailureStage, got, fileErr, turnErr)
+					t.Fatalf("expected one bounded retry, requests=%d rounds=%d status=%s stage=%q fileBytes=%d fileErr=%v turnErr=%v", requests.Load(), len(rounds), current.Status, failure.FailureStage, got, fileErr, turnErr)
 				}
 			} else if turnErr != nil || found || len(rounds) != 2 || requests.Load() != 4 || fileErr != nil || string(got) != final {
-				t.Fatalf("recovery failed, requests=%d rounds=%d status=%s stage=%q file=%q fileErr=%v turnErr=%v", requests.Load(), len(rounds), current.Status, failure.FailureStage, got, fileErr, turnErr)
+				t.Fatalf("recovery failed, requests=%d rounds=%d status=%s stage=%q fileBytes=%d fileErr=%v turnErr=%v", requests.Load(), len(rounds), current.Status, failure.FailureStage, got, fileErr, turnErr)
 			}
 		})
 	}
