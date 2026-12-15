@@ -63,10 +63,20 @@ export function normalizeUniversalCodeGlassSettings(
 }
 
 export function readUniversalCodeGlassSettings(): UniversalCodeGlassSettings {
-  if (typeof window === "undefined") return { ...defaultUniversalCodeGlassSettings };
+  return readStoredGlassSettings() ?? { ...defaultUniversalCodeGlassSettings };
+}
+
+function readStoredGlassSettings(): UniversalCodeGlassSettings | undefined {
+  if (typeof window === "undefined") return;
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(glassStorageKey);
-    if (!raw) return { ...defaultUniversalCodeGlassSettings };
+    raw = window.localStorage.getItem(glassStorageKey);
+  } catch {
+    // An inaccessible store may contain newer edits from another window.
+    return;
+  }
+  if (!raw) return { ...defaultUniversalCodeGlassSettings };
+  try {
     const parsed = JSON.parse(raw) as Partial<UniversalCodeGlassSettings>;
     return normalizeUniversalCodeGlassSettings(parsed);
   } catch {
@@ -87,9 +97,15 @@ function syncGlassVariables(settings: UniversalCodeGlassSettings): void {
 export function applyUniversalCodeGlassSettings(
   next: Partial<UniversalCodeGlassSettings>,
   onSaveError?: () => void,
+  lastVisible: UniversalCodeGlassSettings = defaultUniversalCodeGlassSettings,
 ): UniversalCodeGlassSettings {
-  const normalized = normalizeUniversalCodeGlassSettings({ ...readUniversalCodeGlassSettings(), ...next });
+  const stored = readStoredGlassSettings();
+  const normalized = normalizeUniversalCodeGlassSettings({ ...(stored ?? lastVisible), ...next });
   if (readAppliedTheme() === "glass") syncGlassVariables(normalized);
+  if (!stored) {
+    onSaveError?.();
+    return normalized;
+  }
   try {
     window.localStorage.setItem(glassStorageKey, JSON.stringify(normalized));
   } catch {

@@ -35,7 +35,7 @@ export function GlassSettings() {
     // so changing one slider cannot undo a different window's changes.
     const changes = { ...unsaved, ...patch };
     setUnsaved(null);
-    setGlass(applyUniversalCodeGlassSettings(changes, () => setUnsaved(changes)));
+    setGlass(applyUniversalCodeGlassSettings(changes, () => setUnsaved(changes), glass));
   };
 
   function controlLabel(key: "windowsBackdrop" | "opacity" | "depth" | "imageOpacity", label: string) {

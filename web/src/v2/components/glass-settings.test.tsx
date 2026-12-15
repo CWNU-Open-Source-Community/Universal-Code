@@ -86,6 +86,31 @@ it("merges only edited fields with another window's changes, even after a failed
   expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 75, depth: 36, windowsBackdrop: "mica-alt" });
 });
 
+it("keeps the last visible values when storage becomes unreadable and merges on recovery", () => {
+  localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
+  render(<GlassSettings />);
+  const slider = screen.getByRole("slider", { name: "Glass" });
+  const depth = screen.getByRole("slider", { name: "Depth" });
+  const style = screen.getByRole("combobox", { name: "Windows glass style" });
+  const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+  try {
+    fireEvent.change(slider, { target: { value: "64" } });
+    expect(depth).toHaveValue("82");
+    expect(style).toHaveValue("mica");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    read.mockRestore();
+    write.mockRestore();
+  }
+  localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica-alt" }));
+  fireEvent.change(depth, { target: { value: "36" } });
+  expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 64, depth: 36, windowsBackdrop: "mica-alt" });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 it("keeps changes usable when storage is unavailable and reports invalid local files", async () => {
   const view = render(<GlassSettings />);
   const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("disabled"); });
