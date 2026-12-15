@@ -44,6 +44,27 @@ func supervisorHostStateRole(transport string) string {
 	return "system"
 }
 
+// Once all native pairs for this segment have been compacted, the final
+// user-role message can be a tool receipt rather than a new instruction.
+// Restore that distinction as host state, without promoting any receipt
+// content, specific outcome, historical permission or tool arguments.
+func (plan supervisorSegmentReceipt) continuationFact() string {
+	if len(plan.ReceiptedRounds) == 0 {
+		return ""
+	}
+	for _, round := range plan.NativeRounds {
+		if !round.ProjectHook() {
+			return ""
+		}
+	}
+	for _, round := range plan.ReceiptedRounds {
+		if !round.ProjectHook() {
+			return "Continue the same user turn. The tool receipt represents earlier calls from this turn that no longer fit as native pairs. A recorded_applied observation documents an applied file change. A proposal or a completed call alone does not. Do not repeat completed work. Verify unknown outcomes before relying on them. If the results satisfy the request, answer now. Otherwise continue from those results."
+		}
+	}
+	return ""
+}
+
 // Project request-local facts separately from the reusable instructions and history.
 // The Go budget and permission gates remain authoritative.
 func supervisorRuntimeFacts(request llm.ChatRequest, window llm.ContextWindow, configuredCap, historyEnd int, standardCode *standardCodeSupervisorTurn, readFeedback string) llm.ChatRequest {

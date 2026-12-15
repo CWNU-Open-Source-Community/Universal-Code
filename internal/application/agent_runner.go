@@ -1091,6 +1091,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if replanning {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + outputRecoveryGuidance)
 		}
+		// Include the continuation state before fitting the receipt and the
+		// complete request, so the model and task budgets account for it.
+		if state := receiptPlan.continuationFact(); state != "" {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + state)
+		}
 		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
 		if prepared.codingReplay != nil && receiptedRounds == 0 {
 			modelRequest.Messages = slices.Clone(modelRequest.Messages)

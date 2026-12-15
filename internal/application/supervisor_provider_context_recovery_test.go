@@ -29,6 +29,22 @@ func TestSupervisorContextRecoveryReceiptsPastSmallFirstRound(t *testing.T) {
 	}
 	var before int
 	provider := &scriptedToolProvider{respond: func(req llm.ChatRequest, index int) (*llm.ChatResponse, error) {
+		var states int
+		receipt := false
+		for _, msg := range req.Messages {
+			if msg.Role == "user" && strings.Contains(msg.Content, "tool-segment-receipt-") {
+				receipt = true
+			}
+			if strings.Contains(msg.Content, "Continue the same user turn.") {
+				states++
+				if !receipt || msg.Role != "system" || strings.Contains(msg.Content, "Large local observation") {
+					t.Error("host progress lost its receipt boundary or copied untrusted text")
+				}
+			}
+		}
+		if (index < 3 && states != 0) || (index == 3 && states != 1) {
+			t.Errorf("request %d has %d continuation states", index, states)
+		}
 		switch index {
 		case 0:
 			return toolResponse("small-first", "work_item_create", `{"title":"Observe local file","priority":"high"}`), nil
