@@ -16,7 +16,7 @@ const previousPrefix = "CyberAgentWorkbench/provider/"
 
 // Migrate copies owned entries before publishing the migrated Home. Runtime
 // credential access never searches the retired namespace.
-func Migrate(ctx context.Context, session, newSession string, publish func(Store) error) error {
+func Migrate(ctx context.Context, session, newSession string, keepCurrent KeepCurrent, publish func(Store) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -45,5 +45,5 @@ func Migrate(ctx context.Context, session, newSession string, publish func(Store
 			}
 		}
 	}
-	return migrate(ctx, windowsStore{prefix: previousPrefix}, NewSystemStore(), names, session, newSession, publish)
+	return migrate(ctx, windowsStore{prefix: previousPrefix}, NewSystemStore(), names, session, newSession, keepCurrent, publish)
 }

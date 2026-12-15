@@ -34,7 +34,7 @@ func TestUpgradeReopensApplicationStore(t *testing.T) {
 	if err := original.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := prepare(ctx, home, true, testKeys); err != nil {
+	if _, err := prepare(ctx, home, true, testKeys); err != nil {
 		t.Fatal(err)
 	}
 	next, err := store.Open(filepath.Join(home, DatabaseName))

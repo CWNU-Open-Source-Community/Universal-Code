@@ -8,17 +8,27 @@ import (
 	"strings"
 )
 
+// KeepCurrent asks whether an existing, conflicting credential should remain
+// active. Only the name crosses the Store boundary. A nil policy rejects conflicts.
+type KeepCurrent func(name string) (bool, error)
+
 // Provider, Git and MCP names are global. ChatGPT keys are scoped to a
 // directory. Each Home must migrate its own key when its files are moved.
-func migrate(ctx context.Context, prior, next Store, names []string, session, newSession string, publish func(Store) error) error {
+func migrate(ctx context.Context, prior, next Store, names []string, session, newSession string, keepCurrent KeepCurrent, publish func(Store) error) error {
 	type entry struct {
 		from, to string
 		digest   [sha256.Size]byte
 	}
+	type retained struct {
+		name              string
+		previous, current [sha256.Size]byte
+	}
+	var keep []retained
 	var plan []entry
 	for _, name := range names {
 		to := name
-		if strings.HasPrefix(strings.ToLower(name), "chatgpt-session-") {
+		scoped := strings.HasPrefix(strings.ToLower(name), "chatgpt-session-")
+		if scoped {
 			if !strings.EqualFold(name, session) {
 				continue
 			}
@@ -33,6 +43,17 @@ func migrate(ctx context.Context, prior, next Store, names []string, session, ne
 			return err
 		}
 		if exists && current != value {
+			if keepCurrent != nil && !scoped {
+				approved, err := keepCurrent(name)
+				if err != nil {
+					return err
+				}
+				if approved {
+					// Keep both stores untouched for this name.
+					keep = append(keep, retained{name, sha256.Sum256([]byte(value)), sha256.Sum256([]byte(current))})
+					continue
+				}
+			}
 			return fmt.Errorf("credential %q already exists with a different value in Universal-Code", to)
 		}
 		plan = append(plan, entry{name, to, sha256.Sum256([]byte(value))})
@@ -56,6 +77,17 @@ func migrate(ctx context.Context, prior, next Store, names []string, session, ne
 		}
 		if err != nil || !exists || current != value {
 			return errors.Join(errors.New("cannot verify migrated credential"), err)
+		}
+	}
+	// A decision made while a dialog was open only applies to that pair.
+	for _, item := range keep {
+		old, found, err := prior.Get(ctx, item.name)
+		if err != nil || !found || sha256.Sum256([]byte(old)) != item.previous {
+			return errors.Join(errors.New("previous credential changed during confirmation"), err)
+		}
+		current, found, err := next.Get(ctx, item.name)
+		if err != nil || !found || sha256.Sum256([]byte(current)) != item.current {
+			return errors.Join(errors.New("current credential changed during confirmation"), err)
 		}
 	}
 	if err := publish(next); err != nil {

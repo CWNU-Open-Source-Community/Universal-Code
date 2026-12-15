@@ -604,13 +604,18 @@ func desktopWorkspaceSandboxRuntimeAvailable(config desktopOptions,
 	return desktop.WorkspaceSandboxRuntimeAvailable(config.workspaceSandbox, config.dockerExecution, readiness, docker)
 }
 
+var errDesktopHome = errors.New("could not prepare the application data directory")
+
 func runDesktop(config desktopOptions) error {
 	if err := checkDesktopPrerequisites(); err != nil {
 		return err
 	}
-	homePath, err := app.PrepareHome(context.Background())
+	homePath, err := app.PrepareHomeWithProviderConfirmation(context.Background(), confirmDesktopProvider)
+	if errors.Is(err, errDesktopUpgradeCanceled) {
+		return nil
+	}
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errDesktopHome, err)
 	}
 	config, verificationSettingsStore, err := loadDesktopVerificationPreferences(context.Background(), config, homePath)
 	if err != nil {

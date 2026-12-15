@@ -6,12 +6,49 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/modelregistry"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sqlitepath"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
+
+// Do not offer a provider decision for a Git, MCP or session credential.
+// Only the provider ID and validated origin leave the private database copy.
+func confirmProviderConflict(ctx context.Context, stage, name string, confirm ConfirmProvider) (bool, error) {
+	if !modelregistry.ValidCustomProviderID(name) {
+		return false, nil
+	}
+	db, err := sql.Open("sqlite3", sqlitepath.URI(stage)+"?mode=ro")
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	var value string
+	err = db.QueryRowContext(ctx, "SELECT value FROM provider_setting WHERE key = ?", modelregistry.ProviderDefinitionsSettingKey).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	definitions, err := modelregistry.DecodeProviderDefinitionCollection(value)
+	if err != nil {
+		return false, err
+	}
+	for _, provider := range definitions.Providers {
+		if provider.ID == name {
+			endpoint, err := url.Parse(provider.EndpointURL)
+			if err != nil {
+				return false, err
+			}
+			return confirm(provider.ID, endpoint.Scheme+"://"+endpoint.Host)
+		}
+	}
+	return false, nil
+}
 
 func copyFile(source *os.File, path string) error {
 	target, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -144,6 +181,8 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 	return tx.Commit()
 }
 
+var errCheckpointRoot = errors.New("a workspace with checkpoints is bound to its original path")
+
 // A checkpoint binds both the absolute root and its filesystem identity.
 // Keep its workspace in place rather than invalidating Undo/Redo or re-signing
 // an old restore target. External workspace roots are unaffected.
@@ -166,7 +205,7 @@ func checkCheckpointRoots(ctx context.Context, tx *sql.Tx, moving map[string]str
 			return err
 		}
 		if _, changing := moving[root]; changing {
-			return errors.New("a workspace with checkpoints is bound to its original path")
+			return errCheckpointRoot
 		}
 	}
 	return rows.Err()

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 )
 
@@ -77,7 +78,7 @@ func DefaultDirectory() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		home = filepath.Join(base, ".universal-code")
+		home = homepath.Default(base)
 	}
 	if !filepath.IsAbs(home) {
 		return "", errors.New("Office runtime requires an absolute application home")

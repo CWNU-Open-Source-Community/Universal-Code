@@ -3,11 +3,11 @@ package identitymigration
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 )
@@ -28,6 +28,7 @@ func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer st.Close()
+			storeID := st.DataStoreID()
 			ws := store.WorkspaceRecord{ID: "ws-example", Name: "example", RootPath: root}
 			if err := st.SaveWorkspace(ctx, ws); err != nil {
 				t.Fatal(err)
@@ -59,20 +60,31 @@ func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			parent := filepath.Dir(home)
+			want := home
 			if location == "inside-home" {
-				if err := prepare(ctx, home, true, testKeys); err == nil || !strings.Contains(err.Error(), "UNIVERSAL_CODE_HOME") {
-					t.Fatalf("moving a checkpoint root should require in-place migration: %v", err)
-				}
-				home = old
+				want = old
 			}
-			if err := prepare(ctx, home, location == "external", testKeys); err != nil {
-				t.Fatal(err)
+			for attempt := 1; attempt <= 2; attempt++ {
+				home, err = prepare(ctx, homepath.Default(parent), true, testKeys)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if home != want || homepath.Default(parent) != want {
+					t.Fatalf("startup %d selected %q, want %q", attempt, home, want)
+				}
+			}
+			if _, err := os.Lstat(filepath.Join(old, oldDatabase)); !os.IsNotExist(err) {
+				t.Fatalf("previous database still present: %v", err)
 			}
 			reopened, err := store.Open(filepath.Join(home, DatabaseName))
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer reopened.Close()
+			if storeID == "" || reopened.DataStoreID() != storeID {
+				t.Fatal("checkpoint migration changed the recovery namespace")
+			}
 			before, err := reopened.GetWorkspaceCheckpointSnapshot(ctx, "before")
 			if err != nil {
 				t.Fatal(err)

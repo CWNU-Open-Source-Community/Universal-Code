@@ -19,6 +19,7 @@ import (
 	"github.com/wailsapp/go-webview2/webviewloader"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	syswindows "golang.org/x/sys/windows"
 )
 
 func TestTrustedDesktopRendererHostRejectsBareWailsHost(t *testing.T) {
@@ -51,6 +52,39 @@ func TestDesktopStartupFailureMessageIsBoundedAndPathFree(t *testing.T) {
 		strings.Contains(message, "PRIVATE") || strings.Contains(message, "universal-code.db") ||
 		len(message) > 256 {
 		t.Fatalf("unsafe startup failure message: %q", message)
+	}
+}
+
+func TestProviderDialogRequiresExplicitOK(t *testing.T) {
+	for _, code := range []int32{1, 2, 0, 6} {
+		ok, err := confirmProviderDialog("provider-example", "https://example.com",
+			func(_ syswindows.HWND, message, title *uint16, flags uint32) (int32, error) {
+				if flags&0xf != syswindows.MB_OKCANCEL || flags&0xf00 != syswindows.MB_DEFBUTTON2 {
+					t.Fatal("cancel must be the default")
+				}
+				body := syswindows.UTF16PtrToString(message)
+				if !strings.Contains(body, "provider-example") || !strings.Contains(body, "https://example.com") {
+					t.Fatal("provider identity missing")
+				}
+				return code, nil
+			})
+		if ok != (code == 1) || (code == 1 && err != nil) || (code != 1 && !errors.Is(err, errDesktopUpgradeCanceled)) {
+			t.Fatalf("button %d returned %t, %v", code, ok, err)
+		}
+	}
+	cause := errors.New("dialog unavailable")
+	ok, err := confirmProviderDialog("provider-example", "https://example.com",
+		func(syswindows.HWND, *uint16, *uint16, uint32) (int32, error) { return 0, cause })
+	if ok || !errors.Is(err, cause) {
+		t.Fatal("dialog failure should block migration")
+	}
+}
+
+func TestDesktopHomeFailureOffersRecoveryWithoutPrivatePaths(t *testing.T) {
+	message := desktopStartupFailureMessage(errors.Join(errDesktopHome, errors.New(`C:\PRIVATE\universal-code.db`)))
+	if !strings.Contains(message, "UNIVERSAL_CODE_HOME") || strings.Contains(message, "PRIVATE") ||
+		strings.Contains(message, "INTERNAL") || len(message) > 256 {
+		t.Fatalf("unexpected data directory recovery message: %q", message)
 	}
 }
 
