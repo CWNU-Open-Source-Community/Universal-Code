@@ -11,14 +11,14 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [agent-browser-supervisor-ledger](#agent-browser-supervisor-ledger) | `internal-durable` | Agent browser, Supervisor tool, and persistence maintainers | 13 | true |
 | [agent-scheduling-delivery-ledgers](#agent-scheduling-delivery-ledgers) | `internal-durable` | Agent graph, scheduler, and batch-delivery maintainers | 94 | true |
 | [analyzer-interchange](#analyzer-interchange) | `external-durable` | Analyzer contract maintainers | 40 | true |
-| [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 59 | true |
+| [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 60 | true |
 | [browser-cdp-process-session](#browser-cdp-process-session) | `ephemeral` | Browser runtime maintainers | 24 | false |
 | [browser-ui-evidence-ledgers](#browser-ui-evidence-ledgers) | `internal-durable` | Browser and UI evidence maintainers | 44 | true |
 | [capability-readiness-projection](#capability-readiness-projection) | `projection` | Application readiness maintainers | 6 | true |
 | [chatgpt-account-sessions](#chatgpt-account-sessions) | `internal-durable` | ChatGPT authentication and credential maintainers | 1 | true |
 | [cli-headless-contract](#cli-headless-contract) | `external-durable` | CLI and headless surface maintainers | 2 | true |
 | [control-plane-ledgers](#control-plane-ledgers) | `internal-durable` | Core Go control-plane maintainers | 117 | true |
-| [credential-provider-ledgers](#credential-provider-ledgers) | `internal-durable` | Credential, provider, model-route, and pricing maintainers | 24 | true |
+| [credential-provider-ledgers](#credential-provider-ledgers) | `internal-durable` | Credential, provider, model-route, and pricing maintainers | 25 | true |
 | [desktop-risk-restart-session](#desktop-risk-restart-session) | `ephemeral` | Desktop shell lifecycle maintainers | 2 | false |
 | [desktop-terminal-settings](#desktop-terminal-settings) | `internal-durable` | Desktop terminal maintainers | 1 | true |
 | [desktop-verification-settings](#desktop-verification-settings) | `internal-durable` | Desktop verification settings maintainers | 1 | true |
@@ -285,8 +285,8 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - Class: `internal-durable`
 - Owner: Execution authority and approval maintainers
 - Source of truth: `internal/approval`, `internal/executionauth`, `internal/store`, `internal/toolcontract`
-- Persistence/export boundary: SQLite snapshots preserve permission, profile, interaction, approval, lease, and generation facts. Computer Use app approval hashes persist in the same ledger: computer_use_app_scope.v1 binds the Run, permission/runtime fences, built-in registration and executable app identity in approval_computer_use_app_grant_scopes.scope_fingerprint; computer_use_app_grant.v1 fingerprints grant creation in approval_session_grants.request_fingerprint; computer_use_app_review.v1 binds the exact review request and grant ID in approval_operations.request_fingerprint. Constructors and readers are in internal/approval/computer_use_app.go and internal/store/computer_use_app_approval.go. Real SQLite approval, idempotent review replay, scope separation and revocation evidence is in internal/application/computer_use_app_approval_test.go.
-- Compatibility rule: Authority changes are additive and fail closed; old readers remain for every supported stored snapshot. The Computer Use app identifiers version internal SHA-256 fingerprint domain separators and their ordered field bindings. Retain stored grant evidence and review replay compatibility; decisions continue through the existing MCP and approval-control DTOs.
+- Persistence/export boundary: SQLite snapshots preserve permission, profile, interaction, approval, lease, and generation facts. Computer Use app approval hashes persist in the same ledger: computer_use_app_scope.v1 binds the Run, permission/runtime fences, built-in registration and executable app identity in approval_computer_use_app_grant_scopes.scope_fingerprint; computer_use_app_grant.v1 fingerprints grant creation in approval_session_grants.request_fingerprint; computer_use_app_review.v1 binds the exact review request and grant ID in approval_operations.request_fingerprint. Constructors and readers are in internal/approval/computer_use_app.go and internal/store/computer_use_app_approval.go. Real SQLite approval, idempotent review replay, scope separation and revocation evidence is in internal/application/computer_use_app_approval_test.go. Run creation and Thread model selection bind an explicit reasoning effort to the operation fingerprint.
+- Compatibility rule: Authority changes are additive and fail closed; old readers remain for every supported stored snapshot. The Computer Use app identifiers version internal SHA-256 fingerprint domain separators and their ordered field bindings. Retain stored grant evidence and review replay compatibility; decisions continue through the existing MCP and approval-control DTOs. An absent override preserves the original fingerprint. Replay must match the effort recorded with the request.
 - Retirement gate (`migration-or-retention`): ADR-backed retirement decision and rollback path; Old-version fixtures remain until every supported source is migrated or retained; Reader history is append-only; retirement requires migration or retention evidence
 - Writers:
   - `authority-approval-ledgers-writer` (`v1`, write-current) at `internal/application`
@@ -294,13 +294,15 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `approval-preference-writer` (`v2`, write-new) at `internal/application/run_execution_permission.go`
   - `computer-use-app-scope-fingerprint-writer` (`v1`, write-current) at `internal/approval/computer_use_app.go`
   - `computer-use-app-grant-fingerprint-writer` (`v1`, write-current) at `internal/store/computer_use_app_approval.go`
+  - `model-reasoning-effort-writer` (`v1`, write-current) at `internal/domain/thread_model_route.go`
 - Readers:
   - `authority-approval-ledgers-reader` (`v1`, active) at `internal/store`
   - `universal-tool-binding-reader` (`v1`, active) at `internal/executionauth`
   - `approval-preference-reader` (`v1, v2`, active) at `internal/domain`
   - `computer-use-app-grant-fingerprint-reader` (`v1`, active) at `internal/store/computer_use_app_approval.go`
+  - `model-reasoning-effort-reader` (`v1`, active) at `internal/store/run_creation_operations.go`
 
-<details><summary>59 active identifiers</summary>
+<details><summary>60 active identifiers</summary>
 
 - `approval_grant_consumption.v1`
 - `approval_grant_operation_key.v1`
@@ -312,6 +314,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `computer_use_app_scope.v1`
 - `executionauth.authorization.v1`
 - `full-cdp-session-operation.v1`
+- `model_reasoning_effort.v1`
 - `once_command.v1`
 - `once_command_policy.v1`
 - `operator_steering_cancellation_operation.v1`
@@ -713,17 +716,19 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - Class: `internal-durable`
 - Owner: Credential, provider, model-route, and pricing maintainers
 - Source of truth: `internal/credential`, `internal/modelregistry`, `internal/store`, `internal/webevidence`
-- Persistence/export boundary: Secret-free references, provider diagnostics, qualifications, and declared snapshots survive restart.
-- Compatibility rule: Never weaken credential separation or qualification; retain readers for every supported stored snapshot.
+- Persistence/export boundary: Secret-free references, provider diagnostics, qualifications, and declared snapshots survive restart. Model discovery stores only the binding digest and credential revision, token limits and validated effort levels in provider settings.
+- Compatibility rule: Never weaken credential separation or qualification; retain readers for every supported stored snapshot. Ignore stale or invalid model discovery hints. An empty effort list revokes support, while an absent list supplies no evidence.
 - Retirement gate (`migration-or-retention`): ADR-backed retirement decision and rollback path; Old-version fixtures remain until every supported source is migrated or retained; Reader history is append-only; retirement requires migration or retention evidence
 - Writers:
   - `credential-provider-ledgers-writer` (`v1`, write-current) at `internal/application`
   - `chatgpt-runtime-binding-writer` (`v1`, write-current) at `internal/modelregistry/chatgpt.go`
+  - `configured-model-discovery-writer` (`v1`, write-current) at `internal/modelregistry/reasoning_probe.go`
 - Readers:
   - `credential-provider-ledgers-reader` (`v1`, active) at `internal/store`
   - `chatgpt-runtime-binding-reader` (`v1`, active) at `internal/llm/provider_runtime.go`
+  - `configured-model-discovery-reader` (`v1`, active) at `internal/modelregistry/reasoning_probe_store.go`
 
-<details><summary>24 active identifiers</summary>
+<details><summary>25 active identifiers</summary>
 
 - `anthropic_native_search.v1`
 - `anthropic_native_search_cache.v1`
@@ -732,6 +737,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `model_cancellation_operation.v1`
 - `model_cancellation_request.v1`
 - `model_context_window.v1`
+- `model_discovery.v1`
 - `model_harness_probe.v1`
 - `provider-search-adapter.v1`
 - `provider-search-binding.v1`

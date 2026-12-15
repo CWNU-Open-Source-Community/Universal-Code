@@ -429,6 +429,14 @@
             1
           ],
           "mode": "write-current"
+        },
+        {
+          "id": "model-reasoning-effort-writer",
+          "source": "internal/domain/thread_model_route.go",
+          "versions": [
+            1
+          ],
+          "mode": "write-current"
         }
       ],
       "readers": [
@@ -464,11 +472,19 @@
             1
           ],
           "status": "active"
+        },
+        {
+          "id": "model-reasoning-effort-reader",
+          "source": "internal/store/run_creation_operations.go",
+          "versions": [
+            1
+          ],
+          "status": "active"
         }
       ],
       "persisted_or_exported": true,
-      "persistence_boundary": "SQLite snapshots preserve permission, profile, interaction, approval, lease, and generation facts. Computer Use app approval hashes persist in the same ledger: computer_use_app_scope.v1 binds the Run, permission/runtime fences, built-in registration and executable app identity in approval_computer_use_app_grant_scopes.scope_fingerprint; computer_use_app_grant.v1 fingerprints grant creation in approval_session_grants.request_fingerprint; computer_use_app_review.v1 binds the exact review request and grant ID in approval_operations.request_fingerprint. Constructors and readers are in internal/approval/computer_use_app.go and internal/store/computer_use_app_approval.go. Real SQLite approval, idempotent review replay, scope separation and revocation evidence is in internal/application/computer_use_app_approval_test.go.",
-      "compatibility_rule": "Authority changes are additive and fail closed; old readers remain for every supported stored snapshot. The Computer Use app identifiers version internal SHA-256 fingerprint domain separators and their ordered field bindings. Retain stored grant evidence and review replay compatibility; decisions continue through the existing MCP and approval-control DTOs.",
+      "persistence_boundary": "SQLite snapshots preserve permission, profile, interaction, approval, lease, and generation facts. Computer Use app approval hashes persist in the same ledger: computer_use_app_scope.v1 binds the Run, permission/runtime fences, built-in registration and executable app identity in approval_computer_use_app_grant_scopes.scope_fingerprint; computer_use_app_grant.v1 fingerprints grant creation in approval_session_grants.request_fingerprint; computer_use_app_review.v1 binds the exact review request and grant ID in approval_operations.request_fingerprint. Constructors and readers are in internal/approval/computer_use_app.go and internal/store/computer_use_app_approval.go. Real SQLite approval, idempotent review replay, scope separation and revocation evidence is in internal/application/computer_use_app_approval_test.go. Run creation and Thread model selection bind an explicit reasoning effort to the operation fingerprint.",
+      "compatibility_rule": "Authority changes are additive and fail closed; old readers remain for every supported stored snapshot. The Computer Use app identifiers version internal SHA-256 fingerprint domain separators and their ordered field bindings. Retain stored grant evidence and review replay compatibility; decisions continue through the existing MCP and approval-control DTOs. An absent override preserves the original fingerprint. Replay must match the effort recorded with the request.",
       "retirement_gate": {
         "mode": "migration-or-retention",
         "requirements": [
@@ -488,6 +504,7 @@
         "computer_use_app_scope.v1",
         "executionauth.authorization.v1",
         "full-cdp-session-operation.v1",
+        "model_reasoning_effort.v1",
         "once_command.v1",
         "once_command_policy.v1",
         "operator_steering_cancellation_operation.v1",
@@ -1182,6 +1199,14 @@
             1
           ],
           "mode": "write-current"
+        },
+        {
+          "id": "configured-model-discovery-writer",
+          "source": "internal/modelregistry/reasoning_probe.go",
+          "versions": [
+            1
+          ],
+          "mode": "write-current"
         }
       ],
       "readers": [
@@ -1200,11 +1225,19 @@
             1
           ],
           "status": "active"
+        },
+        {
+          "id": "configured-model-discovery-reader",
+          "source": "internal/modelregistry/reasoning_probe_store.go",
+          "versions": [
+            1
+          ],
+          "status": "active"
         }
       ],
       "persisted_or_exported": true,
-      "persistence_boundary": "Secret-free references, provider diagnostics, qualifications, and declared snapshots survive restart.",
-      "compatibility_rule": "Never weaken credential separation or qualification; retain readers for every supported stored snapshot.",
+      "persistence_boundary": "Secret-free references, provider diagnostics, qualifications, and declared snapshots survive restart. Model discovery stores only the binding digest and credential revision, token limits and validated effort levels in provider settings.",
+      "compatibility_rule": "Never weaken credential separation or qualification; retain readers for every supported stored snapshot. Ignore stale or invalid model discovery hints. An empty effort list revokes support, while an absent list supplies no evidence.",
       "retirement_gate": {
         "mode": "migration-or-retention",
         "requirements": [
@@ -1221,6 +1254,7 @@
         "model_cancellation_operation.v1",
         "model_cancellation_request.v1",
         "model_context_window.v1",
+        "model_discovery.v1",
         "model_harness_probe.v1",
         "provider-search-adapter.v1",
         "provider-search-binding.v1",
