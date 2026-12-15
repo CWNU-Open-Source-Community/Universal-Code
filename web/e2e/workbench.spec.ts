@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { components } from "../src/api/schema.js";
-import { backgroundAlpha, themeColor } from "./theme-colors.js";
+import { backgroundAlpha, controlPaint, themeColor } from "./theme-colors.js";
 
 type Metadata = { workspace: string; read_token: string; control_token: string };
 const metadata = () => JSON.parse(process.env.WORKBENCH_JOURNEY_METADATA!) as Metadata;
@@ -719,6 +719,46 @@ test("a stopped turn checks delivery once and keeps the next draft editable", as
   }
   expect(posts).toBe(1);
   expect(inspections).toBe(1);
+});
+
+test("transparent Mist keeps the conversation and its queue legible over a white desktop", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("universal-code.theme", "glass");
+    localStorage.setItem("universal-code.glass", JSON.stringify({ systemGlass: false, opacity: 20 }));
+  });
+  await connect(page);
+  await importProject(page);
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-universal-code-glass-mode", "transparent");
+  await root.evaluate(el => (el as HTMLElement).style.background = "white");
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("JOURNEY_STOP: Check message contrast.");
+  const send = page.getByRole("button", { name: "发送消息", exact: true });
+  await send.click();
+  const stop = page.getByRole("button", { name: "停止当前执行", exact: true });
+  try {
+    await page.getByRole("textbox", { name: "继续对话", exact: true }).fill("Check pending messages");
+    await send.click();
+    const queue = page.getByRole("button", { name: /^待处理 1 条/u });
+    await expect(queue).toBeVisible();
+    await page.mouse.move(0, 0);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const content = page.locator(".v2-conversation-content");
+      const prose = await controlPaint(content, "block");
+      const bubble = await controlPaint(content.locator(".v2-user-bubble").first());
+      const queued = await controlPaint(queue);
+      await page.screenshot({ path: info.outputPath("mist-chat-" + width + ".png"), animations: "disabled" });
+      await info.attach("mist-chat-paint-" + width, {
+        body: JSON.stringify({ prose, bubble, queued }), contentType: "application/json",
+      });
+      expect.soft(prose.contrast, "Conversation at " + width).toBeGreaterThanOrEqual(4.5);
+      expect.soft(bubble.contrast, "User bubble at " + width).toBeGreaterThanOrEqual(4.5);
+      expect.soft(queued.contrast, "Queue at " + width).toBeGreaterThanOrEqual(4.5);
+      expect(await content.evaluate(el => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    if (await stop.isVisible()) await stop.click();
+  }
 });
 
 test("queued message edits retain the composer and conversation after reload", async ({ page }, info) => {

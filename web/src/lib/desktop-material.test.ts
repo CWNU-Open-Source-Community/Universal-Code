@@ -73,9 +73,29 @@ describe("desktop window material", () => {
     vi.runAllTimers();
     expect(send.mock.calls.map(call => call[2])).toEqual(["mica-alt", "accent", "accent"]);
     expect(send.mock.calls[2][1]).toBe(send.mock.calls[1][1]);
-    expect(remove).toHaveBeenCalledTimes(2);
+    expect(remove).toHaveBeenCalledOnce(); // The current mode can still be acknowledged.
     expect(document.documentElement.dataset.windowMaterial).toBe("unavailable");
     expect(document.documentElement.hasAttribute("data-mist-preview")).toBe(false);
+  });
+
+  it("accepts a late native reply after a timeout, but never after switching away", () => {
+    const { send, remove, reply } = mockDesktop();
+    setDesktopWindowMaterial("mica");
+    const first = send.mock.calls[0][1];
+    vi.runAllTimers();
+    expect(document.documentElement.dataset.windowMaterial).toBe("unavailable");
+    reply()(first, "acrylic");
+    expect(document.documentElement.dataset.windowMaterial).toBe("acrylic");
+    expect(remove).toHaveBeenCalledOnce();
+    setDesktopWindowMaterial("accent");
+    const late = reply();
+    vi.runAllTimers();
+    setDesktopWindowMaterial("default");
+    late(send.mock.calls[2][1], "accent");
+    expect(document.documentElement.dataset.windowMaterial).toBeUndefined();
+    expect(remove).toHaveBeenCalledTimes(2);
+    vi.runAllTimers();
+    expect(remove).toHaveBeenCalledTimes(3);
   });
 
   it("does not announce the previous material as a fallback during a switch", async () => {

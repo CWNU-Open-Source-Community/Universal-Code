@@ -19,7 +19,7 @@ export function GlassSettings() {
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [glass, setGlass] = useState(readUniversalCodeGlassSettings);
-  const [saveError, setSaveError] = useState(false);
+  const [unsaved, setUnsaved] = useState<Partial<UniversalCodeGlassSettings> | null>(null);
   const image = useGlassBackground();
   const actual = useDesktopWindowMaterial();
   const browserPreview = !actual && !window.runtime?.EventsOn && !window.runtime?.EventsEmit;
@@ -31,8 +31,11 @@ export function GlassSettings() {
     "mica-alt": "Mica Alt",
   };
   const update = (patch: Partial<UniversalCodeGlassSettings>) => {
-    setSaveError(false);
-    setGlass(applyUniversalCodeGlassSettings({ ...glass, ...patch }, () => setSaveError(true)));
+    // The storage helper reads the latest values. Retry only our unsaved edits
+    // so changing one slider cannot undo a different window's changes.
+    const changes = { ...unsaved, ...patch };
+    setUnsaved(null);
+    setGlass(applyUniversalCodeGlassSettings(changes, () => setUnsaved(changes)));
   };
 
   function controlLabel(key: "windowsBackdrop" | "opacity" | "depth" | "imageOpacity", label: string) {
@@ -111,7 +114,7 @@ export function GlassSettings() {
       : image.error === "restore" ? t("无法加载背景图片，请更换或移除。", "Could not load the background. Replace or remove it.")
         : t("无法读写背景图片，请检查本机存储后重试。", "Could not access the image. Check local storage and try again.")}</p>}
     {image.name && slider("imageOpacity", t("图片不透明度", "Image opacity"))}
-    {saveError && <p role="alert">{t("无法保存玻璃设置，请检查本机存储后重试。",
+    {unsaved && <p role="alert">{t("无法保存玻璃设置，请检查本机存储后重试。",
       "Could not save glass settings. Check local storage and try again.")}</p>}
   </section>;
 }

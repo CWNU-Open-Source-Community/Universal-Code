@@ -22,16 +22,19 @@ export function backgroundAlpha(surface: Locator) {
   });
 }
 
-// Sample the painted padding (or the trailing space of full-width labels) to include all layers.
-export async function controlPaint(control: Locator) {
+// Sample painted padding, away from glyphs and borders. The transcript has
+// block padding but its trailing edge can belong to a right-aligned bubble.
+export async function controlPaint(control: Locator, sample: "inline" | "block" = "inline") {
   const png = await control.screenshot({ scale: "css", animations: "disabled" });
-  return control.evaluate(async (el, base64) => {
+  return control.evaluate(async (el, { base64, sample }) => {
     const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
     const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-    const padding = parseFloat(getComputedStyle(el).paddingInlineStart);
-    const x = padding ? Math.floor(padding / 2) : image.width - 1;
-    ctx.drawImage(image, x, Math.floor(image.height / 2), 1, 1, 0, 0, 1, 1);
+    const style = getComputedStyle(el);
+    const padding = parseFloat(style.paddingInlineStart);
+    const x = sample === "block" ? Math.floor(image.width / 2) : padding ? Math.floor(padding / 2) : image.width - 1;
+    const y = sample === "block" ? Math.floor(parseFloat(style.paddingBlockStart) / 2) : Math.floor(image.height / 2);
+    ctx.drawImage(image, x, y, 1, 1, 0, 0, 1, 1);
     image.close();
     const pixel = () => ctx.getImageData(0, 0, 1, 1).data;
     const luminance = () => {
@@ -46,5 +49,5 @@ export async function controlPaint(control: Locator) {
     const ink = luminance();
     return { color, backgroundColor, boxShadow, borderTop, rgb: Array.from(pixel().slice(0, 3)),
       contrast: (Math.max(base, ink) + 0.05) / (Math.min(base, ink) + 0.05) };
-  }, png.toString("base64"));
+  }, { base64: png.toString("base64"), sample });
 }

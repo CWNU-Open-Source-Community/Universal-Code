@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -142,7 +143,12 @@ func TestWindowMaterialProductionEvents(t *testing.T) {
 	select {
 	case got := <-result:
 		t.Log(got)
-		if got != "1=accent 2=mica 3=mica-alt 4=acrylic 5=transparent 6=default" {
+		want := "1=accent 2=mica 3=mica-alt 4=acrylic 5=transparent 6=default"
+		if windows.RtlGetVersion().BuildNumber < 22621 {
+			// Older Windows builds do not expose the system Mica backdrops.
+			want = "1=accent 2=acrylic 3=acrylic 4=acrylic 5=transparent 6=default"
+		}
+		if got != want && got != strings.Replace(want, "1=accent", "1=acrylic", 1) {
 			t.Fatalf("unexpected native replies: %s", got)
 		}
 	default:

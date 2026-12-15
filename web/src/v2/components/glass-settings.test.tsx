@@ -72,6 +72,20 @@ it("exposes image controls only for a chosen image and resets image opacity inde
   expect(save).toHaveBeenLastCalledWith(null);
 });
 
+it("merges only edited fields with another window's changes, even after a failed write", () => {
+  render(<GlassSettings />);
+  localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
+  fireEvent.change(screen.getByRole("slider", { name: "Glass" }), { target: { value: "64" } });
+  expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 64, depth: 82, windowsBackdrop: "mica" });
+  expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("82");
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "36" } });
+  blocked.mockRestore();
+  localStorage.setItem("universal-code.glass", JSON.stringify({ opacity: 64, windowsBackdrop: "mica-alt" }));
+  fireEvent.change(screen.getByRole("slider", { name: "Glass" }), { target: { value: "75" } });
+  expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 75, depth: 36, windowsBackdrop: "mica-alt" });
+});
+
 it("keeps changes usable when storage is unavailable and reports invalid local files", async () => {
   const view = render(<GlassSettings />);
   const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("disabled"); });

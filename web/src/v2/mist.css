@@ -29,17 +29,20 @@
     --v2-control-hover: var(--universal-code-control-hover);
   }
   /* In transparent mode a white desktop is not blurred or dimmed by DWM.
-     Limit the backing to the reading column and navigation.
+     Back just the text, controls and navigation, leaving the gutters clear.
      As window tint increases less local tint is needed. */
   :root[data-universal-code-theme="glass"]:is(
     [data-universal-code-glass-mode="transparent"], [data-window-material="transparent"], [data-window-material="unavailable"]
   ) {
     --mist-reading-panel: rgb(43 44 48 / calc(.765 - .43 * var(--mist-opacity, .2)));
 
-    & :is(.v2-page-column, .v2-sidebar) {
+    & :is(.v2-page-column, .v2-sidebar, .v2-conversation-main-column, .v2-titlebar) {
       --v2-muted: #e9e9ec;
     }
-    & .v2-page-column { isolation: isolate; position: relative; }
+    & :is(.v2-titlebar, .v2-conversation-header) { background: var(--mist-reading-panel); }
+    & :is(.v2-page-column, .v2-conversation-content) { isolation: isolate; position: relative; }
+    & .v2-conversation-content::before,
+    & .v2-conversation-main-column > .v2-composer-dock::before,
     & .v2-page-column::before,
     & .v2-sidebar::before {
       content: "";
@@ -55,6 +58,26 @@
       inset-inline: clamp(-22px, -3cqi, -10px);
     }
     & .v2-sidebar::before { inset: 5px; }
+    @container conversation (max-width: 600px) {
+      /* On narrow panes the scroller takes the rest of the gutter. */
+      & .v2-conversation-content { box-sizing: border-box; padding-inline: 8px; }
+    }
+    & .v2-conversation-content::before {
+      z-index: -1;
+      inset-block: 6px;
+      inset-inline: max(-16px, 12px - var(--v2-chat-gutter));
+    }
+    & .v2-queued-messages {
+      background: rgb(20 21 25 / 10%);
+      border-color: transparent;
+    }
+    /* One backing for the queue, live status and footer, even when a
+       pending message expands for editing. Do not change scroll geometry. */
+    & .v2-conversation-main-column > .v2-composer-dock::before {
+      z-index: -1;
+      inset-block: 0 6px;
+      inset-inline: max(8px, (100% - var(--v2-composer-width)) / 2 - 16px);
+    }
   }
   /* Windows composites the desktop after Chromium. Keep a fine edge on
      exposed labels instead of darkening the transparent panes. */

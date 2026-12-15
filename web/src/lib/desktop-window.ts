@@ -44,7 +44,8 @@ export function setDesktopWindowTheme(theme: "light" | "dark" | "glass"): void {
 const materialEvent = "universal-code:window-material";
 let lastID = 0;
 let requested: DesktopWindowMaterial | undefined;
-let cancelPending: (() => void) | undefined;
+let stopListening: (() => void) | undefined;
+let awaitingMaterial = false;
 
 function subscribeToMaterial(notify: () => void): () => void {
   const observer = new MutationObserver(notify);
@@ -59,7 +60,7 @@ function subscribeToMaterial(notify: () => void): () => void {
 export function useDesktopWindowMaterial(): AppliedMaterial | undefined {
   // Keep the old material painted during a switch, without announcing it as a fallback.
   return useSyncExternalStore(subscribeToMaterial, () =>
-    cancelPending ? undefined : document.documentElement.dataset.windowMaterial as AppliedMaterial | undefined);
+    awaitingMaterial ? undefined : document.documentElement.dataset.windowMaterial as AppliedMaterial | undefined);
 }
 
 export function setDesktopWindowMaterial(mode: DesktopWindowMaterial): void {
@@ -69,15 +70,16 @@ export function setDesktopWindowMaterial(mode: DesktopWindowMaterial): void {
   // a transparent WebView while a material is being applied or retried.
   root.toggleAttribute("data-mist-preview", mode !== "default" && !window.runtime);
   if (!EventsOn || !EventsEmit) {
-    cancelPending?.();
+    stopListening?.();
     requested = undefined;
     delete root.dataset.windowMaterial;
     return;
   }
   // Opacity, depth and image changes are paint-only, including during a drag.
   if (requested === mode) return;
-  cancelPending?.();
+  stopListening?.();
   requested = mode;
+  awaitingMaterial = mode !== "default";
   if (mode === "default") delete root.dataset.windowMaterial;
 
   // Wails schedules handlers independently. Keep the order across webview reloads.
@@ -88,17 +90,26 @@ export function setDesktopWindowMaterial(mode: DesktopWindowMaterial): void {
   const dispose = () => {
     window.clearTimeout(timer);
     unsubscribe?.();
-    cancelPending = undefined;
+    stopListening = undefined;
+    awaitingMaterial = false;
   };
-  cancelPending = dispose;
+  stopListening = dispose;
   const finish = (actual: AppliedMaterial) => {
-    if (cancelPending !== dispose) return;
+    if (stopListening !== dispose) return;
     dispose();
     if (mode !== "default") root.dataset.windowMaterial = actual;
   };
   const send = (retry: boolean) => {
     // OnStartup can still be registering the listener at first paint.
-    timer = window.setTimeout(() => retry ? finish("unavailable") : send(true), retry ? 1800 : 550);
+    timer = window.setTimeout(() => {
+      if (stopListening !== dispose) return;
+      if (!retry) return send(true);
+      if (mode === "default") return dispose();
+      // A timeout does not cancel native work. Keep just the latest listener
+      // until the real reply replaces the provisional fallback or the mode changes.
+      awaitingMaterial = false;
+      root.dataset.windowMaterial = "unavailable";
+    }, retry ? 1800 : 550);
     try {
       EventsEmit(materialEvent, id, mode);
     } catch {
