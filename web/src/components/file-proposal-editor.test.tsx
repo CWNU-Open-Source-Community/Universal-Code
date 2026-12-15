@@ -35,6 +35,8 @@ describe("FileProposalEditor", () => {
     await user.type(editor, "after");
     editor.setSelectionRange(7, 12);
     editor.scrollTop = 22;
+    await act(async () => { applyUniversalCodeTheme("glass", false); });
+    expect(editor).toHaveAttribute("data-theme", "vs-dark");
     await act(async () => { applyUniversalCodeTheme("sketchbook", false); });
     expect(screen.getByLabelText("Monaco proposal editor")).toBe(editor);
     expect(editor).toHaveAttribute("data-theme", "vs");

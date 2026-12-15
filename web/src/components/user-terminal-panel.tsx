@@ -82,36 +82,12 @@ export function terminalXtermTheme(theme: UniversalCodeTheme): ITheme {
       brightWhite: "#111111",
     };
   }
-  if (theme === "glass") {
-    return {
-      background: "#eff1f5",
-      foreground: "#30363d",
-      cursor: "#30363d",
-      cursorAccent: "#eff1f5",
-      selectionBackground: "#30363d26",
-      black: "#30363d",
-      red: "#d20f39",
-      green: "#166534",
-      yellow: "#854d0e",
-      blue: "#1e66f5",
-      magenta: "#8839ef",
-      cyan: "#179299",
-      white: "#5c5f77",
-      brightBlack: "#697078",
-      brightRed: "#b91c1c",
-      brightGreen: "#15803d",
-      brightYellow: "#92400e",
-      brightBlue: "#1d4ed8",
-      brightMagenta: "#7e22ce",
-      brightCyan: "#0e7490",
-      brightWhite: "#1f2328",
-    };
-  }
+  const background = theme === "glass" ? "#1b2027" : "#181818";
   return {
-    background: "#181818",
-    foreground: "#ededed",
+    background,
+    foreground: theme === "glass" ? "#eef5fb" : "#ededed",
     cursor: "#ededed",
-    cursorAccent: "#181818",
+    cursorAccent: background,
     selectionBackground: "#ffffff38",
     black: "#181818",
     red: "#ef6b5d",

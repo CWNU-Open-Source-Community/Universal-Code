@@ -4,21 +4,14 @@ import { ArchiveRestore, ArrowRight, Blocks, Box, Cpu, Globe, History, Search, S
 import type { APIClient } from "../../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadView, WebAccessMode, WorkspaceView } from "../../api/types";
 import {
-  applyUniversalCodeGlassSettings,
   applyUniversalCodeTheme,
-  defaultUniversalCodeGlassSettings,
   defaultUniversalCodeReviewColors,
-  universalCodeGlassPresets,
   universalCodeThemes,
-  readUniversalCodeGlassSettings,
   readUniversalCodeReviewColors,
   readUniversalCodeThemePreference,
-  resetUniversalCodeGlassSettings,
   resetUniversalCodeReviewColors,
   saveUniversalCodeReviewColors,
   useUniversalCodeTheme,
-  type UniversalCodeGlassPreset,
-  type UniversalCodeGlassSettings,
   type UniversalCodeReviewColors,
   type UniversalCodeTheme,
   type UniversalCodeThemePreference,
@@ -37,6 +30,7 @@ import { V2ProjectlessDirectorySettings } from "./projectless-directory-settings
 import { webAccessModeLabel } from "./web-access-mode";
 import { V2WebAccessSettings } from "./web-access-settings";
 import { TypographySettingsPanel } from "./typography-settings";
+import { GlassSettings } from "./glass-settings";
 import { desktopBridgeAvailable } from "../../lib/desktop-bridge";
 import { useLocale } from "../../lib/locale";
 import type { ProjectSkillChoice } from "../../api/project-skills";
@@ -185,7 +179,6 @@ function AppearanceSettings() {
     sketchbook: t("速写本", "Sketchbook"),
   };
   const [theme, setTheme] = useState<UniversalCodeThemePreference>(() => readUniversalCodeThemePreference());
-  const [glass, setGlass] = useState<UniversalCodeGlassSettings>(() => readUniversalCodeGlassSettings());
   const appliedTheme = useUniversalCodeTheme();
   const [reviewColors, setReviewColors] = useState<UniversalCodeReviewColors>(() => readUniversalCodeReviewColors()[appliedTheme]);
   useEffect(() => {
@@ -195,28 +188,6 @@ function AppearanceSettings() {
     setTheme(next);
     applyUniversalCodeTheme(next);
   };
-  const updateGlass = (patch: Partial<UniversalCodeGlassSettings>) => {
-    setGlass(applyUniversalCodeGlassSettings(patch));
-  };
-  const applyPreset = (preset: UniversalCodeGlassPreset) => {
-    updateGlass(universalCodeGlassPresets[preset]);
-  };
-  const resetGlass = () => {
-    setGlass(resetUniversalCodeGlassSettings());
-  };
-  const activePreset: UniversalCodeGlassPreset | null =
-    (["clear", "standard", "frosted"] as const).find(
-      (key) =>
-        glass.blur === universalCodeGlassPresets[key].blur &&
-        glass.frost === universalCodeGlassPresets[key].frost &&
-        glass.brightness === universalCodeGlassPresets[key].brightness,
-    ) ?? null;
-  const isDefaultGlass =
-    glass.mode === defaultUniversalCodeGlassSettings.mode &&
-    glass.blur === defaultUniversalCodeGlassSettings.blur &&
-    glass.frost === defaultUniversalCodeGlassSettings.frost &&
-    glass.brightness === defaultUniversalCodeGlassSettings.brightness &&
-    glass.glow === defaultUniversalCodeGlassSettings.glow;
   const updateReviewColor = (key: "add" | "remove", value: string) => {
     setReviewColors(saveUniversalCodeReviewColors(appliedTheme, key === "add" ? { add: value } : { remove: value }));
   };
@@ -239,54 +210,7 @@ function AppearanceSettings() {
           <strong>{themeLabels[option]}</strong>
         </button>)}</div>
     </section>
-    {theme === "glass" && <section className="v2-settings-section" aria-label={t("雾透玻璃参数", "Mist glass tuning")}>
-      <header className="v2-settings-heading"><h2>{t("雾透材质", "Mist material")}</h2>
-        <button className="v2-setting-link" disabled={isDefaultGlass} onClick={resetGlass} type="button">{t("还原默认值", "Reset material")}</button>
-      </header>
-      <div className="v2-settings-card v2-glass-settings-card">
-        <SettingRow title={t("玻璃模式", "Glass mode")}>
-          <div className="v2-setting-segmented" role="group" aria-label={t("玻璃模式", "Glass mode")}>
-            <button aria-pressed={glass.mode === "mica"} onClick={() => updateGlass({ mode: "mica" })} type="button">{t("云母效果", "Mica")}</button>
-            <button aria-pressed={glass.mode === "compat"} onClick={() => updateGlass({ mode: "compat" })} type="button">{t("兼容模式", "Compat")}</button>
-          </div>
-        </SettingRow>
-        <SettingRow title={t("材质预设", "Material presets")}>
-          <div className="v2-setting-segmented" role="group" aria-label={t("材质预设", "Material presets")}>
-            <button aria-pressed={activePreset === "clear"} onClick={() => applyPreset("clear")} type="button">{t("清透", "Clear")}</button>
-            <button aria-pressed={activePreset === "standard"} onClick={() => applyPreset("standard")} type="button">{t("标准", "Standard")}</button>
-            <button aria-pressed={activePreset === "frosted"} onClick={() => applyPreset("frosted")} type="button">{t("磨砂", "Frosted")}</button>
-          </div>
-        </SettingRow>
-        <SettingRow title={t("玻璃模糊度", "Glass blur")}>
-          <div className="v2-glass-slider-control">
-            <input aria-label={t("玻璃模糊度", "Glass blur")} max={40} min={0}
-              onChange={(event) => updateGlass({ blur: Number(event.currentTarget.value) })}
-              step={0.5} type="range" value={glass.blur} />
-            <output aria-live="off">{glass.blur} px</output>
-          </div>
-        </SettingRow>
-        <SettingRow title={t("磨砂度", "Frost opacity")}>
-          <div className="v2-glass-slider-control">
-            <input aria-label={t("磨砂度", "Frost opacity")} max={100} min={0}
-              onChange={(event) => updateGlass({ frost: Number(event.currentTarget.value) })}
-              step={1} type="range" value={glass.frost} />
-            <output aria-live="off">{glass.frost}%</output>
-          </div>
-        </SettingRow>
-        <SettingRow title={t("背景亮度", "Canvas brightness")}>
-          <div className="v2-glass-slider-control">
-            <input aria-label={t("背景亮度", "Canvas brightness")} max={100} min={50}
-              onChange={(event) => updateGlass({ brightness: Number(event.currentTarget.value) })}
-              step={1} type="range" value={glass.brightness} />
-            <output aria-live="off">{glass.brightness}%</output>
-          </div>
-        </SettingRow>
-        <SettingRow title={t("氛围光斑", "Ambient glows")}>
-          <button aria-checked={glass.glow} aria-label={t("氛围光斑", "Ambient glows")} className="v2-cdp-switch"
-            onClick={() => updateGlass({ glow: !glass.glow })} role="switch" type="button"><i /></button>
-        </SettingRow>
-      </div>
-    </section>}
+    {theme === "glass" && <GlassSettings />}
     <TypographySettingsPanel />
     <section className="v2-settings-section" aria-label={t("审阅配色", "Review colors")}>
       <header className="v2-settings-heading"><h2>{t("审阅配色", "Review colors")}</h2>

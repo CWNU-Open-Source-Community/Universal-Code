@@ -59,6 +59,7 @@ type NewThreadOptions = { networkMode: V2NetworkMode; allowedTargets: string[];
   modelRoute: { provider: string; model: string } | null };
 import "./styles.css";
 import "./shared-shell.css";
+import "./mist.css";
 import "./sketchbook.css";
 import "./components/sketchbook-surfaces.css";
 

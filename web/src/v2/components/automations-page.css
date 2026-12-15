@@ -32,7 +32,11 @@
 .v2-automations-page .scheduled-task-layout { align-items: start; min-height: 0; }
 .v2-automations-page .scheduled-task-list { border: 0; border-radius: 0; background: transparent; gap: 2px; overflow: visible; }
 .v2-automations-page .scheduled-task-list > button { border: 0; border-radius: var(--universal-code-radius-control); min-width: 0; padding: 10px 12px; }
-.v2-automations-page .scheduled-task-list button[aria-pressed="true"] { background: var(--v2-control-hover); }
+.v2-automations-page .scheduled-task-list button[aria-pressed="true"] {
+  background: var(--v2-selection);
+  color: var(--v2-selection-ink);
+  box-shadow: inset 0 0 0 1px var(--v2-selection-edge, transparent);
+}
 .v2-automations-page .scheduled-task-list > .compact-command { align-self: start; }
 .v2-automations-page .scheduled-task-list > button :is(strong, small),
 .v2-automations-page .scheduled-task-detail > header :is(strong, small) { overflow-wrap: anywhere; white-space: normal; }

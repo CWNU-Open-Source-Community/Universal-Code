@@ -19,7 +19,7 @@
   padding: 6px 10px;
 }
 .v2-environment-panel .v2-setting-row input[aria-invalid="true"] { border-color: var(--v2-danger); }
-.v2-environment-panel input[type="checkbox"] { accent-color: var(--universal-code-primary-bg); cursor: pointer; width: 17px; height: 17px; margin: 0; }
+.v2-environment-panel input[type="checkbox"] { accent-color: var(--v2-accent); cursor: pointer; width: 17px; height: 17px; margin: 0; }
 .v2-environment-panel :is(input, select):disabled { cursor: default; opacity: .6; }
 .v2-environment-panel :is(input, select):focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
 .v2-environment-panel .v2-setting-row label { font: inherit; color: inherit; }

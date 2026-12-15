@@ -31,6 +31,5 @@
   .v2-project-dialog-body { padding: 8px 18px 20px; }
   .v2-dialog.v2-project-dialog footer { padding: 8px 18px 18px; }
 }
-.v2-dialog.v2-project-dialog footer button.primary { background: var(--v2-ink); border-color: transparent; box-shadow: none; color: var(--universal-code-surface-solid); }
-.v2-dialog.v2-project-dialog footer button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--v2-ink) 85%, var(--universal-code-surface-solid)); }
+.v2-dialog.v2-project-dialog footer button.primary { box-shadow: none; }
 .v2-dialog.v2-project-dialog button:disabled { cursor: default; opacity: .45; }

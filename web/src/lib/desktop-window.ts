@@ -1,4 +1,11 @@
+import { useSyncExternalStore } from "react";
+
+export type DesktopWindowMaterial = "accent" | "acrylic" | "mica" | "mica-alt" | "transparent" | "default";
+type AppliedMaterial = DesktopWindowMaterial | "unavailable";
+
 interface WailsWindowRuntime {
+  EventsOn?: (name: string, callback: (id: string, material: AppliedMaterial) => void) => () => void;
+  EventsEmit?: (name: string, id: string, material: DesktopWindowMaterial) => void;
   ClipboardGetText?: () => Promise<string>;
   ClipboardSetText?: (text: string) => Promise<boolean>;
   Quit?: () => void;
@@ -27,10 +34,83 @@ export function closeDesktopWindow(): void {
 }
 
 export function setDesktopWindowTheme(theme: "light" | "dark" | "glass"): void {
-  if (theme === "dark") {
+  if (theme === "dark" || theme === "glass") {
     window.runtime?.WindowSetDarkTheme?.();
   } else {
     window.runtime?.WindowSetLightTheme?.();
   }
 }
 
+const materialEvent = "universal-code:window-material";
+let lastID = 0;
+let requested: DesktopWindowMaterial | undefined;
+let cancelPending: (() => void) | undefined;
+
+function subscribeToMaterial(notify: () => void): () => void {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, {
+    attributes: true, attributeFilter: ["data-window-material", "data-universal-code-glass-mode"],
+  });
+  return () => observer.disconnect();
+}
+
+// A preference can fall back on this particular Windows build. Leave the saved
+// choice intact and expose only the native reply to the renderer.
+export function useDesktopWindowMaterial(): AppliedMaterial | undefined {
+  // Keep the old material painted during a switch, without announcing it as a fallback.
+  return useSyncExternalStore(subscribeToMaterial, () =>
+    cancelPending ? undefined : document.documentElement.dataset.windowMaterial as AppliedMaterial | undefined);
+}
+
+export function setDesktopWindowMaterial(mode: DesktopWindowMaterial): void {
+  const { EventsEmit, EventsOn } = window.runtime ?? {};
+  const root = document.documentElement;
+  // Only a standalone browser needs a preview canvas. Wails already supplies
+  // a transparent WebView while a material is being applied or retried.
+  root.toggleAttribute("data-mist-preview", mode !== "default" && !window.runtime);
+  if (!EventsOn || !EventsEmit) {
+    cancelPending?.();
+    requested = undefined;
+    delete root.dataset.windowMaterial;
+    return;
+  }
+  // Opacity, depth and image changes are paint-only, including during a drag.
+  if (requested === mode) return;
+  cancelPending?.();
+  requested = mode;
+  if (mode === "default") delete root.dataset.windowMaterial;
+
+  // Wails schedules handlers independently. Keep the order across webview reloads.
+  lastID = Math.max(lastID + 1, Date.now() * 1000);
+  const id = String(lastID);
+  let timer: number | undefined;
+  let unsubscribe: (() => void) | undefined;
+  const dispose = () => {
+    window.clearTimeout(timer);
+    unsubscribe?.();
+    cancelPending = undefined;
+  };
+  cancelPending = dispose;
+  const finish = (actual: AppliedMaterial) => {
+    if (cancelPending !== dispose) return;
+    dispose();
+    if (mode !== "default") root.dataset.windowMaterial = actual;
+  };
+  const send = (retry: boolean) => {
+    // OnStartup can still be registering the listener at first paint.
+    timer = window.setTimeout(() => retry ? finish("unavailable") : send(true), retry ? 1800 : 550);
+    try {
+      EventsEmit(materialEvent, id, mode);
+    } catch {
+      finish("unavailable");
+    }
+  };
+  try {
+    unsubscribe = EventsOn(materialEvent + "-applied", (replyID, actual) => {
+      if (replyID === id) finish(actual);
+    });
+    send(false);
+  } catch {
+    finish("unavailable");
+  }
+}

@@ -30,6 +30,8 @@ it("renders a durable pending proposal as read-only stale review context", async
   await act(async () => { applyUniversalCodeTheme("dark", false); });
   expect(editor).toHaveAttribute("data-theme", "vs-dark");
   editor.scrollTop = 66;
+  await act(async () => { applyUniversalCodeTheme("glass", false); });
+  expect(editor).toHaveAttribute("data-theme", "vs-dark");
   await act(async () => { applyUniversalCodeTheme("sketchbook", false); });
   expect(screen.getByLabelText("Recovered proposal diff")).toBe(editor);
   expect(editor).toHaveAttribute("data-theme", "vs");

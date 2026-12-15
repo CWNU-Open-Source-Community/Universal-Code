@@ -27,7 +27,13 @@
 .v2-resource-body .workspace-header-actions { flex-wrap: wrap; }
 .v2-resource-body .workspace-tabs { align-items: center; background: transparent; gap: 4px; padding: 6px 16px; }
 .v2-resource-body .workspace-tabs button { border: 0; border-radius: var(--universal-code-radius-inner); min-height: 32px; padding: 5px 10px; }
-.v2-resource-body .workspace-tabs button:is(:hover, [aria-selected="true"]) { background: var(--v2-control-hover); color: var(--v2-ink); }
+.v2-resource-body .workspace-tabs button:hover { background: var(--v2-control-hover); color: var(--v2-ink); }
+.v2-resource-body .workspace-tabs button[aria-selected="true"] {
+  background: var(--v2-selection);
+  color: var(--v2-selection-ink);
+  box-shadow: inset 0 0 0 1px var(--v2-selection-edge, transparent);
+  font-weight: 600;
+}
 .v2-resource-body .workspace-content { padding: 18px 20px; }
 .v2-resource-body :is(.resource-row, .detail-section, .session-summary) { font-size: 13px; }
 

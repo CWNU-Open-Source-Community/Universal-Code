@@ -818,6 +818,9 @@ describe("UserTerminalPanel", () => {
         // The workspace passes an inline callback on each render.
         view.rerender(<UserTerminalPanel runID="run-1" sessionID="terminal-clipboard" onSession={vi.fn()} />);
         expect(terminal.options.theme).toEqual(terminalXtermTheme(theme));
+        if (theme === "glass") {
+          expect(terminal.options.theme).toMatchObject({ background: "#1b2027", foreground: "#eef5fb" });
+        }
         if (theme === "sketchbook") {
           expect(terminal.options.theme).toMatchObject({
             background: "#ffffff", foreground: "#222222", cursor: "#222222",

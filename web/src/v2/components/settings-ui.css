@@ -12,14 +12,6 @@
 .v2-settings-heading > h2 { font-size: 16px; font-weight: 600; }
 .v2-settings-actions > * { min-width: 0; max-width: 100%; }
 
-@media (forced-colors: none) {
-  [data-universal-code-theme="light"] :is(.v2-settings-main, .v2-settings-overlay) {
-    --universal-code-primary-bg: #232323;
-    --universal-code-primary-fg: white;
-    --universal-code-primary-hover: #404040;
-    --universal-code-primary-border: #232323;
-  }
-}
 .v2-settings-button {
   display: inline-flex;
   align-items: center;
@@ -68,8 +60,8 @@
   padding: 7px 2px 10px;
   position: relative;
 }
-.v2-settings-tabs > button:hover,
-.v2-settings-tabs > button[aria-selected="true"] { color: var(--v2-ink); }
+.v2-settings-tabs > button:hover { color: var(--v2-ink); }
+.v2-settings-tabs > button[aria-selected="true"] { color: var(--v2-selection-ink); }
 .v2-settings-tabs > button[aria-selected="true"]::after {
   background: currentColor;
   border-radius: 2px;

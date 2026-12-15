@@ -222,7 +222,7 @@
 }
 
 :is(.explorer-toolbar, .explorer-search, .explorer-search-results, .explorer-error-actions) button:hover:enabled,
-.explorer-view-switch .compact-command:hover:enabled {
+.explorer-view-switch .compact-command:hover:enabled:not([aria-pressed="true"]) {
   background: var(--universal-code-control-hover);
 }
 
@@ -240,7 +240,7 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--universal-code-radius-control, 10px);
-  background: var(--universal-code-control);
+  background: var(--v2-segment-track);
 }
 
 .workspace-explorer .explorer-view-switch .compact-command {
@@ -249,13 +249,14 @@
   border: 1px solid transparent;
   border-radius: var(--universal-code-radius-inner, 8px);
   background: transparent;
-  color: var(--universal-code-muted);
+  color: var(--v2-segment-label);
 }
 
 .workspace-explorer .explorer-view-switch .compact-command[aria-pressed="true"] {
-  background: var(--universal-code-surface-solid);
-  border-color: var(--universal-code-border);
-  color: var(--universal-code-text);
+  background: var(--v2-segment-active);
+  border-color: var(--v2-segment-edge);
+  box-shadow: var(--v2-segment-shadow);
+  color: var(--v2-segment-ink);
   font-weight: 600;
 }
 

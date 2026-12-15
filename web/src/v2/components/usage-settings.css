@@ -1,5 +1,4 @@
-.v2-usage { --usage-chart: #92bce8; font-variant-numeric: tabular-nums; }
-[data-universal-code-theme="light"] .v2-usage { --usage-chart: #326ba4; }
+.v2-usage { --usage-chart: var(--v2-selection-ink); font-variant-numeric: tabular-nums; }
 .v2-usage-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; min-width: 0; }
 .v2-usage-controls .v2-setting-segmented button { padding-inline: 12px; }
 .v2-usage-section-heading .v2-settings-actions > span { color: var(--v2-muted); font-size: 12px; }
@@ -60,9 +59,9 @@
 .v2-usage-heatmap-months > span { position: absolute; }
 .v2-usage-heatmap { --usage-heatmap-gap: 4px; position: relative; display: grid; grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: var(--usage-heatmap-gap); }
 .v2-usage-heatmap button { display: block; width: 100%; aspect-ratio: 1; border-radius: 3px; border: 0; padding: 0; cursor: pointer; }
-.v2-usage .v2-usage-heatmap button[data-active="true"] { outline: 2px solid #fff; outline-offset: -1px; box-shadow: 0 0 0 1px rgb(0 0 0 / 30%); }
-.v2-usage-tooltip { position: absolute; z-index: 2; width: 140px; box-sizing: border-box; padding: 9px 12px; transform: translate(-50%, calc(-100% - 8px)); pointer-events: none; border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px; background: rgb(27 34 44 / 96%); color: #c6d1df; box-shadow: 0 4px 12px rgb(0 0 0 / 20%); text-align: center; font-size: 12px; line-height: 1.5; }
-.v2-usage-tooltip strong { color: #f4f7fa; font-size: 14px; font-weight: 600; }
+.v2-usage .v2-usage-heatmap button[data-active="true"] { outline: 2px solid var(--universal-code-focus); outline-offset: 0; box-shadow: inset 0 0 0 1px var(--universal-code-surface-solid); }
+.v2-usage-tooltip { position: absolute; z-index: 2; width: 140px; box-sizing: border-box; padding: 9px 12px; transform: translate(-50%, calc(-100% - 8px)); pointer-events: none; border: 1px solid var(--v2-border-strong); border-radius: 8px; background: var(--v2-floating-surface); color: var(--v2-muted); box-shadow: var(--universal-code-elevation-floating); text-align: center; font-size: 12px; line-height: 1.5; }
+.v2-usage-tooltip strong { color: var(--v2-ink); font-size: 14px; font-weight: 600; }
 .v2-usage-tooltip time { display: block; font-size: 12px; margin-top: 2px; }
 .v2-usage [data-level="0"] { background: color-mix(in srgb, var(--v2-muted) 10%, transparent); }
 .v2-usage [data-level="1"] { background: color-mix(in srgb, var(--usage-chart) 26%, transparent); }

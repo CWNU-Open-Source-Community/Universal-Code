@@ -15,12 +15,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func prepareSharedBrowser(home string) (*desktop.SharedBrowserOptions, func(), error) {
+func prepareSharedBrowser(home string) (*desktop.SharedBrowserOptions, *desktopbrowser.Dispatcher, func(), error) {
 	runtime.LockOSThread()
 	dispatcher, err := desktopbrowser.NewDispatcher()
 	if err != nil {
 		runtime.UnlockOSThread()
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	cleanup := func() { _ = dispatcher.Close(); runtime.UnlockOSThread() }
 	return &desktop.SharedBrowserOptions{HomePath: home, CreateHost: func(ctx context.Context, profile string, onEvent func(desktopbrowser.Event)) (*desktopbrowser.Host, error) {
@@ -36,7 +36,7 @@ func prepareSharedBrowser(home string) (*desktop.SharedBrowserOptions, func(), e
 			wailsruntime.WindowUnfullscreen(ctx)
 		}
 		return nil
-	}}, cleanup, nil
+	}}, dispatcher, cleanup, nil
 }
 
 // Select the shell's configured class on its exact UI thread and process.

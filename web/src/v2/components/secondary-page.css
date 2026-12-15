@@ -25,7 +25,7 @@
 
 :is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) {
   align-items: center;
-  background: var(--v2-control);
+  background: var(--v2-segment-track);
   border: 1px solid var(--v2-border);
   border-radius: 12px;
   display: inline-flex;
@@ -41,7 +41,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--universal-code-radius-inner);
-  color: var(--v2-muted);
+  color: var(--v2-segment-label);
   cursor: pointer;
   display: inline-flex;
   flex: 1 1 auto;
@@ -58,16 +58,16 @@
 
 :is(.v2-page-segments, .v2-setting-segmented) > button:disabled { cursor: default; opacity: .55; }
 
-:is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) > button:hover:not(:disabled) {
+:is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) > button:hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--v2-control-hover);
   color: var(--v2-ink);
 }
 
 :is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) > button[aria-pressed="true"] {
-  background: var(--universal-code-surface-solid);
-  border-color: var(--v2-border);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--v2-ink) 8%, transparent);
-  color: var(--v2-ink);
+  background: var(--v2-segment-active);
+  border-color: var(--v2-segment-edge);
+  box-shadow: var(--v2-segment-shadow);
+  color: var(--v2-segment-ink);
   font-weight: 600;
 }
 
