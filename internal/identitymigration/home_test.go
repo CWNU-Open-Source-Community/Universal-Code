@@ -156,7 +156,7 @@ func TestProviderConfirmationOnlyOffersRegisteredProviderOrigin(t *testing.T) {
 		}
 		return true, nil
 	}
-	for _, name := range []string{"chatgpt-session-other", "git-secret", "unregistered", definition.ID} {
+	for _, name := range []string{"chatgpt-session-other", "git-secret", "deepseek", "unregistered", definition.ID} {
 		got, err := confirmProviderConflict(t.Context(), stage, name, confirm)
 		if err != nil || got != (name == definition.ID) {
 			t.Fatalf("decision for %s: %t %v", name, got, err)
