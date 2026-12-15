@@ -5,7 +5,7 @@ import { projectAgentActivity } from "./agent-activity";
 const execution: ThreadExecutionView = { version: "thread_execution.v1", thread_id: "thread-a",
   state: "running", execution_id: "execution-a", queued_messages: 0, capability_grant: false };
 const snapshot: PublicModelStreamSnapshot = { version: "public_model_stream.v1", revision: 2,
-  call: { run_id: "run-a", attempt_id: "attempt-a", started_at: "2026-09-30T01:00:00Z" },
+  call: { run_id: "run-a", attempt_id: "attempt-a", model_attempt: 2, started_at: "2026-09-30T01:00:00Z" },
   updated_at: "2026-09-30T01:00:00.500Z",
   content_kind: "reply", message_complete: false, text: "开始处理", items: [], provisional: true,
 } as unknown as PublicModelStreamSnapshot;
@@ -85,6 +85,32 @@ describe("Agent activity reflects execution evidence", () => {
       { ...legacy, canonical_id: "different-result-event", id: "done", sequence: 11, stage: "result" }] })?.mode).toBe("waiting");
     expect(projectAgentActivity({ ...base, transcript: [tool({ attempt_id: undefined, created_at: "2026-09-30T01:00:00.000100Z" }),
       tool({ kind: "model_call", sequence: 11, created_at: "2026-09-30T01:00:00.000900Z" })] })?.mode).toBe("waiting");
+  });
+  it("times the current active call before public output, even in the same millisecond as its start record", () => {
+    const call = { ...snapshot, text: "", items: [], updated_at: snapshot.call.started_at };
+    const started = tool({ kind: "model_call", status: "running", model_attempt: 2, created_at: snapshot.call.started_at });
+    const input = { ...base, snapshot: call, streamStatus: "live" as const, transcript: [started] };
+    expect(projectAgentActivity(input)).toEqual({ mode: "waiting", label: "等待模型回复",
+      modelStartedAt: Date.parse(snapshot.call.started_at) });
+    expect(projectAgentActivity({ ...input, transcript: [] }, (_, en) => en)?.label).toBe("Waiting for model response");
+    const prior = { ...started, model_attempt: 1, status: "completed" };
+    expect(projectAgentActivity({ ...input, transcript: [prior] })?.modelStartedAt).toBe(Date.parse(snapshot.call.started_at));
+    for (const update of [{ model_attempt: 3 }, { status: "failed" }, { status: "completed" },
+      { status: "cancelled" }, { status: "cancelling" }]) {
+      const latest = { ...started, sequence: 11, ...update };
+      expect(projectAgentActivity({ ...input, snapshot: { ...snapshot, text: "" },
+        transcript: [latest, started] })?.modelStartedAt).toBeUndefined();
+    }
+    for (const streamStatus of ["waiting", "finalizing", "reconnecting", "stopped"] as const) {
+      expect(projectAgentActivity({ ...input, streamStatus })?.modelStartedAt).toBeUndefined();
+    }
+    for (const candidate of [snapshot, { ...call, message_complete: true },
+      { ...call, call: { ...call.call, run_id: "other-run" } },
+      { ...call, call: { ...call.call, cancel_requested: true } },
+      { ...call, items: [{ type: "tool_call", status: "in_progress" }] } as PublicModelStreamSnapshot,
+      { ...call, items: [{ type: "message", status: "failed" }] } as PublicModelStreamSnapshot]) {
+      expect(projectAgentActivity({ ...input, snapshot: candidate })?.modelStartedAt).toBeUndefined();
+    }
   });
   it("composes only current unfinished public text, not completed, failed or foreign snapshots", () => {
     expect(projectAgentActivity({ ...base, snapshot, streamStatus: "live" })?.mode).toBe("composing");

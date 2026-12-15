@@ -194,6 +194,9 @@ func projectEvent(event events.Event) (Item, bool) {
 			case "tool_request_rejected":
 				base.Title = "审批已保存，模型的工具请求无效"
 				base.Detail = "审批已保存，后续执行中的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留。"
+			case domain.ThreadFailureReplayLimit:
+				base.Title = "审批已保存，模型回复超出本地上限"
+				base.Detail = "审批已保存，后续回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。"
 			case "invalid_model_response":
 				base.Title = "审批已保存，模型答复格式无效"
 				base.Detail = "审批已保存，后续执行中的模型答复未通过校验。此前已完成的操作仍保留，请查看工具记录。"
@@ -226,6 +229,9 @@ func projectEvent(event events.Event) (Item, bool) {
 			case "empty_model_response":
 				base.Title = "模型没有返回有效答复"
 				base.Detail = "模型没有返回有效答复，本轮已结束。此前已完成的操作已保留，可发送新消息继续。"
+			case domain.ThreadFailureReplayLimit:
+				base.Title = "模型回复超出本地上限"
+				base.Detail = "这次回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。"
 			case "invalid_model_response":
 				base.Title = "模型答复格式无效"
 				base.Detail = "模型答复未通过校验，本轮已结束。此前已完成的操作已保留，可发送新消息继续。"

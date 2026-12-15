@@ -1,11 +1,34 @@
 import type { LocaleText } from "./locale";
 
 export const fullPermissionNotReadyMessage = "Full 权限在当前应用中尚未就绪。请在聊天权限中重新确认 Full，或切换为 Ask / Auto 后重试。";
+const invalidModelResponse = "模型答复未通过校验，本轮已结束。此前已完成的操作已保留，可发送新消息继续。";
+const replayLimit = "这次回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。";
+
+// Match the complete recovery detail. The heading can already confirm approval.
+const approvalDetails = new Map<string, [chinese: string, english: string]>([
+  ["审批已保存，但模型没有返回有效答复，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
+    ["模型没有返回有效答复，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
+      "The model returned no usable answer. Completed actions are preserved. Check the execution records."]],
+  ["审批已保存，但模型的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留，请查看执行记录。",
+    ["模型的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留，请查看执行记录。",
+      "The model's tool request failed validation. This batch was not executed. Completed actions are preserved. Check the execution records."]],
+  ["审批已保存，后续回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。",
+    [replayLimit, "The next response exceeded the local replay limit (1 MiB). Lower the reasoning effort or continue in smaller steps."]],
+  ["审批已保存，但模型答复格式无效，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
+    ["模型答复格式无效，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
+      "The model returned an invalid response. Completed actions are preserved. Check the execution records."]],
+]);
 
 // A token budget, context overflow and a truncated completion can all use
 // RESOURCE_EXHAUSTED. Show only the matching, server-owned failure message.
 export function actionableTurnFailure(code: string, message: string, t: LocaleText): string | undefined {
   if (code === "FAILED_PRECONDITION" && message === fullPermissionNotReadyMessage) return localUIMessage(message, t);
+  if (code === "FAILED_PRECONDITION" && message === "The model returned an invalid response. This turn ended; earlier completed actions are preserved and you can send a new message to continue") {
+    return localUIMessage(invalidModelResponse, t);
+  }
+  if (code === "FAILED_PRECONDITION" && message === "The model response exceeded the local replay limit. Lower the reasoning effort or continue in smaller steps.") {
+    return localUIMessage(replayLimit, t);
+  }
   if (code === "RESOURCE_EXHAUSTED" && message === "The model reached its output limit. Ask it to continue in smaller steps.") {
     return t("模型单次输出达到上限。已完成的操作已保留，可让模型分步继续。", message);
   }
@@ -15,6 +38,13 @@ export function actionableTurnFailure(code: string, message: string, t: LocaleTe
 // Local recovery records retain their original messages. Translate these known
 // interface messages only when displayed; unfamiliar server errors remain intact.
 const messages: Record<string, string> = {
+  [invalidModelResponse]: "The model returned an invalid response. This turn ended. Completed actions are preserved. Send a new message to continue.",
+  "模型回复超出本地上限": "The model response exceeded the local limit",
+  [replayLimit]: "The model response exceeded the local replay limit (1 MiB). Lower the reasoning effort or continue in smaller steps.",
+  "审批已保存，模型回复超出本地上限": "Approval saved. The model response exceeded the local limit.",
+  "审批已保存，后续执行因模型没有返回有效答复而结束。此前已完成的操作仍保留，请查看工具记录。": "Approval saved. The model returned no usable answer. Completed actions are preserved. Check the tool records.",
+  "审批已保存，后续执行中的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留。": "Approval saved. The model's tool request failed validation. This batch was not executed. Completed actions are preserved.",
+  "审批已保存，后续执行中的模型答复未通过校验。此前已完成的操作仍保留，请查看工具记录。": "Approval saved. The model returned an invalid response. Completed actions are preserved. Check the tool records.",
   "模型单次输出达到上限": "The model reached its output limit",
   "这次输出被截断，未执行其中的操作。请让模型分步继续。": "The response was cut off. No actions from it were run. Ask the model to continue in smaller steps.",
   [fullPermissionNotReadyMessage]: "Full permission is not ready in this app process. Reconfirm Full in the chat permissions, or switch to Ask / Auto, then retry.",
@@ -56,5 +86,12 @@ const messages: Record<string, string> = {
 };
 
 export function localUIMessage(message: string, t: LocaleText): string {
+  const approval = approvalDetails.get(message);
+  if (approval) return t(message, `Approval saved. ${approval[1]}`);
   return Object.hasOwn(messages, message) ? t(message, messages[message]) : message;
+}
+
+export function localRecoveryDetail(message: string, approvalSaved: boolean, t: LocaleText): string {
+  const detail = approvalSaved && approvalDetails.get(message);
+  return detail ? t(...detail) : localUIMessage(message, t);
 }

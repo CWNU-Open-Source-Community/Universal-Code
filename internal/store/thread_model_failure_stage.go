@@ -38,7 +38,7 @@ func recordedThreadModelFailureStage(ctx context.Context, q interface {
 	}
 	switch value.Stage {
 	case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse,
-		domain.ThreadFailureInvalidModelResponse:
+		domain.ThreadFailureInvalidModelResponse, domain.ThreadFailureReplayLimit:
 		return value.Stage, nil
 	default:
 		return "", nil

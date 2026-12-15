@@ -16,6 +16,8 @@ func TestRecordedApprovalFailureStageDoesNotReclassifyHistory(t *testing.T) {
 		name, sealedStage, lastType, lastStage, want string
 	}{
 		{"exact", domain.ThreadFailureEmptyModelResponse, events.ModelFailedEvent, domain.ThreadFailureEmptyModelResponse, domain.ThreadFailureEmptyModelResponse},
+		{"replay_limit", domain.ThreadFailureReplayLimit, events.ModelFailedEvent, domain.ThreadFailureReplayLimit, domain.ThreadFailureReplayLimit},
+		{"invalid_stream", domain.ThreadFailureInvalidModelResponse, events.ModelFailedEvent, domain.ThreadFailureInvalidModelResponse, domain.ThreadFailureInvalidModelResponse},
 		{"historical_without_stage", "", events.ModelFailedEvent, domain.ThreadFailureEmptyModelResponse, ""},
 		{"last_completed", "", events.ModelCompletedEvent, "", ""},
 		{"unknown_stage", "future_stage", events.ModelFailedEvent, "future_stage", ""},

@@ -72,6 +72,7 @@ type HarnessQualificationResult struct {
 	QualificationStatus     string
 	DurationMillis          int64
 	Harness                 HarnessAvailability
+	UpstreamHTTPStatus      int
 }
 
 type persistedHarnessQualification struct {
@@ -113,12 +114,12 @@ func (r *Registry) QualifyHarness(ctx context.Context, writer RouteSettingWriter
 	}
 	r.qualificationMu.Lock()
 	defer r.qualificationMu.Unlock()
-	providerStatus, fallbackHarness, known := r.providerModelStatus(provider, model)
+	binding, fallbackHarness, known := r.providerForProbe(provider, model)
 	if !known {
 		return HarnessQualificationResult{},
 			errors.New("model Harness qualification Provider model is unavailable")
 	}
-	if providerStatus == ProviderNotConfigured {
+	if binding.Status == ProviderNotConfigured {
 		return HarnessQualificationResult{
 			ProtocolVersion: HarnessQualificationProtocolVersion,
 			Provider:        provider, Model: model, Status: HarnessDiagnosticUnreachable,
@@ -128,7 +129,7 @@ func (r *Registry) QualifyHarness(ctx context.Context, writer RouteSettingWriter
 			Harness:             fallbackHarness,
 		}, nil
 	}
-	if providerStatus != ProviderAvailable {
+	if binding.Status != ProviderAvailable {
 		return HarnessQualificationResult{},
 			errors.New("model Harness qualification Provider model is unavailable")
 	}
@@ -144,7 +145,7 @@ func (r *Registry) QualifyHarness(ctx context.Context, writer RouteSettingWriter
 		Provider:        provider, Model: model,
 		Status:                  HarnessDiagnosticIncompatible,
 		FailureReason:           llm.ProviderFailureNone,
-		NetworkRequestAttempted: r.providerNetworkRequired(provider),
+		NetworkRequestAttempted: binding.NetworkRequired,
 		ToolExecuted:            false, ResponseContentReturned: false,
 		Harness: harnessAvailability(model, base),
 	}
@@ -185,6 +186,7 @@ func (r *Registry) QualifyHarness(ctx context.Context, writer RouteSettingWriter
 		providerErr := llm.NormalizeProviderError(provider, probeErr)
 		result.Outcome = string(providerErr.Kind)
 		result.FailureReason = providerErr.Reason
+		result.UpstreamHTTPStatus = probeHTTPStatus(providerErr, binding.NetworkRequired && modelCalls > 0)
 		result.Retryable = providerErr.Kind.Retryable()
 		result.QualificationStatus = QualificationStatusFor(providerErr.Kind,
 			providerErr.Reason)
@@ -352,6 +354,14 @@ func (r *Registry) probeHarness(ctx context.Context, ref llm.ModelRef,
 func collectHarnessProbeStream(ctx context.Context, router *llm.Router, ref llm.ModelRef,
 	request llm.ChatRequest,
 ) (*llm.ChatResponse, error) {
+	// Connectivity and tool qualification both validate the same ordered item
+	// stream as a real task. The probe has no task ID or persistent side effects.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stream, err := llm.NewItemStreamAccumulator("model-probe", ref.Provider, ref.Model)
+	if err != nil {
+		return nil, err
+	}
 	chunks, err := router.StreamChatModelRef(ctx, ref, request)
 	if err != nil {
 		return nil, err
@@ -371,6 +381,10 @@ func collectHarnessProbeStream(ctx context.Context, router *llm.Router, ref llm.
 			}
 			if chunk.Err != nil {
 				return nil, chunk.Err
+			}
+			chunk, _, err = stream.Consume(chunk)
+			if err != nil {
+				return nil, llm.NewProviderError(llm.OutcomeInvalidResponse, ref.Provider, "model probe returned an invalid item stream", nil)
 			}
 			if len(chunk.Text) > maxHarnessProbeBytes-text.Len() {
 				return nil, llm.NewProviderError(llm.OutcomeInvalidResponse,

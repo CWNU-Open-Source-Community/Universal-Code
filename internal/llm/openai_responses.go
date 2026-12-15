@@ -544,7 +544,7 @@ func (p *OpenAIResponsesProvider) normalizeResponse(selectedModel string,
 	if len(normalizedCalls) > 0 {
 		replay, err = p.responsesReplay(selectedModel, response.Output, normalizedCalls)
 		if err != nil {
-			return nil, openAIProtocolError(p.name, "returned invalid replayable Responses output")
+			return nil, providerReplayError(p.name, "returned invalid replayable Responses output", err)
 		}
 	}
 	return &ChatResponse{ResponseID: response.ID, Text: text.String(), ToolCalls: normalizedCalls,
@@ -613,9 +613,9 @@ func responsesReplayParts(output []openAIResponsesOutputItem, allowReasoningCont
 				opaque["content"] = content
 			}
 			if item.Type == "reasoning" && len(item.Summary) > 0 {
-				var summary any
-				if json.Unmarshal(item.Summary, &summary) != nil {
-					return nil, errors.New("Responses reasoning summary is invalid")
+				summary, err := decodeResponsesSummary(item.Summary)
+				if err != nil {
+					return nil, err
 				}
 				opaque["summary"] = summary
 			}
@@ -762,29 +762,6 @@ func (item openAIResponsesOutputItem) completedStatus() bool {
 	return item.Status == "completed" || item.reasoningStatusOmitted()
 }
 
-// A done reasoning item and its terminal snapshot can differ only in whether
-// the optional completed status is present. Compare copies, preserving replay data.
-func responsesCompletedOutputEqual(done, terminal []openAIResponsesOutputItem) bool {
-	if len(done) != len(terminal) {
-		return false
-	}
-	for index, item := range done {
-		snapshot := terminal[index]
-		if item.Type == "reasoning" && snapshot.Type == "reasoning" {
-			if !item.completedStatus() || !snapshot.completedStatus() {
-				return false
-			}
-			item.Status, snapshot.Status = "", ""
-		}
-		left, leftErr := json.Marshal(item)
-		right, rightErr := json.Marshal(snapshot)
-		if leftErr != nil || rightErr != nil || !bytes.Equal(left, right) {
-			return false
-		}
-	}
-	return true
-}
-
 type openAIResponsesIncompleteDetails struct {
 	Reason string `json:"reason"`
 }
@@ -848,6 +825,7 @@ func (e openAIResponsesStreamEvent) genericError() (openAIError, bool) {
 }
 
 type responsesStreamItem struct {
+	progress       streamDeltaCursor
 	typeName       StreamItemType
 	wireType       string
 	private        bool
@@ -863,7 +841,14 @@ type responsesStreamItem struct {
 	final          *openAIResponsesOutputItem
 }
 
+// Bound total wire work separately from the normalized item stream. One
+// validated item can span many thousands of SSE deltas and private events.
+// Budget for both the deltas and their completed forms, in addition to the
+// existing size checks on individual events, items and replay.
+const maxResponsesStreamBytes = 2 * MaxProviderOutputItems * maxOpenAIStreamEventBytes
+
 type responsesStreamState struct {
+	pendingText           string
 	provider              string
 	allowReasoningContent bool
 	toolNamespace         string
@@ -877,17 +862,17 @@ type responsesStreamState struct {
 	started               bool
 	terminal              bool
 	publicItems           int
-	wireEvents            int
+	wireBytes             int
 	pendingToolErr        error
 	refused               bool
 	refusalBytes          int
 }
 
 func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error) {
-	s.wireEvents++
-	if s.wireEvents > MaxItemStreamEvents || len(payload) > maxOpenAIStreamEventBytes {
+	if len(payload) > maxOpenAIStreamEventBytes || s.wireBytes > maxResponsesStreamBytes-len(payload) {
 		return nil, false, openAIProtocolError(s.provider, "Responses stream exceeded its event limit")
 	}
+	s.wireBytes += len(payload)
 	var event openAIResponsesStreamEvent
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return nil, false, openAIProtocolError(s.provider, "returned malformed Responses stream event")
@@ -906,6 +891,22 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 		s.events = newProviderStreamEvents(s.provider, s.selectedModel,
 			s.responseID, StreamGranularityDelta)
 		return &ChatChunk{Events: []StreamEvent{s.events.start()}}, false, nil
+	case "response.metadata":
+		// Some gateways send a separate metadata envelope. Accept it only for
+		// the active response and never publish or replay its contents.
+		var envelope struct {
+			Type           string          `json:"type"`
+			ResponseID     string          `json:"response_id"`
+			SequenceNumber uint64          `json:"sequence_number"`
+			Metadata       json.RawMessage `json:"metadata"`
+		}
+		decoder := json.NewDecoder(bytes.NewReader(payload))
+		decoder.DisallowUnknownFields()
+		if !s.started || s.terminal || decoder.Decode(&envelope) != nil ||
+			envelope.ResponseID != s.responseID || len(envelope.Metadata) == 0 || envelope.Metadata[0] != '{' {
+			return nil, false, openAIProtocolError(s.provider, "returned invalid Responses metadata")
+		}
+		return nil, false, nil
 	case "response.in_progress", "response.content_part.added", "response.content_part.done",
 		"response.output_text.done":
 		if !s.started || s.terminal {
@@ -937,11 +938,16 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 			item.text.Len()+len(event.Delta) > MaxModelOutputBytes {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses text delta")
 		}
+		chunk := &ChatChunk{}
+		if s.pendingText != "" && s.pendingText != event.ItemID {
+			s.publishText(chunk, s.pendingText, true)
+		}
 		_, _ = item.text.WriteString(event.Delta)
-		return &ChatChunk{Text: event.Delta, Events: []StreamEvent{s.events.emit(StreamEvent{
-			Type: StreamTextDelta, ItemID: event.ItemID, ItemType: StreamItemMessage,
-			ItemStatus: StreamItemInProgress, TextDelta: event.Delta,
-		})}}, false, nil
+		s.publishText(chunk, event.ItemID, false)
+		if len(chunk.Events) == 0 {
+			return nil, false, nil
+		}
+		return chunk, false, nil
 	case "response.refusal.delta":
 		_, err := s.activeItem(event.ItemID, StreamItemMessage)
 		if err != nil || event.Delta == "" || !utf8.ValidString(event.Delta) ||
@@ -961,16 +967,17 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 		return nil, false, nil
 	case "response.function_call_arguments.delta":
 		item, err := s.activeItem(event.ItemID, StreamItemToolCall)
-		if err != nil || event.Delta == "" || !utf8.ValidString(event.Delta) ||
-			item.arguments.Len()+len(event.Delta) > MaxProviderToolPayloadSize {
+		if err != nil || item.callCompleted || event.Delta == "" || !utf8.ValidString(event.Delta) ||
+			item.arguments.Len() > MaxProviderToolPayloadSize-len(event.Delta) {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses function delta")
 		}
 		_, _ = item.arguments.WriteString(event.Delta)
-		return &ChatChunk{Events: []StreamEvent{s.events.emit(StreamEvent{
-			Type: StreamToolArgumentDelta, ItemID: event.ItemID, CallID: item.callID,
-			ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress,
-			ToolName: item.name, ArgumentDelta: event.Delta,
-		})}}, false, nil
+		chunk := &ChatChunk{}
+		s.publishArguments(chunk, event.ItemID, item, false)
+		if len(chunk.Events) == 0 {
+			return nil, false, nil
+		}
+		return chunk, false, nil
 	case "response.function_call_arguments.done":
 		item, err := s.activeItem(event.ItemID, StreamItemToolCall)
 		if err != nil || item.callCompleted || (event.Name != "" && event.Name != item.name) {
@@ -999,10 +1006,10 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 		}
 		calls, err := NormalizeToolCalls(s.toolCalls)
 		if err != nil {
-			return nil, false, openAIProtocolError(s.provider, "returned invalid Responses stream calls")
+			return s.failedTerminal(openAIProtocolError(s.provider, "returned invalid Responses stream calls"), usage)
 		}
 		if s.pendingToolErr != nil {
-			return nil, false, s.pendingToolErr
+			return s.failedTerminal(s.pendingToolErr, usage)
 		}
 		if s.refused {
 			if len(calls) != 0 || s.hasResponseText() {
@@ -1021,8 +1028,8 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 		}
 		if len(event.Response.Output) > 0 {
 			if !responsesCompletedOutputEqual(output, event.Response.Output) {
-				return nil, false, openAIProtocolError(s.provider,
-					"Responses terminal output changed after item completion")
+				return s.failedTerminal(openAIProtocolError(s.provider,
+					"Responses terminal output changed after item completion"), usage)
 			}
 			output = event.Response.Output
 		}
@@ -1030,12 +1037,12 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 		if len(calls) > 0 {
 			parts, err := responsesReplayParts(output, s.allowReasoningContent)
 			if err != nil {
-				return nil, false, openAIProtocolError(s.provider, "returned invalid replayable Responses stream output")
+				return s.failedTerminal(providerReplayError(s.provider, "returned invalid replayable Responses stream output", err), usage)
 			}
 			replay, err = newProviderReplay(s.provider, s.selectedModel,
 				HarnessTransportOpenAIResponses, s.binding, parts, calls)
 			if err != nil {
-				return nil, false, openAIProtocolError(s.provider, "returned invalid replayable Responses stream output")
+				return s.failedTerminal(providerReplayError(s.provider, "returned invalid replayable Responses stream output", err), usage)
 			}
 		}
 		finishReason := FinishReasonStop
@@ -1067,6 +1074,10 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 			FinishReason: finishReason, Err: completionErr,
 			Events: []StreamEvent{s.events.terminalEvent(OutcomePermanent, &usage)}}, true, nil
 	case "response.failed":
+		if !s.started || s.terminal || event.Response.ID != s.responseID ||
+			event.Response.Object != "response" || event.Response.Status != "failed" {
+			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses failure terminal")
+		}
 		if event.Response.Error == nil {
 			return nil, false, openAIProtocolError(s.provider, "Responses stream failed without a provider error")
 		}
@@ -1152,6 +1163,47 @@ func (s *responsesStreamState) activeItem(id string,
 	return item, nil
 }
 
+// There may be interleaved message items. Flush an earlier text suffix
+// before publishing text from a different item to preserve compatibility order.
+func (s *responsesStreamState) publishText(chunk *ChatChunk, id string, final bool) {
+	item := s.items[id]
+	text := item.progress.take(item.text.String(), streamTextBatchBytes, final)
+	if text == "" {
+		if !final {
+			s.pendingText = id
+		}
+		return
+	}
+	if s.pendingText == id {
+		s.pendingText = ""
+	}
+	chunk.Text += text
+	chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+		Type: StreamTextDelta, ItemID: id, ItemType: StreamItemMessage,
+		ItemStatus: StreamItemInProgress, TextDelta: text,
+	}))
+}
+
+func (s *responsesStreamState) publishArguments(chunk *ChatChunk, id string, item *responsesStreamItem, final bool) {
+	part := item.progress.take(item.arguments.String(), streamArgumentBatchBytes, final)
+	if part != "" {
+		chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+			Type: StreamToolArgumentDelta, ItemID: id, CallID: item.callID, ItemType: StreamItemToolCall,
+			ItemStatus: StreamItemInProgress, ToolName: item.name, ArgumentDelta: part,
+		}))
+	}
+}
+
+// Validation of a completed, identified response can still reject its
+// payload. A confirmed usage receipt belongs on the chunk, never on a
+// failed public event and never inferred from a partial stream.
+func (s *responsesStreamState) failedTerminal(failure error, usage Usage) (*ChatChunk, bool, error) {
+	s.terminal = true
+	chunk := s.events.failureChunk(failure)
+	chunk.Provider, chunk.Model, chunk.Usage = s.provider, s.selectedModel, &usage
+	return &chunk, true, nil
+}
+
 func (s *responsesStreamState) completeTool(id string, item *responsesStreamItem,
 	arguments string,
 ) (*ChatChunk, bool, error) {
@@ -1182,12 +1234,14 @@ func (s *responsesStreamState) completeTool(id string, item *responsesStreamItem
 	item.callCompleted = true
 	item.finalArguments = string(call.Arguments)
 	s.toolCalls = append(s.toolCalls, call)
+	chunk := &ChatChunk{}
+	s.publishArguments(chunk, id, item, true)
 	callCopy := call
-	return &ChatChunk{Events: []StreamEvent{s.events.emit(StreamEvent{
-		Type: StreamToolCallCompleted, ItemID: id, CallID: item.callID,
-		ItemType: StreamItemToolCall, ItemStatus: StreamItemReadyForValidation,
-		ToolName: item.name, CompletedCall: &callCopy,
-	})}}, false, nil
+	chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+		Type: StreamToolCallCompleted, ItemID: id, CallID: item.callID, ItemType: StreamItemToolCall,
+		ItemStatus: StreamItemReadyForValidation, ToolName: item.name, CompletedCall: &callCopy,
+	}))
+	return chunk, false, nil
 }
 
 func (s *responsesStreamState) completeItem(wire openAIResponsesOutputItem) (*ChatChunk, bool, error) {
@@ -1226,15 +1280,14 @@ func (s *responsesStreamState) completeItem(wire openAIResponsesOutputItem) (*Ch
 			}
 		}
 		if item.text.Len() == 0 && completedText.Len() > 0 {
-			text := completedText.String()
-			_, _ = item.text.WriteString(text)
-			chunk.Text = text
-			chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{Type: StreamTextDelta,
-				ItemID: wire.ID, ItemType: StreamItemMessage, ItemStatus: StreamItemInProgress,
-				TextDelta: text}))
+			if s.pendingText != "" && s.pendingText != wire.ID {
+				s.publishText(chunk, s.pendingText, true)
+			}
+			_, _ = item.text.WriteString(completedText.String())
 		} else if completedText.String() != item.text.String() {
 			return nil, false, openAIProtocolError(s.provider, "Responses text changed at item completion")
 		}
+		s.publishText(chunk, wire.ID, true)
 		if !incomplete {
 			chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{Type: StreamOutputItemCompleted,
 				ItemID: wire.ID, ItemType: StreamItemMessage, ItemStatus: StreamItemCompleted}))

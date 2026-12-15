@@ -21,11 +21,12 @@ import (
 
 // CatalogModel describes remote catalog data, not qualified model capabilities.
 type CatalogModel struct {
-	ID               string
-	DisplayName      string
-	InputTokenLimit  int
-	OutputTokenLimit int
-	ReasoningEfforts []string // nil: unknown, empty: explicitly unsupported
+	ID                 string
+	DisplayName        string
+	InputTokenLimit    int
+	OutputTokenLimit   int
+	ReasoningEfforts   []string // nil: unknown, empty: explicitly unsupported
+	ExclusiveTransport string   `json:"-"` // advisory only, never authorizes a route
 }
 
 type ModelCatalog struct {
@@ -63,7 +64,7 @@ func FetchModelCatalog(ctx context.Context, o ModelCatalogRequest) (ModelCatalog
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	seenModels, seenCursors := map[string]bool{}, map[string]bool{}
+	seenModels, seenCursors := map[string]int{}, map[string]bool{}
 	cursor := ""
 	for page := 0; page < 8; page++ {
 		secret, err := providerRequestCredential(ctx, o.Provider, o.APIKey, o.Runtime, o.EndpointURL)
@@ -130,14 +131,19 @@ func FetchModelCatalog(ctx context.Context, o ModelCatalogRequest) (ModelCatalog
 			return result, openAIProtocolError(o.Provider, "returned an invalid model catalog")
 		}
 		for _, model := range models {
-			if seenModels[model.ID] {
+			if i, seen := seenModels[model.ID]; seen {
+				// Preserve existing first-row metadata, but an exclusive endpoint
+				// recommendation requires agreement across every row and page.
+				if result.Models[i].ExclusiveTransport != model.ExclusiveTransport {
+					result.Models[i].ExclusiveTransport = ""
+				}
 				continue
 			}
 			if len(result.Models) == limit {
 				result.Truncated = true
 				return result, nil
 			}
-			seenModels[model.ID] = true
+			seenModels[model.ID] = len(result.Models)
 			result.Models = append(result.Models, model)
 		}
 		if !more {
@@ -304,6 +310,27 @@ func (fields catalogEffortFields) supportedEfforts() []string {
 	return result
 }
 
+// A catalog may list non-generation operations along with model endpoints.
+// Unknown, ambiguous or incomplete declarations never select a protocol.
+func catalogGenerationTransport(raw json.RawMessage) string {
+	var endpoints []string
+	if len(raw) == 0 || json.Unmarshal(raw, &endpoints) != nil {
+		return ""
+	}
+	only := ""
+	for _, name := range endpoints {
+		switch name {
+		case "openai-response":
+			only = HarnessTransportOpenAIResponses
+		case "openai-response-compact", "openai-alpha-search":
+			// Neither endpoint serves chat requests.
+		default:
+			return ""
+		}
+	}
+	return only
+}
+
 func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogModel, string, bool, error) {
 	var page struct {
 		Data []struct {
@@ -320,6 +347,7 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 			MaxCompletion json.RawMessage `json:"max_completion_tokens"`
 			MaxTokens     json.RawMessage `json:"max_tokens"`
 			TopProvider   json.RawMessage `json:"top_provider"`
+			EndpointTypes json.RawMessage `json:"supported_endpoint_types"`
 		} `json:"data"`
 		Models []struct {
 			catalogEffortFields
@@ -340,11 +368,12 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 		return nil, "", false, errors.New("invalid catalog")
 	}
 	models := []CatalogModel{}
-	add := func(id, display string, input, output int, efforts catalogEffortFields) {
+	add := func(id, display string, input, output int, efforts catalogEffortFields, endpointTypes json.RawMessage) {
 		if id == "" || !safeCatalogText(id, 256, secret, true) {
 			return
 		}
 		model := CatalogModel{ID: id, InputTokenLimit: input, OutputTokenLimit: output, ReasoningEfforts: efforts.supportedEfforts()}
+		model.ExclusiveTransport = catalogGenerationTransport(endpointTypes)
 		if safeCatalogText(display, 256, secret, false) {
 			model.DisplayName = display
 		}
@@ -355,7 +384,7 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 			for _, method := range model.Methods {
 				if method == "generateContent" {
 					add(strings.TrimPrefix(model.Name, "models/"), model.DisplayName,
-						catalogLimit(MaxContextWindowTokens, model.Input), catalogLimit(1_000_000, model.Output), model.catalogEffortFields)
+						catalogLimit(MaxContextWindowTokens, model.Input), catalogLimit(1_000_000, model.Output), model.catalogEffortFields, nil)
 					break
 				}
 			}
@@ -378,7 +407,7 @@ func parseModelCatalogPage(body []byte, google bool, secret string) ([]CatalogMo
 		// bounds input planning and must never be used as an output limit.
 		add(model.ID, model.DisplayName,
 			catalogLimit(MaxContextWindowTokens, model.ContextWindow, model.ContextLength, top.ContextLength, model.MaxInput, model.InputLimit),
-			catalogLimit(1_000_000, model.MaxOutput, model.OutputLimit, model.MaxCompletion, top.MaxCompletion, model.MaxTokens), model.catalogEffortFields)
+			catalogLimit(1_000_000, model.MaxOutput, model.OutputLimit, model.MaxCompletion, top.MaxCompletion, model.MaxTokens), model.catalogEffortFields, model.EndpointTypes)
 	}
 	return models, page.LastID, page.HasMore, nil
 }

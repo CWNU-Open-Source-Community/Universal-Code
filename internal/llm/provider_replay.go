@@ -14,6 +14,21 @@ import (
 
 const MaxProviderReplayBytes = 1024 * 1024
 
+var errProviderReplayLimit = errors.New("provider replay exceeds its storage bound")
+
+// Keep native payloads and parser details inside the adapter. A local size
+// limit is distinct from both malformed input and a provider max_tokens stop.
+func providerReplayError(provider, message string, cause error) *ProviderError {
+	if errors.Is(cause, errProviderReplayLimit) {
+		err := NewProviderError(OutcomeInvalidResponse, provider, "provider replay exceeds the local byte limit", nil)
+		err.Reason = ProviderFailureReplayLimit
+		return err
+	}
+	err := NewProviderError(OutcomeInvalidResponse, provider, message, nil)
+	err.Reason = ProviderFailureProtocolIncompatible
+	return err
+}
+
 // ProviderReplay is adapter-owned protocol state, never public model output or
 // tool authority. Ordinary JSON and diagnostic formatting cannot reveal it.
 // Persistence explicitly uses EncodeForStore under the successful-model fence
@@ -216,8 +231,11 @@ func (r *ProviderReplay) EncodeForStore() ([]byte, error) {
 		value.ResponseID = &r.responseID
 	}
 	raw, err := json.Marshal(value)
-	if err != nil || len(raw) > MaxProviderReplayBytes {
-		return nil, errors.New("provider replay exceeds its storage bound")
+	if err != nil {
+		return nil, errors.New("provider replay cannot be encoded")
+	}
+	if len(raw) > MaxProviderReplayBytes {
+		return nil, errProviderReplayLimit
 	}
 	return raw, nil
 }
@@ -297,7 +315,7 @@ func (r *ProviderReplay) validate() error {
 		ids[part.ID] = true
 		size += len(part.Opaque) + len(part.Text) + len(part.ID) + len(part.Phase)
 		if size > MaxProviderReplayBytes {
-			return errors.New("provider replay exceeds its byte bound")
+			return errProviderReplayLimit
 		}
 		switch part.Kind {
 		case "reasoning", "compaction":
@@ -372,19 +390,8 @@ func validateReplayOpaque(part providerReplayPart) error {
 		}
 	}
 	if raw, ok := value["summary"]; ok {
-		var summaries []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		}
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&summaries) != nil || ensureModelJSONEOF(decoder) != nil || len(summaries) > MaxProviderOutputItems {
-			return errors.New("invalid reasoning summary")
-		}
-		for _, summary := range summaries {
-			if summary.Type != "summary_text" || !utf8.ValidString(summary.Text) {
-				return errors.New("invalid reasoning summary item")
-			}
+		if _, err := decodeResponsesSummary(raw); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -487,6 +487,12 @@ func (a *ItemStreamAccumulator) Consume(chunk ChatChunk) (ChatChunk, []StreamEve
 	if err != nil {
 		return ChatChunk{}, nil, err
 	}
+	// A nonterminal prefix must leave room for Abort, including when a
+	// single legacy chunk expands into several normalized events.
+	if candidate.sequence > MaxItemStreamEvents ||
+		(candidate.sequence == MaxItemStreamEvents && !candidate.terminal) {
+		return ChatChunk{}, nil, errors.New("item stream has no space for a terminal event")
+	}
 	*a = *candidate
 	return normalized, events, nil
 }
@@ -893,7 +899,11 @@ func (a *ItemStreamAccumulator) clone() *ItemStreamAccumulator {
 			rawCallID: item.rawCallID, callID: item.callID, toolName: item.toolName,
 			toolOrdinal:   item.toolOrdinal,
 			argumentBytes: item.argumentBytes, argumentDelta: item.argumentDelta,
-			argumentParts: item.argumentParts[:len(item.argumentParts):len(item.argumentParts)],
+			// Parts are append-only. A candidate owns its length and may
+			// append beyond the accepted prefix. On rollback, the next
+			// candidate overwrites that suffix instead of copying the full
+			// prefix on every delta.
+			argumentParts: item.argumentParts,
 			callComplete:  item.callComplete, itemComplete: item.itemComplete,
 		}
 		copy.items[cloned.rawID] = cloned

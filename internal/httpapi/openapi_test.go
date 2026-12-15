@@ -262,7 +262,7 @@ func TestOpenAPIDocumentIsDeterministicCapabilitySeparatedAndSecretFree(t *testi
 	assertOpenAPIEnum(t, document.Components.Schemas, "ProviderDefinition", "transport",
 		[]string{"openai_chat_completions", "openai_responses", "anthropic_messages"})
 	failureReasons := []string{"none", "not_configured", "authentication", "network",
-		"rate_limit", "capacity", "model_not_found", "protocol_incompatible", "context_limit", "output_limit", "paused", "refusal"}
+		"rate_limit", "capacity", "model_not_found", "protocol_incompatible", "context_limit", "output_limit", "replay_limit", "paused", "refusal"}
 	assertOpenAPIEnum(t, document.Components.Schemas, "ProviderDiagnosticView",
 		"failure_reason", failureReasons)
 	assertOpenAPIEnum(t, document.Components.Schemas, "ModelHarnessQualificationView",

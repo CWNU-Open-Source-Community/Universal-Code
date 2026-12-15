@@ -204,9 +204,8 @@ func NormalizeToolCall(call ToolCall) (ToolCall, error) {
 			return ToolCall{}, errors.New("provider tool call name must use lowercase letters, digits, or underscore")
 		}
 	}
-	if len(call.Arguments) == 0 || len(call.Arguments) > MaxProviderToolPayloadSize ||
-		!utf8.Valid(call.Arguments) || !json.Valid(call.Arguments) {
-		return ToolCall{}, fmt.Errorf("provider tool call arguments must be valid UTF-8 JSON up to %d bytes",
+	if len(call.Arguments) == 0 || len(call.Arguments) > MaxProviderToolPayloadSize || !validToolArguments(call.Arguments) {
+		return ToolCall{}, fmt.Errorf("provider tool call arguments must be valid UTF-8 JSON with unique object keys up to %d bytes",
 			MaxProviderToolPayloadSize)
 	}
 	streamIDs := []string{call.StreamResponseID, call.StreamItemID, call.StreamCallID}

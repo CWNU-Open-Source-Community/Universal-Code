@@ -110,6 +110,35 @@ it("freezes time while hidden and resumes in the latest mode without catching up
   expect(painted(view.container)).toEqual(attributes(agentOrbFrame("composing", 1.9)));
 });
 
+it("times only the active model wait, without live announcements on every tick", () => {
+  vi.useFakeTimers();
+  try {
+    const now = Date.now();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const waiting = { mode: "waiting" as const, label: "等待模型回复", modelStartedAt: now - 52_000 };
+    const view = render(<V2AgentActivity activity={waiting} />);
+    const timer = view.getByRole("timer");
+    expect(timer).toHaveTextContent("0:52");
+    expect(timer).toHaveAttribute("aria-live", "off");
+    expect(view.getByRole("status")).not.toContainElement(timer);
+    act(() => { vi.advanceTimersByTime(48_000); });
+    expect(timer).toHaveTextContent("1:40");
+    visibility.mockReturnValue("hidden");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    act(() => { vi.advanceTimersByTime(5_000); });
+    expect(timer).toHaveTextContent("1:40");
+    visibility.mockReturnValue("visible");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(timer).toHaveTextContent("1:45");
+    view.rerender(<V2AgentActivity activity={{ ...waiting, modelStartedAt: Date.now() }} />);
+    expect(view.getByRole("timer")).toHaveTextContent("0:00");
+    view.rerender(<V2AgentActivity activity={{ label: "正在停止" }} />);
+    expect(view.queryByRole("timer")).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    view.unmount();
+  } finally { vi.useRealTimers(); }
+});
+
 it.each(["正在停止", "等待批准", "状态读取失败"])("immediately cancels a morph when activity becomes %s", (label) => {
   const clock = installClock();
   const view = render(<V2AgentActivity activity={{ label: "正在搜索", mode: "searching" }} />);

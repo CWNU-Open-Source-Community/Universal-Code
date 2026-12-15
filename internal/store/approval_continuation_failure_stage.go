@@ -59,7 +59,7 @@ func recordedApprovalContinuationFailureStage(ctx context.Context, q interface {
 		return "", err
 	}
 	switch payload.Stage {
-	case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse, domain.ThreadFailureInvalidModelResponse:
+	case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse, domain.ThreadFailureInvalidModelResponse, domain.ThreadFailureReplayLimit:
 	default:
 		return "", nil
 	}

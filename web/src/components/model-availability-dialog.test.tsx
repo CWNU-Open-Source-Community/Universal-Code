@@ -260,12 +260,22 @@ describe("ModelAvailabilitySettings", () => {
     expect(await screen.findByText(/2 model calls/u)).toBeInTheDocument();
   });
 
-  it("shows the billing warning and translated failure reasons without protocol flags", async () => {
+  it.each([
+    { reason: "authentication", status: 401, observed: "auth_failed", label: /Authentication failed.*HTTP 401/ },
+    { reason: "network", status: 500, observed: "network_failed", label: /Provider returned HTTP 500/ },
+    { reason: "network", status: undefined, observed: "network_failed", label: /Network connection failed/ },
+    { reason: "rate_limit", status: 429, observed: "rate_limit", label: /Rate limited.*HTTP 429/ },
+    { reason: "capacity", status: 503, observed: "capacity", label: /capacity.*HTTP 503/ },
+    { reason: "protocol_incompatible", status: 400, observed: "protocol_mismatch",
+      label: /This model uses OpenAI Responses.*HTTP 400/ },
+  ])("shows the billing warning and one $reason result for HTTP $status", async ({ reason, status, observed, label }) => {
     const user = userEvent.setup();
+    const outcome = reason === "network" ? "retryable" : reason === "rate_limit" ? "rate_limited" : "permanent";
     const diagnoseProvider = vi.fn().mockResolvedValue({
       protocol_version: "provider_diagnostic.v1", provider: "openai",
-      model: "gpt-4.1-mini", status: "unreachable", outcome: "permanent",
-      failure_reason: "authentication", retryable: false,
+      model: "gpt-4.1-mini", status: "unreachable", outcome, qualification_status: observed,
+      failure_reason: reason, upstream_http_status: status, retryable: outcome !== "permanent",
+      ...(observed === "protocol_mismatch" ? { suggested_transport: "openai_responses" } : {}),
       network_request_attempted: true, model_called: true, tool_called: false,
       response_content_returned: false, duration_ms: 3,
     });
@@ -276,7 +286,7 @@ describe("ModelAvailabilitySettings", () => {
         providers: [{ name: "openai", kind: "openai_compatible", status: "available",
           models: ["gpt-4.1-mini"], credential_source: "environment",
           network_required: true, configuration_error: false,
-          harnesses: [openAIHarness("gpt-4.1-mini")] }],
+          harnesses: [{ ...openAIHarness("gpt-4.1-mini"), latest_qualification_status: "network_failed" }] }],
         routes: [{ name: "code", provider: "openai", model: "gpt-4.1-mini",
           available: true, harness_ready: false }],
       }),
@@ -292,8 +302,11 @@ describe("ModelAvailabilitySettings", () => {
     await user.click(diagnostics);
     expect(screen.queryByText(/openai_chat_completions|JSON native|qualification_required/u)).not.toBeInTheDocument();
     expect(screen.getByText(/Charges may apply/u)).toBeVisible();
+    expect(screen.getByText(/Last connection check failed/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Diagnose openai/gpt-4.1-mini" }));
-    expect(await screen.findByText(/Authentication failed/u)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(label);
+    expect(screen.queryByText(/Last connection check failed/)).not.toBeInTheDocument();
+    if (status) expect(screen.queryByText(/Network connection failed/)).not.toBeInTheDocument();
   });
 
   it("allows a content-free diagnostic for a known unconfigured Provider", async () => {

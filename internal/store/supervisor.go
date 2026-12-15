@@ -1123,6 +1123,18 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 			return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "invalid model failure reason")
 		}
 		payload["failure_reason"] = attempt.FailureReason
+		// Both normal stream failures and failures with a usage receipt land
+		// here. Classify the primary attempt from its typed reason only.
+		// An explicit protocol or tool rejection has a more specific cause.
+		if attempt.Purpose == "" && !attempt.RetryPlanned && attempt.Outcome == llm.OutcomeInvalidResponse &&
+			payload["failure_stage"] == nil {
+			switch attempt.FailureReason {
+			case llm.ProviderFailureReplayLimit:
+				payload["failure_stage"] = domain.ThreadFailureReplayLimit
+			case llm.ProviderFailureProtocolIncompatible:
+				payload["failure_stage"] = domain.ThreadFailureInvalidModelResponse
+			}
+		}
 	}
 	if options.Replay != nil && (eventType != events.ModelCompletedEvent || options.AccountingOnly || attempt.Purpose != "" ||
 		(len(options.ToolCalls) == 0 && !options.Replay.RequiresPrivateAssistantHistory())) {

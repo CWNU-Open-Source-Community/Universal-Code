@@ -10952,7 +10952,7 @@ export interface components {
             /** Format: int64 */
             duration_ms: number;
             /** @enum {string} */
-            failure_reason: "none" | "not_configured" | "authentication" | "network" | "rate_limit" | "capacity" | "model_not_found" | "protocol_incompatible" | "context_limit" | "output_limit" | "paused" | "refusal";
+            failure_reason: "none" | "not_configured" | "authentication" | "network" | "rate_limit" | "capacity" | "model_not_found" | "protocol_incompatible" | "context_limit" | "output_limit" | "replay_limit" | "paused" | "refusal";
             harness: components["schemas"]["ModelHarnessAvailabilityView"];
             model: string;
             /** Format: int32 */
@@ -10972,6 +10972,8 @@ export interface components {
             /** Format: int32 */
             synthetic_tool_calls: number;
             tool_executed: boolean;
+            /** Format: int32 */
+            upstream_http_status?: number;
         };
         ModelRouteAvailabilityView: {
             available: boolean;
@@ -11927,7 +11929,7 @@ export interface components {
             /** Format: int64 */
             duration_ms: number;
             /** @enum {string} */
-            failure_reason: "none" | "not_configured" | "authentication" | "network" | "rate_limit" | "capacity" | "model_not_found" | "protocol_incompatible" | "context_limit" | "output_limit" | "paused" | "refusal";
+            failure_reason: "none" | "not_configured" | "authentication" | "network" | "rate_limit" | "capacity" | "model_not_found" | "protocol_incompatible" | "context_limit" | "output_limit" | "replay_limit" | "paused" | "refusal";
             model: string;
             model_called: boolean;
             network_request_attempted: boolean;
@@ -11942,7 +11944,11 @@ export interface components {
             retryable: boolean;
             /** @enum {string} */
             status: "reachable" | "unreachable";
+            /** @enum {string} */
+            suggested_transport?: "openai_responses";
             tool_called: boolean;
+            /** Format: int32 */
+            upstream_http_status?: number;
         };
         ProviderModelDiscoveryRequest: {
             advanced_config?: unknown;

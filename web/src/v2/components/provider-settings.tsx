@@ -16,7 +16,7 @@ import type {
 } from "../../api/types";
 import { V2ConfirmDialog } from "./dialog";
 import { SettingsTabs } from "./settings-ui";
-import { modelCheckLabel } from "../../components/model-check-label";
+import { modelCheckResultLabel } from "../../components/model-check-label";
 import "./model-settings.css";
 import {
   inheritedProviderModelPolicy, policyShape, providerModelGroups, providerModelLimit,
@@ -544,6 +544,10 @@ function revealProviderControl({ currentTarget, target }: FocusEvent<HTMLFormEle
 
 type ProviderTab = "connection" | "models" | "limits" | "features" | "advanced";
 
+function qualificationPassed(result: ModelHarnessQualificationView) {
+  return result.status === "qualified" && result.failure_reason === "none" && result.harness.root_eligible;
+}
+
 export function V2ProviderSettings({ client, initialPreset, initialProvider, onExit, onSaved,
   prepareForDraft = false, onReady }: V2ProviderSettingsProps) {
   const { t } = useLocale();
@@ -577,6 +581,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const harnessButtonRef = useRef<HTMLButtonElement>(null);
+  const transportRef = useRef<HTMLSelectElement>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const manualModelRef = useRef<HTMLInputElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -753,10 +758,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
       });
       if (!mountedRef.current || operationVersion !== harnessOperationVersionRef.current) return;
       setDiagnostic(diagnosticResult);
-      if (diagnosticResult.status !== "reachable" || diagnosticResult.failure_reason !== "none") {
-        setHarnessError(t(`连接诊断失败：${modelCheckLabel(t, diagnosticResult.failure_reason)}。`, `Connection diagnostic failed: ${modelCheckLabel(t, diagnosticResult.failure_reason)}.`));
-        return;
-      }
+      if (diagnosticResult.status !== "reachable" || diagnosticResult.failure_reason !== "none") return;
       const qualificationResult = await client.qualifyModelHarness({
         version: "model_harness_qualification.v1", provider, model,
         confirm_qualification: true,
@@ -792,11 +794,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
       });
       if (!mountedRef.current || operationVersion !== harnessOperationVersionRef.current) return;
       setQualification(result);
-      if (result.status !== "qualified" || result.failure_reason !== "none" ||
-        !result.harness.root_eligible) {
-        setHarnessError(t(`模型检查未通过：${modelCheckLabel(t, result.failure_reason)}。请修改配置或重新检查。`, `Model check failed: ${modelCheckLabel(t, result.failure_reason)}. Update the settings or run the check again.`));
-        return;
-      }
+      if (!qualificationPassed(result)) return;
       await refreshModelRoutes();
       if (!mountedRef.current || operationVersion !== harnessOperationVersionRef.current) return;
       const catalog = await client.availableModelRoutes();
@@ -1170,6 +1168,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
     definitionFingerprint(parsedDraftDefinition) === definitionFingerprint(draft.existing));
   const harnessControlAvailable = client.hasModelControl &&
     typeof client.diagnoseProvider === "function" && typeof client.qualifyModelHarness === "function";
+  const qualificationFailed = qualification && !qualificationPassed(qualification);
   const harnessBlocker = !savedConfiguration ? t("当前更改尚未保存，保存后可测试。", "Save changes before testing.")
       : needsCredential && client.hasProviderCredentials && !credentials.loading && !credentials.error
         ? t("请先保存 API Key。", "Save an API key first.")
@@ -1203,7 +1202,7 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
         }}
         placeholder="https://api.example.com/v1/chat/completions" required type="url"
         value={draft.endpointURL} /></label>
-      <label>{t("协议", "Protocol")}<select onChange={(event) => {
+      <label>{t("协议", "Protocol")}<select ref={transportRef} onChange={(event) => {
         invalidateDiscovery();
         const transport = event.target.value as ProviderDraft["transport"];
         setDraft((current) => current ? {
@@ -1435,22 +1434,30 @@ export function V2ProviderSettings({ client, initialPreset, initialProvider, onE
                 {harnessBusy ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
                   : <ShieldCheck aria-hidden="true" size={14} />}
                 {harnessBusy ? t("正在验证…", "Verifying…") : t("测试连接与模型", "Test connection and model")}</button>}
-              {prepareForDraft && preparedDefinition && harnessError && <button className="v2-settings-button"
+              {prepareForDraft && preparedDefinition && (harnessError || qualificationFailed) && <button className="v2-settings-button"
                 disabled={busy || harnessBusy} onClick={() => void prepareSavedProvider(preparedDefinition)}
                 ref={harnessButtonRef} type="button"><ShieldCheck aria-hidden="true" size={14} />{t("重新检查", "Recheck")}</button>}
               {prepareForDraft ? <p>{t("保存后最多调用两次模型，可能产生费用。检查通过后自动返回草稿。",
                 "Saving makes up to two model calls. Charges may apply. A successful check returns you to the draft.")}</p>
                 : harnessBlocker && <p>{harnessBlocker}</p>}
             </div>
-            {diagnostic && <p role="status" aria-label={t("连接诊断结果", "Connection diagnostic results")}>
-              {diagnostic.model} · {modelCheckLabel(t, diagnostic.status)} · {diagnostic.duration_ms} ms
-            </p>}
-            {qualification && <p role="status" aria-label={t("模型兼容性检查结果", "Model compatibility results")}>
-              {modelCheckLabel(t, qualification.failure_reason === "none" ? qualification.status : qualification.failure_reason)}
+            {diagnostic && <div className="v2-settings-actions">
+              <p role={diagnostic.status === "reachable" ? "status" : "alert"} aria-label={t("连接诊断结果", "Connection diagnostic results")}>
+                {diagnostic.model} · {modelCheckResultLabel(t, diagnostic)} · {diagnostic.duration_ms} ms
+              </p>
+              {diagnostic.suggested_transport === "openai_responses" && draft.transport === "openai_chat_completions" &&
+                !harnessBlocker && <button className="v2-settings-button" type="button" onClick={() => {
+                  update("transport", "openai_responses");
+                  transportRef.current?.focus();
+                }}>{t("切换为 Responses", "Switch to Responses")}</button>}
+            </div>}
+            {qualification && <p role={qualificationFailed ? "alert" : "status"} aria-label={t("模型兼容性检查结果", "Model compatibility results")}>
+              {qualificationFailed && t("模型检查未通过 · ", "Model check failed · ")}
+              {modelCheckResultLabel(t, qualification)}
               {t(` · ${qualification.model_calls} 次调用`, ` · ${qualification.model_calls} model calls`)}
-              {qualification.harness.qualified_at && t(` · 验证于 ${timestampLabel(t, qualification.harness.qualified_at)}`,
+              {!qualificationFailed && qualification.harness.qualified_at && t(` · 验证于 ${timestampLabel(t, qualification.harness.qualified_at)}`,
                 ` · Verified ${timestampLabel(t, qualification.harness.qualified_at)}`)}
-              {qualification.harness.expires_at && t(` · 有效期至 ${timestampLabel(t, qualification.harness.expires_at)}`,
+              {!qualificationFailed && qualification.harness.expires_at && t(` · 有效期至 ${timestampLabel(t, qualification.harness.expires_at)}`,
                 ` · Expires ${timestampLabel(t, qualification.harness.expires_at)}`)}
             </p>}
             {harnessError && <p role="alert">{harnessError}</p>}

@@ -37,7 +37,7 @@ func QualificationStatusFor(outcome llm.Outcome, reason llm.ProviderFailureReaso
 		return QualificationStatusAvailable
 	}
 	switch reason {
-	case llm.ProviderFailureContextLimit, llm.ProviderFailureOutputLimit, llm.ProviderFailurePaused, llm.ProviderFailureRefusal:
+	case llm.ProviderFailureContextLimit, llm.ProviderFailureOutputLimit, llm.ProviderFailureReplayLimit, llm.ProviderFailurePaused, llm.ProviderFailureRefusal:
 		return QualificationStatusResponseIncomplete
 	case llm.ProviderFailureAuthentication:
 		return QualificationStatusAuthFailed

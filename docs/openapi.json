@@ -55608,6 +55608,7 @@
               "protocol_incompatible",
               "context_limit",
               "output_limit",
+              "replay_limit",
               "paused",
               "refusal"
             ],
@@ -55684,6 +55685,12 @@
           },
           "tool_executed": {
             "type": "boolean"
+          },
+          "upstream_http_status": {
+            "format": "int32",
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
           }
         },
         "required": [
@@ -59479,6 +59486,7 @@
               "protocol_incompatible",
               "context_limit",
               "output_limit",
+              "replay_limit",
               "paused",
               "refusal"
             ],
@@ -59540,8 +59548,20 @@
             ],
             "type": "string"
           },
+          "suggested_transport": {
+            "enum": [
+              "openai_responses"
+            ],
+            "type": "string"
+          },
           "tool_called": {
             "type": "boolean"
+          },
+          "upstream_http_status": {
+            "format": "int32",
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
           }
         },
         "required": [

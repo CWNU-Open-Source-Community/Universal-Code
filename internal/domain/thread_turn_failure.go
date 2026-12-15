@@ -4,6 +4,7 @@ const (
 	ThreadFailureToolRequestRejected    = "tool_request_rejected"
 	ThreadFailureEmptyModelResponse     = "empty_model_response"
 	ThreadFailureInvalidModelResponse   = "invalid_model_response"
+	ThreadFailureReplayLimit            = "replay_limit"
 	ThreadFailureContextWindowExceeded  = "context_window_exceeded"
 	ThreadFailureOutputLimit            = "output_limit"
 	ThreadFailureFullPermissionNotReady = "full_permission_not_ready"

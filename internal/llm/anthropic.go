@@ -190,8 +190,11 @@ func (p *AnthropicCompatibleProvider) Chat(ctx context.Context, req ChatRequest)
 	var text strings.Builder
 	var textParts []string
 	for index, rawBlock := range parsed.Content {
-		if native.startBlock(index, rawBlock) != nil || native.endBlock(index) != nil {
-			return nil, NewProviderError(OutcomeInvalidResponse, p.name, "returned an unsupported native content block", nil)
+		if err := native.startBlock(index, rawBlock); err != nil {
+			return nil, providerReplayError(p.name, "returned an unsupported native content block", err)
+		}
+		if err := native.endBlock(index); err != nil {
+			return nil, providerReplayError(p.name, "returned an unsupported native content block", err)
 		}
 		if block := native.blocks[index].block; block.Type == "text" {
 			text.WriteString(*block.Text)
@@ -224,7 +227,7 @@ func (p *AnthropicCompatibleProvider) Chat(ctx context.Context, req ChatRequest)
 		}
 		replay, err = native.finish(p.name, selectedModel, p.replayBinding(selectedModel), toolCalls)
 		if err != nil {
-			return nil, NewProviderError(OutcomeInvalidResponse, p.name, "returned invalid native replay state", nil)
+			return nil, providerReplayError(p.name, "returned invalid native replay state", err)
 		}
 	}
 	publicText := strings.Join(textParts, "\n")
@@ -472,6 +475,11 @@ func (p *AnthropicCompatibleProvider) readStream(ctx context.Context, body io.Re
 		return p.sendStreamChunk(ctx, chunks, state.events.failureChunk(err))
 	}
 	err := readProviderSSE(ctx, body, func(payload string) bool {
+		// Private blocks may produce no chunks for a long time, so cancellation
+		// must also stop consumption between buffered events.
+		if ctx.Err() != nil {
+			return false
+		}
 		if payload == "[DONE]" {
 			if state.pendingToolErr != nil {
 				_ = sendError(state.pendingToolErr)
@@ -814,16 +822,17 @@ type anthropicStreamEvent struct {
 type anthropicStreamState struct {
 	model          string
 	usage          anthropicUsage
-	toolBlocks     map[int]*anthropicStreamToolBlock
-	textBlocks     map[int]bool
+	outputReported bool
+	toolBlocks     map[int]*anthropicStreamBlock
+	textBlocks     map[int]*anthropicStreamBlock
+	pendingText    *anthropicStreamBlock
 	privateBlocks  map[int]bool
 	toolCalls      []ToolCall
 	messageStarted bool
 	messageStopped bool
 	finishReason   FinishReason
 	hasText        bool
-	pendingToolErr error
-	itemCount      int
+	pendingToolErr *ProviderError
 	events         providerStreamEvents
 	responseModel  func(string) string
 	selectedModel  string
@@ -831,12 +840,40 @@ type anthropicStreamState struct {
 	replay         anthropicReplayBuilder
 }
 
-type anthropicStreamToolBlock struct {
-	id         string
-	name       string
-	input      json.RawMessage
-	partial    strings.Builder
-	hasPartial bool
+// The cursor uses the validated block itself, avoiding a second payload copy.
+type anthropicStreamBlock struct {
+	native *anthropicReplayPendingBlock
+	itemID string
+	cursor streamDeltaCursor
+}
+
+// Only one text block can have an unpublished suffix: flush it before changing
+// items so the compatibility text and ordered item stream always agree.
+func (s *anthropicStreamState) flushText(chunk *ChatChunk) {
+	b := s.pendingText
+	if b == nil {
+		return
+	}
+	s.pendingText = nil
+	text := b.cursor.take(*b.native.block.Text, streamTextBatchBytes, true)
+	chunk.Text += text
+	chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+		Type: StreamTextDelta, ItemID: b.itemID, ItemType: StreamItemMessage,
+		ItemStatus: StreamItemInProgress, TextDelta: text,
+	}))
+}
+
+func (s *anthropicStreamState) flushArguments(chunk *ChatChunk, b *anthropicStreamBlock) {
+	data := b.native.partial.Bytes()
+	part := data[b.cursor.takeStart(len(data), streamArgumentBatchBytes, true):]
+	if len(part) == 0 {
+		return
+	}
+	chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+		Type: StreamToolArgumentDelta, ItemID: b.itemID, CallID: b.native.block.ID,
+		ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress,
+		ToolName: b.native.block.Name, ArgumentDelta: string(part),
+	}))
 }
 
 func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatChunk, bool, error) {
@@ -883,34 +920,26 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
 				"returned an invalid content block start", nil)
 		}
-		if s.replay.startBlock(event.Index, event.ContentBlock) != nil {
-			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned an unsupported native content block", nil)
+		if err := s.replay.startBlock(event.Index, event.ContentBlock); err != nil {
+			return nil, false, providerReplayError(provider, "returned an unsupported native content block", err)
 		}
-		block := s.replay.blocks[event.Index].block
-		itemID := fmt.Sprintf("block/%d", event.Index)
-		if block.Type == "text" && *block.Text != "" {
-			s.ensureBlockMaps()
-			s.textBlocks[event.Index] = true
-			s.itemCount++
-			s.hasText = true
-			events := []StreamEvent{s.events.emit(StreamEvent{
-				Type: StreamOutputItemStarted, ItemID: itemID, ItemType: StreamItemMessage,
-				ItemStatus: StreamItemInProgress,
-			})}
-			events = append(events, s.events.emit(StreamEvent{
-				Type: StreamTextDelta, ItemID: itemID, ItemType: StreamItemMessage,
-				ItemStatus: StreamItemInProgress, TextDelta: *block.Text,
-			}))
-			return &ChatChunk{Text: *block.Text, Events: events}, false, nil
-		}
+		item := &anthropicStreamBlock{native: s.replay.blocks[event.Index], itemID: fmt.Sprintf("block/%d", event.Index)}
+		block := &item.native.block
+		s.ensureBlockMaps()
 		if block.Type == "text" {
-			s.ensureBlockMaps()
-			s.textBlocks[event.Index] = true
-			s.itemCount++
-			return &ChatChunk{Events: []StreamEvent{s.events.emit(StreamEvent{
-				Type: StreamOutputItemStarted, ItemID: itemID, ItemType: StreamItemMessage,
+			s.textBlocks[event.Index] = item
+			chunk := &ChatChunk{}
+			s.flushText(chunk)
+			chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+				Type: StreamOutputItemStarted, ItemID: item.itemID, ItemType: StreamItemMessage,
 				ItemStatus: StreamItemInProgress,
-			})}}, false, nil
+			}))
+			if *block.Text != "" {
+				s.hasText = true
+				s.pendingText = item
+				s.flushText(chunk)
+			}
+			return chunk, false, nil
 		}
 		if block.Type == "tool_use" {
 			if len(s.toolBlocks)+len(s.toolCalls) >= MaxProviderToolCalls {
@@ -927,20 +956,16 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 				return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
 					"returned an invalid tool block name", err)
 			}
-			s.ensureBlockMaps()
-			s.toolBlocks[event.Index] = &anthropicStreamToolBlock{
-				id: id, name: name,
-				input: append(json.RawMessage(nil), block.Input...),
-			}
-			s.itemCount++
-			return &ChatChunk{Events: []StreamEvent{
-				s.events.emit(StreamEvent{Type: StreamOutputItemStarted, ItemID: itemID,
+			s.toolBlocks[event.Index] = item
+			chunk := &ChatChunk{}
+			s.flushText(chunk)
+			chunk.Events = append(chunk.Events,
+				s.events.emit(StreamEvent{Type: StreamOutputItemStarted, ItemID: item.itemID,
 					ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress}),
-				s.events.emit(StreamEvent{Type: StreamToolCallStarted, ItemID: itemID, CallID: id,
-					ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress, ToolName: name}),
-			}}, false, nil
+				s.events.emit(StreamEvent{Type: StreamToolCallStarted, ItemID: item.itemID, CallID: id,
+					ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress, ToolName: name}))
+			return chunk, false, nil
 		}
-		s.ensureBlockMaps()
 		s.privateBlocks[event.Index] = true
 		if block.Type == "thinking" && block.Thinking != nil && *block.Thinking != "" {
 			s.events.markGeneration()
@@ -951,56 +976,54 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
 				"returned a content delta outside an active message", nil)
 		}
-		if s.replay.appendDelta(event.Index, event.Delta) != nil {
-			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned an invalid native content delta", nil)
-		}
 		var delta anthropicReplayDelta
-		if json.Unmarshal(event.Delta, &delta) != nil {
-			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned an invalid native content delta", nil)
+		if err := s.replay.consumeDelta(event.Index, event.Delta, &delta); err != nil {
+			return nil, false, providerReplayError(provider, "returned an invalid native content delta", err)
 		}
-		itemID := fmt.Sprintf("block/%d", event.Index)
+		if s.privateBlocks[event.Index] {
+			if delta.Type == "thinking_delta" && *delta.Thinking != "" {
+				s.events.markGeneration()
+			}
+			return nil, false, nil
+		}
 		if delta.Type == "text_delta" {
-			if *delta.Text == "" || !s.textBlocks[event.Index] ||
-				s.toolBlocks[event.Index] != nil || s.privateBlocks[event.Index] {
+			item := s.textBlocks[event.Index]
+			if *delta.Text == "" || item == nil || s.toolBlocks[event.Index] != nil {
 				return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
 					"returned text for an unknown content block", nil)
 			}
-			events := []StreamEvent{s.events.emit(StreamEvent{
-				Type: StreamTextDelta, ItemID: itemID, ItemType: StreamItemMessage,
-				ItemStatus: StreamItemInProgress, TextDelta: *delta.Text,
-			})}
 			s.hasText = true
-			return &ChatChunk{Text: *delta.Text, Events: events}, false, nil
+			var chunk ChatChunk
+			if s.pendingText != item {
+				s.flushText(&chunk)
+			}
+			s.pendingText = item
+			if item.cursor.ready(len(*item.native.block.Text), streamTextBatchBytes) {
+				s.flushText(&chunk)
+			}
+			if len(chunk.Events) == 0 {
+				return nil, false, nil
+			}
+			return &chunk, false, nil
 		}
 		if delta.Type == "input_json_delta" {
-			block, exists := s.toolBlocks[event.Index]
-			if !exists {
+			item := s.toolBlocks[event.Index]
+			if item == nil {
 				return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned tool JSON for an unknown block", nil)
 			}
-			if block.partial.Len()+len(*delta.PartialJSON) > MaxProviderToolPayloadSize {
-				return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "streamed tool arguments exceed the size limit", nil)
+			if *delta.PartialJSON == "" || !item.cursor.ready(item.native.partial.Len(), streamArgumentBatchBytes) {
+				return nil, false, nil
 			}
-			block.hasPartial = true
-			_, _ = block.partial.WriteString(*delta.PartialJSON)
-			if *delta.PartialJSON != "" {
-				return &ChatChunk{Events: []StreamEvent{s.events.emit(StreamEvent{
-					Type: StreamToolArgumentDelta, ItemID: itemID, CallID: block.id,
-					ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress,
-					ToolName: block.name, ArgumentDelta: *delta.PartialJSON,
-				})}}, false, nil
-			}
+			chunk := &ChatChunk{}
+			s.flushText(chunk)
+			s.flushArguments(chunk, item)
+			return chunk, false, nil
+		}
+		if delta.Type == "citations_delta" && s.textBlocks[event.Index] != nil {
 			return nil, false, nil
 		}
-		if delta.Type == "citations_delta" && s.textBlocks[event.Index] {
-			return nil, false, nil
-		}
-		if !s.privateBlocks[event.Index] {
-			return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
-				"returned an unsupported content block delta", nil)
-		}
-		if delta.Type == "thinking_delta" && delta.Thinking != nil && *delta.Thinking != "" {
-			s.events.markGeneration()
-		}
+		return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
+			"returned an unsupported content block delta", nil)
 	case "content_block_stop":
 		if !s.messageStarted || s.messageStopped || event.Index < 0 ||
 			event.Index >= MaxProviderOutputItems {
@@ -1015,23 +1038,21 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			}
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned an invalid native content stop", nil)
 		}
-		itemID := fmt.Sprintf("block/%d", event.Index)
-		if s.textBlocks[event.Index] {
+		if item := s.textBlocks[event.Index]; item != nil {
 			delete(s.textBlocks, event.Index)
-			return &ChatChunk{Events: []StreamEvent{s.events.emit(StreamEvent{
-				Type: StreamOutputItemCompleted, ItemID: itemID, ItemType: StreamItemMessage,
+			chunk := &ChatChunk{}
+			s.flushText(chunk)
+			chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+				Type: StreamOutputItemCompleted, ItemID: item.itemID, ItemType: StreamItemMessage,
 				ItemStatus: StreamItemCompleted,
-			})}}, false, nil
+			}))
+			return chunk, false, nil
 		}
-		if block, exists := s.toolBlocks[event.Index]; exists {
-			arguments := append(json.RawMessage(nil), block.input...)
-			if block.hasPartial {
-				arguments = json.RawMessage(block.partial.String())
-			}
-			if len(bytes.TrimSpace(arguments)) == 0 {
-				arguments = json.RawMessage(`{}`)
-			}
-			call, err := NormalizeToolCall(ToolCall{ID: block.id, Name: block.name, Arguments: arguments})
+		if item := s.toolBlocks[event.Index]; item != nil {
+			// endBlock has validated the complete object. Bind the exact same
+			// bytes that the private replay will check against the accepted call.
+			block := &item.native.block
+			call, err := NormalizeToolCall(ToolCall{ID: block.ID, Name: block.Name, Arguments: block.Input})
 			if err != nil {
 				toolErr := NewProviderError(OutcomeInvalidResponse, provider,
 					"returned an invalid streamed tool call", err)
@@ -1042,15 +1063,18 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			s.toolCalls = append(s.toolCalls, call)
 			delete(s.toolBlocks, event.Index)
 			callCopy := call
-			return &ChatChunk{Events: []StreamEvent{
-				s.events.emit(StreamEvent{Type: StreamToolCallCompleted, ItemID: itemID,
-					CallID: block.id, ItemType: StreamItemToolCall,
-					ItemStatus: StreamItemReadyForValidation, ToolName: block.name,
+			chunk := &ChatChunk{}
+			s.flushText(chunk)
+			s.flushArguments(chunk, item)
+			chunk.Events = append(chunk.Events,
+				s.events.emit(StreamEvent{Type: StreamToolCallCompleted, ItemID: item.itemID,
+					CallID: block.ID, ItemType: StreamItemToolCall,
+					ItemStatus: StreamItemReadyForValidation, ToolName: block.Name,
 					CompletedCall: &callCopy}),
-				s.events.emit(StreamEvent{Type: StreamOutputItemCompleted, ItemID: itemID,
-					CallID: block.id, ItemType: StreamItemToolCall,
-					ItemStatus: StreamItemCompleted, ToolName: block.name}),
-			}}, false, nil
+				s.events.emit(StreamEvent{Type: StreamOutputItemCompleted, ItemID: item.itemID,
+					CallID: block.ID, ItemType: StreamItemToolCall,
+					ItemStatus: StreamItemCompleted, ToolName: block.Name}))
+			return chunk, false, nil
 		}
 		if s.privateBlocks[event.Index] {
 			delete(s.privateBlocks, event.Index)
@@ -1074,6 +1098,7 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned invalid cumulative stream usage", nil)
 		}
 		s.usage = merged
+		s.outputReported = s.outputReported || event.Usage.OutputTokens != nil
 		if delta.StopReason != "" {
 			reason := anthropicFinishReason(delta.StopReason)
 			if s.finishReason != "" && s.finishReason != reason {
@@ -1083,7 +1108,9 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			s.finishReason = reason
 		}
 	case "message_stop":
-		if !s.messageStarted || s.messageStopped || s.itemCount == 0 {
+		// A private block can consume the entire output allowance before
+		// any public item starts. Success still requires usable text or calls.
+		if !s.messageStarted || s.messageStopped || len(s.replay.blocks) == 0 {
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "message stopped outside an active response", nil)
 		}
 		s.messageStopped = true
@@ -1093,26 +1120,22 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 		}
 		chunk.FinishReason = s.finishReason
 		if completionErr := CompletionError(provider, s.finishReason); completionErr != nil {
-			chunk.Done = false
-			chunk.ToolCalls = nil
-			chunk.Err = completionErr
-			chunk.Events = []StreamEvent{s.events.terminalEvent(OutcomePermanent, chunk.Usage)}
-			return &chunk, true, nil
+			return s.failedTerminal(completionErr, chunk.Usage), true, nil
 		}
 		if len(s.toolBlocks) != 0 || len(s.textBlocks) != 0 || len(s.privateBlocks) != 0 {
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
 				"message stopped with unfinished content blocks", nil)
 		}
 		if s.pendingToolErr != nil {
-			return nil, false, s.pendingToolErr
+			return s.failedTerminal(s.pendingToolErr, chunk.Usage), true, nil
 		}
 		calls, err := NormalizeToolCalls(s.toolCalls)
 		if err != nil {
 			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned invalid streamed tool calls", err)
 		}
 		if err := validateAnthropicFinishReason(s.finishReason, s.hasText, len(calls)); err != nil {
-			return nil, false, NewProviderError(OutcomeInvalidResponse, provider,
-				"returned an incompatible stop reason", err)
+			failure := NewProviderError(OutcomeInvalidResponse, provider, "returned an incompatible stop reason", err)
+			return s.failedTerminal(failure, chunk.Usage), true, nil
 		}
 		chunk.ToolCalls = calls
 		if len(calls) > 0 && s.replay.hasPrivate() {
@@ -1121,7 +1144,8 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			}
 			chunk.Replay, err = s.replay.finish(provider, s.selectedModel, s.replayBinding, calls)
 			if err != nil {
-				return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned invalid native replay state", nil)
+				failure := providerReplayError(provider, "returned invalid native replay state", err)
+				return s.failedTerminal(failure, chunk.Usage), true, nil
 			}
 		}
 		chunk.Events = []StreamEvent{s.events.terminalEvent(OutcomeSuccess, chunk.Usage)}
@@ -1143,10 +1167,10 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 
 func (s *anthropicStreamState) ensureBlockMaps() {
 	if s.toolBlocks == nil {
-		s.toolBlocks = make(map[int]*anthropicStreamToolBlock)
+		s.toolBlocks = make(map[int]*anthropicStreamBlock)
 	}
 	if s.textBlocks == nil {
-		s.textBlocks = make(map[int]bool)
+		s.textBlocks = make(map[int]*anthropicStreamBlock)
 	}
 	if s.privateBlocks == nil {
 		s.privateBlocks = make(map[int]bool)
@@ -1154,7 +1178,19 @@ func (s *anthropicStreamState) ensureBlockMaps() {
 }
 
 func (s *anthropicStreamState) blockExists(index int) bool {
-	return s.toolBlocks[index] != nil || s.textBlocks[index] || s.privateBlocks[index]
+	return s.toolBlocks[index] != nil || s.textBlocks[index] != nil || s.privateBlocks[index]
+}
+
+// A validated message_stop can carry accounting even if output is unusable.
+// Never use message_start's initial output count as the terminal receipt.
+func (s *anthropicStreamState) failedTerminal(err *ProviderError, usage *Usage) *ChatChunk {
+	failed := s.events.failureChunk(err)
+	failed.Model = s.model
+	failed.FinishReason = s.finishReason
+	if s.outputReported {
+		failed.Usage = usage
+	}
+	return &failed
 }
 
 func (s anthropicStreamState) finalChunk() ChatChunk {

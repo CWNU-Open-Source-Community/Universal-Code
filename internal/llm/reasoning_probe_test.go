@@ -69,7 +69,8 @@ func TestBoundEffortDetectionDoesNotGuessFromSuccess(t *testing.T) {
 					t.Fatal(err)
 				}
 				var params map[string]any
-				if json.Unmarshal(body, &params) != nil || params["model"] != model || params["tools"] != nil {
+				if json.Unmarshal(body, &params) != nil || params["model"] != model || params["tools"] != nil ||
+					params["stream"] != true || req.Header.Get("Accept") != "text/event-stream" {
 					t.Error("invalid probe")
 				}
 				field := "reasoning_effort"

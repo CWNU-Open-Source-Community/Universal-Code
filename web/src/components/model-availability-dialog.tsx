@@ -4,7 +4,7 @@ import { Activity, Check } from "lucide-react";
 import type { APIClient } from "../api/client";
 import type { ModelAvailabilityView } from "../api/types";
 import { useLocale, type LocaleText } from "../lib/locale";
-import { modelCheckLabel } from "./model-check-label";
+import { modelCheckLabel, modelCheckResultLabel } from "./model-check-label";
 import { modelDisplayName, useConversationModels } from "../v2/conversation-models";
 import { SettingsDialog } from "../v2/components/settings-ui";
 import { PriceSnapshotsSection } from "./price-snapshots-panel";
@@ -58,11 +58,12 @@ function Diagnostics({ client, query, refresh, onClose, trigger }: {
     const harness = provider.harnesses.find((entry) => entry.model === model);
     const selected = check.variables?.model === model && check.variables.provider === provider.name;
     const result = selected ? check.data : undefined;
+    const status = result && canCheck && provider.status === "available" ? "" : statusLabel(provider, model, t);
     return <li key={reference}>
       <div className="v2-model-diagnostic-row">
         <div>
           <strong>{model || provider.display_name || provider.name}</strong>
-          <span>{model && `${provider.display_name || provider.name} · `}{statusLabel(provider, model, t)}</span>
+          <span>{[model && (provider.display_name || provider.name), status].filter(Boolean).join(" · ")}</span>
         </div>
         {canCheck && <div className="v2-settings-actions">
           <button aria-label={t(`诊断 ${reference}`, `Diagnose ${reference}`)}
@@ -79,8 +80,8 @@ function Diagnostics({ client, query, refresh, onClose, trigger }: {
           </button>
         </div>}
       </div>
-      {result && <p role="status">
-        {modelCheckLabel(t, result.failure_reason !== "none" ? result.failure_reason : result.status)}
+      {result && <p role={result.failure_reason === "none" ? "status" : "alert"}>
+        {modelCheckResultLabel(t, result)}
         {" · "}{result.duration_ms} ms
         {"model_calls" in result && t(` · ${result.model_calls} 次模型调用`, ` · ${result.model_calls} model calls`)}
       </p>}

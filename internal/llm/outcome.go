@@ -58,6 +58,7 @@ const (
 	ProviderFailureProtocolIncompatible ProviderFailureReason = "protocol_incompatible"
 	ProviderFailureContextLimit         ProviderFailureReason = "context_limit"
 	ProviderFailureOutputLimit          ProviderFailureReason = "output_limit"
+	ProviderFailureReplayLimit          ProviderFailureReason = "replay_limit"
 	ProviderFailurePaused               ProviderFailureReason = "paused"
 	ProviderFailureRefusal              ProviderFailureReason = "refusal"
 )
@@ -68,7 +69,7 @@ func (r ProviderFailureReason) Valid() bool {
 		ProviderFailureAuthentication, ProviderFailureNetwork,
 		ProviderFailureRateLimit, ProviderFailureCapacity,
 		ProviderFailureModelNotFound, ProviderFailureProtocolIncompatible,
-		ProviderFailureContextLimit, ProviderFailureOutputLimit,
+		ProviderFailureContextLimit, ProviderFailureOutputLimit, ProviderFailureReplayLimit,
 		ProviderFailurePaused, ProviderFailureRefusal:
 		return true
 	default:

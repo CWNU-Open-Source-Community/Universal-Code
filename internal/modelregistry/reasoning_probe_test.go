@@ -43,7 +43,7 @@ func TestDetectModelCapabilitiesBoundAndPersistent(t *testing.T) {
 				return
 			}
 			raw, _ := json.Marshal(body["messages"])
-			if body["max_tokens"] != float64(1) || string(raw) != `[{"content":"Reply OK.","role":"user"}]` || body["tools"] != nil || body["stream"] != false || body["reasoning_effort"] != "__check_effort__" {
+			if body["max_tokens"] != float64(1) || string(raw) != `[{"content":"Reply OK.","role":"user"}]` || body["tools"] != nil || body["stream"] != true || r.Header.Get("Accept") != "text/event-stream" || body["reasoning_effort"] != "__check_effort__" {
 				t.Error("excess data in compatibility check")
 			}
 			w.WriteHeader(400)
