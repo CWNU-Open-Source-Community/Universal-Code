@@ -82,7 +82,8 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
   const invalid = editorState !== "ready" || bytes > 256 * 1024 ||
     draft === activeSource.content || expired || recovery.changedBase || recovery.conflict;
   const language = languageForPath(activeSource.path);
-  const monacoTheme = useUniversalCodeTheme() === "dark" ? "vs-dark" : "vs";
+  const theme = useUniversalCodeTheme();
+  const monacoTheme = theme === "dark" || theme === "glass" ? "vs-dark" : "vs";
   useFileEditLeaveEntry({ path: activeSource.path, dirty: Boolean(recovery.draft),
     busy: mutation.isPending, canSave: !invalid,
     save: () => mutation.mutateAsync(recovery.captureSubmission(draft)), keep: recovery.keep,

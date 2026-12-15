@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { components } from "../src/api/schema.js";
+import { backgroundAlpha, controlPaint, themeColor } from "./theme-colors.js";
 
 type Metadata = { workspace: string; read_token: string; control_token: string };
 const metadata = () => JSON.parse(process.env.WORKBENCH_JOURNEY_METADATA!) as Metadata;
@@ -366,6 +367,114 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await expect(draft).toHaveValue("保留这段草稿");
 });
 
+test("Mist keeps its local image and material settings across reload without tinting other themes", async ({ page }, info) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const root = page.locator("html");
+  const panel = page.getByRole("region", { name: "背景和玻璃" });
+  const style = panel.getByRole("combobox", { name: "Windows 玻璃样式" });
+  const slider = (name: string) => panel.getByRole("slider", { name, exact: true });
+  const image = () => page.locator(".v2-shell").evaluate(el => getComputedStyle(el, "::before").backgroundImage);
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await connect(page);
+  await button("设置").click();
+  await button("外观").click();
+  await button("雾透").click();
+  await expect(style).toHaveValue("accent");
+  await expect(slider("玻璃")).toHaveValue("20");
+  await expect(slider("深度")).toHaveValue("11");
+  await expect(root).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator(".v2-shell")).toHaveCSS("background-color", "rgba(48, 52, 56, 0.2)");
+  await expect(root).toHaveAttribute("data-mist-preview", "");
+  await expect(panel.getByText(/浏览器预览/)).toBeVisible();
+  for (const selector of [".v2-titlebar", ".v2-sidebar", ".v2-product-surface"]) {
+    await expect(page.locator(selector)).toHaveCSS("backdrop-filter", "none");
+    await expect(page.locator(selector)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+  await page.screenshot({ path: info.outputPath("mist-appearance.png"), animations: "disabled" });
+
+  // The depth control affects the fine strokes and controls only. A second
+  // opaque layer here would hide the desktop even with opacity near zero.
+  const shell = page.locator(".v2-shell");
+  await slider("深度").press("Home");
+  await expect(slider("深度")).toHaveValue("0");
+  const low = await panel.evaluate(el => getComputedStyle(el).borderTopColor);
+  await slider("深度").press("End");
+  await expect(slider("深度")).toHaveValue("100");
+  await expect(panel).not.toHaveCSS("border-top-color", low);
+  await expect(shell).toHaveCSS("background-color", "rgba(48, 52, 56, 0.2)");
+  await expect.poll(image).toBe("none");
+  expect(await shell.evaluate(el => getComputedStyle(el, "::after").content)).toBe("none");
+  await slider("玻璃").press("Home");
+  await expect(shell).toHaveCSS("background-color", "rgba(48, 52, 56, 0)");
+  await button("重置玻璃").click();
+
+  await style.selectOption("mica-alt");
+  await button("透明").click();
+  await expect(style).toBeDisabled();
+  await expect(root).toHaveAttribute("data-universal-code-glass-mode", "transparent");
+  await panel.getByRole("button", { name: "系统", exact: true }).click();
+  await expect(style).toHaveValue("mica-alt");
+  await slider("玻璃").press("ArrowRight");
+  await expect(slider("玻璃")).toHaveValue("21");
+  await expect(slider("深度")).toHaveValue("100");
+
+  const file = { name: "local mist.png", mimeType: "image/png",
+    buffer: await page.screenshot({ clip: { x: 1, y: 1, width: 4, height: 4 } }) };
+  const chooser = page.waitForEvent("filechooser");
+  await button("选择图片…").click();
+  await (await chooser).setFiles(file);
+  await expect(panel.getByText(file.name, { exact: true })).toBeVisible();
+  await expect.poll(image).toContain("blob:");
+  await slider("图片不透明度").press("ArrowRight");
+  await expect(slider("图片不透明度")).toHaveValue("29");
+  await button("浅色").click();
+  await expect(panel).toBeHidden();
+  await expect(root).not.toHaveAttribute("data-mist-image");
+  await expect(root).not.toHaveAttribute("data-mist-preview");
+  await expect(root).toHaveCSS("color-scheme", "light");
+  await expect.poll(image).toBe("none");
+  await button("雾透").click();
+  await expect.poll(image).toContain("blob:");
+  await page.reload();
+  await reconnect(page);
+  await expect(panel).toBeVisible();
+  await expect(style).toHaveValue("mica-alt");
+  await expect(slider("玻璃")).toHaveValue("21");
+  await expect(slider("深度")).toHaveValue("100");
+  await expect(slider("图片不透明度")).toHaveValue("29");
+  await expect.poll(image).toContain("blob:");
+
+  await page.setViewportSize({ width: 390, height: 640 });
+  await panel.scrollIntoViewIfNeeded();
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(style).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("mist-narrow.png"), animations: "disabled" });
+  await button("移除图片").click();
+  await expect.poll(image).toBe("none");
+  await expect(slider("图片不透明度")).toBeHidden();
+  await button("重置玻璃").click();
+  await button("重置深度").click();
+  await button("重置Windows 玻璃样式").click();
+  await expect(style).toHaveValue("accent");
+  await expect(slider("玻璃")).toHaveValue("20");
+  await expect(slider("深度")).toHaveValue("11");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await button("返回应用").click();
+  await button("新对话").click();
+  await expect(page.locator(".v2-composer-surface")).toHaveCSS("backdrop-filter", "none");
+  await page.screenshot({ path: info.outputPath("mist-composer.png"), animations: "disabled" });
+  await button("接入项目").click();
+  const dialog = page.getByRole("dialog", { name: "创建项目" });
+  await expect(dialog.getByRole("textbox", { name: "项目名称" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("接入项目")).toBeFocused();
+
+  await page.emulateMedia({ contrast: "more" });
+  await expect(shell).toHaveCSS("background-color", await themeColor(shell, "--universal-code-surface-solid"));
+  expect(await backgroundAlpha(shell)).toBe(1);
+  expect((await shell.evaluate(el => getComputedStyle(el).getPropertyValue("--v2-control-hover"))).trim()).not.toBe("");
+});
+
 test("settings search reopens tools and preserves the draft through a narrow domain review", async ({ page }) => {
   await connect(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -610,6 +719,46 @@ test("a stopped turn checks delivery once and keeps the next draft editable", as
   }
   expect(posts).toBe(1);
   expect(inspections).toBe(1);
+});
+
+test("transparent Mist keeps the conversation and its queue legible over a white desktop", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("universal-code.theme", "glass");
+    localStorage.setItem("universal-code.glass", JSON.stringify({ systemGlass: false, opacity: 20 }));
+  });
+  await connect(page);
+  await importProject(page);
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-universal-code-glass-mode", "transparent");
+  await root.evaluate(el => (el as HTMLElement).style.background = "white");
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("JOURNEY_STOP: Check message contrast.");
+  const send = page.getByRole("button", { name: "发送消息", exact: true });
+  await send.click();
+  const stop = page.getByRole("button", { name: "停止当前执行", exact: true });
+  try {
+    await page.getByRole("textbox", { name: "继续对话", exact: true }).fill("Check pending messages");
+    await send.click();
+    const queue = page.getByRole("button", { name: /^待处理 1 条/u });
+    await expect(queue).toBeVisible();
+    await page.mouse.move(0, 0);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const content = page.locator(".v2-conversation-content");
+      const prose = await controlPaint(content, "block");
+      const bubble = await controlPaint(content.locator(".v2-user-bubble").first());
+      const queued = await controlPaint(queue);
+      await page.screenshot({ path: info.outputPath("mist-chat-" + width + ".png"), animations: "disabled" });
+      await info.attach("mist-chat-paint-" + width, {
+        body: JSON.stringify({ prose, bubble, queued }), contentType: "application/json",
+      });
+      expect.soft(prose.contrast, "Conversation at " + width).toBeGreaterThanOrEqual(4.5);
+      expect.soft(bubble.contrast, "User bubble at " + width).toBeGreaterThanOrEqual(4.5);
+      expect.soft(queued.contrast, "Queue at " + width).toBeGreaterThanOrEqual(4.5);
+      expect(await content.evaluate(el => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    if (await stop.isVisible()) await stop.click();
+  }
 });
 
 test("queued message edits retain the composer and conversation after reload", async ({ page }, info) => {

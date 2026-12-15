@@ -724,7 +724,7 @@ func runDesktop(config desktopOptions) error {
 		}
 	}
 
-	sharedBrowserOptions, closeSharedBrowser, err := prepareSharedBrowser(homePath)
+	sharedBrowserOptions, uiDispatcher, closeSharedBrowser, err := prepareSharedBrowser(homePath)
 	if err != nil {
 		return err
 	}
@@ -931,13 +931,15 @@ func runDesktop(config desktopOptions) error {
 			Handler: inProcessAPIHandler{next: controlPlane.Handler()},
 		},
 		OnStartup: func(ctx context.Context) {
+			registerWindowMaterial(ctx, uiDispatcher)
 			lifecycle.Start(ctx)
 			if screens, screenErr := runtime.ScreenGetAll(ctx); screenErr == nil &&
 				shouldMaximiseDesktopWindow(screens) {
 				runtime.WindowMaximise(ctx)
 			}
 		},
-		OnShutdown: func(context.Context) {
+		OnShutdown: func(ctx context.Context) {
+			runtime.EventsOff(ctx, windowMaterialEvent)
 			lifecycle.Stop()
 		},
 		OnBeforeClose: func(ctx context.Context) bool {

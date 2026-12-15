@@ -5,12 +5,11 @@ import {
   defaultUniversalCodeGlassSettings,
   defaultUniversalCodeReviewColors,
   initializeUniversalCodeAppearance,
-  universalCodeGlassPresets,
+  normalizeUniversalCodeGlassSettings,
   readUniversalCodeGlassSettings,
   readUniversalCodeReviewColors,
   readUniversalCodeTheme,
   readUniversalCodeThemePreference,
-  resetUniversalCodeGlassSettings,
   resetUniversalCodeReviewColors,
   saveUniversalCodeReviewColors,
   useUniversalCodeTheme,
@@ -22,10 +21,6 @@ describe("Universal-Code appearance", () => {
     delete document.documentElement.dataset.universalCodeTheme;
     delete document.documentElement.dataset.universalCodeGlassMode;
     document.documentElement.style.colorScheme = "";
-    document.documentElement.style.removeProperty("--universal-code-glass-blur");
-    document.documentElement.style.removeProperty("--universal-code-glass-frost");
-    document.documentElement.style.removeProperty("--universal-code-glass-brightness-white");
-    document.documentElement.style.removeProperty("--universal-code-glass-glow");
     document.documentElement.style.removeProperty("--universal-code-diff-add");
     document.documentElement.style.removeProperty("--universal-code-diff-delete");
   });
@@ -99,51 +94,87 @@ describe("Universal-Code appearance", () => {
     expect(runtime.WindowSetLightTheme).toHaveBeenCalledTimes(2);
   });
 
-  it("persists and restores mist with default Mica parameters", () => {
+  it("restores a dark Mist window, applies only material changes and leaves other themes clean", () => {
+    const send = vi.fn();
+    let reply: (id: string, mode: "accent" | "mica-alt" | "transparent" | "default") => void;
+    const runtime = {
+      WindowSetDarkTheme: vi.fn(),
+      EventsOn: (_: string, fn: typeof reply) => { reply = fn; return () => {}; },
+      EventsEmit: (name: string, id: string, mode: Parameters<typeof reply>[1]) => {
+        send(name, id, mode);
+        reply(id, mode);
+      },
+    };
+    vi.stubGlobal("runtime", runtime);
     applyUniversalCodeTheme("glass");
-
-    expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
-    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
-    expect(document.documentElement.style.colorScheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("5px");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.4");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("0");
-    expect(window.localStorage.getItem("universal-code.theme")).toBe("glass");
-    expect(readUniversalCodeTheme()).toBe("glass");
+    const { dataset, style } = document.documentElement;
+    expect(runtime.WindowSetDarkTheme).toHaveBeenCalledOnce();
+    expect(style.colorScheme).toBe("dark");
+    expect(style.getPropertyValue("--mist-opacity")).toBe("0.2");
+    expect(style.getPropertyValue("--mist-depth")).toBe("0.11");
+    expect(style.getPropertyValue("--mist-image-opacity")).toBe("0.28");
+    expect(style.getPropertyValue("--mist-image")).toBe("none");
     expect(readUniversalCodeGlassSettings()).toEqual(defaultUniversalCodeGlassSettings);
+
+    applyUniversalCodeGlassSettings({ depth: 99, opacity: 0, imageOpacity: 42 });
+    expect(send).toHaveBeenCalledOnce();
+    applyUniversalCodeGlassSettings({ windowsBackdrop: "mica-alt" });
+    applyUniversalCodeGlassSettings({ systemGlass: false });
+    expect(dataset.universalCodeGlassMode).toBe("transparent");
+    applyUniversalCodeTheme("light", false);
+    expect(dataset.universalCodeGlassMode).toBeUndefined();
+    for (const name of ["--mist-opacity", "--mist-depth", "--mist-image-opacity", "--mist-image"]) {
+      expect(style.getPropertyValue(name)).toBe("");
+    }
+
+    initializeUniversalCodeAppearance();
+    expect(dataset.universalCodeTheme).toBe("glass");
+    expect(dataset.universalCodeGlassMode).toBe("transparent");
+    expect(style.getPropertyValue("--mist-opacity")).toBe("0");
+    expect(style.getPropertyValue("--mist-depth")).toBe("0.99");
+    expect(style.getPropertyValue("--mist-image-opacity")).toBe("0.42");
+    applyUniversalCodeGlassSettings({ systemGlass: true });
+    expect(send.mock.calls.map((call) => call[2]))
+      .toEqual(["accent", "mica-alt", "transparent", "default", "transparent", "mica-alt"]);
   });
 
-  it("clamps, persists, and resets glass material parameters", () => {
-    const updated = applyUniversalCodeGlassSettings({
-      mode: "compat",
-      blur: 48,
-      frost: 45,
-      brightness: 75,
-      glow: true,
-    });
+  it.each([0, 100])("ignores legacy panel frost %i without rewriting the stored record on startup", (frost) => {
+    const legacy = JSON.stringify({ mode: "compat", blur: 7.5, frost, glow: true });
+    localStorage.setItem("universal-code.glass", legacy);
+    applyUniversalCodeTheme("glass");
+    expect(readUniversalCodeGlassSettings()).toEqual(defaultUniversalCodeGlassSettings);
+    expect(localStorage.getItem("universal-code.glass")).toBe(legacy);
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe("0.2");
+    expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.11");
+  });
 
-    expect(updated).toEqual({
-      mode: "compat",
-      blur: 40,
-      frost: 45,
-      brightness: 75,
-      glow: true,
-    });
-    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("compat");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("40px");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.9");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0.5");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("1");
-    expect(readUniversalCodeGlassSettings()).toEqual(updated);
+  it.each([0, 100])("restores explicit window opacity %i independently of legacy panel frost", (opacity) => {
+    localStorage.setItem("universal-code.glass", JSON.stringify({ opacity, frost: 100 - opacity }));
+    applyUniversalCodeTheme("glass");
+    expect(readUniversalCodeGlassSettings().opacity).toBe(opacity);
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe(String(opacity / 100));
+  });
 
-    applyUniversalCodeGlassSettings(universalCodeGlassPresets.clear);
-    expect(readUniversalCodeGlassSettings()).toMatchObject({ blur: 0, frost: 8, brightness: 50 });
+  it("normalizes unsupported glass preferences", () => {
+    for (const value of ["{", "null", "[]", JSON.stringify({
+      systemGlass: 0, windowsBackdrop: "invalid", opacity: "25", depth: null, imageOpacity: true,
+    })]) {
+      localStorage.setItem("universal-code.glass", value);
+      expect(readUniversalCodeGlassSettings()).toEqual(defaultUniversalCodeGlassSettings);
+    }
+    expect(normalizeUniversalCodeGlassSettings({ opacity: -1, depth: 101, imageOpacity: 60.7 }))
+      .toEqual({ ...defaultUniversalCodeGlassSettings, opacity: 0, depth: 100, imageOpacity: 61 });
+    expect(normalizeUniversalCodeGlassSettings({ opacity: Infinity, depth: NaN })).toEqual(defaultUniversalCodeGlassSettings);
+  });
 
-    const reset = resetUniversalCodeGlassSettings();
-    expect(reset).toEqual(defaultUniversalCodeGlassSettings);
-    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("5px");
+  it("keeps inactive Mist settings out of the current theme", () => {
+    applyUniversalCodeTheme("sketchbook");
+    applyUniversalCodeGlassSettings({ opacity: 100, windowsBackdrop: "acrylic" });
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe("");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBeUndefined();
+    applyUniversalCodeTheme("glass");
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe("1");
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("acrylic");
   });
 
   it("keeps appearance changes non-blocking when storage is unavailable", () => {
@@ -152,9 +183,11 @@ describe("Universal-Code appearance", () => {
     });
 
     expect(() => applyUniversalCodeTheme("glass")).not.toThrow();
-    expect(() => applyUniversalCodeGlassSettings({ blur: 12, frost: 45 })).not.toThrow();
+    const onError = vi.fn();
+    expect(() => applyUniversalCodeGlassSettings({ opacity: 45 }, onError)).not.toThrow();
+    expect(onError).toHaveBeenCalledOnce();
     expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("12px");
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe("0.45");
     expect(() => saveUniversalCodeReviewColors("glass", { add: "#66ccff" })).not.toThrow();
     expect(document.documentElement.style.getPropertyValue("--universal-code-diff-add")).toBe("#66ccff");
   });
@@ -191,7 +224,7 @@ describe("Universal-Code appearance", () => {
     const colors = readUniversalCodeReviewColors();
     expect(colors.light).toEqual({ add: "#abcdef", remove: "#cf222e" });
     expect(colors.dark).toEqual({ add: "#7ee787", remove: "#ffa198" });
-    expect(colors.glass).toEqual({ add: "#3e7659", remove: "#112233" });
+    expect(colors.glass).toEqual({ add: "#7ee787", remove: "#112233" });
 
     applyUniversalCodeTheme("dark");
     expect(saveUniversalCodeReviewColors("dark", { add: "invalid", remove: "#445566" }))

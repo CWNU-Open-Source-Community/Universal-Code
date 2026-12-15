@@ -127,10 +127,10 @@
 }
 
 .v2-workspace-tab-item[data-active="true"] {
-  background: var(--universal-code-surface-solid);
-  border-color: var(--v2-border);
-  color: var(--v2-ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  background: var(--v2-segment-active);
+  border-color: var(--v2-segment-edge);
+  color: var(--v2-segment-ink);
+  box-shadow: var(--v2-segment-shadow);
 }
 
 .v2-workspace-tab-trigger {
@@ -179,7 +179,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--v2-muted);
+  color: inherit;
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0.72;
@@ -195,10 +195,8 @@
   opacity: 0.8;
 }
 
-.v2-workspace-tab-close:hover,
-.v2-workspace-tab-close:focus-visible {
-  background: var(--v2-control-hover);
-  color: var(--v2-ink);
+.v2-workspace-tab-item .v2-workspace-tab-close:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
   opacity: 1;
 }
 
@@ -214,6 +212,10 @@
 .v2-workspace-tabbar :is(.v2-workspace-tab-trigger, .v2-workspace-tab-close):focus-visible {
   outline: 2px solid var(--universal-code-focus);
   outline-offset: -2px;
+}
+
+.v2-workspace-tab-item[data-active="true"] > button:focus-visible {
+  outline-color: currentColor;
 }
 
 .v2-workspace-icon-btn {
@@ -260,13 +262,14 @@
   gap: 7px;
   padding: 5px 9px;
   border-radius: 8px;
-  background: #1f1f22;
-  color: #f6f6f7;
+  background: var(--v2-floating-surface);
+  border: 1px solid var(--v2-border-strong);
+  color: var(--v2-ink);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 24%);
+  box-shadow: var(--universal-code-elevation-floating);
   pointer-events: none;
   opacity: 0;
   transform: translateY(2px);
@@ -289,8 +292,8 @@
 .v2-workspace-kbd-tooltip kbd {
   padding: 2px 5px;
   border-radius: 5px;
-  background: rgb(255 255 255 / 14%);
-  color: #e4e4e7;
+  background: var(--v2-selection);
+  color: var(--v2-selection-ink);
   font-family: var(--universal-code-font-ui);
   font-size: 11px;
   font-weight: 500;
@@ -422,8 +425,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  background: color-mix(in srgb, var(--v2-warning, #f59e0b) 12%, var(--universal-code-surface-solid));
-  border-bottom: 1px solid color-mix(in srgb, var(--v2-warning, #f59e0b) 28%, var(--v2-border));
+  background: color-mix(in srgb, var(--universal-code-task-attention) 12%, var(--universal-code-surface-solid));
+  border-bottom: 1px solid color-mix(in srgb, var(--universal-code-task-attention) 28%, var(--v2-border));
   color: var(--v2-ink);
   font-size: 12px;
   line-height: 1.4;

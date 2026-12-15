@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
 import type { ThreadView } from "../../api/types";
 import { V2Settings } from "./settings";
+import { applyUniversalCodeTheme } from "../../lib/appearance";
 import { LocaleProvider } from "../../lib/locale";
 import { sandboxEnvironmentFixture } from "../../test/sandbox-environment";
 
@@ -456,6 +457,7 @@ describe("V2 permission settings hierarchy", () => {
 
 describe("V2 appearance and mist glass controls", () => {
   afterEach(() => {
+    applyUniversalCodeTheme("dark", false);
     window.localStorage.removeItem("universal-code.theme");
     window.localStorage.removeItem("universal-code.glass");
     window.localStorage.removeItem("universal-code.reviewColors");
@@ -473,7 +475,7 @@ describe("V2 appearance and mist glass controls", () => {
         section="appearance" threadID="" workspaces={[]} />
     </QueryClientProvider>);
 
-    expect(screen.queryByRole("region", { name: "雾透玻璃参数" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "背景和玻璃" })).not.toBeInTheDocument();
 
     const themeGroup = screen.getByRole("group", { name: "应用主题" });
     expect(within(themeGroup).getAllByRole("button").map((button) => button.textContent))
@@ -483,39 +485,36 @@ describe("V2 appearance and mist glass controls", () => {
     expect(window.localStorage.getItem("universal-code.theme")).toBe("system");
     await user.click(within(themeGroup).getByRole("button", { name: "雾透" }));
 
-    const glassRegion = screen.getByRole("region", { name: "雾透玻璃参数" });
-    expect(glassRegion).toBeVisible();
-    expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
+    const mist = within(screen.getByRole("region", { name: "背景和玻璃" }));
+    expect(mist.getByText("浏览器预览，桌面透视需在客户端查看。")).toBeVisible();
+    const group = within(mist.getByRole("group", { name: "玻璃背景" }));
+    const style = mist.getByRole("combobox", { name: "Windows 玻璃样式" });
+    expect(group.getByRole("button", { pressed: true })).toHaveAccessibleName("系统");
+    expect(style).toHaveDisplayValue("Accent Blur（实验性）");
+    await user.selectOptions(style, "mica");
+    await user.click(group.getByRole("button", { name: "透明" }));
+    expect(style).toBeDisabled();
+    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("transparent");
+    await user.click(group.getByRole("button", { name: "系统" }));
+    expect(style).toHaveValue("mica");
     expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
 
-    const resetButton = within(glassRegion).getByRole("button", { name: "还原默认值" });
-    expect(resetButton).toBeDisabled();
+    fireEvent.change(mist.getByRole("slider", { name: "玻璃" }), { target: { value: "80" } });
+    fireEvent.change(mist.getByRole("slider", { name: "深度" }), { target: { value: "37" } });
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe("0.8");
+    expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.37");
+    await user.click(mist.getByRole("button", { name: "重置玻璃" }));
+    expect(document.documentElement.style.getPropertyValue("--mist-opacity")).toBe("0.2");
+    expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.37");
+    await user.click(mist.getByRole("button", { name: "重置Windows 玻璃样式" }));
+    expect(style).toHaveValue("accent");
 
-    await user.click(within(glassRegion).getByRole("button", { name: "兼容模式" }));
-    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("compat");
-    expect(resetButton).toBeEnabled();
-
-    await user.click(within(glassRegion).getByRole("button", { name: "磨砂" }));
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("12px");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.9");
-
-    fireEvent.change(within(glassRegion).getByRole("slider", { name: "背景亮度" }), {
-      target: { value: "80" },
-    });
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0.6");
-
-    const glowSwitch = within(glassRegion).getByRole("switch", { name: "氛围光斑" });
-    await user.click(glowSwitch);
-    expect(glowSwitch).toHaveAttribute("aria-checked", "true");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("1");
-
-    await user.click(resetButton);
-    expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-blur")).toBe("5px");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-frost")).toBe("0.4");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-brightness-white")).toBe("0");
-    expect(document.documentElement.style.getPropertyValue("--universal-code-glass-glow")).toBe("0");
-    expect(resetButton).toBeDisabled();
+    await user.click(within(themeGroup).getByRole("button", { name: "浅色" }));
+    expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("");
+    await user.click(within(themeGroup).getByRole("button", { name: "雾透" }));
+    expect(screen.getByRole("slider", { name: "深度" })).toHaveValue("37");
+    await user.click(screen.getByRole("button", { name: "重置深度" }));
+    expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.11");
   });
 
   it("selects Sketchbook by keyboard, hides Mist tuning and restores the saved selection", async () => {
@@ -529,14 +528,14 @@ describe("V2 appearance and mist glass controls", () => {
     const themes = within(screen.getByRole("group", { name: "App theme" }));
     expect(themes.getByRole("button", { pressed: true })).toHaveAccessibleName("System");
     await user.click(themes.getByRole("button", { name: "Mist" }));
-    expect(screen.getByRole("region", { name: "Mist glass tuning" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Background and glass" })).toBeVisible();
     await user.tab();
     const sketchbook = themes.getByRole("button", { name: "Sketchbook" });
     expect(sketchbook).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(sketchbook).toHaveAttribute("aria-pressed", "true");
     expect(document.documentElement.dataset.universalCodeTheme).toBe("sketchbook");
-    expect(screen.queryByRole("region", { name: "Mist glass tuning" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Background and glass" })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Added color")).toHaveValue("#326747"));
 
     view.unmount();

@@ -12,7 +12,7 @@ beforeEach(() => localStorage.clear());
 it("moves preferences before startup without changing their values or unrelated keys", () => {
   const preferences = {
     "universal-code.theme": "glass",
-    "universal-code.glass": '{"blur": 7.5}',
+    "universal-code.glass": '{"blur": 7.5, "frost": 37}',
     "universal-code.reviewColors": '{"glass":{"add":"#114433"}}',
     "universal-code.locale.v1": "en-US",
     "universal-code.typography.v1": '{"messageSize": 18, "codeSize": 17}',
@@ -28,7 +28,7 @@ it("moves preferences before startup without changing their values or unrelated 
   expect(initializeUniversalCodeLocale()).toBe("en-US");
   expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
   expect(document.documentElement.style.getPropertyValue("--universal-code-message-size")).toBe("18px");
-  expect(readUniversalCodeGlassSettings().blur).toBe(7.5);
+  expect(readUniversalCodeGlassSettings().opacity).toBe(20);
   expect(readUniversalCodeReviewColors().glass.add).toBe("#114433");
   expect(readDensity()).toBe("compact");
   expect(readRunNavigationMode()).toBe("diagnostic");

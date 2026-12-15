@@ -1,0 +1,92 @@
+.v2-mist-settings {
+  container: mist / inline-size;
+  border: 1px solid var(--v2-border);
+  border-radius: 16px;
+  padding: 12px 15px 9px;
+  color: var(--v2-ink);
+}
+.v2-settings-section.v2-mist-settings > h2 {
+  margin: 0 0 3px;
+  color: var(--v2-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .08em;
+}
+.v2-mist-row, .v2-mist-label, .v2-mist-mode, .v2-mist-actions, .v2-mist-slider {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.v2-mist-row { gap: 12px; justify-content: space-between; min-height: 51px; padding-block: 8px; }
+.v2-mist-row + .v2-mist-row, .v2-mist-settings p + .v2-mist-row {
+  border-block-start: 1px solid color-mix(in srgb, var(--v2-border) 66%, transparent);
+}
+.v2-mist-row strong, .v2-mist-label label { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.v2-mist-settings p { margin: 0 0 8px; color: var(--v2-muted); }
+.v2-mist-label { gap: 5px; }
+.v2-mist-label button, .v2-mist-mode button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  color: var(--v2-muted);
+  cursor: pointer;
+  line-height: 1.4;
+}
+.v2-mist-label button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; flex: none; }
+.v2-mist-label button:disabled { cursor: default; opacity: .78; }
+.v2-mist-label button:enabled:hover, .v2-mist-mode button:hover:not([aria-pressed="true"]) { background: var(--v2-control-hover); color: var(--v2-ink); }
+.v2-mist-mode { flex-wrap: wrap; gap: 2px; background: var(--v2-segment-track); border-radius: 20px; }
+.v2-mist-mode button { color: var(--v2-segment-label); padding: 6px 14px; min-height: 34px; overflow-wrap: anywhere; }
+.v2-mist-mode button[aria-pressed="true"] {
+  background: var(--v2-segment-active);
+  border-color: var(--v2-segment-edge);
+  box-shadow: var(--v2-segment-shadow);
+  color: var(--v2-segment-ink);
+  font-weight: 600;
+}
+.v2-mist-style { position: relative; width: min(244px, 100%); }
+.v2-mist-style select {
+  width: 100%;
+  appearance: none;
+  padding: 6px 37px 6px 12px;
+  color: var(--v2-ink);
+  background: var(--v2-control);
+  border: 1px solid var(--v2-border);
+  cursor: pointer;
+}
+.v2-mist-style select, .v2-mist-actions button { font-size: 14px; border-radius: 11px; min-height: 38px; }
+.v2-mist-style select:hover:enabled { background: var(--v2-control-hover); }
+.v2-mist-style select:disabled { opacity: .6; cursor: default; }
+.v2-mist-style svg { position: absolute; right: 12px; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--v2-muted); }
+.v2-mist-slider { gap: clamp(12px, 3.8cqi, 30px); width: 49%; }
+.v2-mist-slider output { text-align: right; font: 13px var(--v2-mono); color: var(--v2-muted); min-width: 3ch; }
+.v2-mist-slider input { margin: 0; width: 100%; min-width: 0; height: 32px; }
+.v2-mist-file { display: grid; gap: 1px; min-width: 0; }
+.v2-mist-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 13px; }
+.v2-mist-actions { gap: 6px; flex-wrap: wrap; flex-shrink: 0; max-width: 100%; }
+
+@media (forced-colors: none) {
+  .v2-mist-slider input {
+    appearance: none;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--v2-accent) 32%, transparent), var(--v2-accent)) center / 100% 3px no-repeat;
+  }
+  .v2-mist-slider input::-webkit-slider-thumb {
+    appearance: none;
+    height: 18px;
+    width: 18px;
+    border-radius: 50%;
+    background: var(--v2-accent);
+    box-shadow: 0 1px 4px #0007;
+  }
+  .v2-mist-slider input::-moz-range-thumb { width: 18px; height: 18px; border: 0; background: var(--v2-accent); box-shadow: 0 1px 4px #0007; }
+}
+@media (forced-colors: active) {
+  .v2-mist-mode button[aria-pressed="true"] { border-color: Highlight; }
+  .v2-mist-style select { appearance: auto; }
+  .v2-mist-style svg { display: none; }
+}
+@container mist (max-width: 415px) {
+  .v2-mist-row { flex-direction: column; align-items: stretch; gap: 5px; padding-block: 10px; }
+  .v2-mist-slider, .v2-mist-style { width: 100%; }
+  .v2-mist-actions { margin-top: 3px; }
+}

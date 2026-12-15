@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { setDesktopWindowTheme } from "./desktop-window";
+import { setDesktopWindowMaterial, setDesktopWindowTheme } from "./desktop-window";
+import { setGlassBackgroundActive } from "./glass-background";
 import { applyTypography, readTypography } from "./typography";
 
 export const universalCodeThemes = ["light", "dark", "glass", "sketchbook"] as const;
@@ -10,15 +11,16 @@ export interface UniversalCodeReviewColors {
   add: string;
   remove: string;
 }
-export type UniversalCodeGlassMode = "mica" | "compat";
-export type UniversalCodeGlassPreset = "clear" | "standard" | "frosted";
+
+export const windowsBackdrops = ["accent", "acrylic", "mica", "mica-alt"] as const;
+export type WindowsBackdrop = typeof windowsBackdrops[number];
 
 export interface UniversalCodeGlassSettings {
-  mode: UniversalCodeGlassMode;
-  blur: number;
-  frost: number;
-  brightness: number;
-  glow: boolean;
+  systemGlass: boolean;
+  windowsBackdrop: WindowsBackdrop;
+  opacity: number;
+  depth: number;
+  imageOpacity: number;
 }
 
 const themeStorageKey = "universal-code.theme";
@@ -27,58 +29,54 @@ const reviewColorStorageKey = "universal-code.reviewColors";
 let stopWatchingSystemTheme: (() => void) | undefined;
 
 export const defaultUniversalCodeGlassSettings: Readonly<UniversalCodeGlassSettings> = Object.freeze({
-  mode: "mica",
-  blur: 5,
-  frost: 20,
-  brightness: 50,
-  glow: false,
+  systemGlass: true,
+  windowsBackdrop: "accent",
+  opacity: 20,
+  depth: 11,
+  imageOpacity: 28,
 });
 
 export const defaultUniversalCodeReviewColors: Readonly<Record<UniversalCodeTheme, Readonly<UniversalCodeReviewColors>>> = Object.freeze({
   light: Object.freeze({ add: "#1a7f37", remove: "#cf222e" }),
   dark: Object.freeze({ add: "#7ee787", remove: "#ffa198" }),
-  glass: Object.freeze({ add: "#3e7659", remove: "#955151" }),
+  glass: Object.freeze({ add: "#7ee787", remove: "#ffa198" }),
   sketchbook: Object.freeze({ add: "#326747", remove: "#a23d38" }),
 });
 
-export const universalCodeGlassPresets: Readonly<
-  Record<UniversalCodeGlassPreset, Readonly<Pick<UniversalCodeGlassSettings, "blur" | "frost" | "brightness">>>
-> = Object.freeze({
-  clear: Object.freeze({ blur: 0, frost: 8, brightness: 50 }),
-  standard: Object.freeze({ blur: 5, frost: 20, brightness: 50 }),
-  frosted: Object.freeze({ blur: 12, frost: 45, brightness: 50 }),
-});
-
-function clampStep(value: unknown, min: number, max: number, step: number, fallback: number): number {
-  const num = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  const clamped = Math.min(max, Math.max(min, num));
-  const stepped = Math.round(clamped / step) * step;
-  return Number(stepped.toFixed(2));
+function percentage(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
 }
 
 export function normalizeUniversalCodeGlassSettings(
   input?: Partial<UniversalCodeGlassSettings> | null,
 ): UniversalCodeGlassSettings {
-  const mode: UniversalCodeGlassMode = input?.mode === "compat" ? "compat" : "mica";
-  const blur = clampStep(input?.blur, 0, 40, 0.5, defaultUniversalCodeGlassSettings.blur);
-  const frost = clampStep(input?.frost, 0, 100, 1, defaultUniversalCodeGlassSettings.frost);
-  const brightness = clampStep(
-    input?.brightness,
-    50,
-    100,
-    1,
-    defaultUniversalCodeGlassSettings.brightness,
-  );
-  const glow = typeof input?.glow === "boolean" ? input.glow : defaultUniversalCodeGlassSettings.glow;
-  return { mode, blur, frost, brightness, glow };
+  const defaults = defaultUniversalCodeGlassSettings;
+  return {
+    systemGlass: typeof input?.systemGlass === "boolean" ? input.systemGlass : defaults.systemGlass,
+    windowsBackdrop: windowsBackdrops.find((mode) => mode === input?.windowsBackdrop) ?? defaults.windowsBackdrop,
+    // Legacy frost controlled light panels. It cannot determine the whole window's tint.
+    opacity: percentage(input?.opacity, defaults.opacity),
+    depth: percentage(input?.depth, defaults.depth),
+    imageOpacity: percentage(input?.imageOpacity, defaults.imageOpacity),
+  };
 }
 
 export function readUniversalCodeGlassSettings(): UniversalCodeGlassSettings {
-  if (typeof window === "undefined") return { ...defaultUniversalCodeGlassSettings };
+  return readStoredGlassSettings() ?? { ...defaultUniversalCodeGlassSettings };
+}
+
+function readStoredGlassSettings(): UniversalCodeGlassSettings | undefined {
+  if (typeof window === "undefined") return;
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(glassStorageKey);
-    if (!raw) return { ...defaultUniversalCodeGlassSettings };
+    raw = window.localStorage.getItem(glassStorageKey);
+  } catch {
+    // An inaccessible store may contain newer edits from another window.
+    return;
+  }
+  if (!raw) return { ...defaultUniversalCodeGlassSettings };
+  try {
     const parsed = JSON.parse(raw) as Partial<UniversalCodeGlassSettings>;
     return normalizeUniversalCodeGlassSettings(parsed);
   } catch {
@@ -88,43 +86,30 @@ export function readUniversalCodeGlassSettings(): UniversalCodeGlassSettings {
 
 function syncGlassVariables(settings: UniversalCodeGlassSettings): void {
   const root = document.documentElement;
-  root.dataset.universalCodeGlassMode = settings.mode;
-  const frostMultiplier = Number(Math.min(settings.frost / 50, 1.4).toFixed(3));
-  const brightnessWhite = Number(
-    Math.max(0, Math.min(1, (settings.brightness - 50) / 50)).toFixed(3),
-  );
-  root.style.setProperty("--universal-code-glass-blur", `${settings.blur}px`);
-  root.style.setProperty("--universal-code-glass-frost", String(frostMultiplier));
-  root.style.setProperty("--universal-code-glass-brightness-white", String(brightnessWhite));
-  root.style.setProperty("--universal-code-glass-glow", settings.glow ? "1" : "0");
+  const mode = settings.systemGlass ? settings.windowsBackdrop : "transparent";
+  root.dataset.universalCodeGlassMode = mode;
+  setDesktopWindowMaterial(mode);
+  root.style.setProperty("--mist-opacity", String(settings.opacity / 100));
+  root.style.setProperty("--mist-depth", String(settings.depth / 100));
+  root.style.setProperty("--mist-image-opacity", String(settings.imageOpacity / 100));
 }
 
 export function applyUniversalCodeGlassSettings(
   next: Partial<UniversalCodeGlassSettings>,
-  persist = true,
+  onSaveError?: () => void,
+  lastVisible: UniversalCodeGlassSettings = defaultUniversalCodeGlassSettings,
 ): UniversalCodeGlassSettings {
-  const current = readUniversalCodeGlassSettings();
-  const normalized = normalizeUniversalCodeGlassSettings({ ...current, ...next });
-  syncGlassVariables(normalized);
-  if (persist) {
-    try {
-      window.localStorage.setItem(glassStorageKey, JSON.stringify(normalized));
-    } catch {
-      // Display preferences must never block the workbench.
-    }
+  const stored = readStoredGlassSettings();
+  const normalized = normalizeUniversalCodeGlassSettings({ ...(stored ?? lastVisible), ...next });
+  if (readAppliedTheme() === "glass") syncGlassVariables(normalized);
+  if (!stored) {
+    onSaveError?.();
+    return normalized;
   }
-  return normalized;
-}
-
-export function resetUniversalCodeGlassSettings(persist = true): UniversalCodeGlassSettings {
-  const normalized = { ...defaultUniversalCodeGlassSettings };
-  syncGlassVariables(normalized);
-  if (persist) {
-    try {
-      window.localStorage.setItem(glassStorageKey, JSON.stringify(normalized));
-    } catch {
-      // Display preferences must never block the workbench.
-    }
+  try {
+    window.localStorage.setItem(glassStorageKey, JSON.stringify(normalized));
+  } catch {
+    onSaveError?.();
   }
   return normalized;
 }
@@ -249,13 +234,23 @@ export function applyUniversalCodeTheme(theme: UniversalCodeThemePreference, per
   const systemTheme = theme === "system" ? window.matchMedia?.("(prefers-color-scheme: light)") : undefined;
   const syncTheme = () => {
     const resolved = theme === "system" ? systemTheme?.matches ? "light" : "dark" : theme;
-    document.documentElement.dataset.universalCodeTheme = resolved;
-    document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
+    const root = document.documentElement;
+    root.dataset.universalCodeTheme = resolved;
+    root.style.colorScheme = resolved === "dark" || resolved === "glass" ? "dark" : "light";
     setDesktopWindowTheme(resolved === "sketchbook" ? "light" : resolved);
+    if (resolved === "glass") {
+      syncGlassVariables(readUniversalCodeGlassSettings());
+    } else if (root.dataset.universalCodeGlassMode) {
+      delete root.dataset.universalCodeGlassMode;
+      root.style.removeProperty("--mist-opacity");
+      root.style.removeProperty("--mist-depth");
+      root.style.removeProperty("--mist-image-opacity");
+      setDesktopWindowMaterial("default");
+    }
+    setGlassBackgroundActive(resolved === "glass");
     syncReviewColorVariables(resolved);
   };
   syncTheme();
-  syncGlassVariables(readUniversalCodeGlassSettings());
   if (systemTheme) {
     systemTheme.addEventListener("change", syncTheme);
     stopWatchingSystemTheme = () => systemTheme.removeEventListener("change", syncTheme);

@@ -35,7 +35,7 @@
 .v2-project-row-actions button { align-items: center; background: transparent; border: 0; border-radius: 6px; color: var(--v2-muted); display: flex; height: 26px; justify-content: center; padding: 0; width: 26px; }
 .v2-project-row-actions button:hover { background: var(--v2-control); color: var(--v2-ink); }
 .v2-project-row-actions .v2-project-row-pin.is-pinned { color: var(--v2-accent); }
-.v2-project-card { background: var(--universal-code-surface-solid); border: 1px solid var(--v2-border-strong); border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / 12%); box-sizing: border-box; color: var(--v2-ink); font: 13px/1.6 var(--universal-code-font-ui); max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; position: fixed; width: min(350px, calc(100vw - 24px)); z-index: 200; }
+.v2-project-card { background: var(--v2-floating-surface); border: 1px solid var(--v2-border-strong); border-radius: 14px; box-shadow: var(--universal-code-elevation-floating); box-sizing: border-box; color: var(--v2-ink); font: 13px/1.6 var(--universal-code-font-ui); max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; position: fixed; width: min(350px, calc(100vw - 24px)); z-index: 200; }
 .v2-project-card > strong, .v2-project-card > p { align-items: flex-start; display: flex; gap: 10px; margin: 0; padding: 5px 2px; overflow-wrap: anywhere; }
 .v2-project-card > strong { font-size: 15px; font-weight: 600; }
 .v2-project-card > strong > span { flex: 1; min-width: 0; }
@@ -68,8 +68,8 @@
 .v2-sidebar {
   --v2-status-amber: var(--universal-code-task-attention);
   --v2-status-cyan: var(--v2-ink);
-  --v2-status-indigo: var(--universal-code-focus);
-  --v2-status-blue: var(--universal-code-focus);
+  --v2-status-indigo: var(--v2-selection-ink);
+  --v2-status-blue: var(--v2-selection-ink);
   --v2-status-danger: var(--universal-code-danger);
   --v2-status-neutral: var(--v2-muted);
 }
@@ -286,6 +286,9 @@
 }
 
 .v2-project-live-badge {
+  /* Preserve contrast on the numbers throughout the activity pulse. */
+  --v2-live-pulse-opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
   border-radius: 999px;
   font-size: 10px;
   font-style: normal;
@@ -295,13 +298,15 @@
   padding: 1px 5px;
 }
 
+:where([data-universal-code-theme="glass"]) .v2-project-live-badge {
+  background: color-mix(in srgb, var(--v2-segment-track) 70%, var(--universal-code-surface-solid));
+}
+
 .v2-project-live-badge.tone-amber {
-  background: color-mix(in srgb, var(--v2-status-amber) 16%, transparent);
   color: var(--v2-status-amber);
 }
 
 .v2-project-live-badge.tone-indigo {
-  background: color-mix(in srgb, var(--v2-status-indigo) 16%, transparent);
   color: var(--v2-status-indigo);
 }
 
@@ -401,7 +406,7 @@
 
 @keyframes v2-sidebar-live-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: .55; transform: scale(.92); }
+  50% { opacity: var(--v2-live-pulse-opacity, .55); transform: scale(.92); }
 }
 
 .v2-thread-main {
@@ -576,7 +581,7 @@
 }
 
 .v2-sidebar-segmented {
-  background: var(--v2-control);
+  background: var(--v2-segment-track);
   border: 1px solid var(--v2-border);
   border-radius: 8px;
   display: flex;
@@ -586,9 +591,9 @@
 
 .v2-sidebar-segmented > button {
   background: transparent;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
-  color: var(--v2-muted);
+  color: var(--v2-segment-label);
   cursor: pointer;
   flex: 1;
   font: inherit;
@@ -599,13 +604,16 @@
 }
 
 .v2-sidebar-segmented > button:hover:not([aria-pressed="true"]) {
+  background: var(--v2-control-hover);
   color: var(--v2-ink);
 }
 
 .v2-sidebar-segmented > button[aria-pressed="true"] {
-  background: var(--v2-floating-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
-  color: var(--v2-ink);
+  background: var(--v2-segment-active);
+  border-color: var(--v2-segment-edge);
+  box-shadow: var(--v2-segment-shadow);
+  color: var(--v2-segment-ink);
+  font-weight: 600;
 }
 
 .v2-sidebar-group-checks {
