@@ -2,11 +2,23 @@ import type { LocaleText } from "../lib/locale";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { APIClient } from "../api/client";
 import { validWorkspaceRelativePath } from "../api/client/validation";
+import type { ThreadChangeSummary } from "../api/thread-changes";
 import type { ThreadTranscriptItemView } from "../api/types";
 
 export function staticPreviewFormat(path: string): "html" | "svg" | undefined {
   if (/\.html?$/iu.test(path)) return "html";
   if (/\.svg$/iu.test(path)) return "svg";
+}
+
+// Only a user gesture can request a different view of an existing tab.
+// Do not persist view requests or reuse them across runs.
+export type FileViewRequest = { threadID: string; runID: string; path: string; view: "source" | "preview" };
+
+export function previewableEdits(summary: ThreadChangeSummary | undefined, runID: string): string[] {
+  if (!summary || summary.run_id !== runID || summary.undo?.state === "completed") return [];
+  return summary.files.filter((file) => ["create", "replace", "move"].includes(file.operation) && !file.reason)
+    .map((file) => file.destination_path ?? file.path)
+    .filter((path) => validWorkspaceRelativePath(path) && staticPreviewFormat(path));
 }
 
 export type PreviewDelivery = { id: string; runID: string; paths: string[] };
@@ -25,10 +37,8 @@ export function usePreviewDelivery(client: APIClient, threadID: string, runID: s
     queryFn: ({ signal }) => client.threadChanges(threadID, runID, source!, signal),
     enabled: Boolean(runID && source && typeof client.threadChanges === "function"), retry: false, staleTime: Infinity });
   if (!runID || currentTask?.state === "failed" || currentTask?.state === "interrupted") return;
-  const edited = source && changes.data?.run_id === runID && changes.data.undo?.state !== "completed"
-    ? changes.data.files.filter((file) => ["create", "replace", "move"].includes(file.operation) && !file.reason)
-      .map((file) => file.destination_path ?? file.path) : [];
-  const paths = (receipt?.presented_files ?? edited).filter((path) => validWorkspaceRelativePath(path) && staticPreviewFormat(path));
+  const paths = receipt?.presented_files?.filter((path) => validWorkspaceRelativePath(path) && staticPreviewFormat(path)) ??
+    (source ? previewableEdits(changes.data, runID) : []);
   if (!paths.length) return;
   return { id: JSON.stringify([runID, receipt?.durable_call_id ?? source]), runID, paths };
 }

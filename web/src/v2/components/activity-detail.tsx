@@ -62,6 +62,24 @@ function itemFailed(item: ActivityItem): boolean {
     (summary?.exit_code !== undefined && summary.exit_code !== 0);
 }
 
+// Describe recorded failures without interpreting model prose or treating
+// an opened static preview as verified browser interaction.
+export function activityFailureSummary(entries: NarrativeEntry[], t: LocaleText) {
+  let failed = 0;
+  let navigation: ActivityItem | undefined;
+  for (const entry of entries) {
+    if (entry.kind !== "activity") continue;
+    for (const item of entry.items) {
+      if (item.provisional) continue;
+      if (itemFailed(item)) failed++;
+      if (item.toolName === "browser_navigate") navigation = item;
+    }
+  }
+  if (!failed) return;
+  if (navigation && itemFailed(navigation)) return t("浏览器未能打开页面", "Browser could not open the page");
+  return t(`${failed} 次操作未成功`, `${failed} unsuccessful ${failed === 1 ? "step" : "steps"}`);
+}
+
 function itemRunning(item: ActivityItem): boolean {
   return isRunningStatus(item.summary?.status ?? item.status);
 }
@@ -575,6 +593,7 @@ export function ActivityItemDetail({ client, item, threadID, initialOpen = false
     {activity && <ActivityIcon activity={activity} />}
     <span className="v2-activity-item-label" title={item.title}>{item.title}</span>
     {item.detail && item.detail !== item.title && <small title={item.detail}>{item.detail}</small>}
+    {!item.detail && item.toolName && item.toolName !== item.title && <small>{item.toolName}</small>}
     {item.status && <em><StatusLabel status={item.status} /></em>}
   </li>;
 
@@ -588,6 +607,7 @@ export function ActivityItemDetail({ client, item, threadID, initialOpen = false
         <ChevronDown aria-hidden="true" size={13} />
       </summary>
       <div className="v2-activity-detail-panel">
+        {item.toolName && item.toolName !== item.title && <code className="v2-activity-tool-name">{item.toolName}</code>}
         {detailRef && query.isLoading && <p className="v2-activity-detail-state" role="status">
           <LoaderCircle aria-hidden="true" className="spin" size={14} />{t("正在加载执行详情…", "Loading execution details…")}</p>}
         {detailRef && query.isError && <div className="v2-activity-detail-state is-error" role="alert">
@@ -637,9 +657,11 @@ export function V2ActivityGroup({ client, entry, threadID }: {
   // Tool completion confirms a request was handled, not that a file was written.
   // The transcript exposes event IDs, not a shared edit ID: retain the audit
   // leaves without presenting their count as a number of changed files.
-  const webTitleOnly = !entry.detail && (entry.title === t("联网搜索", "Web search") || entry.title === t("抓取网页", "Fetch page"));
+  const titleOnly = !entry.detail && !latestItem?.summary && entry.activity !== "edit" && entry.activity !== "plan" &&
+    Boolean(latestItem?.toolName && latestItem.toolName !== entry.title || entry.title === t("联网搜索", "Web search") || entry.title === t("抓取网页", "Fetch page"));
+  const sameAction = titleOnly && entry.items.every((item) => item.title === entry.title);
   const searchLabel = webSearchLabel(entry.items, t);
-  const label = searchLabel ?? (webTitleOnly && entry.count === 1 ? entry.title : entry.activity === "plan" ? t("规划", "Plan") : entry.activity === "edit"
+  const label = searchLabel ?? (sameAction ? entry.count === 1 ? entry.title : `${entry.title} × ${entry.count}` : entry.activity === "plan" ? t("规划", "Plan") : entry.activity === "edit"
     ? distinctChanges.size === 1 ? fileChangeLabel(fileChanges[0], t) : t("文件修改记录", "File edit records")
     : entry.count > 1 ? t(`${labels[entry.activity]}了 ${entry.count} 项`, `${labels[entry.activity]} · ${entry.count} items`) : labels[entry.activity]);
   const detail = searchLabel ? "" : entry.activity === "edit"
@@ -647,19 +669,22 @@ export function V2ActivityGroup({ client, entry, threadID }: {
     : latestItem?.summary ? [latestItem.summary.command,
     itemSummaryStatus(latestItem), itemSummaryMeta(latestItem, t)].filter(Boolean).map((part, index) =>
       <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>) :
-    webTitleOnly ? "" : entry.detail || entry.title;
+    titleOnly ? "" : entry.detail || entry.title;
   const failed = entry.items.some(itemFailed);
-  const [open, setOpen] = useState(failed);
+  const autoExpand = failed && entry.task?.state !== "completed";
+  const [open, setOpen] = useState(autoExpand);
   useEffect(() => {
-    if (failed) setOpen(true);
-  }, [failed]);
+    if (autoExpand) setOpen(true);
+  }, [autoExpand]);
   return <details className={`v2-activity activity-${entry.activity}${entry.provisional
     ? " is-provisional" : ""}${failed ? " is-failed" : ""}`}
     onToggle={(event) => setOpen(event.currentTarget.open)} open={open}>
     <summary><ActivityIcon activity={entry.activity} />
       <span>{label}</span>
-      {detail && detail !== label && <small>{detail}</small>}<ChevronDown aria-hidden="true" size={14} /></summary>
-    <ul>{entry.items.map((item, index) => <ActivityItemDetail client={client} item={item} activity={entry.activity}
-      key={`${entry.id}:${item.detailRef ?? index}`} threadID={threadID} />)}</ul>
+      {detail && detail !== label && <small>{detail}</small>}
+      {failed && !searchLabel && !latestItem?.summary && <em>{t("未成功", "Unsuccessful")}</em>}
+      <ChevronDown aria-hidden="true" size={14} /></summary>
+    {open && <ul>{entry.items.map((item, index) => <ActivityItemDetail client={client} item={item} activity={entry.activity}
+      key={`${entry.id}:${item.detailRef ?? index}`} threadID={threadID} />)}</ul>}
   </details>;
 }

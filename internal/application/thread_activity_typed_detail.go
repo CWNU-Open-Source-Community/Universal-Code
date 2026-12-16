@@ -537,11 +537,11 @@ func projectThreadActivityFileRead(call domain.SupervisorToolCall,
 		detail.Query, detail.Pattern, detail.Limit = safeThreadActivityFactValue(input.Query),
 			safeThreadActivityFactValue(input.Pattern), input.Limit
 	}
-	detail.Summary = threadActivityResultSummary(detail.ResultCount, detail.Truncated,
-		"文件读取已完成")
+	action := "文件读取"
 	if name == "workspace_view_image" {
-		detail.Summary = threadActivityResultSummary(detail.ResultCount, detail.Truncated, "图片查看已完成")
+		action = "图片查看"
 	}
+	detail.Summary = threadActivityResultSummary(call.Status, action, detail.ResultCount, detail.Truncated)
 	return detail, nil
 }
 
@@ -973,8 +973,7 @@ func projectThreadActivityVerification(call domain.SupervisorToolCall,
 		}
 		detail.Direction, detail.Limit = safeThreadActivityFactIdentity(input.Direction), input.Limit
 	}
-	detail.Summary = threadActivityResultSummary(detail.ResultCount, detail.Truncated,
-		"验证已完成")
+	detail.Summary = threadActivityResultSummary(call.Status, "验证", detail.ResultCount, detail.Truncated)
 	return detail, nil
 }
 
@@ -1035,8 +1034,20 @@ func projectThreadActivityBrowser(call domain.SupervisorToolCall,
 	return detail, nil
 }
 
-func threadActivityResultSummary(count int, truncated bool, fallback string) string {
-	value := fallback
+func threadActivityResultSummary(status domain.SupervisorToolCallStatus, action string, count int, truncated bool) string {
+	// A partial payload can include counts even if the operation did not finish.
+	switch status {
+	case domain.SupervisorToolFailed:
+		return action + "失败"
+	case domain.SupervisorToolDenied:
+		return action + "未获授权"
+	case domain.SupervisorToolPending:
+		return action + "待执行"
+	case domain.SupervisorToolCompleted:
+	default:
+		return action + "结果未知"
+	}
+	value := action + "已完成"
 	if count > 0 {
 		value = fmt.Sprintf("返回 %d 项结果", count)
 	}

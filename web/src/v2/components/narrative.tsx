@@ -1,4 +1,4 @@
-import { Children, isValidElement, memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -11,11 +11,11 @@ import { groupNarrativeTasks, isFinalTaskReply, taskDurationLabel, type Narrativ
 import { useLocale } from "../../lib/locale";
 import { V2ImagePreview } from "./image-input";
 import { V2FileAttachments } from "./file-input";
-import { V2ActivityGroup } from "./activity-detail";
+import { activityFailureSummary, V2ActivityGroup } from "./activity-detail";
 import { rehypeStreamReveal } from "./stream-reveal";
 import { V2TurnChanges } from "./turn-changes";
 import { V2PeerMessageCard } from "./thread-peer-messages";
-import { ChatLinkErrors, ChatResourceContext, ResourceImage, ResourceLink } from "./resource-link";
+import { ChatLinkErrors, ChatResourceContext, ResourceImage, ResourceLink, type OpenFile } from "./resource-link";
 import { remarkResourceLinks } from "./remark-resource-links";
 import { parseProjectFileLink } from "../../lib/chat-resources";
 export { parseProjectFileLink, type FileLinkTarget } from "../../lib/chat-resources";
@@ -207,12 +207,7 @@ interface NarrativeRowProps {
   onBranch?: BranchReply;
   onCompose?: (text: string) => void;
   onOpenThread?: (id: string) => void;
-  onOpenFile?: (target: {
-    path: string;
-    line?: number;
-    runID?: string;
-    triggerElement?: HTMLElement | null;
-  }) => void;
+  onOpenFile?: OpenFile;
 }
 
 const StreamRevealSpan: Components["span"] = ({ node, children, ...props }) =>
@@ -264,8 +259,8 @@ const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpe
   const { t } = useLocale();
   if (entry.kind === "files") return <li className="v2-presented-files" data-conv-entry-key={entry.id} tabIndex={-1}>
     {entry.files.length > 0 && <>
-      <span>{t("交付文件", "Deliverables")}</span>
-      <ul>{entry.files.map((path) => <li key={path}><ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile}>{path}</ResourceLink></li>)}</ul>
+      <ul className="v2-delivery-list" aria-label={t("交付文件", "Deliverables")}>{entry.files.map((path) =>
+        <li key={path}><ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile} showViews>{path}</ResourceLink></li>)}</ul>
     </>}
     <V2ImagePreview client={client} images={entry.images ?? []} />
     <V2FileAttachments client={client} attachments={entry.attachments ?? []} />
@@ -336,9 +331,24 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
   }
   const open = expanded ?? !(group.task.state === "completed" && group.hasFinalReply);
   const duration = terminal ? taskDurationLabel(group.task, t) : undefined;
+  const failure = terminal ? activityFailureSummary(group.entries, t) : undefined;
   const firstProcess = group.entries.findIndex((entry) => entry.kind !== "user");
   const inputs = firstProcess < 0 ? group.entries : group.entries.slice(0, firstProcess);
-  const work = firstProcess < 0 ? [] : group.entries.slice(firstProcess).filter((entry) => entry !== finalReply);
+  // Move only recorded file deliveries. Attachments and intermediate work
+  // stay in context. A repeated delivery of the same path names one result.
+  const work: NarrativeEntry[] = [];
+  const deliveries: Extract<NarrativeEntry, { kind: "files" }>[] = [];
+  const deliveredPaths = new Set<string>();
+  for (let i = firstProcess; i >= 0 && i < group.entries.length; i++) {
+    const entry = group.entries[i];
+    if (entry === finalReply) continue;
+    if (group.task.state === "completed" && entry.kind === "files" && entry.runId === group.task.runId &&
+      entry.files.length && !entry.attachments?.length && !entry.images?.length) {
+      const files = entry.files.filter((path) => !deliveredPaths.has(path));
+      for (const path of files) deliveredPaths.add(path);
+      if (files.length) deliveries.push(files.length === entry.files.length ? entry : { ...entry, files });
+    } else work.push(entry);
+  }
   const replies = terminal ? group.footerReplies : [];
   const footerReply = group.task.state === "completed" ? replies.find((entry) => isFinalTaskReply(entry, group.task)) : undefined;
   const lastSavedReply = replies.findLast((entry) => !entry.provisional);
@@ -351,6 +361,7 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
       <button aria-expanded={open} aria-controls={contentID} onClick={() => setExpansion((current) => ({ ...current, open: !open }))} type="button">
         {duration ?? t("查看过程", "View work")}<ChevronRight aria-hidden="true" size={14} />
       </button>
+      {failure && <span className="v2-task-issue">{failure}</span>}
     </div>}
     <ol className="v2-task-entries" id={contentID}>{work.map((entry, index) => {
       // Inputs, external messages and failure/recovery notices stay visible.
@@ -361,8 +372,11 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
     })}</ol>
     {finalReply && <ol className="v2-task-final"><NarrativeRow client={client} entry={finalReply}
       threadID={threadID} presentation="final" {...actions} /></ol>}
+    {deliveries.length > 0 && <ol className="v2-task-deliveries">{deliveries.map((entry) =>
+      <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} {...actions} />)}</ol>}
     {terminal && group.lastSegment && group.task.changeSourceEventID && typeof client.threadChanges === "function" &&
-      <V2TurnChanges client={client} threadID={threadID} runID={group.task.runId} sourceEventID={group.task.changeSourceEventID} />}
+      <V2TurnChanges client={client} threadID={threadID} runID={group.task.runId} sourceEventID={group.task.changeSourceEventID}
+        deliveredPaths={deliveredPaths} onOpenFile={group.task.state === "completed" ? actions.onOpenFile : undefined} />}
     {terminal && group.lastSegment && (showActions && footerText ? <AssistantMessageActions text={footerText}
       createdAt={group.task.finishedAt ?? lastSavedReply?.createdAt ?? ""}
       branchSourceID={footerReply ? footerReply.branchSourceID : lastSavedReply?.branchSourceID}
@@ -383,18 +397,18 @@ export const V2Narrative = memo(function V2Narrative({ client, entries, threadID
   onBranch?: BranchReply;
   onCompose?: (text: string) => void;
   onOpenThread?: (id: string) => void;
-  onOpenFile?: (target: {
-    path: string;
-    line?: number;
-    runID?: string;
-    triggerElement?: HTMLElement | null;
-  }) => void;
+  onOpenFile?: OpenFile;
 }) {
+  // Opening a dock changes the navigation callback. Keep Markdown's link
+  // components mounted so the dialog can return focus to the original link.
+  const opener = useRef(onOpenFile);
+  useLayoutEffect(() => { opener.current = onOpenFile; }, [onOpenFile]);
+  const open = useCallback<OpenFile>((target) => opener.current?.(target), []);
   const resources = useMemo(() => ({ workspaceID }), [workspaceID]);
   const groups = useMemo(() => groupNarrativeTasks(entries), [entries]);
   return <ChatResourceContext.Provider value={resources}><ChatLinkErrors /><ol className="v2-narrative v2-conv-entries">{groups.map((entry, index) =>
     entry.kind === "task" ? <NarrativeTaskRow client={client} group={entry} key={`task:${entry.id}`} threadID={threadID}
-      locatedMessageID={locatedMessageID} onOpenFile={onOpenFile} onBranch={onBranch} onOpenThread={onOpenThread} onCompose={onCompose} />
-      : <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} onOpenFile={onOpenFile} onBranch={onBranch}
+      locatedMessageID={locatedMessageID} onOpenFile={onOpenFile && open} onBranch={onBranch} onOpenThread={onOpenThread} onCompose={onCompose} />
+      : <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} onOpenFile={onOpenFile && open} onBranch={onBranch}
         hidden={searchShowsStop(entry, groups[index - 1])} onOpenThread={onOpenThread} onCompose={onCompose} />)}</ol></ChatResourceContext.Provider>;
 });

@@ -28,7 +28,7 @@ import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { desktopSharedBrowserEnabled, desktopUserTerminalEnabled } from "../../lib/desktop-bridge";
 import { useLocale } from "../../lib/locale";
 import { localUIMessage } from "../../lib/local-ui-message";
-import { staticPreviewFormat, type ApplicationPreviewRequest, type PreviewDelivery } from "../application-preview-request";
+import { staticPreviewFormat, type ApplicationPreviewRequest, type FileViewRequest, type PreviewDelivery } from "../application-preview-request";
 import type { ReviewCommentResult } from "../review-comment-draft";
 import {
   addWorkspaceFileTab,
@@ -134,6 +134,7 @@ export function V2FileWorkspaceContent({
   initialLine,
   active,
   previewDelivery,
+  fileView,
   onPathChange,
   onQuote,
   onReturnToDraft,
@@ -146,6 +147,7 @@ export function V2FileWorkspaceContent({
   initialLine?: number;
   active?: boolean;
   previewDelivery?: string;
+  fileView?: FileViewRequest;
   onPathChange?: (path: string) => void;
   onQuote?: (content: string) => ReviewCommentResult;
   onReturnToDraft?: () => void;
@@ -211,6 +213,7 @@ export function V2FileWorkspaceContent({
         <WorkspaceExplorer
           active={active}
           previewDelivery={previewDelivery}
+          fileView={fileView}
           client={client}
           workspaceID={resolvedWorkspaceID}
           runID={runID}
@@ -232,6 +235,7 @@ export function V2WorkspaceDock({
   detail,
   currentRunID,
   delivery,
+  fileView,
   workspaceName,
   working,
   docked,
@@ -263,6 +267,7 @@ export function V2WorkspaceDock({
   detail: ThreadDetailView;
   currentRunID: string;
   delivery?: PreviewDelivery;
+  fileView?: FileViewRequest;
   workspaceName: string;
   working: boolean;
   docked: boolean;
@@ -339,14 +344,23 @@ export function V2WorkspaceDock({
     selectWorkspaceTab(threadID, tabID);
   };
 
-  // A compact dialog can stay open while the active tab (and its opener) changes.
+  // The dialog owns its opener for the whole visit, even when a file
+  // replaces the preview picker and removes the focused button.
   const modalOpener = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => { modalOpener.current = returnFocusRef.current; }, [returnFocusRef]);
+  useLayoutEffect(() => {
+    if (docked || !panelVisible) modalOpener.current = null;
+    else if (!modalOpener.current?.isConnected) modalOpener.current = returnFocusRef.current;
+  }, [docked, panelVisible, returnFocusRef]);
   const dialogRef = useModalFocusTrap<HTMLElement>(!docked && panelVisible, collapsePanel, false, collapseButtonRef, {
     isolateBackground: !docked && panelVisible,
     trapFocus: !docked && panelVisible,
     returnFocusRef: modalOpener,
   });
+  useLayoutEffect(() => {
+    if (!docked && panelVisible && document.activeElement === document.body) {
+      collapseButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [activeTab?.id, docked, panelVisible]);
 
   useEffect(() => { setOpenMenu(null); }, [threadID, panelVisible, activeTab?.id]);
   useEffect(() => {
@@ -758,6 +772,8 @@ export function V2WorkspaceDock({
           >
             <V2FileWorkspaceContent
               active={panelVisible && tab.id === activeTab.id}
+              fileView={fileView?.threadID === threadID && fileView.runID === (tab.runID || currentRunID) &&
+                fileView.path === tab.path ? fileView : undefined}
               previewDelivery={delivery && (tab.runID || currentRunID) === delivery.runID && delivery.paths.includes(tab.path) ? delivery.id : undefined}
               client={client}
               threadID={threadID}

@@ -1030,7 +1030,13 @@
 .v2-task-final { margin-top: 16px; }
 .v2-task-final:first-child { margin-top: 0; }
 .v2-task-entries .v2-activity { font-size: max(12px, calc(var(--universal-code-prose-size) - 2px)); }
-.v2-task-process-heading { display: flex; align-items: center; }
+.v2-task-process-heading { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; }
+.v2-task-issue, .v2-activity > summary > em {
+  color: var(--universal-code-warning);
+  font: 500 12px/1.45 var(--universal-code-font-ui);
+}
+.v2-activity > summary > em { flex: 0 0 auto; }
+.v2-activity-tool-name { display: block; color: var(--v2-muted); font-size: 12px; overflow-wrap: anywhere; }
 .v2-task-process-heading:has(> button[aria-expanded="true"]) + .v2-task-entries {
   margin: 8px 0 0 4px; border-inline-start: 1px solid var(--v2-border); padding-inline-start: 14px;
 }

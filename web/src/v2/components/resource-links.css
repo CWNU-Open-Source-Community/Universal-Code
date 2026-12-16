@@ -38,13 +38,68 @@
   gap: 0.35rem;
   min-width: 0;
 }
-.v2-presented-files > span { font-weight: 600; }
-.v2-presented-files > ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.8rem;
-  margin: 0;
-  padding: 0;
+.v2-task-deliveries, .v2-delivery-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
 }
-.v2-presented-files > ul > li { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.v2-task-deliveries, .v2-turn-changes-slot > .v2-delivery-list {
+  margin-top: 14px;
+  border-top: 1px solid var(--v2-border);
+}
+.v2-delivery-list > li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0;
+}
+.v2-delivery-list > li + li, .v2-task-deliveries > li + li { border-top: 1px solid var(--v2-border); }
+.v2-delivery-list .v2-resource-link.v2-file-link {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 7rem;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.v2-delivery-list .v2-resource-link:hover { text-decoration: underline; }
+.v2-delivery-views {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+.v2-delivery-views button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  padding: 5px 10px;
+  color: var(--v2-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.v2-delivery-views button:hover { background: var(--v2-control-hover); }
+.v2-delivery-views .v2-delivery-preview {
+  background: var(--universal-code-primary-bg);
+  color: var(--universal-code-primary-fg);
+  border-color: var(--v2-border);
+  padding-inline: 13px;
+}
+.v2-delivery-views .v2-delivery-preview:hover { background: var(--universal-code-primary-hover); }
+.v2-delivery-views button:focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }

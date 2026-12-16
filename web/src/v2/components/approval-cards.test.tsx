@@ -485,12 +485,16 @@ describe("V2ApprovalCards", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const client = new APIClient("test-read", "/api/v1", "test-control");
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-      <V2ApprovalCards client={client} runID="run-1" threadID="thread-1" />
-    </QueryClientProvider>);
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const cards = (progressID: string) => <QueryClientProvider client={cache}>
+      <V2ApprovalCards client={client} runID="run-1" threadID="thread-1" progressID={progressID} />
+    </QueryClientProvider>;
+    const view = render(cards("request"));
     expect(await screen.findByText("Publish this draft once")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "批准一次" }));
-    expect(await screen.findByText(/Agent 已继续处理/)).toBeInTheDocument();
+    expect(await screen.findByText("已批准")).toBeInTheDocument();
+    view.rerender(cards("answer"));
+    expect(screen.queryByText("已批准")).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
   it("renders a real create-file preview through the strict client and keeps approval in diff review", async () => {
@@ -582,7 +586,9 @@ describe("V2ApprovalCards", () => {
     await waitFor(() => expect(approvalQueue).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
     const queueKey = v2QueryKeys.approvals("run-1");
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: queueKey })).toBe(0));
     const queue = queryClient.getQueryData<ApprovalQueueView>(queueKey)!;
+    expect(queue.items).toEqual([]);
     act(() => { queryClient.setQueryData(queueKey, { ...queue, items: [{ ...pending(), version: pending().version + 1 }] }); });
     expect(await screen.findByRole("article")).toBeVisible();
     expect(screen.queryByText("已允许本次读取 arxiv.org")).not.toBeInTheDocument();

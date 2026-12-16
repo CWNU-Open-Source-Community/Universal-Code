@@ -2,15 +2,16 @@ import { useLocale } from "../../lib/locale";
 import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Download, ExternalLink, File, GitPullRequest, GitBranch, Globe, PanelsTopLeft } from "lucide-react";
+import { CodeXml, Copy, Download, ExternalLink, File, GitPullRequest, GitBranch, Globe, PanelsTopLeft } from "lucide-react";
 import { desktopBridgeAvailable } from "../../lib/desktop-bridge";
-import { staticPreviewFormat } from "../application-preview-request";
+import { validWorkspaceRelativePath } from "../../api/client/validation";
+import { staticPreviewFormat, type FileViewRequest } from "../application-preview-request";
 import { fileLabel, nativeResourcesAvailable, openWebURL, parseProjectFileLink, previewWebURL, readChatResource, resourceAction, resourceErrorMessage, saveWebURL, shortWebLabel, webURL, type ChatResourceRef } from "../../lib/chat-resources";
 import { fileMenuItems, ResourceMenu, ResourceNotice, type MenuPosition, type ResourceMenuItem } from "./resource-menu";
 import { V2ImageViewer } from "./image-viewer";
 
 export const ChatResourceContext = createContext({ workspaceID: "" });
-type OpenFile = (target: { path: string; line?: number; runID?: string; triggerElement?: HTMLElement | null }) => void;
+export type OpenFile = (target: { path: string; view?: FileViewRequest["view"]; line?: number; runID?: string; triggerElement?: HTMLElement | null }) => void;
 const text = (value: ReactNode): string => Children.toArray(value).map((child): string =>
   isValidElement<{ children?: ReactNode }>(child) ? text(child.props.children) : String(child)).join("");
 
@@ -56,7 +57,9 @@ function FloatingPreview({ trigger, filePath, fileRef, url, onEnter, onLeave, on
   </div>, trigger.closest(".v2-shell") ?? document.body);
 }
 
-export function ResourceLink({ href = "", filePath, children, runID, onOpenFile }: { href?: string; filePath?: string; children: ReactNode; runID?: string; onOpenFile?: OpenFile }) {
+export function ResourceLink({ href = "", filePath, children, runID, onOpenFile, showViews }: {
+  href?: string; filePath?: string; children: ReactNode; runID?: string; onOpenFile?: OpenFile; showViews?: boolean;
+}) {
   const { t } = useLocale();
   const { workspaceID } = useContext(ChatResourceContext);
   const file = filePath === undefined ? parseProjectFileLink(href) : { path: filePath, line: undefined };
@@ -85,7 +88,8 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile 
   const reference: ChatResourceRef = { workspace_id: workspaceID, run_id: runID, path: file?.path };
   const enter = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setHover(true), 250); };
   const leave = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setHover(false), 160); };
-  const open = async () => {
+  const open = async (view?: FileViewRequest["view"], opener: HTMLElement | null = trigger.current) => {
+    clearTimeout(timer.current);
     setHover(false);
     setNotice({ message: "", error: false });
     if (url) return openWebURL(url.href);
@@ -109,7 +113,10 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile 
         return;
       }
     }
-    onOpenFile?.({ path, line: file.line, runID, triggerElement: trigger.current });
+    onOpenFile?.({ path, line: file.line, runID, triggerElement: opener, ...(view && { view }) });
+  };
+  const openView = (view: FileViewRequest["view"], opener: HTMLElement) => {
+    void open(view, opener).catch((error) => result(resourceErrorMessage(error, t), true));
   };
   const label = text(children), rawLabel = children == null || label === href || label === url?.href;
   if (!file && !url) return <span>{children}</span>;
@@ -134,6 +141,15 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile 
     onKeyDown={(event) => { if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setHover(false); setNotice({ message: "", error: false }); setMenu({ x: rect.left, y: rect.bottom, trigger: event.currentTarget }); } }}>
     <Icon aria-hidden="true" />{rawLabel ? file ? fileLabel(file) : shortWebLabel(url!) : children}
   </a>
+    {showViews && onOpenFile && file && workspacePreview && validWorkspaceRelativePath(file.path) &&
+      <span className="v2-delivery-views">
+        <button type="button" onClick={(event) => openView("source", event.currentTarget)}>
+          <CodeXml size={15} aria-hidden="true" />{t("查看源码", "View source")}
+        </button>
+        <button className="v2-delivery-preview" type="button" onClick={(event) => openView("preview", event.currentTarget)}>
+          <PanelsTopLeft size={15} aria-hidden="true" />{t("预览", "Preview")}
+        </button>
+      </span>}
     {hover && !menu && !notice.message && trigger.current && <FloatingPreview trigger={trigger.current} filePath={file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : undefined} fileRef={file && !workspacePreview ? reference : undefined}
       url={url ?? undefined} onEnter={() => clearTimeout(timer.current)} onLeave={leave} onOpen={() => { void open().catch((error) => result(resourceErrorMessage(error, t), true)); }} />}
     {menu && <ResourceMenu position={menu} items={items} onClose={() => setMenu(null)} onResult={result} />}

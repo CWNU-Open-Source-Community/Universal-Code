@@ -555,6 +555,13 @@
   }
 }
 
+/* Keep the floating stops off the right edge of file and approval actions. */
+@container conversation (min-width: 481px) {
+  .v2-conversation-viewport:has(.v2-navigator-rail) .v2-conversation-content {
+    padding-inline-end: max(0px, 44px - max(var(--v2-chat-gutter), (100cqw - var(--v2-composer-width)) / 2));
+  }
+}
+
 @container conversation (max-width: 480px) {
   .v2-navigator-rail {
     display: none;

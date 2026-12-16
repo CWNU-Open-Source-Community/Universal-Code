@@ -78,7 +78,7 @@ async function previewFixture(width: number) {
       pages: [{ items, page: { limit: 100 }, requestID: "preview" }], pageParams: [""],
     });
   });
-  return { input, publish, client, workspaceExplore, submitThreadTurn };
+  return { input, publish, client, queries, workspaceExplore, submitThreadTurn };
 }
 
 it("previews the delivered HTML in its Run's worktree without stealing the composer or reopening a dismissed tab", async () => {
@@ -110,7 +110,10 @@ it("does not open historical, failed or provisional deliveries over the current 
   publish([delivery("old", ["old.html"], { run_id: "other-run" }),
     delivery("failed", ["failed.html"], { status: "failed" }),
     delivery("pending", ["pending.svg"], { durable: false, provisional: true })]);
-  await screen.findByRole("link", { name: "pending.svg" });
+  await screen.findByRole("link", { name: "old.html" });
+  expect(screen.queryByRole("link", { name: "pending.svg" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "failed.html" })).toBeNull();
+  expect(screen.getByText("文件交付失败")).toBeVisible();
   expect(workspaceExplore).not.toHaveBeenCalled();
   expect(document.querySelector("iframe")).toBeNull();
 });
@@ -123,11 +126,70 @@ it("keeps narrow conversations usable and lets App preview open a delivered SVG 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(workspaceExplore).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "应用预览" }));
-  const panel = await screen.findByRole("region", { name: "文件预览" });
-  fireEvent.click(within(panel).getByRole("button", { name: "art.svg" }));
   expect(await screen.findByTitle("预览 art.svg")).toBeVisible();
+  expect(screen.queryByRole("region", { name: "文件预览" })).not.toBeInTheDocument();
+  expect(workspaceExplore).toHaveBeenCalledOnce();
   expect(client.getFullCDPSession).not.toHaveBeenCalled();
   expect(client.postControl).not.toHaveBeenCalled();
+});
+
+it("keeps a medium conversation full width and opens the requested view of the same delivery", async () => {
+  const { input, publish, workspaceExplore } = await previewFixture(700);
+  publish([delivery("small", ["page.html"])]);
+  await screen.findByRole("link", { name: "page.html" });
+  expect(workspaceExplore).not.toHaveBeenCalled();
+  const source = screen.getByRole("button", { name: "查看源码" });
+  source.focus();
+  fireEvent.click(source);
+  const view = await screen.findByRole("group", { name: "文件视图" });
+  expect(within(view).getByRole("button", { name: "源码" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByTitle("预览 page.html")).toBeNull();
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(source).toHaveFocus());
+  const preview = screen.getByRole("button", { name: "预览" });
+  fireEvent.click(preview);
+  expect(await screen.findByTitle("预览 page.html")).toBeVisible();
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(preview).toHaveFocus());
+  expect(input).toHaveValue("保留我的已有要求");
+});
+
+it("returns to the original preview trigger on the first Escape after choosing a file", async () => {
+  const { publish } = await previewFixture(480);
+  publish([delivery("multi", ["page.html", "diagram.svg"])]);
+  await screen.findByRole("link", { name: "page.html" });
+  const opener = screen.getByRole("button", { name: "应用预览" });
+  opener.focus();
+  fireEvent.click(opener);
+  const picker = await screen.findByRole("region", { name: "文件预览" });
+  const pick = within(picker).getByRole("button", { name: "diagram.svg" });
+  pick.focus();
+  fireEvent.click(pick);
+  expect(await screen.findByTitle("预览 diagram.svg")).toBeVisible();
+  expect(document.activeElement).not.toBe(document.body);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(opener).toHaveFocus());
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it.each([true, false])("opens a wide preview only after approval, delivery first = %s", async (early) => {
+  const { publish, queries, workspaceExplore } = await previewFixture(1320);
+  const run = { id: "run-thread-a", status: "running" };
+  const key = v2QueryKeys.approvals(run.id);
+  const receipt = delivery("race", ["app.html"]);
+  act(() => {
+    queries.setQueryData(v2QueryKeys.thread("thread-a"), { ...detail("thread-a"), active_run: run });
+    queries.setQueryData(key, { run_id: run.id, items: [{ id: "approval-1", status: "pending", allowed_actions: [] }] });
+  });
+  if (early) {
+    publish([receipt]);
+    await screen.findByRole("link", { name: "app.html" });
+    expect(workspaceExplore).not.toHaveBeenCalled();
+  }
+  act(() => { queries.setQueryData(key, { run_id: run.id, items: [] }); });
+  if (!early) publish([receipt]);
+  expect(await screen.findByTitle("预览 app.html")).toBeVisible();
+  expect(workspaceExplore).toHaveBeenCalledOnce();
 });
 
 it("keeps the selected surface and lists a completed task's edited page when present was not called", async () => {

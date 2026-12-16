@@ -15,6 +15,22 @@
 .v2-turn-changes-undo:is(:disabled, [aria-disabled="true"]) { color: var(--v2-muted); cursor: default; }
 .v2-turn-changes-undo:is(:disabled, [aria-disabled="true"]):hover { background: transparent; }
 .v2-turn-changes button:hover, .v2-change-dialog button:hover { background: var(--v2-control-hover); }
+.v2-turn-changes.is-delivery { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.v2-turn-changes.is-delivery .v2-turn-changes-heading {
+  padding: 0 0 6px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  background: transparent;
+}
+.v2-turn-changes.is-delivery .v2-turn-changes-heading > div {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.v2-turn-changes.is-delivery h3 { color: var(--v2-muted); font-size: 13px; font-weight: 400; margin: 0; }
+.v2-turn-changes.is-delivery .v2-turn-changes-actions { margin-inline-start: auto; flex-wrap: wrap; max-width: 100%; }
 .v2-turn-changes-files { list-style: none; padding: 6px 0; margin: 0; border-top: 1px solid var(--v2-border); }
 .v2-turn-changes-files li { margin: 0; }
 .v2-turn-changes-files button { width: 100%; min-height: 35px; display: flex; align-items: center; gap: 16px; text-align: left; background: transparent; border: 0; padding: 7px 16px; }

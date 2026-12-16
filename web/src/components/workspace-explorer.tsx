@@ -11,11 +11,11 @@ import { WorkspaceFileQuote, type WorkspaceQuoteResult } from "./workspace-file-
 import { FileProposalEditor } from "./file-proposal-editor";
 import { useFileEditLeave } from "./file-edit-drafts";
 import { SafeMarkdown } from "./safe-markdown";
-import { staticPreviewFormat } from "../v2/application-preview-request";
+import { staticPreviewFormat, type FileViewRequest } from "../v2/application-preview-request";
 import { StaticPreview } from "../v2/components/static-preview";
 import "./workspace-explorer.css";
 
-export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, active = true, previewDelivery, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
+export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, active = true, previewDelivery, fileView, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
   client: APIClient;
   workspaceID: string;
   runID?: string;
@@ -24,6 +24,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   initialLine?: number;
   active?: boolean;
   previewDelivery?: string;
+  fileView?: FileViewRequest;
   onSelectReference?: (file: WorkspaceExplorerView) => void;
   onPathChange?: (path: string) => void;
   onQuote?: (content: string) => WorkspaceQuoteResult;
@@ -31,7 +32,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
 }) {
   const { t } = useLocale();
   const leave = useFileEditLeave();
-  const [location, setLocation] = useState({ path: initialPath, line: initialLine, view: "auto" as "auto" | "source" | "preview" });
+  const requestedView = fileView && !initialLine && fileView.runID === runID && fileView.path === initialPath ? fileView : undefined;
+  const [location, setLocation] = useState({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" as const });
+  const lastView = useRef(requestedView);
   const { path, line: highlightLine } = location;
   const format = onSelectReference ? undefined : staticPreviewFormat(path);
   const highlightedLineRef = useRef<HTMLDivElement>(null);
@@ -48,13 +51,21 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
       reported.path === initialPath && initialLine === undefined;
     reportedNavigation.current = undefined;
     if (!isNavigationEcho) {
-      setLocation({ path: initialPath, line: initialLine, view: "auto" });
+      setLocation({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" });
     }
     setSearchInput("");
     setSearchQuery("");
     operationKeys.current.clear();
     proposalSource.reset();
   }, [workspaceID, runID, initialPath, initialLine]);
+  useEffect(() => {
+    // A second click on an already-open file changes only the view. Preserve
+    // its search, scroll and edit state across unrelated conversation updates.
+    if (requestedView && lastView.current !== requestedView) {
+      setLocation((current) => ({ ...current, view: requestedView.view }));
+    }
+    lastView.current = requestedView;
+  }, [requestedView]);
   const exploreKey = ["workspace", workspaceID, "explore", path];
   const query = useQuery({
     queryKey: format ? [...exploreKey, "static"] : exploreKey,

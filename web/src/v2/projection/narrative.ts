@@ -93,6 +93,8 @@ export type NarrativeEntry = (
       count: number;
       provisional: boolean;
       items: Array<{
+        toolName?: string;
+        purpose?: ActivityPurpose;
         title: string;
         detail: string;
         status: string;
@@ -189,7 +191,8 @@ export function projectLiveThreadNarrative(prepared: ReturnType<typeof prepareTh
   const previous = prepared.entries.at(-1);
   const first = tail[0];
   if (previous?.kind === "activity" && first.kind === "activity" &&
-    previous.activity === first.activity && previous.runId === first.runId && previous.task?.id === first.task?.id) {
+    previous.activity === first.activity && previous.items.at(-1)?.purpose === first.items[0]?.purpose &&
+    previous.runId === first.runId && previous.task?.id === first.task?.id) {
     // The visible group can grow without mutating the cached durable group or
     // any historical leaf (including its original detail/source references).
     const merged: NarrativeEntry = { ...previous,
@@ -296,7 +299,8 @@ export function projectThreadNarrative(
     if (item.kind === "tool_call" && item.tool_name === "ask_user" && item.stage !== "blocked" &&
       questionProgressStatuses.has(item.status ?? "")) continue;
     if (item.tool_name === "present" && item.kind === "tool_call") {
-      if (item.presented_files?.length) {
+      if (item.presented_files?.length && item.durable && !item.provisional && item.source === "harness" &&
+        item.stage === "result" && item.status === "completed" && item.durable_call_id) {
         result.push({ id: item.id, kind: "files", files: item.presented_files, runId: item.run_id,
           createdAt: item.created_at, ...taskFields });
       } else if (item.status === "failed" || item.status === "denied") {
@@ -327,8 +331,9 @@ export function projectThreadNarrative(
           (fileChange ? localizedFileChangeLabels(t)[fileChange] : undefined) ??
           evidence?.title ?? item.activity_summary?.command ??
           safeToolActivityTitle(item.tool_name ?? "", item.title, t),
-        detail: evidence?.detail ?? (item.detail?.trim() === item.tool_name &&
-          (item.tool_name === "web_search" || item.tool_name === "web_fetch" || item.tool_name === "web_citation") ? "" : item.detail?.trim() ?? ""),
+        purpose: activityPurpose(item.tool_name),
+        ...(item.tool_name && item.durable && !item.provisional ? { toolName: item.tool_name } : {}),
+        detail: evidence?.detail ?? (item.detail?.trim() === item.tool_name ? "" : item.detail?.trim() ?? ""),
         status: evidence?.status ?? item.status?.trim() ?? item.stage?.trim() ?? "",
         provisional: item.provisional,
         ...(item.activity_detail_ref ? { detailRef: item.activity_detail_ref } : {}),
@@ -358,6 +363,7 @@ export function projectThreadNarrative(
       }
       const previous = result.at(-1);
       if (previous?.kind === "activity" && previous.activity === activity &&
+        previous.items.at(-1)?.purpose === leaf.purpose &&
         item.run_id === previous.runId && previous.task?.id === taskFields.task?.id) {
         previous.items.push(leaf);
         previous.count = previous.items.length;
@@ -672,6 +678,15 @@ function classifyLiveTool(name: string): Exclude<NarrativeToolKind, "plan"> {
   }
 }
 
+// A browser check and a command can both be "execute" events. Do not
+// summarize the whole batch as its last action when they serve different goals.
+type ActivityPurpose = "browser" | "skill" | "code";
+function activityPurpose(toolName?: string): ActivityPurpose | undefined {
+  if (toolName?.startsWith("browser_")) return "browser";
+  if (toolName?.startsWith("skill_")) return "skill";
+  if (toolName === "run_code") return "code";
+}
+
 function safeToolActivityTitle(toolName: string, fallback: string, t: LocaleText): string {
   switch (toolName.toLowerCase()) {
   case "ask_user": return t("发起提问", "Ask a question");
@@ -691,6 +706,20 @@ function safeToolActivityTitle(toolName: string, fallback: string, t: LocaleText
   case "web_fetch": return t("抓取网页", "Fetch page");
   case "web_citation": return t("引用网页", "Cite page");
   case "command_runtime": return t("运行命令", "Run command");
+  case "list_workspace": case "workspace_list": return t("查看项目文件", "List project files");
+  case "skill_read": return t("读取技能说明", "Read skill instructions");
+  case "skill_list": return t("查看可用技能", "List available skills");
+  case "run_code": return t("运行代码", "Run code");
+  case "browser_status": return t("检查浏览器", "Check browser");
+  case "browser_navigate": return t("打开网页", "Open page");
+  case "browser_snapshot": return t("读取页面结构", "Inspect page");
+  case "browser_screenshot": return t("截取页面", "Capture page");
+  case "browser_type": return t("填写页面内容", "Type on page");
+  case "browser_click": return t("点击页面元素", "Click page element");
+  case "browser_scroll": return t("滚动页面", "Scroll page");
+  case "browser_move": return t("移动指针", "Move pointer");
+  case "browser_key": return t("发送按键", "Send keystroke");
+  case "browser_upload": return t("上传文件", "Upload file");
   }
   return toolName || fallback;
 }

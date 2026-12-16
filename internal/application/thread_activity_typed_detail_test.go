@@ -374,3 +374,57 @@ func jsonFieldSummary(values []ThreadActivityJSONFieldSummary, name string) stri
 	}
 	return ""
 }
+
+func TestThreadActivityReadAndVerificationSummariesRespectStatus(t *testing.T) {
+	readPayload, _ := json.Marshal(toolgateway.WorkspaceReadPayload{
+		Version: toolgateway.AgentCodeRegistryVersion, Path: "src/main.go", StartLine: 5,
+		EndLine: 15})
+	codePayload, _ := json.Marshal(toolgateway.CodeIntelPayload{
+		Version: toolgateway.CodeIntelProtocolVersion, ServerID: "gopls",
+		ServerGeneration: strings.Repeat("c", 64), CapabilityFingerprint: strings.Repeat("d", 64),
+		Path: "src/main.go", Line: 4, Character: 2, Limit: 10})
+
+	for _, tc := range []struct {
+		status     domain.SupervisorToolCallStatus
+		code, want string
+	}{
+		{domain.SupervisorToolFailed, "FAILED_PRECONDITION", "失败"},
+		{domain.SupervisorToolDenied, "POLICY_DENIED", "未获授权"},
+		{domain.SupervisorToolPending, "", "待执行"},
+		{domain.SupervisorToolCompleted, "", "返回 2 项结果 · 已截断"},
+	} {
+		for _, tool := range []struct {
+			name    toolgateway.ToolName
+			payload []byte
+		}{
+			{toolgateway.WorkspaceReadTool, readPayload},
+			{toolgateway.CodeHoverTool, codePayload},
+		} {
+			call := domain.SupervisorToolCall{ToolName: string(tool.name), Status: tc.status, ErrorCode: tc.code, PayloadJSON: string(tool.payload)}
+			if tc.status != domain.SupervisorToolPending {
+				raw, err := marshalSupervisorToolResultEnvelope(supervisorToolResultEnvelope{
+					Version: supervisorToolResultVersion, Tool: call.ToolName, Status: string(call.Status),
+					Code: tc.code, Metadata: map[string]string{"result_count": "2", "truncated": "true"},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				call.ResultJSON = string(raw)
+			}
+			detail, found, err := ProjectThreadActivityTypedDetail(call)
+			if !found || err != nil {
+				t.Fatal(tool.name, err)
+			}
+			var summary string
+			switch {
+			case detail.FileRead != nil:
+				summary = detail.FileRead.Summary
+			case detail.Verification != nil:
+				summary = detail.Verification.Summary
+			}
+			if !strings.Contains(summary, tc.want) || (tc.status != domain.SupervisorToolCompleted && strings.Contains(summary, "已完成")) {
+				t.Errorf("%s/%s: summary %q, want %q", tool.name, tc.status, summary, tc.want)
+			}
+		}
+	}
+}
