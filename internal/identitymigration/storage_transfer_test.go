@@ -28,6 +28,10 @@ func TestStorageSetupAndScheduledMoves(t *testing.T) {
 	if err := p.Install(ctx, first, chats); err != nil {
 		t.Fatal(err)
 	}
+	wantChats, err := filepath.EvalSymlinks(chats)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(p.Home); !os.IsNotExist(err) {
 		t.Fatal("custom first install created a default database", err)
 	}
@@ -79,8 +83,9 @@ func TestStorageSetupAndScheduledMoves(t *testing.T) {
 			t.Fatal("lost setting", err)
 		}
 		current, err := (workspace.ProjectlessManager{Store: next}).Directory(ctx)
-		if err != nil || current.DirectoryPath != chats {
-			t.Fatal("lost workspace default", err)
+		if err != nil || current.DirectoryPath != wantChats {
+			_ = next.Close()
+			t.Fatalf("workspace after migration: got %q, want %q, err=%v", current.DirectoryPath, wantChats, err)
 		}
 		if err := next.Close(); err != nil {
 			t.Fatal(err)

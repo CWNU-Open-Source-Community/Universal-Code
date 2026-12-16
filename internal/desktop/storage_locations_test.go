@@ -67,11 +67,17 @@ func TestDesktopStorageLocationsKeepNativeAuthority(t *testing.T) {
 	if err := b.CancelDataMigration(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.ChooseProjectlessDirectory(); err != nil {
+	want, err := filepath.EvalSymlinks(selected)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if b.OpenStorageDirectory("workspace") != nil || opened != selected {
-		t.Fatal("workspace folder not opened")
+	work, err := b.ChooseProjectlessDirectory()
+	if err != nil || work.Status != "selected" || work.Settings == nil || work.Settings.DirectoryPath != want {
+		t.Fatalf("select workspace %q: settings=%+v err=%v, want %q", selected, work.Settings, err, want)
+	}
+	opened = ""
+	if err := b.OpenStorageDirectory("workspace"); err != nil || opened != want {
+		t.Fatalf("open workspace: got %q, want %q, err=%v", opened, want, err)
 	}
 	if choice, err := b.GetStorageLocations(); err != nil || choice.Pending != "" {
 		t.Fatal("move not cancelled")

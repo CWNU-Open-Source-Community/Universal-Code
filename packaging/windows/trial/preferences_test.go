@@ -58,7 +58,11 @@ func TestWizardDirectories(t *testing.T) {
 		}
 	}
 	invoke("apply", 0, install, work, first[0], "", data, home)
-	if got := invoke("inspect", 0); got != work+"\r\n"+data+"\r\nautomatic\r\n" {
+	savedWork, err := filepath.EvalSymlinks(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := invoke("inspect", 0); got != savedWork+"\r\n"+data+"\r\nautomatic\r\n" {
 		t.Fatal("wrong saved paths", got)
 	}
 	if got, err := app.PrepareHome(t.Context()); err != nil || got != data {
@@ -68,8 +72,12 @@ func TestWizardDirectories(t *testing.T) {
 		t.Fatal("office", got, err)
 	}
 	next := filepath.Join(root, "new")
-	invoke("apply", 0, install, next, work, install, data, data)
-	if got := invoke("inspect", 0); got != next+"\r\n"+data+"\r\nautomatic\r\n" {
+	invoke("apply", 0, install, next, savedWork, install, data, data)
+	savedNext, err := filepath.EvalSymlinks(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := invoke("inspect", 0); got != savedNext+"\r\n"+data+"\r\nautomatic\r\n" {
 		t.Fatal("workspace change moved profile", got)
 	}
 	invoke("check", 16, install, filepath.Join(root, "other"), work, install, data, data)

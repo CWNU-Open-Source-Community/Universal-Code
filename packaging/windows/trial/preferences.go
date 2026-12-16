@@ -63,10 +63,6 @@ func current(ctx context.Context) (string, error) {
 }
 
 func pathForCheck(s string) (string, error) { return identitymigration.LocalFolder(s) }
-func within(a, b string) bool {
-	r, err := filepath.Rel(a, b)
-	return err == nil && (r == "." || filepath.IsLocal(r))
-}
 
 // Relocation is opt-in. Leave the previous release in a separate subdirectory,
 // never execute its uninstaller or rename a folder containing the user's files.
@@ -90,7 +86,7 @@ func archive(old, next, uninstaller string) int {
 	if os.SameFile(x, y) {
 		return 0
 	}
-	if within(a, b) || within(b, a) {
+	if identitymigration.SeparateFolders(a, b) != nil {
 		return 21
 	}
 	name := strings.ToLower(filepath.Base(uninstaller))
@@ -225,30 +221,30 @@ func run(args []string) int {
 	if err != nil {
 		return 10
 	}
-	if within(dir, chats) || within(chats, dir) {
+	if identitymigration.SeparateFolders(dir, chats) != nil {
 		return 14
 	}
-	if within(profile, dir) || within(dir, profile) || within(profile, chats) || within(chats, profile) {
+	if identitymigration.SeparateFolders(profile, dir) != nil || identitymigration.SeparateFolders(profile, chats) != nil {
 		return 15
 	}
-	if old := lines[3]; old != "" && !strings.EqualFold(filepath.Clean(install), filepath.Clean(old)) {
+	if old := lines[3]; old != "" && !identitymigration.SameFolder(install, old) {
 		prior, e := pathForCheck(old)
-		if e == nil && (within(prior, dir) || within(dir, prior)) {
+		if e == nil && identitymigration.SeparateFolders(prior, dir) != nil {
 			return 19
 		}
 	}
-	if !strings.EqualFold(filepath.Clean(lines[5]), profile) {
+	if !identitymigration.SameFolder(lines[5], profile) {
 		return 16
 	}
 	dataPath, e := pathForCheck(lines[4])
 	if e != nil {
 		return 20
 	}
-	if within(dataPath, dir) || within(dir, dataPath) || within(dataPath, chats) || within(chats, dataPath) {
+	if identitymigration.SeparateFolders(dataPath, dir) != nil || identitymigration.SeparateFolders(dataPath, chats) != nil {
 		return 15
 	}
-	changeData := !strings.EqualFold(dataPath, profile)
-	changeWork := !strings.EqualFold(chats, filepath.Clean(original))
+	changeData := !identitymigration.SameFolder(dataPath, profile)
+	changeWork := !identitymigration.SameFolder(chats, original)
 	prefs := identitymigration.Profile{UserRoot: root, Home: profile, InstallDir: dir}
 	if changeData {
 		if managed == "managed" {
@@ -267,7 +263,7 @@ func run(args []string) int {
 		if e != nil {
 			return 10
 		}
-		if loc.Pending != "" && !strings.EqualFold(dataPath, loc.Pending) {
+		if loc.Pending != "" && !identitymigration.SameFolder(dataPath, loc.Pending) {
 			return 27
 		}
 	}
@@ -283,7 +279,7 @@ func run(args []string) int {
 	if err != nil {
 		return 10
 	}
-	if !strings.EqualFold(filepath.Clean(existing), filepath.Clean(original)) {
+	if !identitymigration.SameFolder(existing, original) {
 		return 16
 	}
 	if args[0] == "check" {
@@ -294,7 +290,7 @@ func run(args []string) int {
 	if err != nil {
 		return 10
 	}
-	if !strings.EqualFold(home, profile) {
+	if !identitymigration.SameFolder(home, profile) {
 		return 16
 	}
 	if changeData {
@@ -323,7 +319,7 @@ func run(args []string) int {
 	if err != nil {
 		return 18
 	}
-	if !strings.EqualFold(filepath.Clean(now.DirectoryPath), filepath.Clean(original)) {
+	if !identitymigration.SameFolder(now.DirectoryPath, original) {
 		return 16
 	}
 	saved, err := manager.SetDirectory(ctx, selected)
@@ -331,7 +327,7 @@ func run(args []string) int {
 		return 18
 	}
 	actual, err := pathForCheck(saved.DirectoryPath)
-	if err != nil || !strings.EqualFold(actual, chats) {
+	if err != nil || !identitymigration.SameFolder(actual, chats) {
 		return 18
 	}
 	return 0

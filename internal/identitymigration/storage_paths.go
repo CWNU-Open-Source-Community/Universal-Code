@@ -58,9 +58,33 @@ func LocalFolder(value string) (string, error) {
 	return folder, nil
 }
 
-func sameFolder(a, b string) bool {
+// Windows can supply an 8.3 name while the workspace picker stores the long
+// path. Expand only the existing, link-free prefix for comparisons. The rest
+// may not exist yet, and recorded paths must retain their original spelling.
+func comparisonFolder(path string) string {
+	path = filepath.Clean(path)
+	if runtime.GOOS != "windows" || !strings.Contains(path, "~") {
+		return path
+	}
+	if _, err := LocalFolder(path); err != nil {
+		return path
+	}
+	for dir := path; filepath.Dir(dir) != dir; dir = filepath.Dir(dir) {
+		long, err := filepath.EvalSymlinks(dir)
+		if err == nil {
+			return long + path[len(dir):]
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			break
+		}
+	}
+	return path
+}
+
+// SameFolder compares storage paths without changing the selected location.
+func SameFolder(a, b string) bool {
 	if runtime.GOOS == "windows" {
-		return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+		return strings.EqualFold(comparisonFolder(a), comparisonFolder(b))
 	}
 	return filepath.Clean(a) == filepath.Clean(b)
 }
@@ -71,7 +95,11 @@ func containsFolder(parent, child string) bool {
 }
 
 func SeparateFolders(first, second string) error {
-	if first != "" && second != "" && (containsFolder(first, second) || containsFolder(second, first)) {
+	if first == "" || second == "" {
+		return nil
+	}
+	first, second = comparisonFolder(first), comparisonFolder(second)
+	if containsFolder(first, second) || containsFolder(second, first) {
 		return ErrLocationOverlap
 	}
 	return nil
@@ -91,7 +119,7 @@ func (p Profile) location() (homepath.Location, error) {
 	if err != nil {
 		return loc, err
 	}
-	if !filepath.IsAbs(p.UserRoot) || !sameFolder(loc.Home(p.UserRoot), p.Home) {
+	if !filepath.IsAbs(p.UserRoot) || !SameFolder(loc.Home(p.UserRoot), p.Home) {
 		return loc, ErrChanged
 	}
 	return loc, nil
@@ -110,7 +138,7 @@ func (p Profile) CheckDestination(target, work string) error {
 			return err
 		}
 	}
-	if containsFolder(target, p.UserRoot) {
+	if containsFolder(comparisonFolder(target), comparisonFolder(p.UserRoot)) {
 		return ErrLocationOverlap
 	}
 	items, err := os.ReadDir(target)

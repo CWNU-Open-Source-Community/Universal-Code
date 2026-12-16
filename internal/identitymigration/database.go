@@ -122,6 +122,7 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 		return err
 	}
 	defer tx.Rollback()
+	sourceRoot := comparisonFolder(source)
 	for _, field := range []struct {
 		table, column string
 		fixed         bool
@@ -167,7 +168,14 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 			if !filepath.IsAbs(value) {
 				continue
 			}
-			rel, err := filepath.Rel(source, value)
+			// The old profile and registered workspace may use different
+			// Windows spellings of the same root. Keep the database key
+			// verbatim so checkpoint matching and updates use the stored path.
+			candidate := comparisonFolder(value)
+			if field.table == "artifacts" {
+				candidate = filepath.Join(comparisonFolder(filepath.Dir(value)), filepath.Base(value))
+			}
+			rel, err := filepath.Rel(sourceRoot, candidate)
 			if err == nil && filepath.IsLocal(rel) {
 				if field.fixed {
 					rows.Close()

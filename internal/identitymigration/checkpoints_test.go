@@ -23,6 +23,12 @@ func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
 			}
 			file := filepath.Join(root, "example.txt")
 			write(t, file, []byte("before"))
+			// Imported workspaces use the canonical path, even if the profile
+			// itself was opened through an 8.3 alias.
+			root, err := filepath.EvalSymlinks(root)
+			if err != nil {
+				t.Fatal(err)
+			}
 			st, err := store.Open(filepath.Join(old, oldDatabase))
 			if err != nil {
 				t.Fatal(err)

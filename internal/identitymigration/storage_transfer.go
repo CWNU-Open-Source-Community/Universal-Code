@@ -42,7 +42,7 @@ func (p Profile) Install(ctx context.Context, target, work string) error {
 	if err != nil {
 		return err
 	}
-	if loc.Pending != "" && !sameFolder(loc.Pending, target) {
+	if loc.Pending != "" && !SameFolder(loc.Pending, target) {
 		return ErrChanged
 	}
 	return p.move(ctx, loc, filepath.Clean(target), work, credential.NewSystemStore())
