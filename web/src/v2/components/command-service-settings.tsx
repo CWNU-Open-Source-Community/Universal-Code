@@ -6,6 +6,7 @@ import type { ThreadApplicationServicesView, ThreadApplicationServiceView } from
 import { applicationServicesQueryKey } from "../application-preview-request";
 
 import { useLocale, type LocaleText } from "../../lib/locale";
+import { SegmentedControl } from "../../components/segmented-control";
 
 export const commandServicePolicyQueryKey = (threadID: string) =>
   ["v2", "thread", threadID, "command-service-policy"] as const;
@@ -109,12 +110,12 @@ function CommandServiceSettings({ client, threadID, active = true }: CommandServ
       <div className="v2-setting-row">
         <div><strong>{t("使用策略", "Usage policy")}</strong><span id={detailID}>{current ? policyCopy(t)[current.policy]
           : policy.isPending && canReadPolicy ? t("正在读取此任务的使用策略…", "Loading this task's usage policy…") : t("无法读取此任务的使用策略。", "Could not read this task's usage policy.")}</span></div>
-        <div className="v2-setting-value"><div className="v2-setting-segmented" role="group" aria-label={t("开发服务使用策略", "Development service usage policy")} aria-describedby={detailID}>
+        <div className="v2-setting-value"><SegmentedControl className="v2-setting-segmented" role="group" aria-label={t("开发服务使用策略", "Development service usage policy")} aria-describedby={detailID}>
           <button aria-pressed={current?.policy === "auto"} disabled={!current || !client.hasExecutionPermissionControl || save.isPending}
             onClick={() => select("auto")} type="button">{t("自动选择", "Automatic")}</button>
           <button aria-pressed={current?.policy === "exclusive"} disabled={!current || !client.hasExecutionPermissionControl || save.isPending}
             onClick={() => select("exclusive")} type="button">{t("始终独占", "Always exclusive")}</button>
-        </div></div>
+        </SegmentedControl></div>
       </div>
       <div className="v2-setting-row">
         <div><strong>{t("运行状态", "Run status")}</strong><span>{t("共享服务在关闭设置页后仍会运行。", "Shared services keep running after you close settings.")}</span></div>

@@ -7,6 +7,7 @@ import { readThreadReview } from "../api/task-delivery";
 import { downloadTextFile } from "../lib/download";
 import { useLocale } from "../lib/locale";
 import { AutomationPRFollowup } from "./automation-pr-followup";
+import { SegmentedControl } from "./segmented-control";
 import "./scheduled-tasks-workspace.css";
 
 const scheduleListKey = ["scheduled-jobs"] as const;
@@ -209,10 +210,10 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
       <button aria-label={t("刷新自动化", "Refresh automations")} className="compact-command" disabled={list.isFetching}
         onClick={() => { void list.refetch(); void health.refetch(); }} type="button"><RefreshCw aria-hidden="true" className={list.isFetching ? "spin" : ""} size={14} />{t("刷新", "Refresh")}</button></header>
     <p>{t("仅在应用运行时触发", "Runs while the app is open")}</p>
-    <div className="automation-mode-picker" role="group" aria-label={t("自动化方式", "Automation type")}>
+    <SegmentedControl className="automation-mode-picker" role="group" aria-label={t("自动化方式", "Automation type")}>
       {([ ["thread", t("定时执行任务", "Scheduled task")], ["workflow", t("定时运行工作流", "Scheduled workflow")], ["pr", t("PR 与 CI 反馈", "PR and CI feedback")], ["observation", t("只读观察", "Read-only observation")] ] as const).map(([value, label]) =>
         <button type="button" key={value} aria-pressed={mode === value} onClick={() => { setMode(value); create.reset(); }}>{label}</button>)}
-    </div>
+    </SegmentedControl>
     <section className="automation-target" aria-label={t("目标任务与权限", "Target task and permissions")}>
       <label>{t("已有任务", "Existing task")}<select value={threadID} onChange={(event) => { initialTargetResolved.current = true; setThreadID(event.target.value); }}>
         <option value="">{threads.isLoading ? t("正在读取任务…", "Loading tasks…") : t("选择一个任务", "Select a task")}</option>

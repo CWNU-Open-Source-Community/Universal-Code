@@ -5,6 +5,7 @@ import type { APIClient } from "../api/client";
 import type { EmbeddedAnalyzerExecutionControlView } from "../api/types";
 import { useLocale } from "../lib/locale";
 import { ErrorState } from "./common";
+import { SegmentedControl } from "./segmented-control";
 
 type InputMode = "text" | "file";
 
@@ -45,12 +46,12 @@ export function EmbeddedAnalyzerPanel({ client, runID }: {
           <h2><Binary aria-hidden="true" size={18} />{t("内置分析器", "Embedded analyzer")}</h2>
         </div>
       </header>
-      <div className="universal-code-segmented" role="group" aria-label={t("分析器输入方式", "Analyzer input mode")}>
+      <SegmentedControl className="universal-code-segmented" role="group" aria-label={t("分析器输入方式", "Analyzer input mode")}>
         <button aria-pressed={mode === "text"} onClick={() => setMode("text")}
           type="button"><FileText aria-hidden="true" size={14} />{t("文本", "Text")}</button>
         <button aria-pressed={mode === "file"} onClick={() => setMode("file")}
           type="button"><FileText aria-hidden="true" size={14} />{t("工作区文件", "Workspace file")}</button>
-      </div>
+      </SegmentedControl>
       {mode === "text" ? <label className="analyzer-input-field">
         <span>{t("待分析文本", "Text to analyze")}</span>
         <textarea maxLength={65_536} onChange={(event) => setText(event.target.value)}

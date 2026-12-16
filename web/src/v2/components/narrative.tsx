@@ -11,7 +11,7 @@ import { groupNarrativeTasks, isFinalTaskReply, taskDurationLabel, type Narrativ
 import { useLocale } from "../../lib/locale";
 import { V2ImagePreview } from "./image-input";
 import { V2FileAttachments } from "./file-input";
-import { activityFailureSummary, V2ActivityGroup } from "./activity-detail";
+import { V2ActivityGroup } from "./activity-detail";
 import { rehypeStreamReveal } from "./stream-reveal";
 import { V2TurnChanges } from "./turn-changes";
 import { V2PeerMessageCard } from "./thread-peer-messages";
@@ -258,10 +258,11 @@ function searchShowsStop(entry: NarrativeEntry, previous?: NarrativeEntry | Narr
 const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpenFile, onBranch, onOpenThread, onCompose, presentation, hidden }: NarrativeRowProps) {
   const { t } = useLocale();
   if (entry.kind === "files") return <li className="v2-presented-files" data-conv-entry-key={entry.id} tabIndex={-1}>
-    {entry.files.length > 0 && <>
-      <ul className="v2-delivery-list" aria-label={t("交付文件", "Deliverables")}>{entry.files.map((path) =>
-        <li key={path}><ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile} showViews>{path}</ResourceLink></li>)}</ul>
-    </>}
+    {entry.files.length > 0 && <ul className="v2-delivery-list" aria-label={t("交付文件", "Deliverables")}>
+      {entry.files.map((path) => <li key={path}>
+        <ResourceLink filePath={path} runID={entry.runId} onOpenFile={onOpenFile} />
+      </li>)}
+    </ul>}
     <V2ImagePreview client={client} images={entry.images ?? []} />
     <V2FileAttachments client={client} attachments={entry.attachments ?? []} />
   </li>;
@@ -331,22 +332,17 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
   }
   const open = expanded ?? !(group.task.state === "completed" && group.hasFinalReply);
   const duration = terminal ? taskDurationLabel(group.task, t) : undefined;
-  const failure = terminal ? activityFailureSummary(group.entries, t) : undefined;
   const firstProcess = group.entries.findIndex((entry) => entry.kind !== "user");
   const inputs = firstProcess < 0 ? group.entries : group.entries.slice(0, firstProcess);
-  // Move only recorded file deliveries. Attachments and intermediate work
-  // stay in context. A repeated delivery of the same path names one result.
+  // Move only recorded file deliveries. Attachments and intermediate work stay in context.
   const work: NarrativeEntry[] = [];
   const deliveries: Extract<NarrativeEntry, { kind: "files" }>[] = [];
-  const deliveredPaths = new Set<string>();
   for (let i = firstProcess; i >= 0 && i < group.entries.length; i++) {
     const entry = group.entries[i];
     if (entry === finalReply) continue;
     if (group.task.state === "completed" && entry.kind === "files" && entry.runId === group.task.runId &&
       entry.files.length && !entry.attachments?.length && !entry.images?.length) {
-      const files = entry.files.filter((path) => !deliveredPaths.has(path));
-      for (const path of files) deliveredPaths.add(path);
-      if (files.length) deliveries.push(files.length === entry.files.length ? entry : { ...entry, files });
+      deliveries.push(entry);
     } else work.push(entry);
   }
   const replies = terminal ? group.footerReplies : [];
@@ -354,6 +350,8 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
   const lastSavedReply = replies.findLast((entry) => !entry.provisional);
   const footerText = footerReply ? footerReply.text : replies.map((entry) => entry.text).join("\n\n");
   const showActions = terminal && Boolean(footerReply || !group.task.finalMessageID);
+  const changeSource = terminal && group.lastSegment && typeof client.threadChanges === "function"
+    ? group.task.changeSourceEventID : undefined;
   return <li className="v2-task-turn" data-conv-entry-key={`task:${group.id}`} data-task-id={group.task.id} data-task-state={group.task.state} tabIndex={-1}>
     {inputs.length > 0 && <ol className="v2-task-inputs">{inputs.map((entry) =>
       <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} {...actions} />)}</ol>}
@@ -361,7 +359,6 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
       <button aria-expanded={open} aria-controls={contentID} onClick={() => setExpansion((current) => ({ ...current, open: !open }))} type="button">
         {duration ?? t("查看过程", "View work")}<ChevronRight aria-hidden="true" size={14} />
       </button>
-      {failure && <span className="v2-task-issue">{failure}</span>}
     </div>}
     <ol className="v2-task-entries" id={contentID}>{work.map((entry, index) => {
       // Inputs, external messages and failure/recovery notices stay visible.
@@ -372,11 +369,9 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
     })}</ol>
     {finalReply && <ol className="v2-task-final"><NarrativeRow client={client} entry={finalReply}
       threadID={threadID} presentation="final" {...actions} /></ol>}
-    {deliveries.length > 0 && <ol className="v2-task-deliveries">{deliveries.map((entry) =>
-      <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} {...actions} />)}</ol>}
-    {terminal && group.lastSegment && group.task.changeSourceEventID && typeof client.threadChanges === "function" &&
-      <V2TurnChanges client={client} threadID={threadID} runID={group.task.runId} sourceEventID={group.task.changeSourceEventID}
-        deliveredPaths={deliveredPaths} onOpenFile={group.task.state === "completed" ? actions.onOpenFile : undefined} />}
+    {(deliveries.length > 0 || changeSource) &&
+      <V2TurnChanges client={client} threadID={threadID} runID={group.task.runId} sourceEventID={changeSource}
+        deliveries={deliveries} onOpenFile={group.task.state === "completed" ? actions.onOpenFile : undefined} />}
     {terminal && group.lastSegment && (showActions && footerText ? <AssistantMessageActions text={footerText}
       createdAt={group.task.finishedAt ?? lastSavedReply?.createdAt ?? ""}
       branchSourceID={footerReply ? footerReply.branchSourceID : lastSavedReply?.branchSourceID}

@@ -416,20 +416,6 @@
   min-width: 0;
 }
 
-.v2-sidebar .v2-thread-row-shell.is-selected .v2-thread-row {
-  height: auto;
-  min-height: 34px;
-  padding-block: 7px;
-}
-.v2-thread-row-shell.is-selected .v2-thread-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  line-height: 1.45;
-}
 .v2-thread-top {
   align-items: center;
   display: flex;

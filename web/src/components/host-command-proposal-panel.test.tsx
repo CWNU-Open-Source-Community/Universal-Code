@@ -122,7 +122,18 @@ describe("HostCommandProposalPanel", () => {
     expect(resume).toHaveBeenCalledWith("run-1",proposal.id);
     await waitFor(()=>expect(queue.mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(screen.getByText("Review saved, but subsequent execution failed. Check the records and continue in this conversation.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("FAILED_PRECONDITION");
     expect(screen.getByText("Proposal denied; no execution result.")).toBeInTheDocument();
+  });
+
+  it.each(["queued", "completed"])("keeps the command outcome without a %s confirmation", async (state) => {
+    const recorded = { ...recordedProposal(7, false), continuation: { state, replayed: false,
+      model_called: state !== "queued", tool_called: state !== "queued" } };
+    const client = { hostCommandProposals: vi.fn().mockResolvedValue({ items: [recorded] }) } as unknown as APIClient;
+    renderPanel(client, "thread-1");
+    expect(await screen.findByText("Execution result recorded, exit code 7")).toBeVisible();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Review saved|The Agent continued/)).not.toBeInTheDocument();
   });
 
   it("does not display saved output from a different execution binding", async () => {

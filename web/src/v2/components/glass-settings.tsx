@@ -12,6 +12,7 @@ import {
 import { useDesktopWindowMaterial } from "../../lib/desktop-window";
 import { saveGlassBackground, useGlassBackground } from "../../lib/glass-background";
 import { useLocale } from "../../lib/locale";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./glass-settings.css";
 
 export function GlassSettings() {
@@ -63,12 +64,12 @@ export function GlassSettings() {
     <h2 id={id + "title"}>{t("背景和玻璃", "Background and glass")}</h2>
     <div className="v2-mist-row">
       <strong id={id + "background"}>{t("玻璃背景", "Glass background")}</strong>
-      <div role="group" aria-labelledby={id + "background"} className="v2-mist-mode">
+      <SegmentedControl role="group" aria-labelledby={id + "background"} className="v2-mist-mode">
         <button type="button" aria-pressed={glass.systemGlass}
           onClick={() => update({ systemGlass: true })}>{t("系统", "System")}</button>
         <button type="button" aria-pressed={!glass.systemGlass}
           onClick={() => update({ systemGlass: false })}>{t("透明", "Transparent")}</button>
-      </div>
+      </SegmentedControl>
     </div>
     <div className="v2-mist-row">
       {controlLabel("windowsBackdrop", t("Windows 玻璃样式", "Windows glass style"))}

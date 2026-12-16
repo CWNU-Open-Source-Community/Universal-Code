@@ -1,3 +1,4 @@
+import { SegmentedControl } from "../../components/segmented-control";
 import { localUIMessage } from "../../lib/local-ui-message";
 import { Fragment, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -1115,7 +1116,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     activeWorkspaceTab.path === singlePreview && (activeWorkspaceTab.runID || currentRun.id) === delivery?.runID;
   const taskNavigation = (
     <nav key="task-navigation" className="v2-task-navigation" aria-label={t("任务工作区", "Task workspace")}>
-      <div className="v2-task-workbench" role="group" aria-label={t("对话与工作台", "Conversation and workbench")}>
+      <SegmentedControl className="v2-task-workbench" role="group" aria-label={t("对话与工作台", "Conversation and workbench")}>
         <button aria-pressed={!workspaceVisible && !contextOpen}
           onClick={() => {
             const showConversation = () => {
@@ -1171,7 +1172,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
           reviewReturnFocus.current = reviewTrigger.current;
           toggleSingletonSurface("review");
         }} ref={reviewTrigger} title={t("改动与交付", "Changes and delivery")} type="button"><FileDiff aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("改动", "Changes")}</span></button>
-      </div>
+      </SegmentedControl>
     </nav>
   );
   return <section className="v2-conversation" ref={layout.stageRef}>
@@ -1354,7 +1355,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         <ThreadQuestionCards client={client} threadID={threadID} working={working} runStatus={currentRun.status} />
         {activeRun && <Fragment key={activeRun.id}>
           <MCPInputCards client={client} runID={activeRun.id} />
-          <V2ApprovalCards key={activeRun.id} client={client} runID={activeRun.id} threadID={threadID} progressID={transcriptItems.at(-1)?.id}
+          <V2ApprovalCards key={activeRun.id} client={client} runID={activeRun.id} threadID={threadID}
             onReviewFile={(target, trigger) => {
               reviewReturnFocus.current = trigger; setReviewToolTarget(undefined); setReviewFileTarget(target); openSingletonSurface("review");
             }} />

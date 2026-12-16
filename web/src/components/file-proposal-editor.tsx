@@ -10,6 +10,7 @@ import { languageForPath } from "../lib/file-language";
 import { ErrorState } from "./common";
 import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
 import { FileProposalDiff } from "./file-proposal-diff";
+import { SegmentedControl } from "./segmented-control";
 import "./file-proposal.css";
 
 export function FileProposalEditor({ client, runID, source, onClose, tools }: {
@@ -93,14 +94,14 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
   return <section className="file-proposal-editor" aria-label={t(`编辑 ${activeSource.path} 的提案`, `Edit proposal for ${activeSource.path}`)}>
     <header className="file-proposal-header">
       <div className="file-proposal-tools">
-        <div className="file-proposal-modes" role="group" aria-label={t("编辑器模式", "Editor mode")}>
+        <SegmentedControl className="file-proposal-modes" role="group" aria-label={t("编辑器模式", "Editor mode")}>
           <button aria-pressed={mode === "edit"} onClick={() => setMode("edit")} type="button">
             <Pencil aria-hidden="true" size={14} />{t("编辑", "Edit")}
           </button>
           <button aria-pressed={mode === "diff"} onClick={() => setMode("diff")} type="button">
             <FileDiff aria-hidden="true" size={14} />{t("差异", "Diff")}
           </button>
-        </div>
+        </SegmentedControl>
         {tools}
       </div>
       <button aria-label={t("关闭文件提案编辑器", "Close file proposal editor")} className="icon-button"

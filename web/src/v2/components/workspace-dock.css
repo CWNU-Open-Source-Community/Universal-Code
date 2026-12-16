@@ -151,8 +151,14 @@
   cursor: pointer;
 }
 
-.v2-workspace-tab-item[data-active="true"] .v2-workspace-tab-trigger {
-  font-weight: 600;
+@media (forced-colors: none) {
+  .v2-workspace-tablist > .uc-selection { border-radius: var(--universal-code-radius-control, 10px); }
+  .v2-workspace-tablist[data-selection] .v2-workspace-tab-item[data-active="true"],
+  .v2-workspace-tablist[data-stretching] .v2-workspace-tab-item:hover {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
 }
 
 .v2-workspace-tab-trigger > svg {

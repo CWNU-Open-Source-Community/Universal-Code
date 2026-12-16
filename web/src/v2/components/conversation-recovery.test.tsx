@@ -431,7 +431,7 @@ it("refocuses the same draft after the last confirmed decision even if refreshin
   expect(first).not.toBeInTheDocument();
   const second = await screen.findByRole("article", { name: /two\.example\.org/ });
   expect(second).toBeVisible();
-  expect(screen.getByText("已拒绝读取 one.example.org")).toBeVisible();
+  expect(screen.queryByText("已拒绝读取 one.example.org")).not.toBeInTheDocument();
   expect(input).toBeVisible();
   await user.click(within(second).getByRole("button", { name: "拒绝" }));
   await waitFor(() => expect(input).toHaveFocus());

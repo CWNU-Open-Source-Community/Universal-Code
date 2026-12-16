@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
@@ -61,6 +61,74 @@ it("cancels without applying and returns keyboard focus to the card", async () =
   expect(api.mock.calls.every((call) => call[3] === false)).toBe(true);
 });
 
+it("keeps Escape disabled while restoring and returns focus after the restore finishes", async () => {
+  const user = userEvent.setup();
+  let finish!: (value: ThreadChangeUndo) => void;
+  const pending = new Promise<ThreadChangeUndo>((resolve) => { finish = resolve; });
+  const api = vi.fn().mockResolvedValueOnce(result()).mockReturnValueOnce(pending);
+  show(api);
+  const trigger = screen.getByRole("button", { name: "Undo this turn’s changes" });
+  await user.click(trigger);
+  await user.click(await screen.findByRole("button", { name: "Confirm undo" }));
+  await screen.findByRole("status");
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+  finish(result({ state: "completed", restored_paths: ["README.md", "app.ts"], remaining_paths: [] }));
+  await screen.findByRole("heading", { name: "This turn’s changes were undone" });
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveFocus();
+  expect(api.mock.calls.map((call) => call[3])).toEqual([false, true]);
+});
+
+it("unlocks after consecutive fast confirmations even if the first response is still available", async () => {
+  const user = userEvent.setup();
+  const api = vi.fn().mockResolvedValueOnce(result()).mockResolvedValueOnce(result())
+    .mockResolvedValueOnce(result({ state: "completed", replayed: true, remaining_paths: [] }));
+  const { queryClient, key } = show(api);
+  const trigger = screen.getByRole("button", { name: "Undo this turn’s changes" });
+  await user.click(trigger);
+  await user.click(await screen.findByRole("button", { name: "Confirm undo" }));
+  await waitFor(() => expect(queryClient.getQueryData<ThreadChangeSummary>(key)?.undo?.state).toBe("available"));
+  await user.click(await screen.findByRole("button", { name: "Confirm undo" }));
+  await screen.findByRole("heading", { name: "This turn’s changes were undone" });
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveFocus();
+  expect(api.mock.calls.map((call) => call[3])).toEqual([false, true, true]);
+});
+
+it("locks dismissal and repeat confirmation as soon as the request starts and keeps a failed restore visible", async () => {
+  const user = userEvent.setup();
+  const api = vi.fn().mockResolvedValueOnce(result());
+  let fail!: (error: Error) => void;
+  const started = new Promise<void>((resolve) => {
+    api.mockImplementationOnce(() => new Promise((_finish, reject) => {
+      fail = reject;
+      resolve();
+    }));
+  });
+  show(api);
+  const trigger = screen.getByRole("button", { name: "Undo this turn’s changes" });
+  await user.click(trigger);
+  const confirm = await screen.findByRole("button", { name: "Confirm undo" });
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(confirm);
+  await started;
+  // Do not wait for React Query to render its pending state.
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  fireEvent.mouseDown(dialog.parentElement!);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(confirm);
+  expect(dialog).toBeVisible();
+  fail(new Error("Connection lost"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The undo result could not be confirmed.");
+  expect(api.mock.calls.map((call) => call[3])).toEqual([false, true]);
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+});
+
 it("shows the conflicting file and does not offer confirmation for later edits", async () => {
   const user = userEvent.setup();
   const api = vi.fn().mockResolvedValue(result({ state: "conflict", conflicts: [{ path: "app.ts", reason: "files_changed" }] }));
@@ -83,6 +151,8 @@ it("checks a lost response without applying the undo a second time", async () =>
   await user.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("heading", { name: "This turn’s changes were undone" });
   expect(api.mock.calls.map((call) => call[3])).toEqual([false, true, false]);
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "This turn’s changes were undone" })).toHaveFocus();
 });
 
 it("keeps completed undo state after reloading the summary", () => {

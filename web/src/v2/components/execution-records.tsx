@@ -14,6 +14,7 @@ import { ActivityItemDetail } from "./activity-detail";
 import { projectExecutionCompanions } from "./execution-companion-activity";
 import { ExecutionCompanions } from "./execution-companions";
 import { V2ImagePreview } from "./image-input";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./secondary-page.css";
 import "./execution-records.css";
 
@@ -137,10 +138,10 @@ function ExecutionRecordsContent({ client, threadID, detail, execution, durableI
     <ExecutionCompanions companions={companions} />
     <header className="v2-execution-records-controls">
       <div className="v2-execution-records-tools">
-        <div className="v2-page-segments" role="group" aria-label={t("记录类型", "Record type")}>
+        <SegmentedControl className="v2-page-segments" role="group" aria-label={t("记录类型", "Record type")}>
           {(Object.keys(filterLabels(t)) as Filter[]).map((filter) => <button key={filter} type="button"
             aria-pressed={ui.filter === filter} onClick={() => update({ filter, position: undefined })}>{filterLabels(t)[filter]}</button>)}
-        </div>
+        </SegmentedControl>
         <label className="v2-execution-records-search"><Search size={15} aria-hidden="true" />
           <input aria-label={t("在已加载记录中查找", "Search loaded records")} placeholder={t("查找已加载记录", "Search loaded records")} value={ui.search}
             onChange={(event) => update({ search: event.target.value, position: undefined })} /></label>

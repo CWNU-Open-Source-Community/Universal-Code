@@ -28,6 +28,21 @@
     --universal-code-control-hover: rgb(255 255 255 / 5%);
     --v2-control-hover: var(--universal-code-control-hover);
   }
+  [data-universal-code-theme="glass"] :is(
+    .v2-chat-filters, .v2-sidebar-segmented, .v2-mist-mode, .v2-workspace-tablist,
+    .v2-page-segments, .v2-setting-segmented, .automation-mode-picker, .explorer-view-switch
+  ) {
+    /* The pearl selection can straddle two labels. Contrast follows the
+       actual backdrop, including on a quick reversal, without moving text. */
+    &.uc-segments :is(button[aria-pressed], .v2-workspace-tab-item) { transition-property: opacity; }
+    &[data-stretching] > button[aria-pressed],
+    &[data-stretching] .v2-workspace-tab-item {
+      mix-blend-mode: difference;
+      color: white;
+      text-shadow: none;
+      transition: none;
+    }
+  }
   /* In transparent mode a white desktop is not blurred or dimmed by DWM.
      Back just the text, controls and navigation, leaving the gutters clear.
      As window tint increases less local tint is needed. */

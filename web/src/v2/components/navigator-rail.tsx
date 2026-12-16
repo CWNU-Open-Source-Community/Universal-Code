@@ -4,6 +4,7 @@ import { CircleAlert, Search, X } from "lucide-react";
 import { useLocale, type LocaleText } from "../../lib/locale";
 import type { NarrativeEntry } from "../projection/narrative";
 import { findConversationEntryElement, findRawConversationEntryElement } from "../use-scroll-memory";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./navigator-rail.css";
 
 function isEditableOrExcludedTarget(node: EventTarget | null): boolean {
@@ -727,7 +728,7 @@ export function V2NavigatorRail({
               />
             </div>
 
-            <div
+            <SegmentedControl
               aria-label={t("节点分类筛选", "Filter stops by section")}
               className="v2-navigator-filters"
               role="group"
@@ -757,7 +758,7 @@ export function V2NavigatorRail({
                 <span>{t("错误与工具失败", "Errors & Tool Failures")}</span>
                 <span className="v2-navigator-filter-count">{errorCount}</span>
               </button>
-            </div>
+            </SegmentedControl>
 
             {filteredStops.length === 0 ? (
               <p className="v2-navigator-empty">

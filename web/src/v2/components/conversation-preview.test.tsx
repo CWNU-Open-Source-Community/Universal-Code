@@ -170,7 +170,8 @@ it("keeps a medium conversation full width and opens the requested view of the s
   expect(screen.queryByTitle("预览 page.html")).toBeNull();
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await waitFor(() => expect(source).toHaveFocus());
-  const preview = screen.getByRole("button", { name: "预览" });
+  const preview = screen.getByRole("link", { name: "page.html" });
+  expect(preview).toHaveAccessibleDescription("预览");
   fireEvent.click(preview);
   expect(await screen.findByTitle("预览 page.html")).toBeVisible();
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });

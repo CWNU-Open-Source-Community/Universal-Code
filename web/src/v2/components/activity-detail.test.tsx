@@ -756,6 +756,25 @@ describe("V2ActivityGroup", () => {
     expect(screen.queryByText(/payload_json/u)).not.toBeInTheDocument();
   });
 
+  it("keeps a failed navigation's status and recorded reason on the browser step", async () => {
+    const detail = typedDetail("browser");
+    if (detail.kind !== "browser") throw new Error("expected browser fixture");
+    Object.assign(detail.browser, { action: "browser_navigate", summary: "页面加载超时" });
+    Object.assign(detail.browser.boundary, { error_code: "TIMEOUT", failure_reason: "等待页面响应超时" });
+    const threadActivityDetail = vi.fn().mockResolvedValue({
+      version: "thread_activity_detail.v2", activity_ref: "navigate", run_id: "run-1",
+      tools: [{ name: "browser_navigate", label: "浏览器", agent_id: "agent-root", agent_role: "root",
+        agent_label: "Root Agent", status: "failed", duration_milliseconds: 20, detail }],
+    });
+    const navigation = { title: "打开页面", toolName: "browser_navigate", detail: "", status: "failed",
+      provisional: false, detailRef: "navigate", detailAvailable: true };
+    const entry = activity({ status: "failed", items: [navigation] });
+    renderActivity({ threadActivityDetail } as unknown as APIClient, entry);
+    const card = (await screen.findByText("等待页面响应超时")).closest("article");
+    expect(card).toHaveTextContent("TIMEOUT");
+    expect(card).toHaveTextContent("失败");
+  });
+
   it("shows a blocked page instead of reporting a completed read", async () => {
     const detail = typedDetail("web_fetch");
     if (detail.kind !== "web_fetch") throw new Error("expected fetch fixture");

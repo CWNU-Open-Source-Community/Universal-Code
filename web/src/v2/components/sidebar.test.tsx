@@ -29,6 +29,21 @@ const thread: ThreadView = {
   updated_at: "2026-08-29T00:00:00Z",
 };
 
+it("keeps the topic first before and after selection and exposes the full original title", () => {
+  const title = "请帮我创建一个网页，内容是一张精细的路线图，主题是周末去海边骑车，带有途经地标和补给点";
+  const threads = [{ ...thread, title, version: 1 }, { ...thread, id: "second" }];
+  const sidebar = (selectedThreadID: string) => <V2Sidebar threads={threads} workspaces={[workspace]} selectedThreadID={selectedThreadID}
+    searchOpen={false} onSearchOpen={vi.fn()} onNewConversation={vi.fn()} onOpenModels={vi.fn()}
+    onSelectThread={vi.fn()} onOpenSettings={vi.fn()} onArchive={vi.fn()} />;
+  const { rerender } = render(sidebar(thread.id));
+  const topic = screen.getByTitle(title);
+  expect(topic).toHaveTextContent("周末去海边骑车");
+  expect(topic.closest("button")).toHaveAttribute("aria-current", "page");
+  rerender(<QueryClientProvider client={new QueryClient()}><LocaleProvider>{sidebar("second")}</LocaleProvider></QueryClientProvider>);
+  expect(screen.getByTitle(title)).toHaveTextContent("周末去海边骑车");
+  expect(screen.getByTitle(title).closest("button")).not.toHaveAttribute("aria-current");
+});
+
 it("hides filters for a new account but keeps a way back from an empty filtered list", () => {
   const change = vi.fn();
   const sidebar = (executionFilter: "" | "running") => <V2Sidebar threads={[]} workspaces={[]} selectedThreadID=""

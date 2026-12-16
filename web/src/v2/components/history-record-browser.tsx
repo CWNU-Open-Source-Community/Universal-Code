@@ -7,6 +7,7 @@ import type { RunView, SessionView } from "../../api/types";
 import { LifecycleStatusLabel } from "../../components/lifecycle-status";
 import { formatDate } from "../../lib/format";
 import { v2QueryKeys } from "../query-keys";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./secondary-page.css";
 import "./history-page.css";
 
@@ -25,14 +26,14 @@ export function HistoryRecordBrowser({ client, initialPosition, onOpen }: {
     kind: initialPosition?.kind, restore: initialPosition,
   });
   return <section className="v2-record-browser" aria-label={t("全部运行与会话", "All runs and sessions")}>
-    <div className={kind ? "v2-page-segments" : "v2-history-collections"} role="group" aria-label={t("记录类型", "Record type")}>
+    <SegmentedControl className={kind ? "v2-page-segments" : "v2-history-collections"} role="group" aria-label={t("记录类型", "Record type")}>
       <button aria-pressed={kind === "run"} onClick={() => setView({ kind: "run" })} type="button">
         <ListChecks aria-hidden="true" size={16} />{t("运行记录", "Run records")}{!kind && <ChevronRight aria-hidden="true" size={14} />}
       </button>
       <button aria-pressed={kind === "session"} onClick={() => setView({ kind: "session" })} type="button">
         <MessagesSquare aria-hidden="true" size={16} />{t("会话记录", "Session records")}{!kind && <ChevronRight aria-hidden="true" size={14} />}
       </button>
-    </div>
+    </SegmentedControl>
     {kind && <RecordList client={client} key={kind} kind={kind} restore={restore} onOpen={onOpen} />}
   </section>;
 }

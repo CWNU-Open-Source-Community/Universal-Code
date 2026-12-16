@@ -1,3 +1,4 @@
+import { SegmentedControl } from "../../components/segmented-control";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Globe, Maximize2, Minimize2, PanelRightClose } from "lucide-react";
 import { desktopSharedBrowserEnabled } from "../../lib/desktop-bridge";
@@ -64,7 +65,7 @@ export function V2DraftBrowserWorkspace({ workspaceID, children, tools }: {
             if (resizeWorkspaceByKey(scope, event.key, maximum)) event.preventDefault();
           }} />}
         <header className="v2-workspace-tabbar">
-          <div className="v2-workspace-tabs-track"><div className="v2-workspace-tablist" role="tablist" aria-label={t("工作区标签", "Workspace tabs")} ref={setTabTarget} /></div>
+          <div className="v2-workspace-tabs-track"><SegmentedControl tabStrip className="v2-workspace-tablist" role="tablist" aria-label={t("工作区标签", "Workspace tabs")} ref={setTabTarget} /></div>
           <div className="v2-workspace-window-actions">
             {!compact && <button type="button" className="v2-workspace-icon-btn" aria-label={state.fullView ? t("退出完整视图", "Exit full view") : t("进入完整视图", "Enter full view")}
               onClick={() => toggleWorkspaceFullView(scope)}>{state.fullView ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}</button>}

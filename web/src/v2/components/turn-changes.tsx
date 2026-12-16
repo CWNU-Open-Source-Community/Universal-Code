@@ -78,9 +78,34 @@ function ChangeDiffDialog({ summary, initialIndex, onClose, returnFocusRef }: {
   </div>, document.body);
 }
 
-export function V2TurnChanges({ client, threadID, runID, sourceEventID, deliveredPaths, onOpenFile }: {
-  client: APIClient; threadID: string; runID: string; sourceEventID: string;
-  deliveredPaths: ReadonlySet<string>; onOpenFile?: OpenFile;
+type Delivery = { id: string; files: string[] };
+type FileRow = { path: string; receipt?: boolean; entryID?: string; changeIndex?: number };
+
+// Receipts are available before the diff. Keep their order, keys and scroll
+// anchors when the summary arrives. Never match by basename or re-index diffs.
+function fileRows(deliveries: Delivery[], summary?: ThreadChangeSummary) {
+  const receipts = new Map<string, FileRow>();
+  for (const delivery of deliveries) {
+    let entryID: string | undefined = delivery.id;
+    for (const path of delivery.files) {
+      if (receipts.has(path)) continue;
+      receipts.set(path, { path, receipt: true, entryID });
+      entryID = undefined;
+    }
+  }
+  const rows = [...receipts.values()];
+  summary?.files.forEach((file, changeIndex) => {
+    const path = file.destination_path ?? file.path;
+    const row = receipts.get(path);
+    if (row && row.changeIndex === undefined) row.changeIndex = changeIndex;
+    else rows.push({ path, changeIndex });
+  });
+  return rows;
+}
+
+export function V2TurnChanges({ client, threadID, runID, sourceEventID, deliveries, onOpenFile }: {
+  client: APIClient; threadID: string; runID: string; sourceEventID?: string;
+  deliveries: Delivery[]; onOpenFile?: OpenFile;
 }) {
   const { t } = useLocale();
   const container = useRef<HTMLDivElement>(null);
@@ -91,56 +116,76 @@ export function V2TurnChanges({ client, threadID, runID, sourceEventID, delivere
   const listID = useId();
   // Historical replies load their summaries as they approach the viewport.
   useEffect(() => {
-    if (!container.current) return;
+    if (!container.current || !sourceEventID) return;
     if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
     }, { rootMargin: "300px" });
     observer.observe(container.current);
     return () => observer.disconnect();
-  }, []);
+  }, [sourceEventID]);
   const query = useQuery({ queryKey: ["thread", threadID, "turn-changes", sourceEventID],
-    queryFn: ({ signal }) => client.threadChanges(threadID, runID, sourceEventID, signal),
-    enabled: visible, staleTime: Infinity, retry: false });
-  const summary = query.data;
+    queryFn: ({ signal }) => client.threadChanges(threadID, runID, sourceEventID!, signal),
+    enabled: visible && Boolean(sourceEventID), staleTime: Infinity, retry: false });
+  const summary = sourceEventID ? query.data : undefined;
   const open = (index: number, trigger: HTMLElement) => { returnFocusRef.current = trigger; setSelected(index); };
 
-  if (summary && !summary.files.length && !summary.partial) return null;
-  const singleFile = summary?.files.length === 1 ? summary.files[0] : undefined;
-  const linked = singleFile && !singleFile.destination_path && deliveredPaths.has(singleFile.path);
-  const previewPath = singleFile && !deliveredPaths.size && onOpenFile ? previewableEdits(summary, runID)[0] : undefined;
+  const rows = fileRows(deliveries, summary);
+  if (summary && !rows.length && !summary.partial) return null;
+  const previewPaths = new Set(onOpenFile ? previewableEdits(summary, runID) : []);
+  const multipleChanges = summary && summary.files.length > 1;
+  // A late summary must not evict a focused receipt. Keep the first three
+  // and include the only row with review and undo if it comes later.
+  const collapsedRows = rows.filter((row, index) => index < 3 || (summary?.files.length === 1 && row.changeIndex === 0));
+  const hiddenCount = rows.length - collapsedRows.length;
+  const visibleRows = expanded ? rows : collapsedRows;
+  const changes = summary && (summary.files.length > 0 || summary.partial);
+  const undo = summary && summary.files.length > 0 && client.hasWorkspaceCheckpointControl &&
+    typeof client.undoThreadChanges === "function" && <TurnChangeUndo client={client} summary={summary} />;
   return <div ref={container} className="v2-turn-changes-slot">
-    {previewPath && <ul className="v2-delivery-list" aria-label={t("已修改的文件", "Edited file")}>
-      <li><ResourceLink filePath={previewPath} runID={runID} onOpenFile={onOpenFile} showViews>{previewPath}</ResourceLink></li>
-    </ul>}
+    {(rows.length > 0 || summary?.partial) && <section className="v2-turn-changes"
+      aria-label={changes ? t("本轮改动", "Changes in this turn") : undefined}>
+      {multipleChanges && <header className="v2-turn-changes-heading">
+        <h3>{t(`已编辑 ${summary.file_count} 个文件`, `${summary.file_count} ${summary.file_count === 1 ? "file" : "files"} edited`)}</h3>
+        {summary.counts_available && <ChangeCounts value={summary} />}
+        <span className="v2-turn-changes-actions">
+          {undo}
+          <button onClick={(event) => open(0, event.currentTarget)} type="button">{t("查看变更", "View changes")}</button>
+        </span>
+      </header>}
+      {rows.length > 0 && <ul id={listID} className="v2-delivery-list"
+        aria-label={deliveries.length ? t("交付文件", "Deliverables") : t("改动文件", "Changed files")}>
+        {visibleRows.map(({ path, entryID, receipt, changeIndex }) => {
+          const file = changeIndex === undefined ? undefined : summary?.files[changeIndex];
+          const available = !file || (!file.reason && file.operation !== "delete" && summary?.undo?.state !== "completed");
+          const linked = available && (receipt || previewPaths.has(path));
+          const reviewID = !linked && file ? `${listID}-diff-${changeIndex}` : undefined;
+          const review = file && changeIndex !== undefined && <button type="button" title={file.destination_path ? fileLabel(file) : undefined}
+            id={reviewID} className="v2-delivery-changes"
+            aria-description={multipleChanges ? undefined : fileLabel(file)}
+            aria-label={multipleChanges ? t(`查看变更 ${fileLabel(file)}`, `View changes ${fileLabel(file)}`) : t("查看变更", "View changes")}
+            onClick={(event) => open(changeIndex, event.currentTarget)}>
+            {linked && <FileDiff size={15} aria-hidden="true" />}
+            <span>{t("变更", "Changes")}</span>
+            {file.counts_available && <ChangeCounts value={file} />}
+          </button>;
+          return <li key={receipt ? `delivery:${path}` : file?.edit_ids[0]} data-conv-entry-key={entryID} tabIndex={entryID ? -1 : undefined}>
+            <ResourceLink filePath={path} runID={runID} onOpenFile={onOpenFile} reviewButtonID={reviewID}
+              deliveryActions={review && <span className="v2-delivery-review">{review}{!multipleChanges && undo}</span>} />
+          </li>;
+        })}
+      </ul>}
+      {hiddenCount > 0 && <button className="v2-turn-changes-expand" aria-expanded={expanded} aria-controls={listID}
+        onClick={() => setExpanded((value) => !value)} type="button">
+        {expanded ? t("收起文件", "Show fewer files") : t(`再显示 ${hiddenCount} 个文件`, `Show ${hiddenCount} more ${hiddenCount === 1 ? "file" : "files"}`)}
+        {expanded ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+      </button>}
+      {summary?.partial && <p className="v2-turn-changes-scope">{t("部分改动详情不可用", "Some change details are unavailable")}</p>}
+    </section>}
     {query.isError && <div className="v2-change-load-error" role="status">
       <span>{t("本轮改动加载失败", "Could not load this turn’s changes")}</span>
       <button disabled={query.isFetching} onClick={() => void query.refetch()} type="button">{t("重试", "Retry")}</button>
     </div>}
-    {summary && <section className={linked || previewPath ? "v2-turn-changes is-delivery" : "v2-turn-changes"} aria-label={t("本轮改动", "Changes in this turn")}>
-      <header className="v2-turn-changes-heading" title={t("本轮已记录的文件编辑", "File edits recorded in this turn")}>
-        {!linked && !previewPath && <span className="v2-turn-changes-icon"><FileDiff size={21} aria-hidden="true" /></span>}
-        <div><h3>{summary.files.length ? t(`已编辑 ${summary.file_count} 个文件`, `${summary.file_count} ${summary.file_count === 1 ? "file" : "files"} edited`)
-          : t("本轮改动", "Changes in this turn")}</h3>{summary.counts_available && <ChangeCounts value={summary} />}</div>
-        {summary.files.length > 0 && <span className="v2-turn-changes-actions">
-          {client.hasWorkspaceCheckpointControl && typeof client.undoThreadChanges === "function" && <TurnChangeUndo client={client} summary={summary} />}
-          <button className="v2-turn-changes-review" onClick={(event) => open(0, event.currentTarget)} type="button">{t("查看变更", "View changes")}</button>
-        </span>}
-      </header>
-      {!linked && (!previewPath || singleFile?.destination_path) && <ul id={listID} className="v2-turn-changes-files">
-        {(expanded ? summary.files : summary.files.slice(0, 3)).map((file, index) => <li key={file.edit_ids[0]}>
-          <button title={fileLabel(file)} onClick={(event) => open(index, event.currentTarget)} type="button">
-            <span className="v2-turn-changes-path">{fileLabel(file)}</span>{file.counts_available && <ChangeCounts value={file} />}
-          </button>
-        </li>)}
-      </ul>}
-      {summary.files.length > 3 && <button className="v2-turn-changes-expand" aria-expanded={expanded} aria-controls={listID}
-        onClick={() => setExpanded((value) => !value)} type="button">
-        {expanded ? t("收起文件", "Show fewer files") : t(`再显示 ${summary.files.length - 3} 个文件`, `Show ${summary.files.length - 3} more files`)}
-        {expanded ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
-      </button>}
-      {summary.partial && <p className="v2-turn-changes-scope">{t("部分改动详情不可用", "Some change details are unavailable")}</p>}
-    </section>}
     {summary && selected !== null && <ChangeDiffDialog summary={summary} initialIndex={selected}
       onClose={() => setSelected(null)} returnFocusRef={returnFocusRef} />}
   </div>;

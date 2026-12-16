@@ -370,10 +370,11 @@ describe("V2ApprovalCards", () => {
     expect(decideApproval).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps decision feedback with its request and clears it when the same run moves on", async () => {
+  it("keeps an interrupted read warning with its request and clears it when the run moves on", async () => {
     const first = pending();
     const next = pending({ id: "next-approval", proposal_id: "next-proposal", exact_target: "example.org", canonical_url: "https://example.org/" });
-    const { approvalQueue, queryClient } = renderCards(first, {}, vi.fn(), [{ item: next, preview: {} }]);
+    const { approvalQueue, queryClient, decideApproval } = renderCards(first, {}, vi.fn(), [{ item: next, preview: {} }]);
+    decideApproval.mockResolvedValueOnce({ retry_scheduled: false, retry_completed: false, execution_resumed: false });
     await screen.findByText(next.canonical_url!);
     const firstCard = within(screen.getByRole("article", { name: /arxiv\.org/ }));
     const nextCard = within(screen.getByText(next.canonical_url!).closest("article")!);
@@ -385,8 +386,8 @@ describe("V2ApprovalCards", () => {
     }
 
     await userEvent.click(firstCard.getByRole("button", { name: "允许一次" }));
-    const message = (await firstCard.findByRole("status")).textContent!;
-    expect(message).toMatch(/已批准/);
+    const message = "决定已保存，任务尚未恢复。";
+    expect(await screen.findByText(message)).toBeVisible();
     expect(nextCard.queryByText(message)).not.toBeInTheDocument();
     await refreshQueue([]);
     await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
@@ -397,6 +398,34 @@ describe("V2ApprovalCards", () => {
     await refreshQueue([]);
     await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
     expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
+  it.each(["failed", "not_started", undefined])("keeps guidance when command continuation is %s", async (state) => {
+    const item = pending({ tool_name: "command_runtime", allowed_actions: ["approve_once", "deny"] });
+    const { approvalQueue, decideApproval } = renderCards(item, { effect: "command_process" });
+    await screen.findByText("echo inspection-only");
+    approvalQueue.mockResolvedValue({ items: [] });
+    decideApproval.mockResolvedValueOnce({ continuation: state ? { state } : undefined });
+    await userEvent.click(screen.getByRole("button", { name: "允许一次" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("后续执行尚未完成。请查看工作记录。");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("keeps a failed decision actionable and removes it silently after a confirmed retry", async () => {
+    const { approvalQueue, decideApproval } = renderCards(pending());
+    await screen.findByText(pending().canonical_url!);
+    decideApproval.mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValueOnce({ retry_scheduled: true });
+    const user = userEvent.setup();
+    const approve = screen.getByRole("button", { name: "允许一次" });
+    await user.click(approve);
+    expect(await screen.findByRole("alert")).toHaveTextContent("决定未确认，可以重试。Connection lost");
+    await waitFor(() => expect(approve).toBeEnabled());
+    await user.click(approve);
+    await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(approvalQueue).toHaveBeenCalledTimes(2);
+    expect(decideApproval.mock.calls[1]).toEqual(decideApproval.mock.calls[0]);
   });
 
   it.each([{ run_id: "different-run" }, { approval_id: "different-approval" }, { proposal_id: "different-edit" },
@@ -453,14 +482,16 @@ describe("V2ApprovalCards", () => {
     expect(screen.getByText(hash)).toBeVisible();
     expect(screen.getByText("2026-11-06T14:32:00Z")).toBeVisible();
     await user.click(screen.getByRole("button", { name: button }));
-    expect(await screen.findByText(message, { exact: true })).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText(/后续执行尚未完成|Agent 已继续处理/)).not.toBeInTheDocument();
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts).toHaveLength(1);
     expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ version: "approval_control.v1", action });
   });
 
-  it("approves a browser action through the strict client and accepts same-checkpoint continuation", async () => {
+  it.each(["completed", "queued", "waiting_approval"])("clears a browser approval immediately on %s continuation", async (state) => {
     const item = pending({ tool_name: "agent_browser_sensitive", action_class: "browser_external_write", mode: "per_call",
       allowed_actions: ["approve_once", "deny"], canonical_url: undefined, exact_target: undefined });
     const preview = { protocol_version: "approval_queue.v1", run_id: "run-1", approval_id: item.id,
@@ -472,29 +503,37 @@ describe("V2ApprovalCards", () => {
       process_execution_enabled: false, shell_execution_enabled: false, docker_execution_enabled: false,
       workspace_write_applied: false, session_grant_created: false, capability_grant: false,
       execution_resumed: false, retry_completed: false, retry_scheduled: false,
-      continuation: { state: "completed", replayed: false, model_called: true, tool_called: true } };
+      continuation: { state, replayed: false, model_called: state !== "queued", tool_called: state !== "queued" } };
+    const next = { ...item, id: "next-approval", proposal_id: "next-proposal" };
+    const remaining = state === "waiting_approval" ? [next] : [];
     let decided = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const path = String(url);
       if (init?.method === "POST") decided = true;
-      const queue = { protocol_version: "approval_queue.v1", run_id: "run-1", items: decided ? [] : [item],
+      const queue = { protocol_version: "approval_queue.v1", run_id: "run-1", items: decided ? remaining : [item],
         truncated: false, process_execution_enabled: false, session_grant_created: false, capability_grant: false };
+      const current = path.endsWith(`/${next.id}/preview`) ? { ...preview, approval_id: next.id, proposal_id: next.proposal_id,
+        fields: [{ name: "summary", value: "Publish another draft" }] } : preview;
       return new Response(JSON.stringify({ version: "api.v1", request_id: "browser-decision", data:
-        path.endsWith("/decision") ? decision : path.endsWith("/preview") ? preview : queue }),
+        path.endsWith("/decision") ? decision : path.endsWith("/preview") ? current : queue }),
       { status: path.endsWith("/decision") ? 202 : 200, headers: { "Content-Type": "application/json" } });
     });
     vi.stubGlobal("fetch", fetchMock);
     const client = new APIClient("test-read", "/api/v1", "test-control");
     const cache = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    const cards = (progressID: string) => <QueryClientProvider client={cache}>
-      <V2ApprovalCards client={client} runID="run-1" threadID="thread-1" progressID={progressID} />
-    </QueryClientProvider>;
-    const view = render(cards("request"));
+    const { container } = render(<QueryClientProvider client={cache}>
+      <V2ApprovalCards client={client} runID="run-1" threadID="thread-1" />
+    </QueryClientProvider>);
     expect(await screen.findByText("Publish this draft once")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "批准一次" }));
-    expect(await screen.findByText("已批准")).toBeInTheDocument();
-    view.rerender(cards("answer"));
-    expect(screen.queryByText("已批准")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Publish this draft once")).not.toBeInTheDocument());
+    if (state === "waiting_approval") {
+      expect(await screen.findByText("Publish another draft")).toBeVisible();
+      expect(screen.getByRole("button", { name: "批准一次" })).toBeEnabled();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    } else {
+      expect(container).toBeEmptyDOMElement();
+    }
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
   it("renders a real create-file preview through the strict client and keeps approval in diff review", async () => {
@@ -544,7 +583,7 @@ describe("V2ApprovalCards", () => {
   });
 
   it("does not offer a conversation-wide grant for ordinary approvals", async () => {
-    renderCards(pending({
+    const { approvalQueue } = renderCards(pending({
       action_class: "shell", allowed_actions: ["approve_once", "deny"],
       canonical_url: undefined, exact_target: undefined, tool_name: "shell",
     }));
@@ -555,6 +594,11 @@ describe("V2ApprovalCards", () => {
     await userEvent.click(screen.getByRole("button", { name: "审批选项" }));
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     expect(screen.getByRole("menuitem", { name: "请求详情" })).toBeEnabled();
+    await userEvent.keyboard("{Escape}");
+    approvalQueue.mockResolvedValue({ items: [] });
+    await userEvent.click(screen.getByRole("button", { name: "批准模拟一次" }));
+    await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("blocks stale previews while keeping denial available", async () => {
@@ -577,14 +621,14 @@ describe("V2ApprovalCards", () => {
     await waitFor(() => expect(approvalPreview).toHaveBeenCalledTimes(2));
   });
 
-  it("acknowledges scheduled reads without resurrecting a stale approval on refresh", async () => {
+  it("clears scheduled reads without leaving a receipt or resurrecting a stale approval on refresh", async () => {
     const { decideApproval, approvalQueue, queryClient } = renderCards(pending());
     decideApproval.mockResolvedValueOnce({ retry_scheduled: true });
     await screen.findByText(pending().canonical_url!);
     await userEvent.click(screen.getByRole("button", { name: "允许一次" }));
-    expect(await screen.findByText("已允许本次读取 arxiv.org")).toBeVisible();
     await waitFor(() => expect(approvalQueue).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     const queueKey = v2QueryKeys.approvals("run-1");
     await waitFor(() => expect(queryClient.isFetching({ queryKey: queueKey })).toBe(0));
     const queue = queryClient.getQueryData<ApprovalQueueView>(queueKey)!;
@@ -599,6 +643,7 @@ describe("V2ApprovalCards", () => {
     const recovered = { ...pending(), allowed_actions: ["approve_for_thread"],
       status: "approved" } as unknown as ApprovalQueueItemView;
     const { decideApproval } = renderCards(recovered);
+    decideApproval.mockResolvedValueOnce({ retry_scheduled: true });
 
     expect(await screen.findByText("网页读取中断")).toBeInTheDocument();
     expect(screen.getByText("本对话已允许读取此站点。")).toBeInTheDocument();
@@ -610,6 +655,8 @@ describe("V2ApprovalCards", () => {
         version: "approval_control.v1", action: "approve_for_thread",
       }, expect.stringMatching(/^v2-approval-/u),
     ));
+    await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 

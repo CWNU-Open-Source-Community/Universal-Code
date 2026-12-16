@@ -9,6 +9,7 @@ import { v2QueryKeys } from "../query-keys";
 import { formatUsageCsv, usageCsvFilename } from "../usage-export";
 import { UsageActivity, UsageTrend, usageCalendar } from "./usage-charts";
 import { SettingsDialog } from "./settings-ui";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./usage-settings.css";
 
 type Period = "today" | "30d" | "all";
@@ -63,15 +64,15 @@ export function UsageSettings({ client, threadID = "", onOpenThread }: { client:
       </div>
     </header>
     <div className="v2-usage-controls">
-      <div className="v2-setting-segmented" role="group" aria-label={t("统计时间范围", "Usage period")}>
+      <SegmentedControl className="v2-setting-segmented" role="group" aria-label={t("统计时间范围", "Usage period")}>
         {([["today", t("今日", "Today")], ["30d", t("近 30 天", "30 days")], ["all", t("全部", "All time")]] as const)
           .map(([value, label]) => <button key={value} type="button" aria-pressed={period === value}
             onClick={() => { setPeriod(value); setExportFailed(false); }}>{label}</button>)}
-      </div>
-      {threadID && <div className="v2-setting-segmented" role="group" aria-label={t("统计聊天范围", "Usage scope")}>
+      </SegmentedControl>
+      {threadID && <SegmentedControl className="v2-setting-segmented" role="group" aria-label={t("统计聊天范围", "Usage scope")}>
         <button type="button" aria-pressed={!scopedThreadID} onClick={() => { setCurrentChat(false); setExportFailed(false); }}>{t("所有聊天", "All chats")}</button>
         <button type="button" aria-pressed={!!scopedThreadID} onClick={() => { setCurrentChat(true); setExportFailed(false); }}>{t("当前聊天", "Current chat")}</button>
-      </div>}
+      </SegmentedControl>}
     </div>
     <SettingsDialog open={methodOpen} title={t("统计说明", "How usage is counted")} onClose={() => setMethodOpen(false)}>
       <div className="v2-usage-method">

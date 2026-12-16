@@ -268,8 +268,7 @@ export function FileEditPanel({ client, runID, runStatus, onRequestChange, onReq
     {pendingOperations}
     {Object.entries(continuations).filter(([key]) => key.startsWith(`${runID}:`)).map(([key, continuation]) => {
       const edit = query.data.items.find((item) => key === `${runID}:${item.id}`);
-      return <div key={key}>{edit && <p><code>{edit.path}</code></p>}
-        <ApprovalContinuationNotice continuation={continuation} /></div>;
+      return <ApprovalContinuationNotice key={key} continuation={continuation} path={edit?.path} />;
     })}
     {targetRunMismatch && <p role="alert">{t("此提案属于另一次执行，请返回对应执行记录打开。", "This proposal belongs to another execution. Open it from that execution's record.")}</p>}
     {selectedEditID && !selectedEdit && selectedQuery.isFetching && <LoadingState label={t("正在读取指定文件提案…", "Reading the requested file proposal…")} />}

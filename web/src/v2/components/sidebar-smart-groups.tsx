@@ -12,6 +12,7 @@ import type {
 } from "../../api/types";
 import { v2QueryKeys } from "../query-keys";
 import { executionLabels, executionState, priorityGroups, threadPriority, type Priority } from "./sidebar-priority";
+import { SegmentedControl } from "../../components/segmented-control";
 
 export type SidebarViewMode = "priority" | "project";
 export type SidebarPriorityBucket = Priority;
@@ -507,7 +508,7 @@ export function SidebarCustomizeControl({
 
           <div className="v2-sidebar-customize-section">
             <span className="v2-sidebar-customize-label">{t("默认分组布局", "Default layout")}</span>
-            <div aria-label={t("默认分组布局", "Default layout")} className="v2-sidebar-segmented" role="group">
+            <SegmentedControl aria-label={t("默认分组布局", "Default layout")} className="v2-sidebar-segmented" role="group">
               <button
                 aria-pressed={viewMode === "priority"}
                 onClick={() => setDefaultLayout("priority")}
@@ -522,12 +523,12 @@ export function SidebarCustomizeControl({
               >
                 {t("按项目分组", "By project")}
               </button>
-            </div>
+            </SegmentedControl>
           </div>
 
           <div className="v2-sidebar-customize-section">
             <span className="v2-sidebar-customize-label">{t("显示密度", "Density")}</span>
-            <div aria-label={t("显示密度", "Density")} className="v2-sidebar-segmented" role="group">
+            <SegmentedControl aria-label={t("显示密度", "Density")} className="v2-sidebar-segmented" role="group">
               <button
                 aria-pressed={prefs.density === "comfortable"}
                 onClick={() => onPrefsChange((current) => ({ ...current, density: "comfortable" }))}
@@ -542,7 +543,7 @@ export function SidebarCustomizeControl({
               >
                 {t("紧凑", "Compact")}
               </button>
-            </div>
+            </SegmentedControl>
           </div>
 
           <div className="v2-sidebar-customize-section">
@@ -613,7 +614,7 @@ export function SidebarCustomizeControl({
 
           <div className="v2-sidebar-customize-section">
             <span className="v2-sidebar-customize-label">{t("空闲会话显示数量", "Idle session limit")}</span>
-            <div aria-label={t("空闲会话显示数量", "Idle session limit")} className="v2-sidebar-segmented" role="group">
+            <SegmentedControl aria-label={t("空闲会话显示数量", "Idle session limit")} className="v2-sidebar-segmented" role="group">
               {([5, 15, "all"] as const).map((limit) => (
                 <button
                   aria-pressed={prefs.idleLimit === limit}
@@ -624,7 +625,7 @@ export function SidebarCustomizeControl({
                   {limit === "all" ? t("全部", "All") : String(limit)}
                 </button>
               ))}
-            </div>
+            </SegmentedControl>
           </div>
 
           <footer className="v2-sidebar-customize-footer">

@@ -113,7 +113,7 @@ describe("user task narrative",()=>{
     const card=await screen.findByRole("region",{name:"Changes in this turn"});
     expect(card.closest(".v2-task-entries")).toBeNull();
     expect(within(card).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(card).getByRole("button",{name:"Show 1 more files"})).toBeVisible();
+    expect(within(card).getByRole("button",{name:"Show 1 more file"})).toBeVisible();
     expect(within(card).getByRole("button",{name:"Undo this turn’s changes"})).toBeVisible();
     expect(within(card).getByRole("button",{name:"View changes"})).toBeVisible();
     const footer=view.container.querySelector(".v2-task-turn > .v2-assistant-actions")!;
@@ -198,7 +198,7 @@ describe("user task narrative",()=>{
     if(tool.kind!=="activity") throw new Error("missing activity fixture");
     tool.status="failed"; tool.items[0].status="failed";
     setup(rows);
-    expect(screen.getByText("1 unsuccessful step")).toBeVisible();
+    expect(screen.queryByText("1 unsuccessful step")).toBeNull();
     expect(screen.queryByText("Read source")).toBeNull();
     expect(screen.getByText("The page is updated and verified.")).toBeVisible();
     const user = userEvent.setup();
@@ -255,17 +255,19 @@ describe("user task narrative",()=>{
   });
 });
 
-it("distinguishes failed browser navigation from subsequent successful code checks", async () => {
+it("keeps a browser failure on its actual step without repeating it next to View work", async () => {
+  const user = userEvent.setup();
   const rows = entries();
   const group = rows.find((entry) => entry.kind === "activity")!;
   if (group.kind !== "activity") throw new Error("missing activity fixture");
   const navigation = { ...group.items[0], toolName: "browser_navigate", title: "Open page", detail: "", status: "failed" };
   group.items = [navigation, { ...navigation, title: "Run code", toolName: "run_code", status: "completed" }];
-  const view = setup(rows);
-  expect(screen.getByText("Browser could not open the page")).toBeVisible();
-  expect(screen.queryByText("browser_navigate")).toBeNull();
-  view.rerenderRows(rows.map((entry) => entry.kind !== "activity" ? entry :
-    { ...entry, items: [...entry.items, { ...navigation, status: "completed" }] }));
+  setup(rows);
   expect(screen.queryByText("Browser could not open the page")).toBeNull();
-  expect(screen.getByText("1 unsuccessful step")).toBeVisible();
+  expect(screen.queryByText("1 unsuccessful step")).toBeNull();
+  expect(screen.queryByText("browser_navigate")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Worked for 30m 29s" }));
+  await user.click(screen.getByText("Unsuccessful"));
+  expect((await screen.findByText("Open page")).closest("li")).toHaveClass("is-failed");
+  expect(screen.getByText("Run code").closest("li")).not.toHaveClass("is-failed");
 });

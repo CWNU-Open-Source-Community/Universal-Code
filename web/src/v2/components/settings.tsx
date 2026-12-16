@@ -35,6 +35,7 @@ import { desktopBridgeAvailable } from "../../lib/desktop-bridge";
 import { useLocale } from "../../lib/locale";
 import type { ProjectSkillChoice } from "../../api/project-skills";
 import { ConnectionCheck, V2AboutSettings, V2ExtensionSettings, V2RecordPreferences, V2SkillSettings } from "./advanced-settings";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./secondary-page.css";
 import "./settings.css";
 
@@ -118,10 +119,10 @@ function GeneralSettings({ client }: { client: APIClient }) {
     <section className="v2-settings-section v2-general" aria-label={t("常规", "General")}>
       <div className="v2-settings-card">
         <SettingRow title={t("语言", "Language")}>
-          <div className="v2-setting-segmented" role="group" aria-label={t("界面语言", "Interface language")}>
+          <SegmentedControl className="v2-setting-segmented" role="group" aria-label={t("界面语言", "Interface language")}>
             <button aria-pressed={locale === "zh-CN"} onClick={() => setLocale("zh-CN")} type="button">中文</button>
             <button aria-pressed={locale === "en-US"} onClick={() => setLocale("en-US")} type="button">English</button>
-          </div>
+          </SegmentedControl>
         </SettingRow>
         <SettingRow title={t("发送消息", "Send messages")} detail={send === "modifier"
           ? undefined : t("Shift + Enter 换行，列表和代码块内按 Enter 继续编辑。", "Shift + Enter adds a line. Enter continues lists and code blocks.")}>

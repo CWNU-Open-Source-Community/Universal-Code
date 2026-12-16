@@ -13,6 +13,7 @@ import { useFileEditLeave } from "./file-edit-drafts";
 import { SafeMarkdown } from "./safe-markdown";
 import { staticPreviewFormat, type FileViewRequest } from "../v2/application-preview-request";
 import { StaticPreview } from "../v2/components/static-preview";
+import { SegmentedControl } from "./segmented-control";
 import "./workspace-explorer.css";
 
 export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, active = true, previewDelivery, fileView, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
@@ -272,14 +273,14 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
       const lineHighlighted = highlightLine !== undefined && highlightLine >= 1 && highlightLine <= lines.length;
       return <div className="explorer-file">
         <div className="explorer-file-summary">
-          {(isMarkdown || format) && <div className="explorer-view-switch" role="group" aria-label={t("文件视图", "File view")}>
+          {(isMarkdown || format) && <SegmentedControl className="explorer-view-switch" role="group" aria-label={t("文件视图", "File view")}>
             <button aria-pressed={!showPreview} className="compact-command" type="button"
               onClick={() => setLocation((current) => ({ ...current, view: "source" }))}>{t("源码", "Source")}</button>
             <button aria-pressed={showPreview} className="compact-command" type="button" disabled={blocked}
               onClick={() => setLocation((current) => ({ ...current, view: "preview" }))}>{t("预览", "Preview")}</button>
             {format && <button type="button" className="compact-command" aria-label={t("重新加载文件", "Reload file")}
               disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" size={14} /></button>}
-          </div>}
+          </SegmentedControl>}
           {sourceInfo}
           {onQuote && <WorkspaceFileQuote key={JSON.stringify([workspaceID, runID, snapshot.path, snapshot.provenance.content_sha256])}
             rootRef={explorerRef} snapshot={snapshot} runID={runID} disabled={query.isFetching}
