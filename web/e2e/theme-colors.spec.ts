@@ -29,6 +29,26 @@ async function seedSidebar(page: Page, controlToken: string) {
   });
 }
 
+const selection = (group: Locator) => group.locator(":scope > .uc-selection");
+
+// Text and keyboard focus belong to the button. Its shared selection frame
+// paints the fill and edge behind it. Sample the composited pixels for contrast.
+async function selectedPaint(group: Locator, name: string) {
+  const active = group.getByRole("button", { pressed: true });
+  await expect(active).toHaveAccessibleName(name);
+  const frame = selection(group);
+  await expect(frame).toBeVisible();
+  const paint = await controlPaint(active);
+  const target = await active.boundingBox();
+  expect(target).not.toBeNull();
+  expect(await frame.boundingBox()).toEqual(target);
+  const surface = await frame.evaluate(el => {
+    const { backgroundColor, borderTop, boxShadow } = getComputedStyle(el);
+    return { backgroundColor, borderTop, boxShadow };
+  });
+  return { ...paint, ...surface };
+}
+
 async function brightWallpaper(page: Page) {
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -69,7 +89,7 @@ test("theme changes keep actions, status counts and filters legible on a bright 
       if (theme === "glass") await brightWallpaper(page);
       else await expect(root).not.toHaveAttribute("data-mist-image");
       await button("常规").click();
-      const language = await controlPaint(button("中文"));
+      const language = await selectedPaint(page.getByRole("group", { name: "界面语言", exact: true }), "中文");
       await button("返回应用").click();
       await page.mouse.move(0, 0);
 
@@ -84,7 +104,8 @@ test("theme changes keep actions, status counts and filters legible on a bright 
       expect.soft(await color(button("接入项目").locator("span"))).toBe(project.color);
       expect.soft(chat.color).toBe(theme === "sketchbook" ? await themeColor(shell, "--universal-code-primary-fg") : accent);
       expect.soft(await color(button("新对话").locator("svg"))).toBe(chat.color);
-      const selected = await controlPaint(button("全部"));
+      const filters = page.getByRole("group", { name: "按执行状态筛选", exact: true });
+      const selected = await selectedPaint(filters, "全部");
       const idle = await controlPaint(button("运行中"));
       const badge = page.locator(".v2-project-live-badge");
       await expect(badge).toHaveText("1");
@@ -126,14 +147,14 @@ test("theme changes keep actions, status counts and filters legible on a bright 
         await button("新对话").click();
       }
       if (theme === "glass") {
-        for (const surface of [page.getByRole("group", { name: "按执行状态筛选" }), button("全部")]) {
+        for (const surface of [filters, selection(filters)]) {
           const alpha = await backgroundAlpha(surface);
           expect.soft(alpha).toBeGreaterThan(0);
           expect.soft(alpha).toBeLessThan(1);
         }
       }
       if (theme === "sketchbook") {
-        expect.soft(await button("全部").evaluate(el => getComputedStyle(el, "::after").content)).not.toBe("none");
+        expect.soft(await selection(filters).evaluate(el => getComputedStyle(el, "::after").content)).not.toBe("none");
       } else {
         expect.soft(selected.backgroundColor).not.toBe(idle.backgroundColor);
         expect.soft(selected.backgroundColor).toBe(language.backgroundColor);
@@ -145,7 +166,10 @@ test("theme changes keep actions, status counts and filters legible on a bright 
       await expect(button("运行中")).not.toHaveCSS("outline-style", "none");
       await page.keyboard.press("Enter");
       await expect(button("运行中")).toHaveAttribute("aria-pressed", "true");
-      await expect(button("运行中")).toHaveCSS("background-color", selected.backgroundColor);
+      const running = await selectedPaint(filters, "运行中");
+      expect(running.backgroundColor).toBe(selected.backgroundColor);
+      expect(running.borderTop).toBe(selected.borderTop);
+      expect(running.contrast).toBeGreaterThanOrEqual(4.5);
       await button("全部").click();
 
       await page.getByLabel("项目选项").click();
@@ -159,6 +183,7 @@ test("theme changes keep actions, status counts and filters legible on a bright 
       // Chromium draws a ButtonFace backplate directly under the label in forced colors.
       // HighlightText on that backplate can make the entire selected label disappear.
       await page.emulateMedia({ forcedColors: "active", contrast: "more" });
+      await expect(selection(filters)).toBeHidden();
       await expect(button("全部")).toHaveCSS("color", await themeColor(shell, "ButtonText"));
       await expect(button("全部")).toHaveCSS("border-top-color", await themeColor(shell, "Highlight"));
       await page.emulateMedia({ forcedColors: "none", contrast: "no-preference" });

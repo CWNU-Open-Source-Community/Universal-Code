@@ -234,7 +234,8 @@ test("present opens the delivered file from its recorded Run", async ({ page }, 
   await writeFile(join(metadata().workspace, changes), "模块,变更\n工作台,支持交付已有文件\n");
   await page.getByRole("textbox", { name: "开始新对话" }).fill("请交付发布核对清单和变更记录，供发布评审使用。");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const files = page.locator(".v2-presented-files");
+  const files = page.getByRole("list", { name: "交付文件", exact: true });
+  await expect(files.getByRole("listitem")).toHaveCount(2);
   const link = files.getByRole("link", { name: title, exact: true });
   await expect(link).toBeVisible();
   await expect(files.getByRole("link", { name: changes, exact: true })).toBeVisible();
