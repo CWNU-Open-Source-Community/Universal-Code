@@ -120,6 +120,17 @@ func (s *SQLiteStore) EndFailedThreadTurn(ctx context.Context, threadID, runID, 
 	if _, err := tx.ExecContext(ctx, `UPDATE runs SET updated_at=updated_at WHERE id=?`, runID); err != nil {
 		return empty, false, err
 	}
+	value, closed, err := endFailedThreadTurnTx(ctx, tx, threadID, runID, handoffID)
+	if err != nil || !closed {
+		return value, closed, err
+	}
+	return value, true, tx.Commit()
+}
+
+// The caller owns the transaction so an archive can close a failed turn and
+// pause the run atomically, including rollback on any remaining blocker.
+func endFailedThreadTurnTx(ctx context.Context, tx *sql.Tx, threadID, runID, handoffID string) (domain.ThreadTurnFailure, bool, error) {
+	var empty domain.ThreadTurnFailure
 	handoff, found, err := getRunExecutionHandoffByID(ctx, tx, handoffID)
 	if err != nil {
 		return empty, false, err
@@ -133,7 +144,7 @@ func (s *SQLiteStore) EndFailedThreadTurn(ctx context.Context, threadID, runID, 
 			return empty, false, err
 		}
 		if sealed && value.HandoffOperationID == handoffID && value.ThreadID == threadID {
-			return value, true, tx.Commit()
+			return value, true, nil
 		}
 	}
 	threadRecord, err := scanThread(tx.QueryRowContext(ctx, threadSelect+` WHERE id=?`, threadID))
@@ -293,7 +304,6 @@ func (s *SQLiteStore) EndFailedThreadTurn(ctx context.Context, threadID, runID, 
 	checkpoint.AttemptID, checkpoint.PendingInput, checkpoint.RepairReason, checkpoint.LastError = "", "", "", ""
 	checkpoint.PendingImageCount = 0
 	checkpoint.PendingAttachmentCount = 0
-	checkpoint.PendingAttachmentCount = 0
 	checkpoint.RepairPhase = domain.ProtocolRepairNone
 	checkpoint.UpdatedAt = time.Now().UTC()
 	if err := upsertSupervisorCheckpointTx(ctx, tx, checkpoint); err != nil {
@@ -303,14 +313,18 @@ func (s *SQLiteStore) EndFailedThreadTurn(ctx context.Context, threadID, runID, 
 	if err != nil {
 		return empty, false, err
 	}
-	if _, _, changed, err := syncRootAgentTx(ctx, tx, run, mission, rootAgentProjection{Status: domain.AgentReady, TurnsUsed: int64(checkpoint.NextTurn - 1), TokensUsed: checkpoint.TotalTokens}, checkpoint.UpdatedAt); err != nil {
+	projection, err := rootAgentProjectionForRunTx(ctx, tx, run)
+	if err != nil {
+		return empty, false, err
+	}
+	if _, _, changed, err := syncRootAgentTx(ctx, tx, run, mission, projection, checkpoint.UpdatedAt); err != nil {
 		return empty, false, err
 	} else if changed {
 		if _, err := createAgentGraphSnapshotTx(ctx, tx, run); err != nil {
 			return empty, false, err
 		}
 	}
-	return value, true, tx.Commit()
+	return value, true, nil
 }
 
 // An inactive Supervisor lease does not prove asynchronous tool effects have
