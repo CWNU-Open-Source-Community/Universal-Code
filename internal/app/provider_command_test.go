@@ -2,9 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -12,9 +14,10 @@ func TestDeepSeekProviderRegistersFromEnvironmentAndUsesDefaults(t *testing.T) {
 	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	t.Setenv("DEEPSEEK_API_KEY", "test-deepseek-api-key")
 	t.Setenv("DEEPSEEK_MODEL", "")
-	requestSeen := make(chan struct{}, 1)
+	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		defer request.Body.Close()
+		requests.Add(1)
 		if request.URL.Path != "/v1/messages" {
 			t.Errorf("request path = %q, want /v1/messages", request.URL.Path)
 		}
@@ -22,7 +25,8 @@ func TestDeepSeekProviderRegistersFromEnvironmentAndUsesDefaults(t *testing.T) {
 			t.Error("DeepSeek API key header was not populated")
 		}
 		var body struct {
-			Model string `json:"model"`
+			Model  string `json:"model"`
+			Stream bool   `json:"stream"`
 		}
 		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
 			t.Errorf("decode request: %v", err)
@@ -30,14 +34,20 @@ func TestDeepSeekProviderRegistersFromEnvironmentAndUsesDefaults(t *testing.T) {
 		if body.Model != defaultDeepSeekModel {
 			t.Errorf("request model = %q, want %q", body.Model, defaultDeepSeekModel)
 		}
-		requestSeen <- struct{}{}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{
-			"id":"msg-deepseek-test","type":"message","role":"assistant",
-			"content":[{"type":"text","text":"provider healthy"}],
-			"model":"deepseek-v4-flash","stop_reason":"end_turn",
-			"usage":{"input_tokens":3,"output_tokens":2}
-		}`))
+		if !body.Stream || request.Header.Get("Accept") != "text/event-stream" {
+			t.Error("DeepSeek diagnostic did not request a message stream")
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, event := range []string{
+			fmt.Sprintf(`{"type":"message_start","message":{"id":"msg-deepseek-test","type":"message","role":"assistant","model":%q,"content":[],"usage":{"input_tokens":3,"output_tokens":0}}}`, body.Model),
+			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"provider healthy"}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}`,
+			`{"type":"message_stop"}`,
+		} {
+			fmt.Fprintf(w, "data: %s\n\n", event)
+		}
 	}))
 	defer server.Close()
 	t.Setenv("DEEPSEEK_BASE_URL", server.URL)
@@ -60,10 +70,8 @@ func TestDeepSeekProviderRegistersFromEnvironmentAndUsesDefaults(t *testing.T) {
 	if strings.Contains(output, "test-deepseek-api-key") || strings.Contains(stderr, "test-deepseek-api-key") {
 		t.Fatal("DeepSeek API key leaked into CLI output")
 	}
-	select {
-	case <-requestSeen:
-	default:
-		t.Fatal("DeepSeek-compatible endpoint was not called")
+	if n := requests.Load(); n != 1 {
+		t.Fatalf("DeepSeek diagnostic requests = %d, want 1", n)
 	}
 }
 
