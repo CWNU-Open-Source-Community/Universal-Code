@@ -133,6 +133,30 @@ it("keeps narrow conversations usable and lets App preview open a delivered SVG 
   expect(client.postControl).not.toHaveBeenCalled();
 });
 
+it("matches the active toolbar button to the visible delivery and toggles the same file tab", async () => {
+  const { publish } = await previewFixture(1320);
+  publish([delivery("one", ["page.html"])]);
+  await screen.findByTitle("预览 page.html");
+  const preview = screen.getByRole("button", { name: "应用预览" });
+  const files = screen.getByRole("button", { name: "工作区文件" });
+  expect(preview).toHaveAttribute("aria-pressed", "true");
+  expect(files).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(files);
+  await waitFor(() => expect(files).toHaveAttribute("aria-pressed", "true"));
+  expect(screen.queryByTitle("预览 page.html")).toBeNull();
+  const view = within(screen.getByRole("group", { name: "文件视图" }));
+  fireEvent.click(view.getByRole("button", { name: "预览" }));
+  expect(preview).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(view.getByRole("button", { name: "源码" }));
+  expect(preview).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(preview);
+  await screen.findByTitle("预览 page.html");
+  expect(screen.getAllByRole("tab", { name: "page.html" })).toHaveLength(1);
+  fireEvent.click(preview);
+  expect(screen.queryByTitle("预览 page.html")).toBeNull();
+  expect(screen.getByRole("button", { name: "对话" })).toHaveAttribute("aria-pressed", "true");
+});
+
 it("keeps a medium conversation full width and opens the requested view of the same delivery", async () => {
   const { input, publish, workspaceExplore } = await previewFixture(700);
   publish([delivery("small", ["page.html"])]);

@@ -72,6 +72,7 @@ import {
   useThreadWorkspaceState,
   useWorkspaceLayout,
 } from "../workspace-tabs";
+import { StaticPreviewVisibility } from "./static-preview";
 import { V2FileWorkspaceContent, V2WorkspaceDock } from "./workspace-dock";
 import { V2ThreadExport } from "./thread-export";
 import { useV2ScrollMemory } from "../use-scroll-memory";
@@ -337,6 +338,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const fileTrigger = useRef<HTMLButtonElement>(null);
   const fileReturnFocus = useRef<HTMLElement | null>(null);
   const [fileView, setFileView] = useState<FileViewRequest>();
+  const [staticPreviewVisible, setStaticPreviewVisible] = useState(false);
   const terminalTrigger = useRef<HTMLButtonElement>(null);
   const terminalReturnFocus = useRef<HTMLElement | null>(null);
   const terminalAvailable = desktopUserTerminalEnabled();
@@ -1063,8 +1065,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       request, phase: "draft",
     });
   };
-  const renderWorkspaceDock = (isDocked: boolean, isVisible: boolean) => (
-    <V2WorkspaceDock
+  const renderWorkspaceDock = (isDocked: boolean, isVisible: boolean) => {
+    const dock = <V2WorkspaceDock
       canQuote={Boolean(onDraftChange)}
       canRequestPreviewStart={Boolean(onDraftChange)}
       client={client}
@@ -1105,9 +1107,12 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       threadID={threadID}
       working={working}
       workspaceName={workspace?.name ?? t("本地工作区", "Local workspace")}
-    />
-  );
+    />;
+    return <StaticPreviewVisibility.Provider value={setStaticPreviewVisible}>{dock}</StaticPreviewVisibility.Provider>;
+  };
   const singlePreview = delivery?.paths.length === 1 ? delivery.paths[0] : undefined;
+  const showingDelivery = workspaceVisible && staticPreviewVisible && activeWorkspaceTab?.kind === "file" &&
+    activeWorkspaceTab.path === singlePreview && (activeWorkspaceTab.runID || currentRun.id) === delivery?.runID;
   const taskNavigation = (
     <nav key="task-navigation" className="v2-task-navigation" aria-label={t("任务工作区", "Task workspace")}>
       <div className="v2-task-workbench" role="group" aria-label={t("对话与工作台", "Conversation and workbench")}>
@@ -1121,7 +1126,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
             if (modalVisible || (workspaceVisible && activeWorkspaceTab?.kind === "file")) leaveFileEdit(showConversation);
             else showConversation();
           }} title={t("对话", "Conversation")} type="button"><MessagesSquare size={16} aria-hidden="true" /><span className="v2-task-nav-label">{t("对话", "Conversation")}</span></button>
-        <button aria-label={t("工作区文件", "Workspace files")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "file"} onClick={() => {
+        <button aria-label={t("工作区文件", "Workspace files")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "file" && !showingDelivery} onClick={() => {
+          if (showingDelivery && singlePreview) {
+            openFile({ path: singlePreview, runID: delivery?.runID, triggerElement: fileTrigger.current, view: "source" });
+            return;
+          }
           setContextOpen(false);
           fileReturnFocus.current = fileTrigger.current;
           if (docked) {
@@ -1148,8 +1157,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         }} ref={terminalTrigger} type="button"><SquareTerminal aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("终端", "Terminal")}</span></button>
         {desktopSharedBrowserEnabled() && <button aria-label={t("浏览器", "Browser")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "browser"} onClick={() => toggleSingletonSurface("browser")}
           ref={browserTrigger} title={t("浏览器", "Browser")} type="button"><Globe aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("浏览器", "Browser")}</span></button>}
-        <button aria-label={t("应用预览", "App preview")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "preview"} onClick={(event) => {
-          if (singlePreview && !(workspaceVisible && activeWorkspaceTab?.kind === "preview")) {
+        <button aria-label={t("应用预览", "App preview")} aria-pressed={showingDelivery || (workspaceVisible && activeWorkspaceTab?.kind === "preview")} onClick={(event) => {
+          if (showingDelivery) {
+            leaveFileEdit(handleCollapseWorkspace);
+          } else if (singlePreview && !(workspaceVisible && activeWorkspaceTab?.kind === "preview")) {
             openFile({ path: singlePreview, runID: delivery?.runID, triggerElement: event.currentTarget, view: "preview" });
           } else toggleSingletonSurface("preview");
         }}

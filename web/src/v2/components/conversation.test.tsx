@@ -1330,7 +1330,8 @@ describe("V2Conversation", () => {
       expect(screen.queryByRole("complementary", { name: "工作区文件" })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog", { name: "工作区文件" })).not.toBeInTheDocument();
       expect(dock.closest(".v2-workbench-slot")).toHaveAttribute("inert");
-      expect(trigger).toHaveFocus();
+      // A resize returns focus to the inline opener. The toolbar opens its own modal below.
+      expect(sourceLink).toHaveFocus();
       screen.getByRole("button", { name: "发送 thread-a" }).focus();
       await act(async () => { width = 1142; resizes.forEach((resize) => resize()); });
       expect(screen.getByRole("complementary", { name: "工作区文件" })).toBe(dock);

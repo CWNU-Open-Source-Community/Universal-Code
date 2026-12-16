@@ -1,6 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { useLocale } from "../../lib/locale";
 import "./static-preview.css";
+
+// Only the active, displayable file mounts this component. Report that
+// actual view so the toolbar also follows changes made inside the file tab.
+export const StaticPreviewVisibility = createContext<((visible: boolean) => void) | null>(null);
 
 // The host serves this shell with a separate CSP. Only its nested, opaque
 // document sees the file, never the workbench DOM or a workspace URL.
@@ -8,6 +12,11 @@ export function StaticPreview({ format, path, content }: {
   format: "html" | "svg"; path: string; content: string;
 }) {
   const { t } = useLocale();
+  const onVisibility = useContext(StaticPreviewVisibility);
+  useLayoutEffect(() => {
+    onVisibility?.(true);
+    return () => onVisibility?.(false);
+  }, [onVisibility]);
   const frame = useRef<HTMLIFrameElement>(null);
   const sent = useRef(false);
   const focusBeforeLoad = useRef<HTMLElement | null>(null);

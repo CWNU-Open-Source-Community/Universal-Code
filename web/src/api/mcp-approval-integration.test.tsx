@@ -58,7 +58,8 @@ describe("MCP approval through the strict HTTP client", () => {
     expect(screen.getByText(/外部影响仍待核实，请核对服务配置与参数/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "允许本对话" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "批准一次" }));
-    expect(await screen.findByText(/Agent 已继续处理/)).toBeInTheDocument();
+    expect(await screen.findByText("已批准")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("button", { name: "批准一次" })).not.toBeInTheDocument();
     await waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
     const post = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(String(post[0])).toBe(`/api/v1/runs/${data.preview.run_id}/approvals/${data.preview.approval_id}/decision`);
