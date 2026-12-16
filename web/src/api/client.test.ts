@@ -3359,6 +3359,46 @@ describe("APIClient", () => {
     expect((fetchMock.mock.calls[0]?.[1] as RequestInit).headers)
       .not.toHaveProperty("Idempotency-Key");
 
+    const reply = (data: unknown) => fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      version: "api.v1", request_id: "req-upstream", data,
+    }), { status: 202, headers: { "Content-Type": "application/json" } }));
+    const probe = () => client.diagnoseProvider({
+      version: "provider_diagnostic.v1", provider: "mock", model: "mock-code", confirm_diagnostic: true,
+    });
+    const rejected = { ...diagnostic, status: "unreachable", outcome: "permanent",
+      failure_reason: "protocol_incompatible", qualification_status: "protocol_mismatch",
+      network_request_attempted: true, upstream_http_status: 500, suggested_transport: "openai_responses" };
+    reply(rejected);
+    await expect(probe()).resolves.toEqual(rejected);
+    for (const invalid of [
+      { ...diagnostic, upstream_http_status: 500 },
+      { ...rejected, network_request_attempted: false },
+      { ...rejected, suggested_transport: "raw-upstream-text" },
+      { ...rejected, failure_reason: "authentication" },
+      { ...rejected, upstream_http_status: 401 },
+      { ...rejected, upstream_http_status: undefined },
+      { ...rejected, suggested_transport: undefined, upstream_http_status: 600 },
+      { ...rejected, suggested_transport: undefined, upstream_http_status: "500" },
+      { ...rejected, suggested_transport: undefined, upstream_http_status: 200 },
+    ]) {
+      reply(invalid);
+      await expect(probe()).rejects.toThrow("content-free");
+    }
+    const qualify = () => client.qualifyModelHarness({
+      version: "model_harness_qualification.v1", provider: "mock", model: "mock-code", confirm_qualification: true,
+    });
+    const failed = { ...qualification, status: "unreachable", outcome: "retryable", retryable: true,
+      failure_reason: "capacity", qualification_status: "capacity", network_request_attempted: true,
+      model_calls: 1, upstream_http_status: 503 };
+    reply(failed);
+    await expect(qualify()).resolves.toEqual(failed);
+    reply({ ...failed, suggested_transport: "openai_responses" });
+    await expect(qualify()).rejects.toThrow("invalid");
+    const oversized = { ...failed, status: "incompatible", outcome: "invalid_response", retryable: false,
+      failure_reason: "replay_limit", qualification_status: "response_incomplete", upstream_http_status: undefined };
+    reply(oversized);
+    await expect(qualify()).resolves.toEqual(oversized);
+
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
       version: "api.v1", request_id: "req-diagnostic-forged",
       data: { ...diagnostic, response_content_returned: true, response: "private" },

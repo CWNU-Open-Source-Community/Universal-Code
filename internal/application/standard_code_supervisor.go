@@ -214,7 +214,26 @@ func (s *AgentRunner) prepareStandardCodeSupervisor(ctx context.Context,
 	if err != nil {
 		return nil, apperror.Normalize(err)
 	}
+	// The preset and earlier ledger entries stay immutable. Rebind only the
+	// comparison baseline for a proven, adjacent live Thread selection, after
+	// the current runtime authority above has been independently verified.
+	previousPermission, previousBrowser := preset.PermissionSnapshotID, preset.BrowserCDPSnapshotID
+	if found {
+		previousPermission, previousBrowser = current.PermissionSnapshotID, current.BrowserCDPSnapshotID
+	}
+	rebound := false
+	if receipt, ok := store.(interface {
+		AppliedThreadPermissionChange(context.Context, string, string, string, string, string) (bool, error)
+	}); ok && previousPermission != permission.ID && current.ExpectedCapabilityGeneration == "" && current.State != domain.StandardCodeSupervisorStopped {
+		rebound, err = receipt.AppliedThreadPermissionChange(ctx, turn.Run.ID, previousPermission, permission.ID, previousBrowser, browserCDP.ID)
+		if err != nil {
+			return nil, apperror.Normalize(err)
+		}
+	}
 	if !found {
+		if rebound {
+			preset.PermissionSnapshotID, preset.BrowserCDPSnapshotID = permission.ID, browserCDP.ID
+		}
 		var continuation *domain.StandardCodeContinuation
 		if source, ok := s.store.(interface {
 			GetStandardCodeContinuation(context.Context, string) (*domain.StandardCodeContinuation, error)
@@ -305,14 +324,31 @@ func (s *AgentRunner) prepareStandardCodeSupervisor(ctx context.Context,
 		return nil, apperror.New(apperror.CodeConflict,
 			"Standard Code Supervisor immutable Run binding changed")
 	}
+	driftBaseline := current
+	if rebound {
+		driftBaseline.PermissionSnapshotID, driftBaseline.PermissionRevision = permission.ID, permission.Revision
+		driftBaseline.BrowserCDPSnapshotID, driftBaseline.BrowserCDPRevision = browserCDP.ID, browserCDP.Revision
+		driftBaseline.CapabilityGeneration = capabilityGeneration
+	}
 	if current.Turn == turn.Checkpoint.NextTurn &&
 		current.AttemptID == turn.Checkpoint.AttemptID {
 		if current.State == domain.StandardCodeSupervisorStopped {
 			return machine, nil
 		}
-		stopReason, _ := standardCodeTurnDriftReason(current, turn, profile,
+		stopReason, _ := standardCodeTurnDriftReason(driftBaseline, turn, profile,
 			interaction, permission, browserCDP, selected,
 			agentCodeAuthority, agentCodeAuthority.RootFingerprint, capabilityGeneration)
+		if stopReason == "" && rebound {
+			if len(machine.ledger) >= domain.StandardCodeSupervisorMaximumLedgerEntries-2 {
+				stopReason = "durable_ledger_budget_exhausted"
+			} else {
+				machine.snapshot = driftBaseline
+				if err := machine.appendFrom(ctx, current.State, domain.StandardCodeSupervisorTurnPrepared, domain.StandardCodeSupervisorRecorded,
+					"", "", "", domain.StandardCodeToolOther, "", "", "", "", "thread_permission_bound"); err != nil {
+					return nil, err
+				}
+			}
+		}
 		if stopReason == "" {
 			return machine, nil
 		}
@@ -360,7 +396,6 @@ func (s *AgentRunner) prepareStandardCodeSupervisor(ctx context.Context,
 	if current.ExpectedCapabilityGeneration != "" {
 		previousCapabilityGeneration = current.ExpectedCapabilityGeneration
 	}
-	driftBaseline := current
 	if turn.Mode.Phase == domain.ExecutionPhaseDeliver &&
 		current.State != domain.StandardCodeSupervisorStopped &&
 		len(machine.ledger) < domain.StandardCodeSupervisorMaximumLedgerEntries-2 {

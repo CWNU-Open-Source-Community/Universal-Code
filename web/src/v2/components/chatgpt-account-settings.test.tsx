@@ -103,10 +103,11 @@ describe("ChatGPT account settings", () => {
     expect(screen.getByRole("combobox", { name: "ChatGPT 账户" })).toHaveValue("account-one");
   });
 
-  it.each(["qualified", "rejected", "unselectable"])("returns a draft model only after both checks: %s", async (outcome) => {
+  it.each(["qualified", "rejected", "unselectable", "upstream"])("returns a draft model only after both checks: %s", async (outcome) => {
     const user = userEvent.setup();
     const controls = fixture({ ...initialStatus(), accounts: [account(), account("account-two")] }, true);
     if (outcome === "rejected") controls.qualifyModelHarness.mockResolvedValue({ status: "failed", failure_reason: "tool_call_failed", harness: { root_eligible: false } });
+    if (outcome === "upstream") controls.qualifyModelHarness.mockResolvedValue({ status: "unreachable", failure_reason: "network", upstream_http_status: 500, harness: { root_eligible: false } });
     if (outcome === "unselectable") controls.availableModelRoutes.mockResolvedValue({ routes: [{ provider_id: "chatgpt-account-two", model: "second-model", selectable: false }] });
     await openAccount(user);
     await user.selectOptions(await screen.findByRole("combobox", { name: "ChatGPT 账户" }), "account-two");
@@ -116,7 +117,9 @@ describe("ChatGPT account settings", () => {
     if (outcome === "qualified") {
       await waitFor(() => expect(controls.onReady).toHaveBeenCalledWith({ id: "chatgpt-account-two", default_model: "second-model" }));
     } else {
-      expect(await screen.findByRole("alert")).toHaveTextContent(outcome === "rejected" ? "模型检查未通过" : "尚未确认可用");
+      const failure = await screen.findByRole("alert");
+      expect(failure).toHaveTextContent(outcome === "unselectable" ? "尚未确认可用" : "模型检查未通过");
+      if (outcome === "upstream") expect(failure).toHaveTextContent("供应商返回 HTTP 500");
       expect(controls.onReady).not.toHaveBeenCalled();
     }
     expect(controls.providerDefinitions).not.toHaveBeenCalled();

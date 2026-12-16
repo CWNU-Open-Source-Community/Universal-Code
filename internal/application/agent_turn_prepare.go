@@ -250,66 +250,15 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
-	commandRuntime, err := s.supervisorCommandRuntimeTools(ctx, turn.Run.ID,
-		executionPermission.Mode)
+	capabilities, err := s.bindAgentTurnCapabilities(ctx, *turn, ref, executionPermission, agentTurnCapabilities{})
 	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	agentCodeCapabilities, agentCodeAuthority, err :=
-		s.supervisorAgentCodeCapabilities(ctx, *turn, executionPermission)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	ownedFileWorkspace, err := runHasOwnedFileWorkspace(ctx, s.store, turn.Run.ID)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	codeIntelCapabilities, err := s.supervisorCodeIntelCapabilities(ctx, *turn)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	mcpCapabilities, err := s.supervisorMCPCapabilities(ctx, *turn, executionPermission)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
+		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
 	mcpMessages, mcpEvidenceIDs, err := s.materializeSupervisorMCPReferences(ctx, *turn, s.router.DescribeVision(ref).State == llm.VisionSupported)
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
 	history = withoutCurrentMCPReferenceEvidence(history, mcpEvidenceIDs)
-	webEvidenceCapabilities, webEvidenceAuthority, err :=
-		s.supervisorWebEvidenceCapabilities(ctx, *turn, executionPermission)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	browserActionCapabilities, browserActionAuthority, err :=
-		s.supervisorBrowserActionCapabilities(ctx, *turn, executionPermission)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	standardCode, err := s.prepareStandardCodeSupervisor(ctx, *turn, executionPermission,
-		agentCodeCapabilities.Generation, agentCodeAuthority)
-	if err != nil {
-		failure := s.recordFailure(ctx, &result, err, 0)
-		return nil, result, failure
-	}
-	standardCodeGuidance := ""
-	if standardCode != nil {
-		harness, err := s.router.HarnessProfile(ref)
-		if err != nil {
-			return nil, result, s.recordFailure(ctx, &result, err, 0)
-		}
-		standardCode.initialStateRole = supervisorHostStateRole(harness.TransportProtocol)
-		standardCode.initialStateText = standardCode.runtimeState()
-		standardCodeGuidance = standardCode.Guidance()
-	}
 	boundaryReceipt, err := s.boundaryReceiptPlan(ctx, turn.Checkpoint, turn.Run.SessionID)
 	if err != nil {
 		failure := s.recordFailure(ctx, &result, err, 0)
@@ -339,12 +288,12 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 		return nil, result, failure
 	}
 	messages, contextLayout := supervisorMessagesWithLayout(history, modelInput, memory,
-		skillContext, externalSkillContext, turn.Mode, threadEndTurn, standardCodeGuidance)
+		skillContext, externalSkillContext, turn.Mode, threadEndTurn, capabilities.guidance)
 	messages, err = s.supervisorMessagesWithImages(ctx, *turn, history, messages, contextLayout)
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
-	messages, err = s.supervisorMessagesWithOriginalFiles(ctx, *turn, messages, commandRuntime)
+	messages, err = s.supervisorMessagesWithOriginalFiles(ctx, *turn, messages, capabilities.options.CommandRuntime)
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
@@ -357,7 +306,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	if err != nil {
 		return nil, result, s.recordFailure(ctx, &result, err, 0)
 	}
-	messages = supervisorInitialStandardCodeState(messages, standardCode)
+	messages = supervisorInitialStandardCodeState(messages, capabilities.standardCode)
 	messages = append(messages, mcpMessages...)
 	boundaryContext := boundaryReceipt.Content
 	if boundaryContext != "" {
@@ -383,16 +332,11 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 	}
 	skillCandidateEnabled := slices.ContainsFunc(skillContext.Items,
 		func(item skills.ContextItem) bool { return item.Name == runSkillGeneratorName })
-	toolOptions := supervisorToolOptions{HistoryRecall: historyRecallAvailable, ThreadPeerMessages: historyRecallAvailable && s.threadPeerMessages != nil, BuiltinSkills: builtinSkills, CommandRuntime: commandRuntime, OwnedFileWorkspace: ownedFileWorkspace,
-		AgentCode: supervisorAgentCodeTools{Capabilities: agentCodeCapabilities,
-			Authority: agentCodeAuthority},
-		CodeIntel: supervisorCodeIntelTools{Capabilities: codeIntelCapabilities,
-			Authority: agentCodeAuthority}, MCP: mcpCapabilities,
-		WebEvidence: supervisorWebEvidenceTools{Capabilities: webEvidenceCapabilities,
-			Authority: webEvidenceAuthority},
-		BrowserActions: supervisorBrowserActionTools{
-			Capabilities: browserActionCapabilities,
-			Authority:    browserActionAuthority}}
+	toolOptions := &capabilities.options
+	toolOptions.HistoryRecall = historyRecallAvailable
+	toolOptions.ThreadPeerMessages = historyRecallAvailable && s.threadPeerMessages != nil
+	toolOptions.BuiltinSkills = builtinSkills
+	capabilities.skillCandidateEnabled = skillCandidateEnabled
 	_, hasChildControl := s.store.(toolgateway.SubagentControlExecutor)
 	toolOptions.SessionGoal = goalAvailable
 	_, hasSchedules := s.store.(toolgateway.ScheduleTaskExecutor)
@@ -407,7 +351,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 		Messages: messages,
 		Tools: supervisorStructuredToolSpecs(turn.Mode.Surface, turn.Mode.Phase,
 			executionPermission.Mode, skillCandidateEnabled, s.debugTerminalEnabled,
-			toolOptions),
+			*toolOptions),
 		JSONMode: true,
 		Metadata: map[string]string{
 			"run_id": turn.Run.ID, "mission_id": turn.Mission.ID, "session_id": turn.Run.SessionID,
@@ -453,8 +397,8 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 			"mode_network":                   turn.Mode.Scope.NetworkMode,
 			"mode_target_count":              fmt.Sprint(len(turn.Mode.Scope.AllowedTargets)),
 			"execution_permission_mode":      string(executionPermission.Mode),
-			"agent_code_tools_protocol":      agentCodeCapabilities.ProtocolVersion,
-			"agent_code_tools_generation":    agentCodeCapabilities.Generation,
+			"agent_code_tools_protocol":      toolOptions.AgentCode.Capabilities.ProtocolVersion,
+			"agent_code_tools_generation":    toolOptions.AgentCode.Capabilities.Generation,
 		},
 	}
 	if boundaryContext != "" {
@@ -464,7 +408,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 		request.Metadata["input_delivery"] = "tool_boundary_continuation"
 	}
 	supervisorSummaryMetadata(&request, summary, hasSummary)
-	refreshStandardCodeSupervisorRequest(&request, standardCode)
+	refreshStandardCodeSupervisorRequest(&request, capabilities.standardCode)
 	return &agentTurnPreparation{
 		context: agentTurnContext{
 			threadEndTurn:              threadEndTurn,
@@ -497,9 +441,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 			mcpMessages:         mcpMessages,
 			mcpEvidenceIDs:      mcpEvidenceIDs,
 		},
-		tools: agentTurnCapabilities{permission: executionPermission, options: toolOptions,
-			standardCode: standardCode, guidance: standardCodeGuidance,
-			skillCandidateEnabled: skillCandidateEnabled},
+		tools:   capabilities,
 		request: request, layout: contextLayout, ref: ref, toolRounds: toolRounds,
 		codingReplayBinding: codingReplayBinding,
 	}, result, nil

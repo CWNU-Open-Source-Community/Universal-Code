@@ -28,7 +28,7 @@ import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { desktopSharedBrowserEnabled, desktopUserTerminalEnabled } from "../../lib/desktop-bridge";
 import { useLocale } from "../../lib/locale";
 import { localUIMessage } from "../../lib/local-ui-message";
-import type { ApplicationPreviewRequest } from "../application-preview-request";
+import { staticPreviewFormat, type ApplicationPreviewRequest, type FileViewRequest, type PreviewDelivery } from "../application-preview-request";
 import type { ReviewCommentResult } from "../review-comment-draft";
 import {
   addWorkspaceFileTab,
@@ -38,7 +38,9 @@ import {
   defaultWorkspaceWidth,
   focusWorkspaceSingletonTab,
   hasLegacyWorkspaceTabs,
+  maxWorkspaceTabsLimitNotice,
   minWorkspaceWidth,
+  openWorkspaceFile,
   promptLegacyWorkspaceTabs,
   resizeWorkspaceByKey,
   resolveWorkspaceStorageConflict,
@@ -130,6 +132,9 @@ export function V2FileWorkspaceContent({
   runID,
   initialPath = ".",
   initialLine,
+  active,
+  previewDelivery,
+  fileView,
   onPathChange,
   onQuote,
   onReturnToDraft,
@@ -140,6 +145,9 @@ export function V2FileWorkspaceContent({
   runID: string;
   initialPath?: string;
   initialLine?: number;
+  active?: boolean;
+  previewDelivery?: string;
+  fileView?: FileViewRequest;
   onPathChange?: (path: string) => void;
   onQuote?: (content: string) => ReviewCommentResult;
   onReturnToDraft?: () => void;
@@ -203,6 +211,9 @@ export function V2FileWorkspaceContent({
         </div>
       ) : (
         <WorkspaceExplorer
+          active={active}
+          previewDelivery={previewDelivery}
+          fileView={fileView}
           client={client}
           workspaceID={resolvedWorkspaceID}
           runID={runID}
@@ -223,6 +234,8 @@ export function V2WorkspaceDock({
   threadID,
   detail,
   currentRunID,
+  delivery,
+  fileView,
   workspaceName,
   working,
   docked,
@@ -253,6 +266,8 @@ export function V2WorkspaceDock({
   threadID: string;
   detail: ThreadDetailView;
   currentRunID: string;
+  delivery?: PreviewDelivery;
+  fileView?: FileViewRequest;
   workspaceName: string;
   working: boolean;
   docked: boolean;
@@ -288,6 +303,7 @@ export function V2WorkspaceDock({
   const tabTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const [openMenu, setOpenMenu] = useState<WorkspaceMenu | null>(null);
   const [browserTabTarget, setBrowserTabTarget] = useState<HTMLDivElement | null>(null);
+  const [previewNavigation, setPreviewNavigation] = useState<{ url: string; scope: string; runID: string }>();
   const browserFullViewBeforeFullscreen = useRef<boolean | null>(null);
   const recordsMenuAnchor = useRef<HTMLDivElement>(null);
   const recordsMenuTrigger = useRef<HTMLButtonElement>(null);
@@ -309,6 +325,12 @@ export function V2WorkspaceDock({
   } | null>(null);
 
   const activeTab = state.tabs.find((tab) => tab.id === state.activeTabID) ?? state.tabs.at(-1) ?? null;
+  useEffect(() => {
+    if (previewNavigation && (!panelVisible || previewNavigation.scope !== scopeKey || previewNavigation.runID !== currentRunID ||
+      state.notice === maxWorkspaceTabsLimitNotice || (activeTab?.kind !== "preview" && activeTab?.kind !== "browser"))) {
+      setPreviewNavigation(undefined);
+    }
+  }, [activeTab?.kind, panelVisible, state.notice, scopeKey, currentRunID, previewNavigation]);
   const collapsePanel = () => {
     leaveFileEdit(onCollapse);
   };
@@ -322,14 +344,23 @@ export function V2WorkspaceDock({
     selectWorkspaceTab(threadID, tabID);
   };
 
-  // A compact dialog can stay open while the active tab (and its opener) changes.
+  // The dialog owns its opener for the whole visit, even when a file
+  // replaces the preview picker and removes the focused button.
   const modalOpener = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => { modalOpener.current = returnFocusRef.current; }, [returnFocusRef]);
+  useLayoutEffect(() => {
+    if (docked || !panelVisible) modalOpener.current = null;
+    else if (!modalOpener.current?.isConnected) modalOpener.current = returnFocusRef.current;
+  }, [docked, panelVisible, returnFocusRef]);
   const dialogRef = useModalFocusTrap<HTMLElement>(!docked && panelVisible, collapsePanel, false, collapseButtonRef, {
     isolateBackground: !docked && panelVisible,
     trapFocus: !docked && panelVisible,
     returnFocusRef: modalOpener,
   });
+  useLayoutEffect(() => {
+    if (!docked && panelVisible && document.activeElement === document.body) {
+      collapseButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [activeTab?.id, docked, panelVisible]);
 
   useEffect(() => { setOpenMenu(null); }, [threadID, panelVisible, activeTab?.id]);
   useEffect(() => {
@@ -740,6 +771,10 @@ export function V2WorkspaceDock({
             role="tabpanel"
           >
             <V2FileWorkspaceContent
+              active={panelVisible && tab.id === activeTab.id}
+              fileView={fileView?.threadID === threadID && fileView.runID === (tab.runID || currentRunID) &&
+                fileView.path === tab.path ? fileView : undefined}
+              previewDelivery={delivery && (tab.runID || currentRunID) === delivery.runID && delivery.paths.includes(tab.path) ? delivery.id : undefined}
               client={client}
               threadID={threadID}
               workspaceID={detail.thread.workspace_id ?? ""}
@@ -794,6 +829,8 @@ export function V2WorkspaceDock({
         */}
         {state.tabs.some((tab) => tab.kind === "browser") && <div className="v2-workspace-tabpanel" hidden={!panelVisible || activeTab.id !== "browser"}>
           {browserAvailable ? <V2SharedBrowser workspaceID={detail.thread.workspace_id ?? ""} threadID={threadID} runID={currentRunID}
+            previewNavigation={previewNavigation?.scope === scopeKey && previewNavigation.runID === currentRunID ? previewNavigation : undefined}
+            onPreviewConsumed={() => setPreviewNavigation(undefined)}
             tabBarTarget={browserTabTarget} active={panelVisible && activeTab.id === "browser"} onActivate={() => handleSelectTab("browser")}
             tools={[
               { id: "files", label: t("文件", "Files"), icon: <FolderTree size={20} aria-hidden="true" />, onOpen: () => addWorkspaceFileTab(threadID, currentRunID) },
@@ -826,7 +863,13 @@ export function V2WorkspaceDock({
               resetKey={threadID}
             >
               <V2ApplicationPreview
-                onOpenBrowser={browserAvailable ? () => focusWorkspaceSingletonTab(threadID, "browser") : undefined}
+                files={[...new Set([...(delivery?.paths ?? []), ...state.tabs.flatMap((tab) =>
+                  tab.kind === "file" && (tab.runID || currentRunID) === currentRunID && staticPreviewFormat(tab.path) ? [tab.path] : [])])]}
+                onOpenFile={(path) => path ? openWorkspaceFile(threadID, { path, runID: currentRunID }) : addWorkspaceFileTab(threadID, currentRunID)}
+                onOpenBrowser={browserAvailable ? (url) => {
+                  setPreviewNavigation(url ? { url, scope: scopeKey, runID: currentRunID } : undefined);
+                  focusWorkspaceSingletonTab(threadID, "browser");
+                } : undefined}
                 canRequestStart={canRequestPreviewStart}
                 client={client}
                 embedded

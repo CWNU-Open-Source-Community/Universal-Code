@@ -3,9 +3,12 @@ import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { chromium } from "@playwright/test";
 
-const css = (await Promise.all([
+async function readCSS(paths) {
+  return (await Promise.all(paths.map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
+}
+const css = await readCSS([
   "../src/v2/styles.css", "../src/v2/components/workspace-dock.css", "../src/v2/components/shared-browser.css",
-].map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
+]);
 let browser;
 before(async () => { browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }); });
 after(async () => { await browser?.close(); });
@@ -66,3 +69,52 @@ for (const kind of ["draft", "conversation"]) {
     assert.equal(result.surface.left, result.dock.left);
   });
 }
+
+test("the file preview fills its pane after resizing, reopening and switching to a narrow drawer", async () => {
+  // Include the global explorer row styles: centering a frame there leaves only its intrinsic 150px height.
+  const explorerCSS = await readCSS(["../src/styles.css", "../src/components/workspace-explorer.css", "../src/v2/components/static-preview.css"]);
+  const style = `<style>${explorerCSS}\n${css}
+    .v2-conversation-stage{height:100vh} *{transition:none!important;animation:none!important}
+  </style>`;
+  const dock = (docked) => `<section class="v2-workspace-dock v2-file-drawer${docked ? " is-docked" : ""}">
+    <header class="v2-workspace-tabbar">index.html</header>
+    <div class="v2-workspace-dock-body"><div class="v2-workspace-tabpanel"><div class="v2-file-drawer-body">
+      <section class="workspace-explorer"><div class="explorer-file">
+        <div class="explorer-file-summary">Preview</div>
+        <div class="v2-static-preview"><iframe sandbox="allow-scripts" title="Preview"></iframe></div>
+      </div></section>
+    </div></div></div>
+  </section>`;
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const frame = page.locator(".v2-static-preview > iframe");
+  const measure = async () => {
+    assert.equal(await frame.isVisible(), true);
+    const size = await frame.evaluate((el) => ({
+      width: el.clientWidth, height: el.clientHeight,
+      availableWidth: el.parentElement.clientWidth, availableHeight: el.parentElement.clientHeight,
+    }));
+    assert.ok(size.height > 240 && size.width > 0, JSON.stringify(size));
+    assert.equal(size.height, size.availableHeight);
+    assert.equal(size.width, size.availableWidth);
+    return size;
+  };
+  try {
+    await page.setContent(`${style}<div class="v2-conversation-stage">
+      <div class="v2-conversation-main-column"></div><div class="v2-workbench-slot is-open">${dock(true)}</div>
+    </div>`);
+    const initial = await measure();
+    const slot = page.locator(".v2-workbench-slot");
+    await slot.evaluate((el) => el.classList.remove("is-open"));
+    assert.equal(await frame.isVisible(), false);
+    await page.setViewportSize({ width: 1280, height: 620 });
+    await slot.evaluate((el) => el.classList.add("is-open"));
+    const reopened = await measure();
+    assert.equal(initial.height - reopened.height, 180);
+    await page.locator(".v2-conversation-stage, .v2-workspace-dock").evaluateAll((nodes) =>
+      nodes.forEach((el) => el.classList.add("is-full-view")));
+    assert.ok((await measure()).width > reopened.width);
+    await page.setViewportSize({ width: 480, height: 850 });
+    await page.setContent(`${style}<div class="v2-detail-backdrop">${dock(false)}</div>`);
+    await measure();
+  } finally { await page.close(); }
+});

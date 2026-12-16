@@ -8,6 +8,8 @@ import { parseUnifiedDiff } from "../../components/unified-diff";
 import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { useLocale } from "../../lib/locale";
 import { TurnChangeUndo } from "./turn-change-undo";
+import { previewableEdits } from "../application-preview-request";
+import { ResourceLink, type OpenFile } from "./resource-link";
 import "./turn-changes.css";
 
 function ChangeCounts({ value }: { value: Pick<ThreadChangeSummary, "additions" | "deletions" | "counts_available"> }) {
@@ -42,14 +44,14 @@ function ChangeDiffDialog({ summary, initialIndex, onClose, returnFocusRef }: {
     <section className="v2-change-dialog" role="dialog" aria-modal="true" aria-labelledby={titleID} ref={dialog} tabIndex={-1}>
       <header className="v2-change-dialog-heading">
         <FileDiff size={19} aria-hidden="true" /><h2 id={titleID}>{t("本轮改动", "Changes in this turn")}</h2>
-        <ChangeCounts value={summary} />
+        {summary.counts_available && <ChangeCounts value={summary} />}
         <button aria-label={t("关闭改动", "Close changes")} onClick={onClose} ref={close} type="button"><X size={18} aria-hidden="true" /></button>
       </header>
       <div className="v2-change-dialog-body">
         <nav className="v2-change-file-nav" aria-label={t("改动文件", "Changed files")}>
           {summary.files.map((item, index) => <button aria-current={index === selected ? "true" : undefined}
             key={item.edit_ids[0]} onClick={() => { setSelected(index); setVisibleLines(500); }} title={fileLabel(item)} type="button">
-            <span>{fileLabel(item)}</span><ChangeCounts value={item} />
+            <span>{fileLabel(item)}</span>{item.counts_available && <ChangeCounts value={item} />}
           </button>)}
         </nav>
         <section className="v2-change-detail" aria-label={fileLabel(file)} key={selected}>
@@ -76,8 +78,9 @@ function ChangeDiffDialog({ summary, initialIndex, onClose, returnFocusRef }: {
   </div>, document.body);
 }
 
-export function V2TurnChanges({ client, threadID, runID, sourceEventID }: {
+export function V2TurnChanges({ client, threadID, runID, sourceEventID, deliveredPaths, onOpenFile }: {
   client: APIClient; threadID: string; runID: string; sourceEventID: string;
+  deliveredPaths: ReadonlySet<string>; onOpenFile?: OpenFile;
 }) {
   const { t } = useLocale();
   const container = useRef<HTMLDivElement>(null);
@@ -103,28 +106,34 @@ export function V2TurnChanges({ client, threadID, runID, sourceEventID }: {
   const open = (index: number, trigger: HTMLElement) => { returnFocusRef.current = trigger; setSelected(index); };
 
   if (summary && !summary.files.length && !summary.partial) return null;
+  const singleFile = summary?.files.length === 1 ? summary.files[0] : undefined;
+  const linked = singleFile && !singleFile.destination_path && deliveredPaths.has(singleFile.path);
+  const previewPath = singleFile && !deliveredPaths.size && onOpenFile ? previewableEdits(summary, runID)[0] : undefined;
   return <div ref={container} className="v2-turn-changes-slot">
+    {previewPath && <ul className="v2-delivery-list" aria-label={t("已修改的文件", "Edited file")}>
+      <li><ResourceLink filePath={previewPath} runID={runID} onOpenFile={onOpenFile} showViews>{previewPath}</ResourceLink></li>
+    </ul>}
     {query.isError && <div className="v2-change-load-error" role="status">
       <span>{t("本轮改动加载失败", "Could not load this turn’s changes")}</span>
       <button disabled={query.isFetching} onClick={() => void query.refetch()} type="button">{t("重试", "Retry")}</button>
     </div>}
-    {summary && <section className="v2-turn-changes" aria-label={t("本轮改动", "Changes in this turn")}>
+    {summary && <section className={linked || previewPath ? "v2-turn-changes is-delivery" : "v2-turn-changes"} aria-label={t("本轮改动", "Changes in this turn")}>
       <header className="v2-turn-changes-heading" title={t("本轮已记录的文件编辑", "File edits recorded in this turn")}>
-        <span className="v2-turn-changes-icon"><FileDiff size={21} aria-hidden="true" /></span>
+        {!linked && !previewPath && <span className="v2-turn-changes-icon"><FileDiff size={21} aria-hidden="true" /></span>}
         <div><h3>{summary.files.length ? t(`已编辑 ${summary.file_count} 个文件`, `${summary.file_count} ${summary.file_count === 1 ? "file" : "files"} edited`)
-          : t("本轮改动", "Changes in this turn")}</h3><ChangeCounts value={summary} /></div>
+          : t("本轮改动", "Changes in this turn")}</h3>{summary.counts_available && <ChangeCounts value={summary} />}</div>
         {summary.files.length > 0 && <span className="v2-turn-changes-actions">
           {client.hasWorkspaceCheckpointControl && typeof client.undoThreadChanges === "function" && <TurnChangeUndo client={client} summary={summary} />}
           <button className="v2-turn-changes-review" onClick={(event) => open(0, event.currentTarget)} type="button">{t("查看变更", "View changes")}</button>
         </span>}
       </header>
-      <ul id={listID} className="v2-turn-changes-files">
+      {!linked && (!previewPath || singleFile?.destination_path) && <ul id={listID} className="v2-turn-changes-files">
         {(expanded ? summary.files : summary.files.slice(0, 3)).map((file, index) => <li key={file.edit_ids[0]}>
           <button title={fileLabel(file)} onClick={(event) => open(index, event.currentTarget)} type="button">
-            <span className="v2-turn-changes-path">{fileLabel(file)}</span><ChangeCounts value={file} />
+            <span className="v2-turn-changes-path">{fileLabel(file)}</span>{file.counts_available && <ChangeCounts value={file} />}
           </button>
         </li>)}
-      </ul>
+      </ul>}
       {summary.files.length > 3 && <button className="v2-turn-changes-expand" aria-expanded={expanded} aria-controls={listID}
         onClick={() => setExpanded((value) => !value)} type="button">
         {expanded ? t("收起文件", "Show fewer files") : t(`再显示 ${summary.files.length - 3} 个文件`, `Show ${summary.files.length - 3} more files`)}

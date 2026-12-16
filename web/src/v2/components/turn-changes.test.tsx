@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { APIClient } from "../../api/client";
 import type { ThreadChangeSummary } from "../../api/thread-changes";
+import type { NarrativeEntry } from "../projection/narrative";
 import { V2Narrative } from "./narrative";
 
 afterEach(() => {
@@ -20,7 +21,7 @@ function changes(overrides: Partial<ThreadChangeSummary> = {}): ThreadChangeSumm
     })), ...overrides };
 }
 
-function show(get: ReturnType<typeof vi.fn<(...args: unknown[]) => unknown>>) {
+function show(get: ReturnType<typeof vi.fn<(...args: unknown[]) => unknown>>, files: string[][] = [], onOpenFile = vi.fn()) {
   const client = new APIClient("read-token");
   vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit) => {
     const url = new URL(input, window.location.origin);
@@ -30,11 +31,15 @@ function show(get: ReturnType<typeof vi.fn<(...args: unknown[]) => unknown>>) {
       { headers: { "Content-Type": "application/json" } });
   }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const task = { id: "input-1", inputMessageID: "input-1", runId: "run-1", state: "completed" as const,
+    finalMessageID: "first-reply", changeSourceEventID: "first-reply" };
+  const receipts: NarrativeEntry[] = files.map((paths, index) => ({
+    id: `receipt-${index}`, kind: "files", task, files: paths, runId: "run-1", createdAt: "",
+  }));
   return render(<QueryClientProvider client={queryClient}>
-    <V2Narrative client={client} threadID="thread-1" entries={[{ id: "first-reply", branchSourceID: "last-reply", changeSourceID: "first-reply",
-      kind: "assistant", runId: "run-1", text: "Implemented the changes.", createdAt: "", provisional: false,
-      task: { id: "input-1", inputMessageID: "input-1", runId: "run-1", state: "completed",
-        finalMessageID: "first-reply", changeSourceEventID: "first-reply" } }]} />
+    <V2Narrative client={client} threadID="thread-1" onOpenFile={onOpenFile} entries={[...receipts,
+      { id: "first-reply", branchSourceID: "last-reply", changeSourceID: "first-reply",
+        kind: "assistant", runId: "run-1", text: "Implemented the changes.", createdAt: "", provisional: false, task }]} />
   </QueryClientProvider>);
 }
 
@@ -78,9 +83,11 @@ it("keeps unavailable counts distinct from zero and explains hidden sensitive di
   summary.partial = true;
   show(vi.fn().mockResolvedValue(summary));
   const card = await screen.findByRole("region", { name: "Changes in this turn" });
-  expect(within(card).getAllByText("Counts unavailable")).toHaveLength(2);
+  expect(within(card).queryByText("Counts unavailable")).toBeNull();
+  expect(within(card).queryByText("+0")).toBeNull();
   expect(within(card).getByText("Some change details are unavailable")).toBeInTheDocument();
   await user.click(within(card).getByRole("button", { name: "View changes" }));
+  expect(within(screen.getByRole("dialog")).getByText("Counts unavailable")).toBeInTheDocument();
   expect(screen.getByText("This file contains sensitive content. Its diff and line counts are hidden.")).toBeInTheDocument();
   expect(screen.queryByLabelText("Code diff")).not.toBeInTheDocument();
 });
@@ -94,4 +101,35 @@ it("rejects another reply's summary and retries without replacing the source ide
   await user.click(screen.getByRole("button", { name: "Retry" }));
   await screen.findByText("5 files edited");
   expect(get.mock.calls[1][1]).toEqual({ source_event_id: "first-reply" });
+});
+
+it.each([true, false])("offers one result after the answer with preview, source and diff, has receipts = %s", async (presented) => {
+  const user = userEvent.setup();
+  const onOpenFile = vi.fn();
+  const summary = changes();
+  const file = { ...summary.files[0], path: "index.html" };
+  show(vi.fn().mockResolvedValue({ ...summary, files: [file], file_count: 1, additions: 1, deletions: 1 }),
+    presented ? [[file.path], [file.path]] : [], onOpenFile);
+  const review = await screen.findByRole("button", { name: "View changes" });
+  const link = screen.getByRole("link", { name: file.path });
+  expect(screen.getAllByText(file.path)).toHaveLength(1);
+  expect(screen.getByText("Implemented the changes.").compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const [name, view] of [["Preview", "preview"], ["View source", "source"]]) {
+    const button = screen.getByRole("button", { name });
+    await user.click(button);
+    expect(onOpenFile).toHaveBeenLastCalledWith(expect.objectContaining({ path: file.path, runID: "run-1", view, triggerElement: button }));
+  }
+  await user.click(review);
+  expect(within(screen.getByRole("dialog")).getByText("+new 0")).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(review).toHaveFocus();
+});
+
+it("keeps redacted changes reviewable without promoting them to preview", async () => {
+  const summary = changes();
+  const file = { ...summary.files[0], path: "private.html", diff: "", counts_available: false, reason: "secrets_redacted" };
+  show(vi.fn().mockResolvedValue({ ...summary, files: [file], file_count: 1, counts_available: false, partial: true }));
+  expect(await screen.findByRole("button", { name: "View changes" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  expect(screen.queryByRole("link", { name: file.path })).toBeNull();
 });

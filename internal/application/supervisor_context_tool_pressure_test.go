@@ -151,7 +151,7 @@ func TestSupervisorContextCompactionUnderToolPressurePreservesNativePair(t *test
 		t.Fatalf("the real read result was not recorded: status=%s tool=%s", call.Status, call.ToolName)
 	}
 	// The saved result has the complete metadata. On the wire only the
-	// duplicate page fields may be omitted, and stdout must match exactly.
+	// duplicate page fields and audit-only digests may be omitted, and stdout must match exactly.
 	var expected map[string]json.RawMessage
 	var metadata map[string]string
 	if err := json.Unmarshal([]byte(call.ResultJSON), &expected); err != nil {
@@ -163,7 +163,7 @@ func TestSupervisorContextCompactionUnderToolPressurePreservesNativePair(t *test
 	if metadata["root_fingerprint"] == "" || metadata["path"] != "README.md" {
 		t.Fatal("the saved read receipt lost its original identity")
 	}
-	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "encoding", "newline", "truncated"} {
+	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "encoding", "newline", "truncated", "artifact_stdout_sha256", "capability_generation"} {
 		delete(metadata, key)
 	}
 	expected["metadata"], err = json.Marshal(metadata)

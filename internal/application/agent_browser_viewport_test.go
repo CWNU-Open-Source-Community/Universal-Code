@@ -67,3 +67,26 @@ func TestAgentBrowserStaleDiagnosticPreservesUnknownPriority(t *testing.T) {
 		t.Fatalf("partial input could be misclassified as reusable stale ref: %v", unknown)
 	}
 }
+
+func TestAgentBrowserViewportMismatchDiagnostic(t *testing.T) {
+	cause := errors.Join(browserruntime.ErrAgentBrowserViewportMismatch, errors.New("private-native-data"))
+	err := normalizeAgentBrowserActionError(cause)
+	if !errors.Is(err, browserruntime.ErrAgentBrowserStaleReference) ||
+		agentBrowserFailureReason("FAILED_PRECONDITION", err.Error()) != "browser_viewport_mismatch" ||
+		strings.Contains(err.Error(), "private-native-data") {
+		t.Fatalf("unsafe or ambiguous viewport diagnostic: %v", err)
+	}
+	for _, phrase := range []string{"No input was sent", "layout.viewport", "screenshot.viewport", "point.viewport",
+		"Never use image_width or image_height", "x * viewport.width/image_width", "y * viewport.height/image_height"} {
+		if !strings.Contains(err.Error(), phrase) {
+			t.Fatalf("missing %q in %v", phrase, err)
+		}
+	}
+	unknown := normalizeAgentBrowserActionError(&browserruntime.AgentBrowserActionError{
+		Err: cause, Dispatched: true, OutcomeUnknown: true,
+	})
+	if agentBrowserFailureReason("FAILED_PRECONDITION", unknown.Error()) != "outcome_unknown" ||
+		strings.Contains(unknown.Error(), "No input was sent") {
+		t.Fatalf("partially dispatched input lost unknown outcome: %v", unknown)
+	}
+}

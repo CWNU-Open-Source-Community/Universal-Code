@@ -29,6 +29,8 @@ type specialistToolStore interface {
 	BindSpecialistTools(context.Context, domain.SpecialistToolBinding) error
 	GetSpecialistToolBinding(context.Context, domain.AgentAttemptRef) (domain.SpecialistToolBinding, error)
 	RecordSpecialistToolModelCompleted(context.Context, domain.AgentAttemptRef, llm.ModelAttempt, llm.ChatResponse, string, policy.Decision) (domain.AgentAttempt, error)
+	RecordSpecialistToolFeedback(context.Context, domain.AgentAttemptRef, llm.ModelAttempt, llm.ChatResponse, string) (domain.AgentAttempt, error)
+	SpecialistToolFeedback(context.Context, domain.AgentAttemptRef) (domain.SupervisorToolFeedback, error)
 	ListSpecialistToolRounds(context.Context, domain.AgentAttemptRef) ([]domain.SpecialistToolRound, error)
 	ValidateSpecialistToolDispatch(context.Context, toolgateway.ToolCall, string) error
 	CompleteSpecialistToolCall(context.Context, domain.SpecialistToolCall) error
@@ -52,6 +54,75 @@ func (r *SubagentRunner) WithBatchTools(kernel *BatchDeliveryService, authority 
 	r.batchTools = kernel
 	r.batchAuthority = authority
 	return r
+}
+
+// Preserve the byte identity of admitted receipts. HTML escapes can make
+// an otherwise valid diff (or the outer operation plus diff) exceed its own
+// limit. These records are JSON, never HTML embedded in a script.
+func marshalSpecialistReceipt(value any, limit int) ([]byte, error) {
+	raw, err := json.Marshal(value)
+	if err != nil || len(raw) <= limit {
+		return raw, err
+	}
+	plain, err := marshalSupervisorModelJSON(value)
+	return []byte(plain), err
+}
+
+type specialistEditPreview struct {
+	ApplyArguments *toolgateway.WorkspaceApplyPayload `json:"apply_arguments,omitempty"`
+	fileedit.Preview
+	DiffTruncated bool   `json:"diff_truncated,omitempty"`
+	DiffSHA256    string `json:"diff_sha256,omitempty"`
+	DiffBytes     int    `json:"diff_bytes,omitempty"`
+}
+
+// A small patch may still generate a much larger unified diff. Keep the
+// complete edit in FileEdit. Mark partial views explicitly and keep the
+// identity, review status and exact apply arguments outside the excerpt.
+func (v specialistEditPreview) excerpt() specialistEditPreview {
+	const max = 4096
+	if len(v.Diff) > max && !v.DiffTruncated {
+		v.DiffTruncated = true
+		v.DiffSHA256 = artifact.Hash(v.Diff)
+		v.DiffBytes = len(v.Diff)
+		v.Diff = v.Diff[:max]
+		for !utf8.ValidString(v.Diff) {
+			v.Diff = v.Diff[:len(v.Diff)-1]
+		}
+	}
+	return v
+}
+
+func (v specialistEditPreview) receipt() ([]byte, error) {
+	// Keep existing small receipts byte-for-byte stable.
+	raw, err := json.Marshal(struct {
+		fileedit.Preview
+		Apply *toolgateway.WorkspaceApplyPayload `json:"apply_arguments,omitempty"`
+	}{v.Preview, v.ApplyArguments})
+	if err != nil || len(raw) <= llm.MaxProviderToolResultSize {
+		return raw, err
+	}
+	// In a folded round the first page must still identify the proposal.
+	// Encode the hash-bound handoff before the long diff.
+	plain, err := marshalSupervisorModelJSON(v)
+	if err != nil || len(plain) <= toolgateway.MaxResultStdoutBytes {
+		return []byte(plain), err
+	}
+	return json.Marshal(v.excerpt())
+}
+
+func completedSpecialistReceipt(call domain.SpecialistToolCall, stdout string) any {
+	// For large edits put the outcome before the original input. A child
+	// should not need to page through its entire request to see the result.
+	if (call.Name == string(toolgateway.WorkspaceChangeTool) || call.Name == string(toolgateway.WorkspaceApplyTool)) && len(call.PayloadJSON)+len(stdout) > llm.MaxProviderToolResultSize {
+		return struct {
+			Version   string                          `json:"version"`
+			Status    domain.SupervisorToolCallStatus `json:"status"`
+			Result    json.RawMessage                 `json:"result"`
+			Operation json.RawMessage                 `json:"operation"`
+		}{domain.SpecialistToolsVersion, call.Status, json.RawMessage(stdout), json.RawMessage(call.PayloadJSON)}
+	}
+	return map[string]any{"version": domain.SpecialistToolsVersion, "status": call.Status, "operation": json.RawMessage(call.PayloadJSON), "result": json.RawMessage(stdout)}
 }
 
 type specialistWorkspaceExecutor struct {
@@ -159,10 +230,7 @@ func (e *specialistWorkspaceExecutor) ExecuteSpecialistTool(ctx context.Context,
 			if applyAction == fileedit.OperationReplace {
 				applyAction = "propose_patch"
 			}
-			value = struct {
-				fileedit.Preview
-				ApplyArguments toolgateway.WorkspaceApplyPayload `json:"apply_arguments"`
-			}{Preview: v.Value, ApplyArguments: toolgateway.WorkspaceApplyPayload{
+			value = specialistEditPreview{Preview: v.Value, ApplyArguments: &toolgateway.WorkspaceApplyPayload{
 				Version: toolgateway.AgentCodeRegistryVersion, EditID: v.Value.ID,
 				ExpectedAction: applyAction, ExpectedOriginalSHA256: v.Value.OriginalHash,
 				ExpectedProposedSHA256: v.Value.ProposedHash}}
@@ -173,7 +241,7 @@ func (e *specialistWorkspaceExecutor) ExecuteSpecialistTool(ctx context.Context,
 			if err != nil {
 				return nil, err
 			}
-			value = v.Value
+			value = specialistEditPreview{Preview: v.Value}
 		case "git_status":
 			v, err := e.batch.BatchGitStatus(ctx, BatchDeliveryGitRequest{Authority: authority})
 			if err != nil {
@@ -245,6 +313,9 @@ func (e *specialistWorkspaceExecutor) ExecuteSpecialistTool(ctx context.Context,
 	// Recheck the active lease after reads before returning observations.
 	if err := e.store.ValidateSpecialistToolDispatch(ctx, call, e.binding.Mode); err != nil {
 		return nil, err
+	}
+	if edit, ok := value.(specialistEditPreview); ok {
+		return edit.receipt()
 	}
 	return json.Marshal(value)
 }
@@ -369,6 +440,20 @@ func specialistToolProviderResult(call domain.SpecialistToolCall) string {
 	for !utf8.ValidString(preview) {
 		preview = preview[:len(preview)-1]
 	}
+	var edit *specialistEditPreview
+	if call.Status == domain.SupervisorToolCompleted && call.ErrorCode == "" &&
+		(call.Name == string(toolgateway.WorkspaceChangeTool) || call.Name == string(toolgateway.WorkspaceApplyTool)) {
+		var sealed struct {
+			Result specialistEditPreview `json:"result"`
+		}
+		if json.Unmarshal([]byte(call.ResultJSON), &sealed) == nil && sealed.Result.ID != "" {
+			view := sealed.Result.excerpt()
+			if data, err := json.Marshal(view); err == nil && len(data) <= llm.MaxProviderToolResultSize/2 {
+				edit = &view
+				preview = "" // The raw prefix is the input operation, not the outcome.
+			}
+		}
+	}
 	raw, _ := json.Marshal(struct {
 		Status       domain.SupervisorToolCallStatus `json:"status"`
 		ErrorCode    string                          `json:"error_code,omitempty"`
@@ -376,9 +461,10 @@ func specialistToolProviderResult(call domain.SpecialistToolCall) string {
 		Truncated    bool                            `json:"truncated"`
 		ResultSHA256 string                          `json:"result_sha256"`
 		ResultBytes  int                             `json:"result_bytes"`
-		Preview      string                          `json:"preview"`
+		Preview      string                          `json:"preview,omitempty"`
+		Result       *specialistEditPreview          `json:"result,omitempty"`
 		Notice       string                          `json:"notice"`
-	}{call.Status, call.ErrorCode, call.CallID, true, artifact.Hash(call.ResultJSON), len(call.ResultJSON), preview,
+	}{call.Status, call.ErrorCode, call.CallID, true, artifact.Hash(call.ResultJSON), len(call.ResultJSON), preview, edit,
 		"Tool result exceeds the provider message limit; use specialist_result_read with this tool_call_id as call_id, part=result, result_sha256 as expected_sha256, offset=0 and limit=1024 for the durable result. Do not repeat the original tool."})
 	return string(raw)
 }
@@ -417,6 +503,10 @@ func (r *SubagentRunner) stepNativeTools(ctx context.Context, result *Specialist
 	request.Tools = nil
 	for _, definition := range toolgateway.SpecialistNativeToolDefinitions(r.batchTools != nil) {
 		request.Tools = append(request.Tools, llm.ToolSpec{Name: string(definition.Name), Description: definition.Description, Parameters: definition.InputSchema})
+	}
+	feedback, err := executor.store.SpecialistToolFeedback(ctx, ref)
+	if err != nil {
+		return r.failAttempt(ctx, result, ref, err)
 	}
 	state := specialistModelBudgetState{}
 	for {
@@ -467,9 +557,13 @@ func (r *SubagentRunner) stepNativeTools(ctx context.Context, result *Specialist
 				return r.failAttempt(ctx, result, ref, err)
 			}
 		}
-		if len(rounds) == domain.MaxSpecialistToolRounds {
+		limited := len(rounds)+feedback.RejectedRounds >= domain.MaxSpecialistToolRounds
+		if fact := agentToolFeedbackFact(feedback, len(rounds), !limited && len(native.Tools) > 0); fact != "" {
+			native.Messages[0].Content += "\n\n" + fact
+		}
+		if limited {
 			native.Tools = nil
-			native.Messages = append(native.Messages, llm.Message{Role: "system", Content: "The child tool-round limit is reached. Return the final specialist_lifecycle.v1 result using observed evidence."})
+			native.Messages = append(native.Messages, llm.Message{Role: "system", Content: specialistToolBoundaryInstruction})
 		}
 		child, err = r.store.GetAgentNode(ctx, child.ID)
 		if err != nil {
@@ -519,7 +613,7 @@ func (r *SubagentRunner) stepNativeTools(ctx context.Context, result *Specialist
 		if !briefFound {
 			return r.failAttempt(ctx, result, ref, errors.New("child tool request lost its authenticated task brief"))
 		}
-		if err := verifyNativeSpecialistRequest(prepared, input, rounds[through:], len(rounds) == domain.MaxSpecialistToolRounds); err != nil {
+		if err := verifyNativeSpecialistRequest(prepared, input, rounds[through:], limited); err != nil {
 			return r.failAttempt(ctx, result, ref, err)
 		}
 		call, err := r.callModelWithRetry(ctx, run, ref, modelRef, prepared, audit, timeLimit, 0, &state, skillGuidance)
@@ -541,31 +635,34 @@ func (r *SubagentRunner) stepNativeTools(ctx context.Context, result *Specialist
 		}
 		response := call.Response
 		if len(response.ToolCalls) > 0 {
-			if child.Worker != nil {
-				response.ToolCalls, err = currentCatalogue.normalizeCommandCalls(response.ToolCalls)
-				if err != nil {
-					return r.failNativeResponse(ctx, result, ref, call.Attempt, response.Usage, err)
-				}
-			}
-			decision := r.checker.CheckText("specialist_assistant_response", response.Text)
 			eventCtx, cancel := specialistEventContext(ctx)
-			charged, recordErr := executor.store.RecordSpecialistToolModelCompleted(eventCtx, ref, call.Attempt, *response, input, decision)
+			call.Attempt.Outcome = llm.OutcomeSuccess
+			charged, rejected, recordErr := r.recordSpecialistProposal(eventCtx, executor.store, ref, call.Attempt, *response, input, prepared.Tools, currentCatalogue)
 			if recordErr != nil {
 				cancel()
 				return r.failNativeResponse(ctx, result, ref, call.Attempt, response.Usage, recordErr)
 			}
 			result.Usage = charged.Usage
-			if recordErr == nil && r.monetary != nil {
+			if r.monetary != nil {
 				_, recordErr = r.monetary.SettleModelCall(eventCtx, run.ID, domain.MonetaryScopeSpecialist, call.Attempt, response.Usage, len(response.ToolCalls))
 			}
 			cancel()
 			if recordErr != nil {
 				return r.failAttempt(ctx, result, ref, recordErr)
 			}
-			result.Usage = charged.Usage
 			result.ModelOutcome = llm.OutcomeSuccess
 			if tokenLimit > 0 && charged.Usage.TotalTokens > tokenLimit {
 				return r.failAttempt(ctx, result, ref, apperror.New(apperror.CodeResourceExhausted, "child tool response exhausted its token allocation"))
+			}
+			if rejected {
+				feedback, err = executor.store.SpecialistToolFeedback(ctx, ref)
+				if err != nil {
+					return r.failAttempt(ctx, result, ref, err)
+				}
+				if err := verifyAgentToolFeedback(feedback, call.Attempt); err != nil {
+					return r.failAttempt(ctx, result, ref, err)
+				}
+				continue
 			}
 			if child.Worker != nil {
 				continue
@@ -575,7 +672,7 @@ func (r *SubagentRunner) stepNativeTools(ctx context.Context, result *Specialist
 				return r.failAttempt(ctx, result, ref, err)
 			}
 			for _, c := range rounds[len(rounds)-1].Calls {
-				payload, err := json.Marshal(toolgateway.SpecialistToolPayload{Tool: c.Name, Arguments: json.RawMessage(c.PayloadJSON)})
+				payload, err := toolgateway.MarshalSpecialistToolPayload(toolgateway.SpecialistToolPayload{Tool: c.Name, Arguments: json.RawMessage(c.PayloadJSON)})
 				if err != nil {
 					return r.failAttempt(ctx, result, ref, err)
 				}
@@ -596,9 +693,9 @@ func (r *SubagentRunner) stepNativeTools(ctx context.Context, result *Specialist
 					c.ErrorCode = "failed_precondition"
 					receipt = map[string]any{"status": c.Status, "message": "child tool returned no result"}
 				} else {
-					receipt = map[string]any{"version": domain.SpecialistToolsVersion, "status": c.Status, "operation": json.RawMessage(c.PayloadJSON), "result": json.RawMessage(outcome.Result.Stdout)}
+					receipt = completedSpecialistReceipt(c, outcome.Result.Stdout)
 				}
-				raw, encodeErr := json.Marshal(receipt)
+				raw, encodeErr := marshalSpecialistReceipt(receipt, domain.MaxSupervisorToolResultBytes)
 				if encodeErr != nil {
 					return r.failAttempt(ctx, result, ref, encodeErr)
 				}

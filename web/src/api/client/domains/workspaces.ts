@@ -235,13 +235,13 @@ export class WorkspacesClient {
   }
 
   async workspaceExplore(workspaceID: string, path = ".",
-    signal?: AbortSignal): Promise<WorkspaceExplorerView> {
+    signal?: AbortSignal, preview?: "static"): Promise<WorkspaceExplorerView> {
     if (!boundedIdentity(workspaceID) || !validWorkspaceRelativePath(path)) {
       throw new Error("A normalized Workspace identity and Go-issued relative path are required");
     }
     return parseWorkspaceExplorer(await this.transport.get<unknown>(
-      `/workspaces/${encodeURIComponent(workspaceID)}/explore`, { path }, signal,
-    ), workspaceID, path);
+      `/workspaces/${encodeURIComponent(workspaceID)}/explore`, preview ? { path, preview } : { path }, signal,
+    ), workspaceID, path, preview);
   }
 
   async workspaceSearch(workspaceID: string, query: string,

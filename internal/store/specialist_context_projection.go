@@ -169,13 +169,16 @@ func (s *SQLiteStore) ClaimSpecialistContextRecovery(ctx context.Context, ref do
 	return true, tx.Commit()
 }
 
-// The one classified rejection starts a new bounded transport group. Global
-// model numbering and accounting remain monotonic, even with MaxAttempts=1.
+// Match the phase sequence trigger. A preflight rejection ends its whole
+// transport group. A context recovery exempts just its classified source, even
+// when it also falls before a later feedback boundary.
 func specialistContextTransportCountTx(ctx context.Context, tx *sql.Tx, attemptID string, round, repair, count int) (int, error) {
 	var recovered int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM specialist_context_projections p JOIN specialist_model_calls c
- ON c.agent_attempt_id=p.agent_attempt_id AND c.model_attempt_number=p.rejected_model
- WHERE p.agent_attempt_id=? AND c.tool_round=? AND c.protocol_repair=? AND c.status='failed'`, attemptID, round, repair).Scan(&recovered)
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM specialist_model_calls
+		WHERE agent_attempt_id=? AND tool_round=? AND protocol_repair=?
+		AND (model_attempt_number <= (SELECT MAX(model_attempt) FROM specialist_tool_feedback WHERE agent_attempt_id=?)
+			OR model_attempt_number = (SELECT rejected_model FROM specialist_context_projections WHERE agent_attempt_id=?))`,
+		attemptID, round, repair, attemptID, attemptID).Scan(&recovered)
 	return count - recovered, err
 }
 

@@ -172,6 +172,9 @@ func threadActivityToolLabel(name toolgateway.ToolName) string {
 		toolgateway.BrowserClickTool: "点击页面元素", toolgateway.BrowserTypeTool: "填写页面输入",
 		toolgateway.BrowserScreenshotTool: "截取页面画面",
 		toolgateway.BrowserMoveTool:       "移动页面指针",
+		toolgateway.BrowserScrollTool:     "滚动页面",
+		toolgateway.BrowserKeyTool:        "发送按键",
+		toolgateway.BrowserUploadTool:     "上传工作区文件",
 	}
 	if label := labels[name]; label != "" {
 		return label
@@ -245,10 +248,14 @@ func projectThreadActivityInput(value *ThreadActivityToolFacts, name toolgateway
 		}
 		var input struct {
 			toolgateway.BrowserActionPayload
-			Point *toolgateway.AgentBrowserPoint `json:"point"`
+			Point         *toolgateway.AgentBrowserPoint `json:"point"`
+			WorkspacePath string                         `json:"workspace_path"`
 		}
 		_ = json.Unmarshal(canonical, &input)
 		value.Target = safeThreadActivityURL(input.URL)
+		if name == toolgateway.BrowserNavigateTool && input.WorkspacePath != "" {
+			value.Target = safeThreadActivityPath(input.WorkspacePath)
+		}
 		if input.Point != nil {
 			value.Target = fmt.Sprintf("(%g, %g)", input.Point.X, input.Point.Y)
 		}

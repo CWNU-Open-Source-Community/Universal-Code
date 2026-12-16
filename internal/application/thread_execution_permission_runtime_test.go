@@ -198,17 +198,30 @@ func TestDeferredSameFullConfirmationBindsNextExplicitInputWithoutRevokingBusyRu
 		!capabilities.RuntimeAuthority.AllowsRunAuthorizationFence(run.ID, fence) {
 		t.Fatal("deferred confirmation revoked the busy Full Run")
 	}
-	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{textResponse(rootActionResponse(domain.RootActionFinish, "Full successor replied", "done", ""))}}
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{textResponse(rootActionResponse(domain.RootActionFinish, "Current Run replied after the wait", "done", ""))}}
 	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
 	router.RegisterProvider(provider)
 	execution := application.NewRunExecutionHandoffWithRuntime(st, router, policy.NewDefaultChecker(), application.RunRuntimeDependencies{ExecutionCapabilities: capabilities}).WithGeneratedContextCompaction(false)
 	turns := application.NewThreadTurnServiceWithExecutionCapabilities(st, application.NewRunLifecycleControlService(st), execution, capabilities)
-	if _, err := turns.Execute(t.Context(), input); err == nil || len(provider.Requests()) != 0 {
-		t.Fatalf("a new input displaced the leased approval wait: requests=%d err=%v", len(provider.Requests()), err)
+	queued, err := turns.Execute(t.Context(), input)
+	if err != nil || queued.Submission.Thread.ID != input.ThreadID || queued.Submission.Run.ID != run.ID ||
+		queued.Submission.Run.SessionID != run.SessionID || queued.Submission.SuccessorCreated ||
+		queued.Submission.Run.Status != domain.RunWaitingApproval || queued.Submission.Message.Status != domain.OperatorSteeringPending ||
+		queued.Execution != nil || queued.ExecutionStarted || queued.ModelCalled || queued.ToolCalled || len(provider.Requests()) != 0 {
+		t.Fatalf("a queued input displaced the leased approval wait: %+v err=%v", queued, err)
+	}
+	waiting, err := st.GetApprovalByProposal(t.Context(), outcome.Proposal.ID)
+	if err != nil || waiting.ID != record.ID || waiting.Version != record.Version || waiting.Status != approval.StatusPending {
+		t.Fatalf("queueing changed the existing approval: %+v err=%v", waiting, err)
+	}
+	owner, found, err := st.GetRunExecutionLease(t.Context(), run.ID)
+	if err != nil || !found || !owner.ActiveAt(time.Now().UTC()) || owner.LeaseID != lease.Lease.LeaseID ||
+		owner.Generation != lease.Lease.Generation || owner.OwnerID != lease.Lease.OwnerID {
+		t.Fatalf("queueing changed the active owner: %+v err=%v", owner, err)
 	}
 	unchanged, err := st.GetRunExecutionPermission(t.Context(), run.ID)
 	if err != nil || unchanged.ID != current.ID || !capabilities.RuntimeAuthority.AllowsRunAuthorizationFence(run.ID, fence) {
-		t.Fatalf("blocked successor changed current permission or fence: %+v err=%v", unchanged, err)
+		t.Fatalf("queued input changed current permission or fence: %+v err=%v", unchanged, err)
 	}
 	if _, _, err := st.ReleaseRunExecutionLease(t.Context(), lease.Lease); err != nil {
 		t.Fatal(err)
@@ -224,12 +237,14 @@ func TestDeferredSameFullConfirmationBindsNextExplicitInputWithoutRevokingBusyRu
 		t.Fatal(err)
 	}
 	result, err := turns.Execute(t.Context(), input)
-	if err != nil || result.Submission.Run.ID == run.ID || len(provider.Requests()) != 1 {
-		t.Fatalf("same-mode deferred grant did not advance after the wait ended: run=%s requests=%d err=%v", result.Submission.Run.ID, len(provider.Requests()), err)
+	if err != nil || result.Submission.Run.ID != run.ID || result.Submission.Run.SessionID != run.SessionID ||
+		result.Submission.SuccessorCreated || result.Submission.Message.ID != queued.Submission.Message.ID || len(provider.Requests()) != 1 {
+		t.Fatalf("same-mode deferred grant required a successor after the wait ended: run=%s requests=%d err=%v", result.Submission.Run.ID, len(provider.Requests()), err)
 	}
 	bound, err := st.GetRunExecutionPermission(t.Context(), result.Submission.Run.ID)
-	if err != nil || !capabilities.RuntimeAuthority.AllowsThreadFullAccess(pending.Permission, &bound) {
-		t.Fatalf("same-mode Full successor is not active: %+v err=%v", bound, err)
+	if err != nil || bound.ID == current.ID || !capabilities.RuntimeAuthority.AllowsThreadFullAccess(pending.Permission, &bound) ||
+		capabilities.RuntimeAuthority.AllowsRunAuthorizationFence(run.ID, fence) {
+		t.Fatalf("same-mode Full did not rotate the current Run binding: %+v err=%v", bound, err)
 	}
 }
 
@@ -493,10 +508,14 @@ func TestDeferredThreadEscalationPreservesCurrentRunAuthorizationFence(t *testin
 		t.Fatal(err)
 	}
 
+	lease := acquireTestRunExecutionLease(t, ctx, state, run.ID)
+	if _, err := state.BeginSupervisorTurn(ctx, lease, "hold the current approval snapshot"); err != nil {
+		t.Fatal(err)
+	}
 	full, err := service.Change(ctx, application.ChangeThreadExecutionPermissionRequest{
 		ThreadID: threadRecord.ID, Mode: string(domain.RunExecutionPermissionFull),
 		OperationKey: "thread-deferred-full-operation-0001", RequestedBy: "test_operator",
-		Reason: "use Full on the next Run", ConfirmFull: true,
+		Reason: "use Full at the next safe boundary", ConfirmFull: true,
 	})
 	if err != nil || full.CurrentRunEffect != domain.ThreadExecutionPermissionDeferred {
 		t.Fatalf("Full preference was not deferred: result=%+v err=%v", full, err)

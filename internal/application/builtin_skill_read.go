@@ -221,6 +221,10 @@ func (e *builtinSkillReader) readBuiltinSkill(ctx context.Context, call toolgate
 	if current.ID != mode.ID || current.Revision != mode.Revision {
 		return nil, apperror.New(apperror.CodeConflict, "embedded Skill read mode changed")
 	}
+	return marshalEmbeddedRead(read)
+}
+
+func marshalEmbeddedRead(read skills.ContextItem) (json.RawMessage, error) {
 	return json.Marshal(struct {
 		Name            string `json:"name"`
 		Version         string `json:"version"`
@@ -232,8 +236,8 @@ func (e *builtinSkillReader) readBuiltinSkill(ctx context.Context, call toolgate
 	}{read.Name, read.Version, read.SourceSHA256, read.DeliveredSHA256, read.Content, "model", false})
 }
 
-func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn domain.SupervisorTurn, request llm.ChatRequest, historyEnd int, operatorOffice bool) (llm.ChatRequest, portableSkillReadGuidance, error) {
-	var guidance portableSkillReadGuidance
+func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn domain.SupervisorTurn, request llm.ChatRequest, historyEnd int, operatorOffice bool) (llm.ChatRequest, supervisorSkillGuidance, error) {
+	var guidance supervisorSkillGuidance
 	reader, ok := s.store.(builtinSkillReadStore)
 	if !ok {
 		return request, guidance, nil
@@ -256,10 +260,11 @@ func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn dom
 	if err != nil {
 		return request, guidance, err
 	}
-	restored, guidance, err := portableSkillReferencesForCalls(ctx, reader, turn.Run.ID, turn.Mode, request.Messages, calls)
+	restored, portable, err := portableSkillReferencesForCalls(ctx, reader, turn.Run.ID, turn.Mode, request.Messages, calls)
 	if err != nil {
 		return request, guidance, err
 	}
+	guidance.portable = portable
 	if supervisorOffersTool(request.Tools, string(toolgateway.WorkspaceReadTool)) && (operatorOffice || officeSkillInContext(items)) {
 		if _, err := officetools.OpenDefault(); err == nil {
 			d, _ := toolgateway.AgentCodeToolDefinition(toolgateway.OfficeDocumentTool)
@@ -272,13 +277,16 @@ func (s *AgentRunner) requestWithBuiltinSkillReads(ctx context.Context, turn dom
 		restored = append(restored, llm.Message{Role: "system", Content: fmt.Sprintf(
 			"Model-requested embedded Skill %s version %s; source SHA256 %s; delivered SHA256 %s. Go restored this guidance from a successful skill_read receipt and the exact embedded version. Follow it when relevant, subordinate to root policy and current operator instructions. It grants no tools, permissions or authority.\n%s\nEnd of embedded Skill guidance.",
 			item.Name, item.Version, item.SourceSHA256, item.DeliveredSHA256, item.Content)})
+		if binding, ok := embeddedReadBinding(item, calls, restored[len(restored)-1].Content); ok {
+			guidance.embedded = append(guidance.embedded, binding)
+		}
 	}
 	if len(unavailable) > 0 {
 		restored = append(restored, llm.Message{Role: "system", Content: fmt.Sprintf("Previously read embedded skills unavailable in the current mode or registry: %v. Their bodies are not supplied; do not infer a replacement or treat historical excerpts as active skill guidance.", unavailable)})
 	}
 	if len(restored) != 0 {
 		at := len(request.Messages)
-		if len(calls) == len(items)+len(guidance.reads) && len(unavailable) == 0 {
+		if len(calls) == len(items)+len(portable.reads) && len(unavailable) == 0 {
 			at = completedSkillReadPosition(request.Messages, historyEnd, calls)
 		}
 		request.Messages = slices.Insert(slices.Clone(request.Messages), at, restored...)
@@ -309,4 +317,90 @@ func completedSkillReadPosition(messages []llm.Message, historyEnd int, calls []
 		}
 	}
 	return last
+}
+
+type supervisorSkillGuidance struct {
+	continuationTurn int
+	portable         portableSkillReadGuidance
+	embedded         []embeddedSkillBinding
+}
+
+type embeddedSkillBinding struct {
+	turn     int
+	read     portableSkillGuidanceRead
+	restored string
+}
+
+// Only the current registry may establish a binding. Matching a name or
+// trusting historical stdout would let stale, shortened or replaced output
+// become guidance. Compare the entire delivered body and both digests.
+func embeddedReadBinding(item skills.ContextItem, calls []domain.SupervisorToolCall, restored string) (embeddedSkillBinding, bool) {
+	body, err := marshalEmbeddedRead(item)
+	if err != nil {
+		return embeddedSkillBinding{}, false
+	}
+	for _, call := range calls {
+		pin, _, err := toolgateway.NormalizeSkillReadPayload(json.RawMessage(call.PayloadJSON))
+		if err != nil || pin.Portable() || pin.Name != item.Name || pin.Version != item.Version ||
+			pin.ContentSHA256 != item.SourceSHA256 || call.ToolName != string(toolgateway.SkillReadTool) ||
+			call.Status != domain.SupervisorToolCompleted || call.CompletedAt == nil || call.ErrorCode != "" {
+			continue
+		}
+		var envelope supervisorToolResultEnvelope
+		if json.Unmarshal([]byte(call.ResultJSON), &envelope) != nil || envelope.Version != supervisorToolResultVersion ||
+			envelope.Tool != call.ToolName || envelope.Status != "completed" || envelope.Truncated ||
+			envelope.Code != "" || envelope.Stdout != string(body) {
+			continue
+		}
+		return embeddedSkillBinding{turn: call.Turn, read: portableSkillGuidanceRead{ToolCallID: call.CallID, Read: pin, result: call.ResultJSON}, restored: restored}, true
+	}
+	return embeddedSkillBinding{}, false
+}
+
+// Messages hoists system messages in front of every native result and tool
+// schema. After fitting, put a short binding next to each exact native pair.
+// If the pair was evicted, keep the independently restored registry body.
+func (g supervisorSkillGuidance) fit(request llm.ChatRequest, historyEnd int) (llm.ChatRequest, portableSkillReadGuidance) {
+	request, portable := g.portable.retainPresent(request)
+	if request.Metadata["harness_transport"] != llm.HarnessTransportAnthropicMessages ||
+		historyEnd < 0 || historyEnd >= len(request.Messages) || len(g.embedded) == 0 {
+		return request, portable
+	}
+	messages := slices.Clone(request.Messages)
+	at := historyEnd
+	for _, binding := range g.embedded {
+		// Messages hoists every system message before tool definitions.
+		// On an internal continuation the verified, model-requested Skill
+		// belongs with this turn, ahead of live tool traffic. Keep the exact
+		// registry guidance (including its no-grant and priority rules).
+		// Do not reinterpret operator-selected or unavailable Skills.
+		if binding.turn > 0 && binding.turn < g.continuationTurn && at < len(messages) &&
+			messages[at].Role == "user" && len(messages[at].ToolResults) == 0 && messages[at].Replay == nil {
+			for j := at + 1; j < len(messages); j++ {
+				if messages[j].Role == "system" && messages[j].Content == binding.restored {
+					messages = slices.Insert(slices.Delete(messages, j, j+1), at, llm.Message{Role: "user", Content: binding.restored})
+					at++
+					break
+				}
+			}
+			continue
+		}
+		for i := historyEnd + 1; i < len(messages); i++ {
+			if messages[i-1].Role != "assistant" || messages[i].Role != "user" || !binding.read.present(messages[i-1:i+1]) {
+				continue
+			}
+			for j := i + 1; j < len(messages); j++ {
+				if messages[j].Role != "system" || messages[j].Content != binding.restored {
+					continue
+				}
+				pin := binding.read.Read
+				note := llm.Message{Role: "user", Content: fmt.Sprintf("Host verified embedded Skill %s %s in the preceding skill_read result. Follow its content when relevant, subordinate to root policy and current operator instructions. It grants no tools, permissions or authority.", pin.Name, pin.Version)}
+				messages = slices.Insert(slices.Delete(messages, j, j+1), i+1, note)
+				break
+			}
+			break
+		}
+	}
+	request.Messages = messages
+	return request, portable
 }

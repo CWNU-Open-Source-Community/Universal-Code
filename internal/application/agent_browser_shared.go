@@ -3,10 +3,11 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
+
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/browserruntime"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
-	"time"
 )
 
 func (s *AgentBrowserService) startRuntime(ctx context.Context, a toolgateway.AgentBrowserCallAuthority, slot *agentBrowserSlot) (agentBrowserRuntime, error) {
@@ -22,9 +23,31 @@ func (s *AgentBrowserService) startRuntime(ctx context.Context, a toolgateway.Ag
 		if err != nil {
 			return nil, err
 		}
-		return browserruntime.AttachAgentBrowser(ctx, request, page)
+		attached, err := browserruntime.AttachAgentBrowser(ctx, request, page)
+		if err != nil {
+			// Attach already released the lease or reported pending cleanup.
+			// Converting its nil pointer to agentBrowserRuntime would leave a
+			// non-nil interface and make the caller cancel a nonexistent handle.
+			return nil, err
+		}
+		return attached, nil
 	}
 	return s.launch(ctx, request)
+}
+
+func (slot *agentBrowserSlot) failStartLocked(err error) error {
+	slot.closed = true
+	slot.view.State = "failed"
+	slot.view.UpdatedAt = time.Now().UTC()
+	failure := normalizeAgentBrowserActionError(err)
+	slot.view.FailureReason = failure.Error()
+	var launchFailure *browserruntime.AgentBrowserLaunchError
+	if errors.As(err, &launchFailure) && launchFailure.Cleanup.SessionID == slot.authority.BrowserSessionID {
+		receipt := launchFailure.Cleanup
+		receipt.CleanupPending = !receipt.Complete()
+		slot.view.Cleanup = &receipt
+	}
+	return failure
 }
 
 // AttachSharedPage is an operator-only composition entry point. It grants no
@@ -61,21 +84,11 @@ func (s *AgentBrowserService) AttachSharedPage(ctx context.Context, runID string
 	s.mu.Unlock()
 	runtime, err := s.startRuntime(ctx, a, slot)
 	if err != nil {
-		if runtime != nil {
-			runtime.Cancel()
-		}
 		s.mu.Lock()
-		slot.closed = true
-		slot.view.State = "failed"
-		slot.view.FailureReason = err.Error()
-		var failure *browserruntime.AgentBrowserLaunchError
-		if errors.As(err, &failure) && failure.Cleanup.SessionID == a.BrowserSessionID {
-			receipt := failure.Cleanup
-			slot.view.Cleanup = &receipt
-		}
+		failure := slot.failStartLocked(err)
 		view := s.projectSlotLocked(slot)
 		s.mu.Unlock()
-		return view, err
+		return view, failure
 	}
 	s.mu.Lock()
 	retired := s.closed || slot.closed || s.slots[agentBrowserSlotKey(a)] != slot

@@ -124,6 +124,8 @@ type DiagnosticResult struct {
 	ResponseContentReturned bool
 	QualificationStatus     string
 	DurationMillis          int64
+	UpstreamHTTPStatus      int
+	SuggestedTransport      string
 }
 
 type RouteSettingReader interface {
@@ -512,11 +514,11 @@ func (r *Registry) Diagnose(ctx context.Context, provider string,
 		return DiagnosticResult{}, errors.New("diagnostic Provider model is unavailable")
 	}
 	r.probeOllamaCapabilities(ctx, provider, model)
-	providerStatus, _, known := r.providerModelStatus(provider, model)
+	binding, _, known := r.providerForProbe(provider, model)
 	if !known {
 		return DiagnosticResult{}, errors.New("diagnostic Provider model is unavailable")
 	}
-	if providerStatus == ProviderNotConfigured {
+	if binding.Status == ProviderNotConfigured {
 		return DiagnosticResult{
 			ProtocolVersion: DiagnosticProtocolVersion,
 			Provider:        provider, Model: model, Status: DiagnosticUnreachable,
@@ -525,10 +527,10 @@ func (r *Registry) Diagnose(ctx context.Context, provider string,
 			QualificationStatus: QualificationStatusNotConfigured,
 		}, nil
 	}
-	if providerStatus != ProviderAvailable {
+	if binding.Status != ProviderAvailable {
 		return DiagnosticResult{}, errors.New("diagnostic Provider model is unavailable")
 	}
-	networkRequired := r.providerNetworkRequired(provider)
+	ref := llm.ModelRef{Provider: provider, Model: model}
 	diagnosticCtx, cancel := context.WithTimeout(ctx, DiagnosticTimeout)
 	defer cancel()
 	started := time.Now()
@@ -536,17 +538,18 @@ func (r *Registry) Diagnose(ctx context.Context, provider string,
 		ProtocolVersion: DiagnosticProtocolVersion,
 		Provider:        provider, Model: model, Status: DiagnosticUnreachable,
 		FailureReason:           llm.ProviderFailureNone,
-		NetworkRequestAttempted: networkRequired, ModelCalled: true,
+		NetworkRequestAttempted: binding.NetworkRequired, ModelCalled: true,
 		ToolCalled: false, ResponseContentReturned: false,
 	}
-	response, err := r.router.ChatModelRef(diagnosticCtx,
-		llm.ModelRef{Provider: provider, Model: model}, llm.ChatRequest{
-			Model: model,
-			Messages: []llm.Message{{Role: "user",
-				Content: "Reply with one short acknowledgement for a connectivity diagnostic."}},
-			Temperature: 0, MaxTokens: diagnosticMaxTokens,
-			Metadata: map[string]string{"purpose": "connectivity_diagnostic"},
-		})
+	// Exercise the same transport and terminal checks as qualification.
+	// An endpoint can accept batch requests yet reject the task stream, or vice versa.
+	response, err := collectHarnessProbeStream(diagnosticCtx, r.router, ref, llm.ChatRequest{
+		Model: model,
+		Messages: []llm.Message{{Role: "user",
+			Content: "Reply with one short acknowledgement for a connectivity diagnostic."}},
+		Temperature: 0, MaxTokens: diagnosticMaxTokens,
+		Metadata: map[string]string{"purpose": "connectivity_diagnostic"},
+	})
 	result.DurationMillis = time.Since(started).Milliseconds()
 	if result.DurationMillis < 0 {
 		result.DurationMillis = 0
@@ -561,9 +564,17 @@ func (r *Registry) Diagnose(ctx context.Context, provider string,
 		result.FailureReason = providerErr.Reason
 		result.Retryable = outcome.Retryable()
 		result.QualificationStatus = QualificationStatusFor(outcome, providerErr.Reason)
+		result.UpstreamHTTPStatus = probeHTTPStatus(providerErr, binding.NetworkRequired)
+		if r.responsesOnly(diagnosticCtx, binding, ref, result) {
+			result.SuggestedTransport = llm.HarnessTransportOpenAIResponses
+			result.QualificationStatus = QualificationStatusProtocolMismatch
+			result.FailureReason = llm.ProviderFailureProtocolIncompatible
+			result.Outcome = string(llm.OutcomePermanent)
+			result.Retryable = false
+		}
 		return result, nil
 	}
-	if response == nil || strings.TrimSpace(response.Provider) != provider {
+	if response == nil || strings.TrimSpace(response.Provider) != provider || len(response.ToolCalls) != 0 || strings.TrimSpace(response.Text) == "" {
 		result.Outcome = string(llm.OutcomeInvalidResponse)
 		result.FailureReason = llm.ProviderFailureProtocolIncompatible
 		result.QualificationStatus = QualificationStatusProtocolMismatch
@@ -574,6 +585,39 @@ func (r *Registry) Diagnose(ctx context.Context, provider string,
 	result.FailureReason = llm.ProviderFailureNone
 	result.QualificationStatus = QualificationStatusAvailable
 	return result, nil
+}
+
+func probeHTTPStatus(failure *llm.ProviderError, network bool) int {
+	if network && failure.StatusCode >= 400 && failure.StatusCode <= 599 {
+		return failure.StatusCode
+	}
+	return 0
+}
+
+// Only ask the bound catalog, never try another inference route or disclose
+// a gateway error. A missing hint must leave the original failure intact.
+func (r *Registry) responsesOnly(ctx context.Context, binding ProviderAvailability, ref llm.ModelRef, result DiagnosticResult) bool {
+	if !binding.Custom || binding.Transport != ProviderTransportOpenAIChatCompletions || ctx.Err() != nil {
+		return false
+	}
+	// A routing hint must not override an explicit authentication, quota,
+	// timeout, model or rate-limit error, even on a generic 400/404.
+	switch result.UpstreamHTTPStatus {
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusUnprocessableEntity, http.StatusNotImplemented:
+		if result.FailureReason != llm.ProviderFailureProtocolIncompatible {
+			return false
+		}
+	case http.StatusInternalServerError:
+		if result.FailureReason != llm.ProviderFailureNetwork {
+			return false
+		}
+	default:
+		return false
+	}
+	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	m, _, err := r.router.DetectModel(lookup, ref, false)
+	return err == nil && m.ExclusiveTransport == llm.HarnessTransportOpenAIResponses
 }
 
 // DiagnoseAndRecord serializes the provider call and its durable projection
@@ -703,19 +747,8 @@ func (r *Registry) providerModelAvailable(provider string, model string) bool {
 	return false
 }
 
-func (r *Registry) providerNetworkRequired(provider string) bool {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	for _, current := range r.providers {
-		if current.Name == provider {
-			return current.NetworkRequired
-		}
-	}
-	return false
-}
-
-func (r *Registry) providerModelStatus(provider string, model string) (
-	string, HarnessAvailability, bool,
+func (r *Registry) providerForProbe(provider string, model string) (
+	ProviderAvailability, HarnessAvailability, bool,
 ) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -726,11 +759,11 @@ func (r *Registry) providerModelStatus(provider string, model string) (
 		for _, candidate := range current.Models {
 			if candidate == model {
 				harness, _ := harnessForModel(current.Harnesses, model)
-				return current.Status, harness, true
+				return current, harness, true
 			}
 		}
 	}
-	return "", HarnessAvailability{}, false
+	return ProviderAvailability{}, HarnessAvailability{}, false
 }
 
 func containsRoute(route string) bool {

@@ -58,6 +58,7 @@ const (
 	ProviderFailureProtocolIncompatible ProviderFailureReason = "protocol_incompatible"
 	ProviderFailureContextLimit         ProviderFailureReason = "context_limit"
 	ProviderFailureOutputLimit          ProviderFailureReason = "output_limit"
+	ProviderFailureReplayLimit          ProviderFailureReason = "replay_limit"
 	ProviderFailurePaused               ProviderFailureReason = "paused"
 	ProviderFailureRefusal              ProviderFailureReason = "refusal"
 )
@@ -68,7 +69,7 @@ func (r ProviderFailureReason) Valid() bool {
 		ProviderFailureAuthentication, ProviderFailureNetwork,
 		ProviderFailureRateLimit, ProviderFailureCapacity,
 		ProviderFailureModelNotFound, ProviderFailureProtocolIncompatible,
-		ProviderFailureContextLimit, ProviderFailureOutputLimit,
+		ProviderFailureContextLimit, ProviderFailureOutputLimit, ProviderFailureReplayLimit,
 		ProviderFailurePaused, ProviderFailureRefusal:
 		return true
 	default:
@@ -84,6 +85,24 @@ type ProviderError struct {
 	RetryAfter time.Duration
 	Message    string
 	Cause      error
+
+	// Set only by a validated terminal. Never inferred from provider text.
+	rejectedToolInput string
+}
+
+// RejectedToolInput reports that the entire tool batch was discarded because
+// its generated arguments were malformed. No payload is exposed for reuse.
+func (e *ProviderError) RejectedToolInput() bool {
+	return e != nil && e.Kind == OutcomeInvalidResponse && e.rejectedToolInput != ""
+}
+
+// ToolInputProblem contains only a host-authored description and, for syntax
+// errors, the byte offset. Never include input excerpts or decoder errors.
+func (e *ProviderError) ToolInputProblem() string {
+	if !e.RejectedToolInput() {
+		return ""
+	}
+	return e.rejectedToolInput
 }
 
 func NewProviderError(kind Outcome, provider string, message string, cause error) *ProviderError {
@@ -235,6 +254,7 @@ type ModelAttempt struct {
 	Model                  string
 	Outcome                Outcome
 	FailureReason          ProviderFailureReason
+	PaymentRequired        bool // HTTP 402, distinct from transient capacity errors.
 	ErrorText              string
 	RetryAfter             time.Duration
 	Elapsed                time.Duration
@@ -425,6 +445,9 @@ func (a ModelAttempt) ValidateStarted() error {
 	}
 	if a.FailureReason != "" && !a.FailureReason.Valid() {
 		return errors.New("model attempt failure reason is invalid")
+	}
+	if a.PaymentRequired && (a.Outcome != OutcomePermanent || a.FailureReason != ProviderFailureCapacity || a.RetryPlanned) {
+		return errors.New("payment required must be a terminal capacity failure")
 	}
 	if a.Context != nil {
 		if err := a.Context.Validate(); err != nil {

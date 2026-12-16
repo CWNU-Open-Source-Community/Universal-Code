@@ -131,23 +131,17 @@ func (s *SQLiteStore) TransitionThreadExecutionPermission(ctx context.Context,
 				apperror.CodeConflict,
 				"Thread execution permission changed concurrently or attempted to change immutable policy")
 	}
-	operation, err = applyThreadExecutionPermissionToCurrentRunTx(
-		ctx, tx, threadRecord, current, snapshot, operation)
-	if err != nil {
-		return domain.ThreadExecutionPermissionSnapshot{},
-			domain.ThreadExecutionPermissionOperation{}, false, err
-	}
-	if operation.CurrentRunEffect.AppliesToCurrentRun() {
-		if _, _, err := synchronizeRunBrowserCDPForThreadPermissionTx(ctx, tx,
-			operation.CurrentRunID, snapshot.MissionID, current.Mode, snapshot,
-			operation.KeyDigest); err != nil {
-			return domain.ThreadExecutionPermissionSnapshot{},
-				domain.ThreadExecutionPermissionOperation{}, false, err
-		}
-	}
+	// The running-Run trigger binds the selection to the latest Thread
+	// revision. All three ledgers still commit or roll back together.
 	if err := insertThreadExecutionPermissionSnapshotTx(ctx, tx, snapshot); err != nil {
 		_ = tx.Rollback()
 		return s.recoverThreadExecutionPermissionTransition(ctx, operation, err)
+	}
+	operation, err = applyThreadExecutionPermissionToCurrentRunTx(
+		ctx, tx, threadRecord, snapshot, operation, domain.RunExecutionLease{})
+	if err != nil {
+		return domain.ThreadExecutionPermissionSnapshot{},
+			domain.ThreadExecutionPermissionOperation{}, false, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO thread_execution_permission_operations
 		(operation_key_digest, request_fingerprint, snapshot_id, thread_id,
@@ -195,8 +189,8 @@ func (s *SQLiteStore) TransitionThreadExecutionPermission(ctx context.Context,
 }
 
 func applyThreadExecutionPermissionToCurrentRunTx(ctx context.Context, tx *sql.Tx,
-	threadRecord domain.Thread, previous, preference domain.ThreadExecutionPermissionSnapshot,
-	operation domain.ThreadExecutionPermissionOperation,
+	threadRecord domain.Thread, preference domain.ThreadExecutionPermissionSnapshot,
+	operation domain.ThreadExecutionPermissionOperation, lease domain.RunExecutionLease,
 ) (domain.ThreadExecutionPermissionOperation, error) {
 	if threadRecord.ActiveRunID == "" {
 		operation.CurrentRunEffect = domain.ThreadExecutionPermissionNoActiveRun
@@ -217,37 +211,51 @@ func applyThreadExecutionPermissionToCurrentRunTx(ctx context.Context, tx *sql.T
 	if err != nil {
 		return domain.ThreadExecutionPermissionOperation{}, err
 	}
+	pending := operation.CurrentRunEffect == domain.ThreadExecutionPermissionDeferred
+	if pending && (operation.CurrentRunID != run.ID || operation.CurrentRunPermissionSnapshotID != current.ID) {
+		return domain.ThreadExecutionPermissionOperation{}, apperror.New(
+			apperror.CodeConflict, "Pending permission does not match the current Run snapshot")
+	}
 	operation.CurrentRunID = run.ID
 	operation.CurrentRunEffect = domain.ThreadExecutionPermissionApplied
 	operation.CurrentRunPermissionSnapshotID = current.ID
 	if runPermissionMatchesThreadPreference(current, preference) &&
 		!preference.Mode.IsFullPreference() {
+		if _, _, err := synchronizeRunBrowserCDPForThreadPermissionTx(ctx, tx,
+			run.ID, run.MissionID, current.Mode, preference, operation.KeyDigest); err != nil {
+			return domain.ThreadExecutionPermissionOperation{}, err
+		}
 		if err := operation.Validate(); err != nil {
 			return domain.ThreadExecutionPermissionOperation{}, err
 		}
 		return operation, nil
 	}
-	// An interactive Run stays "running" between replies. Explicitly
-	// reconfirming its existing Full policy must be able to rotate the cold
-	// process grant at that idle boundary; it is not a deferred policy upgrade.
-	fullReconfirmation := run.Status == domain.RunRunning &&
-		previous.Mode == domain.RunExecutionPermissionFull &&
-		preference.Mode == domain.RunExecutionPermissionFull &&
-		runPermissionMatchesThreadPreference(current, preference)
 	immediateDowngrade := threadPermissionTransitionRevokesHighRisk(
 		current.Mode, preference.Mode)
+	liveSelection := !immediateDowngrade && run.Status == domain.RunRunning && preference.Mode.IsApprovalMode()
 	if immediateDowngrade {
 		if err := releaseRunExecutionLeaseForPermissionDowngradeTx(
 			ctx, tx, run, preference.CreatedAt); err != nil {
 			return domain.ThreadExecutionPermissionOperation{}, err
 		}
-	} else if !fullReconfirmation && (run.Status == domain.RunPreparing ||
+	} else if liveSelection {
+		ready, err := threadPermissionBoundaryTx(ctx, tx, run.ID, lease)
+		if err != nil {
+			return domain.ThreadExecutionPermissionOperation{}, err
+		}
+		if !ready {
+			if !pending && current.Mode == domain.RunExecutionPermissionFull && current.Mode == preference.Mode {
+				return domain.ThreadExecutionPermissionOperation{}, apperror.New(
+					apperror.CodeFailedPrecondition, "Full reactivation requires an idle current Run")
+			}
+			operation.CurrentRunEffect = domain.ThreadExecutionPermissionDeferred
+			return operation, operation.Validate()
+		}
+	} else if run.Status == domain.RunPreparing ||
 		run.Status == domain.RunRunning ||
-		run.Status == domain.RunWaitingApproval) {
-		// A Thread preference is allowed to move ahead of an executing or
-		// approval-blocked Run, but it must not rewrite that Run's immutable
-		// execution contract. The current snapshot remains exact and the new
-		// preference is materialized only when a successor Run is created.
+		run.Status == domain.RunWaitingApproval {
+		// An approval already shown to the operator keeps its original
+		// snapshot. Revisit this selection once the wait has settled.
 		operation.CurrentRunEffect = domain.ThreadExecutionPermissionDeferred
 		if err := operation.Validate(); err != nil {
 			return domain.ThreadExecutionPermissionOperation{}, err
@@ -266,7 +274,7 @@ func applyThreadExecutionPermissionToCurrentRunTx(ctx context.Context, tx *sql.T
 				apperror.CodeFailedPrecondition,
 				"Thread permission cannot raise the current Run while an execution lease is active; wait for the current step to finish and retry")
 		}
-		if run.Status != domain.RunCreated && run.Status != domain.RunPaused && !fullReconfirmation {
+		if run.Status != domain.RunCreated && run.Status != domain.RunPaused {
 			return domain.ThreadExecutionPermissionOperation{}, apperror.New(
 				apperror.CodeFailedPrecondition,
 				fmt.Sprintf("Thread permission escalation cannot change the current Run while it is %s", run.Status))
@@ -277,6 +285,9 @@ func applyThreadExecutionPermissionToCurrentRunTx(ctx context.Context, tx *sql.T
 				apperror.CodeFailedPrecondition,
 				"Thread permission escalation requires a quiescent current Run", err)
 		}
+	}
+	if now := time.Now().UTC(); pending && now.After(preference.CreatedAt) {
+		preference.CreatedAt = now
 	}
 	if preference.CreatedAt.Before(current.CreatedAt) {
 		return domain.ThreadExecutionPermissionOperation{}, apperror.New(
@@ -337,6 +348,17 @@ func applyThreadExecutionPermissionToCurrentRunTx(ctx context.Context, tx *sql.T
 	if err := validateRunExecutionPermissionMutation(next, runOperation, event); err != nil {
 		return domain.ThreadExecutionPermissionOperation{}, err
 	}
+	if liveSelection {
+		browser, err := getCurrentRunBrowserCDPPermissionSnapshot(ctx, tx, run.ID)
+		if err != nil {
+			return domain.ThreadExecutionPermissionOperation{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO thread_permission_applications
+			(thread_snapshot_id, run_snapshot_id, previous_cdp_id, lease_id, lease_generation)
+			VALUES(?, ?, ?, ?, ?)`, preference.ID, next.ID, browser.ID, lease.LeaseID, lease.Generation); err != nil {
+			return domain.ThreadExecutionPermissionOperation{}, err
+		}
+	}
 	if err := insertRunExecutionPermissionSnapshotTx(ctx, tx, next); err != nil {
 		return domain.ThreadExecutionPermissionOperation{}, err
 	}
@@ -348,6 +370,10 @@ func applyThreadExecutionPermissionToCurrentRunTx(ctx context.Context, tx *sql.T
 		return domain.ThreadExecutionPermissionOperation{}, err
 	}
 	if _, err := insertRunEventTx(ctx, tx, event); err != nil {
+		return domain.ThreadExecutionPermissionOperation{}, err
+	}
+	if _, _, err := synchronizeRunBrowserCDPForThreadPermissionTx(ctx, tx,
+		run.ID, run.MissionID, current.Mode, preference, operation.KeyDigest); err != nil {
 		return domain.ThreadExecutionPermissionOperation{}, err
 	}
 	operation.CurrentRunPermissionSnapshotID = next.ID
@@ -369,6 +395,18 @@ func releaseRunExecutionLeaseForPermissionDowngradeTx(ctx context.Context, tx *s
 	lease, found, err := getRunExecutionLeaseTx(ctx, tx, run.ID)
 	if err != nil || !found || !lease.ActiveAt(at) {
 		return err
+	}
+	// A live Supervisor owns turn accounting and cancellation, not the
+	// permission to execute an operation. Its old tool authorities are
+	// separately fenced. Do not strand this checkpoint by removing its lease.
+	if run.Status == domain.RunRunning {
+		checkpoint, found, err := getSupervisorCheckpointTx(ctx, tx, run.ID)
+		if err != nil {
+			return err
+		}
+		if found && checkpoint.LeaseID == lease.LeaseID && checkpoint.LeaseGeneration == lease.Generation {
+			return nil
+		}
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE run_execution_leases
 		SET status = 'released', released_at = ?

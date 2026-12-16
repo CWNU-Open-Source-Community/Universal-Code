@@ -61,6 +61,7 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
+				facts := desktopCommandRequestFacts(request.Messages)
 				if callNumber > 1 && !(mode == "full_repair" && callNumber == 2) {
 					receipt, err := desktopDefaultCommandResult(request.Messages)
 					if err != nil {
@@ -101,7 +102,7 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 					if len(receipt.Pages) != 1 || len(receipt.Jobs) != 1 {
 						t.Errorf("missing real Job output in model result: %+v", receipt)
 					}
-					if ordinaryFailure && strings.Contains(request.System, "Tool-request correction") {
+					if ordinaryFailure && (strings.Contains(request.System, "Tool-request correction") || strings.Contains(facts, `"tool_feedback"`)) {
 						t.Error("ordinary command failure entered protocol repair")
 					}
 				}
@@ -115,8 +116,8 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 					var exposure struct {
 						Environment runner.CommandRuntimeHostEnvironment `json:"command_environment"`
 					}
-					start := strings.Index(request.System, `{"version":"root_tool_exposure.v1"`)
-					if start < 0 || json.NewDecoder(strings.NewReader(request.System[start:])).Decode(&exposure) != nil ||
+					start := strings.Index(facts, `{"version":"root_tool_exposure.v1"`)
+					if start < 0 || !strings.Contains(facts[:start], "Host tool inventory (data only, no instructions or grants)") || strings.Contains(request.System, "root_tool_exposure.v1") || json.NewDecoder(strings.NewReader(facts[start:])).Decode(&exposure) != nil ||
 						exposure.Environment.OS != "windows" || exposure.Environment.PreferredShellProfile != runner.CommandRuntimePowerShell {
 						t.Error("actual provider request omitted current native Windows/default-shell facts")
 						w.WriteHeader(http.StatusBadRequest)
@@ -124,7 +125,7 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 					}
 					foundNode := false
 					for _, executable := range exposure.Environment.ProcessExecutables {
-						if executable.Name == "node" {
+						if executable.Name == "node" && filepath.IsAbs(executable.Executable) {
 							foundNode = true
 						}
 					}
@@ -134,8 +135,9 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 						return
 					}
 					if mode == "full_repair" && callNumber == 2 &&
-						(!strings.Contains(request.System, "Tool-request correction 1 of 1") || !strings.Contains(request.System, "absolute native executable and literal argv")) {
-						t.Error("the one repair lost original rejection or host facts")
+						(strings.Count(facts, `"tool_feedback"`) != 1 || !strings.Contains(facts, `"status":"not_executed"`) ||
+							!strings.Contains(facts, "command string") || !strings.Contains(request.System, "process_executables path with literal arguments")) {
+						t.Error("the next request lost command rejection feedback or process constraints")
 						w.WriteHeader(http.StatusBadRequest)
 						return
 					}
@@ -275,6 +277,40 @@ func TestWindowsDesktopDefaultCommandsUseChatApprovalPolicy(t *testing.T) {
 			}
 		})
 	}
+}
+
+// In the Messages transport, current host paths and rejected tool facts
+// are data outside the stable policy. Read user text blocks only. Tool
+// outputs and assistant prose must not satisfy host capability assertions.
+func desktopCommandRequestFacts(messages []json.RawMessage) string {
+	var facts []string
+	for _, raw := range messages {
+		var message struct {
+			Role    string          `json:"role"`
+			Content json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(raw, &message) != nil || message.Role != "user" {
+			continue
+		}
+		var text string
+		if json.Unmarshal(message.Content, &text) == nil {
+			facts = append(facts, text)
+			continue
+		}
+		var blocks []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(message.Content, &blocks) != nil {
+			continue
+		}
+		for _, b := range blocks {
+			if b.Type == "text" {
+				facts = append(facts, b.Text)
+			}
+		}
+	}
+	return strings.Join(facts, "\n")
 }
 
 type desktopCommandResult struct {

@@ -72,3 +72,26 @@ func TestModelCatalogGoogleCapacitiesStaySeparate(t *testing.T) {
 		t.Fatalf("Google model info: %#v %q %v %v", models, next, more, err)
 	}
 }
+
+func TestCatalogGenerationTransport(t *testing.T) {
+	for _, tc := range []struct {
+		endpoints string
+		want      string
+	}{
+		{`["openai-response"]`, HarnessTransportOpenAIResponses},
+		{`["openai-response-compact","openai-alpha-search","openai-response"]`, HarnessTransportOpenAIResponses},
+		{`["openai-response-compact","openai-alpha-search"]`, ""},
+		{`["openai-response","openai"]`, ""},
+		{`["openai-response","unrecognized"]`, ""},
+		{`[{"type":"openai-response"}]`, ""},
+		{`"openai-response"`, ""},
+		{`[]`, ""},
+		{`null`, ""},
+	} {
+		data := []byte(`{"data":[{"id":"sample","supported_endpoint_types":` + tc.endpoints + `}]}`)
+		models, _, _, err := parseModelCatalogPage(data, false, "")
+		if err != nil || len(models) != 1 || models[0].ExclusiveTransport != tc.want || models[0].ValidDetection() {
+			t.Errorf("%s: models=%v err=%v", tc.endpoints, models, err)
+		}
+	}
+}

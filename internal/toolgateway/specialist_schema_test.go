@@ -1,6 +1,7 @@
 package toolgateway
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -62,6 +63,10 @@ func TestBatchSpecialistPublishedMutationContract(t *testing.T) {
 		raw             json.RawMessage
 		batchOK, rootOK bool
 	}{
+		{"large_html", WorkspaceChangeTool, change("create", "missing", `,"content":"`+strings.Repeat("<g>&</g>", 10000)+`"`), true, true},
+		{"unique_default", WorkspaceChangeTool, change("propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new"}]`), true, true},
+		{"reject_missing_body", WorkspaceChangeTool, change("propose_patch", hash, `,"replacements":[{"old_text":"old","expected_occurrences":1}]`), false, false},
+		{"reject_null_count", WorkspaceChangeTool, change("propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":null}]`), false, false},
 		{"patch", WorkspaceChangeTool, change("propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":1}]`), true, true},
 		{"create", WorkspaceChangeTool, change("create", "missing", `,"content":"new"`), true, true},
 		{"empty_create", WorkspaceChangeTool, change("create", "missing", `,"content":""`), true, true},
@@ -147,5 +152,42 @@ func TestBatchSpecialistPublishedCommitMessageContract(t *testing.T) {
 				t.Fatalf("valid=%t schema=%v parser=%v", tc.valid, schemaErr, parserErr)
 			}
 		})
+	}
+}
+
+func TestBatchWorkspaceChangeBoundedWrapperAndReplay(t *testing.T) {
+	const name = "workspace_change"
+	prefix := `{"version":"agent-code-tools.v1","action":"create","path":"test.txt","expected_sha256":"missing","content":"`
+	for _, size := range []int{128, MaxAgentCodePayloadBytes - len(prefix) - 2} {
+		body := strings.Repeat("<", size)
+		raw := json.RawMessage(prefix + body + `"}`)
+		canonical, err := NormalizeSpecialistNativePayload(name, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := SpecialistToolPayload{Tool: name, Arguments: canonical}
+		payload, err := MarshalSpecialistToolPayload(input)
+		if err != nil || len(payload) > MaxArgumentValueBytes {
+			t.Fatalf("bad envelope: %d, %v", len(payload), err)
+		}
+		if size == 128 {
+			previous, _ := json.Marshal(input)
+			if !bytes.Equal(payload, previous) {
+				t.Fatal("changed the wrapper of an existing admissible edit")
+			}
+		}
+		recovered, next, err := NormalizeSpecialistToolPayload(payload)
+		if err != nil || !bytes.Equal(recovered.Arguments, canonical) || !bytes.Equal(payload, next) {
+			t.Fatalf("child recovery changed file or envelope: %v", err)
+		}
+		var change WorkspaceChangePayload
+		if json.Unmarshal(canonical, &change) != nil || change.Content != body {
+			t.Fatal("lost literal HTML")
+		}
+		if len(raw) == MaxAgentCodePayloadBytes {
+			if _, err := NormalizeSpecialistNativePayload(name, append(raw, ' ')); err == nil {
+				t.Fatal("compacted away an over-budget raw byte")
+			}
+		}
 	}
 }

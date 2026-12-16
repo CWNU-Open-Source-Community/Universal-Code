@@ -20,7 +20,8 @@ const observed: ApplicationPreview = { version: "full_cdp_preview.v1", run_id: "
       { selector: "#name", tag: "input", type: "text", name: "称呼", disabled: false },
       { selector: "#hidden", tag: "input", type: "hidden", name: "内部字段", disabled: false }] } };
 
-function fixture(cachedClosedSession = false, overrides: Partial<APIClient> = {}, startRequest?: ApplicationPreviewRequest) {
+function fixture(cachedClosedSession = false, overrides: Partial<APIClient> = {}, startRequest?: ApplicationPreviewRequest,
+  onOpenBrowser?: (url?: string) => void) {
   let generation = 0;
   const post = vi.fn(async (path: string) => {
     if (path.endsWith("preview-action")) throw new Error("响应中断");
@@ -40,7 +41,7 @@ function fixture(cachedClosedSession = false, overrides: Partial<APIClient> = {}
     session: { run_id: "run-preview", session_id: "browser-preview", state: "ready", target_origin: "http://127.0.0.1:18886" },
   });
   const view = render(<QueryClientProvider client={queries}><V2ApplicationPreview client={client} runID="run-preview" threadID="thread-preview"
-    onClose={() => {}} onRequestStart={() => {}} startRequest={startRequest} returnFocusRef={createRef()} /></QueryClientProvider>);
+    onOpenBrowser={onOpenBrowser} onClose={() => {}} onRequestStart={() => {}} startRequest={startRequest} returnFocusRef={createRef()} /></QueryClientProvider>);
   return { client, post, queries, view };
 }
 beforeEach(() => {
@@ -149,6 +150,7 @@ function serviceDetail(source: ThreadApplicationServiceView): ThreadApplicationS
 
 function servicesFixture(initial: ThreadApplicationServiceView[], options?: {
   overrides?: Partial<APIClient>; startRequest?: ApplicationPreviewRequest; runStatus?: string;
+  onOpenBrowser?: (url?: string) => void;
 }) {
   let records = initial;
   const listThreadApplicationServices = vi.fn(async () => ({ version: "thread_application_services.v1",
@@ -170,9 +172,56 @@ function servicesFixture(initial: ThreadApplicationServiceView[], options?: {
       browser_cdp_permission: { mode: "full_debug", runtime_gate_available: true, revision: 7 } })) as APIClient["get"],
     getFullCDPSession: vi.fn(async () => ({ session: null })), openFullCDPSession,
     ...options?.overrides,
-  } as unknown as Partial<APIClient>, options?.startRequest);
+  } as unknown as Partial<APIClient>, options?.startRequest, options?.onOpenBrowser);
   return { ...result, getThreadApplicationService, listThreadApplicationServices, stopThreadApplicationService, openFullCDPSession };
 }
+
+it("opens only the chosen service URL in the shared browser without loading privileged controls", async () => {
+  const onOpenBrowser = vi.fn();
+  const { client, openFullCDPSession } = servicesFixture([service("job-a")], { onOpenBrowser });
+  fireEvent.click(await screen.findByRole("button", { name: /Job job-a/ }));
+  const open = await screen.findByRole("button", { name: "在浏览器中打开 http://127.0.0.1:3001/" });
+  expect(screen.getByText(/启动输出中的地址未经验证/)).toBeVisible();
+  expect(onOpenBrowser).not.toHaveBeenCalled();
+  expect(client.getFullCDPSession).not.toHaveBeenCalled();
+  expect(client.get).not.toHaveBeenCalled();
+  expect(client.postControl).not.toHaveBeenCalled();
+  expect(screen.queryByRole("region", { name: "预览浏览器控制" })).toBeNull();
+  fireEvent.click(open);
+  expect(onOpenBrowser).toHaveBeenCalledExactlyOnceWith("http://127.0.0.1:3001/");
+  expect(openFullCDPSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("高级调试（独立浏览器）"));
+  await waitFor(() => expect(client.getFullCDPSession).toHaveBeenCalledWith("run-service", expect.any(AbortSignal)));
+  expect(openFullCDPSession).not.toHaveBeenCalled();
+});
+
+it.each(["failed", "running"] as const)("disables output links for a %s job without live ownership", async (state) => {
+  const onOpenBrowser = vi.fn();
+  servicesFixture([service("job-old", { state, can_stop: false })], { onOpenBrowser });
+  fireEvent.click(await screen.findByRole("button", { name: /Job job-old/ }));
+  const open = await screen.findByRole("button", { name: "在浏览器中打开 http://127.0.0.1:3001/" });
+  expect(open).toBeDisabled();
+  fireEvent.click(open);
+  expect(onOpenBrowser).not.toHaveBeenCalled();
+});
+
+it("requires a loopback address and no full CDP support for user-directed navigation", async () => {
+  const onOpenBrowser = vi.fn();
+  const { client } = servicesFixture([], { onOpenBrowser, overrides: { hasFullCDPSessionControl: false } });
+  const input = await screen.findByRole("textbox", { name: "本机应用地址" });
+  const open = screen.getByRole("button", { name: "在浏览器中打开" });
+  for (const value of ["https://example.org/", "file:///page.html", "http://alice@127.0.0.1:80/"]) {
+    fireEvent.change(input, { target: { value } });
+    expect(open).toBeDisabled();
+    fireEvent.submit(input.closest("form")!);
+  }
+  expect(onOpenBrowser).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "http://[::1]:3500/app" } });
+  fireEvent.click(open);
+  expect(onOpenBrowser).toHaveBeenCalledExactlyOnceWith("http://[::1]:3500/app");
+  expect(client.getFullCDPSession).not.toHaveBeenCalled();
+  expect(client.postControl).not.toHaveBeenCalled();
+});
 
 it("requires an explicit address choice and opens the existing managed browser for the service's source Run", async () => {
   const { getThreadApplicationService, openFullCDPSession } = servicesFixture([service("job-a"), service("job-b")]);
@@ -246,6 +295,29 @@ it("stops only the selected service while closing the browser leaves both servic
   await waitFor(() => expect(stopThreadApplicationService).toHaveBeenCalledExactlyOnceWith("thread-preview", "run-service", "job-b"));
   await screen.findByText("任务命令已停止", { selector: "p[role='status']" });
   expect(screen.getByRole("button", { name: /Job job-a/ })).toHaveTextContent("命令进程运行中");
+});
+
+it("keeps a failed stop attached to its own Run and Job when opening another service", async () => {
+  const stop = vi.fn().mockRejectedValue(new Error("stop unconfirmed"));
+  const onOpenBrowser = vi.fn();
+  servicesFixture([service("job-a"), service("job-b", { run_id: "run-b" })],
+    { onOpenBrowser, overrides: { stopThreadApplicationService: stop } });
+  const address = "在浏览器中打开 http://127.0.0.1:3001/";
+  fireEvent.click(await screen.findByRole("button", { name: /Job job-a/ }));
+  expect(await screen.findByRole("button", { name: address })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "停止此命令" }));
+  await screen.findByText(/停止服务未确认完成/);
+  expect(screen.getByRole("button", { name: address })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /Job job-b/ }));
+  const openB = await screen.findByRole("button", { name: address });
+  expect(openB).toBeEnabled();
+  expect(screen.queryByText(/停止服务未确认完成/)).toBeNull();
+  fireEvent.click(openB);
+  expect(onOpenBrowser).toHaveBeenCalledExactlyOnceWith("http://127.0.0.1:3001/");
+  fireEvent.click(screen.getByRole("button", { name: /Job job-a/ }));
+  expect(await screen.findByRole("button", { name: address })).toBeDisabled();
+  expect(screen.getByText(/停止服务未确认完成/)).toBeVisible();
+  expect(stop).toHaveBeenCalledExactlyOnceWith("thread-preview", "run-service", "job-a");
 });
 
 it("does not automatically repeat an unconfirmed stop request", async () => {

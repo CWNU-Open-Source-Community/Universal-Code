@@ -114,7 +114,7 @@ func (s *SQLiteStore) RecordSpecialistToolModelCompleted(ctx context.Context, re
 	}
 	calls, err := llm.NormalizeToolCalls(response.ToolCalls)
 	if err != nil {
-		return domain.AgentAttempt{}, err
+		return domain.AgentAttempt{}, &domain.SpecialistToolRejection{Index: -1, Err: err}
 	}
 	binding, err := s.GetSpecialistToolBinding(ctx, ref)
 	if err != nil {
@@ -143,7 +143,7 @@ func (s *SQLiteStore) RecordSpecialistToolModelCompleted(ctx context.Context, re
 			canonical, err = toolgateway.NormalizeSpecialistNativePayload(calls[i].Name, calls[i].Arguments)
 		}
 		if err != nil {
-			return domain.AgentAttempt{}, err
+			return domain.AgentAttempt{}, &domain.SpecialistToolRejection{Index: i, Err: err}
 		}
 		calls[i].Arguments = canonical
 		calls[i].Authority = nil
@@ -417,15 +417,14 @@ func requireChildToolModeTx(ctx context.Context, tx *sql.Tx, attemptID string, r
 		if actual != round {
 			return fmt.Errorf("child tool round %d differs from recorded %d", round, actual)
 		}
-		if round > 0 {
-			var final int
-			err = tx.QueryRowContext(ctx, `SELECT count(*) FROM specialist_model_calls WHERE agent_attempt_id=? AND status='completed' AND action_kind IN ('continue','finish')`, attemptID).Scan(&final)
-			if err != nil {
-				return err
-			}
-			if final != 0 {
-				return errors.New("child final lifecycle response was already committed")
-			}
+		// A child can answer after feedback without having executed a round.
+		var final int
+		err = tx.QueryRowContext(ctx, `SELECT count(*) FROM specialist_model_calls WHERE agent_attempt_id=? AND status='completed' AND action_kind IN ('continue','finish')`, attemptID).Scan(&final)
+		if err != nil {
+			return err
+		}
+		if final != 0 {
+			return errors.New("child final lifecycle response was already committed")
 		}
 	}
 	return nil

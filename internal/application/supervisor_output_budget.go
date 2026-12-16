@@ -20,7 +20,7 @@ func supervisorOutputBudgetGuidance(request llm.ChatRequest, window llm.ContextW
 	guide := llm.Message{Role: "system", Content: allowance + " Emit complete tool arguments and preserve prior successful work. A truncated response will not dispatch its tool calls. Never depend on a partial call. Do not claim that a proposal was applied without its successful apply result. Validate generated code or markup with an offered parser/test command before claiming it works; browser XML errors are failures to fix, not successful rendering."}
 	for _, tool := range request.Tools {
 		if tool.Name == "workspace_change" {
-			guide.Content += " For code changes, inspect the target, edit it, then run a focused check. Keep each workspace_change below 90 KiB of JSON. For large changes, create a small working skeleton, then expand it in separate rounds with exact-hash patches. Always wait for each result. A complete workspace_read page (including a retained receipt) gives observed text and the whole-file content_sha256, not approval. Use action=propose_patch with replacements [{old_text, new_text, expected_occurrences}] and that hash. action=replace needs the observed full-file expected_sha256. Preserve unrelated content. Use action=create with expected_sha256=missing only for new files. Automatic edits apply in one step (status=applied, file_written=true). If review_required, wait for the host to apply the approved edit. Use workspace_apply only to recover unapplied approved edits. Hashes are checked before writing. Re-read missing or redacted text and resolve conflicts, but do not reread unchanged data just because a segment ended. Advance with an edit, test or answer once you have the relevant text. Keep read-only tasks read-only."
+			guide.Content += " For code changes, inspect the target, edit it, then run a focused check. For workspace_change the complete JSON limit is 256 KiB for create or replace and 90 KiB for other actions. For large changes, create a small working skeleton, then expand it in separate rounds with exact-hash patches. Always wait for each result. A complete workspace_read page (including a retained receipt) gives observed text and the whole-file content_sha256, not approval. Use action=propose_patch with replacements [{old_text, new_text, expected_occurrences}] and that hash. action=replace needs the observed full-file expected_sha256. Preserve unrelated content. Use action=create with expected_sha256=missing only for new files. Automatic edits apply in one step (status=applied, file_written=true). If review_required, wait for the host to apply the approved edit. Use workspace_apply only to recover unapplied approved edits. Hashes are checked before writing. Re-read missing or redacted text and resolve conflicts, but do not reread unchanged data just because a segment ended. Advance with an edit, test or answer once you have the relevant text. Keep read-only tasks read-only."
 			break
 		}
 	}
@@ -42,6 +42,27 @@ func supervisorHostStateRole(transport string) string {
 		return "user" // The Messages API hoists system items ahead of the entire transcript.
 	}
 	return "system"
+}
+
+// Once all native pairs for this segment have been compacted, the final
+// user-role message can be a tool receipt rather than a new instruction.
+// Restore that distinction as host state, without promoting any receipt
+// content, specific outcome, historical permission or tool arguments.
+func (plan supervisorSegmentReceipt) continuationFact() string {
+	if len(plan.ReceiptedRounds) == 0 {
+		return ""
+	}
+	for _, round := range plan.NativeRounds {
+		if !round.ProjectHook() {
+			return ""
+		}
+	}
+	for _, round := range plan.ReceiptedRounds {
+		if !round.ProjectHook() {
+			return "Continue the same user turn. The tool receipt represents earlier calls from this turn that no longer fit as native pairs. A recorded_applied observation documents an applied file change. A proposal or a completed call alone does not. Do not repeat completed work. Verify unknown outcomes before relying on them. If the results satisfy the request, answer now. Otherwise continue from those results."
+		}
+	}
+	return ""
 }
 
 // Project request-local facts separately from the reusable instructions and history.

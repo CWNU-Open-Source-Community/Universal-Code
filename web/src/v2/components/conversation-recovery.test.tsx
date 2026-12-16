@@ -10,7 +10,7 @@ import { V2Conversation } from "./conversation";
 import { v2QueryKeys } from "../query-keys";
 import { V2RecoveryProvider } from "../recovery-storage";
 import { v2FileReferenceKey, type V2FileReference } from "./file-context";
-import { fullPermissionNotReadyMessage } from "../../lib/local-ui-message";
+import { fullPermissionNotReadyMessage, localRecoveryDetail } from "../../lib/local-ui-message";
 
 vi.mock("../../hooks/use-run-event-stream", () => ({ useRunEventStream: () => ({ error: null, frames: [] }) }));
 vi.mock("../../hooks/use-public-model-stream", () => ({ usePublicModelStream: () => ({ error: null, snapshot: null, status: "waiting" }) }));
@@ -117,6 +117,64 @@ it("shows one localized output limit notice after submission and when reopening 
   open();
   await check();
   expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { stage: "invalid_model_response", detail: "模型答复未通过校验，本轮已结束。此前已完成的操作已保留，可发送新消息继续。",
+    transient: "The model returned an invalid response. This turn ended; earlier completed actions are preserved and you can send a new message to continue",
+    localized: /^The model returned an invalid response\./ },
+  { stage: "payment_required", detail: "模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。",
+    transient: "The model provider requires payment (HTTP 402). Check the account balance or switch models. Completed work is saved.", localized: /^The model provider requires payment \(HTTP 402\)/ },
+  { stage: "replay_limit", detail: "这次回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。",
+    transient: "The model response exceeded the local replay limit. Lower the reasoning effort or continue in smaller steps.",
+    localized: /^The model response exceeded the local replay limit \(1 MiB\)\. Lower the reasoning effort/ },
+])("explains $stage before the transcript arrives and on reopening without replay", async ({ detail, transient, localized }) => {
+  const submit = vi.fn().mockRejectedValue(new APIRequestError(transient, "FAILED_PRECONDITION", 412, "invalid-reply",
+    undefined, undefined, true, { thread_id: "thread-a", run_id: "run-thread-a", message_id: "input", event_sequence: 42 }));
+  const current = renderRecovery(submit);
+  await submitOriginal(userEvent.setup());
+  expect(await screen.findByText(detail)).toBeVisible();
+  expect(screen.queryByText(transient)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重发原消息" })).not.toBeInTheDocument();
+  current.unmount();
+  const getPage = vi.fn().mockResolvedValue({ items: [failureItem("input", 42, detail)], page: { limit: 100 }, requestID: "saved" });
+  renderRecovery(submit, { getPage }, undefined, "en-US");
+  expect(await screen.findByText(localized)).toBeVisible();
+  expect(screen.queryByText(detail)).not.toBeInTheDocument();
+  expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { detail: "审批已保存，但模型没有返回有效答复，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
+    localized: /model returned no usable answer/ },
+  { detail: "审批已保存，但模型的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留，请查看执行记录。",
+    localized: /tool request failed validation\. This batch was not executed/ },
+  { detail: "审批已保存。模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。",
+    localized: /model provider requires payment \(HTTP 402\)/ },
+  { detail: "审批已保存，后续回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。",
+    localized: /local replay limit \(1 MiB\)\. Lower the reasoning effort/ },
+  { detail: "审批已保存，但模型答复格式无效，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
+    localized: /model returned an invalid response/ },
+])("shows one localized recovery notice after approval for $detail", async ({ detail, localized }) => {
+  const standalone = localRecoveryDetail(detail, false, (_, en) => en);
+  expect(standalone).toMatch(/^Approval saved\./);
+  expect(standalone).toMatch(localized);
+  expect(localRecoveryDetail(detail, false, zh => zh)).toBe(detail);
+  expect(localRecoveryDetail(detail, true, zh => zh)).not.toContain("审批已保存");
+  expect(localRecoveryDetail(detail + "extra", true, (_, en) => en)).toBe(detail + "extra");
+  const getPage = vi.fn().mockResolvedValue({ items: [failureItem("handoff", 42, detail)], page: { limit: 100 }, requestID: "notice" });
+  const submit = vi.fn();
+  renderRecovery(submit, { getPage, get: vi.fn().mockResolvedValue({ ...recoveredThread("thread-a"),
+    recovery: { version: "thread_run_recovery.v1", run_id: "run-thread-a", handoff_operation_id: "handoff",
+      error_code: "failed_precondition", stop_reason: "failed_precondition", detail,
+      quiescent: true, failed_at: "2026-09-10T12:00:00Z" } }) }, undefined, "en-US");
+  const recovery = await screen.findByRole("region", { name: "Conversation continuation notice" });
+  await within(recovery).findByText(/Approval saved.*stopped/);
+  expect(within(recovery).getByText(localized)).toBeVisible();
+  expect(screen.getAllByText(/Approval saved/)).toHaveLength(1);
+  expect(screen.getAllByText(localized)).toHaveLength(1);
+  expect(screen.queryByText(detail)).not.toBeInTheDocument();
+  expect(submit).not.toHaveBeenCalled();
 });
 
 it("shows the exact approval failure once while retaining another identical historical failure", async () => {

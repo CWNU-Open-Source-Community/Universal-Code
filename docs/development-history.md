@@ -311,6 +311,8 @@ The complete slice ledger remains in [PROGRESS_BOOK](PROGRESS_BOOK.md), current 
 | v240 | 登记新的会话工具，保存会话目标、结构化答复、工作项状态更新和定时任务操作，沿用原有调用与重放记录 | register chat tools and store thread goals, structured replies, work item transitions and schedule operations while preserving existing tool calls and replay records |
 | v241 | 将 DeepSeek 编程轮次的原生请求片段绑定到已保存的用户消息和答复，以便原样跨轮回放 | bind native DeepSeek coding input to saved user messages and replies for exact replay |
 | v242 | 将新 Docker 输入挂载和技能回执切换到 Universal-Code，保留已签名的清单和历史投影 | use Universal-Code mount paths and skill receipts without rewriting previously signed manifests or projections |
+| v243 | 专员工具请求被拒时保存未执行反馈，并将后续模型决策与网络重试分开计数 | Persist rejected specialist tool requests as feedback and count follow-up decisions separately from transport retries |
+| v244 | 空闲时或在工具轮次之间应用会话权限，保留原操作的审批边界 | Apply thread permissions while idle or between tool rounds without transferring pending approvals |
 
 
 </details>

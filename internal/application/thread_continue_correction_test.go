@@ -53,6 +53,7 @@ func TestThreadConsumedContinuationCorrectionReachesNextSegmentWithoutReplay(t *
 }
 
 func TestThreadToolFreeContinueUsesOneCorrectionWithoutConsumingInput(t *testing.T) {
+	const retryAfterRejection = "invalid next tool preserves the first note and allows correction"
 	for _, test := range []struct {
 		name                 string
 		after                []*llm.ChatResponse
@@ -64,6 +65,11 @@ func TestThreadToolFreeContinueUsesOneCorrectionWithoutConsumingInput(t *testing
 			toolResponse("next", "note_create", `{"title":"Second note","content":"second actual effect"}`),
 			textResponse(`{"version":"root_lifecycle.v1","action":"finish","message":"已保存两条笔记。"}`),
 		}, 4, 2, false, domain.RunRunning},
+		{retryAfterRejection, []*llm.ChatResponse{
+			toolResponse("invalid", "note_create", `{"title":123,"content":"unexecuted second note"}`),
+			toolResponse("next", "note_create", `{"title":"Second note","content":"second actual effect"}`),
+			textResponse(rootActionResponse(domain.RootActionFinish, "已保存两条笔记。", "已保存", "")),
+		}, 5, 2, false, domain.RunRunning},
 		{"explicit finish chooses current answer", []*llm.ChatResponse{textResponse(`{"version":"root_lifecycle.v1","action":"finish","message":"已保存第一条笔记；此处结束当前回复。"}`)}, 3, 1, false, domain.RunRunning},
 		{"explicit wait requests external input", []*llm.ChatResponse{textResponse(`{"version":"root_lifecycle.v1","action":"wait","message":"第二条笔记需要你提供内容。","reason":"需要第二条笔记的内容"}`)}, 3, 1, false, domain.RunPaused},
 		{"another continue exhausts rather than claims completion", []*llm.ChatResponse{textResponse(`{"version":"root_lifecycle.v1","action":"continue","message":"下一步仍未执行。"}`)}, 3, 1, true, ""},
@@ -101,6 +107,12 @@ func TestThreadToolFreeContinueUsesOneCorrectionWithoutConsumingInput(t *testing
 			}
 			if firstNoteID == "" || requests[2].Metadata["protocol_repair"] != "1" || !hasToolSpec(requests[2], "note_create") || !hasToolResult(requests[2], firstNoteID) {
 				t.Fatal("correction lost offered tools or completed evidence")
+			}
+			if test.name == retryAfterRejection {
+				requireUnexecutedBatchObservation(t, requests[3], "note_create")
+				if requests[3].Metadata["protocol_repair"] != "1" || !hasToolResult(requests[3], firstNoteID) {
+					t.Fatal("argument rejection lost the original receipt or reset the continuation correction")
+				}
 			}
 			list, lookupErr := st.ListRunEvents(t.Context(), run.ID)
 			if lookupErr != nil || countEventType(list, events.ProtocolRepairRequestedEvent) != 1 || countEventType(list, events.ProtocolRepairStartedEvent) != 1 || countEventType(list, events.SupervisorRunCompletedEvent) != 0 {

@@ -198,9 +198,13 @@ describe("user task narrative",()=>{
     if(tool.kind!=="activity") throw new Error("missing activity fixture");
     tool.status="failed"; tool.items[0].status="failed";
     setup(rows);
-    expect(screen.getByText("Read source")).not.toBeVisible();
+    expect(screen.getByText("1 unsuccessful step")).toBeVisible();
+    expect(screen.queryByText("Read source")).toBeNull();
     expect(screen.getByText("The page is updated and verified.")).toBeVisible();
-    await userEvent.setup().click(screen.getByRole("button",{name:"Worked for 30m 29s"}));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button",{name:"Worked for 30m 29s"}));
+    expect(screen.getByText("Unsuccessful")).toBeVisible();
+    await user.click(screen.getByText("Unsuccessful"));
     expect(screen.getByText("Read source")).toBeVisible();
   });
   it("reveals a located saved message once and then respects manual collapse",async()=>{
@@ -249,4 +253,19 @@ describe("user task narrative",()=>{
     expect(view.container.querySelector(".v2-task-process-heading")).toBeNull();
     await waitFor(()=>expect(view.threadChanges).not.toHaveBeenCalled());
   });
+});
+
+it("distinguishes failed browser navigation from subsequent successful code checks", async () => {
+  const rows = entries();
+  const group = rows.find((entry) => entry.kind === "activity")!;
+  if (group.kind !== "activity") throw new Error("missing activity fixture");
+  const navigation = { ...group.items[0], toolName: "browser_navigate", title: "Open page", detail: "", status: "failed" };
+  group.items = [navigation, { ...navigation, title: "Run code", toolName: "run_code", status: "completed" }];
+  const view = setup(rows);
+  expect(screen.getByText("Browser could not open the page")).toBeVisible();
+  expect(screen.queryByText("browser_navigate")).toBeNull();
+  view.rerenderRows(rows.map((entry) => entry.kind !== "activity" ? entry :
+    { ...entry, items: [...entry.items, { ...navigation, status: "completed" }] }));
+  expect(screen.queryByText("Browser could not open the page")).toBeNull();
+  expect(screen.getByText("1 unsuccessful step")).toBeVisible();
 });

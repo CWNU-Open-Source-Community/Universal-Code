@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -99,7 +100,7 @@ type anthropicReplayPendingBlock struct {
 	text             strings.Builder
 	thinking         strings.Builder
 	signature        strings.Builder
-	partial          strings.Builder
+	partial          bytes.Buffer
 	hasPartial       bool
 	hasCitationDelta bool
 }
@@ -107,10 +108,11 @@ type anthropicReplayPendingBlock struct {
 // A builder belongs to one upstream response, not the newest response in a
 // conversation. Earlier responses retain their own identity during replay.
 type anthropicReplayBuilder struct {
-	responseID string
-	blocks     []*anthropicReplayPendingBlock
-	bytes      int
-	textBytes  int
+	responseID   string
+	blocks       []*anthropicReplayPendingBlock
+	bytes        int
+	textBytes    int
+	ignoredBytes int
 }
 
 func (b *anthropicReplayBuilder) hasPrivate() bool {
@@ -128,9 +130,11 @@ func (p *AnthropicCompatibleProvider) replayBinding(model string) string {
 }
 
 func (b *anthropicReplayBuilder) startBlock(index int, raw json.RawMessage) error {
-	if b == nil || index != len(b.blocks) || index >= MaxProviderOutputItems ||
-		len(raw) > MaxProviderReplayBytes-b.bytes {
-		return errors.New("Anthropic replay block exceeds its position or byte bound")
+	if b == nil || index != len(b.blocks) || index >= MaxProviderOutputItems {
+		return errors.New("Anthropic replay block position is invalid")
+	}
+	if len(raw) > MaxProviderReplayBytes {
+		return errProviderReplayLimit
 	}
 	var block anthropicReplayBlock
 	if decodeAnthropicReplayJSON(raw, &block) != nil || validateAnthropicReplayBlock(block, false) != nil {
@@ -139,30 +143,47 @@ func (b *anthropicReplayBuilder) startBlock(index int, raw json.RawMessage) erro
 	if block.Text != nil && len(*block.Text) > MaxModelOutputBytes-b.textBytes {
 		return errors.New("Anthropic replay text exceeds its byte bound")
 	}
+	// Count what survives decoding. Wire escaping and repeated delta keys
+	// depend on the provider's framing, not on the replay being assembled.
+	size := len(block.Type) + len(block.ID) + len(block.Name) + len(block.Input) +
+		len(block.Citations) + len(block.Caller) + len(block.ToolsetName)
+	for _, value := range []*string{block.Text, block.Thinking, block.Signature, block.Data} {
+		if value != nil {
+			size += len(*value)
+		}
+	}
+	if size > MaxProviderReplayBytes-b.bytes {
+		return errProviderReplayLimit
+	}
 	pending := &anthropicReplayPendingBlock{block: block}
 	if block.Text != nil {
-		pending.text.WriteString(*block.Text)
 		b.textBytes += len(*block.Text)
 	}
-	if block.Thinking != nil {
-		pending.thinking.WriteString(*block.Thinking)
-	}
 	if block.Signature != nil {
-		pending.signature.WriteString(*block.Signature)
 		pending.signatureSeen = *block.Signature != ""
 	}
 	b.blocks = append(b.blocks, pending)
-	b.bytes += len(raw)
+	b.bytes += size
 	return nil
 }
 
-func (b *anthropicReplayBuilder) appendDelta(index int, raw json.RawMessage) error {
-	if b == nil || index < 0 || index >= len(b.blocks) || b.blocks[index].closed ||
-		len(raw) > MaxProviderReplayBytes-b.bytes {
-		return errors.New("Anthropic replay delta has no bounded active block")
+// Even a stream of empty deltas or discarded metadata must be bounded.
+func (b *anthropicReplayBuilder) countIgnored(size int) error {
+	if size > MaxProviderReplayBytes-b.ignoredBytes {
+		return errors.New("Anthropic empty or ignored deltas exceed their byte bound")
 	}
-	var delta anthropicReplayDelta
-	if decodeAnthropicReplayJSON(raw, &delta) != nil {
+	b.ignoredBytes += size
+	return nil
+}
+
+func (b *anthropicReplayBuilder) consumeDelta(index int, raw json.RawMessage, delta *anthropicReplayDelta) error {
+	if b == nil || index < 0 || index >= len(b.blocks) || b.blocks[index].closed {
+		return errors.New("Anthropic replay delta has no active block")
+	}
+	if len(raw) > MaxProviderReplayBytes {
+		return errProviderReplayLimit
+	}
+	if decodeAnthropicReplayJSON(raw, delta) != nil {
 		return errors.New("Anthropic replay delta is invalid")
 	}
 	pending := b.blocks[index]
@@ -173,8 +194,10 @@ func (b *anthropicReplayBuilder) appendDelta(index int, raw json.RawMessage) err
 		}
 		// Citation metadata is inert for ordinary public text. Do not silently
 		// omit it from a signed private tool replay that we cannot reconstruct.
+		if err := b.countIgnored(len(raw)); err != nil {
+			return err
+		}
 		pending.hasCitationDelta = true
-		b.bytes += len(raw)
 		return nil
 	}
 	var target **string
@@ -207,18 +230,36 @@ func (b *anthropicReplayBuilder) appendDelta(index int, raw json.RawMessage) err
 	default:
 		return errors.New("Anthropic replay delta type is unsupported")
 	}
-	if value == nil || !utf8.ValidString(*value) || len(*value) > MaxProviderReplayBytes-b.bytes {
-		return errors.New("Anthropic replay delta is missing or exceeds its byte bound")
+	if value == nil || !utf8.ValidString(*value) {
+		return errors.New("Anthropic replay delta is missing or invalid")
 	}
+	added := len(*value)
 	if delta.Type == "input_json_delta" {
 		if len(*value) > MaxProviderToolPayloadSize-pending.partial.Len() {
 			return errors.New("Anthropic replay tool input exceeds its byte bound")
 		}
+		// A streamed input replaces the initial tool_use placeholder.
+		if !pending.hasPartial {
+			added -= len(pending.block.Input)
+		}
+	} else if delta.Type == "text_delta" && len(*value) > MaxModelOutputBytes-b.textBytes {
+		return errors.New("Anthropic replay text exceeds its byte bound")
+	}
+	if added > MaxProviderReplayBytes-b.bytes {
+		return errProviderReplayLimit
+	}
+	if *value == "" {
+		if err := b.countIgnored(len(raw)); err != nil {
+			return err
+		}
+	}
+	if delta.Type == "input_json_delta" {
 		pending.hasPartial = true
+		pending.block.Input = nil
 		pending.partial.WriteString(*value)
 	} else {
-		if delta.Type == "text_delta" && len(*value) > MaxModelOutputBytes-b.textBytes {
-			return errors.New("Anthropic replay text exceeds its byte bound")
+		if accumulated.Len() == 0 && *target != nil {
+			accumulated.WriteString(**target)
 		}
 		accumulated.WriteString(*value)
 		combined := accumulated.String()
@@ -230,10 +271,44 @@ func (b *anthropicReplayBuilder) appendDelta(index int, raw json.RawMessage) err
 	if delta.Type == "signature_delta" {
 		pending.signatureSeen = true
 	}
-	// Counting received JSON is conservative and also bounds escaping overhead
-	// before accumulating private strings or re-encoding complete blocks.
-	b.bytes += len(raw)
+	// finish separately enforces the size of the actual encoded envelope.
+	b.bytes += added
 	return nil
+}
+
+var errAnthropicToolInput = errors.New("Anthropic tool input is not an unambiguous JSON object")
+
+// Only generated JSON errors are actionable by the model. An incomplete
+// stream, invalid envelope or ambiguous call identity is a protocol failure.
+func (b *anthropicReplayBuilder) rejectedToolProblem() string {
+	problem := ""
+	ids := make(map[string]bool)
+	for _, pending := range b.blocks {
+		if !pending.closed || pending.hasCitationDelta {
+			return ""
+		}
+		block := pending.block
+		if block.Type == "tool_use" {
+			if ids[block.ID] {
+				return ""
+			}
+			ids[block.ID] = true
+		}
+		if err := validateAnthropicReplayBlock(block, true); err != nil {
+			if !errors.Is(err, errAnthropicToolInput) {
+				return ""
+			}
+			if problem == "" {
+				problem = "The input was not an unambiguous JSON object."
+				var syntax *json.SyntaxError
+				var raw json.RawMessage
+				if err := json.Unmarshal(block.Input, &raw); errors.As(err, &syntax) {
+					problem = fmt.Sprintf("Invalid JSON near byte %d of %d.", syntax.Offset, len(block.Input))
+				}
+			}
+		}
+	}
+	return problem
 }
 
 func (b *anthropicReplayBuilder) endBlock(index int) error {
@@ -242,11 +317,17 @@ func (b *anthropicReplayBuilder) endBlock(index int) error {
 	}
 	pending := b.blocks[index]
 	if pending.hasPartial {
-		pending.block.Input = json.RawMessage(pending.partial.String())
+		pending.block.Input = pending.partial.Bytes()
 	}
 	// A truncated or tool-free reply may omit a final signature. Complete
 	// private blocks are required by finish before any tool replay is accepted.
-	if validateAnthropicReplayBlock(pending.block, false) != nil {
+	if err := validateAnthropicReplayBlock(pending.block, false); err != nil {
+		if errors.Is(err, errAnthropicToolInput) {
+			// A stop was received. Do not allow any more deltas, or reuse
+			// the invalid input as a successfully closed replay.
+			pending.closed = true
+			return err
+		}
 		return errors.New("Anthropic replay content block is incomplete or invalid")
 	}
 	pending.closed = true
@@ -346,7 +427,7 @@ func validateAnthropicProviderReplay(r *ProviderReplay) error {
 		}
 		size += len(part.ID) + len(part.Text) + len(part.Opaque)
 		if size > MaxProviderReplayBytes {
-			return errors.New("Anthropic replay exceeds its byte bound")
+			return errProviderReplayLimit
 		}
 		switch part.Kind {
 		case "thinking", "redacted_thinking":
@@ -471,9 +552,11 @@ func validateAnthropicReplayBlock(block anthropicReplayBlock, complete bool) err
 		if block.Text != nil || block.Thinking != nil || block.Signature != nil || block.Data != nil ||
 			len(block.Citations) != 0 || validateAnthropicDirectCaller(block.Caller) != nil ||
 			validateAnthropicLocalToolset(block.ToolsetName) != nil ||
-			!replayIdentity(block.ID) || validateToolName(block.Name) != nil || len(block.Input) > MaxProviderToolPayloadSize ||
-			decodeAnthropicReplayJSON(block.Input, &object) != nil || object == nil {
+			!replayIdentity(block.ID) || validateToolName(block.Name) != nil || len(block.Input) > MaxProviderToolPayloadSize {
 			return errors.New("Anthropic tool block is invalid")
+		}
+		if decodeAnthropicReplayJSON(block.Input, &object) != nil || object == nil {
+			return errAnthropicToolInput
 		}
 	default:
 		return errors.New("Anthropic native content block is unsupported")
@@ -608,44 +691,11 @@ func anthropicReplayJSONUnicode(raw []byte) bool {
 }
 
 func validateAnthropicReplayJSONValue(decoder *json.Decoder, depth int, nodes *int) error {
-	(*nodes)++
-	if depth > 64 || *nodes > 100000 {
-		return errors.New("Anthropic replay JSON exceeds its structural bound")
-	}
-	token, err := decoder.Token()
-	if err != nil {
-		return errors.New("Anthropic replay JSON token is invalid")
-	}
-	delimiter, structured := token.(json.Delim)
-	if !structured {
-		return nil
-	}
-	switch delimiter {
-	case '{':
-		keys := map[string]bool{}
-		for decoder.More() {
-			key, err := decoder.Token()
-			name, ok := key.(string)
-			if err != nil || !ok || keys[name] {
-				return errors.New("Anthropic replay JSON object key is ambiguous")
-			}
-			keys[name] = true
-			if validateAnthropicReplayJSONValue(decoder, depth+1, nodes) != nil {
-				return errors.New("Anthropic replay JSON object value is invalid")
-			}
-		}
-	case '[':
-		for decoder.More() {
-			if validateAnthropicReplayJSONValue(decoder, depth+1, nodes) != nil {
-				return errors.New("Anthropic replay JSON array value is invalid")
-			}
-		}
-	default:
-		return errors.New("Anthropic replay JSON delimiter is invalid")
-	}
-	closing, err := decoder.Token()
-	if err != nil || (delimiter == '{' && closing != json.Delim('}')) || (delimiter == '[' && closing != json.Delim(']')) {
-		return errors.New("Anthropic replay JSON structure is incomplete")
+	if !uniqueJSONValue(decoder, depth, func(depth int) bool {
+		(*nodes)++
+		return depth <= 64 && *nodes <= 100000
+	}) {
+		return errors.New("Anthropic replay JSON is invalid or exceeds its structural bound")
 	}
 	return nil
 }

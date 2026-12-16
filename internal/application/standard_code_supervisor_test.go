@@ -1012,6 +1012,60 @@ func TestStandardCodeSupervisorBackgroundJobOwnershipAcrossRestart(t *testing.T)
 	}
 }
 
+func TestStandardCodeSupervisorRebindsLiveThreadPermissionOnce(t *testing.T) {
+	ctx := t.Context()
+	f, _ := newFileEditDrydockFixture(t)
+	caps := standardCodeThreadTestRuntime().ExecutionPermissionCapabilities
+	supervisor := &AgentRunner{store: f.state, drydocks: f.service, executionCapabilities: caps}
+	acquired, err := f.state.AcquireRunExecutionLease(ctx, domain.AcquireRunExecutionLeaseRequest{
+		RunID: f.run.ID, OwnerID: "standard-code-live-selection", TTL: time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn, err := f.state.BeginSupervisorTurn(ctx, acquired.Lease, "inspect the workspace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepare := func() domain.StandardCodeSupervisorSnapshot {
+		t.Helper()
+		permission, err := f.state.GetRunExecutionPermission(ctx, f.run.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		options, authority, err := supervisor.supervisorAgentCodeCapabilities(ctx, turn, permission)
+		if err != nil {
+			t.Fatal(err)
+		}
+		machine, err := supervisor.prepareStandardCodeSupervisor(ctx, turn, permission, options.Generation, authority)
+		if err != nil || machine == nil {
+			t.Fatalf("prepare Standard Code: %v", err)
+		}
+		return machine.snapshot
+	}
+	before := prepare()
+	selected, err := NewThreadExecutionPermissionService(f.state, caps).Change(ctx, ChangeThreadExecutionPermissionRequest{
+		ThreadID: domain.InitialThreadID(f.run.ID), Mode: "auto", RequestedBy: "operator",
+		OperationKey: "change-at-tool-boundary-0001", Reason: "continue with automatic approval",
+	})
+	if err != nil || selected.CurrentRunEffect != domain.ThreadExecutionPermissionDeferred {
+		t.Fatalf("mid-turn permission: effect=%s err=%v", selected.CurrentRunEffect, err)
+	}
+	if prior := prepare(); prior.Version != before.Version {
+		t.Fatal("a pending selection changed active authority")
+	}
+	permission, applied, err := f.state.ApplyPendingThreadExecutionPermission(ctx, f.run.ID, selected.Permission.ID, acquired.Lease)
+	if err != nil || !applied {
+		t.Fatalf("permission at boundary: applied=%t err=%v", applied, err)
+	}
+	after := prepare()
+	if after.State != domain.StandardCodeSupervisorInspect || after.StopReason != "" || after.Version != before.Version+1 ||
+		after.PermissionSnapshotID != permission.ID || after.CapabilityGeneration == before.CapabilityGeneration ||
+		before.AttemptID != after.AttemptID || before.Turn != after.Turn || prepare().Version != after.Version {
+		t.Fatalf("permission did not bind once to the same turn: state=%s stop=%s revision=%d", after.State, after.StopReason, after.Version)
+	}
+}
+
 func TestStandardCodeSupervisorPersistsInitialStateWithExactPresetBinding(t *testing.T) {
 	fixture := newDrydockApplicationFixture(t, "standard-code-supervisor-ledger")
 	runtime := CapabilityReadinessRuntime{

@@ -71,6 +71,24 @@ describe("workspace-tabs store", () => {
     useConnectionStore.setState({ apiBaseURL: undefined });
   });
 
+  it("honors a closed delivery across reloads and leaves an open work surface in place", () => {
+    const target = { path: "demo.html", runID: "run", previewDelivery: "run:present-1" };
+    openWorkspaceFile("auto", target);
+    expect(getThreadWorkspaceState("auto").open).toBe(true);
+    closeWorkspaceTab("auto", "file:1");
+    resetWorkspaceTabsMemoryCache();
+    openWorkspaceFile("auto", target);
+    expect(getThreadWorkspaceState("auto").tabs).toEqual([]);
+    focusWorkspaceSingletonTab("auto", "terminal");
+    openWorkspaceFile("auto", { ...target, previewDelivery: "run:present-2" });
+    expect(getThreadWorkspaceState("auto").activeTabID).toBe("terminal");
+    collapseWorkspacePanel("auto");
+    openWorkspaceFile("auto", { ...target, previewDelivery: "run:present-2" });
+    expect(getThreadWorkspaceState("auto").open).toBe(false);
+    openWorkspaceFile("auto", { ...target, previewDelivery: "run:present-3" });
+    expect(getThreadWorkspaceState("auto").tabs).toMatchObject([{ kind: "terminal" }, { path: "demo.html", runID: "run" }]);
+  });
+
   it("preserves previously saved task tabs when more than 48 tasks are used", () => {
     for (let index = 0; index < 50; index++) {
       openWorkspaceFile(`task-${index}`, { path: `file-${index}.ts` });

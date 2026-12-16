@@ -36,11 +36,19 @@ func recordedThreadModelFailureStage(ctx context.Context, q interface {
 	if err := json.Unmarshal([]byte(payload), &value); err != nil {
 		return "", err
 	}
-	switch value.Stage {
-	case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse,
-		domain.ThreadFailureInvalidModelResponse:
-		return value.Stage, nil
-	default:
+	if !threadModelFailureStageKnown(value.Stage) {
 		return "", nil
+	}
+	return value.Stage, nil
+}
+
+// The sealed approval handoff and its exact model event share a vocabulary.
+func threadModelFailureStageKnown(stage string) bool {
+	switch stage {
+	case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse,
+		domain.ThreadFailureInvalidModelResponse, domain.ThreadFailureReplayLimit, domain.ThreadFailurePaymentRequired:
+		return true
+	default:
+		return false
 	}
 }

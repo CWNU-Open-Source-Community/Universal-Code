@@ -64,6 +64,9 @@ func TestSchemaV146DefersRunningThreadPermissionAndMaterializesSuccessor(t *test
 	if retained, err := state.GetThreadExecutionPermission(ctx, threadRecord.ID); err != nil || !reflect.DeepEqual(retained, preference) {
 		t.Fatalf("upgrade rewrote the historical Thread preference: %+v err=%v", retained, err)
 	}
+	if effect, err := state.ThreadPermissionRunEffect(ctx, preference.ID, currentPermission.ID); err != nil || effect != "" {
+		t.Fatalf("historical preference was projected as a live transition: %q err=%v", effect, err)
+	}
 	if _, err := runs.Cancel(ctx, run.ID); err != nil {
 		t.Fatal(err)
 	}

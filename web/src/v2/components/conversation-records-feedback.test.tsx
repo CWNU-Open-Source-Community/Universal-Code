@@ -68,6 +68,9 @@ function setup(recordsRequested = false, dirtyFile = false) {
         sequence: 2, source: "harness", kind: "tool_call", stage: "result", activity_type: "read", title: "Read file", tool_name: "workspace_read",
         detail: "Saved tool result", durable: true, provisional: false, created_at: when, verifiable: true, instruction_authorized: false },
     ] as ThreadTranscriptItemView[], page: { limit: 100 }, requestID: "fixture" }),
+    listThreadApplicationServices: vi.fn(async (threadID: string) => ({
+      version: "thread_application_services.v1", thread_id: threadID, services: [], has_more: false,
+    })),
     getFullCDPSession: vi.fn().mockResolvedValue({ session: { state: "closed" } }),
     submitThreadTurn: submit, postControl: post, controlRunLifecycle: lifecycle, openFullCDPSession: openPreview,
   } as unknown as APIClient;
@@ -209,11 +212,12 @@ it("collects terminal excerpts in the task draft, then returns without sending o
 });
 
 it("reveals the task draft when requesting an application startup, without starting or sending", async () => {
-  const { container, client, expectNoWrites } = setup();
+  const { container, client, onOpenTool, expectNoWrites } = setup();
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "应用预览" }));
   const dialog = await screen.findByRole("dialog", { name: "应用预览" });
-  await waitFor(() => expect(client.getFullCDPSession).toHaveBeenCalledWith("run-thread-a", expect.any(AbortSignal)));
+  expect(await within(dialog).findByText("尚未发现受管理的后台服务。")).toBeVisible();
+  expect(client.listThreadApplicationServices).toHaveBeenCalledWith("thread-a", expect.any(AbortSignal));
   await user.click(within(dialog).getByRole("button", { name: "把启动要求放回草稿" }));
   const editor = container.querySelector<HTMLTextAreaElement>(".v2-shared-composer textarea")!;
   await waitFor(() => expect(editor).toHaveFocus());
@@ -221,6 +225,19 @@ it("reveals the task draft when requesting an application startup, without start
   expect(editor.value.startsWith(`${originalDraft}\n\n请检查当前项目的启动方式`)).toBe(true);
   expect(editor.value).toContain("如果启动失败，请报告实际错误。");
   expect(screen.queryByRole("dialog", { name: "应用预览" })).not.toBeInTheDocument();
+  expect(client.getFullCDPSession).not.toHaveBeenCalled();
+  expect(onOpenTool).not.toHaveBeenCalled();
+  expectNoWrites();
+});
+
+it("reads the current run's debugging session only when advanced preview controls are expanded", async () => {
+  const { client, expectNoWrites } = setup();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "应用预览" }));
+  const dialog = await screen.findByRole("dialog", { name: "应用预览" });
+  expect(client.getFullCDPSession).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByText("高级调试（独立浏览器）"));
+  await waitFor(() => expect(client.getFullCDPSession).toHaveBeenCalledWith("run-thread-a", expect.any(AbortSignal)));
   expectNoWrites();
 });
 

@@ -117,6 +117,8 @@ func (s *RunExecutionPermissionService) Change(ctx context.Context,
 				"Run execution permission %s is unavailable because this process lacks gate %s",
 				target, requiredExecutionPermissionGate(target)))
 	}
+	executionPermissionMutation.Lock()
+	defer executionPermissionMutation.Unlock()
 	keyDigest := runmutation.Fingerprint("run_execution_permission_operation.v1",
 		normalized.RunID, normalized.OperationKey)
 	requestFingerprint := runmutation.Fingerprint(

@@ -75,16 +75,17 @@ func TestDesktopCommandDefaultsRespectExplicitSelections(t *testing.T) {
 				if after.IsDefaultPreview() {
 					t.Fatal("explicit Preview lost its provenance")
 				}
-				if _, err := application.NewThreadExecutionPermissionService(st, domain.ExecutionPermissionRuntimeCapabilities{}).Change(t.Context(), application.ChangeThreadExecutionPermissionRequest{
+				changed, err := application.NewThreadExecutionPermissionService(st, domain.ExecutionPermissionRuntimeCapabilities{}).Change(t.Context(), application.ChangeThreadExecutionPermissionRequest{
 					ThreadID: input.ThreadID, Mode: "auto", OperationKey: "explicit-preview-next-policy", RequestedBy: "test_operator", Reason: "create the next permission epoch",
-				}); err != nil {
-					t.Fatal(err)
+				})
+				if err != nil || changed.CurrentRunEffect != domain.ThreadExecutionPermissionApplied {
+					t.Fatalf("idle Run did not apply permission: effect=%s err=%v", changed.CurrentRunEffect, err)
 				}
 				input.OperationKey += "-next-preview"
 				result, err := turns.Execute(t.Context(), input)
 				continued, getErr := st.GetRunExecutionProfile(t.Context(), result.Submission.Run.ID)
-				if err != nil || getErr != nil || result.Submission.Run.ID == run.ID || continued.Profile != domain.RunExecutionProfilePreview || continued.IsDefaultPreview() {
-					t.Fatalf("successor lost explicit Preview intent: %+v err=%v/%v", continued, err, getErr)
+				if err != nil || getErr != nil || result.Submission.Run.ID != run.ID || continued.ID != after.ID || continued.Profile != domain.RunExecutionProfilePreview || continued.IsDefaultPreview() {
+					t.Fatalf("permission change lost explicit Preview intent: %+v err=%v/%v", continued, err, getErr)
 				}
 			}
 		})

@@ -916,10 +916,9 @@ type openAIStreamToolState struct {
 	idSeen    bool
 	nameSeen  bool
 	itemID    string
-	itemSeen  bool
 	callSeen  bool
 	arguments strings.Builder
-	pending   []string
+	cursor    streamDeltaCursor
 }
 
 type openAIStreamState struct {
@@ -930,10 +929,9 @@ type openAIStreamState struct {
 	finished       bool
 	finishReason   string
 	usage          *Usage
-	textBytes      int
+	text           strings.Builder
+	textCursor     streamDeltaCursor
 	refusalBytes   int
-	hasTextDelta   bool
-	textItemSeen   bool
 	tools          map[int]*openAIStreamToolState
 	events         providerStreamEvents
 	gemini         *geminiReplayBuilder
@@ -1014,43 +1012,28 @@ func (s *openAIStreamState) consume(payload []byte) (*ChatChunk, error) {
 		}
 		s.kimi.observeContent(choice.Delta.Content)
 	}
-	streamEvents := s.ensureStreamStarted()
-	chunk := &ChatChunk{}
+	chunk := &ChatChunk{Events: s.ensureStreamStarted()}
 	if choice.Delta.Content != nil && *choice.Delta.Content != "" {
-		text := *choice.Delta.Content
-		if s.textBytes > MaxModelOutputBytes-len(text) {
+		text := s.textBuffer()
+		if len(*choice.Delta.Content) > MaxModelOutputBytes-text.Len() {
 			return nil, openAIProtocolError(s.provider, "streamed text exceeds the output limit")
 		}
-		s.textBytes += len(text)
-		s.hasTextDelta = true
-		if s.gemini != nil {
-			s.gemini.text.WriteString(text)
-		}
-		if s.kimi != nil {
-			s.kimi.text.WriteString(text)
-		}
-		if !s.textItemSeen {
-			s.textItemSeen = true
-			streamEvents = append(streamEvents, s.events.emit(StreamEvent{
+		if text.Len() == 0 {
+			chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
 				Type: StreamOutputItemStarted, ItemID: "message", ItemType: StreamItemMessage,
 				ItemStatus: StreamItemInProgress,
 			}))
 		}
-		streamEvents = append(streamEvents, s.events.emit(StreamEvent{
-			Type: StreamTextDelta, ItemID: "message", ItemType: StreamItemMessage,
-			ItemStatus: StreamItemInProgress, TextDelta: text,
-		}))
-		chunk.Text = text
+		text.WriteString(*choice.Delta.Content)
 	}
+	s.publishText(chunk, choice.FinishReason != "")
 	for _, delta := range choice.Delta.ToolCalls {
-		events, err := s.consumeToolDelta(delta)
-		if err != nil {
+		if err := s.consumeToolDelta(chunk, delta); err != nil {
 			return nil, openAIProtocolError(s.provider, "returned an invalid tool-call delta")
 		}
 		if s.gemini != nil && s.gemini.capture(delta.ExtraContent, delta.Index) != nil {
 			return nil, openAIProtocolError(s.provider, "stream returned invalid Gemini tool signature")
 		}
-		streamEvents = append(streamEvents, events...)
 	}
 	if choice.FinishReason != "" {
 		s.finished = true
@@ -1071,20 +1054,41 @@ func (s *openAIStreamState) consume(payload []byte) (*ChatChunk, error) {
 		}
 		s.usage = &usage
 	}
-	chunk.Events = streamEvents
-	if chunk.Text == "" && len(chunk.Events) == 0 {
+	if len(chunk.Events) == 0 {
 		return nil, nil
 	}
 	return chunk, nil
 }
 
-func (s *openAIStreamState) consumeToolDelta(delta openAIStreamToolCall) ([]StreamEvent, error) {
-	events := make([]StreamEvent, 0, 4)
+// Native replay and the public cursor read the same accumulated text.
+func (s *openAIStreamState) textBuffer() *strings.Builder {
+	if s.gemini != nil {
+		return &s.gemini.text
+	}
+	if s.kimi != nil {
+		return &s.kimi.text
+	}
+	return &s.text
+}
+
+func (s *openAIStreamState) publishText(chunk *ChatChunk, final bool) {
+	text := s.textCursor.take(s.textBuffer().String(), streamTextBatchBytes, final)
+	if text == "" {
+		return
+	}
+	chunk.Text = text
+	chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
+		Type: StreamTextDelta, ItemID: "message", ItemType: StreamItemMessage,
+		ItemStatus: StreamItemInProgress, TextDelta: text,
+	}))
+}
+
+func (s *openAIStreamState) consumeToolDelta(chunk *ChatChunk, delta openAIStreamToolCall) error {
 	if delta.Index == nil || *delta.Index < 0 || *delta.Index >= MaxProviderToolCalls {
-		return nil, errors.New("tool-call index is invalid")
+		return errors.New("tool-call index is invalid")
 	}
 	if delta.Type != "" && delta.Type != "function" {
-		return nil, errors.New("tool-call type is unsupported")
+		return errors.New("tool-call type is unsupported")
 	}
 	if s.tools == nil {
 		s.tools = make(map[int]*openAIStreamToolState)
@@ -1092,68 +1096,64 @@ func (s *openAIStreamState) consumeToolDelta(delta openAIStreamToolCall) ([]Stre
 	state, exists := s.tools[*delta.Index]
 	if !exists {
 		if len(s.tools) >= MaxProviderToolCalls {
-			return nil, errors.New("too many tool calls")
+			return errors.New("too many tool calls")
 		}
 		state = &openAIStreamToolState{itemID: fmt.Sprintf("tool/%d", *delta.Index)}
 		s.tools[*delta.Index] = state
-	}
-	if !state.itemSeen {
-		state.itemSeen = true
-		events = append(events, s.events.emit(StreamEvent{
+		s.publishText(chunk, true)
+		chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
 			Type: StreamOutputItemStarted, ItemID: state.itemID, ItemType: StreamItemToolCall,
 			ItemStatus: StreamItemInProgress,
 		}))
 	}
 	if delta.ID != "" {
 		if state.idSeen && delta.ID != state.id {
-			return nil, errors.New("tool-call id changed")
+			return errors.New("tool-call id changed")
 		}
 		state.id, state.idSeen = delta.ID, true
 	}
 	if delta.Function.Name != "" {
 		if state.nameSeen && delta.Function.Name != state.name {
-			return nil, errors.New("tool-call name changed")
+			return errors.New("tool-call name changed")
 		}
 		state.name, state.nameSeen = delta.Function.Name, true
 	}
 	if !utf8.ValidString(state.id) || !utf8.ValidString(state.name) ||
 		len([]rune(state.id)) > MaxProviderToolIdentity || len([]rune(state.name)) > MaxProviderToolIdentity {
-		return nil, errors.New("tool-call identity exceeds the limit")
+		return errors.New("tool-call identity exceeds the limit")
 	}
 	if state.arguments.Len() > MaxProviderToolPayloadSize-len(delta.Function.Arguments) {
-		return nil, errors.New("tool-call arguments exceed the limit")
+		return errors.New("tool-call arguments exceed the limit")
 	}
-	_, _ = state.arguments.WriteString(delta.Function.Arguments)
-	if delta.Function.Arguments != "" {
-		state.pending = append(state.pending, delta.Function.Arguments)
-	}
+	state.arguments.WriteString(delta.Function.Arguments)
 	if !state.callSeen && state.idSeen && state.nameSeen {
 		if err := validateToolName(state.name); err != nil {
-			return nil, err
+			return err
 		}
 		state.callSeen = true
-		events = append(events, s.events.emit(StreamEvent{
+		s.publishText(chunk, true)
+		chunk.Events = append(chunk.Events, s.events.emit(StreamEvent{
 			Type: StreamToolCallStarted, ItemID: state.itemID, CallID: state.id,
 			ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress, ToolName: state.name,
 		}))
-		for _, pending := range state.pending {
-			events = append(events, s.events.emit(StreamEvent{
-				Type: StreamToolArgumentDelta, ItemID: state.itemID, CallID: state.id,
-				ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress,
-				ToolName: state.name, ArgumentDelta: pending,
-			}))
-		}
-		state.pending = nil
-	} else if state.callSeen && delta.Function.Arguments != "" {
-		pending := state.pending[len(state.pending)-1]
-		state.pending = state.pending[:len(state.pending)-1]
-		events = append(events, s.events.emit(StreamEvent{
-			Type: StreamToolArgumentDelta, ItemID: state.itemID, CallID: state.id,
-			ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress,
-			ToolName: state.name, ArgumentDelta: pending,
-		}))
 	}
-	return events, nil
+	if state.callSeen {
+		// An ID or name may arrive late. Publish the accumulated prefix once.
+		chunk.Events = s.publishArguments(chunk.Events, state, false)
+	}
+	return nil
+}
+
+func (s *openAIStreamState) publishArguments(events []StreamEvent, state *openAIStreamToolState, final bool) []StreamEvent {
+	part := state.cursor.take(state.arguments.String(), streamArgumentBatchBytes, final)
+	if part == "" {
+		return events
+	}
+	return append(events, s.events.emit(StreamEvent{
+		Type: StreamToolArgumentDelta, ItemID: state.itemID, CallID: state.id,
+		ItemType: StreamItemToolCall, ItemStatus: StreamItemInProgress,
+		ToolName: state.name, ArgumentDelta: part,
+	}))
 }
 
 func (s *openAIStreamState) finalChunk() (ChatChunk, error) {
@@ -1168,8 +1168,9 @@ func (s *openAIStreamState) finalChunk() (ChatChunk, error) {
 	}
 	finishReason := openAIFinishReason(s.finishReason)
 	usage := *s.usage
+	hasText := s.textBuffer().Len() != 0
 	if s.refusalBytes > 0 {
-		if s.hasTextDelta || len(s.tools) != 0 ||
+		if hasText || len(s.tools) != 0 ||
 			(finishReason != FinishReasonStop && finishReason != FinishReasonRefusal) {
 			return ChatChunk{}, openAIProtocolError(s.provider, "mixed a refusal with incompatible output")
 		}
@@ -1191,6 +1192,9 @@ func (s *openAIStreamState) finalChunk() (ChatChunk, error) {
 			return ChatChunk{}, openAIProtocolError(s.provider, "stream returned sparse tool-call indices")
 		}
 		state := s.tools[index]
+		if !state.callSeen {
+			return ChatChunk{}, openAIProtocolError(s.provider, "stream returned an unfinished tool call")
+		}
 		arguments := state.arguments.String()
 		if strings.TrimSpace(arguments) == "" {
 			arguments = `{}`
@@ -1203,7 +1207,7 @@ func (s *openAIStreamState) finalChunk() (ChatChunk, error) {
 	if err != nil {
 		return ChatChunk{}, openAIProtocolError(s.provider, "stream returned invalid tool calls")
 	}
-	if err := validateOpenAIFinishReason(finishReason, s.hasTextDelta, len(calls)); err != nil {
+	if err := validateOpenAIFinishReason(finishReason, hasText, len(calls)); err != nil {
 		return ChatChunk{}, openAIProtocolError(s.provider, "stream returned an incompatible finish reason")
 	}
 	var replay *ProviderReplay
@@ -1229,7 +1233,7 @@ func (s *openAIStreamState) finalChunk() (ChatChunk, error) {
 		}
 	}
 	events := make([]StreamEvent, 0, 3+len(calls)*2)
-	if s.textItemSeen {
+	if hasText {
 		events = append(events, s.events.emit(StreamEvent{
 			Type: StreamOutputItemCompleted, ItemID: "message", ItemType: StreamItemMessage,
 			ItemStatus: StreamItemCompleted,
@@ -1237,9 +1241,7 @@ func (s *openAIStreamState) finalChunk() (ChatChunk, error) {
 	}
 	for _, index := range indices {
 		state := s.tools[index]
-		if !state.callSeen || len(state.pending) != 0 {
-			return ChatChunk{}, openAIProtocolError(s.provider, "stream returned an unfinished tool call")
-		}
+		events = s.publishArguments(events, state, true)
 		var call ToolCall
 		for _, current := range calls {
 			if current.ID == state.id {
@@ -1295,14 +1297,9 @@ func (p *OpenAICompatibleProvider) readStream(ctx context.Context, body io.ReadC
 	stopped := false
 	sendError := func(err error) bool {
 		chunk := state.events.failureChunk(err)
-		if state.usage != nil {
+		if stopped && state.usage != nil {
 			usage := *state.usage
 			chunk.Usage = &usage
-			for index := range chunk.Events {
-				if chunk.Events[index].Type == StreamResponseFailed || chunk.Events[index].Type == StreamResponseCancelled {
-					chunk.Events[index].Usage = &usage
-				}
-			}
 		}
 		return p.sendStreamChunk(ctx, chunks, chunk)
 	}
@@ -1314,22 +1311,29 @@ func (p *OpenAICompatibleProvider) readStream(ctx context.Context, body io.ReadC
 		dataLines = dataLines[:0]
 		eventBytes = 0
 		if strings.TrimSpace(payload) == "[DONE]" {
+			stopped = true
 			final, err := state.finalChunk()
 			if err != nil {
 				_ = sendError(err)
 				return false
 			}
-			stopped = true
 			return p.sendStreamChunk(ctx, chunks, final)
 		}
+		// A later field may invalidate the whole frame. Only published events
+		// advance the sequence before a failure terminal.
+		before := state.events
 		chunk, err := state.consume([]byte(payload))
 		if err != nil {
+			state.events = before
 			_ = sendError(err)
 			return false
 		}
 		return chunk == nil || p.sendStreamChunk(ctx, chunks, *chunk)
 	}
 	for scanner.Scan() {
+		if ctx.Err() != nil {
+			return
+		}
 		if err := scanner.Err(); err != nil && !lines.terminated {
 			_ = sendError(openAIReadError(ctx, p.name, "stream read failed", err))
 			return

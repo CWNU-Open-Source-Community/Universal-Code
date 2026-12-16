@@ -679,6 +679,19 @@ func TestThreadToolBoundaryRunsTenNativeRoundsUninterrupted(t *testing.T) {
 	provider := &boundaryJourneyProvider{}
 	provider.respond = func(_ context.Context, request llm.ChatRequest, index int) (*llm.ChatResponse, error) {
 		if index <= 10 {
+			var facts []string
+			for _, m := range request.Messages {
+				if strings.Contains(m.Content, "Run tool calls left:") {
+					facts = append(facts, m.Content)
+				}
+			}
+			remaining := 30 - (index - 1)
+			if remaining > domain.MaxSupervisorToolRounds && len(facts) != 0 {
+				t.Fatalf("unexpected early reminder at %d calls remaining", remaining)
+			}
+			if remaining <= domain.MaxSupervisorToolRounds && (len(facts) != 1 || !strings.Contains(facts[0], fmt.Sprintf("Run tool calls left: %d ", remaining))) {
+				t.Fatalf("incorrect remaining tool budget at round %d: %q", index, facts)
+			}
 			if len(request.Tools) == 0 {
 				return nil, fmt.Errorf("tools prematurely withdrawn at round %d", index)
 			}
@@ -720,6 +733,9 @@ func TestThreadToolBoundaryCrossesFortyEightCallsAcrossSegmentRollover(t *testin
 			), nil
 		case index == domain.MaxSupervisorToolRounds+1:
 			assertBoundaryPrompt(t, request)
+			if !strings.Contains(request.Messages[len(request.Messages)-1].Content, "Run tool calls left: 52 ") {
+				t.Fatal("scheduling did not account for both calls in each batch")
+			}
 			return textResponse(rootActionResponse(domain.RootActionContinue, "Rolling over 48 calls into segment 2", "", "")), nil
 		case index == domain.MaxSupervisorToolRounds+2:
 			content := boundaryContextText(t, request)

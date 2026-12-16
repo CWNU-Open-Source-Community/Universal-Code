@@ -389,12 +389,20 @@ export function parseModelRouteControl(value: unknown, route: string,
   return value as unknown as ModelAvailabilityView["routes"][number];
 }
 
+function validProbeHTTPStatus(value: Record<string, unknown>, calls: unknown): boolean {
+  const status = value.upstream_http_status;
+  return status === undefined || (value.network_request_attempted === true && Number(calls) > 0 &&
+    value.outcome !== "success" && typeof status === "number" && Number.isInteger(status) &&
+    status >= 400 && status <= 599);
+}
+
 export function parseModelHarnessQualification(value: unknown,
   request: ModelHarnessQualificationRequestView): ModelHarnessQualificationView {
-  if (!hasExactKeys(value, ["duration_ms", "failure_reason", "harness", "model", "model_calls",
+  if (!hasRequiredOnlyKeys(value, ["duration_ms", "failure_reason", "harness", "model", "model_calls",
     "network_request_attempted", "outcome", "protocol_version", "provider",
     "qualification_status", "response_content_returned", "retryable", "status",
-    "synthetic_tool_calls", "tool_executed"]) ||
+    "synthetic_tool_calls", "tool_executed"], ["upstream_http_status"]) ||
+    !validProbeHTTPStatus(value, value.model_calls) ||
     value.protocol_version !== "model_harness_qualification.v1" ||
     value.provider !== request.provider || value.model !== request.model ||
     !["qualified", "incompatible", "unreachable"].includes(String(value.status)) ||
@@ -421,10 +429,15 @@ export function parseModelHarnessQualification(value: unknown,
 }
 
 export function parseProviderDiagnostic(value: unknown, request: ProviderDiagnosticRequestView): ProviderDiagnosticView {
-  if (!hasExactKeys(value, ["duration_ms", "failure_reason", "model", "model_called",
+  if (!hasRequiredOnlyKeys(value, ["duration_ms", "failure_reason", "model", "model_called",
     "network_request_attempted", "outcome", "protocol_version", "provider",
     "qualification_status", "response_content_returned", "retryable", "status",
-    "tool_called"]) ||
+    "tool_called"], ["upstream_http_status", "suggested_transport"]) ||
+    !validProbeHTTPStatus(value, value.model_called === true ? 1 : 0) ||
+    (value.suggested_transport !== undefined &&
+      (value.suggested_transport !== "openai_responses" || value.qualification_status !== "protocol_mismatch" ||
+        value.failure_reason !== "protocol_incompatible" || value.outcome !== "permanent" ||
+        ![400, 404, 405, 422, 500, 501].includes(Number(value.upstream_http_status)))) ||
     value.protocol_version !== "provider_diagnostic.v1" || value.provider !== request.provider ||
     value.model !== request.model || (value.status !== "reachable" && value.status !== "unreachable") ||
     !qualificationStatusValid(value.qualification_status) ||
@@ -444,7 +457,7 @@ export function parseProviderDiagnostic(value: unknown, request: ProviderDiagnos
 export function providerFailureReasonValid(value: unknown): boolean {
   return typeof value === "string" &&
     ["none", "not_configured", "authentication", "network", "rate_limit", "capacity",
-      "model_not_found", "protocol_incompatible", "context_limit", "output_limit", "paused", "refusal"].includes(value);
+      "model_not_found", "protocol_incompatible", "context_limit", "output_limit", "replay_limit", "paused", "refusal"].includes(value);
 }
 
 // qualificationStatusValid accepts the closed per-endpoint qualification
@@ -474,7 +487,7 @@ export function qualificationResultSemanticsValid(status: unknown, outcome: unkn
       networkAttempted === false && modelCalls === 0;
   }
   if (status === "incompatible") {
-    return outcome === "invalid_response" && reason === "protocol_incompatible" &&
+    return outcome === "invalid_response" && (reason === "protocol_incompatible" || reason === "replay_limit") &&
       retryable === false;
   }
   if (status !== "unreachable" || reason === "none" || outcome === "success" ||

@@ -51,9 +51,7 @@ func TestThreadTurnEpochPreservesUnexecutedRequirementsAndExcludesUserCancellati
 				t.Fatal(err)
 			}
 			if kind == "configuration" {
-				if _, err := application.NewThreadExecutionPermissionService(st, caps).Change(t.Context(), application.ChangeThreadExecutionPermissionRequest{ThreadID: request.ThreadID, Mode: string(domain.RunExecutionPermissionAuto), OperationKey: "epoch-new-permission", RequestedBy: "test_operator", Reason: "Use the requested Auto preference"}); err != nil {
-					t.Fatal(err)
-				}
+				turns.WithModelRouteRegistry(selectThreadTurnNextModel(t, st, request.ThreadID, router, provider))
 			}
 			lease, err := st.AcquireRunExecutionLease(t.Context(), domain.AcquireRunExecutionLeaseRequest{RunID: run.ID, OwnerID: "epoch-active-owner", TTL: time.Minute})
 			if err != nil {
@@ -74,6 +72,9 @@ func TestThreadTurnEpochPreservesUnexecutedRequirementsAndExcludesUserCancellati
 			result, err := turns.Execute(t.Context(), request)
 			if err != nil || !result.Submission.SuccessorCreated || result.Submission.PredecessorRunID != run.ID {
 				t.Fatalf("new epoch failed: %#v %v", result, err)
+			}
+			if kind == "configuration" && result.Submission.Run.Config.ModelRoute != provider.Name()+"/model-next" {
+				t.Fatalf("successor did not use the selected model: %s", result.Submission.Run.Config.ModelRoute)
 			}
 			requests := provider.Requests()
 			if len(requests) != 2 {

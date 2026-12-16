@@ -58,9 +58,7 @@ func recordedApprovalContinuationFailureStage(ctx context.Context, q interface {
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
 		return "", err
 	}
-	switch payload.Stage {
-	case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse, domain.ThreadFailureInvalidModelResponse:
-	default:
+	if !threadModelFailureStageKnown(payload.Stage) {
 		return "", nil
 	}
 	if !domain.ValidAgentID(payload.AttemptID) {

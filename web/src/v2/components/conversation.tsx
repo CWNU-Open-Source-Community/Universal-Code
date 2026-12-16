@@ -29,8 +29,9 @@ import { v2MCPReferenceKey } from "./mcp-reference-picker";
 import { useV2QueuedMessagesQuery, V2QueuedMessages } from "./queued-messages";
 import { v2AttachmentReferenceKey } from "../attachment-keys";
 import { v2ImageReferenceKey } from "./image-input";
+import { threadDisplayTitle } from "../projection/thread-title";
 import { applicationPreviewStartRequest, applicationPreviewRequestCopy, applicationPreviewRequestKey, applicationServicesQueryKey,
-  trackApplicationPreviewSubmission, type ApplicationPreviewRequest } from "../application-preview-request";
+  staticPreviewFormat, trackApplicationPreviewSubmission, usePreviewDelivery, type ApplicationPreviewRequest, type FileViewRequest } from "../application-preview-request";
 import type { FileEditReviewTarget } from "../../components/file-edit-panel";
 import type { V2RunPane } from "../navigation";
 import type { TaskReviewToolMemory } from "./task-review-tools";
@@ -71,6 +72,7 @@ import {
   useThreadWorkspaceState,
   useWorkspaceLayout,
 } from "../workspace-tabs";
+import { StaticPreviewVisibility } from "./static-preview";
 import { V2FileWorkspaceContent, V2WorkspaceDock } from "./workspace-dock";
 import { V2ThreadExport } from "./thread-export";
 import { useV2ScrollMemory } from "../use-scroll-memory";
@@ -335,6 +337,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const reviewTrigger = useRef<HTMLButtonElement>(null);
   const fileTrigger = useRef<HTMLButtonElement>(null);
   const fileReturnFocus = useRef<HTMLElement | null>(null);
+  const [fileView, setFileView] = useState<FileViewRequest>();
+  const [staticPreviewVisible, setStaticPreviewVisible] = useState(false);
   const terminalTrigger = useRef<HTMLButtonElement>(null);
   const terminalReturnFocus = useRef<HTMLElement | null>(null);
   const terminalAvailable = desktopUserTerminalEnabled();
@@ -384,8 +388,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     line,
     runID,
     triggerElement,
+    view,
   }: {
     path: string;
+    view?: "preview" | "source";
     line?: number;
     runID?: string;
     triggerElement?: HTMLElement | null;
@@ -393,6 +399,9 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     setContextOpen(false);
     const perform = () => {
       fileReturnFocus.current = triggerElement ?? fileTrigger.current;
+      setFileView(!line && staticPreviewFormat(path) ? {
+        threadID, runID: runID || currentRunIDRef.current, path, view: view ?? "preview",
+      } : undefined);
       openWorkspaceFile(threadID, { path, line, runID }, currentRunIDRef.current || undefined);
       if (!docked) setCompactPaneOpen(true);
     };
@@ -652,6 +661,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     }
   }, [threadID, streamRunID, streamEnabled, eventStream.status, publicStream.status, refreshTranscript]);
   const transcriptItems = transcriptQuery.items;
+  const delivery = usePreviewDelivery(client, threadID, messageID ? "" : activeRun?.id ?? detailQuery.data?.last_run?.id ?? "", transcriptItems);
   const preparedNarrative = useMemo(() => prepareThreadNarrative(transcriptItems, t), [transcriptItems, t]);
   const durableNarrative = preparedNarrative.entries;
   const liveNarrative = useMemo(() => messageID ? durableNarrative : projectLiveThreadNarrative(preparedNarrative, {
@@ -729,6 +739,25 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     onAfterScrollStateChange: handleAfterScrollStateChange,
   });
   resetScrollMemoryRef.current = scrollMemory.resetToLatest;
+
+  const observedDelivery = useRef("");
+  useEffect(() => {
+    if (!delivery || !layout.stageWidth || !detailQuery.isSuccess || transcriptQuery.isLoading || transcriptQuery.isError) return;
+    const key = JSON.stringify([threadID, delivery.id]);
+    if (key === observedDelivery.current) return;
+    // A receipt and the approval queue travel independently. A pending
+    // decision defers auto-open, but an intentional dismissal still wins.
+    if (approvalState || activeRun?.status === "waiting_approval") return;
+    observedDelivery.current = key;
+    // A mobile dialog would trap focus. Keep its delivery link and the App
+    // preview picker available instead. Never displace an ongoing review.
+    if (!docked || layout.stageWidth - layout.width < 480 || contextOpen || messageID || !readingEnabled ||
+      !scrollMemory.followLatestRef.current || recordsRequested || reviewEntry || detailQuery.data.thread.status !== "active") return;
+    const path = delivery.paths.find((file) => /\.html?$/iu.test(file)) ?? delivery.paths[0];
+    openWorkspaceFile(threadID, { path, runID: delivery.runID, previewDelivery: delivery.id });
+  }, [delivery, threadID, layout.stageWidth, detailQuery.isSuccess, detailQuery.data, transcriptQuery.isLoading,
+    transcriptQuery.isError, docked, contextOpen, messageID, readingEnabled, scrollMemory.followLatestRef,
+    recordsRequested, reviewEntry, approvalState, activeRun?.status, layout.width]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -1036,12 +1065,14 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       request, phase: "draft",
     });
   };
-  const renderWorkspaceDock = (isDocked: boolean, isVisible: boolean) => (
-    <V2WorkspaceDock
+  const renderWorkspaceDock = (isDocked: boolean, isVisible: boolean) => {
+    const dock = <V2WorkspaceDock
       canQuote={Boolean(onDraftChange)}
       canRequestPreviewStart={Boolean(onDraftChange)}
       client={client}
       currentRunID={currentRun.id}
+      delivery={delivery}
+      fileView={fileView}
       detail={detail}
       docked={isDocked}
       fullViewShortcutLabel={fullViewShortcutLabel}
@@ -1076,8 +1107,12 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       threadID={threadID}
       working={working}
       workspaceName={workspace?.name ?? t("本地工作区", "Local workspace")}
-    />
-  );
+    />;
+    return <StaticPreviewVisibility.Provider value={setStaticPreviewVisible}>{dock}</StaticPreviewVisibility.Provider>;
+  };
+  const singlePreview = delivery?.paths.length === 1 ? delivery.paths[0] : undefined;
+  const showingDelivery = workspaceVisible && staticPreviewVisible && activeWorkspaceTab?.kind === "file" &&
+    activeWorkspaceTab.path === singlePreview && (activeWorkspaceTab.runID || currentRun.id) === delivery?.runID;
   const taskNavigation = (
     <nav key="task-navigation" className="v2-task-navigation" aria-label={t("任务工作区", "Task workspace")}>
       <div className="v2-task-workbench" role="group" aria-label={t("对话与工作台", "Conversation and workbench")}>
@@ -1091,7 +1126,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
             if (modalVisible || (workspaceVisible && activeWorkspaceTab?.kind === "file")) leaveFileEdit(showConversation);
             else showConversation();
           }} title={t("对话", "Conversation")} type="button"><MessagesSquare size={16} aria-hidden="true" /><span className="v2-task-nav-label">{t("对话", "Conversation")}</span></button>
-        <button aria-label={t("工作区文件", "Workspace files")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "file"} onClick={() => {
+        <button aria-label={t("工作区文件", "Workspace files")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "file" && !showingDelivery} onClick={() => {
+          if (showingDelivery && singlePreview) {
+            openFile({ path: singlePreview, runID: delivery?.runID, triggerElement: fileTrigger.current, view: "source" });
+            return;
+          }
           setContextOpen(false);
           fileReturnFocus.current = fileTrigger.current;
           if (docked) {
@@ -1118,7 +1157,13 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         }} ref={terminalTrigger} type="button"><SquareTerminal aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("终端", "Terminal")}</span></button>
         {desktopSharedBrowserEnabled() && <button aria-label={t("浏览器", "Browser")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "browser"} onClick={() => toggleSingletonSurface("browser")}
           ref={browserTrigger} title={t("浏览器", "Browser")} type="button"><Globe aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("浏览器", "Browser")}</span></button>}
-        <button aria-label={t("应用预览", "App preview")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "preview"} onClick={() => toggleSingletonSurface("preview")}
+        <button aria-label={t("应用预览", "App preview")} aria-pressed={showingDelivery || (workspaceVisible && activeWorkspaceTab?.kind === "preview")} onClick={(event) => {
+          if (showingDelivery) {
+            leaveFileEdit(handleCollapseWorkspace);
+          } else if (singlePreview && !(workspaceVisible && activeWorkspaceTab?.kind === "preview")) {
+            openFile({ path: singlePreview, runID: delivery?.runID, triggerElement: event.currentTarget, view: "preview" });
+          } else toggleSingletonSurface("preview");
+        }}
           ref={previewTrigger} title={t("应用预览", "App preview")} type="button"><PanelTop aria-hidden="true" size={16} /><span className="v2-task-nav-label">{t("预览", "Preview")}</span></button>
         <button aria-label={t("审阅改动", "Review changes")} aria-pressed={workspaceVisible && activeWorkspaceTab?.kind === "review"} onClick={() => {
           setReviewFileTarget(undefined);
@@ -1133,7 +1178,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     <div className={`v2-conversation-stage${stageFullView ? " is-full-view" : ""}`}>
     <div className="v2-conversation-main-column" ref={mainColumnRef} aria-hidden={stageFullView || undefined} inert={stageFullView}>
     <header className="v2-conversation-header">
-      <div className="v2-chat-heading"><MessageSquare aria-hidden="true" size={16} /><h1 title={detail.thread.title}>{detail.thread.title}</h1></div>
+      <div className="v2-chat-heading"><MessageSquare aria-hidden="true" size={16} /><h1 title={detail.thread.title}>{threadDisplayTitle(detail.thread, detail.mission?.goal)}</h1></div>
       {taskNavigation}
       <div className="v2-header-actions">
         <button aria-expanded={menuOpen} aria-haspopup="menu" aria-label={t("对话操作", "Conversation actions")}
@@ -1169,6 +1214,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
             <Archive aria-hidden="true" size={15} />{t("归档对话", "Archive conversation")}</button>
           <button onClick={() => { setMenuOpen(false); setExportThreadID(threadID); }} role="menuitem" tabIndex={-1} type="button">
             <Download aria-hidden="true" size={15} />{t("导出对话", "Export conversation")}</button>
+          {singlePreview && <button onClick={() => {
+            setMenuOpen(false); menuTriggerRef.current?.focus(); openSingletonSurface("preview");
+          }} role="menuitem" tabIndex={-1} type="button">
+            <PanelTop aria-hidden="true" size={15} />{t("其他预览与服务", "Other previews and services")}</button>}
           <button onClick={() => {
             setMenuOpen(false); setContextOpen(true);
           }} role="menuitem" tabIndex={-1} type="button"><BookOpen aria-hidden="true" size={15} />{t("查看上下文", "View context")}</button>
@@ -1305,7 +1354,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         <ThreadQuestionCards client={client} threadID={threadID} working={working} runStatus={currentRun.status} />
         {activeRun && <Fragment key={activeRun.id}>
           <MCPInputCards client={client} runID={activeRun.id} />
-          <V2ApprovalCards client={client} runID={activeRun.id} threadID={threadID}
+          <V2ApprovalCards key={activeRun.id} client={client} runID={activeRun.id} threadID={threadID} progressID={transcriptItems.at(-1)?.id}
             onReviewFile={(target, trigger) => {
               reviewReturnFocus.current = trigger; setReviewToolTarget(undefined); setReviewFileTarget(target); openSingletonSurface("review");
             }} />

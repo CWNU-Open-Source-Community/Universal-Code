@@ -666,12 +666,11 @@ func TestDeepSeekDiagnosticDisablesThinkingWithoutChangingOtherProviders(t *test
 			thinking.Type = body.Thinking.Type
 		}
 		maxTokens = body.MaxTokens
-		writer.Header().Set("Content-Type", "application/json")
-		_, _ = writer.Write([]byte(`{
-			"id":"msg_diagnostic","type":"message","role":"assistant",
-			"model":"deepseek-test","content":[{"type":"text","text":"ok"}],
-			"usage":{"input_tokens":3,"output_tokens":1}
-		}`))
+		writer.Header().Set("Content-Type", "text/event-stream")
+		timeoutSSE(writer, `{"type":"message_start","message":{"id":"msg_diagnostic","model":"deepseek-test","usage":{"input_tokens":3,"output_tokens":0}}}`)
+		timeoutSSE(writer, `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`)
+		writeTimeoutStreamDelta(writer, ProviderTransportAnthropicMessages)
+		writeTimeoutStreamEnd(writer, ProviderTransportAnthropicMessages, 1)
 	}))
 	defer server.Close()
 	values := map[string]string{
@@ -851,11 +850,10 @@ func TestSlowDiagnosticCannotPublishAcrossCredentialMutation(t *testing.T) {
 			http.Error(writer, "old credential rejected", http.StatusUnauthorized)
 			return
 		}
-		writer.Header().Set("Content-Type", "application/json")
-		_, _ = writer.Write([]byte(`{
-			"model":"acme-code","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],
-			"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}
-		}`))
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeTimeoutStreamStart(writer, ProviderTransportOpenAIChatCompletions)
+		writeTimeoutStreamDelta(writer, ProviderTransportOpenAIChatCompletions)
+		writeTimeoutStreamEnd(writer, ProviderTransportOpenAIChatCompletions, 1)
 	}))
 	defer server.Close()
 

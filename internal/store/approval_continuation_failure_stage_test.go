@@ -16,6 +16,10 @@ func TestRecordedApprovalFailureStageDoesNotReclassifyHistory(t *testing.T) {
 		name, sealedStage, lastType, lastStage, want string
 	}{
 		{"exact", domain.ThreadFailureEmptyModelResponse, events.ModelFailedEvent, domain.ThreadFailureEmptyModelResponse, domain.ThreadFailureEmptyModelResponse},
+		{"replay_limit", domain.ThreadFailureReplayLimit, events.ModelFailedEvent, domain.ThreadFailureReplayLimit, domain.ThreadFailureReplayLimit},
+		{"payment", domain.ThreadFailurePaymentRequired, events.ModelFailedEvent, domain.ThreadFailurePaymentRequired, domain.ThreadFailurePaymentRequired},
+		{"stale_payment", "", events.ModelCompletedEvent, domain.ThreadFailurePaymentRequired, ""},
+		{"invalid_stream", domain.ThreadFailureInvalidModelResponse, events.ModelFailedEvent, domain.ThreadFailureInvalidModelResponse, domain.ThreadFailureInvalidModelResponse},
 		{"historical_without_stage", "", events.ModelFailedEvent, domain.ThreadFailureEmptyModelResponse, ""},
 		{"last_completed", "", events.ModelCompletedEvent, "", ""},
 		{"unknown_stage", "future_stage", events.ModelFailedEvent, "future_stage", ""},
@@ -51,7 +55,7 @@ func TestRecordedApprovalFailureStageDoesNotReclassifyHistory(t *testing.T) {
 			if err != nil || stage != tc.want {
 				t.Fatalf("stage=%q want=%q err=%v", stage, tc.want, err)
 			}
-			if tc.name == "last_completed" {
+			if tc.lastType == events.ModelCompletedEvent {
 				stage, err := recordedThreadModelFailureStage(t.Context(), db, "run-1", "exact-attempt")
 				if err != nil || stage != "" {
 					t.Fatalf("prior failure survived a successful model completion: %q %v", stage, err)

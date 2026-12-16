@@ -1369,7 +1369,9 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			Parameters: []openAPIParameter{workspaceID,
 				{Name: "path", In: "query", Description: "Canonical Workspace-relative path returned by a previous explorer response; defaults to the root",
 					Schema: map[string]any{"type": "string", "maxLength": workspace.MaxExplorerPathRunes,
-						"default": "."}}}},
+						"default": "."}},
+				{Name: "preview", In: "query", Description: "Use static for a bounded HTML or SVG preview up to 256 KiB. Omit for file references, edit proposals and evidence.",
+					Schema: map[string]any{"type": "string", "enum": []string{"static"}}}}},
 		{Path: "/api/v1/workspaces/{workspace_id}/search",
 			OperationID: "searchWorkspace", Summary: "Search bounded Workspace evidence",
 			Tag:         "Workspaces",
@@ -3375,6 +3377,10 @@ func applyOpenAPIFieldMetadata(typeName string, fieldName string, schema map[str
 	if typeName == "ModelAvailabilityView" && fieldName == "generation" {
 		schema["minimum"] = 1
 	}
+	if (typeName == "ModelHarnessQualificationView" || typeName == "ProviderDiagnosticView") && fieldName == "upstream_http_status" {
+		schema["minimum"] = 400
+		schema["maximum"] = 599
+	}
 	if typeName == "ModelHarnessQualificationView" && fieldName == "model_calls" {
 		schema["minimum"] = 0
 		schema["maximum"] = 2
@@ -3774,11 +3780,12 @@ var openAPIFieldEnums = map[string][]string{
 	"ModelHarnessQualificationView.protocol_version":           {modelregistry.HarnessQualificationProtocolVersion},
 	"ModelHarnessQualificationView.status":                     {modelregistry.HarnessDiagnosticQualified, modelregistry.HarnessDiagnosticIncompatible, modelregistry.HarnessDiagnosticUnreachable},
 	"ModelHarnessQualificationView.outcome":                    {string(llm.OutcomeSuccess), string(llm.OutcomeRetryable), string(llm.OutcomeRateLimited), string(llm.OutcomeInvalidResponse), string(llm.OutcomeCancelled), string(llm.OutcomePermanent)},
-	"ModelHarnessQualificationView.failure_reason":             {string(llm.ProviderFailureNone), string(llm.ProviderFailureNotConfigured), string(llm.ProviderFailureAuthentication), string(llm.ProviderFailureNetwork), string(llm.ProviderFailureRateLimit), string(llm.ProviderFailureCapacity), string(llm.ProviderFailureModelNotFound), string(llm.ProviderFailureProtocolIncompatible), string(llm.ProviderFailureContextLimit), string(llm.ProviderFailureOutputLimit), string(llm.ProviderFailurePaused), string(llm.ProviderFailureRefusal)},
+	"ModelHarnessQualificationView.failure_reason":             {string(llm.ProviderFailureNone), string(llm.ProviderFailureNotConfigured), string(llm.ProviderFailureAuthentication), string(llm.ProviderFailureNetwork), string(llm.ProviderFailureRateLimit), string(llm.ProviderFailureCapacity), string(llm.ProviderFailureModelNotFound), string(llm.ProviderFailureProtocolIncompatible), string(llm.ProviderFailureContextLimit), string(llm.ProviderFailureOutputLimit), string(llm.ProviderFailureReplayLimit), string(llm.ProviderFailurePaused), string(llm.ProviderFailureRefusal)},
+	"ProviderDiagnosticView.suggested_transport":               {llm.HarnessTransportOpenAIResponses},
 	"ProviderDiagnosticView.protocol_version":                  {modelregistry.DiagnosticProtocolVersion},
 	"ProviderDiagnosticView.status":                            {modelregistry.DiagnosticReachable, modelregistry.DiagnosticUnreachable},
 	"ProviderDiagnosticView.outcome":                           {string(llm.OutcomeSuccess), string(llm.OutcomeRetryable), string(llm.OutcomeRateLimited), string(llm.OutcomeInvalidResponse), string(llm.OutcomeCancelled), string(llm.OutcomePermanent)},
-	"ProviderDiagnosticView.failure_reason":                    {string(llm.ProviderFailureNone), string(llm.ProviderFailureNotConfigured), string(llm.ProviderFailureAuthentication), string(llm.ProviderFailureNetwork), string(llm.ProviderFailureRateLimit), string(llm.ProviderFailureCapacity), string(llm.ProviderFailureModelNotFound), string(llm.ProviderFailureProtocolIncompatible), string(llm.ProviderFailureContextLimit), string(llm.ProviderFailureOutputLimit), string(llm.ProviderFailurePaused), string(llm.ProviderFailureRefusal)},
+	"ProviderDiagnosticView.failure_reason":                    {string(llm.ProviderFailureNone), string(llm.ProviderFailureNotConfigured), string(llm.ProviderFailureAuthentication), string(llm.ProviderFailureNetwork), string(llm.ProviderFailureRateLimit), string(llm.ProviderFailureCapacity), string(llm.ProviderFailureModelNotFound), string(llm.ProviderFailureProtocolIncompatible), string(llm.ProviderFailureContextLimit), string(llm.ProviderFailureOutputLimit), string(llm.ProviderFailureReplayLimit), string(llm.ProviderFailurePaused), string(llm.ProviderFailureRefusal)},
 	"ProviderDiagnosticView.qualification_status":              {modelregistry.QualificationStatusNotConfigured, modelregistry.QualificationStatusAvailable, modelregistry.QualificationStatusProtocolMismatch, modelregistry.QualificationStatusAuthFailed, modelregistry.QualificationStatusNetworkFailed, modelregistry.QualificationStatusRateLimit, modelregistry.QualificationStatusCapacity, modelregistry.QualificationStatusModelUnsupported, modelregistry.QualificationStatusResponseIncomplete},
 	"ModelHarnessQualificationView.qualification_status":       {modelregistry.QualificationStatusNotConfigured, modelregistry.QualificationStatusAvailable, modelregistry.QualificationStatusProtocolMismatch, modelregistry.QualificationStatusAuthFailed, modelregistry.QualificationStatusNetworkFailed, modelregistry.QualificationStatusRateLimit, modelregistry.QualificationStatusCapacity, modelregistry.QualificationStatusModelUnsupported, modelregistry.QualificationStatusResponseIncomplete},
 	"ModelHarnessAvailabilityView.latest_qualification_status": {"", modelregistry.QualificationStatusNotConfigured, modelregistry.QualificationStatusAvailable, modelregistry.QualificationStatusProtocolMismatch, modelregistry.QualificationStatusAuthFailed, modelregistry.QualificationStatusNetworkFailed, modelregistry.QualificationStatusRateLimit, modelregistry.QualificationStatusCapacity, modelregistry.QualificationStatusModelUnsupported, modelregistry.QualificationStatusResponseIncomplete},
@@ -4216,6 +4223,8 @@ var openAPIFieldEnums = map[string][]string{
 	"MessageView.source_kind":                                  {session.SourceOperatorMessage, session.SourceModelResponse, session.SourceGoControl, session.SourceWorkspaceImage, session.SourceUploadedFile, session.SourceWorkspaceFile, session.SourceWorkspaceList, session.SourceWorkspaceDiff, session.SourceToolResult, session.SourceGoCommandResult},
 
 	"ExecutionPermissionCapabilityMatrixView.out_of_scope_policy": {string(domain.ExecutionPermissionOutOfScopeDenied), string(domain.ExecutionPermissionOutOfScopeExactOnce), string(domain.ExecutionPermissionOutOfScopeNotNeeded)},
+
+	"ThreadExecutionPermissionControlView.current_run_full_activation": {"inactive", "active", "unavailable"},
 }
 
 var openAPIFieldMinimums = map[string]float64{
@@ -4514,7 +4523,7 @@ var openAPIFieldMaximums = map[string]float64{
 	"RunWakeScheduleRequestView.max_backoff_seconds":                    domain.MaxRunWakeBackoffSeconds,
 	"RunWakeScheduleRequestView.max_elapsed_seconds":                    domain.MaxRunWakeElapsedSeconds,
 	"RunWakeExecutionRequestView.max_steps":                             domain.MaxRunExecutionHandoffSteps,
-	"WorkspaceExplorerView.returned_bytes":                              workspace.MaxExplorerProjectedBytes,
+	"WorkspaceExplorerView.returned_bytes":                              workspace.MaxExplorerPreviewBytes,
 	"WorkspaceSearchView.scanned_entries":                               workspace.MaxSearchEntries,
 	"WorkspaceSearchView.scanned_files":                                 workspace.MaxSearchFiles,
 	"WorkspaceSearchView.scanned_bytes":                                 workspace.MaxSearchReadBytes,

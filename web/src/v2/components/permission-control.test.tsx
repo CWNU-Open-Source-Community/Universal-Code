@@ -68,7 +68,7 @@ describe("Composer permission integration", () => {
     render(<QueryClientProvider client={queries}><V2PermissionControl client={client} threadID="thread-1" variant="settings" /></QueryClientProvider>);
     expect(await screen.findByRole("button", { name: "完全访问权限" })).toBeVisible();
     expect(screen.queryByText(/已激活/u)).not.toBeInTheDocument();
-    if (mode === "ask") expect(screen.getByText("当前执行保持不变，选择用于下一次执行")).toBeVisible();
+    if (mode === "ask") expect(screen.getByText("当前为请求批准，操作结束后切换为完全访问权限。")).toBeVisible();
     expect(screen.queryByRole("switch", { name: "完整 CDP 控制" })).not.toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "完全访问权限" })).toHaveAttribute("aria-pressed", "true");
@@ -81,11 +81,95 @@ describe("Composer permission integration", () => {
     const client = { getThreadExecutionPermission: vi.fn().mockResolvedValue(deferred),
       hasExecutionPermissionControl: true } as unknown as APIClient;
     render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
-    const trigger = await screen.findByRole("button", { name: "完全访问权限" });
-    expect(trigger).toHaveTextContent(/^完全访问权限$/u);
+    const trigger = await screen.findByRole("button", { name: "请求批准 · 切换中" });
+    expect(trigger).not.toHaveClass("is-risk");
     expect(screen.queryByText(/下一次执行/u)).not.toBeInTheDocument();
     await userEvent.setup().click(trigger);
-    expect(within(screen.getByRole("menu")).getByText("当前执行保持不变，选择用于下一次执行")).toBeVisible();
+    expect(within(screen.getByRole("menu")).getByText("当前为请求批准，操作结束后切换为完全访问权限。")).toBeVisible();
+  });
+
+  it("shows a separate Run change and lets the user select the Thread preference again", async () => {
+    const user = userEvent.setup();
+    const preferred = permission({ mode: "auto", approval_mode: "auto" });
+    const read = vi.fn().mockResolvedValueOnce({ ...control(preferred), current_run_mode: "ask",
+      current_run_effect: undefined, current_run_synchronized: false }).mockResolvedValue(control(preferred));
+    const write = vi.fn().mockResolvedValue(control(preferred));
+    const client = { getThreadExecutionPermission: read, changeThreadExecutionPermission: write,
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "请求批准" }));
+    expect(screen.getByRole("menuitemradio", { name: "请求批准" })).toBeChecked();
+    expect(screen.queryByText(/切换中/u)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "帮我批准" }));
+    expect(await screen.findByRole("button", { name: "帮我批准" })).toBeVisible();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith("thread-1", expect.objectContaining({ mode: "auto", confirm_full: false }), expect.any(String));
+  });
+
+  it("can lower the Thread preference to match an independently restricted Run", async () => {
+    const user = userEvent.setup();
+    const prior = { ...control(permission({ mode: "full", approval_mode: "full", full_activation: "active" })),
+      current_run_mode: "ask", current_run_effect: undefined, current_run_synchronized: false };
+    const read = vi.fn().mockResolvedValueOnce(prior).mockResolvedValue(control());
+    const write = vi.fn().mockResolvedValue(control());
+    const client = { getThreadExecutionPermission: read, changeThreadExecutionPermission: write,
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "请求批准" }));
+    expect(screen.getByRole("status")).toHaveTextContent("当前任务为请求批准，会话偏好为完全访问权限。");
+    await user.click(screen.getByRole("menuitemradio", { name: "请求批准" }));
+    await waitFor(() => expect(write).toHaveBeenCalledWith("thread-1",
+      expect.objectContaining({ mode: "ask", confirm_full: false }), expect.any(String)));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each(["active", "inactive"] as const)("keeps a separate %s Full Run distinct from its conversation", async (activation) => {
+    const user = userEvent.setup();
+    const read = vi.fn().mockResolvedValue({ ...control(), current_run_mode: "full", current_run_effect: undefined,
+      current_run_full_activation: activation, current_run_synchronized: false });
+    const write = vi.fn();
+    const client = { getThreadExecutionPermission: read, changeThreadExecutionPermission: write,
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: activation === "active" ? "完全访问权限" : "完全访问权限 · 待确认" }));
+    expect(screen.getByRole("status")).toHaveTextContent("当前任务为完全访问权限，会话偏好为请求批准。");
+    expect(screen.getByRole("menuitemradio", { name: "请求批准" })).toBeEnabled();
+    await user.click(screen.getByRole("menuitemradio", { name: "完全访问权限" }));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("shows a confirmed Run even when the identical Full preference is cold", async () => {
+    const user = userEvent.setup();
+    const read = vi.fn().mockResolvedValue({ ...control(permission({ mode: "full", approval_mode: "full",
+      full_activation: "inactive", runtime_gate_available: false })), current_run_full_activation: "active" });
+    const write = vi.fn();
+    const client = { getThreadExecutionPermission: read, changeThreadExecutionPermission: write,
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "完全访问权限" }));
+    const full = screen.getByRole("menuitemradio", { name: "完全访问权限" });
+    expect(full).toBeChecked();
+    expect(full).toBeEnabled();
+    expect(screen.queryByText(/待确认|切换中/u)).not.toBeInTheDocument();
+    await user.click(full);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a live switch on the same run without another privileged request", async () => {
+    const selected = permission({ mode: "auto", approval_mode: "auto", revision: 2 });
+    const read = vi.fn().mockResolvedValueOnce({ ...control(selected), current_run_mode: "ask",
+      current_run_effect: "deferred", current_run_synchronized: false }).mockResolvedValue(control(selected));
+    const write = vi.fn();
+    const client = { getThreadExecutionPermission: read, changeThreadExecutionPermission: write,
+      hasExecutionPermissionControl: true } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}><V2PermissionControl client={client} threadID="thread-1" /></QueryClientProvider>);
+    expect(await screen.findByRole("button", { name: "请求批准 · 切换中" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "帮我批准" }, { timeout: 3500 })).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(write).not.toHaveBeenCalled();
   });
 
   it.each(["unconfirmed", "lost response"])("reconciles %s with a read without repeating a privileged write", async (failure) => {

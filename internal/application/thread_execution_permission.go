@@ -57,6 +57,7 @@ type ChangeThreadExecutionPermissionResult struct {
 type CurrentThreadExecutionPermissionResult struct {
 	Permission             domain.ThreadExecutionPermissionSnapshot
 	CurrentRunID           string
+	CurrentRunEffect       domain.ThreadExecutionPermissionCurrentRunEffect
 	CurrentRunMode         domain.RunExecutionPermissionMode
 	CurrentRunPermission   domain.RunExecutionPermissionSnapshot
 	CurrentRunSynchronized bool
@@ -87,6 +88,8 @@ func (s *ThreadExecutionPermissionService) Current(ctx context.Context,
 func (s *ThreadExecutionPermissionService) Inspect(ctx context.Context,
 	threadID string,
 ) (CurrentThreadExecutionPermissionResult, error) {
+	executionPermissionMutation.Lock()
+	defer executionPermissionMutation.Unlock()
 	permission, err := s.Current(ctx, threadID)
 	if err != nil {
 		return CurrentThreadExecutionPermissionResult{}, err
@@ -98,6 +101,7 @@ func (s *ThreadExecutionPermissionService) Inspect(ctx context.Context,
 	result := CurrentThreadExecutionPermissionResult{Permission: permission,
 		CurrentRunID: threadRecord.ActiveRunID}
 	if threadRecord.ActiveRunID == "" {
+		result.CurrentRunEffect = domain.ThreadExecutionPermissionNoActiveRun
 		return result, nil
 	}
 	runPermission, err := s.store.GetRunExecutionPermission(ctx, threadRecord.ActiveRunID)
@@ -119,7 +123,42 @@ func (s *ThreadExecutionPermissionService) Inspect(ctx context.Context,
 		runPermission.RequiredGate == permission.RequiredGate &&
 		!runPermission.ProcessEnabled && !runPermission.ExecutionAuthorized &&
 		!runPermission.CapabilityGrant
+	if permission.Mode == domain.RunExecutionPermissionFull &&
+		s.capabilities.RuntimeAuthority.AllowsThreadFullAccess(permission, nil) &&
+		!s.capabilities.RuntimeAuthority.AllowsThreadFullAccess(permission, &runPermission) {
+		// A deferred Full reconfirmation also needs a fresh Run binding,
+		// even when the two policy modes already match.
+		result.CurrentRunSynchronized = false
+	}
+	if result.CurrentRunSynchronized {
+		result.CurrentRunEffect = domain.ThreadExecutionPermissionApplied
+	} else {
+		effect, err := s.currentRunEffect(ctx, permission.ID, runPermission.ID)
+		if err != nil {
+			return CurrentThreadExecutionPermissionResult{}, err
+		}
+		// The Run may have been changed independently. Only an operation
+		// still bound to this snapshot can be waiting for a boundary.
+		if effect == domain.ThreadExecutionPermissionDeferred {
+			result.CurrentRunEffect = effect
+		}
+	}
 	return result, nil
+}
+
+func (s *ThreadExecutionPermissionService) currentRunEffect(ctx context.Context, threadSnapshotID, runSnapshotID string) (
+	domain.ThreadExecutionPermissionCurrentRunEffect, error,
+) {
+	state, ok := s.store.(interface {
+		ThreadPermissionRunEffect(context.Context, string, string) (domain.ThreadExecutionPermissionCurrentRunEffect, error)
+	})
+	if !ok {
+		// Without binding evidence, neither advertise a pending change nor
+		// restore a privileged operation on replay.
+		return "", nil
+	}
+	effect, err := state.ThreadPermissionRunEffect(ctx, threadSnapshotID, runSnapshotID)
+	return effect, apperror.Normalize(err)
 }
 
 func (s *ThreadExecutionPermissionService) Change(ctx context.Context,
@@ -147,6 +186,8 @@ func (s *ThreadExecutionPermissionService) Change(ctx context.Context,
 				"Thread execution permission %s is unavailable because this process lacks gate %s",
 				target, requiredExecutionPermissionGate(target)))
 	}
+	executionPermissionMutation.Lock()
+	defer executionPermissionMutation.Unlock()
 	threadRecord, err := s.store.GetThread(ctx, normalized.ThreadID)
 	if err != nil {
 		return ChangeThreadExecutionPermissionResult{}, apperror.Normalize(err)
@@ -185,20 +226,16 @@ func (s *ThreadExecutionPermissionService) Change(ctx context.Context,
 		return replay, nil
 	}
 	preRevokedRuntime := false
-	if s.capabilities.RuntimeAuthority != nil &&
-		threadPermissionRequiresImmediateRuntimeRevocation(
-			current, currentRunPermission, target) {
-		// A high-risk downgrade is fail-closed before its durable write. A
-		// non-revoking change is fenced only after the Store confirms that it
-		// actually applied to the current Run; a deferred preference must not
-		// disturb an in-flight Run.
+	if s.capabilities.RuntimeAuthority != nil {
+		// Revoke a pending Full confirmation immediately. If the current
+		// operation never received it, its unchanged lower grant remains valid.
 		if current.Mode.IsFullPreference() && !target.IsFullPreference() {
 			s.capabilities.RuntimeAuthority.RevokeThread(normalized.ThreadID)
 		}
-		if threadRecord.ActiveRunID != "" {
+		if currentRunPermission != nil && domain.PermissionTransitionRevokes(currentRunPermission.Mode, target) {
 			s.capabilities.RuntimeAuthority.RevokeRun(threadRecord.ActiveRunID)
+			preRevokedRuntime = true
 		}
-		preRevokedRuntime = true
 	}
 	if threadRecord.Status != domain.ThreadActive {
 		return ChangeThreadExecutionPermissionResult{}, apperror.New(
@@ -251,22 +288,6 @@ func (s *ThreadExecutionPermissionService) Change(ctx context.Context,
 	return result, nil
 }
 
-func threadPermissionRequiresImmediateRuntimeRevocation(
-	current domain.ThreadExecutionPermissionSnapshot,
-	currentRun *domain.RunExecutionPermissionSnapshot,
-	target domain.RunExecutionPermissionMode,
-) bool {
-	if domain.PermissionTransitionRevokes(current.Mode, target) {
-		return true
-	}
-	if currentRun == nil {
-		// A same-mode Full re-confirmation with no active Run rotates the
-		// process-local Thread grant immediately.
-		return current.Mode.IsFullPreference() && target.IsFullPreference()
-	}
-	return domain.PermissionTransitionRevokes(currentRun.Mode, target)
-}
-
 func (s *ThreadExecutionPermissionService) activateFullAccess(ctx context.Context,
 	result ChangeThreadExecutionPermissionResult,
 ) error {
@@ -289,11 +310,33 @@ func (s *ThreadExecutionPermissionService) activateFullAccess(ctx context.Contex
 		// grant after a newer durable downgrade.
 		return nil
 	}
-	if result.CurrentRunID != "" &&
-		result.CurrentRunEffect == domain.ThreadExecutionPermissionDeferred {
-		// Keep the current Run's permission and fences unchanged. The explicit
-		// confirmation must still authorize the future Thread preference, or a
-		// successor could materialize Full but never bind a live runtime grant.
+	threadRecord, err := s.store.GetThread(ctx, result.Permission.ThreadID)
+	if err != nil {
+		return apperror.Normalize(err)
+	}
+	if threadRecord.ActiveRunID != result.CurrentRunID || threadRecord.Status != domain.ThreadActive {
+		return nil
+	}
+	var runPermission *domain.RunExecutionPermissionSnapshot
+	effect := result.CurrentRunEffect
+	if result.CurrentRunID != "" {
+		current, err := s.store.GetRunExecutionPermission(ctx, result.CurrentRunID)
+		if err != nil {
+			return apperror.Normalize(err)
+		}
+		runPermission = &current
+		if result.Replayed {
+			// Acceptance stays immutable. Resolve a completed deferred
+			// operation via its receipt, never by mode equality alone.
+			effect, err = s.currentRunEffect(ctx, result.Permission.ID, current.ID)
+			if err != nil || effect == "" {
+				return err
+			}
+		}
+	}
+	if effect == domain.ThreadExecutionPermissionDeferred {
+		// Keep the current operation and its fences unchanged. Only the next
+		// safe boundary or a successor may bind this confirmation.
 		if s.capabilities.RuntimeAuthority.AllowsThreadFullAccess(currentThreadPermission, nil) {
 			return nil
 		}
@@ -302,18 +345,6 @@ func (s *ThreadExecutionPermissionService) activateFullAccess(ctx context.Contex
 				"dynamic Thread Full Access preference could not be activated", err)
 		}
 		return nil
-	}
-	threadRecord, err := s.store.GetThread(ctx, result.Permission.ThreadID)
-	if err != nil {
-		return apperror.Normalize(err)
-	}
-	var runPermission *domain.RunExecutionPermissionSnapshot
-	if threadRecord.ActiveRunID != "" {
-		current, err := s.store.GetRunExecutionPermission(ctx, threadRecord.ActiveRunID)
-		if err != nil {
-			return apperror.Normalize(err)
-		}
-		runPermission = &current
 	}
 	if s.capabilities.RuntimeAuthority.AllowsThreadFullAccess(
 		currentThreadPermission, runPermission) {

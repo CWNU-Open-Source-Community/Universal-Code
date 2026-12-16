@@ -99,12 +99,20 @@ func TestAgentRunnerRejectsNewCreateWithoutBodyBeforeEnqueue(t *testing.T) {
 			f := newLegacyEmptyCreateFixture(t, "", false)
 			provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
 				toolResponse("new-empty-create", string(toolgateway.WorkspaceChangeTool), payload),
-				toolResponse("invalid-repair", string(toolgateway.WorkspaceChangeTool), payload),
+				toolResponse("still-missing", string(toolgateway.WorkspaceChangeTool), payload),
+				textResponse(rootActionResponse(domain.RootActionWait, "What content should I use?", "", "File contents required.")),
 			}}
-			_, err := newLegacyEmptyCreateSupervisor(f.state, provider).
+			result, err := newLegacyEmptyCreateSupervisor(f.state, provider).
 				WithExecutionPermissionCapabilities(f.capabilities).Step(t.Context(), f.run.ID)
-			if err == nil || len(provider.Requests()) != 2 {
-				t.Fatalf("new missing/null body was accepted: err=%v requests=%+v", err, provider.Requests())
+			requests := provider.Requests()
+			if err != nil || len(requests) != 3 || result.Action.Kind != domain.RootActionWait || result.ProtocolRepairs != 0 || result.ToolCalls != 0 {
+				t.Fatalf("new missing/null body should reach clarification without execution: err=%v requests=%d tools=%d action=%s", err, len(requests), result.ToolCalls, result.Action.Kind)
+			}
+			for _, request := range requests[1:] {
+				requireToolFeedback(t, request, "workspace_change", "content")
+				if hasToolResults(request) {
+					t.Fatal("invalid create acquired a tool result")
+				}
 			}
 			if rounds, err := f.state.ListRunSupervisorToolRoundsPage(t.Context(), f.run.ID, 0, 2); err != nil || len(rounds) != 0 {
 				t.Fatalf("new missing/null body was durably enqueued: rounds=%+v err=%v", rounds, err)

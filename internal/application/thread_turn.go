@@ -540,6 +540,11 @@ func (s *ThreadTurnService) pendingEpochConfiguration(ctx context.Context,
 			}
 		}
 	}
+	// Live permission selection is independent of a model/profile transition.
+	// Pending changes can bind on this Run after its existing work settles.
+	if _, supports := store.(pendingThreadPermissionStore); supports {
+		return false, applyPendingThreadPermission(ctx, store, s.runtimeAuthority, active.ID, domain.RunExecutionLease{})
+	}
 	threadPermission, err := store.GetThreadExecutionPermission(ctx, threadRecord.ID)
 	if err != nil {
 		return false, apperror.Normalize(err)

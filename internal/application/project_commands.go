@@ -47,7 +47,7 @@ func PrepareProjectCommandForAdapter(run domain.Run, slot, target string, adapte
 		if err := policy.Check(target); err != nil {
 			return runner.CommandRuntimeSpec{}, err
 		}
-		plan, err := projectprep.Detect(context.Background(), workspaceRoot[0], target)
+		plan, err := projectprep.DetectForTest(context.Background(), workspaceRoot[0], target)
 		if err != nil {
 			return runner.CommandRuntimeSpec{}, err
 		}
@@ -88,6 +88,11 @@ func PrepareProjectCommandForAdapter(run domain.Run, slot, target string, adapte
 		}
 		if err := rootfs.CheckExternalDirectory(target); err != nil {
 			return runner.CommandRuntimeSpec{}, apperror.New(apperror.CodeInvalidArgument, err.Error())
+		}
+		if len(workspaceRoot) == 1 {
+			if err := projectprep.CheckTargetDirectory(workspaceRoot[0], target); err != nil {
+				return runner.CommandRuntimeSpec{}, err
+			}
 		}
 	}
 	if (slot == "format") != (id == "format.go") {

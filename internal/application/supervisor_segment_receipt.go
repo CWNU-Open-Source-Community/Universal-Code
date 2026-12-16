@@ -11,6 +11,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // After durable history compaction is exhausted, the current segment's own
@@ -528,7 +529,27 @@ func supervisorSegmentReceiptProjection(call domain.SupervisorToolCall) (any, bo
 		return nil, false
 	}
 	var envelope supervisorToolResultEnvelope
-	if json.Unmarshal([]byte(projected), &envelope) != nil || envelope.Stdout == "" {
+	if json.Unmarshal([]byte(projected), &envelope) != nil {
+		return nil, false
+	}
+	if failedBrowserCall(call) {
+		if envelope.Version != supervisorToolResultVersion || envelope.Tool != call.ToolName || envelope.Status != string(call.Status) || envelope.Code != call.ErrorCode {
+			return nil, false
+		}
+		reason := agentBrowserFailureReason(envelope.Code, envelope.Message)
+		result := map[string]any{"reason": reason, "next_step": agentBrowserDiagnostics[reason].next}
+		if call.ToolName == string(toolgateway.BrowserNavigateTool) {
+			// Only a validated relative document path identifies a failed preview.
+			// Omit sensitive names rather than producing an unusable path.
+			canonical, err := toolgateway.NormalizeAgentBrowserPayload(toolgateway.BrowserNavigateTool, json.RawMessage(call.PayloadJSON))
+			var input toolgateway.AgentBrowserPayload
+			if err == nil && json.Unmarshal(canonical, &input) == nil && input.WorkspacePath != "" && redact.String(input.WorkspacePath) == input.WorkspacePath {
+				result["workspace_path"] = input.WorkspacePath
+			}
+		}
+		return result, true
+	}
+	if envelope.Stdout == "" {
 		return nil, false
 	}
 	if call.ToolName == "mcp_tool_search" {
@@ -542,6 +563,11 @@ func supervisorSegmentReceiptProjection(call domain.SupervisorToolCall) (any, bo
 		return nil, false
 	}
 	return workspacePageReceiptValue(call, supervisorHistoricalToolResult(call, structured)), true
+}
+
+func failedBrowserCall(call domain.SupervisorToolCall) bool {
+	return (call.Status == domain.SupervisorToolFailed || call.Status == domain.SupervisorToolDenied) &&
+		toolgateway.IsBrowserActionTool(toolgateway.ToolName(call.ToolName))
 }
 
 // supervisorSegmentReceiptMessage projects the receipt as an untrusted

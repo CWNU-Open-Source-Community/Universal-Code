@@ -1,5 +1,47 @@
 import type { LocaleText } from "../lib/locale";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import type { APIClient } from "../api/client";
+import { validWorkspaceRelativePath } from "../api/client/validation";
+import type { ThreadChangeSummary } from "../api/thread-changes";
+import type { ThreadTranscriptItemView } from "../api/types";
+
+export function staticPreviewFormat(path: string): "html" | "svg" | undefined {
+  if (/\.html?$/iu.test(path)) return "html";
+  if (/\.svg$/iu.test(path)) return "svg";
+}
+
+// Only a user gesture can request a different view of an existing tab.
+// Do not persist view requests or reuse them across runs.
+export type FileViewRequest = { threadID: string; runID: string; path: string; view: "source" | "preview" };
+
+export function previewableEdits(summary: ThreadChangeSummary | undefined, runID: string): string[] {
+  if (!summary || summary.run_id !== runID || summary.undo?.state === "completed") return [];
+  return summary.files.filter((file) => ["create", "replace", "move"].includes(file.operation) && !file.reason)
+    .map((file) => file.destination_path ?? file.path)
+    .filter((path) => validWorkspaceRelativePath(path) && staticPreviewFormat(path));
+}
+
+export type PreviewDelivery = { id: string; runID: string; paths: string[] };
+
+// Use only recorded deliveries and applied edits. Text in model replies and
+// provisional tool calls can be clicked, but never triggers execution.
+export function usePreviewDelivery(client: APIClient, threadID: string, runID: string, items: ThreadTranscriptItemView[]): PreviewDelivery | undefined {
+  const currentTask = items.findLast((item) => item.run_id === runID && item.task && item.durable && !item.provisional)?.task;
+  const receipt = items.findLast((item) => item.run_id === runID && item.durable && !item.provisional &&
+    item.source === "harness" && item.kind === "tool_call" && item.tool_name === "present" &&
+    item.stage === "result" && item.status === "completed" && item.durable_call_id && item.presented_files?.length &&
+    (!currentTask || item.task?.id === currentTask.id));
+  const source = !receipt && currentTask?.state === "completed" ? currentTask.change_source_event_id : undefined;
+  // Share the immutable per-reply result used by the change card.
+  const changes = useQuery({ queryKey: ["thread", threadID, "turn-changes", source],
+    queryFn: ({ signal }) => client.threadChanges(threadID, runID, source!, signal),
+    enabled: Boolean(runID && source && typeof client.threadChanges === "function"), retry: false, staleTime: Infinity });
+  if (!runID || currentTask?.state === "failed" || currentTask?.state === "interrupted") return;
+  const paths = receipt?.presented_files?.filter((path) => validWorkspaceRelativePath(path) && staticPreviewFormat(path)) ??
+    (source ? previewableEdits(changes.data, runID) : []);
+  if (!paths.length) return;
+  return { id: JSON.stringify([runID, receipt?.durable_call_id ?? source]), runID, paths };
+}
 
 export const applicationPreviewStartRequest = (t: LocaleText) => t("请检查当前项目的启动方式，使用受管理的后台命令启动开发服务，等待就绪后给出确切的本机预览地址；保留启动输出和可停止的任务标识。如果启动失败，请报告实际错误。", "Check how this project starts, use a managed background command to start its development service, wait until ready and report the exact local preview URL. Preserve startup output and a stoppable task identifier. If startup fails, report the actual error.");
 

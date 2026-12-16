@@ -6,7 +6,7 @@ import type { APIClient } from "../../api/client";
 import { chatGPTAuthProtocol, validChatGPTStartURL, type ChatGPTAccountView,
   type ChatGPTAuthStatusView } from "../../api/chatgpt-auth";
 
-import { modelCheckLabel } from "../../components/model-check-label";
+import { modelCheckResultLabel } from "../../components/model-check-label";
 import { useLocale, type LocaleText } from "../../lib/locale";
 
 export type V2ReadyModelSource = Pick<ProviderDefinitionView, "id" | "default_model">;
@@ -119,7 +119,7 @@ export function V2ChatGPTAccountSettings({ client, query, onExit, prepareForDraf
         provider, model, confirm_qualification: true });
       if (!mounted.current) return;
       if (result.status !== "qualified" || result.failure_reason !== "none" || !result.harness.root_eligible) {
-        const reason = modelCheckLabel(t, result.failure_reason === "none" ? result.status : result.failure_reason);
+        const reason = modelCheckResultLabel(t, result);
         setError(t(`模型检查未通过，${reason}。`, `Model check failed. ${reason}.`));
         return;
       }

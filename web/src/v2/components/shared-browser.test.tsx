@@ -36,6 +36,31 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("native shared-browser controls", () => {
+  it("navigates an explicitly selected local preview once even if the host rejects it", async () => {
+    const request = { url: "http://127.0.0.1:3200/app" };
+    const consumed = vi.fn();
+    rpc.command.mockRejectedValueOnce(new Error("navigation rejected"));
+    const preview = (active: boolean) => <LocaleProvider><V2SharedBrowser workspaceID="workspace-ui"
+      previewNavigation={request} active={active} onPreviewConsumed={consumed} /></LocaleProvider>;
+    const view = render(preview(false));
+    await screen.findByText("Example");
+    expect(rpc.command).not.toHaveBeenCalled();
+    view.rerender(preview(true));
+    expect(await screen.findByRole("alert")).toHaveTextContent("navigation rejected");
+    expect(consumed).toHaveBeenCalledOnce();
+    expect(rpc.command).toHaveBeenCalledExactlyOnceWith(initial.session_id, "navigate", { tab_id: initial.active_tab_id, url: request.url });
+    view.rerender(preview(false));
+    view.rerender(preview(true));
+    await waitFor(() => expect(rpc.get).toHaveBeenCalled());
+    expect(rpc.command).toHaveBeenCalledOnce();
+  });
+
+  it("rejects an external URL passed through the local preview entry", async () => {
+    render(<LocaleProvider><V2SharedBrowser workspaceID="workspace-ui" previewNavigation={{ url: "https://example.com/" }} /></LocaleProvider>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("预览地址必须是本机");
+    expect(rpc.command).not.toHaveBeenCalled();
+  });
+
   it("hands off the displayed tab only when explicitly requested", async () => {
     const tabs = [...initial.tabs, { ...initial.tabs[0], tab_id: "tab-two", title: "Second" }];
     const shared = { ...initial, tabs, run_id: "run-ui", agent_tab_id: initial.active_tab_id, active_tab_id: "tab-two" };

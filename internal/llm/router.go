@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -414,7 +415,15 @@ func redactRequest(req ChatRequest) (ChatRequest, error) {
 			return ChatRequest{}, err
 		}
 		for index := range calls {
-			calls[index].Arguments, err = redactModelJSON(calls[index].Arguments)
+			// NormalizeToolCalls has checked UTF-8, syntax and unique member names.
+			raw := calls[index].Arguments
+			calls[index].Arguments, err = redactToolJSON(raw, req.Metadata["harness_transport"] == HarnessTransportAnthropicMessages)
+			// HTML escaping can multiply a bounded file body past the transport
+			// limit. Use the original order only after the same redaction check.
+			// Canonical replay digests continue to use sorted, escaped JSON.
+			if err == nil && calls[index].Name == "workspace_change" && len(calls[index].Arguments) > MaxProviderToolPayloadSize {
+				calls[index].Arguments, err = redactToolJSON(raw, true)
+			}
 			if err != nil {
 				return ChatRequest{}, err
 			}
@@ -453,6 +462,11 @@ func redactRequest(req ChatRequest) (ChatRequest, error) {
 }
 
 func redactModelJSON(raw json.RawMessage) (json.RawMessage, error) {
+	// Replay digests always use canonical, redacted JSON.
+	return redactToolJSON(raw, false)
+}
+
+func redactToolJSON(raw json.RawMessage, preserveOrder bool) (json.RawMessage, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	var value any
@@ -465,6 +479,12 @@ func redactModelJSON(raw json.RawMessage) (json.RawMessage, error) {
 	safe, err := redact.ModelJSONValue(value, false)
 	if err != nil {
 		return nil, err
+	}
+	// Messages renders arguments in field order. Sorting a generated file
+	// ahead of its path loses the generated prefix on the next request.
+	// Only reuse validated bytes if redaction left the entire tree intact.
+	if preserveOrder && reflect.DeepEqual(value, safe) {
+		return raw, nil
 	}
 	return json.Marshal(safe)
 }

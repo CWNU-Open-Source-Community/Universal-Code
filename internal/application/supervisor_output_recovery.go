@@ -11,18 +11,26 @@ import (
 
 const outputRecoveryGuidance = "The last response reached its output limit while preparing a file change. None of that batch was dispatched. Continue from the recorded results without repeating completed operations. Do not reconstruct or append truncated JSON. For a new file, create a small, valid, useful skeleton first. For an existing file, make one small exact-hash patch. Wait for its result, then add the other sections in separate rounds and verify the result. Follow all original requirements and approval rules."
 
-// The failed model attempt is already settled. Only a file request that never
-// reached dispatch can enter this path. Transport numbers are durable across
-// retries and process restarts for the current tool round and steering input.
-func (call modelCallResult) canReplanFile(turn domain.SupervisorTurn, request llm.ChatRequest, repair int) bool {
+const rejectedInputGuidance = "Your last tool batch was rejected before dispatch. No tool from it ran. The arguments must be a complete JSON object with unique keys and correctly escaped strings. Rebuild a smaller call from the recorded results. For large file edits, split the work into small changes and check each result. Do not repeat completed operations. Follow the current tool schemas and permission rules."
+
+// The failed model attempt is already settled. Transport numbers are durable
+// across retries and process restarts for this tool round and steering input.
+func (call modelCallResult) canReplanOutput(turn domain.SupervisorTurn, request llm.ChatRequest, repair int) bool {
 	a := call.Attempt
-	if !call.FailureRecorded || !call.FileCallTruncated || a.FailureReason != llm.ProviderFailureOutputLimit ||
-		repair != 0 || a.TransportNumber() != 1 || a.TransportNumber() >= a.MaxAttempts ||
+	if !call.FailureRecorded || len(request.Tools) == 0 || repair != 0 || a.TransportNumber() < 1 || a.TransportNumber() >= a.MaxAttempts ||
 		a.SupervisorAttemptID != turn.Checkpoint.AttemptID ||
 		supervisorModelBudgetExhausted(turn.Run.Budget, turn.Checkpoint, 0) {
 		return false
 	}
 	if cap := turn.Run.Budget.MaxTokens; cap > 0 && cap-turn.Checkpoint.TotalTokens <= int64(estimateModelRequestTokens(request)) {
+		return false
+	}
+	return true
+}
+
+func (call modelCallResult) canReplanFile(turn domain.SupervisorTurn, request llm.ChatRequest, repair int) bool {
+	if !call.FileCallTruncated || call.Attempt.TransportNumber() != 1 || call.Attempt.FailureReason != llm.ProviderFailureOutputLimit ||
+		!call.canReplanOutput(turn, request, repair) {
 		return false
 	}
 	for _, tool := range request.Tools {

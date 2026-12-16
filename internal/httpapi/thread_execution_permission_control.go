@@ -55,12 +55,13 @@ type ThreadExecutionPermissionView struct {
 }
 
 type ThreadExecutionPermissionControlView struct {
-	ExecutionPermission    ThreadExecutionPermissionView `json:"execution_permission"`
-	CurrentRunID           string                        `json:"current_run_id,omitempty"`
-	CurrentRunEffect       string                        `json:"current_run_effect,omitempty"`
-	CurrentRunMode         string                        `json:"current_run_mode,omitempty"`
-	CurrentRunSynchronized bool                          `json:"current_run_synchronized"`
-	Replayed               bool                          `json:"replayed"`
+	ExecutionPermission      ThreadExecutionPermissionView `json:"execution_permission"`
+	CurrentRunID             string                        `json:"current_run_id,omitempty"`
+	CurrentRunEffect         string                        `json:"current_run_effect,omitempty"`
+	CurrentRunMode           string                        `json:"current_run_mode,omitempty"`
+	CurrentRunFullActivation string                        `json:"current_run_full_activation,omitempty"`
+	CurrentRunSynchronized   bool                          `json:"current_run_synchronized"`
+	Replayed                 bool                          `json:"replayed"`
 }
 
 func matchThreadExecutionPermissionControlPath(requestPath string) (string, bool) {
@@ -115,13 +116,9 @@ func (a *API) serveThreadExecutionPermissionControl(writer http.ResponseWriter,
 	}
 	service := application.NewThreadExecutionPermissionService(
 		a.store, a.executionPermissionCapabilities)
-	if request.Method == http.MethodGet {
-		if request.ContentLength != 0 || len(request.TransferEncoding) != 0 {
-			a.writeError(writer, requestID,
-				apperror.New(apperror.CodeInvalidArgument,
-					"Thread execution permission GET cannot contain a body"), 0)
-			return
-		}
+	// The immutable operation describes acceptance. A deferred selection can
+	// already be applied, or superseded, when an HTTP retry is received.
+	writeCurrent := func(status int, replayed bool) {
 		current, err := service.Inspect(request.Context(), threadID)
 		if err != nil {
 			a.writeError(writer, requestID, err, 0)
@@ -130,18 +127,26 @@ func (a *API) serveThreadExecutionPermissionControl(writer http.ResponseWriter,
 		projected := threadExecutionPermissionView(
 			current.Permission, a.executionPermissionCapabilities)
 		projected.AppliesToCurrentRun = current.CurrentRunSynchronized
-		effect := string(domain.ThreadExecutionPermissionNoActiveRun)
-		if current.CurrentRunID != "" {
-			effect = string(domain.ThreadExecutionPermissionDeferred)
-			if current.CurrentRunSynchronized {
-				effect = string(domain.ThreadExecutionPermissionApplied)
-			}
-		}
-		a.writeSuccess(writer, requestID, ThreadExecutionPermissionControlView{
+		view := ThreadExecutionPermissionControlView{
 			ExecutionPermission: projected, CurrentRunID: current.CurrentRunID,
-			CurrentRunEffect: effect, CurrentRunMode: string(current.CurrentRunMode),
-			CurrentRunSynchronized: current.CurrentRunSynchronized,
-		}, nil)
+			CurrentRunEffect: string(current.CurrentRunEffect), CurrentRunMode: string(current.CurrentRunMode),
+			CurrentRunSynchronized: current.CurrentRunSynchronized, Replayed: replayed,
+		}
+		// A Run can be confirmed or revoked independently of its Thread.
+		if current.CurrentRunMode == domain.RunExecutionPermissionFull {
+			view.CurrentRunFullActivation = runExecutionPermissionView(
+				current.CurrentRunPermission, a.executionPermissionCapabilities).FullActivation
+		}
+		a.writeSuccessStatus(writer, requestID, view, nil, status)
+	}
+	if request.Method == http.MethodGet {
+		if request.ContentLength != 0 || len(request.TransferEncoding) != 0 {
+			a.writeError(writer, requestID,
+				apperror.New(apperror.CodeInvalidArgument,
+					"Thread execution permission GET cannot contain a body"), 0)
+			return
+		}
+		writeCurrent(http.StatusOK, false)
 		return
 	}
 	if err := validateJSONContentType(request.Header); err != nil {
@@ -188,30 +193,7 @@ func (a *API) serveThreadExecutionPermissionControl(writer http.ResponseWriter,
 		a.writeError(writer, requestID, err, 0)
 		return
 	}
-	var currentRunPermission *domain.RunExecutionPermissionSnapshot
-	if result.CurrentRunID != "" {
-		permission, getErr := a.store.GetRunExecutionPermission(
-			request.Context(), result.CurrentRunID)
-		if getErr != nil {
-			a.writeError(writer, requestID, getErr, 0)
-			return
-		}
-		currentRunPermission = &permission
-	}
-	projected := threadExecutionPermissionView(
-		result.Permission, a.executionPermissionCapabilities)
-	projected.AppliesToCurrentRun = result.CurrentRunEffect.AppliesToCurrentRun()
-	currentRunMode := ""
-	if currentRunPermission != nil {
-		currentRunMode = string(currentRunPermission.Mode)
-	}
-	a.writeSuccessStatus(writer, requestID, ThreadExecutionPermissionControlView{
-		ExecutionPermission: projected, CurrentRunID: result.CurrentRunID,
-		CurrentRunEffect:       string(result.CurrentRunEffect),
-		CurrentRunMode:         currentRunMode,
-		CurrentRunSynchronized: result.CurrentRunEffect.AppliesToCurrentRun(),
-		Replayed:               result.Replayed,
-	}, nil, http.StatusAccepted)
+	writeCurrent(http.StatusAccepted, result.Replayed)
 }
 
 func threadExecutionPermissionView(value domain.ThreadExecutionPermissionSnapshot,
@@ -220,9 +202,8 @@ func threadExecutionPermissionView(value domain.ThreadExecutionPermissionSnapsho
 	matrix, _ := value.CapabilityMatrix()
 	runtimeGateAvailable := value.Mode.IsApprovalMode() && capabilities.Allows(value.Mode)
 	if value.Mode == domain.RunExecutionPermissionFull {
-		// This is the Thread preference's activation state. A deferred choice
-		// can be ready for a successor while the current Run keeps its grant.
-		// CurrentRunSynchronized compares policy; Run detail reports Run authority.
+		// A confirmation may be ready for the next operation while the
+		// current operation still uses the prior Run binding.
 		runtimeGateAvailable = runtimeGateAvailable && capabilities.RuntimeAuthority != nil &&
 			capabilities.RuntimeAuthority.AllowsThreadFullAccess(value, nil)
 	}

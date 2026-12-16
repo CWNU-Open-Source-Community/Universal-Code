@@ -21,6 +21,25 @@ import (
 type BrowserModelScreenshot struct {
 	RunID, SessionID, CallID, CanonicalURL string
 	Image                                  llm.ImagePart
+	pointMapping                           *screenshotCoordinates
+}
+
+// The PNG is a raster of the viewport and may be downscaled or HiDPI.
+// Only describe coordinates when the recorded dimensions match the exact
+// supplied image. No pointer input is inferred or dispatched here.
+type screenshotCoordinates struct {
+	Viewport      browserruntime.AgentBrowserViewport `json:"viewport"`
+	DocumentEpoch uint64                              `json:"document_epoch"`
+	MultiplierX   float64                             `json:"css_x_per_image_pixel"`
+	MultiplierY   float64                             `json:"css_y_per_image_pixel"`
+}
+
+func screenshotPointMapping(view *browserruntime.AgentBrowserViewport, epoch uint64, w, h int, image llm.ImagePart) *screenshotCoordinates {
+	if view == nil || epoch == 0 || view.Width < 1 || view.Height < 1 || view.Width > 16384 || view.Height > 16384 ||
+		w <= 0 || h <= 0 || image.Width != w || image.Height != h || (view.Width == w && view.Height == h) {
+		return nil
+	}
+	return &screenshotCoordinates{Viewport: *view, DocumentEpoch: epoch, MultiplierX: float64(view.Width) / float64(w), MultiplierY: float64(view.Height) / float64(h)}
 }
 
 // The immutable call, rather than a model-provided path, determines which
@@ -109,14 +128,17 @@ func readCompletedBrowserScreenshot(ctx context.Context, st browserScreenshotSto
 	var envelope supervisorToolResultEnvelope
 	// Decode named wire fields explicitly; do not interpret arbitrary locators.
 	var output struct {
-		Version       string `json:"version"`
-		SessionID     string `json:"session_id"`
-		DocumentEpoch uint64 `json:"document_epoch"`
-		CanonicalURL  string `json:"canonical_url"`
-		MediaType     string `json:"media_type"`
-		SHA256        string `json:"sha256"`
-		Artifact      string `json:"artifact_locator"`
-		Bytes         int    `json:"bytes"`
+		Version       string                               `json:"version"`
+		SessionID     string                               `json:"session_id"`
+		DocumentEpoch uint64                               `json:"document_epoch"`
+		Viewport      *browserruntime.AgentBrowserViewport `json:"viewport"`
+		ImageWidth    int                                  `json:"image_width"`
+		ImageHeight   int                                  `json:"image_height"`
+		CanonicalURL  string                               `json:"canonical_url"`
+		MediaType     string                               `json:"media_type"`
+		SHA256        string                               `json:"sha256"`
+		Artifact      string                               `json:"artifact_locator"`
+		Bytes         int                                  `json:"bytes"`
 	}
 	if json.Unmarshal([]byte(call.ResultJSON), &envelope) != nil || envelope.Version != supervisorToolResultVersion || envelope.Tool != call.ToolName || envelope.Status != "completed" || envelope.Code != "" || envelope.Truncated || json.Unmarshal([]byte(envelope.Stdout), &output) != nil {
 		return fail()
@@ -172,8 +194,12 @@ func readCompletedBrowserScreenshot(ctx context.Context, st browserScreenshotSto
 	if err != nil || actual.SHA256 != output.SHA256 || actual.ByteSize != output.Bytes {
 		return fail()
 	}
-	return BrowserModelScreenshot{RunID: run.ID, SessionID: run.SessionID, CallID: call.CallID, CanonicalURL: output.CanonicalURL,
-		Image: llm.ImagePart{MediaType: actual.MIMEType, Data: content, SHA256: actual.SHA256, Width: actual.Width, Height: actual.Height}}, nil
+	shot := BrowserModelScreenshot{RunID: run.ID, SessionID: run.SessionID, CallID: call.CallID, CanonicalURL: output.CanonicalURL,
+		Image: llm.ImagePart{MediaType: actual.MIMEType, Data: content, SHA256: actual.SHA256, Width: actual.Width, Height: actual.Height}}
+	if agent {
+		shot.pointMapping = screenshotPointMapping(output.Viewport, output.DocumentEpoch, output.ImageWidth, output.ImageHeight, shot.Image)
+	}
+	return shot, nil
 }
 
 func fullCDPScreenshotRelativePath(runID, operationKey string) string {
@@ -244,6 +270,9 @@ func (s *AgentRunner) supervisorBrowserImages(ctx context.Context, checkpoint do
 					message.Images = append(append([]llm.ImagePart(nil), message.Images...), value.Image)
 					totalBytes += len(value.Image.Data)
 					note["pixels_supplied"] = true
+					if value.pointMapping != nil {
+						note["point_mapping"] = value.pointMapping
+					}
 				} else {
 					note["limitation"] = "Image pixels were omitted to stay within the model request image bound. The saved screenshot and exact tool result remain available. Do not claim visual inspection of this image."
 				}

@@ -20,30 +20,21 @@ import (
 func TestApprovalContinuationSealsExactModelFailureStageBeforeClosingInput(t *testing.T) {
 	for _, tc := range []struct {
 		name, stage, notice string
-		response            *llm.ChatResponse
+		responses           []*llm.ChatResponse
 	}{
-		{"empty", domain.ThreadFailureEmptyModelResponse, "模型没有返回有效答复", textResponse(" \t\n")},
-		{"tool", domain.ThreadFailureToolRequestRejected, "该批请求尚未执行", toolResponse("invalid-tool", "note_create", `{"title":123,"private":"must-not-enter-stage-event"}`)},
+		{"empty", domain.ThreadFailureEmptyModelResponse, "模型没有返回有效答复", []*llm.ChatResponse{textResponse(" \t\n")}},
+		{"tool_during_format_repair", domain.ThreadFailureToolRequestRejected, "该批请求尚未执行", []*llm.ChatResponse{
+			textResponse(`{"version":"root_lifecycle.v1","action":"invalid","message":"bad action"}`),
+			toolResponse("forbidden-note", "note_create", `{"title":"No grant","content":"must-not-enter-stage-event"}`),
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			wantCalls := 3
-			if tc.name == "tool" {
-				wantCalls = 4
-			}
+			wantCalls := 2 + len(tc.responses)
 			st, run, _, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 8, MaxToolCalls: 20})
-			provider := &boundaryJourneyProvider{}
-			provider.respond = func(ctx context.Context, request llm.ChatRequest, index int) (*llm.ChatResponse, error) {
-				switch index {
-				case 1:
-					return boundaryPropose("proposal"), nil
-				case 2:
-					return textResponse(rootActionResponse(domain.RootActionWait, "Review", "", "operator review")), nil
-				case 3, 4:
-					return tc.response, nil
-				default:
-					return nil, fmt.Errorf("unexpected model call %d", index)
-				}
-			}
+			provider := &scriptedToolProvider{responses: append([]*llm.ChatResponse{
+				boundaryPropose("proposal"),
+				textResponse(rootActionResponse(domain.RootActionWait, "Review", "", "operator review")),
+			}, tc.responses...)}
 			turns := toolBoundaryService(st, st, provider)
 			if _, err := turns.Execute(t.Context(), input); err != nil {
 				t.Fatal(err)

@@ -135,8 +135,8 @@ func TestDeliverPhaseRejectsUnadvertisedPlanDeliveryToolBeforeBudget(t *testing.
 			"ignored an unavailable Plan tool", "", "")),
 	}}
 	result, err := newToolLoopSupervisor(st, provider).Step(ctx, run.ID)
-	if apperror.CodeOf(err) != apperror.CodeFailedPrecondition || result.ProtocolRepairs != 1 || result.ToolCalls != 0 ||
-		result.ModelAttempts != 2 {
+	if err != nil || result.ProtocolRepairs != 0 || result.ToolCalls != 0 || result.ToolRounds != 0 ||
+		result.ModelAttempts != 2 || result.Action.Kind != domain.RootActionContinue {
 		t.Fatalf("unadvertised Plan tool was not rejected before execution: %#v err=%v",
 			result, err)
 	}
@@ -147,6 +147,7 @@ func TestDeliverPhaseRejectsUnadvertisedPlanDeliveryToolBeforeBudget(t *testing.
 		!hasToolSpec(requests[0], "work_item_create") {
 		t.Fatalf("Deliver advertised an invalid tool or tried a tool-less replacement answer: %#v", requests)
 	}
+	requireToolFeedback(t, requests[1], "Call 1", "unavailable")
 	proposals, err := st.ListPlanDeliveryProposals(ctx, run.ID, 10)
 	if err != nil || len(proposals) != 0 {
 		t.Fatalf("unadvertised Plan tool persisted a proposal: %#v err=%v", proposals, err)

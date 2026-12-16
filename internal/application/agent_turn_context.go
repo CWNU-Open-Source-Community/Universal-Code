@@ -184,6 +184,7 @@ func supervisorMessagesWithLayout(history []session.Message, input string,
 			layout.HistoryCount++
 		}
 	}
+	layout.currentWorkCount = len(currentWork)
 	messages = append(messages, currentWork...)
 	return append(messages, llm.Message{Role: "user", Content: input}), layout
 }

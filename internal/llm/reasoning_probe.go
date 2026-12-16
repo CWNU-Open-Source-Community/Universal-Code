@@ -37,6 +37,9 @@ func (r *Router) DetectModel(ctx context.Context, ref ModelRef, probe bool) (Cat
 			if row.ID == target.wire {
 				m.InputTokenLimit, m.OutputTokenLimit = row.InputTokenLimit, row.OutputTokenLimit
 				m.ReasoningEfforts = row.ReasoningEfforts
+				if !catalog.Truncated {
+					m.ExclusiveTransport = row.ExclusiveTransport
+				}
 				break
 			}
 		}
@@ -64,7 +67,7 @@ func (t modelTarget) probeEfforts(ctx context.Context) ([]string, error) {
 	const sentinel = "__check_effort__"
 	const prompt = "Reply OK."
 	field := "reasoning_effort"
-	body := map[string]any{"model": t.wire, "stream": false}
+	body := map[string]any{"model": t.wire, "stream": true}
 	if t.Transport == HarnessTransportOpenAIResponses {
 		field = "reasoning.effort"
 		body["input"], body["max_output_tokens"] = prompt, 16
@@ -96,9 +99,9 @@ func (t modelTarget) probeEfforts(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	if t.anthropic != nil {
-		err = t.anthropic.addHeaders(req, secret, "application/json")
+		err = t.anthropic.addHeaders(req, secret, "text/event-stream")
 	} else {
-		err = applyOpenAIRequestHeaders(req, false, secret, t.Runtime)
+		err = applyOpenAIRequestHeaders(req, true, secret, t.Runtime)
 	}
 	if err != nil {
 		return nil, err

@@ -669,7 +669,10 @@ func normalizeOllamaArguments(raw json.RawMessage) (json.RawMessage, error) {
 		if err := json.Unmarshal(trimmed, &text); err != nil {
 			return nil, errors.New("tool call arguments string is invalid")
 		}
-		return append(json.RawMessage(nil), text...), nil
+		trimmed = bytes.TrimSpace([]byte(text))
+		if !json.Valid(trimmed) {
+			return nil, errors.New("tool call arguments string is invalid")
+		}
 	}
 	if trimmed[0] != '{' {
 		return nil, errors.New("tool call arguments must be a JSON object")
@@ -685,24 +688,14 @@ func normalizeOllamaToolCalls(wire []ollamaWireToolCall) ([]ToolCall, error) {
 		return nil, fmt.Errorf("tool call list exceeds %d items", MaxProviderToolCalls)
 	}
 	out := make([]ToolCall, len(wire))
-	seen := make(map[string]struct{}, len(wire))
 	for index, item := range wire {
-		name := strings.TrimSpace(item.Function.Name)
-		if err := validateOpenAIToolName(name); err != nil {
-			return nil, fmt.Errorf("invalid tool call name at index %d", index)
-		}
 		arguments, err := normalizeOllamaArguments(item.Function.Arguments)
 		if err != nil {
 			return nil, fmt.Errorf("invalid tool call arguments at index %d", index)
 		}
-		id := "ollama_call_" + strconv.Itoa(index)
-		if _, exists := seen[id]; exists {
-			return nil, errors.New("tool call ids must be unique")
-		}
-		seen[id] = struct{}{}
-		out[index] = ToolCall{ID: id, Name: name, Arguments: arguments}
+		out[index] = ToolCall{ID: "ollama_call_" + strconv.Itoa(index), Name: item.Function.Name, Arguments: arguments}
 	}
-	return out, nil
+	return NormalizeToolCalls(out)
 }
 
 func normalizeOllamaModel(value string) (string, error) {
@@ -960,9 +953,8 @@ type ollamaStreamState struct {
 	upstreamModel string
 	responseModel bool
 	finished      bool
-	textBytes     int
-	hasText       bool
-	textItemSeen  bool
+	text          strings.Builder
+	textCursor    streamDeltaCursor
 	toolCount     int
 	wireTools     []ollamaWireToolCall
 	tools         []ToolCall
@@ -1009,23 +1001,16 @@ func (s *ollamaStreamState) consume(line []byte) (*ChatChunk, error) {
 		}
 		if event.Message.Content != "" {
 			text := event.Message.Content
-			if !utf8.ValidString(text) || s.textBytes > MaxModelOutputBytes-len(text) {
+			if !utf8.ValidString(text) || s.text.Len() > MaxModelOutputBytes-len(text) {
 				return nil, ollamaProtocolError(s.provider, "streamed text exceeds the output limit")
 			}
-			s.textBytes += len(text)
-			s.hasText = true
-			if !s.textItemSeen {
-				s.textItemSeen = true
+			if s.text.Len() == 0 {
 				streamEvents = append(streamEvents, s.events.emit(StreamEvent{
 					Type: StreamOutputItemStarted, ItemID: "message", ItemType: StreamItemMessage,
 					ItemStatus: StreamItemInProgress,
 				}))
 			}
-			streamEvents = append(streamEvents, s.events.emit(StreamEvent{
-				Type: StreamTextDelta, ItemID: "message", ItemType: StreamItemMessage,
-				ItemStatus: StreamItemInProgress, TextDelta: text,
-			}))
-			chunk.Text = text
+			s.text.WriteString(text)
 		}
 		if len(event.Message.ToolCalls) != 0 {
 			if s.toolCount != 0 {
@@ -1045,6 +1030,13 @@ func (s *ollamaStreamState) consume(line []byte) (*ChatChunk, error) {
 			s.toolCount = len(s.wireTools)
 		}
 	}
+	if text := s.textCursor.take(s.text.String(), streamTextBatchBytes, event.Done); text != "" {
+		streamEvents = append(streamEvents, s.events.emit(StreamEvent{
+			Type: StreamTextDelta, ItemID: "message", ItemType: StreamItemMessage,
+			ItemStatus: StreamItemInProgress, TextDelta: text,
+		}))
+		chunk.Text = text
+	}
 	if event.Done {
 		s.finished = true
 		s.finishReason = normalizeOllamaFinishReason(event.DoneReason)
@@ -1061,12 +1053,19 @@ func (s *ollamaStreamState) consume(line []byte) (*ChatChunk, error) {
 			chunk.Events = append(streamEvents, s.events.terminalEvent(completionErr.Kind, s.usage))
 			return chunk, nil
 		}
-		if s.toolCount == 0 && !s.hasText {
+		if s.toolCount == 0 && s.text.Len() == 0 {
 			return nil, ollamaProtocolError(s.provider, "stream produced no content")
 		}
 		calls, err := normalizeOllamaToolCalls(s.wireTools)
 		if err != nil {
-			return nil, ollamaProtocolError(s.provider, "returned invalid tool calls")
+			chunk.Err = ollamaProtocolError(s.provider, "returned invalid tool calls")
+			// A rejected tool has no executable output. Keep only token counts
+			// actually reported by the daemon on this terminal frame.
+			if event.PromptEvalCount <= 0 || event.EvalCount <= 0 || usage.Validate() != nil {
+				chunk.Usage = nil
+			}
+			chunk.Events = append(streamEvents, s.events.terminalEvent(OutcomeInvalidResponse, nil))
+			return chunk, nil
 		}
 		s.tools = calls
 		for index := range calls {
@@ -1087,7 +1086,7 @@ func (s *ollamaStreamState) consume(line []byte) (*ChatChunk, error) {
 					ItemStatus: StreamItemCompleted, ToolName: call.Name}),
 			)
 		}
-		if s.textItemSeen {
+		if s.text.Len() != 0 {
 			streamEvents = append(streamEvents, s.events.emit(StreamEvent{
 				Type: StreamOutputItemCompleted, ItemID: "message", ItemType: StreamItemMessage,
 				ItemStatus: StreamItemCompleted,
@@ -1118,7 +1117,7 @@ func (s *ollamaStreamState) finalChunk() (ChatChunk, error) {
 	if !s.finished {
 		return ChatChunk{}, ollamaProtocolError(s.provider, "stream ended before the terminal event")
 	}
-	if s.toolCount == 0 && !s.hasText && CompletionError(s.provider, s.finishReason) == nil {
+	if s.toolCount == 0 && s.text.Len() == 0 && CompletionError(s.provider, s.finishReason) == nil {
 		return ChatChunk{}, ollamaProtocolError(s.provider, "stream produced no content")
 	}
 	return FinalChatChunk(&ChatResponse{ToolCalls: s.tools, Usage: *s.usage,
@@ -1143,6 +1142,9 @@ func (p *OllamaProvider) readStream(ctx context.Context, body io.ReadCloser,
 	// the terminal event, and any non-empty trailing event must surface as a
 	// protocol violation instead of being silently ignored.
 	for scanner.Scan() {
+		if ctx.Err() != nil {
+			return
+		}
 		if err := scanner.Err(); err != nil && !lines.terminated {
 			_ = sendError(ollamaReadError(ctx, p.name, "stream read failed", err))
 			return
@@ -1151,8 +1153,11 @@ func (p *OllamaProvider) readStream(ctx context.Context, body io.ReadCloser,
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
+		// A rejected line did not publish any of its item events.
+		before := state.events
 		chunk, err := state.consume([]byte(line))
 		if err != nil {
+			state.events = before
 			_ = sendError(err)
 			return
 		}

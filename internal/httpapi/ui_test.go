@@ -255,7 +255,7 @@ func assertUISecurityHeaders(t *testing.T, response *httptest.ResponseRecorder, 
 	}
 	wantDirectives := map[string]string{
 		"default-src": "'none'", "base-uri": "'none'", "connect-src": "'self'",
-		"font-src": "'self'", "form-action": "'none'", "frame-ancestors": "'none'",
+		"font-src": "'self'", "form-action": "'none'", "frame-ancestors": "'none'", "frame-src": "'self'",
 		"img-src": "'self' data: blob:", "manifest-src": "'self'", "media-src": "data:",
 		"object-src": "'none'", "script-src": "'self'", "style-src": styleSource,
 		"style-src-attr": "'unsafe-inline'", "worker-src": "'self'",

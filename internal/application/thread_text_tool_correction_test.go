@@ -13,6 +13,7 @@ import (
 const rejectedTextToolEnvelope = `<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke name="note_create"><｜｜DSML｜｜ parameter name="title" string="true">FAKE NOTE</｜｜DSML｜｜ parameter></｜｜DSML｜｜ invoke></｜｜DSML｜｜ calls>`
 
 func TestThreadTrailingToolTextRequiresOneNativeCorrection(t *testing.T) {
+	const unavailable = "correction grants no unoffered tool"
 	pseudo := `{"version":"root_lifecycle.v1","action":"continue","message":"record the requested note"}` + "\n" + rejectedTextToolEnvelope
 	for _, test := range []struct {
 		name      string
@@ -26,7 +27,11 @@ func TestThreadTrailingToolTextRequiresOneNativeCorrection(t *testing.T) {
 		}, 1, false},
 		{"repeated markup exhausts", []*llm.ChatResponse{textResponse(pseudo)}, 0, true},
 		{"tool-free continue cannot conceal no execution", []*llm.ChatResponse{textResponse(`{"version":"root_lifecycle.v1","action":"continue","message":"later"}`)}, 0, true},
-		{"correction grants no unoffered tool", []*llm.ChatResponse{toolResponse("invalid", "unoffered_tool", `{}`)}, 0, true},
+		{unavailable, []*llm.ChatResponse{
+			toolResponse("invalid", "unoffered_tool", `{"title":"rejected-private-note"}`),
+			toolResponse("real-note", "note_create", `{"title":"REAL NOTE","content":"actual native call"}`),
+			textResponse(rootActionResponse(domain.RootActionFinish, "已保存真实笔记。", "已保存", "")),
+		}, 1, false},
 		{"explicit wait returns control", []*llm.ChatResponse{textResponse(`{"version":"root_lifecycle.v1","action":"wait","message":"需要笔记内容。","reason":"请提供内容"}`)}, 0, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -49,6 +54,15 @@ func TestThreadTrailingToolTextRequiresOneNativeCorrection(t *testing.T) {
 			}
 			if !foundGuidance {
 				t.Fatal("repair omitted actual no-execution fact")
+			}
+			if test.name == unavailable {
+				next := requests[2]
+				requireUnexecutedBatchObservation(t, next)
+				if next.Metadata["protocol_repair"] != "1" || !hasToolSpec(next, "note_create") ||
+					hasToolSpec(next, "unoffered_tool") || hasToolResults(next) {
+					t.Fatal("rejection changed permissions, created a receipt or reset the active protocol repair")
+				}
+				assertNoRejectedToolInput(t, st, result.Submission.Run, requests, "unoffered_tool", "rejected-private-note")
 			}
 			thread, err := st.GetThread(t.Context(), request.ThreadID)
 			if err != nil {

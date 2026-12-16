@@ -299,26 +299,26 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 		browserActionAuthority = configured.BrowserActions.Authority
 	}
 	if len(calls) == 0 || len(calls) > domain.MaxSupervisorToolCallsPerRound {
-		return nil, fmt.Errorf("supervisor tool batch must contain 1 to %d calls",
-			domain.MaxSupervisorToolCallsPerRound)
+		return nil, rejectSupervisorToolCall(-1, fmt.Errorf("supervisor tool batch must contain 1 to %d calls",
+			domain.MaxSupervisorToolCallsPerRound))
 	}
 	normalized, err := llm.NormalizeToolCalls(calls)
 	if err != nil {
-		return nil, err
+		return nil, rejectSupervisorToolCall(-1, err)
 	}
 	if len(normalized) > 1 {
-		for _, call := range normalized {
+		for index, call := range normalized {
 			if call.Name == string(toolgateway.SubagentControlTool) {
 				input, err := toolgateway.DecodeSubagentControl(call.Arguments)
 				if err != nil {
-					return nil, err
+					return nil, rejectSupervisorToolCall(index, err)
 				}
 				if input.Action == "wait" {
-					return nil, errors.New("wait must be the only call in its batch so this turn parks for exactly one child")
+					return nil, rejectSupervisorToolCall(index, supervisorBatchConstraint("wait must be the only call in its batch so this turn parks for exactly one child"))
 				}
 			}
 			if call.Name == string(toolgateway.ContextPinProposeTool) {
-				return nil, errors.New("context pin proposal must be the only call in its batch so the user can answer before further work")
+				return nil, rejectSupervisorToolCall(index, supervisorBatchConstraint("context pin proposal must be the only call in its batch so the user can answer before further work"))
 			}
 		}
 	}
@@ -328,23 +328,23 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 	for index, call := range normalized {
 		name := toolgateway.ToolName(call.Name)
 		if name == toolgateway.OfficeDocumentTool && !configured.OfficeDocument {
-			return nil, errors.New("office_document requires the office skill and the installed Office engine")
+			return nil, rejectSupervisorToolCall(index, errors.New("office_document requires the office skill and the installed Office engine"))
 		}
 		if !toolgateway.IsSupervisorTool(name) {
-			return nil, fmt.Errorf("provider requested unsupported supervisor tool %q", call.Name)
+			return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unsupported supervisor tool %q", call.Name))
 		}
 		if name == toolgateway.SessionGoalTool && !configured.SessionGoal {
-			return nil, errors.New("session goal requires an active Code chat")
+			return nil, rejectSupervisorToolCall(index, errors.New("session goal requires an active Code chat"))
 		}
 		if name == toolgateway.ScheduleTaskTool && !configured.ScheduleTasks {
-			return nil, errors.New("scheduling requires an active Code chat")
+			return nil, rejectSupervisorToolCall(index, errors.New("scheduling requires an active Code chat"))
 		}
 		if name == toolgateway.AskUserTool && !configured.ThreadQuestions {
-			return nil, errors.New("ask_user requires an active interactive Thread")
+			return nil, rejectSupervisorToolCall(index, errors.New("ask_user requires an active interactive Thread"))
 		}
 		if toolgateway.IsAgentCodeTool(name) {
 			if !agentCode.AllowsWorkspaceTool(name) || len(agentCodeAuthority) == 0 {
-				return nil, fmt.Errorf("provider requested unavailable agent code tool %q", call.Name)
+				return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unavailable agent code tool %q", call.Name))
 			}
 		}
 		if name == toolgateway.SkillReadTool {
@@ -360,57 +360,57 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 				}
 			}
 			if err != nil || !available {
-				return nil, errors.New("provider requested an embedded Skill absent from the current catalog")
+				return nil, rejectSupervisorToolCall(index, errors.New("provider requested an embedded Skill absent from the current catalog"))
 			}
 		}
 		if toolgateway.IsHistoryRecallTool(name) && !configured.HistoryRecall {
-			return nil, fmt.Errorf("provider requested unavailable history recall tool %q", call.Name)
+			return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unavailable history recall tool %q", call.Name))
 		}
 		if toolgateway.IsThreadPeerMessageTool(name) && !configured.ThreadPeerMessages {
-			return nil, fmt.Errorf("provider requested unavailable thread messaging tool %q", call.Name)
+			return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unavailable thread messaging tool %q", call.Name))
 		}
 		if name == toolgateway.SubagentControlTool && !configured.SubagentControl {
-			return nil, errors.New("subagent control requires the current Code Thread")
+			return nil, rejectSupervisorToolCall(index, errors.New("subagent control requires the current Code Thread"))
 		}
 		if name == toolgateway.ContextPinProposeTool && !configured.HistoryRecall {
-			return nil, errors.New("context pin proposals require an interactive Thread")
+			return nil, rejectSupervisorToolCall(index, errors.New("context pin proposals require an interactive Thread"))
 		}
 		if toolgateway.IsCodeIntelTool(name) && (len(codeIntelAuthority) == 0 ||
 			surface != domain.ExecutionSurfaceCode ||
 			(phase != domain.ExecutionPhasePlan && phase != domain.ExecutionPhaseDeliver)) {
-			return nil, fmt.Errorf("provider requested unavailable code-intel tool %q", call.Name)
+			return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unavailable code-intel tool %q", call.Name))
 		}
 		if toolgateway.IsWebEvidenceTool(name) &&
 			(!supervisorWebEvidenceAvailable(name, webEvidence) || len(webEvidenceAuthority) == 0) {
-			return nil, fmt.Errorf("provider requested unavailable web evidence tool %q: %s",
-				call.Name, supervisorWebEvidenceUnavailableReason(name, webEvidence))
+			return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unavailable web evidence tool %q: %s",
+				call.Name, supervisorWebEvidenceUnavailableReason(name, webEvidence)))
 		}
 		if toolgateway.IsBrowserActionTool(name) && (!browserActions.Available ||
 			len(browserActionAuthority) == 0) {
-			return nil, fmt.Errorf("provider requested unavailable browser action %q", call.Name)
+			return nil, rejectSupervisorToolCall(index, fmt.Errorf("provider requested unavailable browser action %q", call.Name))
 		}
 		if name == toolgateway.PlanDeliveryProposeTool && phase != domain.ExecutionPhasePlan {
-			return nil, errors.New("provider requested Plan/Delivery proposal outside Plan phase")
+			return nil, rejectSupervisorToolCall(index, errors.New("provider requested Plan/Delivery proposal outside Plan phase"))
 		}
 		if name == toolgateway.SkillCandidateProposeTool && phase != domain.ExecutionPhaseDeliver {
-			return nil, errors.New("provider requested Skill candidate proposal outside Deliver phase")
+			return nil, rejectSupervisorToolCall(index, errors.New("provider requested Skill candidate proposal outside Deliver phase"))
 		}
 		if name == toolgateway.SkillCandidateProposeTool && !skillCandidateEnabled {
-			return nil, errors.New(
-				"provider requested Skill candidate proposal without the explicit generator Skill")
+			return nil, rejectSupervisorToolCall(index, errors.New(
+				"provider requested Skill candidate proposal without the explicit generator Skill"))
 		}
 		if name == toolgateway.DebugTerminalTool &&
 			!supervisorDebugTerminalAvailable(surface, phase, permissionMode, debugTerminalEnabled) {
-			return nil, errors.New(
-				"provider requested Debug terminal outside Code/Deliver with an active terminal input grant")
+			return nil, rejectSupervisorToolCall(index, errors.New(
+				"provider requested Debug terminal outside Code/Deliver with an active terminal input grant"))
 		}
 		if name == toolgateway.RunTestsTool && !supervisorProjectTestsAvailable(surface, phase, permissionMode, configured.CommandRuntime.Adapter) {
-			return nil, errors.New("project tests are unavailable for this Run workspace")
+			return nil, rejectSupervisorToolCall(index, errors.New("project tests are unavailable for this Run workspace"))
 		}
 		if name == toolgateway.CommandRuntimeTool &&
 			!supervisorCommandRuntimeAvailable(surface, phase, permissionMode, configured.CommandRuntime.Adapter) {
-			return nil, errors.New(
-				"provider requested command runtime outside its advertised Code/Deliver adapter authority")
+			return nil, rejectSupervisorToolCall(index, errors.New(
+				"provider requested command runtime outside its advertised Code/Deliver adapter authority"))
 		}
 		var payload json.RawMessage
 		var err error
@@ -420,7 +420,7 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 			payload, err = toolgateway.NormalizeSupervisorToolPayload(name, call.Arguments)
 		}
 		if err != nil {
-			return nil, err
+			return nil, rejectSupervisorToolCall(index, err)
 		}
 		if name == toolgateway.AskUserTool {
 			var question domain.ThreadQuestion
@@ -428,28 +428,28 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 				return nil, err
 			}
 			if questionIDs[question.ID] {
-				return nil, errors.New("each ask_user question in a batch needs a distinct id")
+				return nil, rejectSupervisorToolCall(index, supervisorBatchConstraint("each ask_user question in a batch needs a distinct id"))
 			}
 			questionIDs[question.ID] = true
 		}
 		if toolgateway.IsCodeIntelTool(name) {
 			input, _, _ := toolgateway.NormalizeCodeIntelPayload(name, payload)
 			if !codeIntel.Available(name, input) {
-				return nil, errors.New(
-					"provider requested code-intel capability absent from the current reviewed snapshot")
+				return nil, rejectSupervisorToolCall(index, errors.New(
+					"provider requested code-intel capability absent from the current reviewed snapshot"))
 			}
 		}
 		if name == toolgateway.MCPToolCallTool {
 			request, _, _ := toolgateway.NormalizeMCPToolPayload(payload)
 			if !supervisorMCPToolAvailable(configured.MCP.Capabilities, request) ||
 				len(configured.MCP.Authority) == 0 {
-				return nil, errors.New(
-					"MCP invocation does not match the current reviewed capability and input_schema; use mcp_tool_search to obtain the exact invocation fields and complete argument schema before retrying")
+				return nil, rejectSupervisorToolCall(index, errors.New(
+					"MCP invocation does not match the current reviewed capability and input_schema; use mcp_tool_search to obtain the exact invocation fields and complete argument schema before retrying"))
 			}
 		}
 		if name == toolgateway.MCPToolSearchTool &&
 			(len(configured.MCP.Capabilities.Servers) == 0 || len(configured.MCP.Authority) == 0) {
-			return nil, errors.New("provider requested MCP search without an authorized catalog")
+			return nil, rejectSupervisorToolCall(index, errors.New("provider requested MCP search without an authorized catalog"))
 		}
 		operationKey := supervisorToolOperationKey(runID, turn, name, payload)
 		callID, err := runmutation.SupervisorToolCallID(operationKey, round)
@@ -457,7 +457,7 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 			return nil, err
 		}
 		if _, exists := seen[callID]; exists {
-			return nil, errors.New("provider requested duplicate structured tool intent in one batch")
+			return nil, rejectSupervisorToolCall(index, supervisorBatchConstraint("provider requested duplicate structured tool intent in one batch"))
 		}
 		seen[callID] = struct{}{}
 		out[index] = llm.ToolCall{ID: callID, Name: string(name), Arguments: payload,
@@ -528,10 +528,10 @@ func prepareSupervisorToolCalls(calls []llm.ToolCall, runID string, turn int, ro
 		}
 	}
 	if len(questionIDs) > 0 && len(questionIDs) != len(out) {
-		return nil, errors.New("group ask_user questions in their own batch so the user can answer before further work")
+		return nil, rejectSupervisorToolCall(-1, supervisorBatchConstraint("group ask_user questions in their own batch so the user can answer before further work"))
 	}
 	if err := validateSupervisorBrowserBatch(out); err != nil {
-		return nil, err
+		return nil, rejectSupervisorToolCall(-1, err)
 	}
 	return out, nil
 }
@@ -1627,8 +1627,12 @@ func supervisorToolContextResult(call domain.SupervisorToolCall) (string, error)
 
 func supervisorProjectedToolResult(call domain.SupervisorToolCall) (string, error) {
 	switch toolgateway.ToolName(call.ToolName) {
+	case toolgateway.WorkspaceChangeTool, toolgateway.WorkspaceApplyTool:
+		return supervisorAppliedEditContext(call)
 	case toolgateway.WorkspaceReadTool:
 		return supervisorWorkspaceReadContextResult(call)
+	case toolgateway.WorkspaceListTool, toolgateway.WorkspaceGlobTool, toolgateway.WorkspaceGrepTool:
+		return supervisorWorkspaceSearchContext(call)
 	case toolgateway.RunTestsTool:
 		return supervisorRunTestsContextResult(call)
 	case toolgateway.WebFetchTool:
@@ -1646,6 +1650,7 @@ func supervisorRequestWithToolRounds(request llm.ChatRequest,
 	rounds []domain.SupervisorToolRound,
 ) (llm.ChatRequest, error) {
 	messages := append([]llm.Message(nil), request.Messages...)
+	var views liveToolViews
 	for _, round := range rounds {
 		if err := round.Validate(); err != nil {
 			return llm.ChatRequest{}, err
@@ -1678,7 +1683,7 @@ func supervisorRequestWithToolRounds(request llm.ChatRequest,
 				return llm.ChatRequest{}, err
 			}
 			result := llm.ToolResult{
-				ToolCallID: call.CallID, Content: content,
+				ToolCallID: call.CallID, Content: views.observation(call, content),
 				IsError: call.Status == domain.SupervisorToolDenied || call.Status == domain.SupervisorToolFailed,
 			}
 			if toolgateway.IsHistoryRecallTool(toolgateway.ToolName(call.ToolName)) {

@@ -56,6 +56,8 @@ type AgentTurnStore interface {
 	RecordSupervisorModelPublicCommentary(ctx context.Context, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt, commentary domain.ModelPublicCommentary) (bool, error)
 	RecordSupervisorModelCompleted(ctx context.Context, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt, response llm.ChatResponse) (domain.SupervisorCheckpoint, error)
 	RecordSupervisorModelFailed(ctx context.Context, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt) (domain.SupervisorCheckpoint, error)
+	RecordSupervisorToolFeedback(ctx context.Context, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt, response llm.ChatResponse, reason string) (domain.SupervisorCheckpoint, error)
+	SupervisorToolFeedback(ctx context.Context, checkpoint domain.SupervisorCheckpoint) (domain.SupervisorToolFeedback, error)
 	RecordSupervisorProtocolFailure(ctx context.Context, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt, response llm.ChatResponse, reason string, requestRepair bool) (domain.SupervisorCheckpoint, error)
 	CompleteSupervisorTurn(ctx context.Context, checkpoint domain.SupervisorCheckpoint, response llm.ChatResponse, action domain.RootAction, decision policy.Decision, elapsed time.Duration) (domain.Run, domain.SupervisorCheckpoint, session.TurnMessages, error)
 	FailSupervisorTurn(ctx context.Context, checkpoint domain.SupervisorCheckpoint, cause string, elapsed time.Duration) (domain.SupervisorCheckpoint, error)
@@ -762,6 +764,9 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		turn.Checkpoint = checkpoint
 		result.Checkpoint = checkpoint
 	}
+	if err := applyPendingThreadPermission(ctx, s.store, s.executionCapabilities.RuntimeAuthority, turn.Run.ID, lease); err != nil {
+		return result, s.recordFailure(ctx, &result, err, 0)
+	}
 	prepared, preparedResult, err := s.prepareAgentTurn(ctx, &turn, result, input)
 	if err != nil {
 		return preparedResult, err
@@ -796,6 +801,14 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		return result, failure
 	}
 	result.ToolRounds, result.ToolCalls = supervisorToolStats(prepared.toolRounds)
+	var toolFeedback domain.SupervisorToolFeedback
+	var editViews supervisorEditViews
+	if turn.Recovered {
+		toolFeedback, err = s.store.SupervisorToolFeedback(ctx, turn.Checkpoint)
+		if err != nil {
+			return result, apperror.Normalize(err)
+		}
+	}
 	protocolRepair := 0
 	repairReason := ""
 	switch turn.Checkpoint.RepairPhase {
@@ -972,12 +985,18 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 	}
 
 	forceContextPressure := false
-	outputRecoveryRound := -1
+	outputRecoveryRound, recoveryGuidance := -1, ""
 	for {
 		// Each logical model request uses the current confirmed records. A
 		// transport retry remains bound to the same prepared request and audit.
-		if err := s.requireSupervisorPermissionCurrent(ctx, prepared.tools.permission); err != nil {
-			return result, s.recordFailure(ctx, &result, err, 0)
+		changed, permissionErr := s.refreshAgentPermission(ctx, turn, lease, prepared, &baseRequest)
+		if permissionErr != nil {
+			return result, s.recordFailure(ctx, &result, permissionErr, 0)
+		}
+		if changed {
+			if err := rebuildHistoryRequest(false); err != nil {
+				return result, s.recordFailure(ctx, &result, err, 0)
+			}
 		}
 		if err := refreshLongTermMemories(); err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
@@ -1009,11 +1028,17 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		awaitingChild := subagentWaitTarget(prepared.toolRounds)
 		modelContextLayout := prepared.layout
 		privateHistory := s.router.RequiresPrivateAssistantHistory(prepared.ref)
-		boundary, boundaryErr := s.evaluateTurnSegmentBoundary(ctx, turn, prepared.toolRounds, privateHistory, forceContextPressure)
+		boundary, boundaryErr := s.evaluateTurnSegmentBoundary(ctx, turn, prepared.toolRounds, toolFeedback.RejectedRounds, privateHistory, forceContextPressure)
 		if boundaryErr != nil {
 			return result, s.recordFailure(ctx, &result, boundaryErr, 0)
 		}
-		if boundary.AllowsContinue() {
+		if boundary.AllowsContinue() || boundary.NoAcceptedBatch {
+			// The next segment still starts from the durable ledger. Only the
+			// no-tools scheduling decision needs this temporary presentation.
+			if prepared.codingReplayBinding != "" && !privateHistory && receiptedRounds == 0 &&
+				protocolRepair == 0 && awaitingInput == "" && awaitingChild == "" {
+				modelRequest = supervisorSchedulingContext(modelRequest, boundary, prepared.toolRounds, turn.Run.SessionID)
+			}
 			modelRequest = supervisorToolBoundaryRequest(modelRequest, boundary)
 		} else if boundary.ContextPressure {
 			modelRequest = supervisorContextPressureBoundaryRequest(modelRequest)
@@ -1026,10 +1051,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				BoundaryReached: boundary.Reached,
 				AllowContinue:   boundary.AllowsContinue(),
 				ToolBudgetZero:  boundary.ToolBudgetZero,
+				NoAcceptedBatch: boundary.NoAcceptedBatch,
 			})
 			modelContextLayout = modelContextLayout.shifted(1)
 		}
-		modelRequest, skillReadGuidance, err := s.requestWithBuiltinSkillReads(ctx, turn, modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount, officeSkillInContext(prepared.context.skillContext.Items))
+		modelRequest, skillReferences, err := s.requestWithBuiltinSkillReads(ctx, turn, modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount, officeSkillInContext(prepared.context.skillContext.Items))
 		if err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
@@ -1044,11 +1070,13 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if modelContextLayout.recentOperatorCount > 0 {
 			exposurePrefixEnd = modelContextLayout.recentOperatorStart
 		}
-		modelRequest = supervisorToolExposureRequest(modelRequest, exposure, exposurePrefixEnd)
-		modelContextLayout = modelContextLayout.shifted(1)
 		modelRequest, err = prepareModelHarnessRequest(s.router, prepared.ref,
 			llm.HarnessWorkloadRoot, modelRequest)
 		if err == nil {
+			before := len(modelRequest.Messages)
+			exposure.browserTextOnly = s.router.DescribeVision(prepared.ref).State != llm.VisionSupported
+			modelRequest = supervisorToolExposureRequest(modelRequest, exposure, exposurePrefixEnd)
+			modelContextLayout = modelContextLayout.shifted(len(modelRequest.Messages) - before)
 			modelRequest, err = s.supervisorBrowserImages(ctx, turn.Checkpoint, prepared.ref, modelRequest, prepared.toolRounds)
 		}
 		if err == nil {
@@ -1089,7 +1117,21 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		}
 		replanning := outputRecoveryRound == len(prepared.toolRounds)
 		if replanning {
-			readFeedback = strings.TrimSpace(readFeedback + "\n" + outputRecoveryGuidance)
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + recoveryGuidance)
+		}
+		// Include the continuation state before fitting the receipt and the
+		// complete request, so the model and task budgets account for it.
+		if state := receiptPlan.continuationFact(); state != "" {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + state)
+		}
+		// Do not carry a rejected batch into a later successful round or a
+		// different turn's private assistant replay.
+		toolFact := agentToolFeedbackFact(toolFeedback, len(prepared.toolRounds), len(modelRequest.Tools) > 0)
+		if toolFact != "" {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + toolFact)
+		}
+		if fact := boundary.toolBudgetFact(); fact != "" && len(modelRequest.Tools) > 0 {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + fact)
 		}
 		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
 		if prepared.codingReplay != nil && receiptedRounds == 0 {
@@ -1123,7 +1165,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			for _, round := range prepared.toolRounds {
 				blockers = append(blockers, round.Calls...)
 			}
-			modelRequest, err = fitSupervisorReceiptViews(modelRequest, receiptPlan, prepared.input.boundaryReceipt, turn.Run.SessionID, turn.Checkpoint.AttemptID, inputLimit, blockers)
+			boundaryView := prepared.input.boundaryReceipt
+			boundaryView.groupAfterFit = boundaryView.Returned > 0 && prepared.codingReplayBinding != "" && !privateHistory &&
+				receiptedRounds == 0 && protocolRepair == 0 && awaitingInput == "" && awaitingChild == "" &&
+				supervisorPublicToolHistory(modelRequest.Messages)
+			modelRequest, err = fitSupervisorReceiptViews(modelRequest, receiptPlan, boundaryView, turn.Run.SessionID, turn.Checkpoint.AttemptID, inputLimit, blockers)
 			if err != nil {
 				return result, s.recordFailure(ctx, &result, err, 0)
 			}
@@ -1182,16 +1228,21 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			}
 		}
 		modelRequest = boundedRequest
-		modelRequest, skillReadGuidance = skillReadGuidance.retainPresent(modelRequest)
+		if prepared.codingReplayBinding != "" && !privateHistory && prepared.input.boundaryReceipt.Returned > 0 && protocolRepair == 0 {
+			skillReferences.continuationTurn = turn.Checkpoint.NextTurn
+		}
+		modelRequest, skillReadGuidance := skillReferences.fit(modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount)
 		if err := requirePinnedProjectInstructionRequest(turn.Run.Config, modelRequest); err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
 		prepared.codingReplay = nil
 		if prepared.codingReplayBinding != "" && prepared.input.pendingInstructions == 0 &&
-			protocolRepair == 0 && receiptedRounds == 0 && len(modelRequest.Tools) > 0 {
-			historyEnd := modelContextLayout.HistoryStart + modelContextLayout.HistoryCount
+			protocolRepair == 0 && toolFact == "" && receiptedRounds == 0 && len(modelRequest.Tools) > 0 {
 			prepared.codingReplay = captureSupervisorCodingReplay(prepared.codingReplayBinding, prepared.input.modelInput,
-				modelRequest.Messages[historyEnd:], len(prepared.toolRounds))
+				modelContextLayout.currentTurnMessages(modelRequest.Messages), len(prepared.toolRounds))
+		}
+		if !privateHistory && prepared.codingReplayBinding != "" && len(modelRequest.Tools) > 0 && protocolRepair == 0 {
+			modelRequest = editViews.project(modelRequest, modelContextLayout)
 		}
 		modelCall, err := s.callModelWithRetry(ctx, turn, prepared.ref, modelRequest, protocolRepair,
 			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance, replanning)
@@ -1217,11 +1268,21 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				}
 				return result, apperror.Normalize(err)
 			}
-			if outputRecoveryRound < 0 && modelCall.canReplanFile(turn, modelRequest, protocolRepair) {
+			var correction string
+			switch {
+			case modelCall.ToolInputProblem != "" && modelCall.canReplanOutput(turn, modelRequest, protocolRepair):
+				correction = modelCall.ToolInputProblem + " " + rejectedInputGuidance
+				if replanning {
+					correction += " This has failed twice. Change approach: use one short call. For edits, match just the affected lines rather than rewriting the whole document. If the intended change is already present, verify it instead."
+				}
+			case !replanning && modelCall.canReplanFile(turn, modelRequest, protocolRepair):
+				correction = outputRecoveryGuidance
+			}
+			if correction != "" {
 				// Rebuild from committed tool receipts only. The failed batch never
 				// crossed the dispatch boundary. The normal loop rechecks authority,
 				// cancellation, steering, context and cost before the next call.
-				outputRecoveryRound = len(prepared.toolRounds)
+				outputRecoveryRound, recoveryGuidance = len(prepared.toolRounds), correction
 				prepared.codingReplay = nil
 				continue
 			}
@@ -1290,6 +1351,9 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			failure := s.recordFailure(ctx, &result, err, failureElapsed)
 			return result, failure
 		}
+		if err := applyPendingThreadPermission(ctx, s.store, s.executionCapabilities.RuntimeAuthority, turn.Run.ID, lease); err != nil {
+			return result, s.failReceivedModelOutput(ctx, &result, &turn, modelCall.Attempt, *response, err)
+		}
 		if len(response.ToolCalls) == 0 {
 			currentSteering, readErr := supervisorCurrentSteeringSequence(ctx, s.store, turn.Checkpoint)
 			if readErr != nil {
@@ -1320,139 +1384,38 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		var action domain.RootAction
 		var parseErr error
 		repairableRootResponse := false
-		repairableToolRequest := false
 		var rootActionRecovery rootActionTrailingCommentaryRecovery
 		if len(response.ToolCalls) > 0 {
-			_, continuationRepair := domain.SupervisorThreadContinueRepairRound(repairReason)
-			_, textToolRepair := domain.SupervisorTextToolRepairRound(repairReason)
-			switch {
-			case awaitingInput != "":
-				parseErr = fmt.Errorf("%s requires user input; return root_lifecycle action=wait", awaitingInput)
-			case awaitingChild != "":
-				parseErr = errors.New("pending child wait must release the Run lease before further tool calls")
-			case protocolRepair != 0 && !domain.IsSupervisorToolRequestRepair(repairReason) && !continuationRepair && !textToolRepair:
-				parseErr = errors.New("protocol repair response cannot request tools")
-			case boundary.MaxRoundsReached:
-				parseErr = fmt.Errorf("supervisor tool round limit of %d was exhausted",
-					domain.MaxSupervisorToolRounds)
-			case boundary.ToolBudgetZero:
-				parseErr = errors.New("supervisor tool-call budget is exhausted for this run")
-			case boundary.ContextPressure:
-				parseErr = errors.New("private-history context window pressure prevents further tool calls in this segment")
-			case searchUnavailable && !slices.ContainsFunc(response.ToolCalls, func(call llm.ToolCall) bool {
-				return call.Name != string(toolgateway.WebSearchTool)
-			}):
-				// The next response can answer directly without another tool call.
-				parseErr = errors.New(searchGuidance)
-				repairableRootResponse = true
-			default:
-				var preparedCalls []llm.ToolCall
-				offeredOptions := prepared.tools.options
-				if searchUnavailable {
-					offeredOptions.WebEvidence.Capabilities.SearchAvailable = false
-				}
-				offeredOptions.OfficeDocument = supervisorOffersTool(modelRequest.Tools, string(toolgateway.OfficeDocumentTool))
-				preparedCalls, parseErr = prepareSupervisorToolCalls(response.ToolCalls,
-					turn.Run.ID, turn.Checkpoint.NextTurn, len(prepared.toolRounds)+1,
-					turn.Mode.Surface, turn.Mode.Phase, prepared.tools.permission.Mode,
-					prepared.tools.skillCandidateEnabled, s.debugTerminalEnabled,
-					offeredOptions)
-				if parseErr == nil {
-					preparedCalls, parseErr = s.bindCommandRuntimeCalls(ctx, preparedCalls)
-				}
-				if parseErr == nil && response.Replay != nil {
-					response.Replay, parseErr = response.Replay.BindToolCalls(preparedCalls)
-					if parseErr != nil {
-						break
-					}
-				}
-				if parseErr == nil {
-					response.ToolCalls = preparedCalls
-				} else {
-					// Preparation rejects the whole batch before any tool is
-					// recorded or invoked. Only this known no-effect boundary
-					// may reuse the single durable protocol correction.
-					repairableToolRequest = true
-				}
-			}
+			parseErr = boundary.checkToolResponse(awaitingInput, awaitingChild, protocolRepair, repairReason)
 			if parseErr == nil {
-				if commentary, ok := prepareModelPublicCommentary(s.checker, turn.Checkpoint,
-					modelCall.Attempt, response.Text); ok {
-					eventCtx, eventCancel := supervisorModelEventContext(ctx)
-					_, storeErr := s.store.RecordSupervisorModelPublicCommentary(eventCtx,
-						turn.Checkpoint, modelCall.Attempt, commentary)
-					eventCancel()
-					if storeErr != nil {
-						failure := s.failReceivedModelOutput(ctx, &result, &turn, modelCall.Attempt, *response, storeErr)
-						return result, failure
-					}
+				proposed := response.ToolCalls
+				step, err := s.advanceAgentTools(ctx, &turn, &result, prepared, modelCall, modelRequest.Tools, searchUnavailable)
+				if err != nil {
+					return result, err
 				}
-				modelCall.Attempt.Outcome = llm.OutcomeSuccess
-				eventCtx, eventCancel := supervisorModelEventContext(ctx)
-				var updated domain.SupervisorCheckpoint
-				var storeErr error
-				if attributed, ok := s.store.(supervisorAgentAttributionStore); ok {
-					updated, storeErr = attributed.RecordSupervisorModelCompletedForAgent(
-						eventCtx, turn.Checkpoint, modelCall.Attempt, *response,
-						domain.AgentAttribution{AgentID: turn.Agent.ID,
-							AgentAttemptID: turn.Checkpoint.AttemptID,
-							Source:         domain.AgentAttributionRecorded})
-				} else {
-					updated, storeErr = s.store.RecordSupervisorModelCompleted(eventCtx,
-						turn.Checkpoint, modelCall.Attempt, *response)
+				if step.feedback.ModelAttempt != 0 {
+					toolFeedback = step.feedback
+					continue
 				}
-				eventCancel()
-				if storeErr != nil {
-					failure := s.failReceivedModelOutput(ctx, &result, &turn, modelCall.Attempt, *response, storeErr)
-					return result, failure
-				}
-				turn.Checkpoint = updated
-				result.Checkpoint = updated
-				if s.monetary != nil {
-					if settleErr := s.settleModelAccounting(ctx, turn.Checkpoint.RunID,
-						modelCall.Attempt, response.Usage, len(response.ToolCalls)); settleErr != nil {
-						failure := s.recordFailure(ctx, &result, settleErr, 0)
-						return result, failure
-					}
-				}
-				result.ModelOutcome = llm.OutcomeSuccess
-				prepared.toolRounds, storeErr = s.store.ListSupervisorToolRounds(ctx, turn.Checkpoint)
-				if storeErr != nil {
-					return result, apperror.Normalize(storeErr)
-				}
-				if err := s.requirePinnedProjectInstructionToolOrigins(ctx, turn, prepared.toolRounds); err != nil {
-					return result, s.recordFailure(ctx, &result, err, 0)
-				}
-				var waitingApproval bool
-				prepared.toolRounds, waitingApproval, storeErr = s.resumeSupervisorTools(ctx, turn, prepared.toolRounds,
-					prepared.tools.standardCode)
-				if storeErr != nil {
-					return result, apperror.Normalize(storeErr)
-				}
-				if waitingApproval {
+				if step.waitingApproval {
 					waiting, waitErr := s.supervisorApprovalWaitingResult(ctx, &turn, result, prepared.toolRounds)
 					if waitErr != nil {
 						return result, waitErr
 					}
 					return waiting, nil
 				}
-				prepared.context.workItems, storeErr = s.store.ListWorkItems(ctx, domain.WorkItemFilter{
-					RunID: turn.Run.ID,
-					Statuses: []domain.WorkItemStatus{
-						domain.WorkItemInProgress, domain.WorkItemBlocked, domain.WorkItemPending,
-					},
-					Limit: maxSupervisorWorkItems,
-				})
-				if storeErr != nil {
-					return result, apperror.Normalize(storeErr)
+				if !privateHistory && prepared.codingReplayBinding != "" {
+					if editViews == nil {
+						editViews = make(supervisorEditViews)
+					}
+					editViews.remember(proposed, response.ToolCalls)
 				}
 				baseRequest.Metadata["active_work_items"] = fmt.Sprint(len(prepared.context.workItems))
 				refreshStandardCodeSupervisorRequest(&baseRequest, prepared.tools.standardCode)
-				request, storeErr = rebuildToolRequest()
-				if storeErr != nil {
-					return result, apperror.Normalize(storeErr)
+				request, err = rebuildToolRequest()
+				if err != nil {
+					return result, apperror.Normalize(err)
 				}
-				result.ToolRounds, result.ToolCalls = supervisorToolStats(prepared.toolRounds)
 				forceContextPressure = false
 				continue
 			}
@@ -1479,19 +1442,12 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 					reason = sanitizeProtocolRepairReason(reason + " " + feedback)
 				}
 			}
-			if repairableToolRequest {
-				if toolReason, reasonErr := domain.NewSupervisorToolRequestRepairReason(len(prepared.toolRounds), reason); reasonErr == nil {
-					reason = toolReason
-				} else {
-					repairableToolRequest = false
-				}
-			}
 			providerErr := llm.NewProviderError(llm.OutcomeInvalidResponse, prepared.ref.Provider, reason, parseErr)
 			modelCall.Attempt.Outcome = llm.OutcomeInvalidResponse
 			modelCall.Attempt.ErrorText = reason
 			modelCall.Attempt.RetryAfter = 0
 			modelCall.Attempt.RetryPlanned = false
-			requestRepair := protocolRepair == 0 && (repairableRootResponse || repairableToolRequest)
+			requestRepair := protocolRepair == 0 && repairableRootResponse
 			eventCtx, eventCancel := supervisorModelEventContext(ctx)
 			updated, storeErr := s.store.RecordSupervisorProtocolFailure(eventCtx, turn.Checkpoint, modelCall.Attempt, *response, reason, requestRepair)
 			eventCancel()

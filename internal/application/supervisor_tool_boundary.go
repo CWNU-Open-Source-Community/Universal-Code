@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,12 +28,26 @@ type supervisorToolUsageStore interface {
 type supervisorSegmentBoundaryState struct {
 	Reached          bool
 	MaxRoundsReached bool
+	NoAcceptedBatch  bool
 	ToolBudgetZero   bool
+	ToolCallsLeft    int64 // Positive only when the ledger reports a finite remainder.
 	ContextPressure  bool
 }
 
 func (s supervisorSegmentBoundaryState) AllowsContinue() bool {
-	return s.MaxRoundsReached || s.ToolBudgetZero
+	return !s.NoAcceptedBatch && (s.MaxRoundsReached || s.ToolBudgetZero)
+}
+
+// One model round may charge several calls, including nested workspace
+// reads. Use the same ledger as the execution gate, never a round counter.
+func (s supervisorSegmentBoundaryState) toolBudgetFact() string {
+	if s.ToolCallsLeft <= 0 || s.ToolBudgetZero || s.NoAcceptedBatch || s.ContextPressure {
+		return ""
+	}
+	if !s.MaxRoundsReached && s.ToolCallsLeft > domain.MaxSupervisorToolRounds {
+		return ""
+	}
+	return fmt.Sprintf("Run tool calls left: %d across all segments. Each call in a batch and nested workspace queries count. Prioritize essential changes, focused verification and delivery. Report anything unverified.", s.ToolCallsLeft)
 }
 
 func evaluateSupervisorSegmentBoundary(nativeRounds int, totalRounds int, toolUsage toolbudget.Usage,
@@ -43,12 +58,15 @@ func evaluateSupervisorSegmentBoundary(nativeRounds int, totalRounds int, toolUs
 		ToolBudgetZero:   totalRounds > 0 && toolUsage.Limit > 0 && toolUsage.Remaining == 0,
 		ContextPressure:  privateHistory && totalRounds > 0 && contextNearLimit,
 	}
+	if toolUsage.Tracked && toolUsage.Limit > 0 && toolUsage.Remaining > 0 {
+		state.ToolCallsLeft = toolUsage.Remaining
+	}
 	state.Reached = state.MaxRoundsReached || state.ToolBudgetZero || state.ContextPressure
 	return state
 }
 
 func (s *AgentRunner) evaluateTurnSegmentBoundary(ctx context.Context, turn domain.SupervisorTurn,
-	rounds []domain.SupervisorToolRound, privateHistory bool, contextNearLimit bool,
+	rounds []domain.SupervisorToolRound, rejectedRounds int, privateHistory bool, contextNearLimit bool,
 ) (supervisorSegmentBoundaryState, error) {
 	totalRounds := len(rounds)
 	nativeRounds := supervisorNativeToolRounds(rounds)
@@ -62,10 +80,22 @@ func (s *AgentRunner) evaluateTurnSegmentBoundary(ctx context.Context, turn doma
 			toolUsage = usage
 		}
 	}
-	return evaluateSupervisorSegmentBoundary(nativeRounds, totalRounds, toolUsage, privateHistory, contextNearLimit), nil
+	// Rejections cost a model round and take part in normal segment
+	// scheduling. They do not spend a tool execution or imply a side effect.
+	state := evaluateSupervisorSegmentBoundary(nativeRounds+rejectedRounds, totalRounds, toolUsage, privateHistory, contextNearLimit)
+	// With no execution ledger there is nothing to hand off. Give the
+	// model a final decision instead of looping through empty segments.
+	state.NoAcceptedBatch = state.MaxRoundsReached && nativeRounds == 0
+	return state, nil
 }
 
 func supervisorToolBoundaryRequest(request llm.ChatRequest, boundary ...supervisorSegmentBoundaryState) llm.ChatRequest {
+	if len(boundary) > 0 && boundary[0].NoAcceptedBatch {
+		request.Tools = nil
+		request.Messages = append(slices.Clone(request.Messages), llm.Message{Role: "user",
+			Content: "Every tool proposal in this segment was rejected before execution. No tools are offered now. Return one root_lifecycle.v1 reply. Use finish to give a truthful answer including any uncompleted work, or wait for an actual external dependency. Do not claim any rejected action ran. Do not return continue. Use version=root_lifecycle.v1 and a nonempty message. Include summary only for finish or reason only for wait."})
+		return request
+	}
 	if len(boundary) > 0 && boundary[0].ToolBudgetZero {
 		request.Tools = nil
 		request.Messages = append(append([]llm.Message(nil), request.Messages...), llm.Message{
@@ -76,6 +106,11 @@ func supervisorToolBoundaryRequest(request llm.ChatRequest, boundary ...supervis
 		return request
 	}
 	availability := supervisorToolBoundaryAvailability(request.Tools)
+	if len(boundary) > 0 {
+		if fact := boundary[0].toolBudgetFact(); fact != "" {
+			availability += " " + fact
+		}
+	}
 	request.Tools = nil
 	request.Messages = append(append([]llm.Message(nil), request.Messages...), llm.Message{Role: "user",
 		Content: "The Harness has reached the internal segment tool boundary. No tools are offered for this response. This is a scheduling boundary, not a task failure or task completion." + availability + " Return continue if the same accepted user task needs more work; the Harness can continue it in another segment within its existing budget. Return finish only if that task is actually complete, or wait only for real external input or approval. Do not claim a new user request or repeat completed actions.\n" + rootLifecycleBoundaryContinueFormat + "\n" + rootProtocolRepairOutputInstruction})

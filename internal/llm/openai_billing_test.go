@@ -9,16 +9,20 @@ import (
 	"testing"
 )
 
-func TestOpenAIPaymentRequiredIsPermanentCapacityFailure(t *testing.T) {
+func TestPaymentRequiredIsPermanentCapacityFailure(t *testing.T) {
 	for _, body := range []string{
 		`{"error":{"message":"Insufficient Balance","type":"unknown_error","code":"invalid_request_error"}}`,
 		`{"error":{"type":"server_error","code":"rate_limit_exceeded"}}`,
 		`not json`,
 		``,
 	} {
-		failure := openAIHTTPError("billing-test", http.StatusPaymentRequired, "60", []byte(body))
-		if failure.Kind != OutcomePermanent || failure.Reason != ProviderFailureCapacity || failure.Kind.Retryable() || failure.StatusCode != 402 {
-			t.Fatalf("billing error became retryable or protocol failure: %+v", failure)
+		for _, failure := range []*ProviderError{
+			openAIHTTPError("billing-test", http.StatusPaymentRequired, "60", []byte(body)),
+			anthropicHTTPError("billing-test", http.StatusPaymentRequired, "60", []byte(body)),
+		} {
+			if failure.Kind != OutcomePermanent || failure.Reason != ProviderFailureCapacity || failure.Kind.Retryable() || failure.StatusCode != 402 {
+				t.Fatalf("billing error became retryable or protocol failure: %+v", failure)
+			}
 		}
 	}
 	if got := ProviderErrorReason(&ProviderError{Kind: OutcomePermanent, StatusCode: 402}); got != ProviderFailureCapacity {

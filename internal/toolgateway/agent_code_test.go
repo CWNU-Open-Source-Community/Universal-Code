@@ -91,7 +91,7 @@ func TestAgentCodePayloadsAreStrictAndBounded(t *testing.T) {
 		t.Fatal("model-controlled hidden-file authority was accepted")
 	}
 	large := `{"version":"agent-code-tools.v1","action":"create","path":"large.txt","expected_sha256":"missing","content":"` +
-		strings.Repeat("x", MaxAgentCodeCreateBytes+1) + `"}`
+		strings.Repeat("x", MaxFileWritePayloadBytes+1) + `"}`
 	if _, err := NormalizeAgentCodePayload(WorkspaceChangeTool, json.RawMessage(large)); err == nil {
 		t.Fatal("oversized create payload was accepted")
 	}
@@ -206,7 +206,7 @@ func FuzzAgentCodePayloadNormalizationIsBoundedAndIdempotent(f *testing.F) {
 		`{"version":"agent-code-tools.v1","action":"create","path":"note.txt","expected_sha256":"missing","content":"safe text\n"}`)
 	f.Add(string(WorkspaceDeleteTool), `{}`)
 	f.Fuzz(func(t *testing.T, rawName string, rawPayload string) {
-		if len(rawName) > 128 || len(rawPayload) > MaxAgentCodePayloadBytes+1024 {
+		if len(rawName) > 128 || len(rawPayload) > MaxFileWritePayloadBytes+1024 {
 			return
 		}
 		normalized, err := NormalizeAgentCodePayload(ToolName(rawName),
@@ -214,7 +214,15 @@ func FuzzAgentCodePayloadNormalizationIsBoundedAndIdempotent(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if len(normalized) == 0 || len(normalized) > MaxAgentCodePayloadBytes ||
+		limit := MaxAgentCodePayloadBytes
+		if ToolName(rawName) == WorkspaceChangeTool {
+			var change WorkspaceChangePayload
+			if err := json.Unmarshal(normalized, &change); err != nil {
+				t.Fatal(err)
+			}
+			limit = change.payloadLimit()
+		}
+		if len(normalized) == 0 || len(normalized) > limit ||
 			!json.Valid(normalized) {
 			t.Fatalf("accepted payload escaped canonical bounds: %q", normalized)
 		}

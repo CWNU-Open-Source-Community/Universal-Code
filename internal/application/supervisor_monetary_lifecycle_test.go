@@ -310,6 +310,20 @@ func (s *ordinaryMoneyTerminalWriteFault) RecordSupervisorProtocolFailure(ctx co
 	return s.SQLiteStore.RecordSupervisorProtocolFailure(ctx, cp, attempt, response, reason, repair)
 }
 
+// Native proposals rejected before dispatch now commit a model.completed
+// receipt with tool feedback, separately from protocol failures.
+func (s *ordinaryMoneyTerminalWriteFault) RecordSupervisorToolFeedback(ctx context.Context, cp domain.SupervisorCheckpoint, attempt llm.ModelAttempt, response llm.ChatResponse, reason string) (domain.SupervisorCheckpoint, error) {
+	if !s.commitBeforeError {
+		return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeUnavailable, "fixture rejects tool feedback before commit")
+	}
+	updated, err := s.SQLiteStore.RecordSupervisorToolFeedback(ctx, cp, attempt, response, reason)
+	if err != nil {
+		return updated, err
+	}
+	s.accountedCP = updated
+	return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeUnavailable, "fixture loses acknowledgement after tool feedback commit")
+}
+
 func (s *ordinaryMoneyTerminalWriteFault) RecordSupervisorModelFailedWithUsage(ctx context.Context, cp domain.SupervisorCheckpoint, attempt llm.ModelAttempt, usage llm.Usage, tools int) (domain.SupervisorCheckpoint, error) {
 	updated, err := s.SQLiteStore.RecordSupervisorModelFailedWithUsage(ctx, cp, attempt, usage, tools)
 	if err == nil {
@@ -327,6 +341,7 @@ func TestOrdinaryModelRejectedPublicationKeepsKnownUsageOnce(t *testing.T) {
 		{name: "invalid_response_terminal", protocol: true},
 		{name: "completed_acknowledgement_lost", committed: true},
 		{name: "failed_acknowledgement_lost", protocol: true, committed: true},
+		{name: "native_rejected_before_commit", protocol: true, native: true},
 		{name: "native_rejected_acknowledgement_lost", protocol: true, committed: true, native: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -378,7 +393,26 @@ func TestOrdinaryModelRejectedPublicationKeepsKnownUsageOnce(t *testing.T) {
 			}
 			completed := countEventType(records, events.ModelCompletedEvent)
 			failed := countEventType(records, events.ModelFailedEvent)
-			wantCompleted := scenario.committed && !scenario.protocol
+			wantCompleted := scenario.committed && (!scenario.protocol || scenario.native)
+			if scenario.native {
+				rounds, lookupErr := st.ListRunSupervisorToolRoundsPage(t.Context(), run.ID, 0, 24)
+				if lookupErr != nil || len(rounds) != 0 {
+					t.Fatalf("feedback reached tool dispatch: %d rounds, err=%v", len(rounds), lookupErr)
+				}
+				if scenario.committed {
+					for _, event := range records {
+						if event.Type != events.ModelCompletedEvent {
+							continue
+						}
+						var receipt struct {
+							Feedback string `json:"tool_feedback"`
+						}
+						if json.Unmarshal([]byte(event.PayloadJSON), &receipt) != nil || receipt.Feedback == "" {
+							t.Fatal("terminal does not contain the rejected batch feedback")
+						}
+					}
+				}
+			}
 			if completed+failed != 1 || (wantCompleted && completed != 1) || (!wantCompleted && failed != 1) {
 				t.Errorf("one provider response acquired conflicting terminal receipts: completed=%d failed=%d", completed, failed)
 			}

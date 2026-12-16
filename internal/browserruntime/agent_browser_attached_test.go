@@ -122,6 +122,12 @@ func (c *attachedTestConnection) WriteJSON(value any) error {
 			result = map[string]any{"result": map[string]any{"value": map[string]any{"width": 800, "height": 600}}}
 			break
 		}
+		if params.FunctionDeclaration == agentBrowserDocumentFunction {
+			result = map[string]any{"result": map[string]any{"value": agentBrowserPage{
+				Ready: "complete", Layout: &AgentBrowserLayout{Viewport: AgentBrowserViewport{Width: 800, Height: 600}},
+			}}}
+			break
+		}
 		result = map[string]any{"result": map[string]any{"value": agentBrowserNode{Connected: true, Visible: true, Hit: !hoverChanged, Signature: "button-signature", X: 40, Y: 30}}}
 	case "DOM.getDocument":
 		result = map[string]any{"root": map[string]any{"backendNodeId": 1}}
@@ -362,11 +368,11 @@ func TestAttachedBrowserCoordinatesUseSamePageAndRejectResizeOrNavigation(t *tes
 	wire.mu.Unlock()
 	resized := point
 	resized.Viewport.Width = 900
-	if _, err := r.ClickPoint(t.Context(), resized); !errors.Is(err, ErrAgentBrowserStaleReference) {
+	if _, err := r.ClickPoint(t.Context(), resized); !errors.Is(err, ErrAgentBrowserViewportMismatch) || !errors.Is(err, ErrAgentBrowserStaleReference) {
 		t.Fatalf("resized point accepted: %v", err)
 	}
 	r.onEvent(cdpWireMessage{SessionID: wire.session, Method: "Page.navigatedWithinDocument", Params: json.RawMessage(`{"frameId":"frame","url":"https://example.com/new"}`)})
-	if _, err := r.ClickPoint(t.Context(), point); !errors.Is(err, ErrAgentBrowserStaleReference) {
+	if _, err := r.ClickPoint(t.Context(), resized); !errors.Is(err, ErrAgentBrowserStaleReference) || errors.Is(err, ErrAgentBrowserViewportMismatch) {
 		t.Fatalf("old document point accepted: %v", err)
 	}
 	wire.mu.Lock()
@@ -389,8 +395,15 @@ func TestAttachedBrowserUsesVisibleViewportAndScreenshotPixelScale(t *testing.T)
 		t.Fatal(err)
 	}
 	defer r.Close(context.Background())
-	if _, err := r.NavigateWithViewport(t.Context(), wire.url, AgentBrowserViewport{Width: 390, Height: 844}); err == nil || wire.called("Emulation.setDeviceMetricsOverride") || wire.called("Page.navigate") {
-		t.Fatalf("native pane was emulated or navigated: %v", err)
+	if _, err := r.NavigateWithViewport(t.Context(), wire.url, AgentBrowserViewport{Width: 239, Height: 950}); err == nil || wire.called("Page.navigate") {
+		t.Fatalf("invalid width reached the native page: %v", err)
+	}
+	nav, err := r.NavigateWithViewport(t.Context(), wire.url, AgentBrowserViewport{Width: 1440, Height: 950})
+	if err != nil || wire.called("Emulation.setDeviceMetricsOverride") || !wire.called("Page.navigate") {
+		t.Fatalf("shared page must navigate without emulation: %v", err)
+	}
+	if nav.ViewportMode != AgentBrowserSharedViewport || nav.Viewport == nil || *nav.Viewport != (AgentBrowserViewport{Width: 800, Height: 600}) {
+		t.Fatalf("navigation did not report the observed viewport: %+v", nav)
 	}
 	shot, err := r.Screenshot(t.Context())
 	if err != nil || shot.Viewport == nil || *shot.Viewport != (AgentBrowserViewport{Width: 800, Height: 600}) || shot.ImageWidth != 1600 || shot.ImageHeight != 1200 {
@@ -409,6 +422,23 @@ func TestAttachedBrowserUsesVisibleViewportAndScreenshotPixelScale(t *testing.T)
 	r.onEvent(cdpWireMessage{SessionID: wire.session, Method: "Page.frameResized", Params: json.RawMessage(`{}`)})
 	if r.Status().DocumentEpoch <= before || r.life.Err() != nil {
 		t.Fatal("native resize did not invalidate document references or cancelled agent")
+	}
+}
+
+func TestAttachedBrowserViewportKeepsDeclaredOrigins(t *testing.T) {
+	req, page, wire, _, _ := attachedFixture(t)
+	wire.url = "http://127.0.0.1:8123/"
+	req.NetworkMode = AgentBrowserNetworkRestricted
+	req.ScopedOrigins = []string{wire.url}
+	r, err := AttachAgentBrowser(t.Context(), req, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close(context.Background())
+	_, err = r.NavigateWithViewport(t.Context(), "http://127.0.0.1:8124/", AgentBrowserViewport{Width: 1440, Height: 950})
+	var scope *AgentBrowserScopeError
+	if !errors.As(err, &scope) || scope.Code != AgentBrowserScopeOriginNotDeclared || wire.called("Page.navigate") || wire.called("Emulation.setDeviceMetricsOverride") {
+		t.Fatalf("shared viewport bypassed the origin boundary: %v", err)
 	}
 }
 
@@ -515,6 +545,23 @@ func TestAttachedBrowserDOMClickPositionsPointerAndRechecksAfterHover(t *testing
 	}
 }
 
+func TestAttachedPointerNavigationTakesPriorityOverViewportMismatch(t *testing.T) {
+	req, page, wire, _, _ := attachedFixture(t)
+	r, err := AttachAgentBrowser(t.Context(), req, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close(context.Background())
+	point := AgentBrowserPoint{X: 40, Y: 30, DocumentEpoch: r.Status().DocumentEpoch, Viewport: AgentBrowserViewport{Width: 1600, Height: 1200}}
+	wire.onViewport = func() {
+		r.onEvent(cdpWireMessage{SessionID: wire.session, Method: "Page.navigatedWithinDocument", Params: json.RawMessage(`{"frameId":"frame","url":"https://example.com/new"}`)})
+	}
+	if _, err := r.MovePointer(t.Context(), point); !errors.Is(err, ErrAgentBrowserStaleReference) ||
+		errors.Is(err, ErrAgentBrowserViewportMismatch) || wire.called("Input.dispatchMouseEvent") {
+		t.Fatalf("document change misclassified as a correctable viewport: %v", err)
+	}
+}
+
 func TestAttachedPointerRejectsNavigationDuringPressViewportRead(t *testing.T) {
 	req, page, wire, _, _ := attachedFixture(t)
 	r, err := AttachAgentBrowser(t.Context(), req, page)
@@ -530,7 +577,9 @@ func TestAttachedPointerRejectsNavigationDuringPressViewportRead(t *testing.T) {
 		}
 	}
 	_, err = r.ClickPoint(t.Context(), AgentBrowserPoint{X: 40, Y: 30, DocumentEpoch: r.Status().DocumentEpoch, Viewport: AgentBrowserViewport{Width: 800, Height: 600}})
-	if !errors.Is(err, ErrAgentBrowserStaleReference) {
+	var action *AgentBrowserActionError
+	if !errors.Is(err, ErrAgentBrowserStaleReference) || errors.Is(err, ErrAgentBrowserViewportMismatch) ||
+		!errors.As(err, &action) || !action.Dispatched || !action.OutcomeUnknown {
 		t.Fatalf("navigation during viewport read=%v", err)
 	}
 	wire.mu.Lock()

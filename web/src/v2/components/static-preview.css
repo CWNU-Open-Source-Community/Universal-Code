@@ -1,0 +1,30 @@
+.v2-static-preview {
+  position: relative;
+  display: flex;
+  flex: 1 0 240px;
+  min-width: 0;
+  min-height: 240px;
+  border: 1px solid var(--universal-code-border);
+  border-radius: var(--universal-code-radius-control, 10px);
+  overflow: hidden;
+}
+.v2-static-preview > iframe {
+  flex: 1;
+  /* The file explorer centers row contents, which leaves a frame at its intrinsic 150px height. */
+  align-self: stretch;
+  min-width: 0;
+  border: 0;
+  background: white;
+  color-scheme: light;
+}
+.v2-static-preview[aria-busy="true"] > iframe {
+  opacity: 0;
+  pointer-events: none;
+}
+.v2-static-preview > [role="status"] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--universal-code-muted);
+}

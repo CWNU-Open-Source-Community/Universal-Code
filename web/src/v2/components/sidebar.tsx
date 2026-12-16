@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNo
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Box, CalendarClock, Check, ChevronDown, CircleAlert, Clock3, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
   PlugZap, Search, Settings, SquarePen, X } from "lucide-react";
-import type { ThreadSearchResultView, ThreadView, WorkspaceView } from "../../api/types";
+import { v2QueryKeys } from "../query-keys";
+import { threadDisplayTitle } from "../projection/thread-title";
+import type { ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../../api/types";
 import type { APIClient } from "../../api/client";
 import { useLocale } from "../../lib/locale";
 import { ThreadProjectDialog, threadProjectID } from "./thread-project-dialog";
@@ -284,6 +286,8 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
 
   const renderThread = (thread: ThreadView) => {
     visibleChatOrder.push(thread.id);
+    const goal = thread.title.length >= 32 ? queryClient.getQueryData<ThreadDetailView>(v2QueryKeys.thread(thread.id))?.mission?.goal : undefined;
+    const title = searchOpen ? thread.title : threadDisplayTitle(thread, goal);
     const readFailed = loadFailed || Boolean(thread.pinned && pinsQuery.isError);
     const unread = unreadThreadIDs?.has(thread.id) === true;
     const execution = deriveCanonicalExecutionStatus(thread, readFailed, t);
@@ -318,7 +322,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
         {activity && <SidebarActivityGlyph activity={activity} />}
         <span className="v2-thread-main">
           <span className="v2-thread-top">
-            <span className="v2-thread-title">{thread.title}</span>
+            <span className="v2-thread-title" title={thread.title}>{title}</span>
             {unread && <span className="v2-thread-unread" aria-hidden="true" />}
             {!activity && (
               <span aria-hidden="true" className={`v2-thread-state state-${execution.state}`} title={execution.description}>
@@ -515,7 +519,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
         const workspace = workspaces.find(({ id }) => id === workspaceID) ?? { id: workspaceID, name: label, created_at: "" };
         const expanded = !collapsedProjects.has(workspaceID);
         const summary = projectCounts.get(workspaceID);
-        let emptyProjectHint = t("暂无聊天", "No chats yet");
+        let emptyProjectHint = activeProjectFilter === workspaceID || !workspaceID ? t("暂无聊天", "No chats yet") : "";
         if (draggingThreadID) {
           emptyProjectHint = t("拖到这里", "Drop here");
         } else if (activeProjectFilter === workspaceID && !threadListFullyLoaded) {
@@ -538,7 +542,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
           {onNewInProject && <button className="v2-project-new-chat" aria-label={t(`在 ${label} 中新建聊天`, `New chat in ${label}`)}
             onClick={() => onNewInProject(workspaceID)} type="button"><SquarePen aria-hidden="true" size={14} /></button>}
         </header>}
-        {expanded && workspaceThreads.length === 0 && (activeProjectFilter !== workspaceID || visiblePinnedThreads.length === 0) && <p className="v2-project-empty">{emptyProjectHint}</p>}
+        {expanded && emptyProjectHint && workspaceThreads.length === 0 && (activeProjectFilter !== workspaceID || visiblePinnedThreads.length === 0) && <p className="v2-project-empty">{emptyProjectHint}</p>}
         {expanded && workspaceThreads.map((thread) => renderThread(thread))}
       </section>; })}
       {!searchPending && loadFailed && <p className="v2-history-scope v2-history-error" role="alert">{threads.length ? t("对话列表加载失败，已有记录仍可打开。", "The conversation list could not be loaded. Existing records can still be opened.") : t("对话列表加载失败，请重试读取。", "The conversation list could not be loaded. Please try again.")}

@@ -18,10 +18,25 @@ const (
 	MaxSupervisorToolCallsPerRound    = 8
 	MaxSupervisorBoundaryContextCalls = 256
 	MaxSupervisorToolPayloadBytes     = 96 * 1024
+	MaxSupervisorFileWriteBytes       = 256 * 1024
 	MaxSupervisorToolResultBytes      = 384 * 1024
 	MaxSupervisorToolAuthorityBytes   = 4 * 1024
 	MaxSupervisorToolIdentityRunes    = 256
 )
+
+// SupervisorToolPayloadLimit applies to the complete normalized arguments.
+// Only whole-file changes carry the source text in a single argument.
+func SupervisorToolPayloadLimit(toolName, payloadJSON string) int {
+	if toolName == "workspace_change" && len(payloadJSON) <= MaxSupervisorFileWriteBytes {
+		var change struct {
+			Action string `json:"action"`
+		}
+		if json.Unmarshal([]byte(payloadJSON), &change) == nil && (change.Action == "create" || change.Action == "replace") {
+			return MaxSupervisorFileWriteBytes
+		}
+	}
+	return MaxSupervisorToolPayloadBytes
+}
 
 type SupervisorToolCallStatus string
 
@@ -151,7 +166,7 @@ func (c SupervisorToolCall) Validate() error {
 		!isBrowserActionSupervisorTool(c.ToolName) {
 		return fmt.Errorf("unsupported supervisor tool %q", c.ToolName)
 	}
-	if len(c.PayloadJSON) == 0 || len(c.PayloadJSON) > MaxSupervisorToolPayloadBytes ||
+	if len(c.PayloadJSON) == 0 || len(c.PayloadJSON) > SupervisorToolPayloadLimit(c.ToolName, c.PayloadJSON) ||
 		!utf8.ValidString(c.PayloadJSON) || !json.Valid([]byte(c.PayloadJSON)) {
 		return errors.New("supervisor tool payload must be bounded valid UTF-8 JSON")
 	}

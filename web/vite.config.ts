@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
     throw new Error("UNIVERSAL_CODE_API_TARGET must be an HTTP(S) loopback URL");
   }
   const proxy = {
+    "/static-preview.html": { target: apiTarget, changeOrigin: true, secure: false },
     "/api": {
       target: apiTarget,
       changeOrigin: true,

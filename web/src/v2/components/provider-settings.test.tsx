@@ -1137,6 +1137,7 @@ describe("V2 custom Provider settings", () => {
     await user.type(screen.getByLabelText("API Key"), "billing-test-key-123456");
     await user.click(screen.getByRole("button", { name: "保存并检查" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("供应商额度或容量不足，请检查账单或服务状态");
+    expect(screen.getAllByText(/供应商额度或容量不足/)).toHaveLength(1);
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-5");
     expect(screen.getByLabelText("API Key")).toHaveValue("");
     expect(screen.getByRole("button", { name: "重新检查" })).toBeEnabled();
@@ -1332,6 +1333,96 @@ describe("V2 custom Provider settings", () => {
     openTab("连接");
     expect(screen.getByLabelText("默认模型")).toHaveValue("gpt-5");
     expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
+  });
+
+  it("reports one upstream failure, skips qualification and keeps transport changes opt-in", async () => {
+    const user = userEvent.setup();
+    const config = provider({ advanced_config: { request_body: { store: false } }, models: ["acme-pro", "acme-lite"] });
+    const controls = createClient([config]);
+    const failed = { protocol_version: "provider_diagnostic.v1", provider: "acme", model: "acme-pro",
+      status: "unreachable", outcome: "retryable", retryable: true, network_request_attempted: true,
+      model_called: true, tool_called: false, response_content_returned: false, qualification_status: "network_failed",
+      failure_reason: "network", upstream_http_status: 500, duration_ms: 12 };
+    controls.diagnoseProvider.mockResolvedValueOnce(failed).mockResolvedValueOnce({
+      ...failed, qualification_status: "protocol_mismatch", suggested_transport: "openai_responses",
+    });
+    renderSettings(controls.client);
+    await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    const verify = screen.getByRole("button", { name: "测试连接与模型" });
+    const run = async () => {
+      await user.click(verify);
+      await user.click(screen.getByRole("button", { name: "开始验证" }));
+      return screen.findByRole("alert", { name: "连接诊断结果" });
+    };
+    const first = await run();
+    expect(first).toHaveTextContent("供应商返回 HTTP 500");
+    expect(first).toHaveTextContent("12 ms");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText(/连接失败|连接诊断失败/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "切换为 Responses" })).not.toBeInTheDocument();
+    expect(await run()).toHaveTextContent("此模型使用 OpenAI Responses · HTTP 500");
+    expect(screen.getByLabelText("协议")).toHaveValue("openai_chat_completions");
+    screen.getByRole("button", { name: "切换为 Responses" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("协议")).toHaveValue("openai_responses");
+    expect(screen.getByLabelText("协议")).toHaveFocus();
+    expect(screen.getByLabelText("请求地址")).toHaveValue(config.endpoint_url);
+    expect(screen.getByLabelText("默认模型")).toHaveValue(config.default_model);
+    expect(screen.getByRole("option", { name: "acme-lite" })).toBeInTheDocument();
+    expect(verify).toBeDisabled();
+    expect(screen.getByText(/当前更改尚未保存/)).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    openTab("高级");
+    expect(screen.getByRole("textbox", { name: "高级 JSON" })).toHaveValue(JSON.stringify(config.advanced_config, null, 2));
+    expect(controls.diagnoseProvider).toHaveBeenCalledTimes(2);
+    expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
+    expect(controls.changeProviderCredential).not.toHaveBeenCalled();
+    expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
+    expect(controls.discoverProviderModels).not.toHaveBeenCalled();
+  });
+
+  it("clears the suggested protocol and diagnostic when the provider is disabled in the draft", async () => {
+    const user = userEvent.setup();
+    const controls = createClient([provider()]);
+    controls.diagnoseProvider.mockResolvedValue({ model: "acme-pro", status: "unreachable", duration_ms: 12,
+      failure_reason: "protocol_incompatible", qualification_status: "protocol_mismatch",
+      upstream_http_status: 400, suggested_transport: "openai_responses" });
+    renderSettings(controls.client);
+    await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    const verify = screen.getByRole("button", { name: "测试连接与模型" });
+    await user.click(verify);
+    await user.click(screen.getByRole("button", { name: "开始验证" }));
+    expect(await screen.findByRole("button", { name: "切换为 Responses" })).toBeEnabled();
+    const enabled = screen.getByRole("checkbox", { name: "启用" });
+    await user.click(enabled);
+    expect(verify).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "切换为 Responses" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/HTTP 400/)).not.toBeInTheDocument();
+    await user.click(enabled);
+    expect(verify).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "切换为 Responses" })).not.toBeInTheDocument();
+    expect(controls.diagnoseProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { failure_reason: "capacity", upstream_http_status: 402, text: "模型服务要求付款（HTTP 402）" },
+    { failure_reason: "network", upstream_http_status: 502, text: "供应商返回 HTTP 502" },
+    { failure_reason: "replay_limit", upstream_http_status: undefined, text: "本地续接上限" },
+  ])("keeps a successful diagnostic distinct from a failed $failure_reason compatibility check", async ({ text, ...failure }) => {
+    const user = userEvent.setup();
+    const controls = createClient([provider()]);
+    controls.qualifyModelHarness.mockResolvedValue({ ...failure, model_calls: 1,
+      status: failure.failure_reason === "network" ? "unreachable" : "incompatible", harness: { root_eligible: false } });
+    renderSettings(controls.client);
+    await user.click(await screen.findByRole("button", { name: /Acme AI/u }));
+    await user.click(screen.getByRole("button", { name: "测试连接与模型" }));
+    await user.click(screen.getByRole("button", { name: "开始验证" }));
+    const result = await screen.findByRole("alert", { name: "模型兼容性检查结果" });
+    expect(result).toHaveTextContent(text);
+    expect(result).toHaveTextContent("1 次调用");
+    expect(screen.getByRole("status", { name: "连接诊断结果" })).toHaveTextContent("连接正常");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(controls.qualifyModelHarness).toHaveBeenCalledTimes(1);
   });
 
   it("requires billing confirmation, diagnoses first, then displays Harness qualification expiry", async () => {

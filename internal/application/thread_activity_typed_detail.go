@@ -537,11 +537,11 @@ func projectThreadActivityFileRead(call domain.SupervisorToolCall,
 		detail.Query, detail.Pattern, detail.Limit = safeThreadActivityFactValue(input.Query),
 			safeThreadActivityFactValue(input.Pattern), input.Limit
 	}
-	detail.Summary = threadActivityResultSummary(detail.ResultCount, detail.Truncated,
-		"文件读取已完成")
+	action := "文件读取"
 	if name == "workspace_view_image" {
-		detail.Summary = threadActivityResultSummary(detail.ResultCount, detail.Truncated, "图片查看已完成")
+		action = "图片查看"
 	}
+	detail.Summary = threadActivityResultSummary(call.Status, action, detail.ResultCount, detail.Truncated)
 	return detail, nil
 }
 
@@ -973,8 +973,7 @@ func projectThreadActivityVerification(call domain.SupervisorToolCall,
 		}
 		detail.Direction, detail.Limit = safeThreadActivityFactIdentity(input.Direction), input.Limit
 	}
-	detail.Summary = threadActivityResultSummary(detail.ResultCount, detail.Truncated,
-		"验证已完成")
+	detail.Summary = threadActivityResultSummary(call.Status, "验证", detail.ResultCount, detail.Truncated)
 	return detail, nil
 }
 
@@ -990,15 +989,44 @@ func projectThreadActivityBrowser(call domain.SupervisorToolCall,
 	}
 	var input struct {
 		toolgateway.BrowserActionPayload
-		Point *toolgateway.AgentBrowserPoint `json:"point"`
+		Point         *toolgateway.AgentBrowserPoint `json:"point"`
+		WorkspacePath string                         `json:"workspace_path"`
 	}
 	_ = json.Unmarshal(canonical, &input)
 	detail := ThreadActivityBrowserDetail{Operation: facts.Operation, Action: string(name),
 		URL: safeThreadActivityURL(input.URL), Selector: safeThreadActivityFactValue(input.Selector),
 		ArtifactBytes: int64(safeThreadActivityCount(envelope.Metadata["artifact_bytes"])),
-		Summary:       "浏览器操作已完成", Boundary: boundary}
-	if input.Point != nil {
-		detail.Summary = fmt.Sprintf("%s · (%g, %g)", facts.Operation, input.Point.X, input.Point.Y)
+		Boundary:      boundary}
+	switch call.Status {
+	case domain.SupervisorToolCompleted:
+		detail.Summary = "浏览器操作已完成"
+		if input.Point != nil {
+			detail.Summary = fmt.Sprintf("%s · (%g, %g)", facts.Operation, input.Point.X, input.Point.Y)
+		}
+		if name == toolgateway.BrowserNavigateTool {
+			var navigation struct {
+				Navigated *bool `json:"navigated"`
+			}
+			if json.Unmarshal([]byte(envelope.Stdout), &navigation) == nil && navigation.Navigated != nil && !*navigation.Navigated {
+				detail.Summary = "服务尚未就绪，未打开页面"
+			} else if input.WorkspacePath != "" {
+				detail.Summary = "已打开工作区预览"
+			}
+		}
+	case domain.SupervisorToolDenied:
+		detail.Summary = "浏览器操作未获授权"
+	case domain.SupervisorToolFailed:
+		detail.Summary = "浏览器操作失败"
+		reason := agentBrowserFailureReason(boundary.ErrorCode, envelope.Message)
+		if reason != "browser_action_failed" || boundary.FailureReason == "" || strings.EqualFold(boundary.ErrorCode, "failed_precondition") {
+			detail.Boundary.FailureReason = agentBrowserDiagnostics[reason].detail
+		}
+	default:
+		detail.Summary = "浏览器操作待执行"
+	}
+	if name == toolgateway.BrowserNavigateTool && input.WorkspacePath != "" {
+		detail.URL = ""
+		detail.Summary += " · " + facts.Target
 	}
 	if name == toolgateway.BrowserTypeTool {
 		detail.InputLength = utf8.RuneCountInString(input.Value)
@@ -1006,8 +1034,20 @@ func projectThreadActivityBrowser(call domain.SupervisorToolCall,
 	return detail, nil
 }
 
-func threadActivityResultSummary(count int, truncated bool, fallback string) string {
-	value := fallback
+func threadActivityResultSummary(status domain.SupervisorToolCallStatus, action string, count int, truncated bool) string {
+	// A partial payload can include counts even if the operation did not finish.
+	switch status {
+	case domain.SupervisorToolFailed:
+		return action + "失败"
+	case domain.SupervisorToolDenied:
+		return action + "未获授权"
+	case domain.SupervisorToolPending:
+		return action + "待执行"
+	case domain.SupervisorToolCompleted:
+	default:
+		return action + "结果未知"
+	}
+	value := action + "已完成"
 	if count > 0 {
 		value = fmt.Sprintf("返回 %d 项结果", count)
 	}

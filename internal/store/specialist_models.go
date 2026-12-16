@@ -83,6 +83,8 @@ type specialistModelTerminal struct {
 	repairStatus       domain.SpecialistProtocolRepairStatus
 	repairReason       string
 	toolResponse       *llm.ChatResponse
+	toolRejection      *llm.ToolRequestRejection
+	rejectedCalls      int
 }
 
 // NextSpecialistModelAttempt returns the next global model sequence, the next
@@ -520,8 +522,10 @@ func (s *SQLiteStore) recordSpecialistModelTerminal(ctx context.Context,
 			return domain.AgentAttempt{}, err
 		}
 		var saved struct {
-			Dispatch string     `json:"dispatch"`
-			Usage    *llm.Usage `json:"usage"`
+			Dispatch      string     `json:"dispatch"`
+			Usage         *llm.Usage `json:"usage"`
+			ToolFeedback  string     `json:"tool_feedback"`
+			ToolCallCount int        `json:"tool_call_count"`
 		}
 		if err := json.Unmarshal([]byte(terminalJSON), &saved); err != nil {
 			return domain.AgentAttempt{}, err
@@ -533,6 +537,10 @@ func (s *SQLiteStore) recordSpecialistModelTerminal(ctx context.Context,
 			return domain.AgentAttempt{}, apperror.New(apperror.CodeConflict, "Specialist cache usage replay differs from its durable record")
 		}
 		if err := requireSpecialistTerminalReplay(call, modelAttempt, terminal); err != nil {
+			return domain.AgentAttempt{}, err
+		}
+		if err := requireSpecialistToolFeedbackReplayTx(ctx, tx, currentAttempt.ID,
+			modelAttempt, terminal, saved.ToolFeedback, saved.ToolCallCount); err != nil {
 			return domain.AgentAttempt{}, err
 		}
 		if err := requireSpecialistRepairTerminalReplayTx(ctx, tx, currentAttempt.ID,
@@ -547,6 +555,18 @@ func (s *SQLiteStore) recordSpecialistModelTerminal(ctx context.Context,
 	attempt, child, run, err := loadActiveAgentAttemptTx(ctx, tx, ref)
 	if err != nil {
 		return domain.AgentAttempt{}, err
+	}
+	if terminal.toolRejection != nil {
+		enabled, err := specialistToolsEnabledTx(ctx, tx, attempt.ID)
+		if err != nil {
+			return domain.AgentAttempt{}, err
+		}
+		if !enabled {
+			return domain.AgentAttempt{}, apperror.New(apperror.CodeFailedPrecondition, "Specialist feedback requires a native tool binding")
+		}
+		if err := requireChildToolModeTx(ctx, tx, attempt.ID, modelAttempt.ToolRound); err != nil {
+			return domain.AgentAttempt{}, err
+		}
 	}
 	elapsedMillis, err := supervisorElapsedMillis(modelAttempt.Elapsed)
 	if err != nil {
@@ -674,6 +694,13 @@ func (s *SQLiteStore) recordSpecialistModelTerminal(ctx context.Context,
 	if terminal.notDispatched {
 		payload["dispatch"] = "not_sent"
 	}
+	if terminal.toolRejection != nil {
+		payload["tool_feedback"] = modelAttempt.ErrorText
+		payload["tool_round"] = modelAttempt.ToolRound
+		payload["tool_call_count"] = terminal.rejectedCalls
+	} else if terminal.toolResponse != nil {
+		payload["tool_call_count"] = len(terminal.toolResponse.ToolCalls)
+	}
 	var persistedUsage any
 	if terminal.usage != nil {
 		u := *terminal.usage
@@ -706,6 +733,13 @@ func (s *SQLiteStore) recordSpecialistModelTerminal(ctx context.Context,
 	if err := appendSupervisorEventTx(ctx, tx, run, eventType,
 		"specialist_model_gateway", subject, payload); err != nil {
 		return domain.AgentAttempt{}, err
+	}
+	if diagnostic := terminal.toolRejection; diagnostic != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO specialist_tool_feedback
+			(agent_attempt_id,model_attempt,diagnostic_json,diagnostic_sha256) VALUES (?,?,?,?)`,
+			attempt.ID, modelAttempt.Number, string(diagnostic.DiagnosticJSON()), diagnostic.DiagnosticSHA256()); err != nil {
+			return domain.AgentAttempt{}, err
+		}
 	}
 	if err := commitSpecialistRepairTransitionTx(ctx, tx, run, attempt,
 		modelAttempt.Number, terminal, now); err != nil {

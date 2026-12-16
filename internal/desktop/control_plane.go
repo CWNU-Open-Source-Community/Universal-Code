@@ -729,6 +729,14 @@ func OpenControlPlane(config ControlPlaneConfig) (*ControlPlane, error) {
 			HomePath: home, Capabilities: config.ExecutionPermissionCapabilities,
 			Headless:        !application.BrowserHeadedFromEnvironment(),
 			SessionLifetime: application.BrowserSessionLifetimeFromEnvironment(), ServiceReadiness: commandRuntime}
+		previewHost := workspacePreviewHost{
+			run:     stateStore.GetRun,
+			resolve: application.NewAgentCodeWorkspaceResolver(stateStore, commandRuntimeDrydocks),
+			check: func(ctx context.Context, a toolgateway.AgentBrowserCallAuthority) error {
+				return agentBrowser.CheckWorkspacePreview(ctx, a)
+			},
+		}
+		agentBrowserOptions.ResolveWorkspacePreview = previewHost.open
 		if sharedBrowser != nil {
 			agentBrowserOptions.SharedPage = sharedBrowser.attachPage
 		}

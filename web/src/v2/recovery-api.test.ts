@@ -37,7 +37,7 @@ it.each(["not_received", "received"])("does not POST or declare %s settled", asy
   expect(fetcher.mock.calls[0][1].method).toBe("GET");
 });
 
-it.each(["empty_model_response", "full_permission_not_ready", "output_limit"])("returns the exact sealed %s failure without calling the retry endpoint", async (stage) => {
+it.each(["empty_model_response", "invalid_model_response", "full_permission_not_ready", "output_limit", "replay_limit"])("returns the exact sealed %s failure without calling the retry endpoint", async (stage) => {
   const value = { ...completed, state: "failed", error_code: "turn_failed", failure_stage: stage,
     turn_failure: { thread_id: "thread-1", run_id: "run-original", message_id: "message-1", event_sequence: 42 } };
   const fetcher = respond(value);
@@ -48,6 +48,12 @@ it.each(["empty_model_response", "full_permission_not_ready", "output_limit"])("
 it.each([{ ...completed, thread_id: "thread-other" }, { ...completed, state: "not_received" },
   { ...completed, message_status: "pending" }, { ...completed, state: "failed" },
   { ...completed, settled: false }, { ...completed, capability_grant: true },
+  { ...completed, state: ["completed"] },
+  { ...completed, message_status: ["committed"] },
+  { ...completed, state: "failed", error_code: "turn_failed", failure_stage: ["replay_limit"],
+    turn_failure: { thread_id: "thread-1", run_id: "run-original", message_id: "message-1", event_sequence: 42 } },
+  { ...completed, state: "failed", error_code: "turn_failed", failure_stage: "raw private message",
+    turn_failure: { thread_id: "thread-1", run_id: "run-original", message_id: "message-1", event_sequence: 42 } },
   { ...completed, state: "failed", error_code: "turn_failed", turn_failure: { thread_id: "thread-1", run_id: "wrong-run", message_id: "message-1", event_sequence: 42 } }])(
   "rejects malformed or mismatched observations instead of clearing a pending request", async (value) => {
     respond(value);
@@ -70,7 +76,9 @@ it("confirms current-task steering only for an exact read-only steer receipt", a
   expect(fetcher.mock.calls[0][0]).toBe(`/api/v1/sessions/session-original/messages/operations/${key}`);
   expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "GET", headers: { Authorization: "Bearer read-token" } });
   expect(fetcher.mock.calls[0][1].body).toBeUndefined();
-  respond({ ...receipt, delivery_mode: "next_turn" });
-  await expect(inspectV2SteeringRequest(steeringClient,
-    { sessionID: "session-original", operationKey: key })).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  for (const malformed of [{ delivery_mode: "next_turn" }, { state: ["received"] }, { message_status: ["pending"] }]) {
+    respond({ ...receipt, ...malformed });
+    await expect(inspectV2SteeringRequest(steeringClient,
+      { sessionID: "session-original", operationKey: key })).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  }
 });

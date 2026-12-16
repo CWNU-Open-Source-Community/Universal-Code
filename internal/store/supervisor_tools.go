@@ -240,7 +240,7 @@ func normalizeSupervisorToolCallsForStore(calls []llm.ToolCall, runID string, tu
 			return nil, apperror.Wrap(apperror.CodeInvalidArgument,
 				"invalid supervisor structured tool payload", err)
 		}
-		if len(safe) > domain.MaxSupervisorToolPayloadBytes {
+		if len(safe) > domain.SupervisorToolPayloadLimit(normalized[index].Name, string(safe)) {
 			return nil, apperror.New(apperror.CodeResourceExhausted,
 				"supervisor tool payload exceeds its durable limit")
 		}

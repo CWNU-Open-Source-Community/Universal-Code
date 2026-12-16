@@ -36393,6 +36393,17 @@
               "maxLength": 512,
               "type": "string"
             }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "Use static for a bounded HTML or SVG preview up to 256 KiB. Omit for file references, edit proposals and evidence.",
+            "schema": {
+              "enum": [
+                "static"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -55608,6 +55619,7 @@
               "protocol_incompatible",
               "context_limit",
               "output_limit",
+              "replay_limit",
               "paused",
               "refusal"
             ],
@@ -55684,6 +55696,12 @@
           },
           "tool_executed": {
             "type": "boolean"
+          },
+          "upstream_http_status": {
+            "format": "int32",
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
           }
         },
         "required": [
@@ -59479,6 +59497,7 @@
               "protocol_incompatible",
               "context_limit",
               "output_limit",
+              "replay_limit",
               "paused",
               "refusal"
             ],
@@ -59540,8 +59559,20 @@
             ],
             "type": "string"
           },
+          "suggested_transport": {
+            "enum": [
+              "openai_responses"
+            ],
+            "type": "string"
+          },
           "tool_called": {
             "type": "boolean"
+          },
+          "upstream_http_status": {
+            "format": "int32",
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
           }
         },
         "required": [
@@ -72074,6 +72105,14 @@
             ],
             "type": "string"
           },
+          "current_run_full_activation": {
+            "enum": [
+              "inactive",
+              "active",
+              "unavailable"
+            ],
+            "type": "string"
+          },
           "current_run_id": {
             "maxLength": 256,
             "minLength": 1,
@@ -80364,7 +80403,7 @@
           },
           "returned_bytes": {
             "format": "int32",
-            "maximum": 131072,
+            "maximum": 262144,
             "minimum": 0,
             "type": "integer"
           },

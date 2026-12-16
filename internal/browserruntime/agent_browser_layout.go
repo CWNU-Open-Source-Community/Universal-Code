@@ -3,6 +3,7 @@ package browserruntime
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 )
 
 // CSS pixels in the owned target. This does not emulate touch or a phone device.
@@ -44,16 +45,60 @@ type AgentBrowserLayoutNode struct {
 	TabIndex            int              `json:"tab_index"`
 }
 
+type AgentBrowserAnimationState struct {
+	Running                  int  `json:"running"`
+	Paused                   int  `json:"paused"`
+	Finished                 int  `json:"finished"`
+	Pending                  int  `json:"pending,omitempty"`
+	ZeroRate                 int  `json:"zero_rate,omitempty"`
+	SVGTransformOverlaps     int  `json:"svg_transform_overlaps,omitempty"`
+	Truncated                bool `json:"truncated,omitempty"`
+	CSSNamedWithoutKeyframes bool `json:"css_named_without_keyframes,omitempty"`
+}
+
+type AgentBrowserImageState struct {
+	Scanned int  `json:"scanned"`
+	Broken  int  `json:"broken"`
+	Pending int  `json:"pending"`
+	Limited bool `json:"limited"`
+}
+
+type AgentBrowserSVGAttribute struct {
+	Tag       string `json:"tag"`
+	Ordinal   int    `json:"ordinal"`
+	Attribute string `json:"attribute"`
+}
+
+type AgentBrowserSVGParse struct {
+	Parsed    int                        `json:"parsed"`
+	Unparsed  []AgentBrowserSVGAttribute `json:"unparsed"`
+	Truncated bool                       `json:"truncated"`
+}
+
+type AgentBrowserSVGGroup struct {
+	ID   string     `json:"id"`
+	Rect [4]float64 `json:"rect"` // x, y, width, height in viewport CSS pixels.
+}
+
+type AgentBrowserSVGGroups struct {
+	Boxes     []AgentBrowserSVGGroup `json:"boxes"`
+	Truncated bool                   `json:"truncated"`
+}
+
 type AgentBrowserLayout struct {
-	Viewport     AgentBrowserViewport     `json:"viewport"`
-	ClientWidth  int                      `json:"client_width"`
-	ScrollWidth  int                      `json:"scroll_width"`
-	ClientHeight int                      `json:"client_height"`
-	ScrollHeight int                      `json:"scroll_height"`
-	Nodes        []AgentBrowserLayoutNode `json:"nodes"`
-	Scanned      int                      `json:"scanned"`
-	Truncated    bool                     `json:"truncated"`
-	Coverage     string                   `json:"coverage"`
+	Viewport     AgentBrowserViewport        `json:"viewport"`
+	Animations   *AgentBrowserAnimationState `json:"animations,omitempty"`
+	Images       *AgentBrowserImageState     `json:"images,omitempty"`
+	SVGParse     *AgentBrowserSVGParse       `json:"svg_parse,omitempty"`
+	SVGGroups    *AgentBrowserSVGGroups      `json:"svg_groups,omitempty"`
+	ClientWidth  int                         `json:"client_width"`
+	ScrollWidth  int                         `json:"scroll_width"`
+	ClientHeight int                         `json:"client_height"`
+	ScrollHeight int                         `json:"scroll_height"`
+	Nodes        []AgentBrowserLayoutNode    `json:"nodes"`
+	Scanned      int                         `json:"scanned"`
+	Truncated    bool                        `json:"truncated"`
+	Coverage     string                      `json:"coverage"`
 }
 
 // Leave room below the gateway's existing 128 KiB stdout bound. Removing whole
@@ -69,6 +114,11 @@ func boundAgentBrowserSnapshot(snapshot *AgentBrowserSnapshot, refs map[string]a
 		}
 		snapshot.Truncated = true
 		switch {
+		case snapshot.Layout != nil && snapshot.Layout.SVGGroups != nil:
+			// Optional drawing detail must never displace controls or layout.
+			snapshot.Layout.SVGGroups = nil
+			snapshot.Layout.Coverage = strings.TrimSuffix(snapshot.Layout.Coverage, agentBrowserSVGGroupsCoverage)
+			snapshot.Layout.Truncated = true
 		case snapshot.Text != "":
 			runes := []rune(snapshot.Text)
 			snapshot.Text = string(runes[:max(0, len(runes)-1024)])
@@ -87,9 +137,16 @@ func boundAgentBrowserSnapshot(snapshot *AgentBrowserSnapshot, refs map[string]a
 
 // Fixed, read-only observation in the isolated world; no model script, selector,
 // input values or subframe traversal. Bound both DOM scanning and result size.
-const agentBrowserDocumentFunction = `function(){
+const agentBrowserDocumentFunction = `function(previewGroups){
 const s=(this.body&&this.body.innerText)||'',root=this.documentElement;
 const view=this.defaultView, nodes=[], walk=this.createTreeWalker(this.body||root,1);
+// An inline drawing counts as one box in preview layout. Move directly to
+// the following sibling or ancestor's sibling, without walking path nodes.
+const afterSubtree=walker=>{
+ do{const next=walker.nextSibling();if(next)return next;}while(walker.parentNode());
+ return null;
+};
+const nextElement=()=>previewGroups&&walk.currentNode instanceof SVGSVGElement?afterSubtree(walk):walk.nextNode();
 const clippedRect=el=>{
  const r=el.getBoundingClientRect();
  const own=view.getComputedStyle(el);
@@ -110,13 +167,13 @@ const clippedRect=el=>{
  }
  if(p)uncertain=true;
  if(right<=left||bottom<=top)return null;
- return {left,top,right,bottom,uncertain};
+ return {left,top,right,bottom,uncertain,rect:r};
 };
 let el,scanned=0,truncated=false;
-while((el=walk.nextNode())){
+while((el=nextElement())){
  if(scanned===256){truncated=true;break;} scanned++;
  const tag=el.tagName.toLowerCase();
- if(!/^(main|header|nav|section|aside|form|dialog|details|summary|ol|ul|li|p|span|h[1-6]|button|textarea)$/.test(tag)&&!el.hasAttribute('title'))continue;
+ if(!(previewGroups&&el instanceof SVGSVGElement)&&!/^(main|header|nav|section|aside|form|dialog|details|summary|ol|ul|li|p|span|h[1-6]|button|textarea)$/.test(tag)&&!el.hasAttribute('title'))continue;
  const r=el.getBoundingClientRect(),c=view.getComputedStyle(el);
  const visible=clippedRect(el);
  if(r.width<=0||r.height<=0||!visible)continue;
@@ -130,4 +187,4 @@ while((el=walk.nextNode())){
  const round=x=>Math.round(x*100)/100;
  nodes.push({tag,id:clean(el.id),name,name_source,rendered_text,text_truncated,focused:el===this.activeElement,rect:{x:round(r.x),y:round(r.y),width:round(r.width),height:round(r.height)},visible_rect:{x:round(visible.left),y:round(visible.top),width:round(visible.right-visible.left),height:round(visible.bottom-visible.top)},visibility_uncertain:visible.uncertain,client_width:el.clientWidth,scroll_width:el.scrollWidth,white_space:c.whiteSpace,overflow_x:c.overflowX,text_overflow:c.textOverflow,tab_index:el.tabIndex});
 }
-return {title:this.title.slice(0,1024),text:s.slice(0,16384),truncated:s.length>16384,ready:this.readyState,layout:{viewport:{width:view.innerWidth,height:view.innerHeight},client_width:root.clientWidth,scroll_width:Math.max(root.scrollWidth,this.body?this.body.scrollWidth:0),client_height:root.clientHeight,scroll_height:Math.max(root.scrollHeight,this.body?this.body.scrollHeight:0),nodes,scanned,truncated,coverage:'Main-frame containers, paragraph/span text and titled text intersecting viewport and rectangular ancestor overflow clips; at most 256 scanned elements, 48 nodes, 32 ancestors per node. visible_rect does not prove lack of occlusion or pixel visibility. name_source=title/aria_label is a label, not displayed full text. rendered_text is leaf DOM innerText, omits editable/control values and is at most 160 Unicode characters; text_truncated marks its excerpt, not CSS clipping. innerText may contain characters clipped by CSS: assess that text node own client/scroll widths, white_space and visible_rect, with visibility_uncertain. focused=true observes activeElement now; omitted/offscreen nodes cannot prove lost focus. Absent/offscreen nodes, visibility_uncertain (including positioned/top-layer nodes), masks and shapes are not verified.'}};}`
+return {title:this.title.slice(0,1024),text:s.slice(0,16384),truncated:s.length>16384,ready:this.readyState,layout:{viewport:{width:view.innerWidth,height:view.innerHeight},client_width:root.clientWidth,scroll_width:Math.max(root.scrollWidth,this.body?this.body.scrollWidth:0),client_height:root.clientHeight,scroll_height:Math.max(root.scrollHeight,this.body?this.body.scrollHeight:0),nodes,scanned,truncated,svg_groups:previewGroups?.(clippedRect,afterSubtree),coverage:'Main-frame containers, paragraph/span text and titled text intersecting viewport and rectangular ancestor overflow clips; at most 256 scanned elements, 48 nodes, 32 ancestors per node. visible_rect does not prove lack of occlusion or pixel visibility. name_source=title/aria_label is a label, not displayed full text. rendered_text is leaf DOM innerText, omits editable/control values and is at most 160 Unicode characters; text_truncated marks its excerpt, not CSS clipping. innerText may contain characters clipped by CSS: assess that text node own client/scroll widths, white_space and visible_rect, with visibility_uncertain. focused=true observes activeElement now; omitted/offscreen nodes cannot prove lost focus. Absent/offscreen nodes, visibility_uncertain (including positioned/top-layer nodes), masks and shapes are not verified.'}};}`

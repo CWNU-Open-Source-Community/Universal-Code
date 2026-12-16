@@ -50,8 +50,18 @@ type agentBrowserPage struct {
 
 func (r *AgentBrowserRuntime) world(ctx context.Context) (int64, error) {
 	r.mu.Lock()
-	frame := r.frame
+	frame, preview := r.frame, r.preview
 	r.mu.Unlock()
+	if preview != nil {
+		if err := r.checkPreviewFrame(ctx, *preview); err != nil {
+			return 0, err
+		}
+		frame = preview.child.ID
+	}
+	return r.worldForFrame(ctx, frame)
+}
+
+func (r *AgentBrowserRuntime) worldForFrame(ctx context.Context, frame string) (int64, error) {
 	var result struct {
 		ID int64 `json:"executionContextId"`
 	}
@@ -89,20 +99,19 @@ func (r *AgentBrowserRuntime) releaseObjects(ctx context.Context) {
 }
 
 func (r *AgentBrowserRuntime) Navigate(ctx context.Context, rawURL string) (AgentBrowserNavigation, error) {
-	return r.navigate(ctx, rawURL, nil)
+	return r.navigate(ctx, rawURL, nil, false)
 }
 
 func (r *AgentBrowserRuntime) NavigateWithViewport(ctx context.Context, rawURL string, viewport AgentBrowserViewport) (AgentBrowserNavigation, error) {
-	if r.attached != nil {
-		return AgentBrowserNavigation{}, errors.New("shared native page uses the user-visible viewport; resize the browser pane instead")
-	}
-	if err := viewport.validate(); err != nil {
-		return AgentBrowserNavigation{}, err
-	}
-	return r.navigate(ctx, rawURL, &viewport)
+	return r.navigate(ctx, rawURL, &viewport, false)
 }
 
-func (r *AgentBrowserRuntime) navigate(ctx context.Context, rawURL string, viewport *AgentBrowserViewport) (AgentBrowserNavigation, error) {
+func (r *AgentBrowserRuntime) navigate(ctx context.Context, rawURL string, viewport *AgentBrowserViewport, workspacePreview bool) (AgentBrowserNavigation, error) {
+	if viewport != nil {
+		if err := viewport.validate(); err != nil {
+			return AgentBrowserNavigation{}, err
+		}
+	}
 	canonical, err := agentBrowserURL(rawURL)
 	if err != nil {
 		return AgentBrowserNavigation{}, err
@@ -117,11 +126,17 @@ func (r *AgentBrowserRuntime) navigate(ctx context.Context, rawURL string, viewp
 	defer end()
 	defer r.releaseObjects(op)
 	r.mu.Lock()
+	r.preview = nil
 	r.invalidateLocked()
 	r.networkDocumentError = nil
 	r.invalidateNetworkLocked()
 	r.mu.Unlock()
-	if viewport != nil {
+	// A shared page belongs to the user. Keep its actual CSS viewport and
+	// navigate exactly once through the same authorization and observation path.
+	mode := AgentBrowserIsolatedViewport
+	if r.attached != nil {
+		mode = AgentBrowserSharedViewport
+	} else if viewport != nil {
 		if err := r.call(op, "Emulation.setDeviceMetricsOverride", map[string]any{"width": viewport.Width, "height": viewport.Height, "deviceScaleFactor": 1, "mobile": false}, nil); err != nil {
 			return AgentBrowserNavigation{}, r.unknown(err)
 		}
@@ -140,7 +155,7 @@ func (r *AgentBrowserRuntime) navigate(ctx context.Context, rawURL string, viewp
 		if scopeErr != nil {
 			return AgentBrowserNavigation{}, scopeErr
 		}
-		return AgentBrowserNavigation{}, errors.New("browser navigation failed or attempted a download")
+		return AgentBrowserNavigation{}, ErrAgentBrowserNavigationFailed
 	}
 	// Waiting observes the one dispatched navigation; it never dispatches it again.
 	ticker := time.NewTicker(25 * time.Millisecond)
@@ -177,7 +192,12 @@ func (r *AgentBrowserRuntime) navigate(ctx context.Context, rawURL string, viewp
 		r.mu.Lock()
 		loader := r.loader
 		r.mu.Unlock()
-		if (result.LoaderID == "" || loader == result.LoaderID) && page.Ready != "loading" {
+		// The expected load event was already observed. If the document has
+		// since been replaced, waiting cannot recover that one-use preview.
+		if workspacePreview && loader != result.LoaderID {
+			return AgentBrowserNavigation{}, ErrAgentBrowserTargetChanged
+		}
+		if (result.LoaderID == "" || loader == result.LoaderID) && page.Ready != "loading" && (!workspacePreview || page.Ready == "complete") {
 			if err = r.check(op, doc.epoch); err != nil {
 				return AgentBrowserNavigation{}, r.unknown(err)
 			}
@@ -193,7 +213,18 @@ func (r *AgentBrowserRuntime) navigate(ctx context.Context, rawURL string, viewp
 				}
 				return AgentBrowserNavigation{}, err
 			}
-			return AgentBrowserNavigation{SessionID: r.request.Authority.SessionID, CanonicalURL: doc.url, DocumentEpoch: doc.epoch, CompletedAt: time.Now().UTC(), Viewport: observed}, nil
+			if workspacePreview {
+				var fixed AgentBrowserViewport
+				if r.attached != nil && viewport != nil {
+					fixed, mode = *viewport, AgentBrowserPreviewViewport
+				}
+				actual, err := r.bindPreviewFrame(op, doc, world, result.FrameID, result.LoaderID, canonical, fixed)
+				if err != nil {
+					return AgentBrowserNavigation{}, err
+				}
+				observed = &actual
+			}
+			return AgentBrowserNavigation{SessionID: r.request.Authority.SessionID, CanonicalURL: doc.url, DocumentEpoch: doc.epoch, CompletedAt: time.Now().UTC(), Viewport: observed, ViewportMode: mode}, nil
 		}
 		select {
 		case <-op.Done():
@@ -214,12 +245,24 @@ func (r *AgentBrowserRuntime) Snapshot(ctx context.Context) (AgentBrowserSnapsho
 	if err != nil {
 		return AgentBrowserSnapshot{}, err
 	}
+	r.mu.Lock()
+	frame, preview := r.frame, r.preview
+	r.mu.Unlock()
 	world, err := r.world(op)
 	if err != nil {
 		return AgentBrowserSnapshot{}, err
 	}
 	var page agentBrowserPage
-	if err = r.observe(op, doc.backend, world, agentBrowserDocumentFunction, &page); err != nil {
+	if preview != nil {
+		frame = preview.child.ID
+		err = r.observePreviewDocument(op, world, &page)
+		if err == nil && preview.fixed.Width != 0 && (page.Layout == nil || page.Layout.Viewport != preview.fixed) {
+			return AgentBrowserSnapshot{}, ErrAgentBrowserStaleReference
+		}
+	} else {
+		err = r.observe(op, doc.backend, world, agentBrowserDocumentFunction, &page)
+	}
+	if err != nil {
 		return AgentBrowserSnapshot{}, err
 	}
 	var tree struct {
@@ -230,9 +273,6 @@ func (r *AgentBrowserRuntime) Snapshot(ctx context.Context) (AgentBrowserSnapsho
 			Name    struct{ Value string }
 		}
 	}
-	r.mu.Lock()
-	frame := r.frame
-	r.mu.Unlock()
 	if err = r.call(op, "Accessibility.getFullAXTree", map[string]any{"frameId": frame}, &tree); err != nil {
 		return AgentBrowserSnapshot{}, err
 	}
@@ -258,11 +298,16 @@ func (r *AgentBrowserRuntime) Snapshot(ctx context.Context) (AgentBrowserSnapsho
 		if len(name) > 512 {
 			name = string([]rune(name)[:min(len([]rune(name)), 512)])
 		}
-		refs[ref] = agentBrowserRef{backend: node.Backend, epoch: doc.epoch, snapshot: snapshot.SnapshotID, signature: inspected.Signature, name: name, role: node.Role.Value}
+		refs[ref] = agentBrowserRef{backend: node.Backend, epoch: doc.epoch, preview: preview, snapshot: snapshot.SnapshotID, signature: inspected.Signature, name: name, role: node.Role.Value}
 		snapshot.Elements = append(snapshot.Elements, AgentBrowserElement{Ref: ref, Role: node.Role.Value, Name: name, Tag: inspected.Tag, Type: inspected.Type, Disabled: inspected.Disabled})
 	}
 	if err = boundAgentBrowserSnapshot(&snapshot, refs); err != nil {
 		return AgentBrowserSnapshot{}, err
+	}
+	if preview != nil {
+		if err = r.checkPreviewFrame(op, *preview); err != nil {
+			return AgentBrowserSnapshot{}, err
+		}
 	}
 	if err = r.check(op, doc.epoch); err != nil {
 		return AgentBrowserSnapshot{}, err
@@ -426,7 +471,7 @@ func (r *AgentBrowserRuntime) Click(ctx context.Context, snapshot, ref string) (
 		if kind != "mouseMoved" {
 			params["button"], params["clickCount"] = "left", 1
 		}
-		if err = r.input(op, "Input.dispatchMouseEvent", params); err != nil {
+		if err = r.inputForReference(op, stored, "Input.dispatchMouseEvent", params); err != nil {
 			return AgentBrowserInteraction{}, err
 		}
 	}
@@ -460,7 +505,7 @@ func (r *AgentBrowserRuntime) Type(ctx context.Context, snapshot, ref, text stri
 	r.mu.Unlock()
 	if replace {
 		for _, kind := range []string{"keyDown", "keyUp"} {
-			if err = r.input(op, "Input.dispatchKeyEvent", map[string]any{"type": kind, "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": 2}); err != nil {
+			if err = r.inputForReference(op, stored, "Input.dispatchKeyEvent", map[string]any{"type": kind, "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": 2}); err != nil {
 				return AgentBrowserInteraction{}, err
 			}
 			if err = r.focused(op, stored); err != nil {
@@ -468,7 +513,7 @@ func (r *AgentBrowserRuntime) Type(ctx context.Context, snapshot, ref, text stri
 			}
 		}
 	}
-	if err = r.input(op, "Input.insertText", map[string]any{"text": text}); err != nil {
+	if err = r.inputForReference(op, stored, "Input.insertText", map[string]any{"text": text}); err != nil {
 		return AgentBrowserInteraction{}, err
 	}
 	return r.interaction("type"), nil
@@ -527,11 +572,20 @@ func (r *AgentBrowserRuntime) Scroll(ctx context.Context, deltaX, deltaY float64
 		return AgentBrowserInteraction{}, err
 	}
 	defer end()
+	r.mu.Lock()
+	epoch, preview := r.epoch, r.preview
+	r.mu.Unlock()
 	viewport, err := r.currentViewport(op)
 	if err != nil {
 		return AgentBrowserInteraction{}, err
 	}
-	if err = r.input(op, "Input.dispatchMouseEvent", map[string]any{"type": "mouseWheel", "x": float64(viewport.Width) / 2, "y": float64(viewport.Height) / 2, "deltaX": deltaX, "deltaY": deltaY}); err != nil {
+	params := map[string]any{"type": "mouseWheel", "x": float64(viewport.Width) / 2, "y": float64(viewport.Height) / 2, "deltaX": deltaX, "deltaY": deltaY}
+	if preview != nil && preview.fixed.Width != 0 {
+		err = r.inputAtEpoch(op, epoch, params)
+	} else {
+		err = r.input(op, "Input.dispatchMouseEvent", params)
+	}
+	if err != nil {
 		return AgentBrowserInteraction{}, err
 	}
 	return r.interaction("scroll"), nil
@@ -539,7 +593,7 @@ func (r *AgentBrowserRuntime) Scroll(ctx context.Context, deltaX, deltaY float64
 func (r *AgentBrowserRuntime) Key(ctx context.Context, key string) (AgentBrowserInteraction, error) {
 	keys := map[string]int{"Enter": 13, "Tab": 9, "Escape": 27, "ArrowLeft": 37, "ArrowUp": 38, "ArrowRight": 39, "ArrowDown": 40, "Backspace": 8, "Delete": 46, "Home": 36, "End": 35, "PageUp": 33, "PageDown": 34}
 	code, ok := keys[key]
-	if !ok {
+	if !ok && key != "Space" {
 		return AgentBrowserInteraction{}, ErrBrowserRuntimeBoundary
 	}
 	op, end, err := r.begin(ctx)
@@ -547,6 +601,9 @@ func (r *AgentBrowserRuntime) Key(ctx context.Context, key string) (AgentBrowser
 		return AgentBrowserInteraction{}, err
 	}
 	defer end()
+	if key == "Space" {
+		return r.previewSpace(op)
+	}
 	for _, kind := range []string{"keyDown", "keyUp"} {
 		params := map[string]any{"type": kind, "key": key, "code": key, "windowsVirtualKeyCode": code}
 		if key == "Enter" && kind == "keyDown" {
@@ -572,6 +629,10 @@ func (r *AgentBrowserRuntime) Screenshot(ctx context.Context) (AgentBrowserScree
 	if err != nil {
 		return AgentBrowserScreenshot{}, err
 	}
+	geometry, err := r.previewGeometryAtEpoch(op, doc.epoch)
+	if err != nil {
+		return AgentBrowserScreenshot{}, err
+	}
 	var capture struct{ Data string }
 	if err = r.call(op, "Page.captureScreenshot", map[string]any{"format": "png", "captureBeyondViewport": false, "fromSurface": true}, &capture); err != nil {
 		return AgentBrowserScreenshot{}, err
@@ -587,7 +648,6 @@ func (r *AgentBrowserRuntime) Screenshot(ctx context.Context) (AgentBrowserScree
 	if err = r.check(op, doc.epoch); err != nil {
 		return AgentBrowserScreenshot{}, err
 	}
-	sum := sha256.Sum256(data)
 	after, err := r.currentViewport(op)
 	if err != nil {
 		return AgentBrowserScreenshot{}, err
@@ -595,6 +655,24 @@ func (r *AgentBrowserRuntime) Screenshot(ctx context.Context) (AgentBrowserScree
 	if after != viewport {
 		return AgentBrowserScreenshot{}, ErrAgentBrowserStaleReference
 	}
+	if geometry.Viewport.Width != 0 {
+		current, err := r.previewGeometryAtEpoch(op, doc.epoch)
+		if err != nil {
+			return AgentBrowserScreenshot{}, err
+		}
+		if current != geometry || geometry.Viewport != viewport {
+			return AgentBrowserScreenshot{}, ErrAgentBrowserStaleReference
+		}
+		data, err = geometry.crop(data, config)
+		if err != nil {
+			return AgentBrowserScreenshot{}, err
+		}
+		config, err = png.DecodeConfig(bytes.NewReader(data))
+		if err != nil || len(data) > 8*1024*1024 {
+			return AgentBrowserScreenshot{}, ErrAgentBrowserScreenshotUnavailable
+		}
+	}
+	sum := sha256.Sum256(data)
 	if err = r.check(op, doc.epoch); err != nil {
 		return AgentBrowserScreenshot{}, err
 	}

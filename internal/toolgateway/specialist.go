@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -39,11 +40,17 @@ func NormalizeSpecialistToolPayload(raw json.RawMessage) (SpecialistToolPayload,
 		}
 		input.Arguments = canonical
 	case WorkspaceListTool, WorkspaceReadTool, WorkspaceGlobTool, WorkspaceGrepTool, WorkspaceChangeTool, WorkspaceApplyTool, GitHubEvidenceListTool, GitHubEvidenceReadTool:
+		if input.Tool == string(WorkspaceChangeTool) && len(input.Arguments) > MaxAgentCodePayloadBytes {
+			return input, nil, inputFeedback(fmt.Sprintf("The encoded arguments exceed %d UTF-8 bytes. Reduce the request size.", MaxAgentCodePayloadBytes))
+		}
 		canonical, err := NormalizeAgentCodePayload(ToolName(input.Tool), input.Arguments)
 		if err != nil {
 			return input, nil, err
 		}
 		if input.Tool == string(WorkspaceChangeTool) {
+			if len(canonical) > MaxAgentCodePayloadBytes {
+				return input, nil, inputFeedback(fmt.Sprintf("The normalized arguments exceed %d UTF-8 bytes. Reduce the request size.", MaxAgentCodePayloadBytes))
+			}
 			var change WorkspaceChangePayload
 			_ = json.Unmarshal(canonical, &change)
 			if change.Action != "create" && change.Action != "propose_patch" {
@@ -80,14 +87,14 @@ func NormalizeSpecialistToolPayload(raw json.RawMessage) (SpecialistToolPayload,
 	default:
 		return input, nil, errors.New("unsupported Specialist tool operation")
 	}
-	canonical, err := json.Marshal(input)
+	canonical, err := MarshalSpecialistToolPayload(input)
 	return input, canonical, err
 }
 
 func SpecialistToolDefinition(batch bool) ToolDefinition {
 	description := "Use an independent child tool to inspect the registered project. Allowed operations: workspace_list, workspace_read, workspace_glob, workspace_grep. All workspace arguments require version=agent-code-tools.v1. Other required fields: read: path/start_line/end_line; list: path/limit, optional cursor; glob: pattern/limit, optional cursor; grep: query/pattern/limit/case_sensitive, optional cursor. List root path is an empty string, limits are 1..200. Results are bounded observations and grant no authority."
 	if batch {
-		description += " This isolated Batch child also allows workspace_change (version/action/path/expected_sha256; action=propose_patch uses replacements [{old_text,new_text,expected_occurrences}], action=create uses content and expected_sha256=missing). Review the returned Diff, then pass its apply_arguments unchanged to workspace_apply. Batch apply records authorization for the owned proposal and checks its exact hashes. git_status and git_diff take empty arguments, git_commit takes message, and verify takes empty arguments and runs only the operator-declared validations. Read exact current file hashes before proposing patches."
+		description += " This isolated Batch child also allows workspace_change (version/action/path/expected_sha256; action=propose_patch uses replacements [{old_text,new_text}] (expected_occurrences defaults to one exact match), action=create uses content and expected_sha256=missing). Review the returned Diff, then pass its apply_arguments unchanged to workspace_apply. Batch apply records authorization for the owned proposal and checks its exact hashes. git_status and git_diff take empty arguments, git_commit takes message, and verify takes empty arguments and runs only the operator-declared validations. Read exact current file hashes before proposing patches."
 	}
 	return ToolDefinition{Name: SpecialistTool, Description: description, Class: ClassWorkspaceRead, Approval: ApprovalAutomatic,
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"object"}},"required":["tool","arguments"],"additionalProperties":false}`)}
@@ -128,16 +135,38 @@ func SpecialistNativeToolDefinitions(batch bool) []ToolDefinition {
 func specialistBatchWorkspaceDefinition(name ToolName) ToolDefinition {
 	if name == WorkspaceChangeTool {
 		return ToolDefinition{Name: name, Class: ClassWorkspaceWrite, Approval: ApprovalPerCall,
-			Description: "Prepare a patch or new file inside this isolated Batch child's owned scope. All paths are workspace-relative. For propose_patch, use replacements [{old_text,new_text,expected_occurrences}] matching exact observed text in order, and expected_sha256 from workspace_read content_sha256. For create, use UTF-8 content and expected_sha256 'missing'; empty content is allowed. This tool prepares a proposal without writing the file. The result includes ID, Operation, Diff, Status, OriginalHash, ProposedHash and apply_arguments. Review Diff, then pass apply_arguments unchanged to workspace_apply.",
-			InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["version","action","path","expected_sha256"],"properties":{"version":{"const":"agent-code-tools.v1"},"action":{"enum":["propose_patch","create"]},"path":{"type":"string","minLength":1,"maxLength":512},"expected_sha256":{"type":"string","pattern":"^(missing|[0-9a-f]{64})$"},"content":{"type":"string","maxLength":65536},"replacements":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["old_text","new_text","expected_occurrences"],"properties":{"old_text":{"type":"string","minLength":1,"maxLength":32768},"new_text":{"type":"string","maxLength":32768},"expected_occurrences":{"type":"integer","minimum":1,"maximum":1024}}}}},"oneOf":[{"properties":{"action":{"const":"propose_patch"},"expected_sha256":{"pattern":"^[0-9a-f]{64}$"}},"required":["replacements"],"not":{"required":["content"]}},{"properties":{"action":{"const":"create"},"expected_sha256":{"const":"missing"}},"required":["content"],"not":{"required":["replacements"]}}]}`)}
+			Description: "Prepare a patch or new file inside this isolated Batch child's owned scope. All paths are workspace-relative. For propose_patch, use replacements [{old_text,new_text}] (expected_occurrences defaults to one exact match) matching exact observed text in order, and expected_sha256 from workspace_read content_sha256. For create, use UTF-8 content and expected_sha256 'missing'; empty content is allowed. All encoded arguments together must fit in 92160 UTF-8 bytes. This tool prepares a proposal without writing the file. The result includes ID, Operation, Diff, Status, OriginalHash, ProposedHash and apply_arguments. Review Diff, then pass apply_arguments unchanged to workspace_apply.",
+			InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"x-maxBytes":92160,"required":["version","action","path","expected_sha256"],"properties":{"version":{"const":"agent-code-tools.v1"},"action":{"enum":["propose_patch","create"]},"path":{"type":"string","minLength":1,"maxLength":512},"expected_sha256":{"type":"string","pattern":"^(missing|[0-9a-f]{64})$"},"content":{"type":"string","maxLength":92160,"description":"All encoded arguments together must fit in 92160 UTF-8 bytes."},"replacements":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["old_text","new_text"],"properties":{"old_text":{"type":"string","minLength":1,"maxLength":32768},"new_text":{"type":"string","maxLength":32768},"expected_occurrences":{"type":"integer","minimum":1,"maximum":1024,"default":1,"description":"Exact number of matches. Omit only for one unique match."}}}}},"oneOf":[{"properties":{"action":{"const":"propose_patch"},"expected_sha256":{"pattern":"^[0-9a-f]{64}$"}},"required":["replacements"],"not":{"required":["content"]}},{"properties":{"action":{"const":"create"},"expected_sha256":{"const":"missing"}},"required":["content"],"not":{"required":["replacements"]}}]}`)}
 	}
 	return ToolDefinition{Name: name, Class: ClassWorkspaceWrite, Approval: ApprovalPerCall,
 		Description: "Apply a reviewed Batch patch or create proposal using the exact apply_arguments returned by workspace_change. The Batch controller records authorization for the owned proposal while applying and rechecks the proposal ID, original hash and proposed hash. The result includes Status, OriginalHash and ProposedHash for the applied edit.",
 		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["version","edit_id","expected_action","expected_original_sha256","expected_proposed_sha256"],"properties":{"version":{"const":"agent-code-tools.v1"},"edit_id":{"type":"string","minLength":1,"maxLength":256},"expected_action":{"enum":["propose_patch","create"]},"expected_original_sha256":{"type":"string","pattern":"^(missing|[0-9a-f]{64})$"},"expected_proposed_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"oneOf":[{"properties":{"expected_action":{"const":"propose_patch"},"expected_original_sha256":{"pattern":"^[0-9a-f]{64}$"}}},{"properties":{"expected_action":{"const":"create"},"expected_original_sha256":{"const":"missing"}}}]}`)}
 }
 
+// MarshalSpecialistToolPayload keeps the original encoding of every
+// previously admissible change. A nested RawMessage is HTML-escaped by
+// json.Marshal and may itself exceed the tool budget. In that case keep
+// literal HTML in this internal JSON envelope, including during recovery.
+func MarshalSpecialistToolPayload(input SpecialistToolPayload) (json.RawMessage, error) {
+	raw, err := json.Marshal(input)
+	if err != nil || input.Tool != string(WorkspaceChangeTool) ||
+		len(raw) <= MaxAgentCodePayloadBytes+len(`{"tool":"workspace_change","arguments":}`) {
+		return raw, err
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(input); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
+}
+
 func NormalizeSpecialistNativePayload(name string, arguments json.RawMessage) (json.RawMessage, error) {
-	raw, err := json.Marshal(SpecialistToolPayload{Tool: name, Arguments: arguments})
+	if name == string(WorkspaceChangeTool) && len(arguments) > MaxAgentCodePayloadBytes {
+		return nil, inputFeedback(fmt.Sprintf("The encoded arguments exceed %d UTF-8 bytes. Reduce the request size.", MaxAgentCodePayloadBytes))
+	}
+	raw, err := MarshalSpecialistToolPayload(SpecialistToolPayload{Tool: name, Arguments: arguments})
 	if err != nil {
 		return nil, err
 	}

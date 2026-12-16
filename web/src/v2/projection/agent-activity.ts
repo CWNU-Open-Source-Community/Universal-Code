@@ -7,6 +7,7 @@ export interface AgentActivity {
   label: string;
   mode?: AgentOrbMode;
   attention?: boolean;
+  modelStartedAt?: number;
 }
 
 interface ActivityInput {
@@ -55,12 +56,11 @@ export function projectAgentActivity(input: ActivityInput, t: LocaleText = (chin
   if (input.progressError === "stopped") return { label: t("实时进度暂不可用", "Live progress is unavailable"), attention: true };
   const items = input.transcript.filter((item) => item.run_id === input.runID && item.durable && !item.provisional);
   // Durable sequence retains sub-millisecond ordering; Date.parse does not.
-  const modelCalls = items.filter((item) => item.kind === "model_call");
-  const latestModelSequence = Math.max(0, ...modelCalls.map((item) => item.sequence));
-  const latestModelAt = Math.max(0, ...modelCalls.map((item) => Date.parse(item.created_at) || 0));
+  let latestModel: ThreadTranscriptItemView | undefined;
   const snapshotStartedAt = snapshot ? Date.parse(snapshot.call.started_at) : 0;
   const tools = new Map<string, ThreadTranscriptItemView>();
   for (const item of items) {
+    if (item.kind === "model_call" && (!latestModel || item.sequence > latestModel.sequence)) latestModel = item;
     if (item.kind !== "tool_call") continue;
     // Legacy event IDs differ at start/result and cannot establish tool pairing.
     const identity = item.durable_call_id || item.stream_call_id;
@@ -69,7 +69,7 @@ export function projectAgentActivity(input: ActivityInput, t: LocaleText = (chin
     if (!previous || item.sequence >= previous.sequence) tools.set(identity, item);
   }
   const runningTool = [...tools.values()].filter((item) => item.stage === "running" &&
-    item.sequence > latestModelSequence && (!snapshot || Date.parse(item.created_at) > snapshotStartedAt) &&
+    item.sequence > (latestModel?.sequence ?? 0) && (!snapshot || Date.parse(item.created_at) > snapshotStartedAt) &&
     (!snapshot || !item.attempt_id || item.attempt_id === snapshot.call.attempt_id))
     .sort((a, b) => b.sequence - a.sequence)[0];
   if (runningTool) {
@@ -80,10 +80,19 @@ export function projectAgentActivity(input: ActivityInput, t: LocaleText = (chin
           : runningTool.activity_type === "verify" ? t("正在运行检查", "Running checks") : t("正在执行工具", "Running tool");
     return { mode: "executing", label };
   }
-  if (snapshot && Date.parse(snapshot.updated_at) > latestModelAt &&
-      input.streamStatus === "live" && !snapshot.message_complete && snapshot.text.trim() &&
+  if (snapshot && input.streamStatus === "live" && !snapshot.message_complete &&
       !snapshot.items.some((item) => item.type === "message" && ["completed", "failed", "cancelled"].includes(item.status))) {
-    return { mode: "composing", label: snapshot.content_kind === "tool_commentary" ? t("正在更新进展", "Updating progress") : t("正在回复", "Responding") };
+    // Calls in the same attempt can start and finish in the same millisecond.
+    const current = latestModel?.attempt_id === snapshot.call.attempt_id && latestModel.model_attempt !== undefined
+      ? snapshot.call.model_attempt > latestModel.model_attempt ||
+        snapshot.call.model_attempt === latestModel.model_attempt && latestModel.status === "running"
+      : !latestModel || snapshotStartedAt > Date.parse(latestModel.created_at);
+    if (current && snapshot.text.trim()) {
+      return { mode: "composing", label: snapshot.content_kind === "tool_commentary" ? t("正在更新进展", "Updating progress") : t("正在回复", "Responding") };
+    }
+    if (current && !snapshot.items.some((item) => item.type === "tool_call")) {
+      return { mode: "waiting", label: t("等待模型回复", "Waiting for model response"), modelStartedAt: snapshotStartedAt };
+    }
   }
   return { mode: "waiting", label: t("正在工作", "Working") };
 }

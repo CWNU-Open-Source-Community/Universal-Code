@@ -593,26 +593,8 @@ func TestThreadTurnNextExplicitMessageKeepsContextAfterFailedTurn(t *testing.T) 
 	}
 }
 
-func TestThreadTurnAutomaticallyAppliesPendingModelAtNextExplicitMessage(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "thread-turn-pending-model.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	ctx := context.Background()
-	_, created, err := application.NewRunService(st).Create(ctx,
-		application.CreateRunRequest{Goal: "apply the selected model without Run controls",
-			Profile: "review", ModelRoute: "lifecycle-test/model", Interactive: true,
-			Budget: domain.Budget{MaxTurns: 4}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider := &lifecycleProvider{responses: []string{
-		rootActionResponse(domain.RootActionWait, "The selected model is active.", "",
-			"operator boundary"),
-	}}
-	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
-	router.RegisterProvider(provider)
+func selectThreadTurnNextModel(t *testing.T, st *store.SQLiteStore, threadID string, router *llm.Router, provider llm.Provider) *mutableThreadModelRouteRegistry {
+	t.Helper()
 	registry := &mutableThreadModelRouteRegistry{router: router,
 		snapshot: modelregistry.Snapshot{
 			ProtocolVersion: modelregistry.ProtocolVersion, Generation: 1,
@@ -633,8 +615,7 @@ func TestThreadTurnAutomaticallyAppliesPendingModelAtNextExplicitMessage(t *test
 			Routes: []modelregistry.RouteAvailability{{Name: "review",
 				Provider: provider.Name(), Model: "model", Available: true, HarnessReady: true}},
 		}}
-	threadID := domain.InitialThreadID(created.ID)
-	changed, err := application.NewThreadModelRouteService(st, registry).Change(ctx,
+	changed, err := application.NewThreadModelRouteService(st, registry).Change(t.Context(),
 		application.ChangeThreadModelRouteRequest{
 			Version: domain.ThreadModelRouteControlProtocolVersion, ThreadID: threadID,
 			Action: domain.ThreadModelRouteSelect, Provider: provider.Name(), Model: "model-next",
@@ -644,6 +625,31 @@ func TestThreadTurnAutomaticallyAppliesPendingModelAtNextExplicitMessage(t *test
 	if err != nil || changed.AppliesTo != "next_run" {
 		t.Fatalf("pending model change=%+v err=%v", changed, err)
 	}
+	return registry
+}
+
+func TestThreadTurnAutomaticallyAppliesPendingModelAtNextExplicitMessage(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "thread-turn-pending-model.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	_, created, err := application.NewRunService(st).Create(ctx,
+		application.CreateRunRequest{Goal: "apply the selected model without Run controls",
+			Profile: "review", ModelRoute: "lifecycle-test/model", Interactive: true,
+			Budget: domain.Budget{MaxTurns: 4}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &lifecycleProvider{responses: []string{
+		rootActionResponse(domain.RootActionWait, "The selected model is active.", "",
+			"operator boundary"),
+	}}
+	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
+	router.RegisterProvider(provider)
+	threadID := domain.InitialThreadID(created.ID)
+	registry := selectThreadTurnNextModel(t, st, threadID, router, provider)
 	turns := application.NewThreadTurnService(st,
 		application.NewRunLifecycleControlService(st),
 		application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker())).
@@ -667,71 +673,78 @@ func TestThreadTurnAutomaticallyAppliesPendingModelAtNextExplicitMessage(t *test
 	}
 }
 
-func TestThreadTurnAutomaticallyAppliesPendingPermissionAtNextExplicitMessage(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "thread-turn-pending-permission.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	ctx := context.Background()
-	_, created, err := application.NewRunService(st).Create(ctx,
-		application.CreateRunRequest{Goal: "apply deferred permission on the next message",
-			Profile: "review", ModelRoute: "lifecycle-test/model", Interactive: true,
-			Budget: domain.Budget{MaxTurns: 4}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	started, err := application.NewRunService(st).Start(ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	threadID := domain.InitialThreadID(started.ID)
-	capabilities := domain.ExecutionPermissionRuntimeCapabilities{}
-	changed, err := application.NewThreadExecutionPermissionService(st, capabilities).Change(ctx,
-		application.ChangeThreadExecutionPermissionRequest{
-			ThreadID: threadID, Mode: string(domain.RunExecutionPermissionAuto),
-			OperationKey: "thread-turn-select-next-permission-0001",
-			RequestedBy:  "thread_turn_test_operator",
-			Reason:       "use the Auto preference on the next execution epoch",
+func TestThreadTurnKeepsRunWhenChangingPermission(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		effect domain.ThreadExecutionPermissionCurrentRunEffect
+	}{
+		{"idle", domain.ThreadExecutionPermissionApplied},
+		{"leased", domain.ThreadExecutionPermissionDeferred},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, err := store.Open(filepath.Join(t.TempDir(), "thread-turn-pending-permission.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			ctx := context.Background()
+			_, created, err := application.NewRunService(st).Create(ctx,
+				application.CreateRunRequest{Goal: "apply permission to the active run",
+					Profile: "review", ModelRoute: "lifecycle-test/model", Interactive: true,
+					Budget: domain.Budget{MaxTurns: 4}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			started, err := application.NewRunService(st).Start(ctx, created.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			threadID := domain.InitialThreadID(started.ID)
+			capabilities := domain.ExecutionPermissionRuntimeCapabilities{}
+			var lease domain.RunExecutionLease
+			if tc.effect == domain.ThreadExecutionPermissionDeferred {
+				lease = acquireTestRunExecutionLease(t, ctx, st, started.ID)
+			}
+			changed, err := application.NewThreadExecutionPermissionService(st, capabilities).Change(ctx,
+				application.ChangeThreadExecutionPermissionRequest{
+					ThreadID: threadID, Mode: string(domain.RunExecutionPermissionAuto),
+					OperationKey: "thread-turn-select-next-permission-0001",
+					RequestedBy:  "thread_turn_test_operator",
+					Reason:       "enable Auto here",
+				})
+			if err != nil || changed.CurrentRunID != started.ID ||
+				changed.CurrentRunEffect != tc.effect {
+				t.Fatalf("pending permission change=%+v err=%v", changed, err)
+			}
+			if tc.effect == domain.ThreadExecutionPermissionDeferred {
+				if _, _, err := st.ReleaseRunExecutionLease(ctx, lease); err != nil {
+					t.Fatal(err)
+				}
+			}
+			provider := &lifecycleProvider{responses: []string{
+				rootActionResponse(domain.RootActionWait, "Auto preference is active.", "",
+					"operator boundary"),
+			}}
+			router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
+			router.RegisterProvider(provider)
+			turns := application.NewThreadTurnServiceWithExecutionCapabilities(st,
+				application.NewRunLifecycleControlService(st),
+				application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()),
+				capabilities)
+			result, err := turns.Execute(ctx, application.ExecuteThreadTurnRequest{
+				Version: domain.ThreadMessageProtocolVersion, ThreadID: threadID,
+				Content:      "Continue with Auto preference.",
+				OperationKey: "thread-turn-pending-permission-message-0001",
+				RequestedBy:  "thread_turn_test_operator",
+			})
+			if err != nil || result.Submission.SuccessorCreated || result.Submission.Run.ID != started.ID || provider.calls != 1 {
+				t.Fatalf("permission change replaced the conversation: run=%s calls=%d err=%v", result.Submission.Run.ID, provider.calls, err)
+			}
+			current, err := st.GetRunExecutionPermission(ctx, started.ID)
+			if err != nil || current.Mode != domain.RunExecutionPermissionAuto {
+				t.Fatalf("current permission=%+v err=%v", current, err)
+			}
 		})
-	if err != nil || changed.CurrentRunID != started.ID ||
-		changed.CurrentRunEffect != domain.ThreadExecutionPermissionDeferred {
-		t.Fatalf("pending permission change=%+v err=%v", changed, err)
-	}
-	provider := &lifecycleProvider{responses: []string{
-		rootActionResponse(domain.RootActionWait, "Auto preference is active.", "",
-			"operator boundary"),
-	}}
-	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
-	router.RegisterProvider(provider)
-	turns := application.NewThreadTurnServiceWithExecutionCapabilities(st,
-		application.NewRunLifecycleControlService(st),
-		application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()),
-		capabilities)
-	result, err := turns.Execute(ctx, application.ExecuteThreadTurnRequest{
-		Version: domain.ThreadMessageProtocolVersion, ThreadID: threadID,
-		Content:      "Continue with Auto preference.",
-		OperationKey: "thread-turn-pending-permission-message-0001",
-		RequestedBy:  "thread_turn_test_operator",
-	})
-	if err != nil || !result.Submission.SuccessorCreated ||
-		result.Submission.PredecessorRunID != started.ID ||
-		result.Submission.Run.ID == started.ID || provider.calls != 1 {
-		t.Fatalf("pending permission was not automatic: result=%+v calls=%d err=%v",
-			result, provider.calls, err)
-	}
-	oldRun, err := st.GetRun(ctx, started.ID)
-	if err != nil || oldRun.Status != domain.RunCancelled {
-		t.Fatalf("superseded permission Run=%+v err=%v", oldRun, err)
-	}
-	successorPermission, err := st.GetRunExecutionPermission(ctx,
-		result.Submission.Run.ID)
-	if err != nil || successorPermission.Mode != domain.RunExecutionPermissionAuto {
-		t.Fatalf("successor permission=%+v err=%v", successorPermission, err)
-	}
-	predecessorPermission, err := st.GetRunExecutionPermission(ctx, started.ID)
-	if err != nil || predecessorPermission.Mode != domain.RunExecutionPermissionAsk {
-		t.Fatalf("predecessor permission mutated=%+v err=%v", predecessorPermission, err)
 	}
 }
 
@@ -754,28 +767,32 @@ func TestThreadTurnPendingConfigurationNeverTerminatesRunWithActiveLease(t *test
 		t.Fatal(err)
 	}
 	threadID := domain.InitialThreadID(started.ID)
-	capabilities := domain.ExecutionPermissionRuntimeCapabilities{}
-	changed, err := application.NewThreadExecutionPermissionService(st, capabilities).Change(ctx,
-		application.ChangeThreadExecutionPermissionRequest{
-			ThreadID: threadID, Mode: string(domain.RunExecutionPermissionAuto),
-			OperationKey: "thread-turn-active-lease-permission-0001",
-			RequestedBy:  "thread_turn_test_operator",
-			Reason:       "defer Auto preference until the next execution epoch",
-		})
-	if err != nil || changed.CurrentRunEffect != domain.ThreadExecutionPermissionDeferred {
-		t.Fatalf("active-lease pending permission=%+v err=%v", changed, err)
-	}
-	lease := acquireTestRunExecutionLease(t, ctx, st, started.ID)
 	provider := &lifecycleProvider{responses: []string{
 		rootActionResponse(domain.RootActionWait, "The retry continued safely.", "",
 			"operator boundary"),
 	}}
 	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
 	router.RegisterProvider(provider)
+	registry := selectThreadTurnNextModel(t, st, threadID, router, provider)
+	lease := acquireTestRunExecutionLease(t, ctx, st, started.ID)
+	capabilities := domain.ExecutionPermissionRuntimeCapabilities{}
+	changed, err := application.NewThreadExecutionPermissionService(st, capabilities).Change(ctx,
+		application.ChangeThreadExecutionPermissionRequest{
+			ThreadID: threadID, Mode: string(domain.RunExecutionPermissionAuto),
+			OperationKey: "thread-turn-active-lease-permission-0001",
+			RequestedBy:  "thread_turn_test_operator",
+			Reason:       "apply Auto at the next safe boundary",
+		})
+	if err != nil || changed.CurrentRunEffect != domain.ThreadExecutionPermissionDeferred {
+		t.Fatalf("active-lease pending permission=%+v err=%v", changed, err)
+	}
+	if current, err := st.GetRunExecutionPermission(ctx, started.ID); err != nil || current.Mode != domain.RunExecutionPermissionAsk {
+		t.Fatalf("leased permission changed before a safe boundary: %+v err=%v", current, err)
+	}
 	turns := application.NewThreadTurnServiceWithExecutionCapabilities(st,
 		application.NewRunLifecycleControlService(st),
 		application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()),
-		capabilities)
+		capabilities).WithModelRouteRegistry(registry)
 	request := application.ExecuteThreadTurnRequest{
 		Version: domain.ThreadMessageProtocolVersion, ThreadID: threadID,
 		Content:      "Apply the pending permission only after the current worker stops.",
@@ -810,7 +827,8 @@ func TestThreadTurnPendingConfigurationNeverTerminatesRunWithActiveLease(t *test
 
 	retried, err := turns.Execute(ctx, request)
 	if err != nil || !retried.Submission.SuccessorCreated ||
-		retried.Submission.PredecessorRunID != started.ID || provider.calls != 1 {
+		retried.Submission.PredecessorRunID != started.ID ||
+		retried.Submission.Run.Config.ModelRoute != provider.Name()+"/model-next" || provider.calls != 1 {
 		t.Fatalf("post-lease retry did not continue: result=%+v calls=%d err=%v",
 			retried, provider.calls, err)
 	}

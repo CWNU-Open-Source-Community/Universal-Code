@@ -197,6 +197,28 @@ describe("projectThreadNarrative", () => {
     }
   });
 
+  it("keeps browser failures distinct from skills and code in both live and saved timelines", () => {
+    const transcript = ["skill_read", "skill_read", "browser_navigate"].map((name, index) =>
+      item({ id: String(index), canonical_id: String(index), sequence: index + 1, kind: "tool_call",
+        activity_type: "execute", source: "harness", tool_name: name, detail: name,
+        status: index === 2 ? "failed" : "completed" }));
+    const live = { runId: "run-1", status: "live" as const, snapshot: snapshot({ text: "", items: [{
+      id: "code", response_id: "response", type: "tool_call", status: "receiving_arguments",
+      tool_name: "run_code", durable: false, provisional: true,
+    }] }) };
+    const output = projectLiveThreadNarrative(prepareThreadNarrative(transcript), live);
+    expect(output).toEqual(projectThreadNarrative(transcript, live));
+    expect(output).toMatchObject([
+      { title: "读取技能说明", count: 2, detail: "" },
+      { title: "打开网页", count: 1, status: "failed", detail: "" },
+      { title: "运行代码", count: 1, provisional: true },
+    ]);
+    const saved = projectThreadNarrative([...transcript, item({ id: "code", canonical_id: "code", sequence: 4,
+      activity_type: "execute", source: "harness", tool_name: "run_code", detail: "run_code",
+      kind: "tool_call", status: "completed" })]);
+    expect(saved).toMatchObject([{ count: 2 }, { status: "failed" }, { title: "运行代码", detail: "" }]);
+  });
+
   it("keeps replay ordering and removes live duplicates after durable persistence", () => {
     const transcript = [item({ id: "user", source: "operator", kind: "operator_input" }),
       item({ id: "failed", source: "harness", kind: "harness_status", activity_type: "checkpoint",

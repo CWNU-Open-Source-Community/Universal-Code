@@ -2,7 +2,7 @@ import { useLocale, type LocaleText } from "../../lib/locale";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { ExternalLink, FolderOpen, LoaderCircle, PanelTop, RefreshCw, X } from "lucide-react";
 import { APIRequestError, type APIClient } from "../../api/client";
 import type { RunDetailView, ThreadApplicationServiceView, ThreadApplicationServiceDetailView } from "../../api/types";
 import { localPreviewURL, parseApplicationPreview, type ApplicationPreview, type ApplicationPreviewElement } from "../../api/application-preview";
@@ -14,12 +14,15 @@ import { ThreadActivityToolDetailPanel } from "./activity-detail";
 import { applicationPreviewRequestCopy, applicationServicesQueryKey, type ApplicationPreviewRequest } from "../application-preview-request";
 import "./application-preview.css";
 
-export function V2ApplicationPreview({ client, runID, threadID, onClose, returnFocusRef, onRequestStart, startRequest, canRequestStart = true, embedded = false, onOpenBrowser }: {
+export function V2ApplicationPreview({ client, runID, threadID, onClose, returnFocusRef, onRequestStart, startRequest,
+  canRequestStart = true, embedded = false, onOpenBrowser, files = [], onOpenFile }: {
   client: APIClient; runID: string; threadID: string; onClose: () => void;
   returnFocusRef: RefObject<HTMLElement | null>; onRequestStart: () => void;
   startRequest?: ApplicationPreviewRequest | null; canRequestStart?: boolean;
   embedded?: boolean;
-  onOpenBrowser?: () => void;
+  onOpenBrowser?: (url?: string) => void;
+  files?: string[];
+  onOpenFile?: (path?: string) => void;
 }) {
   const { t } = useLocale();
   const queries = useQueryClient();
@@ -27,8 +30,10 @@ export function V2ApplicationPreview({ client, runID, threadID, onClose, returnF
   const dialog = useModalFocusTrap<HTMLElement>(!embedded, onClose, false, closeButton, { isolateBackground: !embedded, trapFocus: !embedded, returnFocusRef });
   const [selectedJobID, setSelectedJobID] = useState<string | null>(null);
   const [browserViewRunID, setBrowserViewRunID] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+  const [localAddress, setLocalAddress] = useState("");
   const browserViewTrigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => { setBrowserViewRunID(null); }, [runID]);
+  useEffect(() => { setBrowserViewRunID(null); setSelectedJobID(null); setAdvanced(false); setLocalAddress(""); }, [runID]);
   const stopping = useRef(false);
   const servicesReadable = typeof client.listThreadApplicationServices === "function";
   const services = useQuery({ queryKey: applicationServicesQueryKey(threadID),
@@ -60,8 +65,24 @@ export function V2ApplicationPreview({ client, runID, threadID, onClose, returnF
     stop.mutate({ sourceRunID: source.run_id, jobID: source.job_id });
   };
   const browserRunID = source?.run_id ?? runID;
+  const stopForSource = source && stop.variables?.sourceRunID === source.run_id && stop.variables.jobID === source.job_id;
+  const liveService = serviceReadable && source?.state === "running" && source.can_stop &&
+    selected?.state === "running" && selected.can_stop && selected.run_id === source.run_id &&
+    selected.job_id === source.job_id && source.thread_id === threadID && !(stopForSource && (stop.isPending || stop.isError));
+  const advancedControl = (!selectedJobID || selected) &&
+    <V2PreviewBrowser key={JSON.stringify([browserRunID, source?.job_id ?? "manual"])} client={client} runID={browserRunID} threadID={threadID}
+      currentRunID={runID} sourceService={source} sourceReadable={serviceReadable}
+      candidates={serviceReadable ? serviceDetail.data?.candidate_urls : undefined} />;
   const previewBody = <>
       {!embedded && <header><h2>{t("应用预览", "App preview")}</h2><button aria-label={t("收起应用预览", "Close app preview")} type="button" ref={closeButton} onClick={onClose}><X size={20} /></button></header>}
+      {onOpenFile && <section className="v2-preview-files" aria-label={t("文件预览", "File previews")}>
+        <h3>{t("文件预览", "File previews")}</h3>
+        <p>{t("HTML 和 SVG 文件在隔离区域运行，仅加载文件内的资源。", "HTML and SVG files run in isolation with embedded resources only.")}</p>
+        {files.map((path) => <button key={path} type="button" onClick={() => onOpenFile(path)}>
+          <PanelTop aria-hidden="true" size={16} /><span>{path}</span>
+        </button>)}
+        <button type="button" onClick={() => onOpenFile()}><FolderOpen aria-hidden="true" size={16} />{t("浏览工作区文件", "Browse workspace files")}</button>
+      </section>}
       <section className="v2-preview-services" aria-label={t("应用后台服务", "App background services")}>
         <h3>{t("项目命令与后台服务", "Project commands and background services")}</h3>
         <button type="button" disabled={!canRequestStart || startRequest?.phase === "submitting" || startRequest?.phase === "unconfirmed"}
@@ -83,7 +104,18 @@ export function V2ApplicationPreview({ client, runID, threadID, onClose, returnF
           </button></li>)}</ul>}
         {services.data?.has_more && <p role="status">{t("当前只展示最近一批后台任务，列表尚未完整。", "Only the latest background tasks are shown. This list is incomplete.")}</p>}
         {selectedJobID && !selected && <p role="status">{t("所选任务不在当前列表。", "The selected task is no longer listed.")}</p>}
-        {records.length > 0 && <button type="button" onClick={() => setSelectedJobID("")}>{t("手动输入当前执行的地址", "Enter an address for the current run")}</button>}
+        {records.length > 0 && (!onOpenBrowser || source) && <button type="button" onClick={() => setSelectedJobID("")}>{t("手动输入当前执行的地址", "Enter an address for the current run")}</button>}
+        {onOpenBrowser && !source && <form className="v2-preview-address" onSubmit={(event) => {
+          event.preventDefault();
+          if (localPreviewURL(localAddress.trim())) onOpenBrowser(localAddress.trim());
+        }}>
+          <label>{t("本机应用地址", "Local app address")}<input type="url" placeholder="http://127.0.0.1:3000"
+            value={localAddress} onChange={(event) => setLocalAddress(event.target.value)} /></label>
+          <button type="submit" disabled={!localPreviewURL(localAddress.trim())}>{t("在浏览器中打开", "Open in browser")}</button>
+          {localAddress.trim() && !localPreviewURL(localAddress.trim()) && <p role="status">
+            {t("请输入 127.0.0.1 或 [::1] 的 HTTP 或 HTTPS 地址。", "Enter an HTTP or HTTPS address on 127.0.0.1 or [::1].")}
+          </p>}
+        </form>}
         {source && <div className="v2-preview-service-detail">
           <details className="v2-preview-identity"><summary>{t("服务来源与标识", "Service source and identifiers")}</summary>
             <p>{t("来源执行 ", "Source run ")}<code>{source.run_id}</code> {t(" · 服务 ", " · Service ")}<code>{source.job_id}</code></p>
@@ -91,11 +123,19 @@ export function V2ApplicationPreview({ client, runID, threadID, onClose, returnF
           </details>
           <p role="status">{serviceDetail.isError || services.isError ? t("当前服务状态未确认", "Current service status unconfirmed") : serviceStateCopy(source, t)}
             {source.exit_code !== undefined && t(` · 退出码 ${source.exit_code}`, ` · Exit code ${source.exit_code}`)}</p>
+          {onOpenBrowser && serviceReadable && Boolean(serviceDetail.data?.candidate_urls.length) && <div className="v2-preview-candidates">
+            <p>{t("启动输出中的地址未经验证，请核对后打开。", "Check these unverified addresses from startup output before opening.")}</p>
+            {serviceDetail.data?.candidate_urls.map(({ url }) => <button key={url} type="button"
+              aria-label={t(`在浏览器中打开 ${url}`, `Open ${url} in browser`)}
+              disabled={!liveService || !localPreviewURL(url)} onClick={() => onOpenBrowser(url)}>
+              <ExternalLink aria-hidden="true" size={15} /><code>{url}</code>
+            </button>)}
+          </div>}
           {!source.source_message_id && <p className="v2-preview-help">{t("服务的来源消息未确认。", "The service's source message is unconfirmed.")}</p>}
           {source.can_stop && <button disabled={!serviceReadable || stop.isPending || !client.hasRunExecution}
-            onClick={stopSelected} type="button">{stop.isPending && stop.variables?.jobID === source.job_id ? t("正在请求停止命令…", "Requesting command stop…") : t("停止此命令", "Stop this command")}</button>}
+            onClick={stopSelected} type="button">{stop.isPending && stopForSource ? t("正在请求停止命令…", "Requesting command stop…") : t("停止此命令", "Stop this command")}</button>}
           {source.can_stop && <p className="v2-preview-help">{t("收起面板或关闭浏览器后，后台服务仍会运行。", "The background service keeps running when the panel or browser closes.")}</p>}
-          {stop.isError && stop.variables?.jobID === source.job_id && <p role="alert">{t("停止服务未确认完成，请核对状态后重试。", "Service stop is unconfirmed. Check status before retrying.")}{stop.error.message}</p>}
+          {stop.isError && stopForSource && <p role="alert">{t("停止服务未确认完成，请核对状态后重试。", "Service stop is unconfirmed. Check status before retrying.")}{stop.error.message}</p>}
           {serviceDetail.isLoading && <p role="status">{t("正在读取启动输出…", "Loading startup output…")}</p>}
           {serviceDetail.isError && <div role="alert"><p>{t("启动输出与当前状态读取失败。", "Could not load startup output and current status.")}</p>
             <button disabled={serviceDetail.isFetching} onClick={() => void serviceDetail.refetch()} type="button">{t("重试启动输出", "Reload startup output")}</button></div>}
@@ -107,9 +147,11 @@ export function V2ApplicationPreview({ client, runID, threadID, onClose, returnF
       {browserViewRunID === runID ? <V2AgentBrowser client={client} runID={runID} running
         onClose={() => { setBrowserViewRunID(null); requestAnimationFrame(() => browserViewTrigger.current?.focus()); }} /> : <>
       <button className="v2-preview-view-browser" ref={browserViewTrigger} type="button" onClick={() => onOpenBrowser ? onOpenBrowser() : setBrowserViewRunID(runID)}>{t("查看浏览器", "View browser")}</button>
-      {(!selectedJobID || selected) && <V2PreviewBrowser key={JSON.stringify([browserRunID, source?.job_id ?? "manual"])} client={client} runID={browserRunID} threadID={threadID}
-        currentRunID={runID} sourceService={source} sourceReadable={serviceReadable}
-        candidates={serviceReadable ? serviceDetail.data?.candidate_urls : undefined} />}
+      {embedded || onOpenBrowser ? client.hasFullCDPSessionControl && <details className="v2-preview-advanced" open={advanced}
+        onToggle={(event) => setAdvanced(event.currentTarget.open)}>
+        <summary>{t("高级调试（独立浏览器）", "Advanced debugging (isolated browser)")}</summary>
+        {advanced && advancedControl}
+      </details> : advancedControl}
       </>}
   </>;
   if (embedded) return <div className="v2-app-preview is-embedded">{previewBody}</div>;
@@ -302,7 +344,7 @@ function V2PreviewBrowser({ client, runID, threadID, currentRunID, sourceService
             : <button type="button" disabled={busy || current?.state === "closing"} onClick={() => close.mutate()}>{t("关闭浏览器", "Close browser")}</button>}
         </div>
         {!active && <p className="v2-preview-help">{t("当前任务可以控制打开的浏览器。临时资料在关闭或到期后清理。", "This task can control the opened browser. Its temporary profile is cleared on close or expiry.")}</p>}
-        {!eligible && <div className="v2-preview-help">{t("打开预览需要先确认完全访问权限。", "Confirm full access before opening the preview.")}{runID === currentRunID ? <V2PermissionControl client={client} threadID={threadID} /> : <span>{t("此服务来自历史执行，请回到对应执行核对权限。", "This service belongs to a past run. Check permissions in that run.")}</span>}</div>}
+        {!eligible && <div className="v2-preview-help">{t("高级调试需要完全访问权限。", "Advanced debugging requires full access.")}{runID === currentRunID ? <V2PermissionControl client={client} threadID={threadID} /> : <span>{t("此服务来自历史执行，请回到对应执行核对权限。", "This service belongs to a past run. Check permissions in that run.")}</span>}</div>}
         {eligible && !cdpEnabled && <div className="v2-preview-help">{t("浏览器控制目前关闭。启用后，当前任务能读取、操作此独立浏览器及其网络请求。", "Browser control is disabled. Enable it to let this task read and control the isolated browser and its network requests.")}{runID === currentRunID ? <button disabled={enable.isPending || !runUsable || !client.hasBrowserCDPPermissionControl || !client.hasFullCDPDebug} type="button" onClick={() => enable.mutate()}>{t("允许任务控制预览浏览器", "Allow this task to control the preview browser")}</button>
             : <span>{t("请回到服务所属执行核对浏览器权限。", "Check browser permissions in the service's source run.")}</span>}</div>}
         <div className="v2-preview-status" role="status"><span>{session.isError || detail.isError ? t("无法读取浏览器状态", "Could not read browser status") : current?.state === "ready" ? t("浏览器已就绪", "Browser ready") : current?.state === "starting" ? t("正在启动浏览器…", "Starting browser…")
