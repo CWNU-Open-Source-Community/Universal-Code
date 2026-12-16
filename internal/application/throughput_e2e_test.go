@@ -1521,7 +1521,7 @@ func TestThroughputE2E_Tier2_RejectsNineToolCallsBatch(t *testing.T) {
 	for i := 1; i <= 9; i++ {
 		e2eWriteFile(t, h.root, fmt.Sprintf("n%d.txt", i), fmt.Sprintf("v%d\n", i))
 	}
-	p.respond = func(_ context.Context, _ llm.ChatRequest, index int) (*llm.ChatResponse, error) {
+	p.respond = func(_ context.Context, req llm.ChatRequest, index int) (*llm.ChatResponse, error) {
 		switch index {
 		case 0:
 			calls := make([]llm.ToolCall, 0, 9)
@@ -1530,6 +1530,7 @@ func TestThroughputE2E_Tier2_RejectsNineToolCallsBatch(t *testing.T) {
 			}
 			return e2eToolResponse(calls...), nil
 		case 1:
+			requireToolFeedback(t, req, "limit of 8 calls")
 			calls := make([]llm.ToolCall, 0, 8)
 			for i := 1; i <= 8; i++ {
 				calls = append(calls, e2eToolCall(fmt.Sprintf("eight-%d", i), "workspace_read", e2eReadPayload(fmt.Sprintf("n%d.txt", i), 1, 2)))
@@ -1544,8 +1545,8 @@ func TestThroughputE2E_Tier2_RejectsNineToolCallsBatch(t *testing.T) {
 		t.Fatalf("execute failed: %v", err)
 	}
 	step := res.Execution.Execution.Steps[0]
-	if step.ProtocolRepairs != 1 || step.ToolCalls != 8 || step.ToolRounds != 1 {
-		t.Fatalf("expected 1 repair then 8 calls, got %#v", step)
+	if step.ProtocolRepairs != 0 || step.ToolCalls != 8 || step.ToolRounds != 1 || step.ModelAttempts != 3 {
+		t.Fatalf("expected one rejected batch then 8 calls, got %#v", step)
 	}
 }
 

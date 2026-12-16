@@ -16,14 +16,15 @@ import (
 
 type outputPolicyReloadStore struct {
 	*store.SQLiteStore
-	router *llm.Router
-	ref    llm.ModelRef
-	starts int
+	router      *llm.Router
+	ref         llm.ModelRef
+	starts      int
+	summaryOnly bool
 }
 
 func (s *outputPolicyReloadStore) RecordSupervisorModelStarted(ctx context.Context, checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt) (bool, error) {
 	inserted, err := s.SQLiteStore.RecordSupervisorModelStarted(ctx, checkpoint, attempt)
-	if inserted && err == nil {
+	if inserted && err == nil && (!s.summaryOnly || attempt.Purpose == llm.ModelPurposeContextCompaction) {
 		s.starts++
 		s.router.ClearHarnessQualification(s.ref)
 	}
@@ -123,21 +124,13 @@ func TestOutputPolicySummaryReloadRecordsNoDispatch(t *testing.T) {
 	_, run := createHistoryRecallRun(t, st, "summary-reload", "Summary source stays intact.\n")
 	p := newGeneratedProtocolProvider()
 	trackGeneratedFixture(t, p)
-	turns, _ := generatedThreadServices(st, p, nil)
-	for i := 1; i <= 11; i++ {
-		submitHistoryRecall(t, turns, run.ID, fmt.Sprintf("summary-reload-%02d", i), generatedFixtureInput(i))
-	}
-	if p.generatedCount() != 0 {
-		t.Fatal("fixture unexpectedly generated early")
-	}
 	router := generatedFixtureRouter(p)
-	wrapper := &outputPolicyReloadStore{SQLiteStore: st, router: router, ref: llm.ModelRef{Provider: p.Name(), Model: "model"}}
-	_, err := application.NewThreadService(st).Submit(t.Context(), application.SubmitThreadMessageRequest{Version: domain.ThreadMessageProtocolVersion, ThreadID: domain.InitialThreadID(run.ID), OperationKey: "summary-reload-12", RequestedBy: "test_operator", Content: generatedFixtureInput(12)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	wrapper := &outputPolicyReloadStore{SQLiteStore: st, router: router, ref: llm.ModelRef{Provider: p.Name(), Model: "model"}, summaryOnly: true}
 	handoff := application.NewRunExecutionHandoffService(wrapper, router, policy.NewDefaultChecker())
-	_, _ = handoff.Execute(t.Context(), application.ExecuteRunHandoffRequest{Version: domain.RunExecutionHandoffProtocolVersion, RunID: run.ID, MaxSteps: 1, OperationKey: "summary-reload-execute", RequestedBy: "test_operator"})
+	driveFirstCompaction(t, st, run.ID, handoff, func() bool { return wrapper.starts != 0 })
+	if wrapper.starts != 1 {
+		t.Fatalf("summary attempts=%d", wrapper.starts)
+	}
 	if p.generatedCount() != 0 {
 		t.Fatal("stale summary reached provider")
 	}

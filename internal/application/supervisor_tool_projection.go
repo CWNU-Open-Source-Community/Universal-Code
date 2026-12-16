@@ -34,8 +34,9 @@ func supervisorAppliedEditContext(call domain.SupervisorToolCall) (string, error
 	if diff, _ := edit["diff"].(string); diff == "" {
 		return call.ResultJSON, nil
 	}
+	// Drop only the diff. Older clients need the exact apply_arguments for
+	// idempotent replay, even when this call already wrote the file.
 	delete(edit, "diff")
-	delete(edit, "apply_arguments")
 	edit["diff_omitted"] = true
 	// The output digest identifies the audit artifact, not the edited file.
 	// Expose the file hashes and the retrievable artifact ID, keeping all

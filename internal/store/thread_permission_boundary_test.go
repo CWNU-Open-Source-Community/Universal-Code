@@ -163,6 +163,14 @@ func TestThreadPermissionBoundaryRequiresLiveOwnerAndLatestSelection(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	before, err := st.GetRunExecutionPermission(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeCDP, err := st.GetRunBrowserCDPPermission(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	old := selectThreadPermissionForFullCDPTest(t, ctx, service, thread.ID,
 		domain.RunExecutionPermissionAuto, "select-auto-during-turn-0001")
 	full := selectThreadPermissionForFullCDPTest(t, ctx, service, thread.ID,
@@ -220,6 +228,25 @@ func TestThreadPermissionBoundaryRequiresLiveOwnerAndLatestSelection(t *testing.
 	permission, err := st.GetRunExecutionPermission(ctx, run.ID)
 	if err != nil || permission.Mode != domain.RunExecutionPermissionFull || permission.Revision != 2 {
 		t.Fatalf("unexpected Run permission after retry: %+v err=%v", permission, err)
+	}
+	afterCDP, err := st.GetRunBrowserCDPPermission(ctx, run.ID)
+	if err != nil || beforeCDP.ID == afterCDP.ID {
+		t.Fatalf("browser permission did not follow the selection: %v", err)
+	}
+	for _, tc := range []struct {
+		from, to, oldBrowser, newBrowser string
+		want                             bool
+	}{
+		{before.ID, permission.ID, beforeCDP.ID, afterCDP.ID, true},
+		{permission.ID, before.ID, beforeCDP.ID, afterCDP.ID, false},
+		{before.ID, permission.ID, afterCDP.ID, afterCDP.ID, false},
+		{before.ID, permission.ID, beforeCDP.ID, beforeCDP.ID, false},
+		{before.ID, permission.ID, beforeCDP.ID, "unrelated-browser", false},
+	} {
+		ok, err := st.AppliedThreadPermissionChange(ctx, run.ID, tc.from, tc.to, tc.oldBrowser, tc.newBrowser)
+		if err != nil || ok != tc.want {
+			t.Fatalf("live policy receipt matched=%t want=%t err=%v", ok, tc.want, err)
+		}
 	}
 	if _, found, err := st.PendingThreadExecutionPermission(ctx, run.ID); err != nil || found {
 		t.Fatalf("consumed selection still pending: found=%t err=%v", found, err)

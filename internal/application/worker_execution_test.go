@@ -240,9 +240,11 @@ func TestExecutionWorkerNarrowedToolsRejectUnadvertisedWrite(t *testing.T) {
 	runtime := application.NewAgentRunner(st, router, policy.NewDefaultChecker()).WithExecutionPermissionCapabilities(domain.ExecutionPermissionRuntimeCapabilities{OperatorApprovalEnabled: true, RuntimeAuthority: domain.NewExecutionPermissionRuntimeAuthority()})
 	service := application.NewSpecialistExecutionService(st, router, policy.NewDefaultChecker()).WithWorkerRuntime(runtime)
 	result, err := service.ExecuteSpecialist(t.Context(), application.ExecuteSpecialistRequest{RunID: run.ID, AgentID: child.ID, OperationKey: "narrow-worker-tools-0001"})
-	if err == nil || !strings.Contains(err.Error(), "outside its admitted profile") {
-		t.Fatalf("narrowed tool was not rejected: %+v %v", result, err)
+	if err != nil || result.ToolCalls != 0 || result.ToolRounds != 0 || result.ProtocolRepairs != 0 ||
+		len(provider.requests) != 2 || result.Action.Kind != domain.SpecialistActionContinue {
+		t.Fatalf("worker did not recover after the tool rejection: %+v %v", result, err)
 	}
+	requireToolFeedback(t, provider.requests[1], "Call 1", "unavailable")
 	if len(provider.requests[0].Tools) != 2 || provider.requests[0].Tools[0].Name != "workspace_read" || provider.requests[0].Tools[1].Name != domain.SpecialistResultReadName {
 		t.Fatalf("narrowed advertisement: %+v", provider.requests[0].Tools)
 	}

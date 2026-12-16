@@ -8,7 +8,38 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 )
+
+// AppliedThreadPermissionChange verifies the exact step from a pinned Run
+// permission to a live operator selection. An independent Run or browser
+// change is not a new binding for Standard Code, even if the modes match.
+func (s *SQLiteStore) AppliedThreadPermissionChange(ctx context.Context, runID, before, after, beforeCDP, afterCDP string) (bool, error) {
+	var threadSnapshotID, operation, runOperation, browserOperation string
+	err := s.db.QueryRowContext(ctx, `SELECT a.thread_snapshot_id, op.operation_key_digest, ro.operation_key_digest, coalesce(bo.operation_key_digest,'')
+		FROM thread_permission_applications a
+		JOIN thread_execution_permission_operations op ON op.snapshot_id=a.thread_snapshot_id AND op.current_run_id=?
+		JOIN threads t ON t.id=op.thread_id AND t.active_run_id=op.current_run_id AND t.status='active'
+		JOIN run_execution_permission_snapshots p ON p.id=a.run_snapshot_id AND p.run_id=t.active_run_id
+		JOIN run_execution_permission_snapshots prior ON prior.run_id=p.run_id AND prior.revision+1=p.revision
+		JOIN run_execution_permission_operations ro ON ro.snapshot_id=p.id AND ro.run_id=p.run_id
+		JOIN run_browser_cdp_permission_snapshots c ON c.id=a.previous_cdp_id AND c.run_id=p.run_id
+		JOIN run_browser_cdp_permission_snapshots next ON next.id=? AND next.run_id=p.run_id
+		    AND (next.id=c.id OR next.revision=c.revision+1)
+		LEFT JOIN run_browser_cdp_permission_operations bo ON bo.snapshot_id=next.id AND bo.run_id=p.run_id
+		WHERE prior.id=? AND p.id=? AND c.id=?
+		  AND p.revision=(SELECT max(revision) FROM run_execution_permission_snapshots WHERE run_id=p.run_id)
+		  AND next.revision=(SELECT max(revision) FROM run_browser_cdp_permission_snapshots WHERE run_id=p.run_id)`,
+		runID, afterCDP, before, after, beforeCDP).Scan(&threadSnapshotID, &operation, &runOperation, &browserOperation)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return runOperation == runmutation.Fingerprint("thread_execution_permission_current_run_operation.v1", operation, runID, threadSnapshotID) &&
+		(beforeCDP == afterCDP || browserOperation == runmutation.Fingerprint("thread_execution_permission_browser_cdp_operation.v1", operation, runID, threadSnapshotID)), nil
+}
 
 // ThreadPermissionRunEffect resolves a specific pair of current snapshots.
 // A deferred operation keeps its original Run snapshot forever. After the

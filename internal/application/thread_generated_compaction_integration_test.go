@@ -323,6 +323,39 @@ func TestThreadGeneratedCompactionRejectsCancellationStopAndNewInput(t *testing.
 	}
 }
 
+// Use the real compaction boundary. The request size changes with the host
+// instructions and available tools, so a fixed input number is not a boundary.
+// Submit and hand off separately to leave a crash cut before turn finalization.
+func driveFirstCompaction(t *testing.T, st *store.SQLiteStore, runID string, handoff *application.RunExecutionHandoffService,
+	reached func() bool,
+) (int, application.ExecuteRunHandoffResult, error) {
+	t.Helper()
+	// The first normal input starts the Run and its Session.
+	turns := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st), handoff)
+	submitHistoryRecall(t, turns, runID, "compaction-boundary-01", generatedFixtureInput(1))
+	for i := 2; i <= 20; i++ {
+		key := fmt.Sprintf("compaction-boundary-%02d", i)
+		queued, err := application.NewThreadService(st).Submit(t.Context(), application.SubmitThreadMessageRequest{
+			Version: domain.ThreadMessageProtocolVersion, ThreadID: domain.InitialThreadID(runID), OperationKey: key,
+			RequestedBy: "test_operator", Content: generatedFixtureInput(i),
+		})
+		if err != nil || queued.Message.Status != domain.OperatorSteeringPending {
+			t.Fatalf("prepare input %d: status=%s err=%v", i, queued.Message.Status, err)
+		}
+		result, err := handoff.Execute(t.Context(), application.ExecuteRunHandoffRequest{
+			Version: domain.RunExecutionHandoffProtocolVersion, RunID: runID, MaxSteps: 1, OperationKey: key + "-execute", RequestedBy: "test_operator",
+		})
+		if reached() {
+			return i, result, err
+		}
+		if err != nil || result.Handoff.Result == nil || result.Handoff.Result.Status != domain.RunExecutionHandoffCompleted {
+			t.Fatalf("handoff %d failed before compaction: %v", i, err)
+		}
+	}
+	t.Fatal("no compaction at the normal input boundary")
+	return 0, application.ExecuteRunHandoffResult{}, nil
+}
+
 func TestThreadGeneratedCompactionUnrecordedTerminalReopenDoesNotRepeatCall(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "unknown.db")
 	st := openHistoryRecallStore(t, dbPath)
@@ -333,25 +366,10 @@ func TestThreadGeneratedCompactionUnrecordedTerminalReopenDoesNotRepeatCall(t *t
 	trackGeneratedFixture(t, p)
 	router := generatedFixtureRouter(p)
 	handoff := application.NewRunExecutionHandoffService(fault, router, policy.NewDefaultChecker())
-	turns, _ := generatedThreadServices(st, p, nil)
-	for index := 1; index <= 11; index++ {
-		submitHistoryRecall(t, turns, run.ID, fmt.Sprintf("generated-unknown-%02d", index), generatedFixtureInput(index))
-	}
-	if p.generatedCount() != 0 {
-		t.Fatal("unknown cut requires the actual first compaction at the next normal input")
-	}
-	// Split the existing facade at its documented submission/handoff boundary.
-	// A complete returned Thread error intentionally settles a failed message;
-	// a process interrupted here has not run that outer finalization yet.
-	queued, err := application.NewThreadService(st).Submit(t.Context(), application.SubmitThreadMessageRequest{Version: domain.ThreadMessageProtocolVersion, ThreadID: domain.InitialThreadID(run.ID), OperationKey: "generated-unknown-12", RequestedBy: "test_operator", Content: generatedFixtureInput(12)})
-	if err != nil || queued.Message.Status != domain.OperatorSteeringPending {
-		t.Fatalf("prepare original input: %+v err=%v", queued, err)
-	}
-	first, firstErr := handoff.Execute(t.Context(), application.ExecuteRunHandoffRequest{Version: domain.RunExecutionHandoffProtocolVersion, RunID: run.ID, MaxSteps: 1, OperationKey: "generated-original-crash-cut", RequestedBy: "test_operator"})
+	inputCount, first, firstErr := driveFirstCompaction(t, st, run.ID, handoff, func() bool { return fault.failedWrites != 0 })
 	if firstErr == nil && first.Handoff.Result != nil && first.Handoff.Result.Status == domain.RunExecutionHandoffCompleted {
 		t.Fatal("unknown compaction unexpectedly completed")
 	}
-	const inputCount = 12
 	if p.generatedCount() != 1 || fault.failedWrites != 1 {
 		t.Fatalf("terminal fault was not reached exactly once: requests=%d faults=%d", p.generatedCount(), fault.failedWrites)
 	}

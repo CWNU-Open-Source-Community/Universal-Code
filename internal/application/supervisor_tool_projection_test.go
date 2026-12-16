@@ -45,7 +45,7 @@ func TestSupervisorAppliedEditAvoidsReplayingDiff(t *testing.T) {
 			}
 			var applied map[string]any
 			if json.Unmarshal([]byte(model.Stdout), &applied) != nil || applied["diff"] != nil || applied["diff_omitted"] != true || applied["proposed_sha256"] != data["proposed_sha256"] ||
-				applied["diagnostics"] == nil || applied["path"] != "index.html" || applied["edit_id"] != "edit-test" {
+				applied["apply_arguments"] == nil || applied["diagnostics"] == nil || applied["path"] != "index.html" || applied["edit_id"] != "edit-test" {
 				t.Fatal("bad write receipt")
 			}
 			for _, field := range []string{"review_required", "file_written", "version", "status"} {
