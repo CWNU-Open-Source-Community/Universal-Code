@@ -36393,6 +36393,17 @@
               "maxLength": 512,
               "type": "string"
             }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "Use static for a bounded HTML or SVG preview up to 256 KiB. Omit for file references, edit proposals and evidence.",
+            "schema": {
+              "enum": [
+                "static"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -72094,6 +72105,14 @@
             ],
             "type": "string"
           },
+          "current_run_full_activation": {
+            "enum": [
+              "inactive",
+              "active",
+              "unavailable"
+            ],
+            "type": "string"
+          },
           "current_run_id": {
             "maxLength": 256,
             "minLength": 1,
@@ -80384,7 +80403,7 @@
           },
           "returned_bytes": {
             "format": "int32",
-            "maximum": 131072,
+            "maximum": 262144,
             "minimum": 0,
             "type": "integer"
           },

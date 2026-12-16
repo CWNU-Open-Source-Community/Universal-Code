@@ -13,6 +13,7 @@ import (
 type agentBrowserRef struct {
 	backend             int64
 	epoch               uint64
+	preview             *agentBrowserPreview
 	snapshot, signature string
 	name, role          string
 }
@@ -33,6 +34,7 @@ type AgentBrowserRuntime struct {
 	operation                                 chan struct{}
 	mu                                        sync.Mutex
 	state, session, frame, loader, currentURL string
+	preview                                   *agentBrowserPreview
 	loaded                                    string
 	loading                                   bool
 	epoch                                     uint64
@@ -172,10 +174,21 @@ func (r *AgentBrowserRuntime) onEvent(event cdpWireMessage) {
 		}
 	case "Page.frameStartedLoading":
 		var e struct{ FrameID string }
-		if json.Unmarshal(event.Params, &e) == nil && e.FrameID == r.frame {
+		if json.Unmarshal(event.Params, &e) != nil {
+			return
+		}
+		if e.FrameID == r.frame {
+			r.preview = nil
 			r.loading = true
 			r.invalidateNetworkLocked()
 			r.invalidateLocked()
+		} else {
+			r.invalidatePreviewFrameLocked(e.FrameID)
+		}
+	case "Page.frameDetached":
+		var e struct{ FrameID string }
+		if json.Unmarshal(event.Params, &e) == nil {
+			r.invalidatePreviewFrameLocked(e.FrameID)
 		}
 	case "Page.frameStoppedLoading":
 		var e struct{ FrameID string }
@@ -192,9 +205,14 @@ func (r *AgentBrowserRuntime) onEvent(event cdpWireMessage) {
 		var e struct {
 			Frame struct{ ID, ParentID, LoaderID, URL string }
 		}
-		if json.Unmarshal(event.Params, &e) != nil || e.Frame.ParentID != "" {
+		if json.Unmarshal(event.Params, &e) != nil {
 			return
 		}
+		if e.Frame.ParentID != "" {
+			r.invalidatePreviewFrameLocked(e.Frame.ID)
+			return
+		}
+		r.preview = nil
 		r.frame = e.Frame.ID
 		r.loader = e.Frame.LoaderID
 		r.currentURL = e.Frame.URL
@@ -209,11 +227,17 @@ func (r *AgentBrowserRuntime) onEvent(event cdpWireMessage) {
 		}
 	case "Page.navigatedWithinDocument":
 		var e struct{ FrameID, URL string }
-		if json.Unmarshal(event.Params, &e) == nil && e.FrameID == r.frame {
+		if json.Unmarshal(event.Params, &e) != nil {
+			return
+		}
+		if e.FrameID == r.frame {
+			r.preview = nil
 			r.currentURL = e.URL
 			r.invalidateNetworkLocked()
 			r.loading = false
 			r.invalidateLocked()
+		} else {
+			r.invalidatePreviewFrameLocked(e.FrameID)
 		}
 	case "Page.frameResized":
 		r.invalidateLocked()
@@ -297,7 +321,7 @@ func (r *AgentBrowserRuntime) begin(ctx context.Context) (context.Context, func(
 	if r.state == "waiting_user" {
 		r.mu.Unlock()
 		release()
-		return nil, nil, errors.New("browser is waiting for user interaction")
+		return nil, nil, ErrAgentBrowserWaitingUser
 	}
 	r.state = "busy"
 	r.mu.Unlock()
@@ -485,6 +509,7 @@ func (r *AgentBrowserRuntime) document(ctx context.Context) (agentBrowserDocumen
 		return agentBrowserDocument{}, ErrAgentBrowserStaleReference
 	}
 	if r.frame != f.ID || r.loader != f.LoaderID || r.currentURL != f.URL {
+		r.preview = nil
 		r.frame = f.ID
 		r.loader = f.LoaderID
 		r.currentURL = f.URL

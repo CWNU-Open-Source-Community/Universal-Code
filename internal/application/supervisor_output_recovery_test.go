@@ -19,6 +19,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 // Exercise the actual streaming decoder, supervisor, checked file gateway and
@@ -39,18 +40,6 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 			}
 			initial := "<html><title>placeholder</title><svg>" + strings.Repeat(element, 1500) + "</svg></html>"
 			final := strings.Replace(initial, "placeholder", "final", 1)
-			runtimeAuthority := domain.NewExecutionPermissionRuntimeAuthority()
-			caps := domain.ExecutionPermissionRuntimeCapabilities{OperatorApprovalEnabled: true, DangerFullAccessEnabled: true, RuntimeAuthority: runtimeAuthority}
-			selected, err := application.NewRunExecutionPermissionService(st, caps).Change(ctx, application.ChangeRunExecutionPermissionRequest{
-				RunID: run.ID, Mode: string(domain.RunExecutionPermissionFull), OperationKey: "test-output-recovery-full", RequestedBy: "test_operator", Reason: "allow checked changes in the isolated test workspace", ConfirmFull: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, live := caps.FullAccessGeneration(selected.Permission); !live {
-				if _, err := runtimeAuthority.ActivateRunFullAccess(selected.Permission); err != nil {
-					t.Fatal(err)
-				}
-			}
 			var requests atomic.Int32
 			fake := kimiSupervisorTransport(func(r *http.Request) (*http.Response, error) {
 				defer r.Body.Close()
@@ -121,23 +110,7 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 				event(map[string]any{"type": "message_stop"})
 				return w.Result(), nil
 			})
-			provider, err := llm.NewAnthropicCompatibleProvider(llm.AnthropicCompatibleConfig{Name: "deepseek", BaseURL: "https://api.deepseek.com/anthropic", APIKey: "fixture-only", DefaultModel: model, DisableThinking: true, HTTPClient: &http.Client{Transport: fake}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			ref := llm.ModelRef{Provider: "deepseek", Model: model}
-			router := llm.NewRouter(ref)
-			router.RegisterProvider(provider)
-			profile, err := router.HarnessProfile(ref)
-			if err != nil {
-				t.Fatal(err)
-			}
-			now := time.Now().UTC()
-			if err := router.SetHarnessQualification(ref, llm.HarnessQualification{ProtocolVersion: llm.ModelHarnessProtocolVersion, BindingDigest: profile.BindingDigest, ToolCallsQualified: true, ToolResultsQualified: true, StrictJSONQualified: true, StreamingQualified: true, QualifiedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
-				t.Fatal(err)
-			}
-			handoff := application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()).WithExecutionPermissionCapabilities(caps).WithGeneratedContextCompaction(false)
-			service := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st), handoff).WithExecutionPermissionRuntimeAuthority(runtimeAuthority)
+			service := flashStreamThreadService(t, st, run, fake, true)
 			_, turnErr := service.Execute(ctx, input)
 			thread, err := st.GetThread(ctx, input.ThreadID)
 			if err != nil {
@@ -174,4 +147,47 @@ func TestFlashFileOutputRecovery(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The real Messages adapter sends every request to the in-memory transport.
+// Activate only the test run's isolated workspace, with its normal gateway.
+func flashStreamThreadService(t *testing.T, st *store.SQLiteStore, run domain.Run, fake kimiSupervisorTransport, disableThinking bool) *application.ThreadTurnService {
+	t.Helper()
+	return flashStreamThreadWithHandoff(t, st, st, run, fake, disableThinking)
+}
+
+func flashStreamThreadWithHandoff(t *testing.T, st *store.SQLiteStore, handoffStore application.RunExecutionHandoffStore, run domain.Run, fake kimiSupervisorTransport, disableThinking bool) *application.ThreadTurnService {
+	t.Helper()
+	const model = "deepseek-flash"
+	ctx := t.Context()
+	runtimeAuthority := domain.NewExecutionPermissionRuntimeAuthority()
+	caps := domain.ExecutionPermissionRuntimeCapabilities{OperatorApprovalEnabled: true, DangerFullAccessEnabled: true, RuntimeAuthority: runtimeAuthority}
+	selected, err := application.NewRunExecutionPermissionService(st, caps).Change(ctx, application.ChangeRunExecutionPermissionRequest{
+		RunID: run.ID, Mode: string(domain.RunExecutionPermissionFull), OperationKey: "test-output-recovery-full", RequestedBy: "test_operator", Reason: "allow checked changes in the isolated test workspace", ConfirmFull: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, live := caps.FullAccessGeneration(selected.Permission); !live {
+		if _, err := runtimeAuthority.ActivateRunFullAccess(selected.Permission); err != nil {
+			t.Fatal(err)
+		}
+	}
+	provider, err := llm.NewAnthropicCompatibleProvider(llm.AnthropicCompatibleConfig{Name: "deepseek", BaseURL: "https://api.deepseek.com/anthropic", APIKey: "fixture-only", DefaultModel: model, DisableThinking: disableThinking, HTTPClient: &http.Client{Transport: fake}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := llm.ModelRef{Provider: "deepseek", Model: model}
+	router := llm.NewRouter(ref)
+	router.RegisterProvider(provider)
+	profile, err := router.HarnessProfile(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := router.SetHarnessQualification(ref, llm.HarnessQualification{ProtocolVersion: llm.ModelHarnessProtocolVersion, BindingDigest: profile.BindingDigest, ToolCallsQualified: true, ToolResultsQualified: true, StrictJSONQualified: true, StreamingQualified: true, QualifiedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	handoff := application.NewRunExecutionHandoffService(handoffStore, router, policy.NewDefaultChecker()).WithExecutionPermissionCapabilities(caps).WithGeneratedContextCompaction(false)
+	service := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st), handoff).WithExecutionPermissionRuntimeAuthority(runtimeAuthority)
+	return service
 }

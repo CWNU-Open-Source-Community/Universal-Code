@@ -167,7 +167,11 @@ func (r *agentBrowserTestRuntime) Upload(context.Context, string, string, string
 
 func (r *agentBrowserTestRuntime) Screenshot(context.Context) (browserruntime.AgentBrowserScreenshot, error) {
 	h := sha256.Sum256(r.png)
-	return browserruntime.AgentBrowserScreenshot{SessionID: r.status.SessionID, CanonicalURL: r.status.CanonicalURL, DocumentEpoch: r.status.DocumentEpoch, MediaType: "image/png", PNG: r.png, Bytes: len(r.png), SHA256: hex.EncodeToString(h[:])}, nil
+	return browserruntime.AgentBrowserScreenshot{
+		SessionID: r.status.SessionID, CanonicalURL: r.status.CanonicalURL, DocumentEpoch: r.status.DocumentEpoch,
+		ImageWidth: 2, ImageHeight: 3, Viewport: &browserruntime.AgentBrowserViewport{Width: 4, Height: 9},
+		MediaType: "image/png", PNG: r.png, Bytes: len(r.png), SHA256: hex.EncodeToString(h[:]),
+	}, nil
 }
 func (r *agentBrowserTestRuntime) Status() browserruntime.AgentBrowserStatus { return r.status }
 func (r *agentBrowserTestRuntime) Cancel() {
@@ -441,6 +445,11 @@ func TestAgentBrowserScreenshotPairsPixelsAndReadOnlySessionEvidence(t *testing.
 	}
 	if len(actual.Messages[2].Images) != 1 || actual.Messages[2].ToolResults[0].ToolCallID != c.CallID || actual.Messages[2].ToolResults[0].Content != c.ResultJSON {
 		t.Fatal("image lost native result pairing")
+	}
+	for _, field := range []string{`"point_mapping"`, `"css_x_per_image_pixel":2`, `"css_y_per_image_pixel":3`} {
+		if !strings.Contains(actual.Messages[2].Content, field) {
+			t.Fatalf("image annotation missing %s", field)
+		}
 	}
 	view, e := service.GetStatus(t.Context(), turn.Run.ID)
 	if e != nil {

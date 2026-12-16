@@ -49,9 +49,9 @@ var runCodeDefinition = func() ToolDefinition {
 		fmt.Fprintf(&sdk, "\nawait tools.%s({%s}) -> %s", name, strings.Join(fields, ", "), outputs[i])
 	}
 	return ToolDefinition{Name: RunCodeTool, Class: ClassWorkspaceRead, Approval: ApprovalAutomatic,
-		Description: "Run an async JavaScript function body in the current workspace. Branch on parsed tool results, then return a compact JSON value. SDK methods (? marks optional fields):" + sdk.String() +
-			"\nSet version='agent-code-tools.v1' on every call. Paths are workspace-relative, pattern is a slash-separated file glob, limit is 1..200, line numbers are 1-based and inclusive. grep takes a literal query by default, case_sensitive and regex are booleans. Each read has the native tool's permission checks and budget charge. Up to 16 reads, 15 seconds, 24 KiB returned. No system, network or module APIs.",
-		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["code"],"properties":{"code":{"type":"string","minLength":1,"maxLength":16384,"description":"Async JavaScript function body. Use the documented tools methods and return a JSON value."}}}`)}
+		Description: "Run read-only JavaScript to inspect the workspace. It cannot create or edit files. Each call starts fresh. Variables and generated content do not persist. Use workspace_change directly to write a deliverable. Send only code (up to 16384 UTF-8 bytes). Branch on parsed results and return a compact JSON value. Available SDK methods (? marks optional fields)" + sdk.String() +
+			"\nSet version='agent-code-tools.v1' on each SDK read. Paths are workspace-relative, pattern is a slash-separated file glob, limit is 1..200, line numbers are 1-based and inclusive. grep takes a literal query by default, case_sensitive and regex are booleans. Each read has the native tool's permission checks and budget charge. Up to 16 reads, 15 seconds, 24 KiB returned. No system, network or module APIs.",
+		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["code"],"properties":{"code":{"type":"string","minLength":1,"maxLength":16384,"x-maxBytes":16384,"description":"Async JavaScript function body, at most 16384 UTF-8 bytes. Use the read-only SDK and return a JSON value."}}}`)}
 }()
 
 // The program derives its permissions from the same turn's native read tools.
@@ -86,8 +86,11 @@ func decodeRunCode(payload json.RawMessage) (runCodePayload, error) {
 	if err := decodeStrictAgentCodePayload(payload, &input); err != nil {
 		return input, err
 	}
-	if strings.TrimSpace(input.Code) == "" || len(input.Code) > maxProgramSourceBytes {
-		return input, errors.New("run_code requires 1 to 16384 bytes of JavaScript")
+	if strings.TrimSpace(input.Code) == "" {
+		return input, inputFeedback("The required code field must contain a nonempty JavaScript function body.")
+	}
+	if len(input.Code) > maxProgramSourceBytes {
+		return input, inputFeedback(fmt.Sprintf("The code field exceeds the limit of %d UTF-8 bytes. Shorten the program or split the reads across calls.", maxProgramSourceBytes))
 	}
 	return input, nil
 }

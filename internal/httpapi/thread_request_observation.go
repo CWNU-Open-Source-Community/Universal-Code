@@ -75,7 +75,7 @@ func threadRequestObservationView(observation domain.ThreadRequestObservation) T
 		// Fixed allowlists, never expose provider or tool error bodies.
 		view.ErrorCode = "turn_failed"
 		switch observation.Failure.FailureStage {
-		case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse,
+		case domain.ThreadFailureToolRequestRejected, domain.ThreadFailureEmptyModelResponse, domain.ThreadFailurePaymentRequired,
 			domain.ThreadFailureInvalidModelResponse, domain.ThreadFailureReplayLimit, domain.ThreadFailureContextWindowExceeded, domain.ThreadFailureOutputLimit, domain.ThreadFailureFullPermissionNotReady:
 			view.FailureStage = observation.Failure.FailureStage
 		}

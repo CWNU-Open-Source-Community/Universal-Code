@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -275,6 +276,41 @@ func (b *anthropicReplayBuilder) consumeDelta(index int, raw json.RawMessage, de
 	return nil
 }
 
+var errAnthropicToolInput = errors.New("Anthropic tool input is not an unambiguous JSON object")
+
+// Only generated JSON errors are actionable by the model. An incomplete
+// stream, invalid envelope or ambiguous call identity is a protocol failure.
+func (b *anthropicReplayBuilder) rejectedToolProblem() string {
+	problem := ""
+	ids := make(map[string]bool)
+	for _, pending := range b.blocks {
+		if !pending.closed || pending.hasCitationDelta {
+			return ""
+		}
+		block := pending.block
+		if block.Type == "tool_use" {
+			if ids[block.ID] {
+				return ""
+			}
+			ids[block.ID] = true
+		}
+		if err := validateAnthropicReplayBlock(block, true); err != nil {
+			if !errors.Is(err, errAnthropicToolInput) {
+				return ""
+			}
+			if problem == "" {
+				problem = "The input was not an unambiguous JSON object."
+				var syntax *json.SyntaxError
+				var raw json.RawMessage
+				if err := json.Unmarshal(block.Input, &raw); errors.As(err, &syntax) {
+					problem = fmt.Sprintf("Invalid JSON near byte %d of %d.", syntax.Offset, len(block.Input))
+				}
+			}
+		}
+	}
+	return problem
+}
+
 func (b *anthropicReplayBuilder) endBlock(index int) error {
 	if b == nil || index < 0 || index >= len(b.blocks) || b.blocks[index].closed {
 		return errors.New("Anthropic replay stop has no active block")
@@ -285,7 +321,13 @@ func (b *anthropicReplayBuilder) endBlock(index int) error {
 	}
 	// A truncated or tool-free reply may omit a final signature. Complete
 	// private blocks are required by finish before any tool replay is accepted.
-	if validateAnthropicReplayBlock(pending.block, false) != nil {
+	if err := validateAnthropicReplayBlock(pending.block, false); err != nil {
+		if errors.Is(err, errAnthropicToolInput) {
+			// A stop was received. Do not allow any more deltas, or reuse
+			// the invalid input as a successfully closed replay.
+			pending.closed = true
+			return err
+		}
 		return errors.New("Anthropic replay content block is incomplete or invalid")
 	}
 	pending.closed = true
@@ -510,9 +552,11 @@ func validateAnthropicReplayBlock(block anthropicReplayBlock, complete bool) err
 		if block.Text != nil || block.Thinking != nil || block.Signature != nil || block.Data != nil ||
 			len(block.Citations) != 0 || validateAnthropicDirectCaller(block.Caller) != nil ||
 			validateAnthropicLocalToolset(block.ToolsetName) != nil ||
-			!replayIdentity(block.ID) || validateToolName(block.Name) != nil || len(block.Input) > MaxProviderToolPayloadSize ||
-			decodeAnthropicReplayJSON(block.Input, &object) != nil || object == nil {
+			!replayIdentity(block.ID) || validateToolName(block.Name) != nil || len(block.Input) > MaxProviderToolPayloadSize {
 			return errors.New("Anthropic tool block is invalid")
+		}
+		if decodeAnthropicReplayJSON(block.Input, &object) != nil || object == nil {
+			return errAnthropicToolInput
 		}
 	default:
 		return errors.New("Anthropic native content block is unsupported")

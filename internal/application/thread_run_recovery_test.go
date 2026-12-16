@@ -122,10 +122,14 @@ func TestThreadRunRecoveryFailsOldRunThenExplicitSubmitMaterializesSuccessor(t *
 			ThreadID:     threadRecord.ID,
 			Mode:         string(domain.RunExecutionPermissionAuto),
 			OperationKey: "thread-recovery-permission-0001", RequestedBy: "recovery_test_operator",
-			Reason: "use the Auto preference on the successor Run",
+			Reason: "use Auto for the current Run and its successor",
 		})
-	if err != nil || permissionChange.CurrentRunEffect != domain.ThreadExecutionPermissionDeferred {
-		t.Fatalf("successor permission preference=%+v err=%v", permissionChange, err)
+	if err != nil || permissionChange.CurrentRunEffect != domain.ThreadExecutionPermissionApplied || permissionChange.CurrentRunID != running.ID {
+		t.Fatalf("quiescent permission preference=%+v err=%v", permissionChange, err)
+	}
+	beforeRecovery, err := st.GetRunExecutionPermission(ctx, running.ID)
+	if err != nil || beforeRecovery.Mode != domain.RunExecutionPermissionAuto {
+		t.Fatalf("quiescent Run permission=%+v err=%v", beforeRecovery, err)
 	}
 	recovered, err := recoveryService.Recover(ctx, application.RecoverThreadRunRequest{
 		Version: domain.ThreadRunRecoveryProtocolVersion, ThreadID: threadRecord.ID,

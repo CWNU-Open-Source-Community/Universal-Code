@@ -32,6 +32,7 @@ func TestThreadStreamFailureStageAndLongFile(t *testing.T) {
 		charged     bool
 	}{
 		{"fragmented", "", true},
+		{"payment-after-write", domain.ThreadFailurePaymentRequired, false},
 		{"malformed", domain.ThreadFailureInvalidModelResponse, false},
 		{"oversized", domain.ThreadFailureReplayLimit, false},
 		{"private-only", domain.ThreadFailureOutputLimit, true},
@@ -65,13 +66,19 @@ func TestThreadStreamFailureStageAndLongFile(t *testing.T) {
 					return nil, err
 				}
 				n := requests.Add(1)
-				if n > 2 || (n > 1 && tc.stage != "") {
+				if n > 2 || (n > 1 && tc.stage != "" && tc.stage != domain.ThreadFailurePaymentRequired) {
 					return nil, fmt.Errorf("unexpected inference after failure")
 				}
 				if n == 2 && (!bytes.Contains(raw, []byte(fileedit.HashText(html))) || !bytes.Contains(raw, []byte("synthetic-private"))) {
 					t.Error("missing file receipt or bound private replay")
 				}
 				w := httptest.NewRecorder()
+				if n == 2 && tc.stage == domain.ThreadFailurePaymentRequired {
+					w.Header().Set("Retry-After", "1")
+					w.WriteHeader(http.StatusPaymentRequired)
+					_, _ = io.WriteString(w, "private-invalid")
+					return w.Result(), nil
+				}
 				w.Header().Set("Content-Type", "text/event-stream")
 				send := func(data string) { _, _ = io.WriteString(w, "data: "+data+"\n\n") }
 				send(fmt.Sprintf(`{"type":"message_start","message":{"id":"msg-%d","model":"deepseek-flash","usage":{"input_tokens":10,"output_tokens":0}}}`, n))
@@ -160,6 +167,11 @@ func TestThreadStreamFailureStageAndLongFile(t *testing.T) {
 			if tc.stage == "" {
 				if turnErr != nil || found || len(rounds) != 1 || requests.Load() != 2 || fileErr != nil || string(got) != html {
 					t.Fatalf("long turn status=%s stage=%q requests=%d rounds=%d fileBytes=%d error=%v", current.Status, failure.FailureStage, requests.Load(), len(rounds), len(got), turnErr)
+				}
+			} else if tc.stage == domain.ThreadFailurePaymentRequired {
+				if turnErr == nil || !strings.Contains(turnErr.Error(), "HTTP 402") || !found ||
+					failure.FailureStage != tc.stage || len(rounds) != 1 || requests.Load() != 2 || fileErr != nil || string(got) != html {
+					t.Fatalf("payment stage=%q requests=%d rounds=%d fileBytes=%d err=%v", failure.FailureStage, requests.Load(), len(rounds), len(got), turnErr)
 				}
 			} else if turnErr == nil || !found || failure.FailureStage != tc.stage || len(rounds) != 0 || requests.Load() != 1 || !os.IsNotExist(fileErr) {
 				t.Fatalf("failed turn status=%s stage=%q found=%t requests=%d rounds=%d fileErr=%v err=%v", current.Status, failure.FailureStage, found, requests.Load(), len(rounds), fileErr, turnErr)

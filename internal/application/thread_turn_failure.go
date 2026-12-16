@@ -43,6 +43,8 @@ func failedProductTurnError(failure domain.ThreadTurnFailure) error {
 			message = "The model's tool request was rejected before this batch executed. Earlier completed actions are preserved; send a new message to continue"
 		case domain.ThreadFailureEmptyModelResponse:
 			message = "The model returned no usable answer. This turn ended; earlier completed actions are preserved and you can send a new message to continue"
+		case domain.ThreadFailurePaymentRequired:
+			message = "The model provider requires payment (HTTP 402). Check the account balance or switch models. Completed work is saved."
 		case domain.ThreadFailureReplayLimit:
 			message = "The model response exceeded the local replay limit. Lower the reasoning effort or continue in smaller steps."
 		case domain.ThreadFailureInvalidModelResponse:

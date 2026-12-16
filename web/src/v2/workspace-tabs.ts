@@ -67,6 +67,7 @@ export interface ThreadWorkspaceState {
   tabs: WorkspaceTab[];
   activeTabID: string | null;
   lastFileTabID: string | null;
+  lastPreviewDelivery?: string;
   open: boolean;
   fullView: boolean;
   width: number;
@@ -217,6 +218,8 @@ function sanitizeThreadState(raw: unknown): ThreadWorkspaceState | null {
     tabs,
     activeTabID,
     lastFileTabID,
+    ...(typeof candidate.lastPreviewDelivery === "string" && candidate.lastPreviewDelivery
+      ? { lastPreviewDelivery: candidate.lastPreviewDelivery } : {}),
     open,
     fullView,
     width,
@@ -625,10 +628,17 @@ export function addWorkspaceFileTab(threadID: string, currentRunID?: string) {
 
 export function openWorkspaceFile(
   threadID: string,
-  target: { path: string; line?: number; runID?: string },
+  target: { path: string; line?: number; runID?: string; previewDelivery?: string },
   currentRunID?: string,
 ) {
   writeThreadWorkspaceState(threadID, (state) => {
+    // Recheck inside the IndexedDB transaction. The user may have switched
+    // tabs or collapsed an earlier delivery while the transcript was loading.
+    if (target.previewDelivery) {
+      if (state.lastPreviewDelivery === target.previewDelivery || state.notice) return state;
+      state = { ...state, lastPreviewDelivery: target.previewDelivery };
+      if (state.open || state.fullView || state.tabs.length >= maxTabsPerThread) return state;
+    }
     const normalizedPath = normalizeFilePath(target.path);
     const effectiveRunID = target.runID || currentRunID;
     const existing = state.tabs.find((tab): tab is WorkspaceFileTab =>

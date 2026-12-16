@@ -87,7 +87,7 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 		MaxTokens int               `json:"max_tokens"`
 	}
 	var calls atomic.Int32
-	recorded := make(chan wireRequest, 4)
+	recorded := make(chan wireRequest, 5)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var wire wireRequest
 		if err := json.NewDecoder(r.Body).Decode(&wire); err != nil {
@@ -96,14 +96,14 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 			return
 		}
 		n := calls.Add(1)
-		if n > 4 {
+		if n > 5 {
 			t.Error("unexpected extra model request")
 			http.Error(w, "unexpected request", http.StatusBadRequest)
 			return
 		}
 		recorded <- wire
 		w.Header().Set("Content-Type", "text/event-stream")
-		if n >= 3 {
+		if n >= 4 {
 			boundaryAnthropicText(w, rootActionResponse(domain.RootActionFinish, "Read both lines.", "", ""))
 			boundaryAnthropicEvent(w, map[string]any{"type": "message_delta",
 				"delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": 2}})
@@ -112,12 +112,19 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 		}
 		boundaryAnthropicEvent(w, map[string]any{"type": "message_start", "message": map[string]any{
 			"id": fmt.Sprintf("message-%d", n), "model": "model", "usage": map[string]any{"input_tokens": 2}}})
-		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_start", "index": 0,
+		index := 0
+		if n <= 2 {
+			boundaryAnthropicEvent(w, map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
+			boundaryAnthropicEvent(w, map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": "Checking the examples."}})
+			boundaryAnthropicEvent(w, map[string]any{"type": "content_block_stop", "index": 0})
+			index++
+		}
+		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_start", "index": index,
 			"content_block": map[string]any{"type": "tool_use", "id": fmt.Sprintf("read-%d", n), "name": "workspace_read", "input": map[string]any{}}})
-		args := fmt.Sprintf(`{"version":"agent-code-tools.v1","path":"README.md","start_line":%d,"end_line":%d}`, n, n)
-		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_delta", "index": 0,
+		args := fmt.Sprintf(`{"version":"agent-code-tools.v1","path":"README.md","start_line":%d,"end_line":%d}`, max(1, n-1), max(1, n-1))
+		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_delta", "index": index,
 			"delta": map[string]any{"type": "input_json_delta", "partial_json": args}})
-		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_stop", "index": 0})
+		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_stop", "index": index})
 		boundaryAnthropicEvent(w, map[string]any{"type": "message_delta",
 			"delta": map[string]any{"stop_reason": "tool_use"}, "usage": map[string]any{"output_tokens": 2}})
 		boundaryAnthropicEvent(w, map[string]any{"type": "message_stop"})
@@ -153,14 +160,14 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 	if _, err := service.Execute(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(recorded); got != 3 {
-		t.Fatalf("got %d Messages requests, want 3", got)
+	if got := len(recorded); got != 4 {
+		t.Fatalf("got %d Messages requests, want 4", got)
 	}
 	previous := <-recorded
 	if !bytes.Contains(previous.System, []byte("Pinned project action preferences")) {
 		t.Fatal("the request did not include the pinned project test guidance")
 	}
-	for round := 2; round <= 3; round++ {
+	for round := 2; round <= 4; round++ {
 		current := <-recorded
 		if previous.MaxTokens != current.MaxTokens || !bytes.Equal(previous.System, current.System) || !bytes.Equal(previous.Tools, current.Tools) {
 			t.Fatalf("round %d changed the fixed cap, instructions or unchanged tool schemas", round)
@@ -168,7 +175,13 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 		if len(current.Messages) != len(previous.Messages)+2 || !reflect.DeepEqual(previous.Messages, current.Messages[:len(previous.Messages)]) {
 			t.Fatalf("round %d changed the previous Messages request prefix (%d then %d messages)", round, len(previous.Messages), len(current.Messages))
 		}
-		line := []string{"first line", "second line"}[round-2]
+		if round == 2 && !bytes.Contains(current.Messages[len(current.Messages)-2], []byte("Checking the examples.")) {
+			t.Fatal("lost the public assistant preface before the native read")
+		}
+		if round == 3 && !bytes.Contains(current.Messages[len(current.Messages)-1], []byte("Execution feedback from the completed tool ledger")) {
+			t.Fatal("expected the second read to carry the repeated-read advisory")
+		}
+		line := []string{"first line", "first line", "second line"}[round-2]
 		if !bytes.Contains(current.Messages[len(current.Messages)-2], []byte(`"tool_use"`)) ||
 			!bytes.Contains(current.Messages[len(current.Messages)-1], []byte(`"tool_result"`)) ||
 			!bytes.Contains(current.Messages[len(current.Messages)-1], []byte(line)) {
@@ -194,7 +207,7 @@ func TestSupervisorDeepSeekMessagesKeepsNativeReadsAcrossTurns(t *testing.T) {
 		t.Fatal("the new user instruction must follow the historical tool pairs")
 	}
 	rounds, err := st.ListRunSupervisorToolRoundsPage(t.Context(), run.ID, 0, 8)
-	if err != nil || len(rounds) != 2 {
+	if err != nil || len(rounds) != 3 {
 		t.Fatalf("historical calls must not re-execute: rounds=%d err=%v", len(rounds), err)
 	}
 	if !strings.Contains(rounds[0].Calls[0].ResultJSON, `"root_fingerprint"`) {

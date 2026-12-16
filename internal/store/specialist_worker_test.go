@@ -17,7 +17,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
 )
 
-func workerToolFixture(t *testing.T, st *SQLiteStore, profile *domain.WorkerProfile, native ...llm.ToolCall) (domain.Run, domain.AgentNode, domain.AgentAttempt, domain.SpecialistToolBinding, domain.SpecialistToolCall, domain.RunExecutionLease) {
+func boundWorkerFixture(t *testing.T, st *SQLiteStore, profile *domain.WorkerProfile) (domain.Run, domain.AgentNode, domain.AgentAttempt, domain.SpecialistToolBinding, domain.RunExecutionLease) {
 	t.Helper()
 	ctx := t.Context()
 	_, run := createWorkItemTestRun(t, ctx, st, "worker tool source")
@@ -29,13 +29,10 @@ func workerToolFixture(t *testing.T, st *SQLiteStore, profile *domain.WorkerProf
 		t.Fatal(err)
 	}
 	admission := domain.SpecialistAdmission{AgentID: idgen.New("agent"), SessionID: idgen.New("sess"), RunID: run.ID, ParentAgentID: root.ID, Title: "worker", Skills: []string{"model.chat"}, TurnLimit: 2, TokenLimit: 128, ToolCallLimit: 2, CostLimitMicros: 700, MaxChildren: 2, CreatedAt: time.Now().UTC(), Worker: profile}
-	mode, name, payload := "worker", "command_runtime", `{"version":"command-runtime.v2","action":"list"}`
+	mode := "worker"
 	if profile == nil {
 		admission.AllowedReadPaths = []string{"."}
-		mode, name, payload = "read", "workspace_read", `{"version":"agent-code-tools.v1","path":"proof.txt","start_line":1,"end_line":2}`
-	}
-	if len(native) == 1 {
-		name, payload = native[0].Name, string(native[0].Arguments)
+		mode = "read"
 	}
 	child, _, err := st.AdmitSpecialist(ctx, admission, "worker-admission-operation")
 	if err != nil {
@@ -67,12 +64,27 @@ func workerToolFixture(t *testing.T, st *SQLiteStore, profile *domain.WorkerProf
 	if err = st.BindSpecialistTools(ctx, b); err != nil {
 		t.Fatal(err)
 	}
-	m := llm.ModelAttempt{Number: 1, TransportAttempt: 1, MaxAttempts: 1, Provider: "mock", Model: "model", Context: &llm.ModelContextAudit{TokenBudget: 1, EstimatedTokens: 1, Included: []llm.ModelContextSource{{Kind: "specialist_task_brief", SourceID: brief.TaskBrief.Fingerprint, Tokens: 1}}}}
-	if _, err = st.RecordSpecialistModelStarted(ctx, ref, m); err != nil {
+	return run, child, a, b, lease
+}
+
+func workerToolFixture(t *testing.T, st *SQLiteStore, profile *domain.WorkerProfile, native ...llm.ToolCall) (domain.Run, domain.AgentNode, domain.AgentAttempt, domain.SpecialistToolBinding, domain.SpecialistToolCall, domain.RunExecutionLease) {
+	t.Helper()
+	ctx := t.Context()
+	run, child, a, b, lease := boundWorkerFixture(t, st, profile)
+	ref := b.Ref
+	name, payload := "command_runtime", `{"version":"command-runtime.v2","action":"list"}`
+	if profile == nil {
+		name, payload = "workspace_read", `{"version":"agent-code-tools.v1","path":"proof.txt","start_line":1,"end_line":2}`
+	}
+	if len(native) == 1 {
+		name, payload = native[0].Name, string(native[0].Arguments)
+	}
+	m := llm.ModelAttempt{Number: 1, TransportAttempt: 1, MaxAttempts: 1, Provider: "mock", Model: "model", Context: &llm.ModelContextAudit{TokenBudget: 1, EstimatedTokens: 1, Included: []llm.ModelContextSource{{Kind: "specialist_task_brief", SourceID: b.BriefFingerprint, Tokens: 1}}}}
+	if _, err := st.RecordSpecialistModelStarted(ctx, ref, m); err != nil {
 		t.Fatal(err)
 	}
 	response := llm.ChatResponse{ToolCalls: []llm.ToolCall{{ID: "same-provider-call", Name: name, Arguments: json.RawMessage(payload)}}, Usage: llm.Usage{InputTokens: 2, OutputTokens: 2, TotalTokens: 4}}
-	if _, err = st.RecordSpecialistToolModelCompleted(ctx, ref, m, response, "worker input", policy.Decision{Allowed: true, Risk: "low", Reason: "allowed"}); err != nil {
+	if _, err := st.RecordSpecialistToolModelCompleted(ctx, ref, m, response, "worker input", policy.Decision{Allowed: true, Risk: "low", Reason: "allowed"}); err != nil {
 		t.Fatal(err)
 	}
 	c, err := st.GetSpecialistToolCall(ctx, ref, "same-provider-call")

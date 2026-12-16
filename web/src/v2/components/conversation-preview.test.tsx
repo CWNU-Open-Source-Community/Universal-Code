@@ -5,7 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { APIRequestError, type APIClient } from "../../api/client";
-import type { ThreadDetailView, ThreadMessageControlView, WorkspaceView } from "../../api/types";
+import type { ThreadDetailView, ThreadMessageControlView, ThreadTranscriptItemView, WorkspaceView } from "../../api/types";
+import { v2QueryKeys } from "../query-keys";
+import { resetWorkspaceTabsMemoryCache } from "../workspace-tabs";
 import { APPLICATION_PREVIEW_START_REQUEST, applicationPreviewRequestKey, type ApplicationPreviewRequest } from "../application-preview-request";
 import { V2Conversation } from "./conversation";
 
@@ -15,7 +17,7 @@ vi.mock("./permission-control", () => ({ V2PermissionControl: () => null }));
 vi.mock("./run-network-authority-control", () => ({ V2RunNetworkAuthorityControl: () => null }));
 vi.mock("./model-route-control", () => ({ V2ModelRouteControl: () => null }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); resetWorkspaceTabsMemoryCache(); vi.restoreAllMocks(); });
 
 function detail(threadID: string): ThreadDetailView {
   return { thread: { id: threadID, title: `Conversation ${threadID}`, status: "active",
@@ -52,6 +54,99 @@ async function requestStart() {
   fireEvent.click(await screen.findByRole("button", { name: "把启动要求放回草稿" }));
   return screen.findByRole("textbox", { name: "继续对话" });
 }
+
+function delivery(id: string, paths: string[], overrides: Partial<ThreadTranscriptItemView> = {}): ThreadTranscriptItemView {
+  return { version: "thread_transcript.v1", id, canonical_id: id, durable_call_id: id, kind: "tool_call", tool_name: "present",
+    activity_type: "delivery", status: "completed", durable: true, provisional: false, instruction_authorized: false,
+    run_id: "run-thread-a", run_ordinal: 1, sequence: 2, source: "harness", stage: "result", title: "Presented",
+    verifiable: true, created_at: "2026-11-25T00:00:00Z", presented_files: paths, ...overrides };
+}
+
+async function previewFixture(width: number) {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  const { queries, client, submitThreadTurn } = fixture();
+  const workspaceExplore = vi.fn(async (_workspace: string, path: string) => ({
+    workspace_id: "worktree", kind: "file", entries: [], path, content: "<h1>Page</h1>", redaction_count: 0,
+    returned_bytes: 13, total_bytes: 13, truncated: false, provenance: { source_kind: "workspace_file", content_sha256: "a".repeat(64) },
+  }));
+  Object.assign(client, { workspaceExplore, fileEditChangeSet: vi.fn().mockResolvedValue({ workspace_id: "worktree" }),
+    getFullCDPSession: vi.fn(), postControl: vi.fn(), hasFullCDPSessionControl: true });
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  input.focus();
+  const publish = (items: ThreadTranscriptItemView[]) => act(() => {
+    queries.setQueryData(v2QueryKeys.transcript("thread-a"), {
+      pages: [{ items, page: { limit: 100 }, requestID: "preview" }], pageParams: [""],
+    });
+  });
+  return { input, publish, client, workspaceExplore, submitThreadTurn };
+}
+
+it("previews the delivered HTML in its Run's worktree without stealing the composer or reopening a dismissed tab", async () => {
+  const { input, publish, client, workspaceExplore, submitThreadTurn } = await previewFixture(1320);
+  const receipt = delivery("present-1", ["diagram.svg", "demo.html"]);
+  publish([receipt]);
+  const first = await screen.findByTitle("预览 demo.html");
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("保留我的已有要求");
+  expect(client.fileEditChangeSet).toHaveBeenCalledWith("run-thread-a", expect.any(AbortSignal));
+  expect(workspaceExplore).toHaveBeenCalledExactlyOnceWith("worktree", "demo.html", expect.any(AbortSignal), "static");
+  expect(client.getFullCDPSession).not.toHaveBeenCalled();
+  expect(client.postControl).not.toHaveBeenCalled();
+  expect(submitThreadTurn).not.toHaveBeenCalled();
+  publish([delivery("present-2", ["demo.html"])]);
+  await waitFor(() => expect(screen.getByTitle("预览 demo.html")).not.toBe(first));
+  expect(workspaceExplore).toHaveBeenCalledTimes(2);
+  expect(screen.getAllByRole("tab", { name: "demo.html" })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "关闭文件面板" }));
+  expect(screen.queryByTitle("预览 demo.html")).toBeNull();
+  publish([delivery("present-2", ["demo.html"], { sequence: 3 })]);
+  await screen.findByRole("link", { name: "demo.html" });
+  expect(screen.queryByTitle("预览 demo.html")).toBeNull();
+  expect(workspaceExplore).toHaveBeenCalledTimes(2);
+});
+
+it("does not open historical, failed or provisional deliveries over the current task", async () => {
+  const { publish, workspaceExplore } = await previewFixture(1200);
+  publish([delivery("old", ["old.html"], { run_id: "other-run" }),
+    delivery("failed", ["failed.html"], { status: "failed" }),
+    delivery("pending", ["pending.svg"], { durable: false, provisional: true })]);
+  await screen.findByRole("link", { name: "pending.svg" });
+  expect(workspaceExplore).not.toHaveBeenCalled();
+  expect(document.querySelector("iframe")).toBeNull();
+});
+
+it("keeps narrow conversations usable and lets App preview open a delivered SVG without a service or CDP", async () => {
+  const { input, publish, client, workspaceExplore } = await previewFixture(480);
+  publish([delivery("small", ["art.svg"])]);
+  await screen.findByRole("link", { name: "art.svg" });
+  expect(input).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(workspaceExplore).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "应用预览" }));
+  const panel = await screen.findByRole("region", { name: "文件预览" });
+  fireEvent.click(within(panel).getByRole("button", { name: "art.svg" }));
+  expect(await screen.findByTitle("预览 art.svg")).toBeVisible();
+  expect(client.getFullCDPSession).not.toHaveBeenCalled();
+  expect(client.postControl).not.toHaveBeenCalled();
+});
+
+it("keeps the selected surface and lists a completed task's edited page when present was not called", async () => {
+  const { publish, client, workspaceExplore } = await previewFixture(1200);
+  const threadChanges = vi.fn().mockResolvedValue({ run_id: "run-thread-a", source_event_id: "final",
+    files: [{ path: "old.html", destination_path: "updated.html", operation: "move", edit_ids: ["1"] },
+      { path: "removed.svg", operation: "delete", edit_ids: ["2"] }] });
+  Object.assign(client, { threadChanges });
+  fireEvent.click(screen.getByRole("button", { name: "应用预览" }));
+  const files = await screen.findByRole("region", { name: "文件预览" });
+  publish([delivery("final", [], { kind: "model_update", source: "model", tool_name: undefined, detail: "已完成。",
+    task: { id: "task-1", input_message_id: "input", state: "completed", change_source_event_id: "final", final_message_id: "final" } })]);
+  const updated = await within(files).findByRole("button", { name: "updated.html" });
+  expect(threadChanges).toHaveBeenCalledExactlyOnceWith("thread-a", "run-thread-a", "final", expect.any(AbortSignal));
+  expect(within(files).queryByText("removed.svg")).toBeNull();
+  expect(workspaceExplore).not.toHaveBeenCalled();
+  fireEvent.click(updated);
+  expect(await screen.findByTitle("预览 updated.html")).toBeVisible();
+});
 
 it("keeps browser settings and status requests out of ordinary chatting", async () => {
   const { client } = fixture();

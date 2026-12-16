@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -184,6 +185,19 @@ func projectFileEditWithAuthorizationSourceTx(ctx context.Context, tx *sql.Tx,
 		payload["proposed_hash"] = edit.ProposedHash
 		payload["destination_original_hash"] = edit.DestinationOriginalHash
 		payload["destination_proposed_hash"] = edit.DestinationProposedHash
+		// Measure the event exactly as events.New encodes it. Escaped markup
+		// and both file versions can overflow the event even for bounded edits.
+		// The immutable proposal retains the full diff for review and replay.
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		if len(encoded) > maxStoreJSONPayloadBytes {
+			delete(payload, "diff")
+			payload["diff_omitted"] = true
+			payload["diff_bytes"] = len(edit.Diff)
+			payload["diff_sha256"] = session.ContentSHA256(edit.Diff)
+		}
 	}
 	return appendFileEditRunEventForSessionTx(ctx, tx, edit.SessionID, eventType, "fileedit_store", edit.ID, payload)
 }

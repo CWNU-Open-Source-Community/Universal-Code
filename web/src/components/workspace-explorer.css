@@ -237,6 +237,8 @@
 
 .explorer-view-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 2px;
   border-radius: var(--universal-code-radius-control, 10px);

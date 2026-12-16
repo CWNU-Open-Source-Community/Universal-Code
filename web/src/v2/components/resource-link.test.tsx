@@ -42,6 +42,27 @@ it("opens a delivered file in its recorded run with literal percent and hash cha
   await waitFor(() => expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path, runID: "historical-run" })));
 });
 
+it.each(["demo.html", "report.SVG"])("opens %s through the Run-bound explorer after native authorization", async (path) => {
+  const bridge = native();
+  bridge.ReadChatResource.mockResolvedValue({ version: "desktop_chat_resource.v1", name: path, relative_path: path,
+    path: `D:/project/${path}`, mime_type: "text/html", data_base64: btoa("<script></script>") });
+  const openFile = messages(`[查看成品](./${path})`);
+  fireEvent.click(screen.getAllByRole("link", { name: "查看成品" })[1]);
+  await waitFor(() => expect(openFile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path, runID: "historical-run" })));
+  expect(bridge.ReadChatResource).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path, run_id: "historical-run", workspace_id: "workspace" }));
+  expect(bridge.ChatResourceAction).not.toHaveBeenCalled();
+  expect(bridge.OpenExternalURL).not.toHaveBeenCalled();
+});
+
+it("requires the desktop bridge to authorize an absolute HTML path", async () => {
+  const bridge = native();
+  bridge.ReadChatResource.mockRejectedValueOnce(new Error("File must be inside this workspace"));
+  const openFile = messages("[查看成品](file:///D:/private/demo.html)");
+  fireEvent.click(screen.getAllByRole("link", { name: "查看成品" })[1]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("此路径不在这条消息的工作区内");
+  expect(openFile).not.toHaveBeenCalled();
+});
+
 it("opens both user and Agent web links through the desktop browser while retaining navigation protection", async () => {
   const bridge = native(), remove = installDesktopNavigationGuard();
   try {

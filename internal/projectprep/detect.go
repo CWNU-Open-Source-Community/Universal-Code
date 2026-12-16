@@ -19,35 +19,77 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
 
+// ErrTargetNotDirectory identifies an absent target or a regular file.
+// A missing workspace, denied access and link indirection remain distinct.
+var ErrTargetNotDirectory = errors.New("preparation target must be an existing directory")
+
+// CheckTargetDirectory applies Detect's directory checks without inspecting
+// manifests or selecting a test command for an already configured project.
+func CheckTargetDirectory(workspaceRoot, target string) error {
+	root, err := openTargetRoot(workspaceRoot, target)
+	if err != nil {
+		return err
+	}
+	return root.Close()
+}
+
+func openTargetRoot(workspaceRoot, target string) (*rootfs.ExactRoot, error) {
+	if err := (workspaceidentity.PathPolicy{}).Check(target); err != nil {
+		return nil, err
+	}
+	if !filepath.IsAbs(workspaceRoot) {
+		return nil, errors.New("preparation requires an absolute workspace root")
+	}
+	root, err := rootfs.OpenExactRoot(workspaceRoot)
+	if err != nil {
+		return nil, errors.New("preparation workspace is unavailable")
+	}
+	// Check ancestors before children. A link followed by a missing component
+	// is still indirection, not a correctable missing directory.
+	current := ""
+	for component := range strings.SplitSeq(target, "/") {
+		if component == "." {
+			continue
+		}
+		current = path.Join(current, component)
+		info, err := root.Lstat(filepath.FromSlash(current))
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && info.Mode().IsRegular()) {
+			root.Close()
+			return nil, ErrTargetNotDirectory
+		}
+		if err != nil || !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
+			root.Close()
+			return nil, errors.New("preparation target must be an existing directory without symlink indirection")
+		}
+	}
+	return root, nil
+}
+
 // Detect reads one explicit directory. It does not scan dependencies or execute
 // package-manager probes, and the rooted filesystem keeps reads inside the workspace.
 func Detect(ctx context.Context, workspaceRoot, target string) (Plan, error) {
+	return detect(ctx, workspaceRoot, target, false)
+}
+
+// DetectForTest requires a complete inspection. A partial inventory is useful
+// in the preparation UI, but cannot establish that a runnable test is absent.
+func DetectForTest(ctx context.Context, workspaceRoot, target string) (Plan, error) {
+	return detect(ctx, workspaceRoot, target, true)
+}
+
+func detect(ctx context.Context, workspaceRoot, target string, requireReadable bool) (Plan, error) {
 	if target == "" {
 		target = "."
 	}
 	plan := Plan{Version: ProtocolVersion, Target: target, Lockfiles: []File{}, Sources: []string{}, Packages: []Package{}, Issues: []string{}}
-	if err := (workspaceidentity.PathPolicy{}).Check(target); err != nil {
-		return plan, err
-	}
-	if !filepath.IsAbs(workspaceRoot) {
-		return plan, errors.New("preparation requires an absolute workspace root")
-	}
 	if err := ctx.Err(); err != nil {
 		return plan, err
 	}
-	root, err := rootfs.OpenExactRoot(workspaceRoot)
+	root, err := openTargetRoot(workspaceRoot, target)
 	if err != nil {
-		return plan, errors.New("preparation workspace is unavailable")
+		return plan, err
 	}
 	defer root.Close()
-	// Reject directory indirection as well as file links; no repository link
-	// chooses which project is reviewed.
-	for current := target; current != "."; current = path.Dir(current) {
-		info, err := root.Lstat(filepath.FromSlash(current))
-		if err != nil || !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
-			return plan, errors.New("preparation target must be an existing directory without symlink indirection")
-		}
-	}
 	reader := fileReader{ctx: ctx, root: root, target: target}
 	known := []string{"package.json", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "go.mod", "go.sum", "go.work", "Cargo.toml", "Cargo.lock", "pyproject.toml", "pylock.toml", "requirements.txt", "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock", "deno.json", "deno.jsonc", "composer.json", "composer.lock", "Gemfile", "Gemfile.lock", ".npmrc", ".nvmrc", ".node-version", ".tool-versions"}
 	files := make(map[string]sourceFile)
@@ -56,6 +98,9 @@ func Detect(ctx context.Context, workspaceRoot, target string) (Plan, error) {
 		if err != nil {
 			if ctx.Err() != nil {
 				return plan, ctx.Err()
+			}
+			if requireReadable {
+				return plan, errors.New("project test discovery could not safely inspect workspace manifests")
 			}
 			plan.Issues = append(plan.Issues, fmt.Sprintf("%s: %s", path.Join(target, name), err))
 			continue

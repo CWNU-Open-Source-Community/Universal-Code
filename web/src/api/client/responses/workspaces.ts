@@ -17,15 +17,17 @@ import type {
 } from "../../types";
 
 export function parseWorkspaceExplorer(value: unknown, workspaceID: string,
-  expectedPath: string): WorkspaceExplorerView {
+  expectedPath: string, preview?: "static"): WorkspaceExplorerView {
+  const staticPreview = preview === "static" && /\.(?:html?|svg)$/i.test(expectedPath);
+  const projectionLimit = staticPreview ? 256 * 1024 : 128 * 1024;
   if (!hasExactKeys(value, ["content", "entries", "kind", "path", "protocol_version",
     "provenance", "redaction_count", "returned_bytes", "root_path_exposed", "total_bytes",
     "truncated", "workspace_id"]) || value.protocol_version !== "workspace_explorer.v1" ||
     value.workspace_id !== workspaceID || value.path !== expectedPath ||
     (value.kind !== "directory" && value.kind !== "file") || !Array.isArray(value.entries) ||
     value.entries.length > 200 || typeof value.content !== "string" ||
-    value.content.length > 131_072 || !safeBoundedCount(value.total_bytes, Number.MAX_SAFE_INTEGER) ||
-    !safeBoundedCount(value.returned_bytes, 131_072) ||
+    value.content.length > projectionLimit || !safeBoundedCount(value.total_bytes, Number.MAX_SAFE_INTEGER) ||
+    !safeBoundedCount(value.returned_bytes, projectionLimit) ||
     !safeBoundedCount(value.redaction_count, 65_536) || typeof value.truncated !== "boolean" ||
     value.root_path_exposed !== false || !isRecord(value.provenance) ||
     !hasExactKeys(value.provenance, ["content_sha256", "instruction_authorized", "source_kind",
@@ -35,6 +37,7 @@ export function parseWorkspaceExplorer(value: unknown, workspaceID: string,
     (value.kind === "directory" && (value.content !== "" || value.total_bytes !== 0 ||
       value.returned_bytes !== 0 || value.provenance.source_kind !== "workspace_listing")) ||
     (value.kind === "file" && (value.entries.length !== 0 ||
+      (staticPreview && value.total_bytes > projectionLimit && !value.truncated) ||
       value.provenance.source_kind !== "workspace_file" ||
       new TextEncoder().encode(value.content).length !== value.returned_bytes))) {
     throw new APIRequestError("Workspace explorer response violated its bounded evidence contract",

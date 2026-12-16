@@ -19,16 +19,32 @@ func supervisorWorkspaceReadContextResult(call domain.SupervisorToolCall) (strin
 	if err := json.Unmarshal([]byte(call.ResultJSON), &envelope); err != nil {
 		return "", err
 	}
-	// Provenance, file hash and pagination remain in stdout. Keep unique audit
-	// fields in metadata and leave the stored result and its digest untouched.
-	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "encoding", "newline"} {
+	// Provenance, file hash and pagination remain in stdout. Keep the audit
+	// artifact ID, but avoid presenting unrelated execution digests next to
+	// the file content hash. Stored metadata is unchanged.
+	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "encoding", "newline", "artifact_stdout_sha256", "capability_generation"} {
 		delete(envelope.Metadata, key)
 	}
 	if envelope.Metadata["truncated"] == strconv.FormatBool(page["truncated"].(bool)) {
 		delete(envelope.Metadata, "truncated")
 	}
-	raw, err := marshalSupervisorToolResultEnvelope(envelope)
-	return string(raw), err
+	if text := page["content"].(string); strings.ContainsAny(text, "<>&") {
+		// Keep literal backslash sequences and any future numeric fields exact.
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(envelope.Stdout), &fields); err != nil {
+			return "", err
+		}
+		content, err := marshalSupervisorModelJSON(text)
+		if err != nil {
+			return "", err
+		}
+		fields["content"] = json.RawMessage(content)
+		envelope.Stdout, err = marshalSupervisorModelJSON(fields)
+		if err != nil {
+			return "", err
+		}
+	}
+	return marshalSupervisorModelJSON(envelope)
 }
 
 // A page is a prior, untrusted observation. Keeping it does not validate the

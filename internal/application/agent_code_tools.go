@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -506,15 +507,9 @@ func (e *AgentCodeToolExecutor) propose(ctx context.Context,
 			return fileedit.Edit{}, false, apperror.New(apperror.CodeConflict,
 				"workspace patch source changed after it was read")
 		}
-		proposedText = text
-		for _, replacement := range input.Replacements {
-			if count := strings.Count(proposedText, replacement.OldText); count != replacement.ExpectedOccurrences {
-				return fileedit.Edit{}, false, apperror.New(apperror.CodeConflict,
-					fmt.Sprintf("workspace patch expected %d occurrence(s), found %d",
-						replacement.ExpectedOccurrences, count))
-			}
-			proposedText = strings.ReplaceAll(proposedText, replacement.OldText,
-				replacement.NewText)
+		proposedText, err = applyWorkspaceReplacements(text, input.Replacements)
+		if err != nil {
+			return fileedit.Edit{}, false, err
 		}
 	case "replace":
 		if _, _, err := workspace.AgentCodeResolveWritePath(scope.WorkspaceRoot, input.Path, false); err != nil {
@@ -966,4 +961,73 @@ func (e *AgentCodeToolExecutor) checkProjectPaths(ctx context.Context, policy wo
 		}
 	}
 	return nil
+}
+
+// Replacements are sequential but the proposal is atomic. Name the failing
+// position without echoing source, paths, search strings or replacement data.
+func applyWorkspaceReplacements(text string, replacements []toolgateway.WorkspaceReplacement) (string, error) {
+	for i, replacement := range replacements {
+		count := strings.Count(text, replacement.OldText)
+		if count != replacement.ExpectedOccurrences {
+			hint := "Check that exact old_text in the current file and use a smaller patch."
+			if count == 0 {
+				if suggestion := workspacePatchContextHint(text, replacement); suggestion != "" {
+					hint = suggestion
+				}
+			}
+			return "", apperror.New(apperror.CodeConflict, fmt.Sprintf(
+				"workspace patch replacement %d of %d expected %d occurrence(s), found %d after earlier replacements. No changes were written. %s",
+				i+1, len(replacements), replacement.ExpectedOccurrences, count, hint))
+		}
+		text = strings.ReplaceAll(text, replacement.OldText, replacement.NewText)
+	}
+	return text, nil
+}
+
+// Look only for redundant context in the proposed edit, never a fuzzy
+// replacement. No source text or position leaves the executor. A candidate
+// is a diagnostic only: the original patch still fails atomically.
+func workspacePatchContextHint(text string, edit toolgateway.WorkspaceReplacement) string {
+	if edit.ExpectedOccurrences != 1 || edit.OldText == edit.NewText {
+		return ""
+	}
+	old, next := []rune(edit.OldText), []rune(edit.NewText)
+	hint := ""
+	for _, side := range []string{"trailing", "leading"} {
+		shared := 0
+		// The unchanged anchor must still cover a majority of old_text.
+		for shared < (len(old)-1)/2 && shared < len(next) {
+			i, j := shared, shared
+			if side == "trailing" {
+				i, j = len(old)-1-shared, len(next)-1-shared
+			}
+			if old[i] != next[j] {
+				break
+			}
+			shared++
+		}
+		trim := func(n int) string {
+			if side == "leading" {
+				return string(old[n:])
+			}
+			return string(old[:len(old)-n])
+		}
+		// A match stays a match as more common context is removed. Find
+		// the longest possible anchor without scanning once per character.
+		i := sort.Search(shared, func(i int) bool {
+			return strings.Contains(text, trim(i+1))
+		})
+		if i == shared {
+			continue
+		}
+		anchor := trim(i + 1)
+		if strings.TrimSpace(anchor) == "" || strings.Index(text, anchor) != strings.LastIndex(text, anchor) {
+			continue
+		}
+		if hint != "" {
+			return "" // Both sides match different possible targets.
+		}
+		hint = fmt.Sprintf("Omitting %d %s Unicode code point(s) shared by old_text and new_text yields one exact match in the draft. Verify the intended target before resubmitting.", i+1, side)
+	}
+	return hint
 }

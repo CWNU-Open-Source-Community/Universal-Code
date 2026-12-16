@@ -28,6 +28,7 @@ func TestThreadActivityToolKindCoversPublicNonCommandTools(t *testing.T) {
 		toolgateway.BrowserNavigateTool: "browser", toolgateway.BrowserSnapshotTool: "browser",
 		toolgateway.BrowserClickTool: "browser", toolgateway.BrowserTypeTool: "browser",
 		toolgateway.BrowserScreenshotTool: "browser", toolgateway.BrowserMoveTool: "browser",
+		toolgateway.BrowserScrollTool: "browser", toolgateway.BrowserKeyTool: "browser", toolgateway.BrowserUploadTool: "browser",
 	}
 	for name, want := range tests {
 		if got := threadActivityToolKind(name); got != want || threadActivityToolLabel(name) == "" {

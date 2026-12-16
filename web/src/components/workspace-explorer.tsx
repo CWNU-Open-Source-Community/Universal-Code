@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { ArrowLeft, File, Folder, FolderOpen, Paperclip, Pencil, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, File, Folder, FolderOpen, Paperclip, Pencil, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import type { WorkspaceExplorerView, WorkspaceSearchView } from "../api/types";
 import { formatBytes, formatWorkspacePathLabel } from "../lib/format";
@@ -11,15 +11,19 @@ import { WorkspaceFileQuote, type WorkspaceQuoteResult } from "./workspace-file-
 import { FileProposalEditor } from "./file-proposal-editor";
 import { useFileEditLeave } from "./file-edit-drafts";
 import { SafeMarkdown } from "./safe-markdown";
+import { staticPreviewFormat } from "../v2/application-preview-request";
+import { StaticPreview } from "../v2/components/static-preview";
 import "./workspace-explorer.css";
 
-export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
+export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, active = true, previewDelivery, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
   client: APIClient;
   workspaceID: string;
   runID?: string;
   runDetails?: ReactNode;
   initialPath?: string;
   initialLine?: number;
+  active?: boolean;
+  previewDelivery?: string;
   onSelectReference?: (file: WorkspaceExplorerView) => void;
   onPathChange?: (path: string) => void;
   onQuote?: (content: string) => WorkspaceQuoteResult;
@@ -27,8 +31,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
 }) {
   const { t } = useLocale();
   const leave = useFileEditLeave();
-  const [location, setLocation] = useState({ path: initialPath, line: initialLine, view: "source" as "source" | "preview" });
+  const [location, setLocation] = useState({ path: initialPath, line: initialLine, view: "auto" as "auto" | "source" | "preview" });
   const { path, line: highlightLine } = location;
+  const format = onSelectReference ? undefined : staticPreviewFormat(path);
   const highlightedLineRef = useRef<HTMLDivElement>(null);
   const explorerRef = useRef<HTMLElement>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -43,17 +48,21 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
       reported.path === initialPath && initialLine === undefined;
     reportedNavigation.current = undefined;
     if (!isNavigationEcho) {
-      setLocation({ path: initialPath, line: initialLine, view: "source" });
+      setLocation({ path: initialPath, line: initialLine, view: "auto" });
     }
     setSearchInput("");
     setSearchQuery("");
     operationKeys.current.clear();
     proposalSource.reset();
   }, [workspaceID, runID, initialPath, initialLine]);
+  const exploreKey = ["workspace", workspaceID, "explore", path];
   const query = useQuery({
-    queryKey: ["workspace", workspaceID, "explore", path],
-    queryFn: ({ signal }) => client.workspaceExplore(workspaceID, path, signal),
-    enabled: Boolean(workspaceID),
+    queryKey: format ? [...exploreKey, "static"] : exploreKey,
+    queryFn: ({ signal }) => format ? client.workspaceExplore(workspaceID, path, signal, "static")
+      : client.workspaceExplore(workspaceID, path, signal),
+    enabled: Boolean(workspaceID && (active || !format)),
+    // Recheck the bounded reader on activation, before executing cached content.
+    ...(format && { staleTime: 0, refetchOnWindowFocus: false }),
   });
   useEffect(() => {
     if (highlightLine && highlightedLineRef.current) {
@@ -80,12 +89,21 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const proposalSource = useMutation({
     mutationFn: (sourcePath: string) => client.issueFileEditProposalSource(runID, sourcePath),
   });
+  const [requestedDelivery, setRequestedDelivery] = useState(previewDelivery);
+  const refreshPending = Boolean(previewDelivery && previewDelivery !== requestedDelivery);
+  useEffect(() => {
+    // An in-flight read may predate the delivery. Keep the latest ID pending
+    // until it can start a separate read, without running the older response.
+    if (!refreshPending || !active || !format || proposalSource.data || query.fetchStatus !== "idle") return;
+    setRequestedDelivery(previewDelivery);
+    void query.refetch();
+  }, [previewDelivery, refreshPending, active, format, proposalSource.data, query.fetchStatus, query.refetch]);
   const parent = useMemo(() => parentPath(path), [path]);
   const source = query.data?.kind === "file" ? query.data.content : undefined;
   const lines = useMemo(() => source?.split("\n") ?? [], [source]);
   const navigate = (nextPath: string, nextLine?: number) => leave(() => {
     proposalSource.reset();
-    setLocation({ path: nextPath, line: nextLine, view: "source" });
+    setLocation({ path: nextPath, line: nextLine, view: "auto" });
     reportedNavigation.current = onPathChange && (nextPath !== initialPath || initialLine !== undefined)
       ? { workspaceID, runID, path: nextPath } : undefined;
     onPathChange?.(nextPath);
@@ -111,6 +129,11 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     {runDetails}
     <EmptyState>{t("未绑定项目。", "No project is bound.")}</EmptyState>
   </section>;
+  if (active && format && query.isPaused && !proposalSource.data) return <section className="workspace-explorer">
+    {runDetails}
+    <p role="status">{t("预览已暂停。恢复连接后将重新读取文件。", "Preview paused. The file will be read again when the connection returns.")}</p>
+    <button className="compact-command" onClick={() => navigate(parent)} type="button">{t("返回上级目录", "Return to parent")}</button>
+  </section>;
   if (query.isLoading) return <section className="workspace-explorer">
     {runDetails}
     <LoadingState label={t("正在加载工作区文件", "Loading Workspace files")} />
@@ -135,8 +158,11 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const pathLabel = formatWorkspacePathLabel(snapshot.path);
   const editing = proposalSource.data?.path === snapshot.path;
   const LocationIcon = snapshot.kind === "directory" ? FolderOpen : File;
-  const canAttach = !onSelectReference && runID && client.hasEvidenceAttachment;
-  const canPropose = !onSelectReference && runID && client.hasFileEditProposals &&
+  // Evidence and proposals still read the ordinary 64 KiB snapshot, whose digest
+  // may differ from the expanded static preview.
+  const canUseFileActions = !onSelectReference && runID && (!format || snapshot.total_bytes <= 64 * 1024);
+  const canAttach = canUseFileActions && client.hasEvidenceAttachment;
+  const canPropose = canUseFileActions && client.hasFileEditProposals &&
     !snapshot.truncated && snapshot.redaction_count === 0;
 
   const reading = snapshot.kind === "file" && !editing;
@@ -227,16 +253,21 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
         runID={runID} source={proposalSource.data} tools={toolbar} /> :
     snapshot.kind === "file" && (() => {
       const isMarkdown = /\.(md|markdown|mdown)$/iu.test(snapshot.path);
-      const showPreview = isMarkdown && location.view === "preview";
+      const blocked = Boolean(format && (snapshot.truncated || partial || snapshot.redaction_count !== 0));
+      const showPreview = !blocked && (format
+        ? location.view === "preview" || (location.view === "auto" && !highlightLine)
+        : isMarkdown && location.view === "preview");
       const lineOutOfRange = highlightLine !== undefined && (highlightLine < 1 || highlightLine > lines.length);
       const lineHighlighted = highlightLine !== undefined && highlightLine >= 1 && highlightLine <= lines.length;
       return <div className="explorer-file">
         <div className="explorer-file-summary">
-          {isMarkdown && <div className="explorer-view-switch" role="group" aria-label={t("文件视图", "File view")}>
+          {(isMarkdown || format) && <div className="explorer-view-switch" role="group" aria-label={t("文件视图", "File view")}>
             <button aria-pressed={!showPreview} className="compact-command" type="button"
               onClick={() => setLocation((current) => ({ ...current, view: "source" }))}>{t("源码", "Source")}</button>
-            <button aria-pressed={showPreview} className="compact-command" type="button"
+            <button aria-pressed={showPreview} className="compact-command" type="button" disabled={blocked}
               onClick={() => setLocation((current) => ({ ...current, view: "preview" }))}>{t("预览", "Preview")}</button>
+            {format && <button type="button" className="compact-command" aria-label={t("重新加载文件", "Reload file")}
+              disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" size={14} /></button>}
           </div>}
           {sourceInfo}
           {onQuote && <WorkspaceFileQuote key={JSON.stringify([workspaceID, runID, snapshot.path, snapshot.provenance.content_sha256])}
@@ -244,6 +275,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
             onQuote={onQuote} onReturnToDraft={onReturnToDraft} />}
           {partial && <span>{t(`已显示 ${formatBytes(snapshot.returned_bytes)}`, `${formatBytes(snapshot.returned_bytes)} shown`)} · {totalSize}</span>}
         </div>
+        {blocked && <div className="explorer-line-warning" role="status">
+          {t("文件已截断或脱敏，仅显示源码。", "This file was truncated or redacted. Only the source is shown.")}
+        </div>}
         {!showPreview && lineOutOfRange && <div className="explorer-line-warning" role="alert">
           {t(`定位到第 ${highlightLine} 行失败：超出当前显示范围（已显示 ${lines.length} 行${snapshot.truncated ? "，文件已截断" : ""}）`,
             `Failed to position line ${highlightLine}: out of loaded range (${lines.length} lines shown${snapshot.truncated ? ", truncated" : ""})`)}
@@ -251,7 +285,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
         {!showPreview && lineHighlighted && <div className="explorer-line-notice" role="status">
           {t(`已定位到第 ${highlightLine} 行`, `Positioned at line ${highlightLine}`)}
         </div>}
-        {showPreview ? <section className="explorer-markdown-preview" aria-label={t("Markdown 预览", "Markdown preview")}>
+        {showPreview && format ? active && !refreshPending && query.isSuccess && query.fetchStatus === "idle" && <StaticPreview
+          key={JSON.stringify([workspaceID, runID, path, query.dataUpdatedAt])} format={format} path={path} content={snapshot.content} />
+          : showPreview ? <section className="explorer-markdown-preview" aria-label={t("Markdown 预览", "Markdown preview")}>
           <SafeMarkdown>{snapshot.content}</SafeMarkdown>
         </section> : <SourceLines content={snapshot.content} lines={lines} path={snapshot.path}
           highlightLine={highlightLine} highlightedLineRef={highlightedLineRef} />}

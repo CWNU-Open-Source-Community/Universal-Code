@@ -62,6 +62,126 @@ func TestAgentBrowserGatewayRoutesV2WithoutLegacyFallback(t *testing.T) {
 	}
 }
 
+func TestAgentBrowserSpaceKeySchemaMatchesNormalization(t *testing.T) {
+	definition, ok := AgentBrowserToolDefinition(BrowserKeyTool)
+	if !ok || !strings.Contains(definition.Description, "Space is available only in a focused offline workspace preview") {
+		t.Fatal("missing preview-only Space guidance")
+	}
+	schema, err := jsonschema.CompileString("browser_key.json", string(definition.InputSchema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fields := range []string{
+		`"key":"Space"`, `"key":" "`, `"key":"space"`, `"key":"Spacebar"`, `"key":"x"`, `"key":"Shift+Space"`,
+		`"key":"Space","modifiers":2`, `"key":"Space","text":"x"`, `"key":"Space","value":"x"`,
+	} {
+		raw := []byte(`{"version":"browser_key.v2",` + fields + `}`)
+		var payload any
+		if err := json.Unmarshal(raw, &payload); err != nil {
+			t.Fatal(err)
+		}
+		_, err := NormalizeAgentBrowserPayload(BrowserKeyTool, raw)
+		valid := fields == `"key":"Space"`
+		if (err == nil) != valid || (schema.Validate(payload) == nil) != valid {
+			t.Fatalf("Space schema or normalization mismatch for %s: %v", raw, err)
+		}
+	}
+}
+
+func TestAgentBrowserPreviewEvidenceGuidance(t *testing.T) {
+	for _, name := range []ToolName{BrowserMoveTool, BrowserClickTool} {
+		definition, ok := AgentBrowserToolDefinition(name)
+		if !ok || !strings.Contains(definition.Description, "layout.viewport") || !strings.Contains(definition.Description, "screenshot.viewport") ||
+			!strings.Contains(definition.Description, "Never fill viewport with image_width or image_height") ||
+			!strings.Contains(definition.Description, "x * viewport.width/image_width and y * viewport.height/image_height") {
+			t.Fatalf("missing pointer viewport guidance for %s", name)
+		}
+	}
+	for _, name := range []ToolName{BrowserNavigateTool, BrowserScreenshotTool} {
+		definition, ok := AgentBrowserToolDefinition(name)
+		if !ok || !strings.Contains(definition.Description, "only if the model can receive pixels or the user explicitly requests a screenshot") ||
+			strings.Contains(definition.Description, "then browser_screenshot") || strings.Contains(definition.Description, "and request browser_screenshot") {
+			t.Fatalf("unconditional screenshot guidance for %s", name)
+		}
+	}
+	snapshot, _ := AgentBrowserToolDefinition(BrowserSnapshotTool)
+	for _, phrase := range []string{
+		"layout.images", "broken, pending and limited", "Sibling files are unavailable offline",
+		"layout.svg_parse.parsed", "excluding skipped or unsupported values", "layout.svg_parse.unparsed",
+		"ordinal starts at 1", "no failures among checked attributes", "truncated", "retest", "Missing hints do not establish full SVG validity",
+		"SVG outer boxes only", "layout.svg_groups.boxes", "rect=[x,y,width,height] in viewport CSS pixels",
+		"svg_groups.truncated", "cannot prove pixel visibility, occlusion or contact",
+		"layout.animations", "including zeros", "css_named_without_keyframes",
+		"layout.animations.svg_transform_overlaps", "transform keyframes use replace", "may override the same SVG element's transform attribute", "Check placement before editing",
+		"duration and @keyframes", "cannot verify canvas, SVG SMIL or scripted frame loops",
+	} {
+		if !strings.Contains(snapshot.Description, phrase) {
+			t.Fatalf("snapshot missing %q", phrase)
+		}
+	}
+}
+
+func TestAgentBrowserWorkspacePreviewNavigationSchemaAndPayload(t *testing.T) {
+	definition, ok := AgentBrowserToolDefinition(BrowserNavigateTool)
+	if !ok || !strings.Contains(definition.Description, "workspace_path") || !strings.Contains(definition.Description, "shared_current") ||
+		!strings.Contains(definition.Description, "workspace_path and viewport") || !strings.Contains(definition.Description, "viewport_mode=workspace_preview") ||
+		!strings.Contains(definition.Description, "image_width") || !strings.Contains(definition.Description, "image_height") ||
+		!strings.Contains(definition.Description, "sandboxed frame") || !strings.Contains(definition.Description, "layout and interactive refs") ||
+		!strings.Contains(definition.Description, "browser_screenshot") || strings.Contains(definition.Description, "reject viewport") {
+		t.Fatalf("navigation capabilities are missing or stale: %s", definition.Description)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("navigate.json", strings.NewReader(string(definition.InputSchema))); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := compiler.Compile("navigate.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		fields string
+		valid  bool
+	}{
+		{`"workspace_path":"预览/demo.html","viewport":{"width":1440,"height":950}`, true},
+		{`"workspace_path":"plot.SVG"`, true},
+		{`"url":"http://127.0.0.1:8000/","service_job_id":"job-1"`, true},
+		{`"workspace_path":"index.csv"`, false},
+		{`"workspace_path":null`, false},
+		{`"workspace_path":"index.html","viewport":null`, false},
+		{`"workspace_path":"index.html","viewport":{"width":239,"height":950}`, false},
+		{`"workspace_path":"index.html","url":"https://example.org/"`, false},
+		{`"workspace_path":"index.html","url":null`, false},
+		{`"workspace_path":"index.html","service_job_id":"job-1"`, false},
+		{`"workspace_path":"index.html","sensitive_intent":{"version":"browser_sensitive_intent.v1","effect":"external_write","target":"https://example.org/","description":"Publish","document_epoch":1}`, false},
+		{`"viewport":{"width":1440,"height":950}`, false},
+	} {
+		payload := `{"version":"browser_navigate.v2",` + tc.fields + `}`
+		var decoded any
+		if err := json.Unmarshal([]byte(payload), &decoded); err != nil {
+			t.Fatal(err)
+		}
+		canonical, err := NormalizeBrowserActionPayload(BrowserNavigateTool, json.RawMessage(payload))
+		if (err == nil) != tc.valid || (schema.Validate(decoded) == nil) != tc.valid {
+			t.Fatalf("normalization or schema mismatch for %s: %s, %v", payload, canonical, err)
+		}
+		if tc.valid {
+			second, err := NormalizeBrowserActionPayload(BrowserNavigateTool, canonical)
+			if err != nil || string(second) != string(canonical) {
+				t.Fatalf("unstable durable payload: %s => %s, %v", canonical, second, err)
+			}
+		}
+	}
+	for _, path := range []string{"../secret.html", "/absolute.html", "C:/users/page.html", "file:///x.html", "a\\b.html", "a//b.svg", "a/./b.html"} {
+		raw, _ := json.Marshal(AgentBrowserPayload{Version: "browser_navigate.v2", WorkspacePath: path})
+		if _, err := NormalizeBrowserActionPayload(BrowserNavigateTool, raw); err == nil {
+			t.Fatalf("invalid preview path accepted: %q", path)
+		}
+	}
+	if _, err := NormalizeBrowserActionPayload(BrowserSnapshotTool, json.RawMessage(`{"version":"browser_snapshot.v2","workspace_path":"file.svg"}`)); err == nil {
+		t.Fatal("preview path accepted on snapshot")
+	}
+}
+
 func TestAgentBrowserUploadPayloadRequiresSensitiveIntentAndBoundedPath(t *testing.T) {
 	sensitive := `"sensitive_intent":{"version":"browser_sensitive_intent.v1","effect":"external_write","target":"https://example.com/upload","description":"Attach the operator-selected workspace report to the support form","document_epoch":7}`
 	valid := []string{

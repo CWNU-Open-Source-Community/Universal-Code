@@ -47,6 +47,7 @@ type modelStreamAggregator struct {
 	stream            *llm.ItemStreamAccumulator
 	streamSequence    int
 	pendingBoundaries []llm.StreamBoundary
+	offeredTools      map[string]struct{}
 	observedUsage     *llm.Usage
 	observedToolCalls int
 	fileCallStarted   bool
@@ -62,6 +63,12 @@ func (s *AgentRunner) streamModel(ctx context.Context, checkpoint domain.Supervi
 		supervisor: s, checkpoint: checkpoint, attempt: attempt, ref: ref, live: live,
 		rootPreview:       newRootMessagePreviewer(s.checker),
 		commentaryPreview: newPublicCommentaryPreviewer(s.checker),
+	}
+	// Names can be published before their arguments have arrived. A provider
+	// may choose an arbitrary string, even for an ultimately rejected call.
+	aggregator.offeredTools = make(map[string]struct{}, len(request.Tools))
+	for _, tool := range request.Tools {
+		aggregator.offeredTools[tool.Name] = struct{}{}
 	}
 	responseID := llm.StableStreamID("response", checkpoint.RunID, checkpoint.AttemptID,
 		strconv.Itoa(attempt.Number))
@@ -240,6 +247,11 @@ func (a *modelStreamAggregator) acceptStreamEvents(items []llm.StreamEvent) erro
 				"item stream sequence moved backwards", nil)
 		}
 		a.streamSequence = item.Sequence
+		if _, offered := a.offeredTools[item.ToolName]; item.ToolName != "" && !offered {
+			// Only the live and durable progress views receive this copy.
+			// Preflight validates the original provider response unchanged.
+			item.ToolName = "redacted_tool"
+		}
 		if item.Type == llm.StreamToolCallStarted && item.ToolName == "workspace_change" {
 			a.fileCallStarted = true
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectprep"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
@@ -40,8 +41,20 @@ func (s *AgentRunner) bindCommandRuntimeCalls(ctx context.Context, calls []llm.T
 		if !ok {
 			return nil, errors.New("command runtime input pinning is unavailable")
 		}
-		calls[i].Authority, err = host.BindCommandToolAuthority(ctx, toolgateway.ToolName(calls[i].Name), calls[i].Authority, calls[i].Arguments)
+		name := toolgateway.ToolName(calls[i].Name)
+		calls[i].Authority, err = host.BindCommandToolAuthority(ctx, name, calls[i].Authority, calls[i].Arguments)
 		if err != nil {
+			// No member of this batch has been recorded or dispatched. Only
+			// known discovery outcomes can be corrected by the model. Never
+			// turn a lease, pinning, policy or host failure into a retry.
+			if name == toolgateway.RunTestsTool && ctx.Err() == nil {
+				switch {
+				case errors.Is(err, projectprep.ErrTargetNotDirectory):
+					return nil, rejectSupervisorToolCall(i, supervisorBatchConstraint("the test target must be an existing project directory, not a file. Use '.' only for a project with tests. For a standalone page use the available browser checks"))
+				case errors.Is(err, errNoDetectedProjectTest):
+					return nil, rejectSupervisorToolCall(i, supervisorBatchConstraint("no project test was detected in that directory. Do not retry this target. Verify the deliverable directly using available tools"))
+				}
+			}
 			return nil, err
 		}
 	}

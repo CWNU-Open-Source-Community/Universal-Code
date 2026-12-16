@@ -134,24 +134,32 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
 		base.ModelAttempt = int(intField(event.PayloadJSON, "model_attempt"))
 		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
-	case events.ModelCompletedEvent:
-		base.Kind, base.Title, base.Status = KindModelCall, "模型响应完成", "completed"
-		base.Model, base.ModelName = modelIdentity(event.PayloadJSON)
-		base.Detail = completedModelDetail(event.PayloadJSON, base.Model)
-		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
-		base.ModelAttempt = int(intField(event.PayloadJSON, "model_attempt"))
-		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
-		if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
-			base.Title = "上下文整理调用已结束"
-		}
-	case events.ModelFailedEvent:
-		base.Kind, base.Title, base.Status = KindModelCall, "模型调用失败", "failed"
+	case events.ModelCompletedEvent, events.ModelFailedEvent:
+		base.Kind = KindModelCall
 		base.Model, base.ModelName = modelIdentity(event.PayloadJSON)
 		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
 		base.ModelAttempt = int(intField(event.PayloadJSON, "model_attempt"))
 		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
-		if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
-			base.Title = "上下文整理调用未完成"
+		// The specialist ledger records a rejected proposal as a failed
+		// validation. The provider still completed a billable response.
+		feedback := stringField(event.PayloadJSON, "tool_feedback") != "" &&
+			(event.Type == events.ModelCompletedEvent || event.Source == "specialist_model_gateway")
+		switch {
+		case feedback:
+			// Keep the model-only diagnostic and rejected arguments private.
+			base.Title, base.Status = "工具请求未执行", "completed"
+			base.Detail = "本批请求未通过校验。" + completedModelDetail(event.PayloadJSON, base.Model)
+		case event.Type == events.ModelFailedEvent:
+			base.Title, base.Status = "模型调用失败", "failed"
+			if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
+				base.Title = "上下文整理调用未完成"
+			}
+		default:
+			base.Title, base.Status = "模型响应完成", "completed"
+			base.Detail = completedModelDetail(event.PayloadJSON, base.Model)
+			if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
+				base.Title = "上下文整理调用已结束"
+			}
 		}
 	case "session.context_compacted":
 		if event.Source != "context_manager" {
@@ -194,6 +202,9 @@ func projectEvent(event events.Event) (Item, bool) {
 			case "tool_request_rejected":
 				base.Title = "审批已保存，模型的工具请求无效"
 				base.Detail = "审批已保存，后续执行中的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留。"
+			case domain.ThreadFailurePaymentRequired:
+				base.Title = "审批已保存，模型服务要求付款"
+				base.Detail = "审批已保存。模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。"
 			case domain.ThreadFailureReplayLimit:
 				base.Title = "审批已保存，模型回复超出本地上限"
 				base.Detail = "审批已保存，后续回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。"
@@ -229,6 +240,9 @@ func projectEvent(event events.Event) (Item, bool) {
 			case "empty_model_response":
 				base.Title = "模型没有返回有效答复"
 				base.Detail = "模型没有返回有效答复，本轮已结束。此前已完成的操作已保留，可发送新消息继续。"
+			case domain.ThreadFailurePaymentRequired:
+				base.Title = "模型服务要求付款"
+				base.Detail = "模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。"
 			case domain.ThreadFailureReplayLimit:
 				base.Title = "模型回复超出本地上限"
 				base.Detail = "这次回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。"

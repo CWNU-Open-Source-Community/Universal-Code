@@ -36,6 +36,7 @@ export function modelCheckLabel(t: LocaleText, status: string) {
 export function modelCheckResultLabel(t: LocaleText, result: ProviderDiagnosticView | ModelHarnessQualificationView) {
   if (result.failure_reason === "none") return modelCheckLabel(t, result.status);
   const http = result.upstream_http_status;
+  if (http === 402) return t("模型服务要求付款（HTTP 402），请检查账户余额", "Payment required (HTTP 402). Check the account balance.");
   if ("suggested_transport" in result && result.suggested_transport === "openai_responses") {
     return t("此模型使用 OpenAI Responses", "This model uses OpenAI Responses") + (http ? ` · HTTP ${http}` : "");
   }

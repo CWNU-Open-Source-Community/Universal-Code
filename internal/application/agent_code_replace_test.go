@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
@@ -24,8 +26,9 @@ import (
 )
 
 func TestAgentCodeReplaceProposesThenAppliesExactWholeFile(t *testing.T) {
-	for _, content := range []string{"after\n", ""} {
-		t.Run(map[bool]string{true: "empty", false: "nonempty"}[content == ""], func(t *testing.T) {
+	// Check both sides of the former 90 KiB envelope, including escaped newlines.
+	for _, content := range []string{"after\n", "", strings.Repeat("云端骑行\n", 6400), strings.Repeat("云端骑行\n", 16000)} {
+		t.Run(fmt.Sprintf("bytes-%d", len(content)), func(t *testing.T) {
 			f := newAgentCodeReplaceFixture(t, true)
 			proposal := f.propose(t, content, "replace-proposal-0001")
 			if !proposal.ApplyAuthorized || proposal.Status != fileedit.StatusApplied || proposal.Operation != fileedit.OperationReplace || proposal.ApplyArguments.ExpectedAction != "replace" ||
@@ -62,7 +65,10 @@ func TestAgentCodeReplaceRejectsInvalidSourceAndBody(t *testing.T) {
 			receipt := sha256.Sum256([]byte(`{"content":"before\n","metadata":{"receipt":"read-only"}}`))
 			p["expected_sha256"] = hex.EncodeToString(receipt[:])
 		}},
-		{"content byte limit", func(p map[string]any) { p["content"] = strings.Repeat("界", toolgateway.MaxAgentCodeCreateBytes/3+1) }},
+		{"newlines exceed encoded limit", func(p map[string]any) {
+			p["content"] = strings.Repeat("云端骑行\n", toolgateway.MaxFileWritePayloadBytes/len("云端骑行\\n")+1)
+		}},
+		{"request byte limit", func(p map[string]any) { p["content"] = strings.Repeat("界", toolgateway.MaxFileWritePayloadBytes/3+1) }},
 		{"mixed patch fields", func(p map[string]any) { p["replacements"] = []any{} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -520,5 +526,67 @@ func (f *agentCodeReplaceFixture) assertFile(t *testing.T, body string) {
 	t.Helper()
 	if data, err := os.ReadFile(filepath.Join(f.root, "target.txt")); err != nil || string(data) != body {
 		t.Fatalf("file=%q want=%q err=%v", data, body, err)
+	}
+}
+
+func TestAgentCodeLargeCreateThroughThreadGateway(t *testing.T) {
+	for _, groups := range []int{8000, 22000} {
+		t.Run(fmt.Sprintf("groups-%d", groups), func(t *testing.T) { checkLargeCreateThroughThreadGateway(t, groups) })
+	}
+}
+func checkLargeCreateThroughThreadGateway(t *testing.T, groups int) {
+	st, run, root, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 3, MaxToolCalls: 4})
+	input.Content = "Create one self-contained index.html"
+	const filename = "index.html"
+	body := "<svg>" + strings.Repeat("<g>云</g>", groups) + "</svg>"
+	payload := `{"version":"agent-code-tools.v1","action":"create","path":"index.html","expected_sha256":"missing","content":"` + body + `"}`
+	provider := &boundaryJourneyProvider{}
+	provider.respond = func(_ context.Context, req llm.ChatRequest, step int) (*llm.ChatResponse, error) {
+		switch step {
+		case 1:
+			return toolResponse("create-page", "workspace_change", payload), nil
+		case 2:
+			for _, msg := range req.Messages {
+				// A small context can already have folded the large argument
+				// into its sealed observation. Native call IDs are remapped.
+				if msg.Role == "user" && strings.Contains(msg.Content, "tool-segment-receipt-") &&
+					strings.Contains(msg.Content, "recorded_applied") && strings.Contains(msg.Content, fileedit.HashText(body)) &&
+					!strings.Contains(msg.Content, "artifact_stdout_sha256") {
+					return textResponse(rootActionResponse(domain.RootActionFinish, "Created index.html.", "", "")), nil
+				}
+				for _, r := range msg.ToolResults {
+					if r.ToolCallID != "" && !r.IsError && strings.Contains(r.Content, fileedit.HashText(body)) && !strings.Contains(r.Content, "artifact_stdout_sha256") {
+						return textResponse(rootActionResponse(domain.RootActionFinish, "Created index.html.", "", "")), nil
+					}
+				}
+			}
+		}
+		return nil, fmt.Errorf("unexpected step %d or missing applied file version", step)
+	}
+	svc := toolBoundaryService(st, st, provider)
+	first, err := svc.Execute(t.Context(), input)
+	if err != nil || !first.ToolCalled {
+		t.Fatalf("gateway failed: %v", err)
+	}
+	replayed, err := svc.Execute(t.Context(), input)
+	if err != nil || !replayed.Replayed || len(provider.Requests()) != 2 {
+		t.Fatalf("resubmission replay=%v calls=%d err=%v", replayed.Replayed, len(provider.Requests()), err)
+	}
+	file, err := os.ReadFile(filepath.Join(root, filename))
+	if err != nil || string(file) != body {
+		t.Fatalf("created %d of %d bytes: %v", len(file), len(body), err)
+	}
+	edits, err := st.ListFileEdits(t.Context(), fileedit.ListFilter{SessionID: run.SessionID})
+	if err != nil || len(edits) != 1 || edits[0].Operation != fileedit.OperationCreate || edits[0].Status != fileedit.StatusApplied || edits[0].ProposedHash != fileedit.HashText(body) {
+		t.Fatalf("expected one persisted creation, got %d edits: %v", len(edits), err)
+	}
+	rounds, err := st.ListRunSupervisorToolRoundsPage(t.Context(), run.ID, 0, 4)
+	if err != nil || len(rounds) != 1 || !rounds[0].Complete() || len(rounds[0].Calls) != 1 {
+		t.Fatalf("invalid stored ledger: %v", err)
+	}
+	c := rounds[0].Calls[0]
+	var stored toolgateway.WorkspaceChangePayload
+	if json.Unmarshal([]byte(c.PayloadJSON), &stored) != nil || stored.Content != body || !strings.Contains(c.ResultJSON, "artifact_stdout_sha256") {
+		t.Fatal("audit trail lost original request or artifact digest")
 	}
 }

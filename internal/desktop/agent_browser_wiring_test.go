@@ -156,9 +156,8 @@ func TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 	if err != nil || profile.Profile != wantProfile {
 		t.Fatalf("ordinary chat default execution profile=%+v err=%v", profile, err)
 	}
-	// Match the live desktop sequence: finish the first Ask reply, then select
-	// Full in the existing chat. The running Ask epoch stays immutable, while
-	// the explicit confirmation must be ready for the next user input.
+	// Between replies there is no outstanding model dispatch. Full must
+	// take effect immediately without replacing the chat's current Run.
 	path := "/api/v1/threads/" + restrictedThread.Thread.ID + "/execution-permission"
 	confirmed := desktopControlRequest(plane.Handler(), http.MethodPost, path,
 		"desktop-agent-browser-after-reply-full",
@@ -166,16 +165,18 @@ func TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 	if confirmed.Code != http.StatusAccepted {
 		t.Fatalf("post-reply Full selection status=%d body=%s", confirmed.Code, confirmed.Body.String())
 	}
-	var pending httpapi.ThreadExecutionPermissionControlView
-	decodeDesktopControlData(t, confirmed, &pending)
-	if pending.ExecutionPermission.FullActivation != "active" || pending.CurrentRunEffect != "deferred" || pending.CurrentRunSynchronized || pending.CurrentRunMode != "ask" {
-		t.Fatalf("explicit Full was not ready for the next input: %+v", pending)
+	var applied httpapi.ThreadExecutionPermissionControlView
+	decodeDesktopControlData(t, confirmed, &applied)
+	if applied.CurrentRunID != restrictedThread.Run.ID || applied.CurrentRunEffect != "applied" ||
+		!applied.ExecutionPermission.AppliesToCurrentRun || applied.ExecutionPermission.FullActivation != "active" ||
+		applied.CurrentRunFullActivation != "active" || !applied.CurrentRunSynchronized || applied.CurrentRunMode != "full" {
+		t.Fatalf("confirmed Full did not take effect on the current Run: %+v", applied)
 	}
-	assertDesktopCurrentApproval(t, plane, permissionCapabilities, restrictedThread.Run.ID, domain.RunExecutionPermissionAsk)
+	assertDesktopCurrentApproval(t, plane, permissionCapabilities, restrictedThread.Run.ID, domain.RunExecutionPermissionFull)
 	var refreshed httpapi.ThreadExecutionPermissionControlView
 	decodeDesktopControlData(t, desktopAPIRequest(plane.Handler(), path), &refreshed)
-	if refreshed.ExecutionPermission.FullActivation != "active" || refreshed.CurrentRunSynchronized {
-		t.Fatalf("permission refresh lost the explicit future activation: %+v", refreshed)
+	if refreshed.CurrentRunID != restrictedThread.Run.ID || refreshed.CurrentRunFullActivation != "active" || refreshed.ExecutionPermission.FullActivation != "active" || !refreshed.CurrentRunSynchronized || refreshed.CurrentRunMode != "full" {
+		t.Fatalf("permission refresh lost the current activation: %+v", refreshed)
 	}
 	nextResponse := desktopControlRequest(plane.Handler(), http.MethodPost,
 		"/api/v1/threads/"+restrictedThread.Thread.ID+"/turns", "desktop-agent-browser-after-full-turn",
@@ -185,8 +186,8 @@ func TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 	}
 	var next httpapi.ThreadMessageControlView
 	decodeDesktopControlData(t, nextResponse, &next)
-	if next.RunID == restrictedThread.Run.ID || !next.ModelCalled || !next.ExecutionStarted {
-		t.Fatalf("Full successor did not execute the next real desktop input: %+v", next)
+	if next.RunID != restrictedThread.Run.ID || !next.ModelCalled || !next.ExecutionStarted {
+		t.Fatalf("Full on the current Run did not execute the next real desktop input: %+v", next)
 	}
 	assertDesktopCurrentApproval(t, plane, permissionCapabilities, next.RunID, domain.RunExecutionPermissionFull)
 	profile, err = plane.stateStore.GetRunExecutionProfile(t.Context(), next.RunID)
@@ -195,25 +196,25 @@ func TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 	}
 	var bound httpapi.ThreadExecutionPermissionControlView
 	decodeDesktopControlData(t, desktopAPIRequest(plane.Handler(), path), &bound)
-	if bound.ExecutionPermission.FullActivation != "active" || !bound.CurrentRunSynchronized || bound.CurrentRunMode != "full" {
-		t.Fatalf("Full successor did not bind the same desktop authority: %+v", bound)
+	if bound.CurrentRunID != restrictedThread.Run.ID || bound.CurrentRunFullActivation != "active" || bound.ExecutionPermission.FullActivation != "active" || !bound.CurrentRunSynchronized || bound.CurrentRunMode != "full" {
+		t.Fatalf("Full on the current Run did not bind the same desktop authority: %+v", bound)
 	}
 
 	requestMu.Lock()
 	captured := append([]desktopSourceWiringRequest(nil), modelRequests...)
 	requestMu.Unlock()
 	if len(captured) != 3 {
-		t.Fatalf("Supervisor model request count=%d, want Full, Ask and confirmed Full successor", len(captured))
+		t.Fatalf("Supervisor model request count=%d, want Full, Ask and confirmed Full", len(captured))
 	}
 	fullTools := desktopSourceWiringToolsByName(captured[0].Tools)
 	restrictedTools := desktopSourceWiringToolsByName(captured[1].Tools)
-	successorTools := desktopSourceWiringToolsByName(captured[2].Tools)
+	updatedTools := desktopSourceWiringToolsByName(captured[2].Tools)
 	for _, name := range []string{"workspace_read", "workspace_list", "workspace_grep", "workspace_change", "workspace_apply"} {
-		if _, found := successorTools[name]; !found {
-			t.Fatalf("confirmed Full successor omitted %s: %v", name, desktopSourceWiringToolNames(captured[2].Tools))
+		if _, found := updatedTools[name]; !found {
+			t.Fatalf("confirmed Full omitted %s: %v", name, desktopSourceWiringToolNames(captured[2].Tools))
 		}
 	}
-	if _, found := successorTools["command_runtime"]; found != (runtime.GOOS == "windows") {
+	if _, found := updatedTools["command_runtime"]; found != (runtime.GOOS == "windows") {
 		t.Fatalf("ordinary desktop command schema available=%t profile=%s", found, profile.Profile)
 	}
 	for _, name := range []string{"browser_navigate", "browser_scroll", "browser_key", "browser_upload"} {
@@ -231,8 +232,8 @@ func TestControlPlaneWiresOrdinaryAgentBrowserIntoModelRequests(t *testing.T) {
 			t.Fatalf("Ask browser tool %s available=%t: %v", name, restrictedFound,
 				desktopSourceWiringToolNames(captured[1].Tools))
 		}
-		if _, found := successorTools[name]; found != wantDefaultBrowser {
-			t.Fatalf("confirmed Full successor browser tool %s available=%t", name, found)
+		if _, found := updatedTools[name]; found != wantDefaultBrowser {
+			t.Fatalf("confirmed Full browser tool %s available=%t", name, found)
 		}
 	}
 	if !browserruntime.AgentBrowserPlatformAvailable() {

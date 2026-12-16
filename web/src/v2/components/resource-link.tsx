@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Copy, Download, ExternalLink, File, GitPullRequest, GitBranch, Globe, PanelsTopLeft } from "lucide-react";
 import { desktopBridgeAvailable } from "../../lib/desktop-bridge";
+import { staticPreviewFormat } from "../application-preview-request";
 import { fileLabel, nativeResourcesAvailable, openWebURL, parseProjectFileLink, previewWebURL, readChatResource, resourceAction, resourceErrorMessage, saveWebURL, shortWebLabel, webURL, type ChatResourceRef } from "../../lib/chat-resources";
 import { fileMenuItems, ResourceMenu, ResourceNotice, type MenuPosition, type ResourceMenuItem } from "./resource-menu";
 import { V2ImageViewer } from "./image-viewer";
@@ -59,6 +60,7 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile 
   const { t } = useLocale();
   const { workspaceID } = useContext(ChatResourceContext);
   const file = filePath === undefined ? parseProjectFileLink(href) : { path: filePath, line: undefined };
+  const workspacePreview = file && staticPreviewFormat(file.path);
   const url = file ? null : webURL(href);
   const trigger = useRef<HTMLAnchorElement>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
@@ -95,7 +97,9 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile 
       const data = await readChatResource(reference);
       path = data.relative_path;
       const media = data.mime_type.split(";")[0];
-      if (media === "image/png" || media === "image/jpeg" || media === "image/webp") {
+      // Keep the desktop Run/path authorization, but render HTML/SVG only
+      // from the explorer's bounded snapshot, never the raw resource bytes.
+      if (!workspacePreview && (media === "image/png" || media === "image/jpeg" || media === "image/webp")) {
         const blob = new Blob([Uint8Array.from(atob(data.data_base64), (c) => c.charCodeAt(0))], { type: media });
         const bitmap = await createImageBitmap(blob);
         try {
@@ -130,7 +134,7 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile 
     onKeyDown={(event) => { if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setHover(false); setNotice({ message: "", error: false }); setMenu({ x: rect.left, y: rect.bottom, trigger: event.currentTarget }); } }}>
     <Icon aria-hidden="true" />{rawLabel ? file ? fileLabel(file) : shortWebLabel(url!) : children}
   </a>
-    {hover && !menu && !notice.message && trigger.current && <FloatingPreview trigger={trigger.current} filePath={file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : undefined} fileRef={file ? reference : undefined}
+    {hover && !menu && !notice.message && trigger.current && <FloatingPreview trigger={trigger.current} filePath={file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : undefined} fileRef={file && !workspacePreview ? reference : undefined}
       url={url ?? undefined} onEnter={() => clearTimeout(timer.current)} onLeave={leave} onOpen={() => { void open().catch((error) => result(resourceErrorMessage(error, t), true)); }} />}
     {menu && <ResourceMenu position={menu} items={items} onClose={() => setMenu(null)} onResult={result} />}
     {notice.message && trigger.current && <ResourceNotice trigger={trigger.current} message={notice.message} error={notice.error}
@@ -157,7 +161,7 @@ export function ResourceImage({ src = "", alt: imageAlt, runID, onOpenFile }: { 
   const file = parseProjectFileLink(src);
   const resource = useQuery({ queryKey: ["chat-generated-image", workspaceID, runID, file?.path],
     queryFn: () => readChatResource({ workspace_id: workspaceID, run_id: runID, path: file!.path }),
-    enabled: Boolean(file && workspaceID && nativeResourcesAvailable()), retry: false, staleTime: 30_000 });
+    enabled: Boolean(file && !staticPreviewFormat(file.path) && workspaceID && nativeResourcesAvailable()), retry: false, staleTime: 30_000 });
   if (!file) return <img src={src} alt={alt} className="v2-resource-image" />;
   const media = resource.data?.mime_type.split(";")[0];
   return <ResourceLink href={src} runID={runID} onOpenFile={onOpenFile}>

@@ -1484,9 +1484,14 @@ func TestAgentRunnerRejectsNonAllowlistedToolCallsWithoutExecution(t *testing.T)
 	}
 	defer st.Close()
 	ctx := context.Background()
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		toolResponse("first", "shell_private_marker", `{"command":"echo private-command"}`),
+		toolResponse("second", "shell_private_marker", `{"command":"echo private-command-again"}`),
+		textResponse(rootActionResponse(domain.RootActionWait, "No commands ran. Which document should I review?", "", "Need document")),
+	}}
 	service := application.NewRunService(st)
 	_, run, err := service.Create(ctx, application.CreateRunRequest{
-		Goal: "do not execute tools", Profile: "code", ModelRoute: "tool-test/model", Budget: domain.Budget{MaxTurns: 2},
+		Goal: "do not execute tools", Profile: "code", ModelRoute: provider.Name() + "/model", Budget: domain.Budget{MaxTurns: 2},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1494,18 +1499,20 @@ func TestAgentRunnerRejectsNonAllowlistedToolCallsWithoutExecution(t *testing.T)
 	if _, err := service.Start(ctx, run.ID); err != nil {
 		t.Fatal(err)
 	}
-	router := llm.NewRouter(llm.ModelRef{Provider: "tool-test", Model: "model"})
-	router.RegisterProvider(toolCallProvider{})
-	supervisor := application.NewAgentRunner(st, router, policy.NewDefaultChecker())
+	supervisor := newToolLoopSupervisor(st, provider)
 	result, err := supervisor.Step(ctx, run.ID)
-	if apperror.CodeOf(err) != apperror.CodeFailedPrecondition {
-		t.Fatalf("unexpected tool-call rejection code=%s err=%v", apperror.CodeOf(err), err)
+	requests := provider.Requests()
+	if err != nil || len(requests) != 3 || result.Checkpoint.Phase != domain.SupervisorWaiting ||
+		result.RunStatus != domain.RunPaused || result.ToolCalls != 0 || result.ModelAttempts != 3 || result.ProtocolRepairs != 0 {
+		t.Fatalf("rejected calls did not allow a real wait: calls=%d result=%+v err=%v", len(requests), result, err)
 	}
-	if result.Checkpoint.Phase != domain.SupervisorTurnFailed || result.ToolCalls != 0 ||
-		result.ModelAttempts != 2 || result.ProtocolRepairs != 1 ||
-		!strings.Contains(result.Checkpoint.LastError, `provider requested unsupported supervisor tool "shell"`) {
-		t.Fatalf("tool-call failure was not checkpointed: %#v", result)
+	for _, req := range requests[1:] {
+		requireToolFeedback(t, req)
+		if hasToolSpec(req, "shell_private_marker") || hasToolResults(req) {
+			t.Fatal("unknown tool gained authority or an execution receipt")
+		}
 	}
+	assertNoRejectedToolInput(t, st, run, requests, "shell_private_marker", "private-command")
 	runs, err := st.ListToolRuns(ctx, toolrun.ListFilter{SessionID: run.SessionID})
 	if err != nil {
 		t.Fatal(err)
@@ -1521,17 +1528,9 @@ func TestAgentRunnerRejectsNonAllowlistedToolCallsWithoutExecution(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if countEventType(items, events.AgentTurnFailedEvent) != 1 ||
-		countEventType(items, events.AgentTurnCompletedEvent) != 0 ||
-		countEventType(items, events.ProtocolRepairRequestedEvent) != 1 {
-		t.Fatalf("unexpected failed-turn events: %#v", items)
-	}
-	finalized, err := supervisor.Finalize(ctx, run.ID, application.LifecycleOutcomeFailed, "tool call rejected")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if finalized.Run.Status != domain.RunFailed || finalized.Checkpoint.Phase != domain.SupervisorRunFailed {
-		t.Fatalf("failed turn did not finalize: %#v", finalized)
+	if countEventType(items, events.AgentTurnFailedEvent) != 0 || countEventType(items, events.SupervisorRunWaitingEvent) != 1 ||
+		countEventType(items, events.ProtocolRepairRequestedEvent) != 0 || countEventType(items, events.SupervisorRunCompletedEvent) != 0 {
+		t.Fatal("non-allowlisted tool calls changed the requested wait into failure or completion")
 	}
 }
 
@@ -2428,37 +2427,6 @@ func countEventType(items []events.Event, eventType string) int {
 	}
 	return count
 }
-
-type toolCallProvider struct{}
-
-func (toolCallProvider) Name() string { return "tool-test" }
-
-func (toolCallProvider) ListModels(context.Context) ([]llm.ModelInfo, error) {
-	return []llm.ModelInfo{{ID: "model", Provider: "tool-test"}}, nil
-}
-
-func (toolCallProvider) Chat(context.Context, llm.ChatRequest) (*llm.ChatResponse, error) {
-	return &llm.ChatResponse{
-		Text: "call a tool", Provider: "tool-test", Model: "model",
-		ToolCalls: []llm.ToolCall{{ID: "call-1", Name: "shell", Arguments: json.RawMessage(`{"command":"echo hi"}`)}},
-	}, nil
-}
-
-func (p toolCallProvider) StreamChat(ctx context.Context, req llm.ChatRequest) (<-chan llm.ChatChunk, error) {
-	response, err := p.Chat(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	chunks := make(chan llm.ChatChunk, 2)
-	chunks <- llm.ChatChunk{Text: response.Text}
-	chunks <- llm.FinalChatChunk(response)
-	close(chunks)
-	return chunks, nil
-}
-
-func (toolCallProvider) SupportsTools(string) bool    { return true }
-func (toolCallProvider) SupportsVision(string) bool   { return false }
-func (toolCallProvider) SupportsJSONMode(string) bool { return false }
 
 type secretResponseProvider struct {
 	text string

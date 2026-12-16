@@ -34,7 +34,9 @@ func specialistRequestWithContextReceipts(request llm.ChatRequest, rounds []doma
 		return request, nil
 	}
 	end := len(request.Messages)
-	limited := len(rounds) == domain.MaxSpecialistToolRounds
+	// Rejected proposals count toward the scheduling limit but have no
+	// native pair to project. Preserve the actual host instruction.
+	limited := end > 0 && request.Messages[end-1].Role == "system" && request.Messages[end-1].Content == specialistToolBoundaryInstruction
 	if limited {
 		end--
 	}
@@ -123,7 +125,7 @@ func fitSpecialistContext(request llm.ChatRequest, window llm.ContextWindow, lay
 }
 
 func (r *SubagentRunner) resolveSpecialistReceiptRead(ctx context.Context, call domain.SpecialistToolCall, run domain.Run, mission domain.Mission, child domain.AgentNode, attempt domain.AgentAttempt, executor *specialistWorkspaceExecutor, gateway *toolgateway.Gateway) error {
-	payload, err := json.Marshal(toolgateway.SpecialistToolPayload{Tool: call.Name, Arguments: json.RawMessage(call.PayloadJSON)})
+	payload, err := toolgateway.MarshalSpecialistToolPayload(toolgateway.SpecialistToolPayload{Tool: call.Name, Arguments: json.RawMessage(call.PayloadJSON)})
 	if err != nil {
 		return err
 	}
@@ -146,7 +148,7 @@ func (r *SubagentRunner) resolveSpecialistReceiptRead(ctx context.Context, call 
 	} else {
 		receipt = map[string]any{"status": call.Status, "result": json.RawMessage(outcome.Result.Stdout)}
 	}
-	raw, err := json.Marshal(receipt)
+	raw, err := marshalSpecialistReceipt(receipt, domain.MaxSupervisorToolResultBytes)
 	if err != nil {
 		return err
 	}

@@ -39,7 +39,7 @@ func (c workerToolCatalogue) normalizeCommandCalls(calls []llm.ToolCall) ([]llm.
 		}
 		payload, err := toolgateway.NormalizeCommandRuntimePayloadForAdapter(call.Arguments, authority.Adapter)
 		if err != nil {
-			return nil, err
+			return nil, &domain.SpecialistToolRejection{Index: index, Err: err}
 		}
 		out[index].Arguments = payload
 	}

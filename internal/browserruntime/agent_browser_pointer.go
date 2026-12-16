@@ -18,6 +18,17 @@ func (r *AgentBrowserRuntime) currentViewport(ctx context.Context) (AgentBrowser
 	if err != nil {
 		return AgentBrowserViewport{}, err
 	}
+	view, err := r.viewportInWorld(ctx, world)
+	r.mu.Lock()
+	preview := r.preview
+	r.mu.Unlock()
+	if err == nil && preview != nil && preview.fixed.Width != 0 && view != preview.fixed {
+		return AgentBrowserViewport{}, ErrAgentBrowserStaleReference
+	}
+	return view, err
+}
+
+func (r *AgentBrowserRuntime) viewportInWorld(ctx context.Context, world int64) (AgentBrowserViewport, error) {
 	var metrics struct {
 		Result struct {
 			Value struct{ Width, Height float64 }
@@ -35,7 +46,24 @@ func (r *AgentBrowserRuntime) currentViewport(ctx context.Context) (AgentBrowser
 
 const agentBrowserViewportFunction = `function(){return {width:innerWidth,height:innerHeight}}`
 
-func (r *AgentBrowserRuntime) inputAtEpoch(ctx context.Context, epoch uint64, params any) error {
+func (r *AgentBrowserRuntime) inputAtEpoch(ctx context.Context, epoch uint64, params map[string]any) error {
+	return r.inputMethodAtEpoch(ctx, epoch, "Input.dispatchMouseEvent", params)
+}
+
+func (r *AgentBrowserRuntime) inputMethodAtEpoch(ctx context.Context, epoch uint64, method string, params map[string]any) error {
+	if method == "Input.dispatchMouseEvent" {
+		geometry, err := r.previewGeometryAtEpoch(ctx, epoch)
+		if err == nil && geometry.Viewport.Width != 0 {
+			err = geometry.mapMouse(params)
+		}
+		if err != nil {
+			// A press was already dispatched if the release cannot be mapped.
+			if params["type"] == "mouseReleased" {
+				return r.unknown(err)
+			}
+			return err
+		}
+	}
 	r.mu.Lock()
 	if r.epoch != epoch {
 		r.mu.Unlock()
@@ -50,7 +78,7 @@ func (r *AgentBrowserRuntime) inputAtEpoch(ctx context.Context, epoch uint64, pa
 		r.epochCancel = nil
 		r.mu.Unlock()
 	}()
-	return r.input(op, "Input.dispatchMouseEvent", params)
+	return r.input(op, method, params)
 }
 
 func (r *AgentBrowserRuntime) pointer(ctx context.Context, p AgentBrowserPoint, click bool) (AgentBrowserInteraction, error) {
@@ -73,11 +101,13 @@ func (r *AgentBrowserRuntime) pointer(ctx context.Context, p AgentBrowserPoint, 
 	if err != nil {
 		return AgentBrowserInteraction{}, err
 	}
-	if viewport != p.Viewport {
-		return AgentBrowserInteraction{}, ErrAgentBrowserStaleReference
-	}
 	if err = r.check(op, p.DocumentEpoch); err != nil {
 		return AgentBrowserInteraction{}, err
+	}
+	// Only a known mismatch before the first input is safe to diagnose
+	// separately. A change after mouseMoved keeps the unknown outcome.
+	if viewport != p.Viewport {
+		return AgentBrowserInteraction{}, ErrAgentBrowserViewportMismatch
 	}
 	if err = r.inputAtEpoch(op, p.DocumentEpoch, map[string]any{"type": "mouseMoved", "x": p.X, "y": p.Y}); err != nil {
 		return AgentBrowserInteraction{}, err

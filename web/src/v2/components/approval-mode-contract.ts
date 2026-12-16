@@ -20,6 +20,12 @@ export interface ApprovalModeControlProps {
   // A pre-creation choice has no running Thread whose activation can be shown.
   selectionOnly?: boolean;
   effect?: string | null;
+  // An independent Run override has no transition scheduled.
+  currentRun?: {
+    mode: ExecutionApprovalMode;
+    switching: boolean;
+    fullActivation?: FullActivationState;
+  };
   // A user action only. Never call on mount, history load, or prop changes.
   // Full selection/reactivation must follow explicit confirmation in the UI.
   onRequestChange: (request: ApprovalModeSelectionRequest) => void;

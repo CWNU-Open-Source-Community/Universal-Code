@@ -209,3 +209,14 @@ func TestDetectionBoundsPathsFilesAndCancellation(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectTestDiscoveryRequiresReadableManifests(t *testing.T) {
+	root := fixture(t, map[string]string{"package.json": "bad\x00manifest"})
+	plan, err := projectprep.Detect(t.Context(), root, ".")
+	if err != nil || len(plan.Issues) == 0 || plan.Ready {
+		t.Fatalf("interactive discovery lost diagnostics: %v", err)
+	}
+	if _, err := projectprep.DetectForTest(t.Context(), root, "."); err == nil || strings.Contains(err.Error(), root) {
+		t.Fatalf("unsafe or missing discovery failure: %v", err)
+	}
+}

@@ -15067,6 +15067,8 @@ export interface components {
         ThreadExecutionPermissionControlView: {
             /** @enum {string} */
             current_run_effect?: "applied" | "paused_and_applied" | "deferred" | "no_active_run";
+            /** @enum {string} */
+            current_run_full_activation?: "inactive" | "active" | "unavailable";
             current_run_id?: string;
             /** @enum {string} */
             current_run_mode?: "conservative" | "workspace_access" | "approval" | "full_access" | "debug" | "ask" | "auto" | "full";
@@ -32193,6 +32195,8 @@ export interface operations {
             query?: {
                 /** @description Canonical Workspace-relative path returned by a previous explorer response; defaults to the root */
                 path?: string;
+                /** @description Use static for a bounded HTML or SVG preview up to 256 KiB. Omit for file references, edit proposals and evidence. */
+                preview?: "static";
             };
             header?: never;
             path: {

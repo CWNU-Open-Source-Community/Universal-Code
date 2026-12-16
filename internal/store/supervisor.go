@@ -901,23 +901,47 @@ func (s *SQLiteStore) RecordSupervisorModelCompletedWithRootActionRecovery(
 		discardedTrailingBytes, nil)
 }
 
+func supervisorModelCompletionPayload(checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt,
+	usage llm.Usage, toolCount int,
+) (map[string]any, error) {
+	if attempt.Purpose != "" {
+		return nil, apperror.New(apperror.CodeInvalidArgument, "auxiliary model completion requires its dedicated receipt")
+	}
+	if err := attempt.ValidateCompleted(); err != nil {
+		return nil, apperror.Wrap(apperror.CodeInvalidArgument, "invalid completed model attempt", err)
+	}
+	elapsedMillis, err := supervisorModelElapsedMillis(attempt.Elapsed)
+	if err != nil {
+		return nil, err
+	}
+	if _, _, _, err := supervisorUsage(usage); err != nil {
+		return nil, err
+	}
+	payload := map[string]any{
+		"turn": checkpoint.NextTurn, "attempt_id": checkpoint.AttemptID,
+		"model_attempt": attempt.Number, "transport_attempt": attempt.TransportNumber(),
+		"max_attempts": attempt.MaxAttempts, "protocol_repair": attempt.ProtocolRepair,
+		"tool_round": attempt.ToolRound,
+		"provider":   attempt.Provider, "model": attempt.Model, "outcome": attempt.Outcome,
+		"elapsed_millis": elapsedMillis, "usage": usage,
+		"stream_events": attempt.StreamEvents, "stream_bytes": attempt.StreamBytes,
+		"tool_call_count": toolCount,
+	}
+	addSupervisorMonetaryIdentity(payload, attempt)
+	if attempt.SupervisorAttemptID != "" {
+		payload["usage_unknown"] = supervisorModelUsageUnknown(usage)
+	}
+	return payload, nil
+}
+
 func (s *SQLiteStore) recordSupervisorModelCompleted(ctx context.Context,
 	checkpoint domain.SupervisorCheckpoint, attempt llm.ModelAttempt,
 	response llm.ChatResponse, discardedTrailingBytes int,
 	attribution *domain.AgentAttribution,
 ) (domain.SupervisorCheckpoint, error) {
-	if attempt.Purpose != "" {
-		return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "auxiliary model completion requires its dedicated receipt")
-	}
 	attempt = sanitizeModelAttempt(attempt)
-	if err := attempt.ValidateCompleted(); err != nil {
-		return domain.SupervisorCheckpoint{}, apperror.Wrap(apperror.CodeInvalidArgument, "invalid completed model attempt", err)
-	}
-	elapsedMillis, err := supervisorModelElapsedMillis(attempt.Elapsed)
+	payload, err := supervisorModelCompletionPayload(checkpoint, attempt, response.Usage, len(response.ToolCalls))
 	if err != nil {
-		return domain.SupervisorCheckpoint{}, err
-	}
-	if _, _, _, err := supervisorUsage(response.Usage); err != nil {
 		return domain.SupervisorCheckpoint{}, err
 	}
 	if response.Replay.RequiresPrivateAssistantHistory() && response.Text != response.Replay.AssistantText() {
@@ -925,7 +949,6 @@ func (s *SQLiteStore) recordSupervisorModelCompleted(ctx context.Context,
 	}
 	toolCalls := []llm.ToolCall(nil)
 	if len(response.ToolCalls) > 0 {
-		var err error
 		toolCalls, err = normalizeSupervisorToolCallsForStore(response.ToolCalls,
 			checkpoint.RunID, checkpoint.NextTurn, attempt.ToolRound+1)
 		if err != nil {
@@ -943,21 +966,7 @@ func (s *SQLiteStore) recordSupervisorModelCompleted(ctx context.Context,
 		return domain.SupervisorCheckpoint{}, apperror.Wrap(apperror.CodeInvalidArgument,
 			"invalid completed model output items", err)
 	}
-	payload := map[string]any{
-		"turn": checkpoint.NextTurn, "attempt_id": checkpoint.AttemptID,
-		"model_attempt": attempt.Number, "transport_attempt": attempt.TransportNumber(),
-		"max_attempts": attempt.MaxAttempts, "protocol_repair": attempt.ProtocolRepair,
-		"tool_round": attempt.ToolRound,
-		"provider":   attempt.Provider, "model": attempt.Model, "outcome": attempt.Outcome,
-		"elapsed_millis": elapsedMillis, "usage": response.Usage,
-		"stream_events": attempt.StreamEvents, "stream_bytes": attempt.StreamBytes,
-		"tool_call_count":    len(toolCalls),
-		"stream_response_id": responseID, "output_items": outputItems,
-	}
-	addSupervisorMonetaryIdentity(payload, attempt)
-	if attempt.SupervisorAttemptID != "" {
-		payload["usage_unknown"] = supervisorModelUsageUnknown(response.Usage)
-	}
+	payload["stream_response_id"], payload["output_items"] = responseID, outputItems
 	if discardedTrailingBytes > 0 {
 		payload["root_action_compatibility"] = map[string]any{
 			"version":                  "root_action_compatibility.v1",
@@ -1126,12 +1135,13 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 		// Both normal stream failures and failures with a usage receipt land
 		// here. Classify the primary attempt from its typed reason only.
 		// An explicit protocol or tool rejection has a more specific cause.
-		if attempt.Purpose == "" && !attempt.RetryPlanned && attempt.Outcome == llm.OutcomeInvalidResponse &&
-			payload["failure_stage"] == nil {
-			switch attempt.FailureReason {
-			case llm.ProviderFailureReplayLimit:
+		if attempt.Purpose == "" && !attempt.RetryPlanned && payload["failure_stage"] == nil {
+			switch {
+			case attempt.PaymentRequired:
+				payload["failure_stage"] = domain.ThreadFailurePaymentRequired
+			case attempt.Outcome == llm.OutcomeInvalidResponse && attempt.FailureReason == llm.ProviderFailureReplayLimit:
 				payload["failure_stage"] = domain.ThreadFailureReplayLimit
-			case llm.ProviderFailureProtocolIncompatible:
+			case attempt.Outcome == llm.OutcomeInvalidResponse && attempt.FailureReason == llm.ProviderFailureProtocolIncompatible:
 				payload["failure_stage"] = domain.ThreadFailureInvalidModelResponse
 			}
 		}
@@ -1140,8 +1150,9 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 		(len(options.ToolCalls) == 0 && !options.Replay.RequiresPrivateAssistantHistory())) {
 		return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "provider replay requires a supported successful primary response")
 	}
-	if options.RejectedToolRequest != nil && (eventType != events.ModelFailedEvent || options.AccountingOnly || attempt.Purpose != "" || len(options.ToolCalls) != 0 || options.Replay != nil) {
-		return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "rejection diagnostics require a non-executable primary protocol failure")
+	toolFeedback := eventType == events.ModelCompletedEvent && options.RejectedToolRequest != nil
+	if options.RejectedToolRequest != nil && (options.AccountingOnly || attempt.Purpose != "" || len(options.ToolCalls) != 0 || options.Replay != nil) {
+		return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "rejection diagnostics require a non-executable primary response")
 	}
 	if err := checkpoint.Validate(); err != nil {
 		return domain.SupervisorCheckpoint{}, err
@@ -1217,7 +1228,7 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 		return domain.SupervisorCheckpoint{}, err
 	}
 	if (eventType == events.ModelCompletedEvent && completed) || (eventType == events.ModelFailedEvent && failed) {
-		if eventType == events.ModelFailedEvent && !options.AccountingOnly {
+		if !options.AccountingOnly && attempt.Purpose == "" {
 			if err := requireSupervisorToolRejectionReplayTx(ctx, tx, checkpoint, attempt, options.RejectedToolRequest); err != nil {
 				return domain.SupervisorCheckpoint{}, err
 			}
@@ -1227,7 +1238,7 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 				return domain.SupervisorCheckpoint{}, err
 			}
 		}
-		if attempt.Purpose == llm.ModelPurposeContextCompaction || attempt.SupervisorAttemptID != "" {
+		if toolFeedback || attempt.Purpose == llm.ModelPurposeContextCompaction || attempt.SupervisorAttemptID != "" {
 			if err := requireSupervisorCompactionTerminalReplayTx(ctx, tx, run.ID, subject, eventType, payload); err != nil {
 				if options.AccountingOnly && options.Usage != nil && current.AttemptID == checkpoint.AttemptID && current.NextTurn == checkpoint.NextTurn && current.LeaseID == checkpoint.LeaseID && current.LeaseGeneration == checkpoint.LeaseGeneration {
 					acknowledged, lookupErr := supervisorAccountingUsageAcknowledgedTx(ctx, tx, run.ID, subject, attempt, *options.Usage, payload)
@@ -1293,19 +1304,25 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 	continuationRepair = continuationRepair && current.RepairPhase == domain.ProtocolRepairPending && attempt.ProtocolRepair == 1
 	_, textToolRepair := domain.SupervisorTextToolRepairRound(current.RepairReason)
 	textToolRepair = textToolRepair && current.RepairPhase == domain.ProtocolRepairPending && attempt.ProtocolRepair == 1
-	if len(options.ToolCalls) > 0 && (eventType != events.ModelCompletedEvent || options.Usage == nil ||
+	if (len(options.ToolCalls) > 0 || toolFeedback) && (eventType != events.ModelCompletedEvent || options.Usage == nil ||
 		(attempt.ProtocolRepair != 0 && !toolRequestRepair && !continuationRepair && !textToolRepair) || options.RepairPhase != domain.ProtocolRepairNone) {
 		return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument,
 			"supervisor tool calls require a successful primary response or a pending Go-validated tool correction")
 	}
-	if !options.AccountingOnly && eventType == events.ModelCompletedEvent && toolRequestRepair && len(options.ToolCalls) == 0 {
+	if toolFeedback {
+		if err := requireSupervisorToolFeedbackSourceTx(ctx, tx, current, attempt); err != nil {
+			return domain.SupervisorCheckpoint{}, err
+		}
+	}
+	if !options.AccountingOnly && !toolFeedback && eventType == events.ModelCompletedEvent && toolRequestRepair && len(options.ToolCalls) == 0 {
 		corrected, err := supervisorToolRequestRepairHasResultTx(ctx, tx, current, rejectedRound)
 		if err != nil {
 			return domain.SupervisorCheckpoint{}, err
 		}
 		if !corrected {
-			return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument,
-				"tool request repair requires a corrected tool batch result before a text-only completion")
+			if err := requireSupervisorToolRepairBoundaryTx(ctx, tx, current, attempt, rejectedRound); err != nil {
+				return domain.SupervisorCheckpoint{}, err
+			}
 		}
 	}
 	if options.AccountingOnly && (len(options.ToolCalls) > 0 || options.Attribution != nil || options.RepairPhase != domain.ProtocolRepairNone) {
@@ -1465,6 +1482,19 @@ func supervisorModelPurposeCountForSteeringTx(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return 0, err
 	}
+	// A completed rejection changes the next request even without a tool
+	// execution. Retries after it still count against that request's limit.
+	var feedbackThrough int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(json_extract(payload_json,'$.model_attempt')),0)
+		FROM run_events WHERE run_id=? AND source='model_gateway' AND type=?
+		AND json_extract(payload_json,'$.attempt_id')=? AND json_extract(payload_json,'$.turn')=?
+		AND json_extract(payload_json,'$.protocol_repair')=? AND json_extract(payload_json,'$.tool_round')=?
+		AND COALESCE(json_extract(payload_json,'$.steering_sequence'),0)=?
+		AND json_type(payload_json,'$.tool_feedback')='text'`, checkpoint.RunID, events.ModelCompletedEvent,
+		checkpoint.AttemptID, checkpoint.NextTurn, protocolRepair, toolRound, steeringSequence).Scan(&feedbackThrough); err != nil {
+		return 0, err
+	}
+	recoveredThrough = max(recoveredThrough, feedbackThrough)
 	rows, err := tx.QueryContext(ctx, `SELECT payload_json FROM run_events WHERE run_id = ? AND type = ? AND source = ?
 		AND subject_id LIKE ? ORDER BY sequence`, checkpoint.RunID, events.ModelStartedEvent, "model_gateway",
 		supervisorModelSubjectPrefix(checkpoint)+"%")
@@ -2153,17 +2183,18 @@ func requireRunModeAllowsCompletionTx(ctx context.Context, tx *sql.Tx, runID str
 
 func requireLatestSupervisorModelCompletedTx(ctx context.Context, tx *sql.Tx, runID string, checkpoint domain.SupervisorCheckpoint) error {
 	var eventType string
-	if err := tx.QueryRowContext(ctx, `SELECT type FROM run_events
+	var feedback bool
+	if err := tx.QueryRowContext(ctx, `SELECT type,json_type(payload_json,'$.tool_feedback') IS NOT NULL FROM run_events
 		WHERE run_id = ? AND source = ? AND subject_id LIKE ? AND type IN (?, ?, ?)
 		AND COALESCE(json_extract(payload_json,'$.purpose'),'')=''
 		ORDER BY sequence DESC LIMIT 1`, runID, "model_gateway", supervisorModelSubjectPrefix(checkpoint)+"%",
-		events.ModelStartedEvent, events.ModelCompletedEvent, events.ModelFailedEvent).Scan(&eventType); err != nil {
+		events.ModelStartedEvent, events.ModelCompletedEvent, events.ModelFailedEvent).Scan(&eventType, &feedback); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return apperror.New(apperror.CodeFailedPrecondition, "supervisor turn has no completed model attempt")
 		}
 		return err
 	}
-	if eventType != events.ModelCompletedEvent {
+	if eventType != events.ModelCompletedEvent || feedback {
 		return apperror.New(apperror.CodeFailedPrecondition, "latest supervisor model attempt is not completed")
 	}
 	return nil

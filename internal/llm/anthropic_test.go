@@ -686,3 +686,32 @@ func TestAnthropicCompatibleProviderDoesNotForwardCredentialsAcrossRedirects(t *
 		t.Fatal("Provider followed a redirect and exposed credential headers")
 	}
 }
+
+func TestAnthropicOfficialFlashVision(t *testing.T) {
+	const origin = "https://api.deepseek.com/anthropic"
+	for _, tc := range []struct {
+		name, endpoint, model string
+		runtime               HTTPProviderRuntime
+		want                  VisionSupport
+	}{
+		{"deepseek", origin, "deepseek-flash", nil, VisionSupported},
+		{"deepseek", origin, "deepseek-v4-flash", nil, VisionSupported},
+		{"deepseek", origin, "deepseek-v4-pro", nil, VisionUnknown},
+		{"deepseek", origin + "/custom", "deepseek-flash", nil, VisionUnknown},
+		{"deepseek", "https://proxy.example/anthropic", "deepseek-flash", nil, VisionUnknown},
+		{"custom", origin, "deepseek-flash", nil, VisionUnknown},
+		{"deepseek", origin, "deepseek-flash", imageTestRuntime{}, VisionUnknown},
+		{"deepseek", origin, "image-model", imageTestRuntime{state: VisionUnsupported}, VisionUnsupported},
+	} {
+		p := &AnthropicCompatibleProvider{name: tc.name, baseURL: tc.endpoint, runtime: tc.runtime}
+		got := p.DescribeVision(tc.model)
+		if got.State != tc.want || tc.want == VisionSupported && got.Source != "provider_metadata" {
+			t.Fatalf("%s %s %s: vision=%+v want %s", tc.name, tc.endpoint, tc.model, got, tc.want)
+		}
+		msg := Message{Role: "user", Images: []ImagePart{testImagePart(t, 1)}}
+		err := validateRequestImages(p, tc.model, []Message{msg})
+		if (err == nil) != (tc.want == VisionSupported) {
+			t.Fatalf("image admission for %s: %v", tc.model, err)
+		}
+	}
+}

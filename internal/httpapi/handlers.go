@@ -421,19 +421,25 @@ func (a *API) workspaceSearch(request *http.Request,
 func (a *API) workspaceExplorer(request *http.Request,
 	workspaceID string,
 ) (any, *Page, error) {
-	if err := validateSingleQueryValues(request.URL.Query(), "path"); err != nil {
+	values, err := url.ParseQuery(request.URL.RawQuery)
+	if err != nil {
+		return nil, nil, apperror.New(apperror.CodeInvalidArgument, "workspace explorer query is invalid")
+	}
+	if err := validateSingleQueryValues(values, "path", "preview"); err != nil {
 		return nil, nil, err
 	}
-	requestedPath, present := "", false
-	if items, ok := request.URL.Query()["path"]; ok {
-		present = true
-		if len(items) == 1 {
-			requestedPath = items[0]
-		}
-	}
-	if present && requestedPath == "" {
+	requestedPath := values.Get("path")
+	if items, ok := values["path"]; ok && (len(items) != 1 || requestedPath == "") {
 		return nil, nil, apperror.New(apperror.CodeInvalidArgument,
 			"query parameter \"path\" must appear exactly once and cannot be empty")
+	}
+	explore := workspace.Explore
+	if items, ok := values["preview"]; ok {
+		if len(items) != 1 || items[0] != "static" {
+			return nil, nil, apperror.New(apperror.CodeInvalidArgument,
+				"query parameter \"preview\" must appear exactly once with value \"static\"")
+		}
+		explore = workspace.ExplorePreview
 	}
 	registered, err := a.store.GetWorkspaceInfo(request.Context(), workspaceID)
 	if err != nil {
@@ -443,7 +449,7 @@ func (a *API) workspaceExplorer(request *http.Request,
 		return nil, nil, apperror.New(apperror.CodeInternal,
 			"workspace lookup returned a mismatched identity")
 	}
-	snapshot, err := workspace.Explore(registered.RootPath, registered.ID, requestedPath)
+	snapshot, err := explore(registered.RootPath, registered.ID, requestedPath)
 	if err != nil {
 		return nil, nil, err
 	}

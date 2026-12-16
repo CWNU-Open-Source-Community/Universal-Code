@@ -172,6 +172,8 @@ func rejectIncompatibleHistoricalFixture(ctx context.Context, source *SQLiteStor
 		table, where string
 	}{
 		{173, "run_supervisor_tool_rejections", "1"},
+		{243, "specialist_tool_feedback", "1"},
+		{244, "thread_permission_applications", "1"},
 		{176, "run_supervisor_assistant_replay", "1"},
 		{176, "run_supervisor_assistant_replay_bindings", "1"},
 		{175, "specialist_task_briefs", "1"},

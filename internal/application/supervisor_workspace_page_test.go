@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -41,13 +42,20 @@ func TestWorkspaceReadModelProjectionKeepsFileContentAndAuditReference(t *testin
 	if err != nil || json.Unmarshal([]byte(wire), &projected) != nil {
 		t.Fatalf("read projection: %v", err)
 	}
-	if projected.Stdout != source.Stdout || projected.Metadata["artifact_stdout_id"] != source.Metadata["artifact_stdout_id"] ||
+	// HTML escapes differ in the projection. Compare every decoded field,
+	// including exact file text, rather than the nested JSON spelling.
+	var storedPage, modelPage map[string]any
+	if json.Unmarshal([]byte(source.Stdout), &storedPage) != nil || json.Unmarshal([]byte(projected.Stdout), &modelPage) != nil ||
+		!reflect.DeepEqual(storedPage, modelPage) || projected.Metadata["artifact_stdout_id"] != source.Metadata["artifact_stdout_id"] ||
 		len(wire) >= len(call.ResultJSON) {
 		t.Fatal("read projection did not remove duplicates while retaining the original page and artifact reference")
 	}
-	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256"} {
+	if source.Metadata["artifact_stdout_sha256"] == "" || source.Metadata["capability_generation"] == "" {
+		t.Fatal("fixture must include both execution digests")
+	}
+	for _, key := range []string{"workspace_id", "root_fingerprint", "path", "content_sha256", "artifact_stdout_sha256", "capability_generation"} {
 		if _, present := projected.Metadata[key]; present {
-			t.Fatalf("model got a second copy of %s", key)
+			t.Fatalf("unexpected model metadata %s", key)
 		}
 	}
 	source.Metadata["content_sha256"] = strings.Repeat("0", 64)
@@ -198,4 +206,29 @@ func TestRecordedWorkspacePagesSurviveReceiptWithinOriginalBudget(t *testing.T) 
 	if estimateModelRequestTokens(llm.ChatRequest{Messages: []llm.Message{message}})-8 > toolBoundaryContextTokens {
 		t.Fatal("deduplicated page increased the boundary budget")
 	}
+}
+
+func TestWorkspaceReadModelProjectionPreservesLiteralMarkup(t *testing.T) {
+	call := recordedWorkspacePages(t)[0]
+	content := strings.Repeat(`"<path fill='red'/> &amp; \u003c 中文"`+"\n", 128)
+	call = coverageMutatePage(t, call, func(page map[string]any, _ *supervisorToolResultEnvelope) {
+		page["content"] = content
+		page["total_bytes"] = len(content)
+		page["future_field"] = json.Number("9007199254740993")
+	})
+	original := call.ResultJSON
+	wire, err := supervisorToolContextResult(call)
+	if err != nil || call.ResultJSON != original || len(wire) >= len(original) || !strings.Contains(wire, "<path") {
+		t.Fatalf("model projection did not remove markup expansion safely (%d -> %d): %v", len(original), len(wire), err)
+	}
+	var envelope supervisorToolResultEnvelope
+	var page struct {
+		Content string
+		Future  json.Number `json:"future_field"`
+	}
+	if json.Unmarshal([]byte(wire), &envelope) != nil || json.Unmarshal([]byte(envelope.Stdout), &page) != nil ||
+		page.Content != content || string(page.Future) != "9007199254740993" {
+		t.Fatal("model-facing markup or numbers changed")
+	}
+	t.Logf("escaped read: %d bytes -> %d bytes", len(original), len(wire))
 }

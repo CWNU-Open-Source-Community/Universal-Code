@@ -26,6 +26,62 @@ describe("WorkspaceExplorer", () => {
     expect(screen.getByText("1 redacted")).toBeInTheDocument();
   });
 
+  it("previews a complete page beyond the evidence limit and restores file actions at exactly 64 KiB", async () => {
+    const user = userEvent.setup();
+    const page = staticPage("界".repeat(21_845) + "\n!");
+    const workspaceExplore = vi.fn().mockResolvedValueOnce(page)
+      .mockResolvedValueOnce(staticPage("x".repeat(64 * 1024)));
+    const client = { workspaceExplore, hasEvidenceAttachment: true, hasFileEditProposals: true } as unknown as APIClient;
+    renderExplorer(client, "run-1", page.path);
+
+    await screen.findByTitle("Preview page.html");
+    expect(screen.queryByRole("button", { name: "Attach evidence" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Source" }));
+    expect(screen.getByText("!")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Edit proposal" })).toBeNull();
+    expect(workspaceExplore).toHaveBeenCalledExactlyOnceWith("workspace-1", page.path, expect.any(AbortSignal), "static");
+    await user.click(screen.getByRole("button", { name: "Reload file" }));
+    expect(await screen.findByRole("button", { name: "Attach evidence" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit proposal" })).toBeEnabled();
+    expect(workspaceExplore).toHaveBeenLastCalledWith("workspace-1", page.path, expect.any(AbortSignal), "static");
+  });
+
+  it("keeps the ordinary reference snapshot separate from the static source under the same invalidation key", async () => {
+    const page = staticPage("first\nsecond");
+    const reference = { ...staticPage("first"), total_bytes: page.total_bytes, truncated: true };
+    const workspaceExplore = vi.fn().mockResolvedValueOnce(page).mockResolvedValueOnce(reference);
+    const client = { workspaceExplore } as unknown as APIClient;
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const select = vi.fn();
+    const explorer = (picker: boolean) => <QueryClientProvider client={queries}>
+      <WorkspaceExplorer client={client} workspaceID="workspace-1" initialPath={page.path} initialLine={2}
+        onSelectReference={picker ? select : undefined} />
+    </QueryClientProvider>;
+    const user = userEvent.setup();
+    const view = render(explorer(false));
+    await screen.findByText("Positioned at line 2");
+    expect(workspaceExplore).toHaveBeenCalledExactlyOnceWith("workspace-1", page.path, expect.any(AbortSignal), "static");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByTitle("Preview page.html");
+    view.rerender(explorer(true));
+    await user.click(await screen.findByRole("button", { name: "Reference this file" }));
+    expect(workspaceExplore).toHaveBeenLastCalledWith("workspace-1", page.path, expect.any(AbortSignal));
+    expect(select).toHaveBeenCalledExactlyOnceWith(reference);
+    expect(view.container.querySelector("iframe, .explorer-markdown-preview")).toBeNull();
+    expect(queries.getQueriesData({ queryKey: ["workspace", "workspace-1", "explore", page.path] })).toHaveLength(2);
+  });
+
+  it.each([{ truncated: true }, { redaction_count: 1 }])("falls back to source on a large %j page", async (flags) => {
+    const page = { ...staticPage("x".repeat(64 * 1024) + "\nend"), ...flags };
+    const workspaceExplore = vi.fn().mockResolvedValue(page);
+    const client = { workspaceExplore, hasEvidenceAttachment: true, hasFileEditProposals: true } as unknown as APIClient;
+    renderExplorer(client, "run-1", page.path);
+    expect(await screen.findByRole("button", { name: "Preview" })).toBeDisabled();
+    expect(screen.queryByTitle("Preview page.html")).toBeNull();
+    expect(screen.getByText("end")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Attach evidence|Edit proposal/ })).toBeNull();
+  });
+
   it("searches bounded evidence and attaches only exact non-authorizing provenance", async () => {
     const workspaceExplore = vi.fn().mockResolvedValue(directorySnapshot());
     const workspaceSearch = vi.fn().mockResolvedValue({
@@ -273,9 +329,16 @@ function fileSnapshot() {
   };
 }
 
-function renderExplorer(client: APIClient, runID = "") {
+function staticPage(content: string) {
+  const snapshot = fileSnapshot();
+  const bytes = new TextEncoder().encode(content).length;
+  return { ...snapshot, path: "page.html", content, total_bytes: bytes, returned_bytes: bytes, redaction_count: 0,
+    provenance: { ...snapshot.provenance, source_ref: "page.html" } };
+}
+
+function renderExplorer(client: APIClient, runID = "", initialPath = ".") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={queryClient}>
-    <WorkspaceExplorer client={client} runID={runID} workspaceID="workspace-1" />
+    <WorkspaceExplorer client={client} runID={runID} workspaceID="workspace-1" initialPath={initialPath} />
   </QueryClientProvider>);
 }

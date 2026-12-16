@@ -93,20 +93,33 @@ func (wire anthropicUsage) normalized() (Usage, error) {
 	return usage, usage.Validate()
 }
 
+// Only host-defined counter names go into persisted failure diagnostics.
+type anthropicCounterDecrease string
+
+func (field anthropicCounterDecrease) Error() string {
+	return string(field) + " decreased"
+}
+
 // Anthropic message_delta usage is cumulative. Omitted fields retain their
 // message_start values; an explicit zero is an update, never an omission.
 func (wire anthropicUsage) merge(update anthropicUsage) (anthropicUsage, error) {
 	merged := wire
 	for _, field := range []struct {
+		name     anthropicCounterDecrease
 		current  **int
 		incoming *int
 	}{
-		{&merged.InputTokens, update.InputTokens}, {&merged.OutputTokens, update.OutputTokens},
-		{&merged.CacheReadTokens, update.CacheReadTokens}, {&merged.CacheCreationTokens, update.CacheCreationTokens},
+		{"input_tokens", &merged.InputTokens, update.InputTokens},
+		{"output_tokens", &merged.OutputTokens, update.OutputTokens},
+		{"cache_read_input_tokens", &merged.CacheReadTokens, update.CacheReadTokens},
+		{"cache_creation_input_tokens", &merged.CacheCreationTokens, update.CacheCreationTokens},
 	} {
 		if field.incoming != nil {
-			if *field.incoming < 0 || (*field.current != nil && *field.incoming < **field.current) {
-				return wire, errors.New("Anthropic cumulative usage decreased")
+			if *field.incoming < 0 {
+				return wire, errors.New(string(field.name) + " is negative")
+			}
+			if *field.current != nil && *field.incoming < **field.current {
+				return wire, field.name
 			}
 			*field.current = field.incoming
 		}

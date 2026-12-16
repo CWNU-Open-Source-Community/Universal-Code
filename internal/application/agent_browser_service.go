@@ -29,13 +29,17 @@ type AgentBrowserStore interface {
 type AgentBrowserOptions struct {
 	// SharedPage attaches the root Agent to a trusted host-owned exact page.
 	// Worker browser sessions retain their separate, disposable runtimes.
-	SharedPage       func(context.Context, browserruntime.AgentBrowserStartRequest) (browserruntime.AgentBrowserAttachedPage, error)
-	ServiceReadiness AgentBrowserServiceReadiness
-	HomePath         string
-	Capabilities     domain.ExecutionPermissionRuntimeCapabilities
-	Product          browserruntime.BrowserProduct
-	Headless         bool
-	SessionLifetime  time.Duration
+	SharedPage func(context.Context, browserruntime.AgentBrowserStartRequest) (browserruntime.AgentBrowserAttachedPage, error)
+	// ResolveWorkspacePreview serves a single workspace document for the root
+	// agent. Only shared pages pass a requested size to the sandboxed frame.
+	// The resulting loopback URL still passes the session network policy.
+	ResolveWorkspacePreview func(context.Context, toolgateway.AgentBrowserCallAuthority, string, *toolgateway.AgentBrowserViewport) (string, error)
+	ServiceReadiness        AgentBrowserServiceReadiness
+	HomePath                string
+	Capabilities            domain.ExecutionPermissionRuntimeCapabilities
+	Product                 browserruntime.BrowserProduct
+	Headless                bool
+	SessionLifetime         time.Duration
 	// Nonexclusive CLI managers can share a database with another live browser
 	// owner. Their startup must preserve that owner's paused request approvals.
 	// The default retains Desktop/API startup recovery of previous boot IDs.
@@ -46,6 +50,8 @@ type AgentBrowserCapabilities struct {
 	Available        bool     `json:"available"`
 	CanStart         bool     `json:"can_start"`
 	SupportedActions []string `json:"supported_actions"`
+	ViewportMode     string   `json:"viewport_mode"`
+	WorkspacePreview bool     `json:"workspace_preview"`
 	// DeclaredOrigins carries the Run's operator-declared scoped-session origin
 	// set (ADR 0195), reserved for the live view boundary display; the httpapi
 	// projection of this field lands with the Desktop surface work.
@@ -91,6 +97,10 @@ type agentBrowserRuntime = AgentBrowserRuntime
 
 type agentBrowserViewportNavigator interface {
 	NavigateWithViewport(context.Context, string, browserruntime.AgentBrowserViewport) (browserruntime.AgentBrowserNavigation, error)
+}
+
+type agentBrowserWorkspaceNavigator interface {
+	NavigateWorkspacePreview(context.Context, string, *browserruntime.AgentBrowserViewport) (browserruntime.AgentBrowserNavigation, error)
 }
 
 type agentBrowserSnapshotTargetResolver interface {
@@ -341,8 +351,41 @@ func (s *AgentBrowserService) authorityForAdvertisement(ctx context.Context, run
 	defer s.mu.Unlock()
 	return s.authorityLocked(a, true)
 }
+func (s *AgentBrowserService) canPreviewWorkspace(a toolgateway.AgentBrowserCallAuthority) bool {
+	// A single-document preview uses a new loopback port. It cannot be
+	// predeclared in either a current or legacy exact-origin session.
+	return s != nil && s.options.ResolveWorkspacePreview != nil &&
+		a.Surface == domain.ExecutionSurfaceCode && a.Role == domain.AgentRoleRoot && a.WorkspaceID != "" &&
+		a.BrowserNetworkAccess != domain.BrowserNetworkRestricted && len(a.DeclaredOrigins) == 0
+}
+
+// CheckWorkspacePreview lets the host recheck the original browser authority
+// immediately before serving a single document. It cannot start a browser.
+func (s *AgentBrowserService) CheckWorkspacePreview(ctx context.Context, a toolgateway.AgentBrowserCallAuthority) error {
+	if !s.canPreviewWorkspace(a) {
+		return agentBrowserActionFailure("browser_preview_unavailable", nil)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.check(ctx, a)
+}
+
+func (s *AgentBrowserService) browserCapabilities(a toolgateway.AgentBrowserCallAuthority, canStart bool) AgentBrowserCapabilities {
+	c := AgentBrowserCapabilities{
+		ProtocolVersion: toolgateway.AgentBrowserAuthorityVersion, Available: true, CanStart: canStart,
+		SupportedActions: []string{"browser_status", "browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_screenshot", "browser_scroll", "browser_key", "browser_upload", "browser_move"},
+		DeclaredOrigins:  append([]string(nil), a.DeclaredOrigins...), ViewportMode: browserruntime.AgentBrowserIsolatedViewport,
+		WorkspacePreview: s.canPreviewWorkspace(a),
+	}
+	if s.options.SharedPage != nil && a.Role == domain.AgentRoleRoot {
+		c.ViewportMode = browserruntime.AgentBrowserSharedViewport
+	}
+	return c
+}
+
 func (s *AgentBrowserService) Capabilities(ctx context.Context, runID string) (AgentBrowserCapabilities, error) {
-	c := AgentBrowserCapabilities{ProtocolVersion: toolgateway.AgentBrowserAuthorityVersion, SupportedActions: []string{"browser_status", "browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_screenshot", "browser_scroll", "browser_key", "browser_upload", "browser_move"}}
+	c := AgentBrowserCapabilities{ProtocolVersion: toolgateway.AgentBrowserAuthorityVersion, SupportedActions: []string{}}
 	a, e := s.currentAuthority(ctx, runID)
 	if e != nil {
 		c.RefusalReason = e.Error()
@@ -354,16 +397,10 @@ func (s *AgentBrowserService) Capabilities(ctx context.Context, runID string) (A
 	_, e = s.authorityLocked(a, false)
 	slot := s.slots[runID]
 	if e == nil && slot != nil {
-		c.Available = true
-		c.CanStart = slot.runtime == nil
-		c.DeclaredOrigins = append([]string(nil), a.DeclaredOrigins...)
-		return c, nil
+		return s.browserCapabilities(a, slot.runtime == nil), nil
 	}
 	if !s.closed && slot != nil && (agentBrowserCleanupComplete(slot) || agentBrowserUnusedColdSlot(slot)) {
-		c.Available = true
-		c.CanStart = true
-		c.DeclaredOrigins = append([]string(nil), a.DeclaredOrigins...)
-		return c, nil
+		return s.browserCapabilities(a, true), nil
 	}
 	if e != nil {
 		c.RefusalReason = e.Error()

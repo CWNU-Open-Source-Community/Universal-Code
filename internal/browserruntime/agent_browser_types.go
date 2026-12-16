@@ -3,6 +3,7 @@ package browserruntime
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -10,8 +11,11 @@ const AgentBrowserProtocolVersion = "agent-browser-runtime.v1"
 
 var (
 	ErrAgentBrowserStaleReference        = errors.New("browser reference is stale; obtain a new snapshot")
+	ErrAgentBrowserViewportMismatch      = fmt.Errorf("point viewport differs from the current CSS viewport: %w", ErrAgentBrowserStaleReference)
 	ErrAgentBrowserClosed                = errors.New("agent browser session is closed")
 	ErrAgentBrowserTargetChanged         = errors.New("browser target changed or is obscured; obtain a new snapshot")
+	ErrAgentBrowserNavigationFailed      = errors.New("browser navigation failed or attempted a download")
+	ErrAgentBrowserWaitingUser           = errors.New("browser is waiting for user interaction")
 	ErrAgentBrowserScreenshotUnavailable = errors.New("browser screenshot is unavailable; show the browser tab and retry, or use browser_snapshot for DOM inspection")
 )
 
@@ -85,12 +89,19 @@ type AgentBrowserStatus struct {
 	Downloads []AgentBrowserDownloadReceipt `json:"downloads,omitempty"`
 }
 
+const (
+	AgentBrowserSharedViewport   = "shared_current"
+	AgentBrowserPreviewViewport  = "workspace_preview"
+	AgentBrowserIsolatedViewport = "isolated"
+)
+
 type AgentBrowserNavigation struct {
 	SessionID     string                `json:"session_id"`
 	CanonicalURL  string                `json:"canonical_url"`
 	DocumentEpoch uint64                `json:"document_epoch"`
 	CompletedAt   time.Time             `json:"completed_at"`
 	Viewport      *AgentBrowserViewport `json:"viewport,omitempty"`
+	ViewportMode  string                `json:"viewport_mode,omitempty"`
 }
 
 type AgentBrowserElement struct {

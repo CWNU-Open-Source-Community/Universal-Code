@@ -75,11 +75,16 @@ func requireSupervisorAssistantCandidateMatchTx(ctx context.Context, tx *sql.Tx,
 func latestSupervisorPrimaryModelTx(ctx context.Context, tx *sql.Tx, checkpoint domain.SupervisorCheckpoint) (int, string, error) {
 	var number int
 	var eventType string
-	err := tx.QueryRowContext(ctx, `SELECT json_extract(payload_json,'$.model_attempt'),type FROM run_events
+	var feedback bool
+	err := tx.QueryRowContext(ctx, `SELECT json_extract(payload_json,'$.model_attempt'),type,
+		json_type(payload_json,'$.tool_feedback') IS NOT NULL FROM run_events
 		WHERE run_id=? AND source='model_gateway' AND json_extract(payload_json,'$.attempt_id')=?
 		AND json_extract(payload_json,'$.turn')=? AND COALESCE(json_extract(payload_json,'$.purpose'),'')=''
 		AND type IN ('model.started','model.completed','model.failed') ORDER BY sequence DESC LIMIT 1`,
-		checkpoint.RunID, checkpoint.AttemptID, checkpoint.NextTurn).Scan(&number, &eventType)
+		checkpoint.RunID, checkpoint.AttemptID, checkpoint.NextTurn).Scan(&number, &eventType, &feedback)
+	if err == nil && feedback {
+		return 0, "", apperror.New(apperror.CodeFailedPrecondition, "rejected tools cannot bind an assistant reply or project hook")
+	}
 	return number, eventType, err
 }
 

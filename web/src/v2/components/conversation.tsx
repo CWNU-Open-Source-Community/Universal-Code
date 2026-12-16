@@ -30,7 +30,7 @@ import { useV2QueuedMessagesQuery, V2QueuedMessages } from "./queued-messages";
 import { v2AttachmentReferenceKey } from "../attachment-keys";
 import { v2ImageReferenceKey } from "./image-input";
 import { applicationPreviewStartRequest, applicationPreviewRequestCopy, applicationPreviewRequestKey, applicationServicesQueryKey,
-  trackApplicationPreviewSubmission, type ApplicationPreviewRequest } from "../application-preview-request";
+  trackApplicationPreviewSubmission, usePreviewDelivery, type ApplicationPreviewRequest } from "../application-preview-request";
 import type { FileEditReviewTarget } from "../../components/file-edit-panel";
 import type { V2RunPane } from "../navigation";
 import type { TaskReviewToolMemory } from "./task-review-tools";
@@ -652,6 +652,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     }
   }, [threadID, streamRunID, streamEnabled, eventStream.status, publicStream.status, refreshTranscript]);
   const transcriptItems = transcriptQuery.items;
+  const delivery = usePreviewDelivery(client, threadID, messageID ? "" : activeRun?.id ?? detailQuery.data?.last_run?.id ?? "", transcriptItems);
   const preparedNarrative = useMemo(() => prepareThreadNarrative(transcriptItems, t), [transcriptItems, t]);
   const durableNarrative = preparedNarrative.entries;
   const liveNarrative = useMemo(() => messageID ? durableNarrative : projectLiveThreadNarrative(preparedNarrative, {
@@ -729,6 +730,22 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     onAfterScrollStateChange: handleAfterScrollStateChange,
   });
   resetScrollMemoryRef.current = scrollMemory.resetToLatest;
+
+  const observedDelivery = useRef("");
+  useEffect(() => {
+    if (!delivery || !layout.stageWidth || !detailQuery.isSuccess || transcriptQuery.isLoading || transcriptQuery.isError) return;
+    const key = JSON.stringify([threadID, delivery.id]);
+    if (key === observedDelivery.current) return;
+    observedDelivery.current = key;
+    // A mobile dialog would trap focus. Keep its delivery link and the App
+    // preview picker available instead. Never displace an ongoing review.
+    if (!docked || contextOpen || messageID || !readingEnabled || !scrollMemory.followLatestRef.current ||
+      recordsRequested || reviewEntry || approvalState || detailQuery.data.thread.status !== "active") return;
+    const path = delivery.paths.find((file) => /\.html?$/iu.test(file)) ?? delivery.paths[0];
+    openWorkspaceFile(threadID, { path, runID: delivery.runID, previewDelivery: delivery.id });
+  }, [delivery, threadID, layout.stageWidth, detailQuery.isSuccess, detailQuery.data, transcriptQuery.isLoading,
+    transcriptQuery.isError, docked, contextOpen, messageID, readingEnabled, scrollMemory.followLatestRef,
+    recordsRequested, reviewEntry, approvalState]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -1042,6 +1059,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       canRequestPreviewStart={Boolean(onDraftChange)}
       client={client}
       currentRunID={currentRun.id}
+      delivery={delivery}
       detail={detail}
       docked={isDocked}
       fullViewShortcutLabel={fullViewShortcutLabel}

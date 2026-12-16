@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Preview</title>
+<style>
+  html, body, iframe { display: block; border: 0; width: 100%; height: 100%; margin: 0 }
+  html, body { overflow: hidden }
+  body { background: white }
+</style>
+<body>
+<script id="snapshot" type="application/json">null</script>
+<script>
+  "use strict";
+  // Only this fixed shell receives the source. The inner document has its
+  // own opaque origin and inherits the response's offline content policy.
+  function render(format, content, viewport) {
+    const frame = document.createElement("iframe");
+    frame.title = format === "svg" ? "SVG" : "HTML";
+    frame.sandbox = "allow-scripts";
+    frame.referrerPolicy = "no-referrer";
+    // Only the single-use host snapshot supplies a viewport. Keep the CSS
+    // size fixed while fitting the content into the shared pane.
+    if (viewport) {
+      const { width, height } = viewport;
+      Object.assign(frame.style, {
+        position: "fixed", left: "0", top: "0", transformOrigin: "top left",
+        width: width + "px", height: height + "px",
+      });
+      const fit = () => {
+        const scale = Math.min(1, innerWidth / width, innerHeight / height);
+        const x = (innerWidth - width * scale) / 2;
+        const y = (innerHeight - height * scale) / 2;
+        frame.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      };
+      fit();
+      addEventListener("resize", fit);
+    }
+    frame.addEventListener("load", () => {
+      document.documentElement.dataset.preview = "ready";
+      if (parent !== window) parent.postMessage({ type: "uc-static-preview-ready" }, "*");
+    }, { once: true });
+    frame.srcdoc = format === "svg"
+      ? "<!doctype html><style>html,body{margin:0;height:100%}body>svg{display:block;width:100%;height:100%}</style>" + content
+      : content;
+    document.body.append(frame);
+  }
+  const snapshot = document.getElementById("snapshot");
+  const source = JSON.parse(snapshot.textContent);
+  snapshot.remove();
+  if (source) {
+    render(source.format, source.content, source.viewport);
+  } else if (parent !== window) {
+    addEventListener("message", function receive(event) {
+      if (event.source !== parent || event.data?.type !== "uc-static-preview") return;
+      const { format, content } = event.data;
+      if ((format !== "html" && format !== "svg") || typeof content !== "string") return;
+      removeEventListener("message", receive);
+      render(format, content);
+    });
+  }
+</script>
+</body>
+</html>

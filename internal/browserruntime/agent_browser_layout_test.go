@@ -66,7 +66,7 @@ func TestAgentBrowserRealViewportAndLayoutEvidence(t *testing.T) {
 	var previous AgentBrowserSnapshot
 	for _, v := range []AgentBrowserViewport{{1280, 900}, {390, 844}} {
 		nav, err := r.NavigateWithViewport(ctx, site.URL, v)
-		if err != nil || nav.Viewport == nil || *nav.Viewport != v {
+		if err != nil || nav.ViewportMode != AgentBrowserIsolatedViewport || nav.Viewport == nil || *nav.Viewport != v {
 			t.Fatalf("actual viewport: %+v %v", nav, err)
 		}
 		if len(previous.Elements) > 0 {

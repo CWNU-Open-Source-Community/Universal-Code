@@ -20,8 +20,10 @@ func TestSpecialistNativeToolsPersistOwnReceiptsAndContinueWithResults(t *testin
 	usage := llm.Usage{InputTokens: 3, OutputTokens: 2, TotalTokens: 5}
 	read := json.RawMessage(`{"version":"agent-code-tools.v1","path":"proof.txt","start_line":1,"end_line":2}`)
 	write := json.RawMessage(`{"version":"agent-code-tools.v1","action":"create","path":"forbidden.txt","expected_sha256":"missing","content":"not allowed"}`)
+	missing := json.RawMessage(strings.Replace(string(read), "proof.txt", "forbidden.txt", 1))
 	provider := &specialistTestProvider{responses: []llm.ChatResponse{
-		{ToolCalls: []llm.ToolCall{{ID: "child-read", Name: string(toolgateway.WorkspaceReadTool), Arguments: read}, {ID: "child-write", Name: string(toolgateway.WorkspaceChangeTool), Arguments: write}}, Usage: usage},
+		{ToolCalls: []llm.ToolCall{{ID: "withheld-read", Name: string(toolgateway.WorkspaceReadTool), Arguments: read}, {ID: "child-write", Name: string(toolgateway.WorkspaceChangeTool), Arguments: write}}, Usage: usage},
+		{ToolCalls: []llm.ToolCall{{ID: "child-read", Name: string(toolgateway.WorkspaceReadTool), Arguments: read}, {ID: "child-missing", Name: string(toolgateway.WorkspaceReadTool), Arguments: missing}}, Usage: usage},
 		{Text: specialistResponse(t, domain.SpecialistAction{Version: domain.SpecialistLifecycleVersion, Kind: domain.SpecialistActionContinue, Message: "Read proof.txt; no mutation authority."}), Usage: usage},
 	}}
 	root := t.TempDir()
@@ -37,7 +39,7 @@ func TestSpecialistNativeToolsPersistOwnReceiptsAndContinueWithResults(t *testin
 	if err != nil {
 		t.Fatalf("native loop: %+v %v", result, err)
 	}
-	if result.ToolCalls != 2 || result.ToolRounds != 1 || result.ModelAttempts != 2 || result.Usage.TotalTokens != 10 || result.AttemptStatus != domain.AgentAttemptContinued {
+	if result.ToolCalls != 2 || result.ToolRounds != 1 || result.ModelAttempts != 3 || result.Usage.TotalTokens != 15 || result.AttemptStatus != domain.AgentAttemptContinued {
 		t.Fatalf("native accounting: %+v", result)
 	}
 	rounds, err := st.ListSpecialistToolRounds(t.Context(), domain.AgentAttemptRef{RunID: run.ID, AgentID: child.ID, AttemptID: result.AttemptID})
@@ -50,10 +52,15 @@ func TestSpecialistNativeToolsPersistOwnReceiptsAndContinueWithResults(t *testin
 	if _, err = os.Stat(filepath.Join(root, "forbidden.txt")); !os.IsNotExist(err) {
 		t.Fatalf("read-only child wrote a file: %v", err)
 	}
-	if len(provider.requests) != 2 || len(provider.requests[0].Tools) != 5 || provider.requests[0].Metadata["harness_workload"] != string(llm.HarnessWorkloadSpecialistTools) {
+	if len(provider.requests) != 3 || len(provider.requests[0].Tools) != 5 || provider.requests[0].Metadata["harness_workload"] != string(llm.HarnessWorkloadSpecialistTools) {
 		t.Fatalf("native harness request: %+v", provider.requests)
 	}
-	next := provider.requests[1].Messages
+	requireToolFeedback(t, provider.requests[1], "Call 2", "unavailable")
+	assertNoRejectedToolInput(t, st, run, provider.requests, "withheld-read", "child-write", "not allowed")
+	next := provider.requests[2].Messages
+	if strings.Contains(next[0].Content, "\"tool_feedback\"") {
+		t.Fatal("feedback shadowed a later execution result")
+	}
 	if len(next) < 2 || len(next[len(next)-2].ToolCalls) != 2 || len(next[len(next)-1].ToolResults) != 2 || !strings.Contains(next[len(next)-1].ToolResults[0].Content, "unique child observation") || !next[len(next)-1].ToolResults[1].IsError {
 		t.Fatalf("native continuation did not carry exact call/result pairs: %+v", next)
 	}
@@ -62,7 +69,7 @@ func TestSpecialistNativeToolsPersistOwnReceiptsAndContinueWithResults(t *testin
 		t.Fatalf("native shared tool budget: %+v %v", budget, err)
 	}
 	replayed, err := service.ExecuteSpecialist(t.Context(), request)
-	if err != nil || !replayed.Replayed || replayed.AttemptID != result.AttemptID || replayed.Usage != result.Usage || replayed.ModelAttempts != 2 || len(provider.requests) != 2 {
+	if err != nil || !replayed.Replayed || replayed.AttemptID != result.AttemptID || replayed.Usage != result.Usage || replayed.ModelAttempts != 3 || len(provider.requests) != 3 {
 		t.Fatalf("operator replay dispatched or lost receipt: %+v %v", replayed, err)
 	}
 	request.WorkspaceTools = false
@@ -75,7 +82,7 @@ func TestSpecialistNativeToolsPersistOwnReceiptsAndContinueWithResults(t *testin
 		t.Fatal(err)
 	}
 	replayed, err = service.ExecuteSpecialist(t.Context(), request)
-	if err != nil || !replayed.Replayed || replayed.ModelAttempts != 2 || len(provider.requests) != 2 {
+	if err != nil || !replayed.Replayed || replayed.ModelAttempts != 3 || len(provider.requests) != 3 {
 		t.Fatalf("paused parent lost completed child replay: %+v %v", replayed, err)
 	}
 	if _, err = runs.Resume(t.Context(), run.ID); err != nil {
@@ -85,7 +92,7 @@ func TestSpecialistNativeToolsPersistOwnReceiptsAndContinueWithResults(t *testin
 		t.Fatal(err)
 	}
 	replayed, err = service.ExecuteSpecialist(t.Context(), request)
-	if err != nil || !replayed.Replayed || replayed.ModelAttempts != 2 || len(provider.requests) != 2 {
+	if err != nil || !replayed.Replayed || replayed.ModelAttempts != 3 || len(provider.requests) != 3 {
 		t.Fatalf("completed parent lost child replay: %+v %v", replayed, err)
 	}
 	request.OperationKey = "native-specialist-new-0001"

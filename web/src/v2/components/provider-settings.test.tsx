@@ -1405,6 +1405,7 @@ describe("V2 custom Provider settings", () => {
   });
 
   it.each([
+    { failure_reason: "capacity", upstream_http_status: 402, text: "模型服务要求付款（HTTP 402）" },
     { failure_reason: "network", upstream_http_status: 502, text: "供应商返回 HTTP 502" },
     { failure_reason: "replay_limit", upstream_http_status: undefined, text: "本地续接上限" },
   ])("keeps a successful diagnostic distinct from a failed $failure_reason compatibility check", async ({ text, ...failure }) => {

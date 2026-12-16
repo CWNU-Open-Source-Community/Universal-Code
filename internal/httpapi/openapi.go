@@ -1369,7 +1369,9 @@ func openAPIOperationSpecs() []openAPIOperationSpec {
 			Parameters: []openAPIParameter{workspaceID,
 				{Name: "path", In: "query", Description: "Canonical Workspace-relative path returned by a previous explorer response; defaults to the root",
 					Schema: map[string]any{"type": "string", "maxLength": workspace.MaxExplorerPathRunes,
-						"default": "."}}}},
+						"default": "."}},
+				{Name: "preview", In: "query", Description: "Use static for a bounded HTML or SVG preview up to 256 KiB. Omit for file references, edit proposals and evidence.",
+					Schema: map[string]any{"type": "string", "enum": []string{"static"}}}}},
 		{Path: "/api/v1/workspaces/{workspace_id}/search",
 			OperationID: "searchWorkspace", Summary: "Search bounded Workspace evidence",
 			Tag:         "Workspaces",
@@ -4221,6 +4223,8 @@ var openAPIFieldEnums = map[string][]string{
 	"MessageView.source_kind":                                  {session.SourceOperatorMessage, session.SourceModelResponse, session.SourceGoControl, session.SourceWorkspaceImage, session.SourceUploadedFile, session.SourceWorkspaceFile, session.SourceWorkspaceList, session.SourceWorkspaceDiff, session.SourceToolResult, session.SourceGoCommandResult},
 
 	"ExecutionPermissionCapabilityMatrixView.out_of_scope_policy": {string(domain.ExecutionPermissionOutOfScopeDenied), string(domain.ExecutionPermissionOutOfScopeExactOnce), string(domain.ExecutionPermissionOutOfScopeNotNeeded)},
+
+	"ThreadExecutionPermissionControlView.current_run_full_activation": {"inactive", "active", "unavailable"},
 }
 
 var openAPIFieldMinimums = map[string]float64{
@@ -4519,7 +4523,7 @@ var openAPIFieldMaximums = map[string]float64{
 	"RunWakeScheduleRequestView.max_backoff_seconds":                    domain.MaxRunWakeBackoffSeconds,
 	"RunWakeScheduleRequestView.max_elapsed_seconds":                    domain.MaxRunWakeElapsedSeconds,
 	"RunWakeExecutionRequestView.max_steps":                             domain.MaxRunExecutionHandoffSteps,
-	"WorkspaceExplorerView.returned_bytes":                              workspace.MaxExplorerProjectedBytes,
+	"WorkspaceExplorerView.returned_bytes":                              workspace.MaxExplorerPreviewBytes,
 	"WorkspaceSearchView.scanned_entries":                               workspace.MaxSearchEntries,
 	"WorkspaceSearchView.scanned_files":                                 workspace.MaxSearchFiles,
 	"WorkspaceSearchView.scanned_bytes":                                 workspace.MaxSearchReadBytes,

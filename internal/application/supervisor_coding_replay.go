@@ -103,13 +103,24 @@ func retainCodingRuntimeFacts(messages []llm.Message, prior *llm.CodingTurnRepla
 	for last > 0 && len(messages[last-1].ToolResults) == 0 {
 		last--
 	}
-	for _, previous := range prior.Messages {
-		if len(previous.ToolResults) == 0 || !strings.HasPrefix(previous.Content, supervisorRuntimeFactsPrefix) {
+	// Match the same validated assistant/result pair used during capture.
+	// A native call can have a different durable ID from its public wire ID.
+	for i := 1; i+1 < last; i++ {
+		assistant, result := messages[i-1], messages[i]
+		if result.Role != "user" || result.Content != "" || len(result.ToolResults) == 0 {
 			continue
 		}
-		for i := 0; i+1 < last; i++ {
-			if messages[i].Role == "user" && messages[i].Content == "" &&
-				reflect.DeepEqual(messages[i].ToolResults, previous.ToolResults) {
+		if assistant.Replay != nil {
+			var ok bool
+			assistant, result, ok = assistant.Replay.PublicCodingPair(assistant, result)
+			if !ok {
+				continue
+			}
+		}
+		for j, previous := range prior.Messages {
+			if j > 0 && strings.HasPrefix(previous.Content, supervisorRuntimeFactsPrefix) &&
+				reflect.DeepEqual(result.ToolResults, previous.ToolResults) &&
+				reflect.DeepEqual(assistant, prior.Messages[j-1]) {
 				messages[i].Content = previous.Content
 				break
 			}
@@ -129,7 +140,7 @@ func captureSupervisorCodingReplay(binding, input string, tail []llm.Message, ro
 	replay := &llm.CodingTurnReplay{BindingDigest: binding, InputSHA256: session.ContentSHA256(strings.TrimSpace(input))}
 	var calls []llm.ToolCall
 	for _, message := range tail[1:] {
-		if len(message.Images) > 0 || message.Replay != nil {
+		if len(message.Images) > 0 || message.Replay != nil && message.Role != "assistant" {
 			return nil
 		}
 		switch {
@@ -152,6 +163,14 @@ func captureSupervisorCodingReplay(binding, input string, tail []llm.Message, ro
 				if call.ID != message.ToolResults[i].ToolCallID {
 					return nil
 				}
+			}
+			original := &replay.Messages[len(replay.Messages)-1]
+			if original.Replay != nil {
+				assistant, results, ok := original.Replay.PublicCodingPair(*original, message)
+				if !ok {
+					return nil
+				}
+				*original, message = assistant, results
 			}
 			calls = nil
 			rounds--

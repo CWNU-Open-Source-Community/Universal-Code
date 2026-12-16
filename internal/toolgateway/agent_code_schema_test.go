@@ -32,6 +32,16 @@ func TestWorkspaceChangePublishedActionContract(t *testing.T) {
 		valid                        bool
 	}{
 		{"patch", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":1}]`, true},
+		{"unique_default", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new"}]`, true},
+		{"explicit_delete", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":""}]`, true},
+		{"missing_new_text", "propose_patch", hash, `,"replacements":[{"old_text":"old"}]`, false},
+		{"null_new_text", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":null,"expected_occurrences":1}]`, false},
+		{"null_count", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":null}]`, false},
+		{"last_count_null", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":2,"expected_occurrences":null}]`, false},
+		{"zero_count", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":0}]`, false},
+		{"negative_count", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":-1}]`, false},
+		{"string_count", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":"1"}]`, false},
+		{"wrong_key_case", "propose_patch", hash, `,"replacements":[{"old_text":"old","new_text":"new","Expected_Occurrences":2}]`, false},
 		{"patch_missing_replacements", "propose_patch", hash, "", false},
 		{"patch_content_is_not_replacement", "propose_patch", hash, `,"content":"new"`, false},
 		{"patch_missing_file", "propose_patch", "missing", `,"replacements":[{"old_text":"old","new_text":"new","expected_occurrences":1}]`, false},

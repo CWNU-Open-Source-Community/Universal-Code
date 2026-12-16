@@ -64,7 +64,7 @@ type AgentBrowserAttachedPage struct {
 func AgentBrowserAttachedEvents() []string {
 	return []string{
 		"Page.frameStartedLoading", "Page.frameStoppedLoading", "Page.lifecycleEvent",
-		"Page.frameNavigated", "Page.navigatedWithinDocument", "Page.frameResized",
+		"Page.frameNavigated", "Page.frameDetached", "Page.navigatedWithinDocument", "Page.frameResized",
 		"DOM.documentUpdated", "Page.javascriptDialogOpening", "Page.javascriptDialogClosed",
 		"Inspector.detached", "Inspector.targetCrashed", "Page.screencastFrame",
 	}

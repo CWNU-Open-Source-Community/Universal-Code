@@ -214,6 +214,15 @@ func (s *ThreadTurnService) checkAutomaticTurnForRun(ctx context.Context, thread
 	if found && cp.AttemptID != "" && queue.Prepared != 1 {
 		return apperror.New(apperror.CodeFailedPrecondition, "The unfinished attempt does not own this automatic input")
 	}
+	if run.Status != domain.RunCompleted {
+		if config, ok := s.threads.store.(threadEpochTransitionStore); ok {
+			if pending, err := s.pendingEpochConfiguration(ctx, config, thread, run); err != nil {
+				return err
+			} else if pending {
+				return apperror.New(apperror.CodeFailedPrecondition, "Task configuration changed; continue explicitly before automatic work can resume")
+			}
+		}
+	}
 	preference, err := st.GetThreadExecutionPermission(ctx, threadID)
 	if err != nil {
 		return apperror.Normalize(err)
@@ -229,15 +238,6 @@ func (s *ThreadTurnService) checkAutomaticTurnForRun(ctx context.Context, thread
 		}
 		if !s.runtimeAuthority.AllowsThreadFullAccess(preference, current) {
 			return apperror.New(apperror.CodeFailedPrecondition, "Full Access is not active in this process; explicitly reactivate Full Access before automatic continuation")
-		}
-	}
-	if run.Status != domain.RunCompleted {
-		if config, ok := s.threads.store.(threadEpochTransitionStore); ok {
-			if pending, err := s.pendingEpochConfiguration(ctx, config, thread, run); err != nil {
-				return err
-			} else if pending {
-				return apperror.New(apperror.CodeFailedPrecondition, "Task configuration changed; continue explicitly before automatic work can resume")
-			}
 		}
 	}
 	return nil

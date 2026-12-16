@@ -26,6 +26,8 @@ type supervisorBoundaryReceipt struct {
 	BaselineTokens int
 	SessionID      string
 	AttemptID      string
+	replacedReads  map[int]bool
+	groupAfterFit  bool
 }
 
 func (s *AgentRunner) boundaryReceiptPlan(ctx context.Context, cp domain.SupervisorCheckpoint, sessionID string) (supervisorBoundaryReceipt, error) {
@@ -495,6 +497,14 @@ func supervisorBoundaryReceiptContentAndTokens(plan supervisorBoundaryReceipt, t
 	priority := supervisorReceiptApplyPriorityCalls(plan.Calls, blockers, completedAttempts)
 	whole := map[int]bool{}
 	for i, call := range plan.Calls {
+		// The sealed observation and exact readback already describe an
+		// applied change. Skip both optional expansions so a later edit of
+		// this path cannot shorten an earlier boundary's model history.
+		effect, _ := entries[i]["observation"].(*domain.SupervisorToolEffect)
+		if call.ToolName == "workspace_change" && effect != nil && effect.Effect == "recorded_applied" {
+			whole[i] = true
+			continue
+		}
 		if !priority.Priority[supervisorReceiptCallKey(call)] {
 			continue
 		}
@@ -522,9 +532,15 @@ func supervisorBoundaryReceiptContentAndTokens(plan supervisorBoundaryReceipt, t
 			}
 			return a.Position > b.Position
 		})
+	completeFiles:
 		for _, group := range groups {
 			candidates := make([]boundaryBatchCandidate, 0, len(group.needed))
 			for _, page := range group.needed {
+				// A partial set cannot stand in for a complete file. The
+				// single-page pass below still considers each retained page.
+				if plan.replacedReads[page.index] {
+					continue completeFiles
+				}
 				entry := cloneBoundaryReceiptEntry(entries[page.index])
 				entry["result"] = page.page
 				delete(entry, "content_omitted")
@@ -551,6 +567,15 @@ func supervisorBoundaryReceiptContentAndTokens(plan supervisorBoundaryReceipt, t
 				continue
 			}
 			if page, key, ok := supervisorWorkspaceReadPage(call); ok {
+				if plan.replacedReads[i] {
+					delete(page, "content")
+					page["content_omitted"] = true
+					page["version_replaced_later"] = true
+					if !keep(i, page, false) {
+						keep(i, workspacePageReceiptValue(call, page), false)
+					}
+					continue
+				}
 				if !seenPages[key] && keep(i, page, true) {
 					seenPages[key] = true
 					whole[i] = true
@@ -574,6 +599,11 @@ func supervisorBoundaryReceiptContentAndTokens(plan supervisorBoundaryReceipt, t
 			}
 		}
 		for i, call := range plan.Calls {
+			// A failed browser call has only its allowlisted recovery hint.
+			// Never reinsert native diagnostics in the optional expansion.
+			if failedBrowserCall(call) {
+				continue
+			}
 			if whole[i] || call.ToolName == "workspace_read" || call.ToolName == "mcp_tool_search" || priority.Superseded[supervisorReceiptCallKey(call)] {
 				continue
 			}
@@ -615,7 +645,15 @@ func supervisorBoundaryReceiptContentAndTokens(plan supervisorBoundaryReceipt, t
 			}
 		}
 	}
-	return sizer.render(plan), sizer.totalTokens(), nil
+	content, tokens := sizer.render(plan), sizer.totalTokens()
+	if !contractsOnly && plan.groupAfterFit {
+		if view := groupedBoundaryView(plan, entries); view != "" && len(view) < len(content) {
+			if cost := supervisorBoundaryReceiptTokens(plan, view); cost < tokens {
+				return view, cost, nil
+			}
+		}
+	}
+	return content, tokens, nil
 }
 
 func cloneBoundaryReceiptEntry(entry map[string]any) map[string]any {
@@ -942,6 +980,10 @@ func fitSupervisorBoundaryReceiptRequest(request llm.ChatRequest, plan superviso
 			return request, nil
 		}
 		workingPlan = folded
+	}
+	if !contractsOnly && supervisorOffersTool(request.Tools, "history_read") {
+		// Use only writes retained in this plan, with indices after folding.
+		workingPlan.replacedReads = supervisorReplacedReads(workingPlan.Calls)
 	}
 	content, tokens, err := supervisorBoundaryReceiptContentAndTokens(workingPlan, capacity, blockers, contractsOnly)
 	if err != nil {

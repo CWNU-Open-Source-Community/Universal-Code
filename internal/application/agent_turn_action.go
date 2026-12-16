@@ -50,8 +50,8 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 		}
 	}
 	// A nonempty root answer can use the existing bounded repair.
-	// Empty answers have no content to reformat. Tool-request repair
-	// instead retains the offered tools and the no-execution diagnostic.
+	// Empty answers have no content to reformat. Preflight rejections
+	// are returned to the model before lifecycle evaluation.
 	repairableRootResponse = strings.TrimSpace(response.Text) != ""
 	validationAction := supervisorValidationAction(action, prepared.context.threadEndTurn)
 	if parseErr == nil {
@@ -72,10 +72,16 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 			action = prepared.tools.standardCode.ProjectDeliveryAction(action)
 		}
 	}
-	if rejectedRound, toolRepair := domain.SupervisorToolRequestRepairRound(repairReason); protocolRepair == 1 && toolRepair && len(prepared.toolRounds) <= rejectedRound {
+	if parseErr == nil && boundary.NoAcceptedBatch && action.Kind == domain.RootActionContinue {
+		parseErr = errors.New("no executable tool batch to hand off; report what remains undone or wait for required input")
+	}
+	if rejectedRound, toolRepair := domain.SupervisorToolRequestRepairRound(repairReason); protocolRepair == 1 && toolRepair && !boundary.MaxRoundsReached && len(prepared.toolRounds) <= rejectedRound {
+		// Legacy checkpoints can still have a pending tool correction.
 		// A text-only replacement must not turn an unexecuted request
 		// into a successful task reply. The persisted round boundary
-		// also enforces this after reopening the same checkpoint.
+		// also enforces this after reopening the same checkpoint. At the
+		// scheduling limit, the store verifies actual feedback receipts
+		// before it accepts a no-tool decision for a pending legacy repair.
 		parseErr = errors.New("tool-request correction did not provide a valid corrected tool batch; the rejected batch was not executed")
 	}
 	_, textToolRepair := domain.SupervisorTextToolRepairRound(repairReason)

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Bot, Expand, Globe, History, LoaderCircle, Plus,
 import { commandSharedBrowser, getSharedBrowser, openSharedBrowser,
   sharedBrowserNavigationURL, type SharedBrowserCommand, type SharedBrowserOpenRequest, type SharedBrowserState } from "../../lib/desktop-shared-browser";
 import { useLocale } from "../../lib/locale";
+import { localPreviewURL } from "../../api/application-preview";
 import { hideUnclaimedSharedBrowser, useSharedBrowserSurface } from "./shared-browser-surface";
 import { draftSharedBrowserAdoption, rememberDraftSharedBrowser } from "../shared-browser-session";
 import { useConnectionStore } from "../../state/connection";
@@ -22,9 +23,11 @@ export function sharedWorkspaceTabKey(event: KeyboardEvent<HTMLButtonElement>) {
   tabs[next]?.click(); tabs[next]?.focus();
 }
 
-export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChange, tabBarTarget, active = true, onActivate, tools = [] }: {
+export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChange, tabBarTarget, active = true, onActivate, tools = [],
+  previewNavigation, onPreviewConsumed }: {
   workspaceID: string; threadID?: string; runID?: string; onFullscreenChange?: (fullscreen: boolean) => void;
   tabBarTarget?: HTMLElement | null; active?: boolean; onActivate?: () => void; tools?: SharedBrowserTool[];
+  previewNavigation?: { url: string }; onPreviewConsumed?: () => void;
 }) {
   const { t } = useLocale();
   const panelID = useId();
@@ -97,7 +100,7 @@ export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChan
     if (document.activeElement !== addressRef.current) setAddress(activeTab?.url === "about:blank" ? "" : activeTab?.url ?? "");
   }, [activeTab?.url, activeTab?.tab_id]);
   useEffect(() => {
-    if (active && isStartPage && state?.state === "ready") addressRef.current?.focus();
+    if (active && !previewNavigation && isStartPage && state?.state === "ready") addressRef.current?.focus();
   }, [active, activeTab?.tab_id, isStartPage, state?.state]);
   const command = async (name: SharedBrowserCommand, options: { tab_id?: string; url?: string } = {}) => {
     const session = current.current;
@@ -113,6 +116,19 @@ export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChan
     onActivate?.(); setAddress(url); addressRef.current?.blur();
     void command(activeTab ? "navigate" : "new_tab", { ...(activeTab ? { tab_id: activeTab.tab_id } : {}), url });
   };
+  const consumed = useRef<typeof previewNavigation>(undefined);
+  useEffect(() => {
+    if (!previewNavigation || consumed.current === previewNavigation || !active || !canEdit || state !== current.current) return;
+    // This is a user-selected local address, not a command-log instruction.
+    // Consume before sending so a failed command or poll never repeats it.
+    consumed.current = previewNavigation;
+    onPreviewConsumed?.();
+    if (!localPreviewURL(previewNavigation.url)) {
+      setError(t("预览地址必须是本机 HTTP 或 HTTPS 地址。", "Use a local HTTP or HTTPS preview address."));
+      return;
+    }
+    navigate(previewNavigation.url);
+  }, [previewNavigation, active, canEdit, state, onPreviewConsumed]);
   const tabStrip = <>
     {state?.tabs.map((tab) => {
       const selected = active && tab.tab_id === state.active_tab_id;

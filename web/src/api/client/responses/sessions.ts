@@ -39,6 +39,9 @@ export function parseThreadApprovalPreference(value: unknown, threadID: string):
     permission.process_enabled !== false || permission.execution_authorized !== false || permission.capability_grant !== false ||
     typeof permission.runtime_gate_available !== "boolean" || !isRecord(permission.runtime) ||
     typeof value.replayed !== "boolean" || typeof value.current_run_synchronized !== "boolean") return fail();
+  const runActivation = value.current_run_full_activation;
+  if (runActivation !== undefined && (value.current_run_mode !== "full" || !boundedIdentity(value.current_run_id) ||
+    typeof runActivation !== "string" || !["inactive", "active", "unavailable"].includes(runActivation))) return fail();
   const expectedMode = legacy ? ["full_access", "debug"].includes(permission.mode) ? "full" : "ask" : permission.mode;
   // A legacy reader may supply no new presentation fields. Its startup flags
   // cannot prove current-process Full activation, so the projection stays cold.

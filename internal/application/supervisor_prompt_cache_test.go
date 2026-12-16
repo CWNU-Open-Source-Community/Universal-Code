@@ -35,6 +35,13 @@ func TestSupervisorWorkUpdatesKeepPriorConversationPrefix(t *testing.T) {
 		!reflect.DeepEqual(before[:end], after[:end]) {
 		t.Fatal("updating a board or note rewrote the pin or the shared chat history")
 	}
+	replay := captureSupervisorCodingReplay("binding", "Continue.", layout.currentTurnMessages(after), 0)
+	if replay == nil || len(replay.Messages) != 0 {
+		t.Fatal("work metadata either blocked the next coding replay or became its input")
+	}
+	if captureSupervisorCodingReplay("binding", "Board: verified", layout.currentTurnMessages(after), 0) != nil {
+		t.Fatal("a mutable work item became the operator binding")
+	}
 	wantCurrent := []llm.Message{
 		{Role: "user", Content: "Board: verified"}, {Role: "user", Content: "Observation: verified"},
 		{Role: "user", Content: "Continue."},
@@ -74,5 +81,20 @@ func TestSupervisorToolExposureKeepsSharedPolicyBeforeWorkspace(t *testing.T) {
 	if !strings.Contains(first.Messages[historyStart].Content, "/sample/alpha") ||
 		!strings.Contains(second.Messages[historyStart].Content, "/sample/bravo") {
 		t.Fatal("the model did not receive the current workspace")
+	}
+}
+
+func TestSupervisorMessagesKeepWorkspaceDataBehindCommonPolicy(t *testing.T) {
+	base := llm.ChatRequest{Metadata: map[string]string{"harness_transport": llm.HarnessTransportAnthropicMessages}, Messages: []llm.Message{
+		{Role: "system", Content: "Shared policy"},
+		{Role: "assistant", Content: "Prior answer"},
+		{Role: "user", Content: "Inspect the files"},
+	}}
+	first := supervisorToolExposureRequest(base, supervisorToolExposureContext{WorkspaceRoot: "/test/a"}, 1)
+	second := supervisorToolExposureRequest(base, supervisorToolExposureContext{WorkspaceRoot: "/test/b"}, 1)
+	if len(first.Messages) != len(base.Messages)+2 || !reflect.DeepEqual(first.Messages[:2], second.Messages[:2]) ||
+		first.Messages[1].Role != "system" || first.Messages[2].Role != "user" || !strings.Contains(first.Messages[2].Content, "/test/a") ||
+		!strings.Contains(second.Messages[2].Content, "/test/b") || !reflect.DeepEqual(first.Messages[3:], base.Messages[1:]) {
+		t.Fatal("inventory broke common policy, current data or history order")
 	}
 }

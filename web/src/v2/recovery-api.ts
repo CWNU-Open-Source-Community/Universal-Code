@@ -57,7 +57,7 @@ function parseObservation(value: unknown, kind: "creation" | "turn", scope: stri
       !Number.isSafeInteger(ref.event_sequence) || Number(ref.event_sequence) < 1 || value.error_code !== "turn_failed") return invalid();
   } else if (value.turn_failure !== undefined || value.error_code !== undefined || value.failure_stage !== undefined) return invalid();
   if (value.failure_stage !== undefined && (typeof value.failure_stage !== "string" ||
-    !["tool_request_rejected", "empty_model_response", "invalid_model_response", "replay_limit",
+    !["tool_request_rejected", "empty_model_response", "invalid_model_response", "payment_required", "replay_limit",
       "context_window_exceeded", "output_limit", "full_permission_not_ready"].includes(value.failure_stage))) return invalid();
   return value as unknown as ThreadRequestObservation;
 }

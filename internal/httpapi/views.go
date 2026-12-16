@@ -1976,6 +1976,8 @@ func threadRunRecoveryView(value domain.ThreadRunRecovery) ThreadRunRecoveryView
 			detail = "审批已保存，但模型没有返回有效答复，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。"
 		case domain.ThreadFailureToolRequestRejected:
 			detail = "审批已保存，但模型的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留，请查看执行记录。"
+		case domain.ThreadFailurePaymentRequired:
+			detail = "审批已保存。模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。"
 		case domain.ThreadFailureReplayLimit:
 			detail = "审批已保存，后续回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。"
 		case domain.ThreadFailureInvalidModelResponse:

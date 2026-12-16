@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -54,9 +55,14 @@ func PrepareProjectPreparationCommand(plan projectprep.Plan, adapter commandrunt
 	return prepareProjectPreparationSpec(plan, adapter, workspaceRoot, false, runInstallScripts)
 }
 
+var errNoDetectedProjectTest = errors.New("no project test was detected")
+
 func PrepareProjectPreparationTestCommand(plan projectprep.Plan, adapter commandruntimeadapter.Identity, workspaceRoot string) (runner.CommandRuntimeSpec, error) {
-	if plan.Version != projectprep.ProtocolVersion || len(plan.Fingerprint) != 64 || plan.Test.ID == "" {
-		return runner.CommandRuntimeSpec{}, apperror.New(apperror.CodeFailedPrecondition, "no project test was detected")
+	if plan.Version != projectprep.ProtocolVersion || len(plan.Fingerprint) != 64 {
+		return runner.CommandRuntimeSpec{}, apperror.New(apperror.CodeFailedPrecondition, "invalid project test plan")
+	}
+	if plan.Test.ID == "" {
+		return runner.CommandRuntimeSpec{}, apperror.Wrap(apperror.CodeFailedPrecondition, errNoDetectedProjectTest.Error(), errNoDetectedProjectTest)
 	}
 	return prepareProjectPreparationSpec(plan, adapter, workspaceRoot, true, false)
 }

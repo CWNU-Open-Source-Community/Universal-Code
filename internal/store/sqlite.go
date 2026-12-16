@@ -530,7 +530,7 @@ func migrationPlan() []migration {
 		migration{Version: 232, Name: "Authority-bound workspace image reads", Statements: workspaceImageSupervisorLedgerStatements(), DisableForeignKeys: true})
 	previous = append(previous, migration{Version: 233, Name: "Idle current Thread Full permission reactivation", Statements: idleThreadFullReactivationStatements(previous)})
 	previous = append(previous, migration{Version: 234, Name: "Explicit initial Preview execution selection", Statements: explicitInitialPreviewStatements(previous)})
-	return append(previous,
+	previous = append(previous,
 		migration{Version: 235, Name: "Preserve exact workspace evidence paths", Statements: exactWorkspaceEvidencePathStatements},
 		migration{Version: 236, Name: "Preserve exact workspace snapshot paths", Statements: exactWorkspaceSnapshotPathStatements(), DisableForeignKeys: true},
 		migration{Version: 237, Name: "Preserve exact file edit apply paths", Statements: exactFileEditApplyPathStatements(), DisableForeignKeys: true},
@@ -538,7 +538,9 @@ func migrationPlan() []migration {
 		migration{Version: 239, Name: "Widen supervisor tool batch position and round limits", Statements: supervisorToolThroughputMigrationStatements(), DisableForeignKeys: true},
 		migration{Version: 240, Name: "Conversation tools and turn deliverables", Statements: conversationToolMigrationStatements(), DisableForeignKeys: true},
 		migration{Version: 241, Name: "Native coding turn replay", Statements: supervisorCodingReplayStatements},
-		migration{Version: 242, Name: "Universal-Code input mounts, skill receipts and model routes", Statements: universalCodeIdentityStatements()})
+		migration{Version: 242, Name: "Universal-Code input mounts, skill receipts and model routes", Statements: universalCodeIdentityStatements()},
+		migration{Version: 243, Name: "Separate Specialist tool feedback from transport retries", Statements: specialistToolFeedbackStatements})
+	return append(previous, migration{Version: 244, Name: "Apply selected Thread permissions at safe current Run boundaries", Statements: threadPermissionBoundaryStatements(previous)})
 }
 
 func (s *SQLiteStore) SaveWorkspace(ctx context.Context, rec WorkspaceRecord) error {

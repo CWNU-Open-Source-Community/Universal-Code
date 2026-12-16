@@ -2,6 +2,8 @@ import type { LocaleText } from "./locale";
 
 export const fullPermissionNotReadyMessage = "Full 权限在当前应用中尚未就绪。请在聊天权限中重新确认 Full，或切换为 Ask / Auto 后重试。";
 const invalidModelResponse = "模型答复未通过校验，本轮已结束。此前已完成的操作已保留，可发送新消息继续。";
+const paymentRequired = "模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。";
+const paymentRequiredEnglish = "The model provider requires payment (HTTP 402). Check the account balance or switch models. Completed work is saved.";
 const replayLimit = "这次回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。";
 
 // Match the complete recovery detail. The heading can already confirm approval.
@@ -12,6 +14,7 @@ const approvalDetails = new Map<string, [chinese: string, english: string]>([
   ["审批已保存，但模型的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留，请查看执行记录。",
     ["模型的工具请求未通过校验，该批请求尚未执行。此前已完成的操作仍保留，请查看执行记录。",
       "The model's tool request failed validation. This batch was not executed. Completed actions are preserved. Check the execution records."]],
+  ["审批已保存。模型服务要求付款（HTTP 402）。已完成的操作已保留，请检查账户余额或切换模型。", [paymentRequired, paymentRequiredEnglish]],
   ["审批已保存，后续回复超出本地续接上限（1 MiB）。请降低推理强度或分步继续。",
     [replayLimit, "The next response exceeded the local replay limit (1 MiB). Lower the reasoning effort or continue in smaller steps."]],
   ["审批已保存，但模型答复格式无效，后续执行未完成。此前已完成的操作仍保留，请查看执行记录。",
@@ -25,6 +28,9 @@ export function actionableTurnFailure(code: string, message: string, t: LocaleTe
   if (code === "FAILED_PRECONDITION" && message === fullPermissionNotReadyMessage) return localUIMessage(message, t);
   if (code === "FAILED_PRECONDITION" && message === "The model returned an invalid response. This turn ended; earlier completed actions are preserved and you can send a new message to continue") {
     return localUIMessage(invalidModelResponse, t);
+  }
+  if (code === "FAILED_PRECONDITION" && message === paymentRequiredEnglish) {
+    return t(paymentRequired, paymentRequiredEnglish);
   }
   if (code === "FAILED_PRECONDITION" && message === "The model response exceeded the local replay limit. Lower the reasoning effort or continue in smaller steps.") {
     return localUIMessage(replayLimit, t);
@@ -40,6 +46,9 @@ export function actionableTurnFailure(code: string, message: string, t: LocaleTe
 const messages: Record<string, string> = {
   [invalidModelResponse]: "The model returned an invalid response. This turn ended. Completed actions are preserved. Send a new message to continue.",
   "模型回复超出本地上限": "The model response exceeded the local limit",
+  [paymentRequired]: paymentRequiredEnglish,
+  "模型服务要求付款": "Payment required by the model provider",
+  "审批已保存，模型服务要求付款": "Approval saved. Payment required by the model provider.",
   [replayLimit]: "The model response exceeded the local replay limit (1 MiB). Lower the reasoning effort or continue in smaller steps.",
   "审批已保存，模型回复超出本地上限": "Approval saved. The model response exceeded the local limit.",
   "审批已保存，后续执行因模型没有返回有效答复而结束。此前已完成的操作仍保留，请查看工具记录。": "Approval saved. The model returned no usable answer. Completed actions are preserved. Check the tool records.",

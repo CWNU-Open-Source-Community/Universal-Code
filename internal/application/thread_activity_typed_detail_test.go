@@ -308,6 +308,51 @@ func TestProjectThreadActivityTypedOtherBranches(t *testing.T) {
 	}
 }
 
+func TestThreadActivityBrowserSummaryReflectsActualOutcome(t *testing.T) {
+	for _, tc := range []struct {
+		status                                 domain.SupervisorToolCallStatus
+		code, message, stdout, summary, reason string
+	}{
+		{domain.SupervisorToolFailed, "FAILED_PRECONDITION", "browser_navigation_failed: private-diagnostic", "", "操作失败", "页面加载失败"},
+		{domain.SupervisorToolFailed, "outcome_unknown", "private-diagnostic", "", "操作失败", "避免重复操作"},
+		{domain.SupervisorToolDenied, "POLICY_DENIED", "private-diagnostic", "", "未获授权", "未授权"},
+		{domain.SupervisorToolPending, "", "", "", "待执行", ""},
+		{domain.SupervisorToolCompleted, "", "", `{"navigated":false,"service":{"state":"not_ready"}}`, "未打开页面", ""},
+		{domain.SupervisorToolCompleted, "", "", `{"navigated":true}`, "操作已完成", ""},
+	} {
+		call := domain.SupervisorToolCall{ToolName: "browser_navigate", Status: tc.status, ErrorCode: tc.code,
+			PayloadJSON: `{"version":"browser_navigate.v2","url":"http://127.0.0.1:8000/","service_job_id":"job-1"}`}
+		if tc.status != domain.SupervisorToolPending {
+			encoded, err := marshalSupervisorToolResultEnvelope(supervisorToolResultEnvelope{
+				Version: supervisorToolResultVersion, Tool: call.ToolName, Status: string(tc.status),
+				Code: tc.code, Message: tc.message, Stdout: tc.stdout, Stderr: "private-diagnostic",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			call.ResultJSON = string(encoded)
+		}
+		detail, found, err := ProjectThreadActivityTypedDetail(call)
+		if err != nil || !found || detail.Browser == nil || !strings.Contains(detail.Browser.Summary, tc.summary) ||
+			!strings.Contains(detail.Browser.Boundary.FailureReason, tc.reason) || detail.Browser.Boundary.ErrorCode != tc.code {
+			t.Fatalf("status=%v summary=%+v err=%v", tc.status, detail.Browser, err)
+		}
+		encoded, _ := json.Marshal(detail)
+		if strings.Contains(string(encoded), "private-diagnostic") || (tc.summary != "操作已完成" && strings.Contains(string(encoded), "已完成")) {
+			t.Fatalf("failure was exposed or marked complete: %s", encoded)
+		}
+	}
+}
+
+func TestThreadActivityBrowserShowsWorkspacePreviewTarget(t *testing.T) {
+	call := threadActivityFactsCall(toolgateway.BrowserNavigateTool, []byte(`{"version":"browser_navigate.v2","workspace_path":"out/figure.svg"}`),
+		nil, `{"canonical_url":"http://127.0.0.1:8181/private-preview-url"}`)
+	detail, found, err := ProjectThreadActivityTypedDetail(call)
+	if err != nil || !found || detail.Browser == nil || detail.Browser.URL != "" || !strings.Contains(detail.Browser.Summary, "out/figure.svg") {
+		t.Fatalf("workspace preview target missing: %+v %v", detail.Browser, err)
+	}
+}
+
 func TestThreadActivityTypedDetailRejectsAmbiguousOrMismatchedBranches(t *testing.T) {
 	command := &ThreadActivityCommandGroup{Commands: []ThreadActivityCommandDetail{}}
 	web := &ThreadActivityWebFetchDetail{Operation: "抓取网页",

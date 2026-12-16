@@ -221,7 +221,7 @@ func (p *AnthropicCompatibleProvider) Chat(ctx context.Context, req ChatRequest)
 	}
 	responseModel := p.responseModel(selectedModel, parsed.ModelOrDefault(selectedModel))
 	var replay *ProviderReplay
-	if len(toolCalls) > 0 && native.hasPrivate() {
+	if len(toolCalls) > 0 && (native.hasPrivate() || responseModel == selectedModel && native.hasPublicToolPreface(len(toolCalls))) {
 		if responseModel != selectedModel {
 			return nil, NewProviderError(OutcomeInvalidResponse, p.name, "native replay model does not match the requested source", nil)
 		}
@@ -273,9 +273,12 @@ func (p *AnthropicCompatibleProvider) responseModel(requested, returned string) 
 	return returned
 }
 
+func (p *AnthropicCompatibleProvider) builtInDeepSeek() bool {
+	return p.runtime == nil && p.name == "deepseek" && p.baseURL == "https://api.deepseek.com/anthropic"
+}
+
 func (p *AnthropicCompatibleProvider) hasDeepSeekFlashResponseAlias(model string) bool {
-	return p.runtime == nil && p.name == "deepseek" &&
-		p.baseURL == "https://api.deepseek.com/anthropic" && model == "deepseek-v4-flash"
+	return p.builtInDeepSeek() && model == "deepseek-v4-flash"
 }
 
 func anthropicHTTPError(provider string, statusCode int, retryAfterHeader string, raw []byte) *ProviderError {
@@ -285,6 +288,8 @@ func anthropicHTTPError(provider string, statusCode int, retryAfterHeader string
 	kind := OutcomePermanent
 	reason := ProviderFailureProtocolIncompatible
 	switch statusCode {
+	case http.StatusPaymentRequired:
+		reason = ProviderFailureCapacity
 	case http.StatusUnauthorized, http.StatusForbidden:
 		reason = ProviderFailureAuthentication
 	case http.StatusNotFound:
@@ -467,7 +472,7 @@ func anthropicTransportError(ctx context.Context, provider string, source error)
 func (p *AnthropicCompatibleProvider) readStream(ctx context.Context, body io.ReadCloser, defaultModel string, chunks chan<- ChatChunk) {
 	defer close(chunks)
 	defer body.Close()
-	state := anthropicStreamState{model: defaultModel,
+	state := anthropicStreamState{model: defaultModel, builtInDeepSeek: p.builtInDeepSeek(),
 		selectedModel: defaultModel, replayBinding: p.replayBinding(defaultModel),
 		responseModel: func(returned string) string { return p.responseModel(defaultModel, returned) },
 		events:        newProviderStreamEvents(p.name, defaultModel, "anthropic-response", StreamGranularityDelta)}
@@ -545,6 +550,13 @@ func (p *AnthropicCompatibleProvider) SupportsVision(model string) bool {
 	return p.DescribeVision(model).State == VisionSupported
 }
 func (p *AnthropicCompatibleProvider) DescribeVision(model string) VisionCapability {
+	// The two built-in Flash names accept image blocks on the official
+	// Messages endpoint. A custom runtime may map the model or explicitly
+	// disable images, even when it uses the same host.
+	// https://api-docs.deepseek.com/guides/anthropic_api/
+	if p.builtInDeepSeek() && (model == "deepseek-flash" || model == "deepseek-v4-flash") {
+		return VisionCapability{State: VisionSupported, Source: "provider_metadata"}
+	}
 	return runtimeVision(p.runtime, model)
 }
 
@@ -820,24 +832,26 @@ type anthropicStreamEvent struct {
 }
 
 type anthropicStreamState struct {
-	model          string
-	usage          anthropicUsage
-	outputReported bool
-	toolBlocks     map[int]*anthropicStreamBlock
-	textBlocks     map[int]*anthropicStreamBlock
-	pendingText    *anthropicStreamBlock
-	privateBlocks  map[int]bool
-	toolCalls      []ToolCall
-	messageStarted bool
-	messageStopped bool
-	finishReason   FinishReason
-	hasText        bool
-	pendingToolErr *ProviderError
-	events         providerStreamEvents
-	responseModel  func(string) string
-	selectedModel  string
-	replayBinding  string
-	replay         anthropicReplayBuilder
+	model           string
+	usage           anthropicUsage
+	outputReported  bool
+	toolBlocks      map[int]*anthropicStreamBlock
+	textBlocks      map[int]*anthropicStreamBlock
+	pendingText     *anthropicStreamBlock
+	privateBlocks   map[int]bool
+	toolCalls       []ToolCall
+	messageStarted  bool
+	messageStopped  bool
+	finishReason    FinishReason
+	hasText         bool
+	pendingToolErr  *ProviderError
+	builtInDeepSeek bool
+	pendingUsageErr *ProviderError
+	events          providerStreamEvents
+	responseModel   func(string) string
+	selectedModel   string
+	replayBinding   string
+	replay          anthropicReplayBuilder
 }
 
 // The cursor uses the validated block itself, avoiding a second payload copy.
@@ -880,6 +894,18 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 	var event anthropicStreamEvent
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned malformed stream event", err)
+	}
+	if s.pendingUsageErr != nil && event.Type != "ping" {
+		// Never dispatch a batch with inconsistent accounting. Only a
+		// completed, tool-only response can be discarded and requested
+		// afresh by the existing, budgeted transport retry policy.
+		if event.Type != "message_stop" {
+			return nil, false, s.pendingUsageErr
+		}
+		s.messageStopped = true
+		failure := s.pendingUsageErr
+		failure.Kind = OutcomeRetryable
+		return s.failedTerminal(failure, nil), true, nil
 	}
 	switch event.Type {
 	case "message_start":
@@ -1095,7 +1121,14 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 		}
 		merged, err := s.usage.merge(event.Usage)
 		if err != nil {
-			return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "returned invalid cumulative stream usage", nil)
+			failure := NewProviderError(OutcomeInvalidResponse, provider, "returned invalid cumulative stream usage: "+err.Error(), nil)
+			failure.Reason = ProviderFailureProtocolIncompatible
+			if s.canDiscardToolReceipt(delta.StopReason, event.Usage, err) {
+				s.pendingUsageErr = failure
+				s.finishReason = FinishReasonToolCalls
+				return nil, false, nil
+			}
+			return nil, false, failure
 		}
 		s.usage = merged
 		s.outputReported = s.outputReported || event.Usage.OutputTokens != nil
@@ -1127,6 +1160,9 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 				"message stopped with unfinished content blocks", nil)
 		}
 		if s.pendingToolErr != nil {
+			if s.finishReason == FinishReasonToolCalls && s.outputReported && chunk.Usage.OutputTokens > 0 && s.model == s.selectedModel {
+				s.pendingToolErr.rejectedToolInput = s.replay.rejectedToolProblem()
+			}
 			return s.failedTerminal(s.pendingToolErr, chunk.Usage), true, nil
 		}
 		calls, err := NormalizeToolCalls(s.toolCalls)
@@ -1138,7 +1174,7 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 			return s.failedTerminal(failure, chunk.Usage), true, nil
 		}
 		chunk.ToolCalls = calls
-		if len(calls) > 0 && s.replay.hasPrivate() {
+		if len(calls) > 0 && (s.replay.hasPrivate() || s.model == s.selectedModel && s.replay.hasPublicToolPreface(len(calls))) {
 			if s.model != s.selectedModel {
 				return nil, false, NewProviderError(OutcomeInvalidResponse, provider, "native replay model does not match the requested source", nil)
 			}
@@ -1163,6 +1199,33 @@ func (s *anthropicStreamState) consume(payload []byte, provider string) (*ChatCh
 		return nil, false, NewProviderError(kind, provider, "returned a streaming error", nil)
 	}
 	return nil, false, nil
+}
+
+// Initial and terminal cache counters can contradict each other even when
+// each frame is well formed. Neither frame alone is a trustworthy charge.
+// Discard these local proposals with no receipt. Do not infer amounts,
+// retry public output, or extend this to opaque/custom provider protocols.
+func (s *anthropicStreamState) canDiscardToolReceipt(stop string, update anthropicUsage, issue error) bool {
+	decreased, ok := issue.(anthropicCounterDecrease)
+	if !ok || (decreased != "input_tokens" && decreased != "cache_read_input_tokens") ||
+		!s.builtInDeepSeek || s.model != s.selectedModel || s.hasText || s.replay.hasPrivate() ||
+		stop != "tool_use" || s.finishReason != "" || s.outputReported || s.pendingToolErr != nil ||
+		len(s.toolCalls) == 0 || len(s.toolBlocks)+len(s.textBlocks)+len(s.privateBlocks) != 0 {
+		return false
+	}
+	if s.usage.CacheReadTokens == nil || update.CacheReadTokens == nil ||
+		s.usage.CacheCreation != nil || update.CacheCreation != nil {
+		return false
+	}
+	before, err := s.usage.normalized()
+	after, finalErr := update.normalized()
+	if err != nil || finalErr != nil || before.InputTokens <= 0 || after.InputTokens <= 0 ||
+		before.CacheCreationTokens != 0 || after.CacheCreationTokens != 0 ||
+		before.OutputTokens != 0 || after.OutputTokens <= 0 {
+		return false
+	}
+	_, err = NormalizeToolCalls(s.toolCalls)
+	return err == nil
 }
 
 func (s *anthropicStreamState) ensureBlockMaps() {

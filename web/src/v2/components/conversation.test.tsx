@@ -1436,7 +1436,7 @@ describe("V2Conversation", () => {
     expect(await screen.findByRole("dialog", { name: "工作区文件" })).toBeInTheDocument();
   });
 
-  it("opens the plain delivered HTML filename and its file content in the wide workspace dock", async () => {
+  it("opens the plain delivered HTML filename in preview and switches to its source in the wide workspace dock", async () => {
     const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get")
       .mockImplementation(function (this: HTMLElement) {
         return this.classList.contains("v2-shell") ? 1140 : this.classList.contains("v2-conversation") ? 841 : 0;
@@ -1453,18 +1453,25 @@ describe("V2Conversation", () => {
       const directory = await client.workspaceExplore("workspace-1", ".");
       vi.mocked(client.workspaceExplore).mockImplementation(async (_workspaceID, path = ".") => path === "." ? {
         ...directory, entries: [{ name: filename, path: filename, kind: "file", readable: true, size_bytes: content.length }],
-      } : { ...directory, path, kind: "file", entries: [], content });
+      } : { ...directory, path, kind: "file", entries: [], content, total_bytes: content.length, returned_bytes: content.length });
+      const user = userEvent.setup();
       const view = renderConversation(client);
       view.container.classList.add("v2-shell", "has-sidebar");
       const link = await screen.findByRole("link", { name: filename });
       expect(link).toHaveClass("v2-file-link");
       expect(link.closest("p")).toHaveTextContent(sentence);
-      await userEvent.click(link);
+      expect(screen.queryByTitle(`预览 ${filename}`)).not.toBeInTheDocument();
+      await user.click(link);
       const dock = await screen.findByRole("complementary", { name: "工作区文件" });
       expect(dock.closest(".v2-conversation-stage")).not.toBeNull();
+      const preview = await within(dock).findByTitle(`预览 ${filename}`);
+      expect(preview).toHaveAttribute("sandbox", "allow-scripts");
+      expect(within(dock).getByRole("button", { name: "预览", pressed: true })).toBeVisible();
+      await user.click(within(dock).getByRole("button", { name: "源码" }));
+      expect(preview).not.toBeInTheDocument();
       expect(await within(dock).findByText(sourceLine(content))).toBeVisible();
       expect(within(dock).getByRole("tab", { name: filename })).toHaveAttribute("aria-selected", "true");
-      expect(client.workspaceExplore).toHaveBeenCalledWith("workspace-1", filename, expect.any(AbortSignal));
+      expect(client.workspaceExplore).toHaveBeenCalledWith("workspace-1", filename, expect.any(AbortSignal), "static");
     } finally {
       cleanup(); clientWidth.mockRestore(); vi.unstubAllGlobals();
     }

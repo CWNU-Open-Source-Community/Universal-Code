@@ -43,6 +43,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/verification"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webevidence"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/webui"
 )
 
 const (
@@ -1703,6 +1704,10 @@ func (a *API) serveUI(writer http.ResponseWriter, request *http.Request, request
 			apperror.New(apperror.CodeInvalidArgument, "Web UI asset requests cannot contain authorization"), 0)
 		return
 	}
+	if request.URL.Path == webui.StaticPreviewPath {
+		webui.ServeStaticPreview(writer, request, "", nil)
+		return
+	}
 	if handler, ok := a.uiHandler.(interface {
 		ServeHTTPWithStyleNonce(http.ResponseWriter, *http.Request, string)
 	}); ok {
@@ -1791,7 +1796,7 @@ func setUISecurityHeaders(header http.Header, requestID string, styleNonce strin
 	}
 	header.Set("Cache-Control", "no-store")
 	header.Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; connect-src 'self'; "+
-		"font-src 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; "+
+		"font-src 'self'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'; img-src 'self' data: blob:; "+
 		"manifest-src 'self'; media-src data:; object-src 'none'; script-src 'self'; style-src "+styleSource+
 		"; style-src-attr 'unsafe-inline'; worker-src 'self'")
 	header.Set("Cross-Origin-Opener-Policy", "same-origin")

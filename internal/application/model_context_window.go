@@ -17,6 +17,17 @@ type modelContextLayout struct {
 	HistoryCount        int
 	recentOperatorStart int
 	recentOperatorCount int
+	currentWorkCount    int
+}
+
+// Current work is refreshed from the store, never persisted as the operator's
+// text or as part of the assistant replay.
+func (l modelContextLayout) currentTurnMessages(messages []llm.Message) []llm.Message {
+	start := l.HistoryStart + l.HistoryCount + l.currentWorkCount
+	if start < 0 || start >= len(messages) {
+		return nil
+	}
+	return messages[start:]
 }
 
 func (l modelContextLayout) shifted(offset int) modelContextLayout {

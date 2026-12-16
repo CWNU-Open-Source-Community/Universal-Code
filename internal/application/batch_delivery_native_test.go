@@ -22,10 +22,18 @@ import (
 )
 
 type nativeBatchTestProvider struct {
-	t        *testing.T
-	requests []llm.ChatRequest
-	create   bool
-	root     string
+	t         *testing.T
+	requests  []llm.ChatRequest
+	create    bool
+	largeHTML bool
+	root      string
+}
+
+func (p *nativeBatchTestProvider) createdText() string {
+	if p.largeHTML {
+		return "native child\n" + strings.Repeat("<b>云</b>", 8000)
+	}
+	return "native child\n"
 }
 
 func (*nativeBatchTestProvider) Name() string { return "batch-native-test" }
@@ -68,7 +76,7 @@ func (p *nativeBatchTestProvider) Chat(_ context.Context, request llm.ChatReques
 		name = "workspace_change"
 		args = toolgateway.WorkspaceChangePayload{Version: toolgateway.AgentCodeRegistryVersion, Action: "propose_patch", Path: read.Path, ExpectedSHA256: read.ContentSHA256, Replacements: []toolgateway.WorkspaceReplacement{{OldText: "base", NewText: "native child", ExpectedOccurrences: 1}}}
 		if p.create {
-			args = toolgateway.WorkspaceChangePayload{Version: toolgateway.AgentCodeRegistryVersion, Action: "create", Path: "internal/one/native.txt", ExpectedSHA256: "missing", Content: "native child\n"}
+			args = map[string]string{"version": toolgateway.AgentCodeRegistryVersion, "action": "create", "path": "internal/one/native.txt", "expected_sha256": "missing", "content": p.createdText()}
 		}
 	case 4:
 		var edit struct {
@@ -92,7 +100,7 @@ func (p *nativeBatchTestProvider) Chat(_ context.Context, request llm.ChatReques
 	case 5:
 		var applied fileedit.Preview
 		previous(&applied)
-		if applied.Status != fileedit.StatusApplied || applied.ProposedHash != fileedit.HashText("native child\n") {
+		if applied.Status != fileedit.StatusApplied || applied.ProposedHash != fileedit.HashText(p.createdText()) {
 			p.t.Fatalf("proposal arguments did not apply the reviewed edit: %+v", applied)
 		}
 		name = "git_commit"
@@ -114,7 +122,11 @@ func (p *nativeBatchTestProvider) Chat(_ context.Context, request llm.ChatReques
 	default:
 		p.t.Fatal("unbounded native loop")
 	}
-	payload, _ := json.Marshal(args)
+	text, err := marshalSupervisorModelJSON(args)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	payload := []byte(text)
 	found := false
 	for _, tool := range request.Tools {
 		if tool.Name != name {
@@ -265,17 +277,55 @@ func TestNativeBatchChildDiscoversBeyondFourFilesEditsVerifiesAndCommits(t *test
 }
 
 func TestNativeBatchChildCreatesFromReviewableProposalArguments(t *testing.T) {
+	t.Run("small", func(t *testing.T) { testNativeBatchCreate(t, false) })
+	t.Run("large-html", func(t *testing.T) { testNativeBatchCreate(t, true) })
+}
+
+func testNativeBatchCreate(t *testing.T, largeHTML bool) {
 	fixture := newBatchDeliveryApplicationFixture(t, false, domain.RunExecutionPermissionAsk)
 	_, work, _ := batchModelWorkerFixture(t, fixture, &batchEditTestProvider{}, fixture.store)
-	provider := &nativeBatchTestProvider{t: t, create: true, root: work.Workspace.WorktreeRoot}
+	provider := &nativeBatchTestProvider{t: t, create: true, largeHTML: largeHTML, root: work.Workspace.WorktreeRoot}
 	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
 	router.RegisterProvider(provider)
+	if largeHTML {
+		// Exercise the native pair with room for its unabridged 80 kB input.
+		// The durable first page is checked independently for context recovery.
+		w := llm.DefaultContextWindow()
+		w.WindowTokens = 256 * 1024
+		if err := router.SetContextWindow(llm.ModelRef{Provider: provider.Name(), Model: "model"}, w); err != nil {
+			t.Fatal(err)
+		}
+	}
 	worker := NewBatchDeliveryModelWorker(fixture.service, fixture.store, router, policy.NewDefaultChecker()).WithNativeTools()
 	if _, err := worker.ExecuteBatchChild(t.Context(), work); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := os.ReadFile(filepath.Join(work.Workspace.WorktreeRoot, "internal", "one", "native.txt")); err != nil || string(got) != "native child\n" {
-		t.Fatalf("isolated created source=%q %v", got, err)
+	if got, err := os.ReadFile(filepath.Join(work.Workspace.WorktreeRoot, "internal", "one", "native.txt")); err != nil || string(got) != provider.createdText() {
+		t.Fatalf("isolated created source bytes=%d %v", len(got), err)
+	}
+	if largeHTML {
+		attempts, err := fixture.store.ListAgentAttempts(t.Context(), work.Workspace.AgentID)
+		if err != nil || len(attempts) != 1 {
+			t.Fatalf("attempts %d: %v", len(attempts), err)
+		}
+		rounds, err := fixture.store.ListSpecialistToolRounds(t.Context(), specialistAttemptRef(attempts[0]))
+		if err != nil || len(rounds) != 6 {
+			t.Fatalf("rounds %d: %v", len(rounds), err)
+		}
+		for _, i := range []int{2, 3} {
+			c := rounds[i].Calls[0]
+			var sealed struct{ Result fileedit.Preview }
+			if c.Status != domain.SupervisorToolCompleted || c.ChargeID == "" || len(c.ResultJSON) > domain.MaxSupervisorToolResultBytes || json.Unmarshal([]byte(c.ResultJSON), &sealed) != nil || !strings.Contains(sealed.Result.Diff, strings.Repeat("<b>云</b>", 8000)) {
+				t.Fatalf("lost durable diff or settlement at %d, %s %d", i, c.Status, len(c.ResultJSON))
+			}
+			if i == 2 && (!strings.Contains(c.ResultJSON[:min(len(c.ResultJSON), 1024)], `"apply_arguments"`) || !strings.Contains(c.ResultJSON[:min(len(c.ResultJSON), 1024)], sealed.Result.ProposedHash)) {
+				t.Fatal("folded proposal cannot be identified from its first result page")
+			}
+			shown := specialistToolProviderResult(c)
+			if len(shown) > llm.MaxProviderToolResultSize || !strings.Contains(shown, `"truncated":true`) || !strings.Contains(shown, "specialist_result_read") || shown != specialistToolProviderResult(c) {
+				t.Fatalf("invalid projected edit at %d, bytes=%d", i, len(shown))
+			}
+		}
 	}
 	if _, err := os.Stat(filepath.Join(fixture.repository, "internal", "one", "native.txt")); !os.IsNotExist(err) {
 		t.Fatalf("native child created a parent file: %v", err)

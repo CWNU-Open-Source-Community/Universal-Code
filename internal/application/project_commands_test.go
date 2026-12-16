@@ -63,7 +63,13 @@ func TestPrepareProjectCommandUsesPinnedPresetAndFormatPolicy(t *testing.T) {
 	}
 	project.ReadOnly = false
 	project.TestCommandID = "test.npm"
-	npmSpec, err := application.PrepareProjectCommand(pin(project), "test", "web", t.TempDir())
+	workspace := t.TempDir()
+	for _, root := range []string{workspace, toolchain} {
+		if err := os.Mkdir(filepath.Join(root, "web"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	npmSpec, err := application.PrepareProjectCommand(pin(project), "test", "web", workspace)
 	if err != nil || npmSpec.Executable != filepath.Join(toolchain, "node"+extension) || npmSpec.WorkingDirectory != "web" || !reflect.DeepEqual(npmSpec.Arguments, []string{launcher, "test"}) {
 		t.Fatalf("npm test launcher changed: %#v %v", npmSpec, err)
 	}
