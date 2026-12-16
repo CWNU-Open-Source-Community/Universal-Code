@@ -252,19 +252,19 @@ func (b *SBXBackend) Readiness(ctx context.Context) (SBXReadiness, error) {
 	if b.lifetime.Err() != nil {
 		return finish("backend_closed", "restart_application")
 	}
-	if b.executableSHA == "" {
+	r.CLIInstalled = b.executableSHA != ""
+	if !r.FeatureEnabled {
+		return finish("disabled", "enable_sbx")
+	}
+	if !r.CLIInstalled {
 		return finish("cli_missing", "install_sbx")
 	}
-	r.CLIInstalled = true
 	version, versionErr := b.compatibleCLI(bounded)
 	if versionErr != nil || version == "" {
 		return finish("cli_unavailable", "check_sbx_installation")
 	}
 	if !sbxCompatibleVersion(version) {
 		return finish("cli_version_unsupported", "install_supported_sbx_version")
-	}
-	if !r.FeatureEnabled {
-		return finish("disabled", "enable_sbx")
 	}
 	if !r.TemplateConfigured {
 		return finish("template_missing", "configure_pinned_template")

@@ -19,6 +19,7 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
 
 const maxDocumentBytes = 32 << 20
@@ -132,7 +133,7 @@ func (r *Runtime) Execute(ctx context.Context, request Request, data []byte) (Ou
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.node, "--input-type=module", "-", r.directory)
+	cmd := subprocess.CommandContext(ctx, r.node, "--input-type=module", "-", r.directory)
 	cmd.Dir = dir
 	cmd.Env = documentEngineEnvironment()
 	cmd.Stdin = strings.NewReader(officeScript)

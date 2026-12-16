@@ -234,29 +234,54 @@ func TestProcessScriptExecutorKillsSpawnedChildrenWithTheTree(t *testing.T) {
 	marker := filepath.Join(dir, "grandchild-survived")
 	var body string
 	if runtime.GOOS == "windows" {
-		escaped := strings.ReplaceAll(marker, "'", "''")
-		body = "Start-Process powershell -ArgumentList '-NoProfile','-Command'," +
-			"'Start-Sleep -Seconds 3; Set-Content -LiteralPath ''" + escaped + "'' -Value done'\n" +
-			"Start-Sleep -Seconds 30\n"
+		// A script that starts its own console does not inherit the parent's
+		// CREATE_NO_WINDOW. Launch the fixture without opening Windows Terminal.
+		body = `$child = New-Object System.Diagnostics.ProcessStartInfo
+$child.FileName = Join-Path $PSHOME 'powershell.exe'
+$child.WorkingDirectory = $PSScriptRoot
+$child.UseShellExecute = $false
+$child.CreateNoWindow = $true
+$child.Arguments = '-NoProfile -NonInteractive -Command "Set-Content grandchild-started ready; Start-Sleep -Seconds 3; Set-Content grandchild-survived done"'
+[void][System.Diagnostics.Process]::Start($child)
+Start-Sleep -Seconds 30
+`
 	} else {
-		body = "(sleep 3 && touch '" + marker + "') &\nexec sleep 30\n"
+		body = "(touch grandchild-started && sleep 3 && touch grandchild-survived) &\nexec sleep 30\n"
 	}
 	spec := writeScriptForTest(t, dir, scriptFileNameForTest(), body)
 	spec.Interpreter = scriptInterpreterForTest(t)
 	executor := newExecutorForTest(t, dir)
 	invocation := ScriptInvocation{HookID: "guard", Event: PreTool,
 		RelativePath: spec.Path, Interpreter: spec.Interpreter, SHA256: spec.SHA256,
-		TimeoutMillis: 400}
-	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
+		TimeoutMillis: 10_000}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	if _, err := executor.ExecuteScript(ctx, invocation); err == nil {
-		t.Fatal("script outlived its declared timeout without an error")
+	done := make(chan error, 1)
+	go func() {
+		_, err := executor.ExecuteScript(ctx, invocation)
+		done <- err
+	}()
+	// Cancel only after the grandchild is running. Otherwise a failed or
+	// slow launch would make the tree cleanup test pass without testing it.
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "grandchild-started")); err == nil {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("script ended before grandchild startup: %v", err)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected script cancellation, got %v", err)
 	}
 	// Give a surviving grandchild its full lifetime to prove it is dead: if
 	// the tree kill leaked, the marker appears within 3 seconds.
 	time.Sleep(4 * time.Second)
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("spawned grandchild survived the timeout kill")
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("grandchild-survived marker should be absent after cancellation: %v", err)
 	}
 }
 

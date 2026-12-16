@@ -6,9 +6,9 @@ import (
 	"errors"
 	"os/exec"
 	"sync"
-	"syscall"
 	"unsafe"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 	"golang.org/x/sys/windows"
 )
 
@@ -21,7 +21,8 @@ type windowsProcessTree struct {
 }
 
 func prepareOwnedCommand(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
+	subprocess.ConfigureBackground(cmd)
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NEW_PROCESS_GROUP
 }
 
 func attachOwnedProcessTree(cmd *exec.Cmd) (processTree, error) {

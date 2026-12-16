@@ -70,7 +70,7 @@ func CreateWorktree(ctx context.Context, sourceRoot, destinationRoot, branch,
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	command := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "worktree", "add", "--no-track", "-b", branch,
 		destination, commit)
 	command.Env = hardenedGitEnvironment()
@@ -126,7 +126,7 @@ func RestoreExistingWorktree(ctx context.Context, sourceRoot, destinationRoot,
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
 	ref := "refs/heads/" + branch
-	show := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	show := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "show-ref", "--verify", "--hash", ref)
 	show.Env, show.Dir = hardenedGitEnvironment(), source
 	var stdout, stderr boundedBuffer
@@ -139,7 +139,7 @@ func RestoreExistingWorktree(ctx context.Context, sourceRoot, destinationRoot,
 		return "", fmt.Errorf("restore Git worktree branch binding changed: got %q, want %q",
 			observed, expectedHead)
 	}
-	add := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	add := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "worktree", "add", destination, branch)
 	add.Env, add.Dir = hardenedGitEnvironment(), source
 	var addStdout, addStderr boundedBuffer
@@ -150,7 +150,7 @@ func RestoreExistingWorktree(ctx context.Context, sourceRoot, destinationRoot,
 	}
 	if err := verifyCreatedWorktree(commandCtx, gitPath, destination, branch,
 		expectedHead); err != nil {
-		remove := exec.CommandContext(context.WithoutCancel(ctx), gitPath, "-C", source,
+		remove := repositoryCommandContext(context.WithoutCancel(ctx), gitPath, "-C", source,
 			"--no-optional-locks", "worktree", "remove", "--force", destination)
 		remove.Env, remove.Dir = hardenedGitEnvironment(), source
 		_ = remove.Run()
@@ -178,7 +178,7 @@ func BranchFullHead(ctx context.Context, sourceRoot, branch string) (string, err
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	command := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "show-ref", "--verify", "--hash",
 		"refs/heads/"+strings.TrimSpace(branch))
 	command.Env, command.Dir = hardenedGitEnvironment(), source
@@ -227,7 +227,7 @@ func RemoveCreatedWorktree(ctx context.Context, sourceRoot, destinationRoot,
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	remove := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	remove := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "worktree", "remove", "--force", destination)
 	remove.Env, remove.Dir = hardenedGitEnvironment(), source
 	var removeOutput boundedBuffer
@@ -236,7 +236,7 @@ func RemoveCreatedWorktree(ctx context.Context, sourceRoot, destinationRoot,
 		return fmt.Errorf("remove Git worktree: %w: %s", err,
 			strings.TrimSpace(removeOutput.String()))
 	}
-	deleteBranch := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	deleteBranch := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "branch", "-D", "--", branch)
 	deleteBranch.Env, deleteBranch.Dir = hardenedGitEnvironment(), source
 	var branchOutput boundedBuffer
@@ -409,7 +409,7 @@ func removeInterruptedWorktreeBranch(ctx context.Context, source, branch,
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
 	ref := "refs/heads/" + branch
-	show := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	show := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "show-ref", "--verify", "--hash", ref)
 	show.Env, show.Dir = hardenedGitEnvironment(), source
 	var stdout, stderr boundedBuffer
@@ -429,7 +429,7 @@ func removeInterruptedWorktreeBranch(ctx context.Context, source, branch,
 		return fmt.Errorf("interrupted Git worktree branch drifted: got %q, want %q",
 			observed, expectedCommit)
 	}
-	remove := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	remove := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "branch", "-D", "--", branch)
 	remove.Env, remove.Dir = hardenedGitEnvironment(), source
 	var removeOutput boundedBuffer
@@ -474,7 +474,7 @@ func verifyCreatedWorktree(ctx context.Context, gitPath, root, branch, commit st
 		{args: []string{"rev-parse", "--verify", "HEAD"}, want: commit},
 		{args: []string{"branch", "--show-current"}, want: branch},
 	} {
-		command := exec.CommandContext(ctx, gitPath, append([]string{"-C", root,
+		command := repositoryCommandContext(ctx, gitPath, append([]string{"-C", root,
 			"--no-optional-locks"}, check.args...)...)
 		command.Env, command.Dir = hardenedGitEnvironment(), root
 		var stdout, stderr boundedBuffer
@@ -499,7 +499,7 @@ func verifyWorktreeCommonDirectory(ctx context.Context, gitPath, source,
 		if err != nil {
 			return "", err
 		}
-		command := exec.CommandContext(ctx, gitPath, "-C", canonical,
+		command := repositoryCommandContext(ctx, gitPath, "-C", canonical,
 			"--no-optional-locks", "rev-parse", "--path-format=absolute", "--git-common-dir")
 		command.Env, command.Dir = hardenedGitEnvironment(), canonical
 		stdout := advancedBoundedBuffer{max: MaxGitOutputBytes}

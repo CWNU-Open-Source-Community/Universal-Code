@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
 
 //go:embed runtime/package.json
@@ -55,7 +57,7 @@ func Install(ctx context.Context, log io.Writer) (string, error) {
 			return "", err
 		}
 	}
-	cmd := exec.CommandContext(ctx, node, npm, "ci", "--ignore-scripts", "--omit=optional", "--engine-strict", "--no-audit", "--no-fund")
+	cmd := subprocess.CommandContext(ctx, node, npm, "ci", "--ignore-scripts", "--omit=optional", "--engine-strict", "--no-audit", "--no-fund")
 	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = stage, log, log, cleanNodeEnvironment()
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("install Office runtime: %w", err)

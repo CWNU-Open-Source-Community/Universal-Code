@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
 
 // SBXProcessRequest is an internal, already-compiled local CLI invocation.
@@ -83,7 +85,7 @@ func (sbxProcessTransport) Run(ctx context.Context, r SBXProcessRequest) (SBXPro
 	defer cancel()
 	budget := &sbxOutputBudget{remaining: r.OutputLimit, cancel: cancel}
 	stdout, stderr := &sbxOutputWriter{budget: budget}, &sbxOutputWriter{budget: budget}
-	cmd := exec.CommandContext(child, r.Executable, r.Arguments...)
+	cmd := subprocess.CommandContext(child, r.Executable, r.Arguments...)
 	cmd.Dir, cmd.Env, cmd.Stdin = r.Directory, r.Environment, r.Stdin
 	cmd.Stdout, cmd.Stderr, cmd.WaitDelay = stdout, stderr, 2*time.Second
 	err := cmd.Run()

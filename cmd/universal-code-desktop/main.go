@@ -696,10 +696,10 @@ func runDesktop(config desktopOptions) error {
 	}
 	workspaceSandboxAvailable := desktopWorkspaceSandboxRuntimeAvailable(config,
 		localReadiness, dockerReadiness)
-	if sbxBackend != nil {
+	if sbxBackend != nil && environmentSettings.SBXEnabled {
 		// Native startup owns the opt-in registration. Settings GET remains a
 		// read-only observation; an unavailable daemon is surfaced by readiness.
-		if config.workspaceSandbox && environmentSettings.SBXEnabled {
+		if config.workspaceSandbox {
 			_ = sbxBackend.Prepare(context.Background())
 		}
 		readiness, err := sbxBackend.Readiness(context.Background())

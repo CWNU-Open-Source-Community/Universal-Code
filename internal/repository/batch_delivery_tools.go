@@ -310,7 +310,7 @@ func batchGitOutputLimit(ctx context.Context, gitPath, root string, limit int64,
 ) ([]byte, error) {
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath,
+	command := repositoryCommandContext(commandCtx, gitPath,
 		append([]string{"-C", root, "--no-optional-locks"}, args...)...)
 	command.Dir, command.Env = root, hardenedGitEnvironment()
 	stdout := &boundedBatchOutput{limit: limit}

@@ -430,7 +430,7 @@ func (e *RemoteExecutor) remoteGitCommand(ctx context.Context, root string,
 		// A local remote named exactly like the URL cannot select another helper.
 		hardenedArgs = append(hardenedArgs, "-c", remoteKey+"vcs="+transport.protocol)
 	}
-	command := exec.CommandContext(ctx, e.gitPath, append(hardenedArgs, args...)...)
+	command := repositoryCommandContext(ctx, e.gitPath, append(hardenedArgs, args...)...)
 	command.Dir = root
 	for _, value := range hardenedGitEnvironment() {
 		if !strings.HasPrefix(value, "GIT_CONFIG_GLOBAL=") {
@@ -444,7 +444,7 @@ func (e *RemoteExecutor) remoteGitCommand(ctx context.Context, root string,
 }
 
 func (e *RemoteExecutor) currentHead(ctx context.Context, root string) (string, error) {
-	command := exec.CommandContext(ctx, e.gitPath, "-C", root, "rev-parse", "HEAD")
+	command := repositoryCommandContext(ctx, e.gitPath, "-C", root, "rev-parse", "HEAD")
 	command.Env = hardenedGitEnvironment()
 	var stdout, stderr boundedBuffer
 	command.Stdout = &stdout

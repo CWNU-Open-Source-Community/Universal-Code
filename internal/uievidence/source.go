@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspacecheckpoint"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
 )
@@ -109,7 +110,7 @@ func readGitStatus(ctx context.Context, root string) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("UI evidence source binding requires Git")
 	}
-	command := exec.CommandContext(ctx, git, "-C", root, "--no-optional-locks",
+	command := subprocess.CommandContext(ctx, git, "-C", root, "--no-optional-locks",
 		"-c", "core.hooksPath=", "-c", "core.fsmonitor=false", "status",
 		"--porcelain=v1", "-z", "--untracked-files=all")
 	command.Dir = root

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
 
 const (
@@ -179,7 +179,7 @@ func runPluginGitBounded(ctx context.Context, hooksDir string, limit int,
 	args ...string,
 ) ([]byte, error) {
 	prefix := []string{"-c", "core.hooksPath=" + hooksDir, "-c", "credential.helper="}
-	command := exec.CommandContext(ctx, "git", append(prefix, args...)...)
+	command := subprocess.CommandContext(ctx, "git", append(prefix, args...)...)
 	command.Env = pluginGitEnvironment()
 	stdout, stderr := &pluginImportBuffer{limit: limit},
 		&pluginImportBuffer{limit: pluginGitDiagnosticBytes}

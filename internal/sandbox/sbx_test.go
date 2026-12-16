@@ -265,6 +265,25 @@ func TestSBXRunUsesFixedLocalPolicyAndConfirmsCompleteVMRemoval(t *testing.T) {
 	}
 }
 
+func TestSBXDisabledColdReadinessNeverInvokesCLI(t *testing.T) {
+	fake := &sbxFakeTransport{}
+	cli := filepath.Join(t.TempDir(), "sbx.exe")
+	if err := os.WriteFile(cli, []byte("installed"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	backend, err := NewSBXBackend(SBXBackendConfig{ExecutablePath: cli},
+		WithSBXProcessTransport(fake), WithSBXDaemonTransport(fake))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	proof, err := backend.Readiness(t.Context())
+	if err != nil || proof.Validate() != nil || !proof.CLIInstalled || proof.Ready ||
+		proof.ReasonCode != "disabled" || len(fake.calls) != 0 || fake.inventoryCalls != 0 {
+		t.Fatalf("disabled probe: proof=%+v err=%v CLI calls=%d inventories=%d", proof, err, len(fake.calls), fake.inventoryCalls)
+	}
+}
+
 func TestSBXReadinessIsIndependentOfFeatureAndTemplateConfiguration(t *testing.T) {
 	b, fake, _ := sbxFixture(t)
 	b.config.Enabled = false

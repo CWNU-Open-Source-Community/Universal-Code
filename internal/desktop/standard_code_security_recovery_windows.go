@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
@@ -24,6 +23,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runner"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runworktree"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 
 	"golang.org/x/sys/windows"
@@ -31,10 +31,7 @@ import (
 
 func configureStandardCodeSecuritySubprocess(command *exec.Cmd) {
 	if command != nil {
-		command.SysProcAttr = &syscall.SysProcAttr{
-			CreationFlags: windows.CREATE_NO_WINDOW,
-			HideWindow:    true,
-		}
+		subprocess.ConfigureBackground(command)
 	}
 }
 
