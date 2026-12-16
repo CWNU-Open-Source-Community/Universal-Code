@@ -16,6 +16,7 @@ import { applyRunNavigationMode, readRunNavigationMode, type RunNavigationMode }
 import { v2QueryKeys } from "../query-keys";
 import { useConnectionStore } from "../../state/connection";
 import { useLocale } from "../../lib/locale";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./advanced-settings.css";
 
 export function V2ExtensionSettings({ client, threadID, workspaces = [], onOpenTask, initialTab = "mcp", draftWorkspaceID }: {
@@ -111,16 +112,16 @@ export function V2RecordPreferences({ onOpenHistory }: {
       <button className="v2-setting-link" onClick={(event) => onOpenHistory(event.currentTarget)} type="button">{t("打开历史记录", "Open history")}</button>
     </header>
     <div className="v2-setting-row"><div><strong>{t("记录间距", "Record spacing")}</strong></div>
-      <div className="v2-setting-value"><div className="v2-setting-segmented" role="group" aria-label={t("记录间距", "Record spacing")}>
+      <div className="v2-setting-value"><SegmentedControl className="v2-setting-segmented" role="group" aria-label={t("记录间距", "Record spacing")}>
         {(["comfortable", "compact"] as const).map((value) => <button aria-pressed={density === value}
           key={value} onClick={() => changeDensity(value)} type="button">{value === "compact" ? t("紧凑", "Compact") : t("舒展", "Comfortable")}</button>)}
-      </div></div>
+      </SegmentedControl></div>
     </div>
     <div className="v2-setting-row"><div><strong>{t("运行记录导航", "Run navigation")}</strong></div>
-      <div className="v2-setting-value"><div className="v2-setting-segmented" role="group" aria-label={t("运行记录导航", "Run navigation")}>
+      <div className="v2-setting-value"><SegmentedControl className="v2-setting-segmented" role="group" aria-label={t("运行记录导航", "Run navigation")}>
         {(["compact", "diagnostic"] as const).map((value) => <button aria-pressed={navigation === value}
           key={value} onClick={() => changeNavigation(value)} type="button">{value === "compact" ? t("精简", "Compact") : t("完整诊断", "Full diagnostics")}</button>)}
-      </div></div>
+      </SegmentedControl></div>
     </div>
   </section>;
 }

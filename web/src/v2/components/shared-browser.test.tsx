@@ -36,6 +36,53 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("native shared-browser controls", () => {
+  it("keeps arrow-key focus during a delayed tab selection without issuing another command", async () => {
+    const tabs = [...initial.tabs, { ...initial.tabs[0], tab_id: "tab-two", title: "Second" }];
+    const pages = { ...initial, tabs };
+    rpc.open.mockResolvedValue(pages);
+    rpc.get.mockResolvedValue(pages);
+    let resolve!: (state: SharedBrowserState) => void;
+    rpc.command.mockReturnValueOnce(new Promise<SharedBrowserState>((done) => { resolve = done; }))
+      .mockResolvedValueOnce({ ...pages, revision: 3 });
+    mount();
+    const first = await screen.findByRole("tab", { name: "Example" });
+    const second = screen.getByRole("tab", { name: "Second" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(second).toHaveFocus();
+    expect(second).toBeEnabled();
+    expect(second).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(first);
+    fireEvent.keyDown(second, { key: "ArrowLeft" });
+    expect(second).toHaveFocus();
+    expect(rpc.command).toHaveBeenCalledExactlyOnceWith(initial.session_id, "select_tab", { tab_id: "tab-two" });
+    await act(async () => { resolve({ ...pages, revision: 2, active_tab_id: "tab-two" }); });
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(second).not.toHaveAttribute("aria-disabled");
+    fireEvent.keyDown(second, { key: "ArrowLeft" });
+    await waitFor(() => expect(first).toHaveAttribute("aria-selected", "true"));
+    expect(first).toHaveFocus();
+    expect(rpc.command).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves focus where the user moved it before a blank tab becomes active", async () => {
+    const tabs = [...initial.tabs, { ...initial.tabs[0], tab_id: "blank", url: "about:blank" }];
+    const pages = { ...initial, tabs };
+    rpc.open.mockResolvedValue(pages);
+    rpc.get.mockResolvedValue(pages);
+    let resolve!: (state: SharedBrowserState) => void;
+    rpc.command.mockReturnValueOnce(new Promise<SharedBrowserState>((done) => { resolve = done; }));
+    render(<LocaleProvider><button type="button">Other control</button><V2SharedBrowser workspaceID="workspace-ui" /></LocaleProvider>);
+    const first = await screen.findByRole("tab", { name: "Example" });
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    const outside = screen.getByRole("button", { name: "Other control" });
+    outside.focus();
+    await act(async () => { resolve({ ...pages, revision: 2, active_tab_id: "blank" }); });
+    expect(screen.getByRole("tab", { name: "新标签页" })).toHaveAttribute("aria-selected", "true");
+    expect(outside).toHaveFocus();
+  });
+
   it("navigates an explicitly selected local preview once even if the host rejects it", async () => {
     const request = { url: "http://127.0.0.1:3200/app" };
     const consumed = vi.fn();

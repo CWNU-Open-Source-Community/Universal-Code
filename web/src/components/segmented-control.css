@@ -1,0 +1,79 @@
+/* Keep the indicator out of grid/flex layout and behind the real buttons.
+   The existing selected styles are also the fallback before measurement. */
+.uc-segments {
+  position: relative;
+  isolation: isolate;
+}
+.uc-selection {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  box-sizing: border-box;
+  contain: layout style;
+  border-radius: var(--universal-code-radius-inner, 8px);
+  background: var(--v2-segment-active, var(--universal-code-selected));
+  border: 1px solid var(--v2-segment-edge, transparent);
+  box-shadow: var(--v2-segment-shadow, none);
+}
+.v2-image-zoom-modes { display: flex; gap: inherit; flex-wrap: wrap; }
+
+/* A font-weight change would move *all* labels in a content-sized group. */
+.uc-segments > button:is([aria-pressed], [aria-selected]) {
+  font-weight: 500 !important;
+  transition-property: color, opacity;
+}
+@media (forced-colors: none) {
+  .uc-segments[data-selection] > .uc-selection { display: block; }
+  .uc-segments[data-selection] > button:is([aria-pressed="true"], [aria-selected="true"]),
+  .uc-segments[data-stretching] > button:is([aria-pressed], [aria-selected]):hover {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .v2-sidebar-segmented > .uc-selection { border-radius: 6px; }
+  .v2-mist-mode > .uc-selection { border-radius: 99px; }
+  :is(.v2-task-workbench, .resource-workspace-common, .v2-search-scope) > .uc-selection {
+    background: var(--v2-selection);
+    border-color: var(--v2-selection-edge, transparent);
+    box-shadow: none;
+  }
+  :is(.v2-review-main-nav, .v2-review-history-nav, .v2-review-tool-picker) > .uc-selection {
+    border-radius: var(--universal-code-radius-control, 10px);
+    background: var(--v2-control);
+    border-color: var(--v2-border-strong);
+    box-shadow: none;
+  }
+  .v2-navigator-filters > .uc-selection, .v2-git-actions .uc-selection {
+    background: color-mix(in srgb, var(--v2-accent) 10%, var(--v2-control));
+    border-color: color-mix(in srgb, var(--v2-accent) 28%, var(--v2-border));
+    box-shadow: none;
+  }
+  .v2-image-zoom-modes > .uc-selection {
+    background: var(--universal-code-control-hover);
+    border-color: var(--v2-border);
+  }
+  .universal-code-segmented > .uc-selection {
+    border: 0;
+    border-radius: 10px;
+    background: var(--universal-code-selected);
+    box-shadow: inset 0 1px 0 var(--universal-code-glass-highlight);
+  }
+
+  .v2-settings-tabs[data-selection] > button[aria-selected="true"]::after { content: none; }
+  :is(.v2-settings-tabs, .file-proposal-modes) > .uc-selection {
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+  :is(.v2-settings-tabs, .file-proposal-modes) > .uc-selection::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--v2-selection-ink, var(--universal-code-text));
+    border-radius: 2px;
+  }
+  .v2-settings-tabs > .uc-selection::after { bottom: -1px; }
+}

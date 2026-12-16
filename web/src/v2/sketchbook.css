@@ -203,6 +203,11 @@
       background: var(--universal-code-sketch-ink);
       clip-path: polygon(6% 53%, 21% 0, 30% 2%, 6% 53%, 81% 16%, 85% 26%, 6% 53%, 92% 63%, 86% 73%);
     }
+    :is(.v2-chat-filters, .v2-task-workbench, .v2-workspace-tablist) > .uc-selection {
+      background: none;
+      border: none;
+      box-shadow: none;
+    }
     .v2-chat-filters [aria-pressed="true"], .v2-task-workbench [aria-pressed="true"],
     .v2-workspace-tab-trigger[aria-selected="true"] {
       position: relative;
@@ -212,8 +217,8 @@
       box-shadow: none;
     }
     .v2-workspace-tab-item[data-active="true"] { background: transparent; border-color: transparent; box-shadow: none; }
-    .v2-sidebar-brand strong::after, .v2-new-copy h1::after, .v2-chat-filters [aria-pressed="true"]::after,
-    .v2-task-workbench [aria-pressed="true"]::after, .v2-workspace-tab-trigger[aria-selected="true"]::after {
+    .v2-sidebar-brand strong::after, .v2-new-copy h1::after, .v2-chat-filters > .uc-selection::after,
+    .v2-task-workbench > .uc-selection::after, .v2-workspace-tablist > .uc-selection::after {
       content: "";
       position: absolute;
       pointer-events: none;
@@ -227,7 +232,7 @@
     }
     .v2-sidebar-brand strong::after { inset: auto 2px 0 -4px; height: 3px; }
     .v2-new-copy h1::after { inset: auto 6% -3px -5px; height: .14em; }
-    .v2-chat-filters [aria-pressed="true"]::after { inset: auto 19% -4px; height: 4px; }
+    .v2-chat-filters > .uc-selection::after { inset: auto 19% -4px; height: 4px; }
   }
 
   @container (max-width: 236px) {

@@ -101,6 +101,7 @@
 
     .v2-settings-sidebar button[aria-current="page"],
     :is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker) > button[aria-pressed="true"],
+    :is(.v2-page-segments, .v2-setting-segmented, .v2-automations-page .automation-mode-picker, .resource-workspace-common) > .uc-selection,
     .v2-automations-page .scheduled-task-list button[aria-pressed="true"],
     .v2-resource-body .workspace-tabs button[aria-selected="true"],
     .command-palette-results > button.selected {

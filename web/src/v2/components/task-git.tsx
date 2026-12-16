@@ -10,6 +10,7 @@ import type { ReviewCommentResult } from "../review-comment-draft";
 import { ReviewDiff } from "./review-diff";
 import { taskReviewKey } from "./task-overview";
 import { gitFormRepositoryID, gitFormRevision, useGitFormState } from "./git-form-state";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./task-delivery.css";
 import "./task-git.css";
 
@@ -235,16 +236,16 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
           ...(operation === "push_branch" ? { branch: state.data!.branch, remote_url: selectedRemote, credential_name: credentialName } : {}),
         }; setLocalError(""); setPreview(null); prepare.mutate(spec);
       }}>
-        <div className="v2-git-actions" role="group" aria-label={t("Git 操作", "Git action")}>
+        <SegmentedControl className="v2-git-actions" role="group" aria-label={t("Git 操作", "Git action")}>
           <button type="button" className="v2-git-main-action" aria-pressed={operation === "commit"} disabled={operationLocked} onClick={() => chooseOperation("commit")}>{t("提交", "Commit")}</button>
           <button type="button" aria-pressed={operation === "push_branch"} disabled={operationLocked} onClick={() => chooseOperation("push_branch")}>{t("推送", "Push")}</button>
           <details className="v2-git-more-actions"><summary>{t("分支、独立目录与暂存", "Branches, worktrees and staging")}</summary>
-            <div role="group" aria-label={t("分支与独立目录", "Branches and worktrees")}>{(["create_branch", "switch_branch", "worktree_create"] as const).map((value) =>
-              <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</div>
-            <div role="group" aria-label={t("暂存管理", "Staging")}>{(["stage", "unstage"] as const).map((value) =>
-              <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</div>
+            <SegmentedControl role="group" aria-label={t("分支与独立目录", "Branches and worktrees")}>{(["create_branch", "switch_branch", "worktree_create"] as const).map((value) =>
+              <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</SegmentedControl>
+            <SegmentedControl role="group" aria-label={t("暂存管理", "Staging")}>{(["stage", "unstage"] as const).map((value) =>
+              <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</SegmentedControl>
           </details>
-        </div>
+        </SegmentedControl>
         <h3>{operations[operation]}</h3>
         {needsFiles && state.data.changes.length > 0 && <p>{t("文件列表包含手动编辑和其他任务的改动。未选中的暂存内容会保留。", "Files include manual edits and changes from other tasks. Unselected staged changes are preserved.")}</p>}
         {needsFiles && missingPaths.length > 0 && <div className="v2-git-form-notice" role="alert"><p>{t("以下已选文件不在当前可用列表中；可能已提交、移除或因列表截断未显示，不能直接用于本次操作。", "These selected files are unavailable, possibly committed, removed or outside the truncated list. They cannot be used for this action.")}</p>

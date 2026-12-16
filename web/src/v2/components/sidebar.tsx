@@ -1,3 +1,4 @@
+import { SegmentedControl } from "../../components/segmented-control";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Box, CalendarClock, Check, ChevronDown, CircleAlert, Clock3, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
@@ -383,10 +384,10 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
       <button onClick={onOpenModels} type="button"><Cpu aria-hidden="true" size={16} />
         <span>{t("接入模型", "Connect models")}</span></button>
     </nav>
-    {!searchOpen && (resultCount > 0 || Boolean(executionFilter)) && onExecutionFilterChange && <div className="v2-chat-filters" role="group" aria-label={t("按执行状态筛选", "Filter by execution status")}>
+    {!searchOpen && (resultCount > 0 || Boolean(executionFilter)) && onExecutionFilterChange && <SegmentedControl className="v2-chat-filters" role="group" aria-label={t("按执行状态筛选", "Filter by execution status")}>
       {(["", "running", "waiting_approval"] as const).map((value) => <button type="button" key={value} aria-pressed={executionFilter === value}
         onClick={() => onExecutionFilterChange(value)}>{value === "" ? t("全部", "All") : value === "running" ? t("运行中", "Running") : t("待审批", "Awaiting approval")}</button>)}
-    </div>}
+    </SegmentedControl>}
     {moveError && <p className="v2-history-scope" role="alert">{moveError}</p>}
     {searchOpen && <div className="v2-sidebar-search"><Search aria-hidden="true" size={15} />
       <input aria-label={t("搜索对话", "Search conversations")} aria-invalid={searchTooLong || undefined}
@@ -400,11 +401,11 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
           : t("搜索标题与消息正文…", "Search titles and message text…")} type="search" value={search} />
       {search && <button aria-label={t("清除对话搜索", "Clear conversation search")} onClick={() => onSearchChange?.("")} type="button">
         <X aria-hidden="true" size={14} /></button>}</div>}
-    {searchOpen && <>{onSearchCurrentThreadChange && <div className="v2-search-scope" role="group" aria-label={t("搜索范围", "Search scope")}>
+    {searchOpen && <>{onSearchCurrentThreadChange && <SegmentedControl className="v2-search-scope" role="group" aria-label={t("搜索范围", "Search scope")}>
       <button type="button" aria-pressed={!searchCurrentThread} onClick={() => onSearchCurrentThreadChange(false)}>{t("所有聊天", "All chats")}</button>
       <button type="button" aria-pressed={searchCurrentThread} disabled={!selectedThreadID}
         onClick={() => onSearchCurrentThreadChange(true)}>{t("当前聊天", "Current chat")}</button>
-    </div>}
+    </SegmentedControl>}
       <label className="v2-search-archived"><input type="checkbox" checked={includeArchived}
         onChange={(event) => onIncludeArchivedChange?.(event.target.checked)} />{t("包含已归档对话", "Include archived conversations")}</label></>}
     {searchTooLong && <p className="v2-history-scope" id="v2-thread-search-error" role="alert">{t("搜索最多支持 256 个字符，请缩短搜索词。", "Searches support up to 256 characters. Shorten your search.")}</p>}

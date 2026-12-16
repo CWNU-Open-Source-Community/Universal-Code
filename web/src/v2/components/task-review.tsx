@@ -24,6 +24,7 @@ import { ProjectChecks } from "./project-checks";
 import { TaskReviewTools, type TaskReviewToolMemory, type TaskReviewToolReviews } from "./task-review-tools";
 import type { WorkspaceView } from "../../api/types";
 import type { ReviewCommentResult } from "../review-comment-draft";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./task-review.css";
 
 type ReviewTab = "overview" | "git" | "pr" | "tools" | "files" | "checks" | "records" | "restore" | "evidence";
@@ -205,17 +206,17 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
       {!embedded && <header><div className="v2-review-title"><strong>{t("审阅与交付", "Review and delivery")}</strong><span title={detail.thread.title}>{detail.thread.title}</span></div>
         <button aria-label={t("关闭任务审阅", "Close task review")} onClick={onClose} ref={close} type="button"><X aria-hidden="true" size={18} /></button></header>}
       <div className="v2-review-navigation" ref={navigation}>
-        <div className="v2-review-main-nav" aria-label={t("交付流程", "Delivery workflow")} role="group">
+        <SegmentedControl className="v2-review-main-nav" aria-label={t("交付流程", "Delivery workflow")} role="group">
           {primaryTabs.map(({ value, label, icon: Icon }) => <button
             aria-pressed={tab === value} data-review-tab={value} key={value} onClick={() => selectTab(value)}
             type="button"><Icon size={16} aria-hidden="true" />{label}</button>)}
           <button className="v2-review-history-toggle" aria-expanded={showHistory} aria-controls="v2-review-history-nav"
             onClick={() => setShowHistory((value) => !value)} type="button">{t("记录与恢复", "Records and recovery")}<ChevronDown size={14} aria-hidden="true" /></button>
-        </div>
-        {showHistory && <div id="v2-review-history-nav" className="v2-review-history-nav" aria-label={t("历史与高级审阅", "History and advanced review")} role="group">
+        </SegmentedControl>
+        {showHistory && <SegmentedControl id="v2-review-history-nav" className="v2-review-history-nav" aria-label={t("历史与高级审阅", "History and advanced review")} role="group">
           {historyTabs.map(([value, label]) => <button aria-pressed={tab === value} data-review-tab={value} key={value}
             onClick={() => selectTab(value)} type="button">{label}</button>)}
-        </div>}
+        </SegmentedControl>}
         {!["overview", "git", "pr"].includes(tab) && (detail.runs.length > 1 || !selectedRun || detail.runs.some(({ run }) => run.id !== currentRun.id)) && <label className="v2-review-run-picker"><select aria-label={t("选择审阅的执行记录", "Choose a run to review")} onChange={(event) => {
           setSelectedRunID(event.target.value); setFileTarget(undefined); setFilePath(null); lifecycle.reset(); report.reset();
         }} value={reviewedRunID}>

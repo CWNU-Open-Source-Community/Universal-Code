@@ -1,3 +1,4 @@
+import { SegmentedControl } from "../../components/segmented-control";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -84,26 +85,6 @@ function tabButtonID(threadID: string, tabID: string): string {
 
 function tabPanelID(threadID: string, tabID: string): string {
   return `v2-ws-panel-${sanitizeDomToken(threadID)}-${sanitizeDomToken(tabID)}`;
-}
-
-function observeWorkspaceTabs(list: HTMLDivElement | null) {
-  if (!list) return;
-  const reveal = () => {
-    const selected = list.querySelector('.v2-workspace-tab-item[data-active="true"]');
-    if (!selected) return;
-    const item = selected.getBoundingClientRect();
-    const viewport = list.getBoundingClientRect();
-    // Keep the title and close button together without moving focus or scrolling ancestors.
-    if (item.left < viewport.left) list.scrollLeft += Math.floor(item.left - viewport.left);
-    else if (item.right > viewport.right) list.scrollLeft += Math.ceil(item.right - viewport.right);
-  };
-  reveal();
-  const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(reveal);
-  resize?.observe(list);
-  // Native browser tabs render into this list through a portal and update independently.
-  const changes = new MutationObserver(reveal);
-  changes.observe(list, { subtree: true, childList: true, characterData: true, attributeFilter: ["data-active"] });
-  return () => { resize?.disconnect(); changes.disconnect(); };
 }
 
 function WorkspaceTabIcon({ tab }: { tab: WorkspaceTab }) {
@@ -530,8 +511,7 @@ export function V2WorkspaceDock({
     >
       <header className="v2-workspace-tabbar">
         <div className="v2-workspace-tabs-track">
-          <div aria-label={t("右侧工作区标签", "Workspace tabs")} className="v2-workspace-tablist"
-            ref={panelVisible ? observeWorkspaceTabs : undefined} role="tablist">
+          <SegmentedControl tabStrip aria-label={t("右侧工作区标签", "Workspace tabs")} className="v2-workspace-tablist" role="tablist">
             {state.tabs.map((tab) => {
               if (tab.kind === "browser" && browserAvailable) return <div key={tab.id} className="v2-browser-tab-portal" ref={setBrowserTabTarget} />;
               const isActive = tab.id === activeTab.id;
@@ -580,7 +560,7 @@ export function V2WorkspaceDock({
                 </div>
               );
             })}
-          </div>
+          </SegmentedControl>
           <div className="v2-workspace-add-anchor" ref={addAnchorRef} onKeyDownCapture={(event) => onMenuKeyDown(event, "add")}>
             <button
               aria-expanded={openMenu === "add"}

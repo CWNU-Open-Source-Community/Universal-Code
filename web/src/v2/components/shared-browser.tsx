@@ -1,3 +1,4 @@
+import { SegmentedControl } from "../../components/segmented-control";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Bot, Expand, Globe, History, LoaderCircle, Plus, RefreshCw, Shrink, X } from "lucide-react";
@@ -14,10 +15,11 @@ export interface SharedBrowserTool { id: string; label: string; icon: ReactNode;
 
 export function sharedWorkspaceTabKey(event: KeyboardEvent<HTMLButtonElement>) {
   if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-  const tabs = Array.from(event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)') ?? []);
+  const tabs = Array.from(event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled, [aria-disabled="true"])') ?? []);
   if (!tabs.length) return;
   event.preventDefault();
   const index = tabs.indexOf(event.currentTarget);
+  if (index < 0) return;
   const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
     : (index + (event.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length;
   tabs[next]?.click(); tabs[next]?.focus();
@@ -100,7 +102,10 @@ export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChan
     if (document.activeElement !== addressRef.current) setAddress(activeTab?.url === "about:blank" ? "" : activeTab?.url ?? "");
   }, [activeTab?.url, activeTab?.tab_id]);
   useEffect(() => {
-    if (active && !previewNavigation && isStartPage && state?.state === "ready") addressRef.current?.focus();
+    // A delayed tab response must not take focus from the tab or a new target.
+    if (active && !previewNavigation && isStartPage && state?.state === "ready" && document.activeElement === document.body) {
+      addressRef.current?.focus();
+    }
   }, [active, activeTab?.tab_id, isStartPage, state?.state]);
   const command = async (name: SharedBrowserCommand, options: { tab_id?: string; url?: string } = {}) => {
     const session = current.current;
@@ -130,15 +135,21 @@ export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChan
     navigate(previewNavigation.url);
   }, [previewNavigation, active, canEdit, state, onPreviewConsumed]);
   const tabStrip = <>
+    {/* Native disabled drops keyboard focus while the desktop host handles select_tab. */}
     {state?.tabs.map((tab) => {
       const selected = active && tab.tab_id === state.active_tab_id;
       const title = tab.url === "about:blank" ? t("新标签页", "New tab") : tab.title || tab.url;
       const attached = tab.tab_id === state.agent_tab_id;
       return <div className="v2-workspace-tab-item v2-browser-tab" data-active={selected} key={tab.tab_id}>
         <button type="button" className="v2-workspace-tab-trigger" role="tab" data-native-tab-id={tab.tab_id} id={tabDOMID(tab.tab_id)} aria-controls={panelID}
-          aria-selected={selected} tabIndex={selected ? 0 : -1} disabled={!canEdit} title={attached ? t(`Agent 正在使用 · ${title}`, `Used by Agent · ${title}`) : title}
+          aria-selected={selected} tabIndex={selected ? 0 : -1} disabled={state.state !== "ready"} aria-disabled={pending || undefined}
+          title={attached ? t(`Agent 正在使用 · ${title}`, `Used by Agent · ${title}`) : title}
           aria-description={attached ? t("Agent 正在使用", "Used by Agent") : undefined}
-          onClick={() => { onActivate?.(); if (tab.tab_id !== state.active_tab_id) void command("select_tab", { tab_id: tab.tab_id }); }} onKeyDown={sharedWorkspaceTabKey}>
+          onClick={() => {
+            if (!canEdit) return;
+            onActivate?.();
+            if (tab.tab_id !== state.active_tab_id) void command("select_tab", { tab_id: tab.tab_id });
+          }} onKeyDown={sharedWorkspaceTabKey}>
           {tab.loading ? <LoaderCircle size={14} aria-hidden="true" className="v2-browser-spinner" /> : attached ? <Bot size={14} aria-hidden="true" /> : <Globe size={14} aria-hidden="true" />}
           <span className="v2-workspace-tab-title">{title}</span>
         </button><button type="button" className="v2-workspace-tab-close" disabled={!canEdit} tabIndex={selected ? 0 : -1} aria-label={t(`关闭 ${title}`, `Close ${title}`)}
@@ -153,7 +164,7 @@ export function V2SharedBrowser({ workspaceID, threadID, runID, onFullscreenChan
     onKeyDownCapture={(event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") { event.preventDefault(); addressRef.current?.focus(); addressRef.current?.select(); }
     }}>
-    {tabBarTarget === undefined ? <div className="v2-workspace-tabbar"><div className="v2-workspace-tablist" role="tablist" aria-label={t("浏览器标签页", "Browser tabs")}>{tabStrip}</div></div>
+    {tabBarTarget === undefined ? <div className="v2-workspace-tabbar"><SegmentedControl tabStrip className="v2-workspace-tablist" role="tablist" aria-label={t("浏览器标签页", "Browser tabs")}>{tabStrip}</SegmentedControl></div>
       : tabBarTarget ? createPortal(tabStrip, tabBarTarget) : null}
     <div className="v2-browser-toolbar">
       <div className="v2-browser-navigation" role="group" aria-label={t("网页导航", "Page navigation")}>

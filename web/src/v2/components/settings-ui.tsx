@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { useLocale } from "../../lib/locale";
+import { SegmentedControl } from "../../components/segmented-control";
 import "./settings-ui.css";
 
 interface SettingsTab<ID extends string> {
@@ -41,13 +42,13 @@ export function SettingsTabs<ID extends string>({ label, value, items, onChange 
     if (items[target].id !== selected) onChange(items[target].id);
   };
   return <>
-    <div aria-label={label} className="v2-settings-tabs" ref={tabList} role="tablist">
+    <SegmentedControl aria-label={label} className="v2-settings-tabs" ref={tabList} role="tablist">
       {items.map((item, index) => <button aria-controls={prefix + item.id}
         aria-selected={item.id === selected} id={prefix + item.id + "-tab"} key={item.id}
         onClick={() => { if (item.id !== selected) onChange(item.id); }}
         onKeyDown={(event) => move(event, index)} role="tab" tabIndex={item.id === selected ? 0 : -1}
         type="button">{item.label}</button>)}
-    </div>
+    </SegmentedControl>
     {items.map((item) => <TabPanel active={item.id === selected} id={prefix + item.id}
       key={item.id}>{item.content}</TabPanel>)}
   </>;

@@ -4,6 +4,7 @@ import { Camera, GitBranch, GitPullRequest, Layers } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import type { GitAdvancedReviewResultView, GitHubReviewWriteReviewResultView } from "../../api/types";
 import type { FileEditReviewTarget } from "../../components/file-edit-panel";
+import { SegmentedControl } from "../../components/segmented-control";
 
 const BatchDeliveriesPanel = lazy(() => import("../../components/run-projections")
   .then((module) => ({ default: module.BatchDeliveriesPanel })));
@@ -54,12 +55,12 @@ export function TaskReviewTools({ client, runID, threadID, onOpenDelivery, retai
   const [githubReview, setGithubReview] = useState(retainedReviews?.github ?? null);
   return <section className="v2-review-tools" aria-label={t("所选执行的交付工具", "Delivery tools for the selected run")}>
     <details><summary>{t("工具使用的执行记录", "Run used by the tool")}</summary><code>{runID}</code></details>
-    <div className="v2-review-tool-picker" role="group" aria-label={t("选择交付工具", "Choose delivery tool")}>
+    <SegmentedControl className="v2-review-tool-picker" role="group" aria-label={t("选择交付工具", "Choose delivery tool")}>
       {tools.map(({ value, title, icon: Icon }) => <button key={value} type="button"
         aria-pressed={selected === value && !showApprovals} onClick={() => { setSelected(value); setShowApprovals(false); }}>
         <Icon aria-hidden="true" size={16} />{title}
       </button>)}
-    </div>
+    </SegmentedControl>
     {selected && <div className="v2-review-tool-content" aria-live="polite">
       <Suspense fallback={<p role="status">{t("正在加载交付工具…", "Loading delivery tool…")}</p>}>
         {showApprovals ? <>

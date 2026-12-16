@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Copy, Download, Maximize2, Minus, Plus, X } from "lucide-react";
 import type { WorkspaceImageAttachment } from "../../api/image-attachments";
 import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
+import { SegmentedControl } from "../../components/segmented-control";
 
 type PreviewImage = Pick<WorkspaceImageAttachment, "name" | "width" | "height"> & { mime_type: WorkspaceImageAttachment["mime_type"] | "image/gif" };
 export async function copyImageToClipboard(blob: Blob, image: PreviewImage, t: LocaleText): Promise<void> {
@@ -119,8 +120,10 @@ export function V2ImageViewer({ image, url, blob, onClose, returnFocusRef }: {
         <output aria-label={t("图片缩放比例", "Image zoom level")} aria-live="polite">{Math.round(scale * 100)}%</output>
         <button type="button" aria-label={t("放大图片", "Zoom in")} title={t("放大（+）", "Zoom in (+)")} disabled={scale >= 4} onClick={() => changeZoom(1.25)}><Plus size={18} aria-hidden="true" /></button>
         <span aria-hidden="true" />
-        <button type="button" aria-pressed={zoom === null} onClick={() => setZoom(null)} title={t("适应窗口（0）", "Fit to window (0)")}><Maximize2 size={15} aria-hidden="true" />{t("适应窗口", "Fit to window")}</button>
-        <button type="button" aria-pressed={zoom === 1} onClick={() => setZoom(1)} title={t("原始尺寸（1）", "Original size (1)")}>100%</button>
+        <SegmentedControl className="v2-image-zoom-modes">
+          <button type="button" aria-pressed={zoom === null} onClick={() => setZoom(null)} title={t("适应窗口（0）", "Fit to window (0)")}><Maximize2 size={15} aria-hidden="true" />{t("适应窗口", "Fit to window")}</button>
+          <button type="button" aria-pressed={zoom === 1} onClick={() => setZoom(1)} title={t("原始尺寸（1）", "Original size (1)")}>100%</button>
+        </SegmentedControl>
         {copying && <p className="v2-image-viewer-notice" role="status">{t("正在复制图片…", "Copying image…")}</p>}
         {copied && <p className="v2-image-viewer-notice" role="status">{t("已复制图片", "Image copied")}</p>}
         {copyError && <p className="v2-image-viewer-notice" role="alert">{copyError}</p>}

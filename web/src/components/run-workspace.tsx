@@ -106,6 +106,7 @@ import { ThreadActivityToolDetailPanel } from "../v2/components/activity-detail"
 import { StandardCodeDeliveryPanel } from "./standard-code-delivery-panel";
 import "./resource-workspace-navigation.css";
 import { ModelUsagePanel } from "./model-usage-panel";
+import { SegmentedControl } from "./segmented-control";
 
 export type RunTab = "activity" | "overview" | "journey" | "actions" | "approvals" | "diffs" | "repository" | "files" | "evidence" | "verify" | "delivery" | "handoff" |
   "receipts" | "agents" | "delegations" | "fanout" | "findings" | "events" | "work" |
@@ -210,7 +211,7 @@ export function RunWorkspaceTabs({ activeTab, ariaLabel, children, items, onSele
   return <>
     <nav aria-label={ariaLabel} aria-orientation="horizontal" className={`workspace-tabs${grouped ? " resource-workspace-navigation" : ""}`} role="tablist">
       {grouped ? <>
-        <div className="resource-workspace-common">{items.filter(({ id }) => commonTabs.has(id)).map(renderTab)}</div>
+        <SegmentedControl className="resource-workspace-common">{items.filter(({ id }) => commonTabs.has(id)).map(renderTab)}</SegmentedControl>
         <button type="button" className="resource-workspace-expand" aria-expanded={expanded} aria-controls={`${tabSetID}-diagnostics`}
           onClick={() => setExpanded((value) => !value)}>{t("高级诊断", "Advanced diagnostics")}{!commonTabs.has(activeTab) ? ` · ${items.find(({ id }) => id === activeTab)?.label ?? ""}` : ""}</button>
         <div className="resource-workspace-groups" id={`${tabSetID}-diagnostics`} hidden={!expanded}>
