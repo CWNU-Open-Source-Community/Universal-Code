@@ -222,6 +222,27 @@ it.each([
   },
 );
 
+it.each(["preview", "source", "elsewhere"])("keeps keyboard focus when a late summary redacts a file, focus on %s", async (view) => {
+  let resolve!: (response: ThreadChangeSummary) => void;
+  const pending = new Promise<ThreadChangeSummary>((finish) => { resolve = finish; });
+  const path = "site/index.html";
+  const open = vi.fn();
+  show(vi.fn().mockReturnValue(pending), [[path, "notes.txt"]], open);
+  const link = screen.getByRole("link", { name: path });
+  const source = screen.getByRole("button", { name: "View source" });
+  const other = screen.getByRole("link", { name: "notes.txt" });
+  (view === "source" ? source : link).focus();
+  if (view === "elsewhere") other.focus();
+
+  const file = { ...changes().files[0], path, counts_available: false, diff: "", reason: "secrets_redacted" };
+  resolve(changes({ files: [file], file_count: 1, counts_available: false, partial: true }));
+  const review = await screen.findByRole("button", { name: "View changes" });
+  expect(link).not.toBeInTheDocument();
+  expect(source).not.toBeInTheDocument();
+  expect(view === "elsewhere" ? other : review).toHaveFocus();
+  expect(open).not.toHaveBeenCalled();
+});
+
 it.each(["preview", "source"])("keeps the third receipt's %s trigger focused when a later file gains review", async (view) => {
   const user = userEvent.setup();
   const open = vi.fn();

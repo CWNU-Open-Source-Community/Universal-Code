@@ -34,10 +34,11 @@ export function TurnChangeUndo({ client, summary }: { client: APIClient; summary
   });
   const busy = undo.isPending;
   // React Query can render the pending state after the next input event.
-  // Hold the lock from confirmation until the outcome is on screen.
+  // Check every commit: a fast retry can settle between renders and keep
+  // the same status. Release the lock only once the result is on screen.
   useLayoutEffect(() => {
-    if (undo.status === "success" || undo.status === "error") restoring.current = false;
-  }, [undo.status]);
+    if (undo.isSuccess || undo.isError) restoring.current = false;
+  });
   const close = () => { if (!restoring.current) setOpen(false); };
   const dialog = useModalFocusTrap<HTMLElement>(open, close, busy, cancel,
     { isolateBackground: true, returnFocusRef: trigger });

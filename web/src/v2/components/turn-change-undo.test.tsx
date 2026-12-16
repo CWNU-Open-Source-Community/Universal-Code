@@ -81,6 +81,23 @@ it("keeps Escape disabled while restoring and returns focus after the restore fi
   expect(api.mock.calls.map((call) => call[3])).toEqual([false, true]);
 });
 
+it("unlocks after consecutive fast confirmations even if the first response is still available", async () => {
+  const user = userEvent.setup();
+  const api = vi.fn().mockResolvedValueOnce(result()).mockResolvedValueOnce(result())
+    .mockResolvedValueOnce(result({ state: "completed", replayed: true, remaining_paths: [] }));
+  const { queryClient, key } = show(api);
+  const trigger = screen.getByRole("button", { name: "Undo this turn’s changes" });
+  await user.click(trigger);
+  await user.click(await screen.findByRole("button", { name: "Confirm undo" }));
+  await waitFor(() => expect(queryClient.getQueryData<ThreadChangeSummary>(key)?.undo?.state).toBe("available"));
+  await user.click(await screen.findByRole("button", { name: "Confirm undo" }));
+  await screen.findByRole("heading", { name: "This turn’s changes were undone" });
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveFocus();
+  expect(api.mock.calls.map((call) => call[3])).toEqual([false, true, true]);
+});
+
 it("locks dismissal and repeat confirmation as soon as the request starts and keeps a failed restore visible", async () => {
   const user = userEvent.setup();
   const api = vi.fn().mockResolvedValueOnce(result());

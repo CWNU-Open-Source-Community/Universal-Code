@@ -77,6 +77,19 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile,
   const preview = !reviewButtonID && relativeDelivery && onOpenFile && workspacePreview;
   const url = file ? null : webURL(href);
   const trigger = useRef<HTMLAnchorElement>(null);
+  // A late summary can replace the file link and Source with a diff label.
+  // Hand off only focus lost with those controls, never a new user selection.
+  const deliveryFocused = useRef(false);
+  const deliveryFocus = {
+    onFocus: () => { deliveryFocused.current = true; },
+    onBlur: () => { deliveryFocused.current = false; },
+  };
+  useLayoutEffect(() => {
+    if (reviewButtonID && deliveryFocused.current && document.activeElement === document.body) {
+      document.getElementById(reviewButtonID)?.focus({ preventScroll: true });
+    }
+    deliveryFocused.current = false;
+  }, [reviewButtonID]);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const [hover, setHover] = useState(false);
   const [notice, setNotice] = useState({ message: "", error: false });
@@ -130,7 +143,7 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile,
   if (!file && !url) return <span>{children}</span>;
   // Keep the action group mounted when an undo makes the file unavailable.
   const actions = (preview || deliveryActions) && <span className="v2-delivery-views">
-    {preview && <button type="button" aria-label={t("查看源码", "View source")} aria-description={filePath}
+    {preview && <button type="button" aria-label={t("查看源码", "View source")} aria-description={filePath} {...deliveryFocus}
       onClick={(event) => void open("source", event.currentTarget).catch((error) => result(resourceErrorMessage(error, t), true))}>
       <CodeXml size={15} aria-hidden="true" />{t("源码", "Source")}
     </button>}
@@ -162,7 +175,7 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile,
     aria-label={filePath} aria-description={preview ? t("预览", "Preview") : undefined}
     title={filePath !== undefined ? undefined : file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : url!.href}
     onClick={(event) => { event.preventDefault(); void open(preview ? "preview" : undefined).catch((error) => result(error instanceof Error ? error.message : t("无法打开资源", "Could not open resource"), true)); }}
-    {...(filePath === undefined && { onMouseEnter: enter, onMouseLeave: leave, onFocus: enter, onBlur: leave })}
+    {...(filePath === undefined ? { onMouseEnter: enter, onMouseLeave: leave, onFocus: enter, onBlur: leave } : deliveryFocus)}
     onContextMenu={(event) => { event.preventDefault(); clearTimeout(timer.current); setHover(false); setNotice({ message: "", error: false }); setMenu({ x: event.clientX, y: event.clientY, trigger: event.currentTarget }); }}
     onKeyDown={(event) => { if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setHover(false); setNotice({ message: "", error: false }); setMenu({ x: rect.left, y: rect.bottom, trigger: event.currentTarget }); } }}>
     <Icon aria-hidden="true" />
