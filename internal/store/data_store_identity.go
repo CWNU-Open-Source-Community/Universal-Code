@@ -76,20 +76,8 @@ func (s *SQLiteStore) initializeDataStoreIdentity(ctx context.Context, databaseP
 		// an unresolved request may still belong to that exact data store.
 		return errors.New("stored data store recovery namespace is invalid")
 	}
-	digest := storeScopeDigest(seed, canonical)
-	var relocation string
-	err = tx.QueryRowContext(ctx, "SELECT value FROM provider_setting WHERE key = ?", dataStoreRelocationKey).Scan(&relocation)
-	if err == nil {
-		prior, proof, ok := strings.Cut(relocation, ":")
-		if !ok || !validRecoveryDigest(prior) || !validRecoveryDigest(proof) {
-			return errors.New("stored data store relocation is invalid")
-		}
-		// A copied database has a different canonical path. A replacement
-		// has a different seed. Neither can inherit the previous identity.
-		if proof == relocationDigest(seed, prior, canonical) {
-			digest = prior
-		}
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	digest, err := verifiedScope(ctx, tx, seed, canonical)
+	if err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -97,6 +85,30 @@ func (s *SQLiteStore) initializeDataStoreIdentity(ctx context.Context, databaseP
 	}
 	s.dataStoreID = "ds1_" + digest
 	return nil
+}
+
+// Carry a previous verified relocation through further explicit moves.
+// A copy opened at an unrelated path still gets a fresh path-derived identity.
+func verifiedScope(ctx context.Context, db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, seed, canonical string) (string, error) {
+	digest := storeScopeDigest(seed, canonical)
+	var relocation string
+	err := db.QueryRowContext(ctx, "SELECT value FROM provider_setting WHERE key = ?", dataStoreRelocationKey).Scan(&relocation)
+	if err == nil {
+		prior, proof, ok := strings.Cut(relocation, ":")
+		if !ok || !validRecoveryDigest(prior) || !validRecoveryDigest(proof) {
+			return "", errors.New("stored data store relocation is invalid")
+		}
+		// A copied database has a different canonical path. A replacement
+		// has a different seed. Neither can inherit the previous identity.
+		if proof == relocationDigest(seed, prior, canonical) {
+			digest = prior
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	return digest, nil
 }
 
 func validRecoveryDigest(value string) bool {
@@ -121,6 +133,17 @@ func relocationDigest(seed, prior, canonical string) string {
 // migration copy before it is published. Only the previous scope digest and
 // its binding to the seed and new physical path are persisted.
 func PreserveDataStoreIdentity(ctx context.Context, staged *sql.DB, source, destination string) error {
+	return preserveScope(ctx, staged, source, destination, false)
+}
+
+// PreserveProfileScope is for an explicit profile migration, after the native
+// directory choice and its existing parent have been validated. The legacy
+// sibling-only rename rule above still applies to automatic upgrades.
+func PreserveProfileScope(ctx context.Context, staged *sql.DB, source, destination string) error {
+	return preserveScope(ctx, staged, source, destination, true)
+}
+
+func preserveScope(ctx context.Context, staged *sql.DB, source, destination string, explicit bool) error {
 	var hasSettings bool
 	if err := staged.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='provider_setting')").Scan(&hasSettings); err != nil || !hasSettings {
 		return err
@@ -140,19 +163,29 @@ func PreserveDataStoreIdentity(ctx context.Context, staged *sql.DB, source, dest
 	if err != nil {
 		return err
 	}
-	// The target does not exist yet. The migration only renames the
-	// database in place or moves its entire containing directory to a sibling.
+	// The destination database does not yet exist. Explicit moves may
+	// cross volumes. Legacy upgrades must remain under the original parent.
 	dir := filepath.Dir(original)
-	if filepath.Dir(source) != filepath.Dir(destination) {
+	if explicit {
+		parent, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(destination)))
+		if err != nil {
+			return err
+		}
+		dir = filepath.Join(parent, filepath.Base(filepath.Dir(destination)))
+	} else if filepath.Dir(source) != filepath.Dir(destination) {
 		if filepath.Dir(filepath.Dir(source)) != filepath.Dir(filepath.Dir(destination)) {
 			return errors.New("data store relocation must remain under the same parent directory")
 		}
 		dir = filepath.Join(filepath.Dir(dir), filepath.Base(filepath.Dir(destination)))
 	}
 	target := normalizeStorePath(filepath.Join(dir, filepath.Base(destination)))
-	prior := storeScopeDigest(seed, original)
+	prior, err := verifiedScope(ctx, staged, seed, original)
+	if err != nil {
+		return err
+	}
 	record := prior + ":" + relocationDigest(seed, prior, target)
-	_, err = staged.ExecContext(ctx, "INSERT INTO provider_setting(key,value,updated_at) VALUES (?,?,?)",
+	_, err = staged.ExecContext(ctx, `INSERT INTO provider_setting(key,value,updated_at) VALUES (?,?,?)
+		ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`,
 		dataStoreRelocationKey, record, ts(time.Now().UTC()))
 	return err
 }

@@ -11,6 +11,7 @@ const native = vi.hoisted(() => ({ available: false, enabled: false, choose: vi.
 vi.mock("../../lib/desktop-bridge", async (load) => ({ ...await load<typeof import("../../lib/desktop-bridge")>(),
   desktopBridgeAvailable: () => native.available,
   desktopProjectlessDirectoryEnabled: () => native.enabled,
+  desktopStorageBridge: () => null,
   chooseDesktopProjectlessDirectory: native.choose,
 }));
 

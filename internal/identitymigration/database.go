@@ -62,7 +62,7 @@ func copyFile(source *os.File, path string) error {
 // Open only the private copy. SQLite recovers committed WAL/journal data in
 // this copy, so an invalid database or failed path rewrite leaves the original
 // database and its sidecars unchanged.
-func upgradeDatabase(ctx context.Context, path, source, home string) error {
+func checkSQLite(ctx context.Context, path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
@@ -89,6 +89,19 @@ func upgradeDatabase(ctx context.Context, path, source, home string) error {
 	if result != "ok" {
 		return errors.New("SQLite integrity check failed")
 	}
+	return db.Close()
+}
+
+func upgradeDatabase(ctx context.Context, path, source, home string) error {
+	if err := checkSQLite(ctx, path); err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite3", sqlitepath.URI(path)+"?mode=rw")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
 	if source != home {
 		if err := relocatePaths(ctx, db, source, home); err != nil {
 			return inPlace(source, err)

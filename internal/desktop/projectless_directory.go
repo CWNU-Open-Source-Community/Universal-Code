@@ -34,7 +34,12 @@ func (b *DesktopBridge) ChooseProjectlessDirectory() (ProjectlessDirectorySelect
 	if err != nil {
 		return ProjectlessDirectorySelection{}, err
 	}
-	selected, err := b.workspaceDirectoryPicker.OpenWorkspaceDirectory(ctx)
+	var selected string
+	if b.storage != nil {
+		selected, err = b.storage.pick(ctx, "workspace")
+	} else {
+		selected, err = b.workspaceDirectoryPicker.OpenWorkspaceDirectory(ctx)
+	}
 	if err != nil {
 		return ProjectlessDirectorySelection{}, apperror.New(apperror.CodeUnavailable, "native chat directory dialog failed")
 	}
@@ -43,6 +48,13 @@ func (b *DesktopBridge) ChooseProjectlessDirectory() (ProjectlessDirectorySelect
 	}
 	if selected == "" {
 		return ProjectlessDirectorySelection{Status: "cancelled"}, nil
+	}
+	if b.storage != nil {
+		b.storage.mu.Lock()
+		defer b.storage.mu.Unlock()
+		if err := b.storage.profile.CheckWorkspace(selected); err != nil {
+			return ProjectlessDirectorySelection{}, locationError(err)
+		}
 	}
 	settings, err := setter.SetProjectlessDirectory(ctx, selected)
 	if err != nil {

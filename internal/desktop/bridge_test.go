@@ -125,14 +125,14 @@ func (p *testSkillPackagePicker) OpenSkillPackage(ctx context.Context) (string, 
 func TestDesktopBridgeBindsOnlyReviewedMethods(t *testing.T) {
 	typ := reflect.TypeFor[*DesktopBridge]()
 	want := []string{
-		"Bootstrap", "ChatResourceAction", "ChooseProjectlessDirectory", "CloseUserTerminal", "ConfirmTerminalSettings", "ConfirmVerificationSettings", "CreateWorkspace", "GetDebugTerminalAgentInput",
-		"GetSharedBrowser", "GetTerminalSettings", "GetUserTerminal", "GetVerificationSettings", "GrantDebugTerminalAgentInput",
+		"Bootstrap", "CancelDataMigration", "ChatResourceAction", "ChooseApplicationDirectory", "ChooseProjectlessDirectory", "CloseUserTerminal", "ConfirmTerminalSettings", "ConfirmVerificationSettings", "CreateWorkspace", "GetDebugTerminalAgentInput",
+		"GetSharedBrowser", "GetStorageLocations", "GetTerminalSettings", "GetUserTerminal", "GetVerificationSettings", "GrantDebugTerminalAgentInput",
 		"ImportWorkspace", "InspectClipboardFiles", "InstallSkillPackage",
-		"ListSkillPackages", "OpenExternalURL", "OpenSharedBrowser", "OpenWorkspace", "PasteClipboardFiles", "PreviewExternalURL", "PreviewSkillPackage",
-		"ReadChatResource", "ReadUserTerminal", "RemoveSkillPackage", "ResizeUserTerminal",
+		"ListSkillPackages", "OpenExternalURL", "OpenSharedBrowser", "OpenStorageDirectory", "OpenWorkspace", "PasteClipboardFiles", "PreviewExternalURL", "PreviewSkillPackage",
+		"ReadChatResource", "ReadUserTerminal", "RemoveSkillPackage", "ResetProjectlessDirectory", "ResizeUserTerminal",
 		"RestartWithRiskProfile", "RestartWithSandboxSettings", "RestartWithVerificationSettings",
 		"RevokeDebugTerminalAgentInput",
-		"SaveExternalURL", "SelectSkillPackage", "SelectWorkspaceDirectory",
+		"SaveExternalURL", "ScheduleDataMigration", "SelectSkillPackage", "SelectWorkspaceDirectory",
 		"SetSharedBrowserSurface", "SharedBrowserCommand",
 		"StartUserTerminal", "WorkspaceLaunchers", "WriteUserTerminal",
 	}

@@ -183,6 +183,7 @@ func (value SkillPackageInstallResult) MarshalJSON() ([]byte, error) {
 }
 
 type DesktopBridgeConfig struct {
+	Storage                            *StorageSettings
 	TerminalSettingsStore              application.DesktopTerminalSettingsStore
 	TerminalSettingsConfirmer          DesktopTerminalSettingsConfirmer
 	ContextProvider                    func() context.Context
@@ -257,6 +258,7 @@ type DesktopBridgeConfig struct {
 // DesktopBridge is the complete renderer binding surface for D0-A. Keep this
 // type deliberately small: Wails binds every exported method.
 type DesktopBridge struct {
+	storage                   *StorageSettings
 	terminalSettings          application.DesktopTerminalSettingsStore
 	terminalSettingsConfirmer DesktopTerminalSettingsConfirmer
 	workspaceSelectionMu      sync.Mutex
@@ -456,6 +458,7 @@ func NewDesktopBridge(config DesktopBridgeConfig) (*DesktopBridge, error) {
 		skillRegistry:            config.SkillRegistry,
 		workspaceResolver:        config.WorkspaceResolver,
 		workspaceLauncher:        config.WorkspaceLauncher,
+		storage:                  config.Storage,
 		workspaceDirectoryPicker: config.WorkspaceDirectoryPicker,
 		workspaceRegistrar:       config.WorkspaceRegistrar,
 		clipboardReader:          config.ClipboardReader,

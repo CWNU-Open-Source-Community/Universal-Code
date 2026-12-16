@@ -1,0 +1,75 @@
+.v2-storage {
+  container: storage / inline-size;
+  padding-block-start: 20px;
+}
+.v2-storage > h2 { margin-block-end: 2px; }
+.v2-storage-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding-block: 16px;
+}
+.v2-storage-row + .v2-storage-row, .v2-storage-pending + .v2-storage-row {
+  border-block-start: 1px solid color-mix(in srgb, var(--v2-border) 72%, transparent);
+}
+.v2-storage-row > svg { margin-top: 2px; color: var(--v2-muted); }
+.v2-storage-info { display: grid; gap: 4px; min-width: 0; }
+.v2-storage-info strong { font-weight: 500; }
+.v2-storage-info > span, .v2-storage-note, .v2-storage-feedback, .v2-storage-pending {
+  color: var(--v2-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.v2-storage-path {
+  align-items: center;
+  display: inline-flex;
+  gap: 7px;
+  max-width: 100%;
+  justify-self: start;
+  color: var(--v2-ink);
+  font-size: 13px;
+  min-block-size: 26px;
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+  user-select: text;
+}
+.v2-storage-path bdi { min-width: 0; overflow-wrap: anywhere; }
+.v2-storage-path svg { color: var(--v2-muted); flex: none; }
+.v2-storage-path:hover bdi { text-decoration: underline; text-underline-offset: 3px; }
+.v2-storage-row .v2-setting-value { max-width: 100%; align-self: center; }
+.v2-storage-row .v2-setting-value > button:last-child { min-width: 80px; }
+.v2-storage-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px 30px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--v2-border);
+}
+.v2-storage-pending > div { flex: 1 1 180px; min-width: 0; }
+.v2-storage-pending bdi { color: var(--v2-ink); display: block; }
+.v2-storage-pending [role="alert"] { color: var(--v2-danger); }
+.v2-storage-feedback { margin: 0 0 12px 30px; }
+.v2-storage-route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 18px;
+  font-size: 14px;
+  margin: 0;
+}
+.v2-storage-route dt { color: var(--v2-muted); }
+.v2-storage-route dd { margin: 0; overflow-wrap: anywhere; }
+.v2-storage-note { margin: 18px 0 0; }
+@container storage (max-width: 540px) {
+  .v2-storage-row { grid-template-columns: 18px minmax(0, 1fr); gap: 8px 10px; }
+  .v2-storage-row .v2-setting-value { grid-column: 2; justify-content: flex-start; }
+  .v2-storage-pending, .v2-storage-feedback { margin-inline-start: 28px; }
+}
