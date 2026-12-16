@@ -86,7 +86,7 @@ func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
 			if location == "inside-home-then-move" {
 				t.Setenv("UNIVERSAL_CODE_HOME", "")
 				profile := Profile{UserRoot: parent, Home: home}
-				if err := profile.Schedule(t.TempDir(), ""); err != nil {
+				if err := profile.Schedule(ctx, t.TempDir(), ""); err != nil {
 					t.Fatal(err)
 				}
 				home, err = profile.ApplyScheduled(ctx)

@@ -20,32 +20,57 @@ import (
 )
 
 // ApplyScheduled runs before opening the desktop database or either WebView.
-// On error the previous selector remains active, including the cancellable plan.
+// Return the original home on failure only if it is still the active profile.
 func (p Profile) ApplyScheduled(ctx context.Context) (string, error) {
 	loc, err := p.location()
-	if errors.Is(err, ErrManagedHome) {
+	if errors.Is(err, ErrManagedHome) || (err == nil && loc.Pending == "") {
 		return p.Home, nil
 	}
-	if err != nil || loc.Pending == "" {
-		return p.Home, err
+	if err != nil && !errors.Is(err, ErrChanged) {
+		return "", err
 	}
-	if err := p.move(ctx, loc, loc.Pending, "", credential.NewSystemStore()); err != nil {
-		return p.Home, err
-	}
-	return loc.Pending, nil
+	var active string
+	err = p.withLocationLock(ctx, func() error {
+		// Another launcher or the installer may have committed the move
+		// between preparing the home and acquiring this lock.
+		current, err := p.location()
+		if errors.Is(err, ErrChanged) && current.Directory != "" && current.Pending == "" {
+			active = current.Directory
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if current.Pending == "" {
+			active = p.Home
+			return nil
+		}
+		if err := p.move(ctx, current, current.Pending, "", credential.NewSystemStore()); err != nil {
+			if _, check := p.location(); check != nil {
+				return errors.Join(err, check)
+			}
+			active = p.Home
+			return err
+		}
+		active = current.Pending
+		return nil
+	})
+	return active, err
 }
 
 // Install is the offline equivalent for the interactive installer. A workspace
 // preference supplied here is written only to the verified migration copy.
 func (p Profile) Install(ctx context.Context, target, work string) error {
-	loc, err := p.location()
-	if err != nil {
-		return err
-	}
-	if loc.Pending != "" && !SameFolder(loc.Pending, target) {
-		return ErrChanged
-	}
-	return p.move(ctx, loc, filepath.Clean(target), work, credential.NewSystemStore())
+	return p.withLocationLock(ctx, func() error {
+		loc, err := p.location()
+		if err != nil {
+			return err
+		}
+		if loc.Pending != "" && !SameFolder(loc.Pending, target) {
+			return ErrChanged
+		}
+		return p.move(ctx, loc, filepath.Clean(target), work, credential.NewSystemStore())
+	})
 }
 
 func (p Profile) move(ctx context.Context, loc homepath.Location, target, work string, keys credential.Store) error {
@@ -245,8 +270,17 @@ func (p Profile) CheckRegisteredWorkspaces(ctx context.Context, target string) e
 }
 
 func checkRegisteredRoots(ctx context.Context, db *sql.DB, target string) error {
-	// Include hidden, reserved and not-yet-created local workspaces.
-	rows, err := db.QueryContext(ctx, "SELECT root_path FROM workspaces UNION ALL SELECT root_path FROM projectless_workspace_allocations")
+	// The installer also runs this read-only check before schema v217
+	// introduces reservations for not-yet-created local workspaces.
+	var hasAllocations bool
+	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='projectless_workspace_allocations')").Scan(&hasAllocations); err != nil {
+		return err
+	}
+	query := "SELECT root_path FROM workspaces"
+	if hasAllocations {
+		query += " UNION ALL SELECT root_path FROM projectless_workspace_allocations"
+	}
+	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return err
 	}

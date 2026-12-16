@@ -150,7 +150,7 @@ func (b *DesktopBridge) ScheduleDataMigration(handle string) error {
 	if err != nil {
 		return locationError(err)
 	}
-	if err = s.profile.Schedule(dir, current.DirectoryPath); err != nil {
+	if err = s.profile.Schedule(ctx, dir, current.DirectoryPath); err != nil {
 		return locationError(err)
 	}
 	s.failed = false
@@ -158,14 +158,15 @@ func (b *DesktopBridge) ScheduleDataMigration(handle string) error {
 }
 
 func (b *DesktopBridge) CancelDataMigration() error {
-	if _, err := b.storageContext(); err != nil {
+	ctx, err := b.storageContext()
+	if err != nil {
 		return err
 	}
 	s := b.storage
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.selection = nil
-	if err := s.profile.Schedule("", ""); err != nil {
+	if err := s.profile.Schedule(ctx, "", ""); err != nil {
 		return locationError(err)
 	}
 	s.failed = false

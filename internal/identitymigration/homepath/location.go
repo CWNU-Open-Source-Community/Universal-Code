@@ -52,17 +52,17 @@ func readSmall(name string) ([]byte, error) {
 }
 
 func Load(root string) (Location, error) {
-	var l Location
 	data, err := readSmall(filepath.Join(root, selector))
 	if errors.Is(err, os.ErrNotExist) {
-		return l, nil
+		return Location{}, nil
 	}
-	if err != nil || json.Unmarshal(data, &l) != nil || (l.Pending == "") != (l.PendingID == "") ||
+	var l *Location
+	if err != nil || json.Unmarshal(data, &l) != nil || l == nil || (l.Pending == "") != (l.PendingID == "") ||
 		(l.Pending != "" && !filepath.IsAbs(l.Pending)) || (l.Directory == "") != (l.ID == "") {
 		return Location{}, ErrUnavailable
 	}
 	if l.Directory == "" {
-		return l, nil
+		return *l, nil
 	}
 	if !filepath.IsAbs(l.Directory) || filepath.Clean(l.Directory) != l.Directory || len(l.ID) != 32 {
 		return Location{}, ErrUnavailable
@@ -79,7 +79,7 @@ func Load(root string) (Location, error) {
 	if err != nil || !db.Mode().IsRegular() || db.Size() == 0 {
 		return Location{}, ErrUnavailable
 	}
-	return l, nil
+	return *l, nil
 }
 
 // Mark binds an unpublished database copy to its selector.

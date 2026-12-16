@@ -54,7 +54,7 @@ func TestStorageSetupAndScheduledMoves(t *testing.T) {
 	write(t, filepath.Join(first, "workspaces", "locked", "demo"), []byte("keep"))
 	for range 2 {
 		dest := t.TempDir()
-		if err := p.Schedule(dest, chats); err != nil {
+		if err := p.Schedule(ctx, dest, chats); err != nil {
 			t.Fatal(err)
 		}
 		if homepath.Default(p.UserRoot) != p.Home {
@@ -114,12 +114,76 @@ func TestStorageRefusesUnsafeOrOccupiedLocation(t *testing.T) {
 	}
 	target := t.TempDir()
 	write(t, filepath.Join(target, "readme"), []byte("keep"))
-	if err := p.Schedule(target, work); !errors.Is(err, ErrNonempty) {
+	if err := p.Schedule(t.Context(), target, work); !errors.Is(err, ErrNonempty) {
 		t.Fatal(err)
 	}
 	t.Setenv("UNIVERSAL_CODE_HOME", p.Home)
 	if err := p.Install(t.Context(), t.TempDir(), ""); !errors.Is(err, ErrManagedHome) {
 		t.Fatal(err)
+	}
+}
+
+func TestStorageConcurrentLaunchersUseCommittedHome(t *testing.T) {
+	p := testProfile(t)
+	db, err := store.Open(filepath.Join(p.Home, DatabaseName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dest := t.TempDir()
+	if err := p.Schedule(t.Context(), dest, ""); err != nil {
+		t.Fatal(err)
+	}
+	// All three callers prepared the old path. Two race on the pending move
+	// and the last arrives after the selector has been published.
+	type result struct {
+		home string
+		err  error
+	}
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			home, err := p.ApplyScheduled(t.Context())
+			results <- result{home, err}
+		}()
+	}
+	for range 2 {
+		if got := <-results; got.err != nil || got.home != dest {
+			t.Errorf("concurrent launch: %+v", got)
+		}
+	}
+	if got, err := p.ApplyScheduled(t.Context()); err != nil || got != dest {
+		t.Fatalf("late launch: %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(p.Home, DatabaseName)); err != nil {
+		t.Fatal("original database not retained", err)
+	}
+}
+
+func TestStorageCorruptSelectionNeverOpensDefault(t *testing.T) {
+	p := testProfile(t)
+	write(t, filepath.Join(p.UserRoot, ".universal-code-location.json"), []byte("null"))
+	if home, err := p.ApplyScheduled(t.Context()); home != "" || !errors.Is(err, homepath.ErrUnavailable) {
+		t.Fatalf("invalid selector returned %q, %v", home, err)
+	}
+}
+
+func TestStoragePreflightBeforeWorkspaceReservations(t *testing.T) {
+	p := testProfile(t)
+	if err := os.MkdirAll(p.Home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	db := database(t, filepath.Join(p.Home, DatabaseName))
+	query(t, db, "CREATE TABLE workspaces (root_path TEXT)")
+	query(t, db, "INSERT INTO workspaces VALUES (?)", root)
+	if err := p.CheckRegisteredWorkspaces(t.Context(), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.CheckRegisteredWorkspaces(t.Context(), root); !errors.Is(err, ErrLocationOverlap) {
+		t.Fatalf("existing workspace not protected: %v", err)
 	}
 }
 
@@ -139,7 +203,7 @@ func TestStorageRefusesNewlyRegisteredProject(t *testing.T) {
 	if err := p.CheckRegisteredWorkspaces(ctx, dest); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Schedule(dest, ""); err != nil {
+	if err := p.Schedule(ctx, dest, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SaveWorkspace(ctx, store.WorkspaceRecord{ID: "ws-registered", Name: "project", RootPath: root}); err != nil {
@@ -168,7 +232,7 @@ func TestStorageCancelBusyAndLateConflict(t *testing.T) {
 	}
 	defer db.Close()
 	dest := t.TempDir()
-	if err := p.Schedule(dest, ""); err != nil {
+	if err := p.Schedule(ctx, dest, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := p.ApplyScheduled(ctx); !errors.Is(err, ErrInUse) {
@@ -178,10 +242,10 @@ func TestStorageCancelBusyAndLateConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(dest, "existing"), []byte("keep"))
-	if _, err := p.ApplyScheduled(ctx); !errors.Is(err, ErrNonempty) {
-		t.Fatal(err)
+	if home, err := p.ApplyScheduled(ctx); home != p.Home || !errors.Is(err, ErrNonempty) {
+		t.Fatalf("failed move must leave the selected profile usable: %q %v", home, err)
 	}
-	if err := p.Schedule("", ""); err != nil {
+	if err := p.Schedule(ctx, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if p.Home != homepath.Default(p.UserRoot) {
@@ -203,7 +267,7 @@ func TestStorageReplacedTargetAndCorruptSource(t *testing.T) {
 	if err := os.Mkdir(dest, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Schedule(dest, ""); err != nil {
+	if err := p.Schedule(t.Context(), dest, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(dest, dest+"-changed"); err != nil {
@@ -215,7 +279,7 @@ func TestStorageReplacedTargetAndCorruptSource(t *testing.T) {
 	if _, err := p.ApplyScheduled(t.Context()); !errors.Is(err, ErrChanged) {
 		t.Fatal("replaced target accepted", err)
 	}
-	if err := p.Schedule(dest, ""); err != nil {
+	if err := p.Schedule(t.Context(), dest, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := p.ApplyScheduled(t.Context()); err == nil {

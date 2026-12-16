@@ -636,8 +636,10 @@ func runDesktop(config desktopOptions) error {
 	}
 	profile := identitymigration.Profile{UserRoot: userRoot, Home: homePath, InstallDir: filepath.Dir(executable)}
 	// The previous process has released SQLite and WebView2 at this point.
-	// A failed move deliberately leaves the original profile operational.
 	homePath, moveErr := profile.ApplyScheduled(context.Background())
+	if homePath == "" {
+		return fmt.Errorf("%w: %w", errDesktopHome, moveErr)
+	}
 	profile.Home = homePath
 	config, verificationSettingsStore, err := loadDesktopVerificationPreferences(context.Background(), config, homePath)
 	if err != nil {

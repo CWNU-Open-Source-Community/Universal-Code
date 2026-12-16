@@ -1,6 +1,7 @@
 package identitymigration
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/privatefile"
 )
 
 var (
@@ -174,9 +176,26 @@ func (p Profile) CheckWorkspace(target string) error {
 	return nil
 }
 
+// Keep the lock outside both the source and destination. The selector itself
+// is atomically replaced, so locking its file would not serialize its writers.
+func (p Profile) withLocationLock(ctx context.Context, fn func() error) error {
+	if !filepath.IsAbs(p.UserRoot) {
+		return ErrChanged
+	}
+	path := filepath.Join(p.UserRoot, ".universal-code-location.lock")
+	if info, err := os.Lstat(path); err == nil {
+		if !info.Mode().IsRegular() || linked(info) {
+			return ErrUnsafeLocation
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return privatefile.WithLock(ctx, path, fn)
+}
+
 // Schedule only records intent. The database and WebView are both closed
 // when the next desktop process performs the actual transfer.
-func (p Profile) Schedule(target, work string) error {
+func (p Profile) Schedule(ctx context.Context, target, work string) error {
 	before, err := p.location()
 	if err != nil {
 		return err
@@ -193,5 +212,7 @@ func (p Profile) Schedule(target, work string) error {
 			return err
 		}
 	}
-	return homepath.Save(p.UserRoot, before, after)
+	return p.withLocationLock(ctx, func() error {
+		return homepath.Save(p.UserRoot, before, after)
+	})
 }
