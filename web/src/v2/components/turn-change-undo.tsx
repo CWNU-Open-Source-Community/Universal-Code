@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Undo2, X } from "lucide-react";
@@ -15,6 +15,7 @@ export function TurnChangeUndo({ client, summary }: { client: APIClient; summary
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const restoring = useRef(false);
   const titleID = useId();
   const descriptionID = useId();
   const previewKey = ["thread", threadID, "turn-undo", sourceEventID];
@@ -32,7 +33,13 @@ export function TurnChangeUndo({ client, summary }: { client: APIClient; summary
     },
   });
   const busy = undo.isPending;
-  const dialog = useModalFocusTrap<HTMLElement>(open, () => setOpen(false), busy, cancel,
+  // React Query can render the pending state after the next input event.
+  // Hold the lock from confirmation until the outcome is on screen.
+  useLayoutEffect(() => {
+    if (undo.status === "success" || undo.status === "error") restoring.current = false;
+  }, [undo.status]);
+  const close = () => { if (!restoring.current) setOpen(false); };
+  const dialog = useModalFocusTrap<HTMLElement>(open, close, busy, cancel,
     { isolateBackground: true, returnFocusRef: trigger });
   const result = summary.undo?.state === "completed" ? summary.undo : preview.data ?? summary.undo;
   const completed = result?.state === "completed";
@@ -60,13 +67,13 @@ export function TurnChangeUndo({ client, summary }: { client: APIClient; summary
       {completed ? t("已撤销", "Undone") : t("撤销", "Undo")}
     </button>
     {open && createPortal(<div className="v2-change-overlay" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !busy) setOpen(false);
+      if (event.target === event.currentTarget) close();
     }}>
       <section className="v2-dialog v2-turn-undo-dialog" role="dialog" aria-modal="true"
         aria-labelledby={titleID} aria-describedby={descriptionID} tabIndex={-1} ref={dialog}>
         <header><span><Undo2 size={17} aria-hidden="true" /></span>
           <h2 id={titleID}>{completed ? t("本轮改动已撤销", "This turn’s changes were undone") : t("撤销本轮改动", "Undo this turn’s changes")}</h2>
-          <button type="button" aria-label={t("关闭", "Close")} disabled={busy} onClick={() => setOpen(false)}><X size={17} aria-hidden="true" /></button>
+          <button type="button" aria-label={t("关闭", "Close")} disabled={busy} onClick={close}><X size={17} aria-hidden="true" /></button>
         </header>
         <div className="v2-turn-undo-body">
           <p id={descriptionID}>{completed
@@ -95,10 +102,19 @@ export function TurnChangeUndo({ client, summary }: { client: APIClient; summary
             <ul>{result.remaining_paths.map((path) => <li key={path}><code>{path}</code></li>)}</ul>
           </details>}
         </div>
-        <footer><button type="button" ref={cancel} disabled={busy} onClick={() => setOpen(false)}>{completed ? t("关闭", "Close") : t("取消", "Cancel")}</button>
-          {!completed && (canUndo || busy ? <button type="button" className="danger" disabled={!canUndo} onClick={() => undo.mutate()}>
+        <footer><button type="button" ref={cancel} disabled={busy} onClick={close}>{completed ? t("关闭", "Close") : t("取消", "Cancel")}</button>
+          {!completed && (canUndo || busy ? <button type="button" className="danger" disabled={!canUndo} onClick={() => {
+            if (restoring.current) return;
+            restoring.current = true;
+            dialog.current?.focus({ preventScroll: true });
+            undo.mutate();
+          }}>
             {busy ? t("正在撤销…", "Undoing…") : t("确认撤销", "Confirm undo")}</button>
-            : <button type="button" disabled={checking} onClick={() => { undo.reset(); void preview.refetch(); }}>{t("重新检查", "Check again")}</button>)}
+            : <button type="button" disabled={checking} onClick={() => {
+              dialog.current?.focus({ preventScroll: true });
+              undo.reset();
+              void preview.refetch();
+            }}>{t("重新检查", "Check again")}</button>)}
         </footer>
       </section>
     </div>, document.body)}

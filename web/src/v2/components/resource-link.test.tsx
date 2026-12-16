@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import type { RenderOptions } from "@testing-library/react";
 import { LocaleProvider } from "../../lib/locale";
-import { cleanup, fireEvent, render as renderComponent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderComponent, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { APIClient } from "../../api/client";
 import type { NarrativeEntry } from "../projection/narrative";
@@ -40,6 +40,59 @@ it("opens a delivered file in its recorded run with literal percent and hash cha
     entries={[{ kind: "files", id: "delivered", runId: "historical-run", createdAt: "", files: [path] }]} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("link", { name: /预算 50% #1/ }));
   await waitFor(() => expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path, runID: "historical-run" })));
+});
+
+it("keeps both delivery views behind the recorded Run's desktop authorization", async () => {
+  const bridge = native();
+  bridge.ReadChatResource.mockRejectedValue(new Error("File must be inside this workspace"));
+  const open = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <V2Narrative client={{} as APIClient} threadID="thread" workspaceID="workspace" onOpenFile={open}
+      entries={[{ kind: "files", id: "delivered", runId: "historical-run", createdAt: "", files: ["site/index.html"] }]} />
+  </QueryClientProvider>);
+  const link = screen.getByRole("link", { name: "site/index.html" });
+  const source = screen.getByRole("button", { name: "查看源码" });
+  expect(source).toHaveAccessibleDescription("site/index.html");
+  for (const trigger of [link, source]) {
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("alert")).toHaveTextContent("此路径不在这条消息的工作区内");
+    expect(bridge.ReadChatResource).toHaveBeenLastCalledWith(expect.objectContaining({
+      workspace_id: "workspace", run_id: "historical-run", path: "site/index.html",
+    }));
+  }
+  expect(bridge.ReadChatResource).toHaveBeenCalledTimes(2);
+  expect(open).not.toHaveBeenCalled();
+  expect(document.querySelector("iframe")).toBeNull();
+});
+
+it("does not offer a workspace preview for a delivery outside the workspace", () => {
+  render(<QueryClientProvider client={new QueryClient()}>
+    <V2Narrative client={{} as APIClient} threadID="thread" onOpenFile={vi.fn()}
+      entries={[{ kind: "files", id: "delivered", runId: "run", createdAt: "", files: ["../private.html"] }]} />
+  </QueryClientProvider>);
+  expect(screen.getByText("private.html")).toBeVisible();
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("button", { name: "查看源码" })).toBeNull();
+});
+
+it("keeps delivery hover and focus local while retaining the keyboard file menu", () => {
+  const bridge = native();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <V2Narrative client={{} as APIClient} threadID="thread" workspaceID="workspace" onOpenFile={vi.fn()}
+      entries={[{ kind: "files", id: "files", runId: "run", createdAt: "", files: ["notes/report.md"] }]} />
+  </QueryClientProvider>);
+  const link = screen.getByRole("link", { name: "notes/report.md" });
+  expect(link).not.toHaveAttribute("title");
+  vi.useFakeTimers();
+  try {
+    fireEvent.mouseEnter(link);
+    fireEvent.focus(link);
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(bridge.ReadChatResource).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+  fireEvent.keyDown(link, { shiftKey: true, key: "F10" });
+  expect(screen.getByRole("menuitem", { name: "打开文件" })).toBeVisible();
 });
 
 it.each(["demo.html", "report.SVG"])("opens %s through the Run-bound explorer after native authorization", async (path) => {

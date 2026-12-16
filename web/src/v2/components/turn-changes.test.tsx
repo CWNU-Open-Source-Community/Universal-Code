@@ -6,6 +6,7 @@ import { APIClient } from "../../api/client";
 import type { ThreadChangeSummary } from "../../api/thread-changes";
 import type { NarrativeEntry } from "../projection/narrative";
 import { V2Narrative } from "./narrative";
+import { V2TurnChanges } from "./turn-changes";
 
 afterEach(() => {
   cleanup();
@@ -113,23 +114,164 @@ it.each([true, false])("offers one result after the answer with preview, source 
   const review = await screen.findByRole("button", { name: "View changes" });
   const link = screen.getByRole("link", { name: file.path });
   expect(screen.getAllByText(file.path)).toHaveLength(1);
+  expect(screen.queryByText("1 file edited")).toBeNull();
+  expect(link).toHaveAccessibleDescription("Preview");
+  expect(link.closest("li")).toContainElement(review);
+  expect(review).toHaveTextContent("+1−1");
+  expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
   expect(screen.getByText("Implemented the changes.").compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  for (const [name, view] of [["Preview", "preview"], ["View source", "source"]]) {
-    const button = screen.getByRole("button", { name });
-    await user.click(button);
-    expect(onOpenFile).toHaveBeenLastCalledWith(expect.objectContaining({ path: file.path, runID: "run-1", view, triggerElement: button }));
-  }
+  await user.click(link);
+  expect(onOpenFile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: file.path, runID: "run-1", view: "preview", triggerElement: link }));
+  const source = screen.getByRole("button", { name: "View source" });
+  await user.click(source);
+  expect(onOpenFile).toHaveBeenLastCalledWith(expect.objectContaining({ path: file.path, runID: "run-1", view: "source", triggerElement: source }));
   await user.click(review);
   expect(within(screen.getByRole("dialog")).getByText("+new 0")).toBeVisible();
   await user.keyboard("{Escape}");
   expect(review).toHaveFocus();
 });
 
-it("keeps redacted changes reviewable without promoting them to preview", async () => {
+it.each([true, false])("keeps redacted changes reviewable without promoting them to preview, has receipt = %s", async (presented) => {
   const summary = changes();
   const file = { ...summary.files[0], path: "private.html", diff: "", counts_available: false, reason: "secrets_redacted" };
-  show(vi.fn().mockResolvedValue({ ...summary, files: [file], file_count: 1, counts_available: false, partial: true }));
+  show(vi.fn().mockResolvedValue({ ...summary, files: [file], file_count: 1, counts_available: false, partial: true }), presented ? [[file.path]] : []);
   expect(await screen.findByRole("button", { name: "View changes" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  expect(screen.queryByText("Preview")).toBeNull();
   expect(screen.queryByRole("link", { name: file.path })).toBeNull();
 });
+
+it("merges same-named files by full destination path and opens their original diffs in receipt order", async () => {
+  const user = userEvent.setup();
+  const summary = changes();
+  const deepPath = "examples/reports/very-long-parent-directory-with-a-shared-name/index.html";
+  const files = [{ ...summary.files[0], path: "other/index.html" },
+    { ...summary.files[1], path: "old.html", operation: "move", destination_path: deepPath },
+    { ...summary.files[2], path: "notes.txt" }];
+  const open = vi.fn();
+  show(vi.fn().mockResolvedValue({ ...summary, files, file_count: files.length }),
+    [[deepPath, deepPath], ["other/index.html", "notes.txt"]], open);
+  const card = await screen.findByRole("region", { name: "Changes in this turn" });
+  const rows = within(card).getAllByRole("listitem");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveAttribute("data-conv-entry-key", "receipt-0");
+  expect(rows[1]).toHaveAttribute("data-conv-entry-key", "receipt-1");
+  expect(within(rows[0]).getByText("index.html")).toBeVisible();
+  expect(within(rows[0]).getByText(deepPath.slice(0, deepPath.lastIndexOf("/")))).toBeVisible();
+  await user.click(within(rows[0]).getByRole("link", { name: deepPath }));
+  expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: deepPath, view: "preview" }));
+  await user.click(within(rows[0]).getByRole("button", { name: /View changes old.html → examples/u }));
+  expect(within(screen.getByRole("dialog")).getByText("+new 1")).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(within(rows[2]).queryByText("Preview")).toBeNull();
+  expect(within(rows[2]).queryByRole("button", { name: "View source" })).toBeNull();
+  expect(within(rows[2]).getByRole("link", { name: "notes.txt" })).toBeVisible();
+});
+
+it("keeps the original receipt and source trigger mounted when a failed summary is retried", async () => {
+  const user = userEvent.setup();
+  const summary = changes();
+  const file = { ...summary.files[0], path: "app.svg", counts_available: false };
+  const get = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({
+    ...summary, files: [file], file_count: 1, counts_available: false,
+  });
+  show(get, [[file.path]]);
+  const link = screen.getByRole("link", { name: file.path });
+  const source = screen.getByRole("button", { name: "View source" });
+  await user.click(await screen.findByRole("button", { name: "Retry" }));
+  const review = await screen.findByRole("button", { name: "View changes" });
+  expect(screen.getByRole("link", { name: file.path })).toBe(link);
+  expect(screen.getByRole("button", { name: "View source" })).toBe(source);
+  expect(review).toHaveTextContent(/^Changes$/u);
+});
+
+it("keeps recorded files available with no net changes", async () => {
+  const get = vi.fn().mockResolvedValue(changes({ files: [], file_count: 0 }));
+  show(get, [["index.html"]]);
+  await waitFor(() => expect(get).toHaveBeenCalledOnce());
+  expect(screen.getByRole("link", { name: "index.html" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "View changes" })).toBeNull();
+});
+
+it.each([
+  { files: ["index.html", "plot.svg"] },
+  { files: ["a.txt", "b.txt", "c.txt", "index.html"] },
+  { files: ["a.txt", "b.txt", "c.txt", "d.txt", "index.html"] },
+])("shows one changed file once and keeps its review and undo visible among deliveries $files", async ({ files }) => {
+    const user = userEvent.setup();
+    const summary = changes({ file_count: 1, files: [{ ...changes().files[0], path: "index.html" }] });
+    const client = { threadChanges: async () => summary, hasWorkspaceCheckpointControl: true, undoThreadChanges: vi.fn() } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient()}>
+      <V2TurnChanges client={client} threadID="thread-1" runID="run-1" sourceEventID="first-reply"
+        deliveries={[{ id: "files", files }]} onOpenFile={vi.fn()} />
+    </QueryClientProvider>);
+    const review = await screen.findByRole("button", { name: "View changes" });
+    const changed = screen.getByRole("link", { name: "index.html" }).closest("li")!;
+    expect(screen.queryByText("1 file edited")).toBeNull();
+    expect(changed).toContainElement(review);
+    expect(changed).toContainElement(screen.getByRole("button", { name: "Undo this turn’s changes" }));
+    if (files.length > 4) {
+      expect(screen.getAllByRole("listitem")).toHaveLength(4);
+      await user.click(screen.getByRole("button", { name: "Show 1 more file" }));
+      expect(screen.getAllByRole("listitem")).toHaveLength(5);
+      expect(screen.getByRole("link", { name: "c.txt" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "View changes" })).toBe(review);
+    } else {
+      expect(screen.getAllByRole("listitem")).toHaveLength(files.length);
+      expect(screen.queryByRole("button", { name: /^Show .* more files?$/u })).toBeNull();
+    }
+  },
+);
+
+it.each(["preview", "source"])("keeps the third receipt's %s trigger focused when a later file gains review", async (view) => {
+  const user = userEvent.setup();
+  const open = vi.fn();
+  let resolve!: (response: ThreadChangeSummary) => void;
+  const pending = new Promise<ThreadChangeSummary>((finish) => { resolve = finish; });
+  const path = "site/plot.svg";
+  show(vi.fn().mockReturnValue(pending), [["a.txt", "b.txt", path, "other/index.html", "index.html"]], open);
+  const link = screen.getByRole("link", { name: path });
+  const source = screen.getByRole("button", { name: "View source" });
+  const trigger = view === "source" ? source : link;
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path, view, triggerElement: trigger }));
+  resolve(changes({ file_count: 1, files: [{ ...changes().files[0], path: "index.html" }] }));
+  await screen.findByRole("button", { name: "View changes" });
+  expect(trigger).toHaveFocus();
+  expect(screen.getByRole("link", { name: path })).toBe(link);
+  expect(within(link.closest("li")!).getByRole("button", { name: "View source" })).toBe(source);
+  expect(screen.getByRole("link", { name: "index.html" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Show 1 more file" }));
+  expect(screen.getByRole("link", { name: "other/index.html" })).toBeVisible();
+  expect(trigger).toBeInTheDocument();
+});
+
+it.each(["index.html", "notes-with-a-very-long-name-that-needs-line-breaks-or-ellipsis.txt"])(
+  "keeps review and undo grouped and restores focus after undoing %s", async (path) => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const summary = changes({ file_count: 1, files: [{ ...changes().files[0], path, additions: 731, deletions: 34 }] });
+    const client = {
+      hasWorkspaceCheckpointControl: true, threadChanges: async () => summary,
+      undoThreadChanges: async (_thread: string, _run: string, _event: string, confirm: boolean) => ({
+        state: confirm ? "completed" : "available", restored_paths: [], remaining_paths: [], conflicts: [],
+      }),
+    } as unknown as APIClient;
+    render(<QueryClientProvider client={queryClient}>
+      <V2TurnChanges client={client} threadID="thread-1" runID="run-1" sourceEventID="first-reply"
+        deliveries={[]} onOpenFile={vi.fn()} />
+    </QueryClientProvider>);
+    const review = await screen.findByRole("button", { name: "View changes" });
+    const undo = screen.getByRole("button", { name: "Undo this turn’s changes" });
+    expect(review.parentElement).toBe(undo.parentElement);
+    await user.click(undo);
+    await user.click(await screen.findByRole("button", { name: "Confirm undo" }));
+    await screen.findByRole("heading", { name: "This turn’s changes were undone" });
+    await user.keyboard("{Escape}");
+    expect(undo).toHaveFocus();
+    expect(undo).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("link", { name: path })).toBeNull();
+    await user.click(screen.getByText(path));
+    expect(await screen.findByRole("dialog", { name: "Changes in this turn" })).toBeVisible();
+  },
+);

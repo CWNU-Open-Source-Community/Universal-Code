@@ -2,7 +2,7 @@ import { useLocale } from "../../lib/locale";
 import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CodeXml, Copy, Download, ExternalLink, File, GitPullRequest, GitBranch, Globe, PanelsTopLeft } from "lucide-react";
+import { CodeXml, Copy, Download, ExternalLink, Eye, File, FileCode2, FileDiff, FileImage, GitPullRequest, GitBranch, Globe, PanelsTopLeft } from "lucide-react";
 import { desktopBridgeAvailable } from "../../lib/desktop-bridge";
 import { validWorkspaceRelativePath } from "../../api/client/validation";
 import { staticPreviewFormat, type FileViewRequest } from "../application-preview-request";
@@ -57,13 +57,24 @@ function FloatingPreview({ trigger, filePath, fileRef, url, onEnter, onLeave, on
   </div>, trigger.closest(".v2-shell") ?? document.body);
 }
 
-export function ResourceLink({ href = "", filePath, children, runID, onOpenFile, showViews }: {
-  href?: string; filePath?: string; children: ReactNode; runID?: string; onOpenFile?: OpenFile; showViews?: boolean;
+function DeliveryFileName({ path }: { path: string }) {
+  const slash = path.lastIndexOf("/");
+  return <span className="v2-delivery-name">
+    <strong>{path.slice(slash + 1)}</strong>
+    {slash >= 0 && <small>{path.slice(0, slash)}</small>}
+  </span>;
+}
+
+export function ResourceLink({ href = "", filePath, children, runID, onOpenFile, deliveryActions, reviewButtonID }: {
+  href?: string; filePath?: string; children?: ReactNode; runID?: string; onOpenFile?: OpenFile;
+  deliveryActions?: ReactNode; reviewButtonID?: string;
 }) {
   const { t } = useLocale();
   const { workspaceID } = useContext(ChatResourceContext);
   const file = filePath === undefined ? parseProjectFileLink(href) : { path: filePath, line: undefined };
   const workspacePreview = file && staticPreviewFormat(file.path);
+  const relativeDelivery = validWorkspaceRelativePath(filePath);
+  const preview = !reviewButtonID && relativeDelivery && onOpenFile && workspacePreview;
   const url = file ? null : webURL(href);
   const trigger = useRef<HTMLAnchorElement>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
@@ -115,12 +126,26 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile,
     }
     onOpenFile?.({ path, line: file.line, runID, triggerElement: opener, ...(view && { view }) });
   };
-  const openView = (view: FileViewRequest["view"], opener: HTMLElement) => {
-    void open(view, opener).catch((error) => result(resourceErrorMessage(error, t), true));
-  };
   const label = text(children), rawLabel = children == null || label === href || label === url?.href;
   if (!file && !url) return <span>{children}</span>;
-  const Icon = file ? File : url?.hostname === "github.com" ? GitBranch : Globe;
+  // Keep the action group mounted when an undo makes the file unavailable.
+  const actions = (preview || deliveryActions) && <span className="v2-delivery-views">
+    {preview && <button type="button" aria-label={t("查看源码", "View source")} aria-description={filePath}
+      onClick={(event) => void open("source", event.currentTarget).catch((error) => result(resourceErrorMessage(error, t), true))}>
+      <CodeXml size={15} aria-hidden="true" />{t("源码", "Source")}
+    </button>}
+    {deliveryActions}
+  </span>;
+  if (filePath && reviewButtonID) {
+    return <><label className="v2-delivery-diff-link" htmlFor={reviewButtonID}>
+      <FileDiff aria-hidden="true" /><DeliveryFileName path={filePath} />
+    </label>{actions}</>;
+  }
+  if (filePath && (!onOpenFile || !relativeDelivery) && !(nativeResourcesAvailable() && workspaceID)) {
+    return <><DeliveryFileName path={filePath} />{actions}</>;
+  }
+  const Icon = filePath && workspacePreview ? workspacePreview === "html" ? FileCode2 : FileImage
+    : file ? File : url?.hostname === "github.com" ? GitBranch : Globe;
   const items: ResourceMenuItem[] = file ? nativeResourcesAvailable() && workspaceID ? fileMenuItems(reference, open, t) : [
     { label: t("打开文件", "Open file"), icon: <File />, action: open }, { label: t("复制路径", "Copy path"), successMessage: t("已复制路径", "Path copied"), icon: <Copy />, action: () => navigator.clipboard.writeText(file.path) },
   ] : [
@@ -134,22 +159,17 @@ export function ResourceLink({ href = "", filePath, children, runID, onOpenFile,
     ...(nativeResourcesAvailable() ? [{ label: t("链接另存为…", "Save link as…"), icon: <Download />, action: () => saveWebURL(url!.href) }] : []),
   ];
   return <><a ref={trigger} href={file ? "#workspace-file" : url!.href} className={`v2-resource-link${file ? " v2-file-link" : ""}`}
-    title={file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : url!.href}
-    onClick={(event) => { event.preventDefault(); void open().catch((error) => result(error instanceof Error ? error.message : t("无法打开资源", "Could not open resource"), true)); }}
-    onMouseEnter={enter} onMouseLeave={leave} onFocus={enter} onBlur={leave}
+    aria-label={filePath} aria-description={preview ? t("预览", "Preview") : undefined}
+    title={filePath !== undefined ? undefined : file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : url!.href}
+    onClick={(event) => { event.preventDefault(); void open(preview ? "preview" : undefined).catch((error) => result(error instanceof Error ? error.message : t("无法打开资源", "Could not open resource"), true)); }}
+    {...(filePath === undefined && { onMouseEnter: enter, onMouseLeave: leave, onFocus: enter, onBlur: leave })}
     onContextMenu={(event) => { event.preventDefault(); clearTimeout(timer.current); setHover(false); setNotice({ message: "", error: false }); setMenu({ x: event.clientX, y: event.clientY, trigger: event.currentTarget }); }}
     onKeyDown={(event) => { if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setHover(false); setNotice({ message: "", error: false }); setMenu({ x: rect.left, y: rect.bottom, trigger: event.currentTarget }); } }}>
-    <Icon aria-hidden="true" />{rawLabel ? file ? fileLabel(file) : shortWebLabel(url!) : children}
+    <Icon aria-hidden="true" />
+    {filePath ? <DeliveryFileName path={filePath} /> : rawLabel ? file ? fileLabel(file) : shortWebLabel(url!) : children}
+    {preview && <span className="v2-delivery-preview"><Eye size={15} aria-hidden="true" />{t("预览", "Preview")}</span>}
   </a>
-    {showViews && onOpenFile && file && workspacePreview && validWorkspaceRelativePath(file.path) &&
-      <span className="v2-delivery-views">
-        <button type="button" onClick={(event) => openView("source", event.currentTarget)}>
-          <CodeXml size={15} aria-hidden="true" />{t("查看源码", "View source")}
-        </button>
-        <button className="v2-delivery-preview" type="button" onClick={(event) => openView("preview", event.currentTarget)}>
-          <PanelsTopLeft size={15} aria-hidden="true" />{t("预览", "Preview")}
-        </button>
-      </span>}
+    {actions}
     {hover && !menu && !notice.message && trigger.current && <FloatingPreview trigger={trigger.current} filePath={file ? `${file.path}${file.line ? ` (line ${file.line})` : ""}` : undefined} fileRef={file && !workspacePreview ? reference : undefined}
       url={url ?? undefined} onEnter={() => clearTimeout(timer.current)} onLeave={leave} onOpen={() => { void open().catch((error) => result(resourceErrorMessage(error, t), true)); }} />}
     {menu && <ResourceMenu position={menu} items={items} onClose={() => setMenu(null)} onResult={result} />}

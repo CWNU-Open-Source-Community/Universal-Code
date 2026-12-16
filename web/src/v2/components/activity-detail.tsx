@@ -62,24 +62,6 @@ function itemFailed(item: ActivityItem): boolean {
     (summary?.exit_code !== undefined && summary.exit_code !== 0);
 }
 
-// Describe recorded failures without interpreting model prose or treating
-// an opened static preview as verified browser interaction.
-export function activityFailureSummary(entries: NarrativeEntry[], t: LocaleText) {
-  let failed = 0;
-  let navigation: ActivityItem | undefined;
-  for (const entry of entries) {
-    if (entry.kind !== "activity") continue;
-    for (const item of entry.items) {
-      if (item.provisional) continue;
-      if (itemFailed(item)) failed++;
-      if (item.toolName === "browser_navigate") navigation = item;
-    }
-  }
-  if (!failed) return;
-  if (navigation && itemFailed(navigation)) return t("浏览器未能打开页面", "Browser could not open the page");
-  return t(`${failed} 次操作未成功`, `${failed} unsuccessful ${failed === 1 ? "step" : "steps"}`);
-}
-
 function itemRunning(item: ActivityItem): boolean {
   return isRunningStatus(item.summary?.status ?? item.status);
 }
