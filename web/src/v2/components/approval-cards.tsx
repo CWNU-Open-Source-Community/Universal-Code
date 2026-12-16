@@ -115,17 +115,17 @@ function commandQuestion(t: LocaleText, preview: CommandPreview | undefined, act
     : t("允许运行这条命令？", "Allow running this command?");
 }
 
-export function V2ApprovalCards({ client, runID, threadID, onReviewFile, progressID }: {
-  progressID?: string;
+type DecisionOutcome = { scheduled?: boolean; warning?: string };
+
+export function V2ApprovalCards({ client, runID, threadID, onReviewFile }: {
   client: APIClient; runID: string; threadID: string;
   onReviewFile?: (target: FileEditReviewTarget, trigger: HTMLButtonElement) => void;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<{ approvalID: string; message: string; scheduledVersion?: number; progressID?: string; persistent: boolean }>();
-  // A delayed poll can contain an already scheduled request. Its exact
-  // revision stays settled after the receipt disappears, including for
-  // observers deciding whether it is safe to open a preview.
+  const [notice, setNotice] = useState<{ approvalID: string; message: string }>();
+  // A delayed poll can contain an already scheduled request. Ignore only
+  // that revision so a new recovery request remains actionable.
   const scheduledReads = useRef(new Map<string, number>());
   const query = useQuery({
     queryKey: v2QueryKeys.approvals(runID),
@@ -140,33 +140,21 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile, progres
   });
   const items = query.data?.items;
   useEffect(() => {
-    // A saved decision is a receipt, not a second source of run status.
-    // Keep actionable recovery failures until resolved.
-    if (!notice || notice.persistent) return;
-    if (notice.progressID !== progressID) {
-      setNotice(undefined);
-      return;
-    }
-    const timer = window.setTimeout(() => setNotice(undefined), 3000);
-    return () => window.clearTimeout(timer);
-  }, [notice, progressID]);
-  useEffect(() => {
-    if (notice && notice.scheduledVersion === undefined && items?.length && !items.some((item) => item.id === notice.approvalID)) setNotice(undefined);
+    if (notice && items?.length && !items.some((item) => item.id === notice.approvalID)) setNotice(undefined);
   }, [items, notice]);
   const [selectedRead, setSelectedRead] = useState("");
   const reads = items?.filter((item) => item.tool_name === "web_fetch") ?? [];
   const readIndex = Math.max(0, reads.findIndex((item) => item.id === selectedRead));
-  const decided = (item: ApprovalQueueItemView, message: string, outcome?: "scheduled" | "unresolved") => {
-    const scheduled = outcome === "scheduled";
+  const decided = (item: ApprovalQueueItemView, { scheduled, warning }: DecisionOutcome = {}) => {
     if (scheduled) scheduledReads.current.set(item.id, item.version);
     removeDecidedApproval(queryClient, runID, (candidate) => candidate.id === item.id && candidate.version === item.version, scheduled);
-    setNotice({ approvalID: item.id, message, scheduledVersion: scheduled ? item.version : undefined, progressID, persistent: outcome === "unresolved" });
+    setNotice(warning ? { approvalID: item.id, message: warning } : undefined);
     void queryClient.invalidateQueries({ queryKey: v2QueryKeys.approvals(runID) });
     void queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(threadID) });
     void queryClient.invalidateQueries({ queryKey: v2QueryKeys.transcript(threadID) });
   };
   return <>
-    {notice && (items?.length === 0 || (notice.scheduledVersion !== undefined && !items?.some((item) => item.id === notice.approvalID))) && <p className="v2-notice" role="status">{notice.message}</p>}
+    {notice && items?.length === 0 && <p className="v2-notice" role="status">{notice.message}</p>}
     {query.isLoading && <p className="sr-only" role="status">{t("正在读取待审批操作…", "Loading pending approvals…")}</p>}
     {query.isError && <div className="v2-notice tone-warning" role="alert">
       {t("无法读取待审批操作，请重试后再作决定。", "Could not load pending approvals. Retry before deciding.")} {query.error instanceof Error && query.error.message}
@@ -184,8 +172,8 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile, progres
       </nav>}
       {items?.map((item) => <div key={item.id} hidden={item.tool_name === "web_fetch" && item.id !== reads[readIndex]?.id}>
         <ApprovalCard client={client} item={item}
-          notice={notice?.approvalID === item.id && notice.scheduledVersion === undefined ? notice.message : undefined}
-          onDecided={(message, outcome) => decided(item, message, outcome)} runID={runID} onReviewFile={onReviewFile} />
+          notice={notice?.approvalID === item.id ? notice.message : undefined}
+          onDecided={(outcome) => decided(item, outcome)} runID={runID} onReviewFile={onReviewFile} />
       </div>)}
       {query.data?.truncated && <p role="status">{t("待审批操作较多；处理后会继续显示其余操作。", "More approvals are waiting. Remaining actions appear as you process these.")}</p>}
     </section>}
@@ -194,7 +182,7 @@ export function V2ApprovalCards({ client, runID, threadID, onReviewFile, progres
 
 function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: {
   client: APIClient; item: ApprovalQueueItemView; runID: string;
-  notice?: string; onDecided: (message: string, outcome?: "scheduled" | "unresolved") => void;
+  notice?: string; onDecided: (outcome?: DecisionOutcome) => void;
   onReviewFile?: (target: FileEditReviewTarget, trigger: HTMLButtonElement) => void;
 }) {
   const { t } = useLocale();
@@ -265,33 +253,22 @@ function ApprovalCard({ client, item, runID, notice, onDecided, onReviewFile }: 
         ...(denialReason ? { reason: denialReason } : {}),
         ...(action === "approve_for_run" ? { grant_ttl_seconds: grantTTL, grant_max_uses: grantUses } : {}) }, key);
     },
-    onSuccess: (result, action) => {
-      if (browserRequest) {
-        onDecided(action === "deny" ? t("已拒绝这次网页请求。", "This web request was denied.") : t("已批准这次网页请求。", "This web request was approved."));
-        return;
-      }
+    onSuccess: (result) => {
       if (webFetch && result.retry_scheduled) {
-        const target = visibleText(webHost || item.canonical_url || t("该网页", "this page"));
-        onDecided(action === "deny" ? t("已拒绝读取", "Read denied for") + " " + target
-          : action === "approve_for_thread" ? t("本对话已允许读取", "Allowed for this conversation") + " " + target
-            : t("已允许本次读取", "Allowed once for") + " " + target, "scheduled");
+        onDecided({ scheduled: true });
         return;
       }
-      const receipt = action === "deny" ? t("已拒绝", "Denied") : t("已批准", "Approved");
-      if (["agent_browser_sensitive", "mcp_tool_call", "command_runtime"].includes(item.tool_name)) {
+      if (!browserRequest && ["agent_browser_sensitive", "mcp_tool_call", "command_runtime"].includes(item.tool_name)) {
         const state = result.continuation?.state;
         if (state !== "completed" && state !== "waiting_approval" && state !== "queued") {
-          onDecided(t("决定已保存，后续执行尚未完成。请查看工作记录。", "Decision saved. Execution is incomplete. Check the work log."), "unresolved");
+          onDecided({ warning: t("决定已保存，后续执行尚未完成。请查看工作记录。", "Decision saved. Execution is incomplete. Check the work log.") });
           return;
         }
       } else if (webFetch && !result.retry_completed && !result.execution_resumed) {
-        onDecided(t("决定已保存，任务尚未恢复。", "Decision saved. The task has not resumed."), "unresolved");
-        return;
-      } else if (preview.data?.effect === "dry_run" && action !== "deny") {
-        onDecided(t("已记录模拟执行，未启动进程。", "Simulation recorded. No process was started."));
+        onDecided({ warning: t("决定已保存，任务尚未恢复。", "Decision saved. The task has not resumed.") });
         return;
       }
-      onDecided(receipt);
+      onDecided();
     },
     onError: () => { void preview.refetch(); },
     onSettled: () => { decisionPending.current = false; },

@@ -1354,7 +1354,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         <ThreadQuestionCards client={client} threadID={threadID} working={working} runStatus={currentRun.status} />
         {activeRun && <Fragment key={activeRun.id}>
           <MCPInputCards client={client} runID={activeRun.id} />
-          <V2ApprovalCards key={activeRun.id} client={client} runID={activeRun.id} threadID={threadID} progressID={transcriptItems.at(-1)?.id}
+          <V2ApprovalCards key={activeRun.id} client={client} runID={activeRun.id} threadID={threadID}
             onReviewFile={(target, trigger) => {
               reviewReturnFocus.current = trigger; setReviewToolTarget(undefined); setReviewFileTarget(target); openSingletonSurface("review");
             }} />

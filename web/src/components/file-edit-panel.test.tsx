@@ -24,13 +24,15 @@ describe("FileEditPanel", () => {
       await user.click(await screen.findByRole("button", { name: /README.md/ }));
       await user.click(screen.getByRole("button", { name: "Approve and apply README.md" }));
       await waitFor(() => expect(queue.mock.calls.length).toBeGreaterThanOrEqual(2));
-      expect(await screen.findByText({
-        failed: "Review saved, but subsequent execution failed. Check the records and continue in this conversation.",
-        completed: "Review saved. The subsequent turn has a recorded outcome; see execution records for file changes and command results.",
-        queued: "Review saved and continuation queued. See the conversation records for current progress.",
-        not_started: "Review saved. Send a new message to continue in this conversation.",
-      }[state])).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /README.md.*applied/ })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: /README.md.*applied/ })).toBeInTheDocument();
+      if (state === "failed" || state === "not_started") {
+        const notice = screen.getByRole(state === "failed" ? "alert" : "status");
+        expect(notice).toHaveTextContent("README.md");
+        expect(notice).toHaveTextContent(state === "failed" ? "subsequent execution failed" : "Send a new message to continue");
+      } else {
+        expect(screen.queryByText(/Review saved/)).not.toBeInTheDocument();
+        expect(screen.queryByText("README.md", { selector: "p > code" })).not.toBeInTheDocument();
+      }
       expect(screen.queryByRole("button", { name: "Approve and apply README.md" })).not.toBeInTheDocument();
       expect(client.applyFileEdit).not.toHaveBeenCalled();
     });

@@ -96,8 +96,8 @@ describe("Command approval through the strict HTTP client", () => {
     expect(screen.getByText(/可能访问宿主文件和网络/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "允许本对话" })).not.toBeInTheDocument();
     await userEvent.click(allow);
-    expect(await screen.findByText("已批准")).toHaveAttribute("role", "status");
-    expect(screen.queryByRole("button", { name: "允许一次" })).not.toBeInTheDocument();
+    await waitFor(() => expect(allow).not.toBeInTheDocument());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
     const post = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(String(post[0])).toBe(`/api/v1/runs/${data.preview.run_id}/approvals/${data.preview.approval_id}/decision`);
@@ -120,8 +120,8 @@ describe("Command approval through the strict HTTP client", () => {
     expect(uses).toBeDisabled();
     expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
     await user.click(screen.getByRole("button", { name: "确认本条命令并计入有界审批" }));
-    expect(await screen.findByText("已批准")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "确认本条命令并计入有界审批" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     const posts = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts).toHaveLength(1);
     expect(String(posts[0][0])).toBe(`/api/v1/runs/${data.preview.run_id}/approvals/${data.preview.approval_id}/decision`);
