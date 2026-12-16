@@ -20,7 +20,12 @@ import (
 )
 
 func TestWorkspacePreviewBoundToNavigation(t *testing.T) {
-	root := t.TempDir()
+	// The resolver returns a registered, canonical root. A Windows runner
+	// may expose its temporary directory through an 8.3 alias.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	a := toolgateway.AgentBrowserCallAuthority{RunID: "run", WorkspaceID: "ws", Role: domain.AgentRoleRoot}
 	var revoked atomic.Bool
 	host := workspacePreviewHost{
