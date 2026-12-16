@@ -206,15 +206,20 @@ begin
 end;
 
 procedure ChooseFolder(Sender: TObject);
-var Dir: String;
+var Edit: TNewPathEdit; Prompt, Dir: String;
 begin
-  if Sender=DataBrowse then begin
-    Dir := NormalPath(DataEdit.Text);
-    if BrowseForFolder('选择空文件夹存放应用数据',Dir,True) then DataEdit.Text := Dir;
+  if Sender=WizardForm.DirBrowseButton then begin
+    Edit := WizardForm.DirEdit;
+    Prompt := '选择程序安装目录';
+  end else if Sender=DataBrowse then begin
+    Edit := DataEdit;
+    Prompt := '选择空文件夹存放应用数据';
   end else begin
-    Dir := NormalPath(WorkEdit.Text);
-    if BrowseForFolder('选择新工作区的默认文件夹',Dir,True) then WorkEdit.Text := Dir;
+    Edit := WorkEdit;
+    Prompt := '选择新工作区的默认文件夹';
   end;
+  Dir := NormalPath(Edit.Text);
+  if BrowseForFolder(Prompt,Dir,True) then Edit.Text := Dir;
 end;
 
 function FieldLabel(const Text: String; Y: Integer; Bold: Boolean): TNewStaticText;
@@ -277,6 +282,7 @@ begin
   WizardForm.SelectDirBrowseLabel.Visible := False;
   WizardForm.DirEdit.BringToFront;
   WizardForm.DirBrowseButton.BringToFront;
+  WizardForm.DirBrowseButton.OnClick := @ChooseFolder;
   WizardForm.TasksList.MinItemHeight := ScaleY(34);
   WizardForm.ReadyMemo.WordWrap := True;
   WizardForm.ReadyMemo.ScrollBars := ssVertical;
