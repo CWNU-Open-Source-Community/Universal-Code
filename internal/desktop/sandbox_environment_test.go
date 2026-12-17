@@ -11,6 +11,55 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
 )
 
+func TestDesktopDisabledSBXKeepsRecoveryWithoutLoadingInstalledCLI(t *testing.T) {
+	bin := t.TempDir()
+	for _, name := range []string{"sbx", "sbx.exe"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("unused test binary"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	if desktopSBXExecutable() == "" {
+		t.Fatal("fixture CLI should be discoverable")
+	}
+	backend, err := NewDesktopSBXBackend(t.TempDir(), application.DefaultSandboxEnvironmentSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	if err := backend.RecoverStartup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	proof, err := backend.Readiness(t.Context())
+	if err != nil || proof.Validate() != nil || proof.FeatureEnabled || proof.Ready || proof.CLIInstalled || proof.ReasonCode != "disabled" {
+		t.Fatalf("disabled recovery backend loaded a CLI: %+v err=%v", proof, err)
+	}
+}
+
+func TestDesktopSandboxEnvironmentDisabledBackendsDoNotRequireDaemons(t *testing.T) {
+	home := t.TempDir()
+	active := application.DefaultSandboxEnvironmentSettings()
+	controller, err := newDesktopSandboxEnvironmentController(home, ControlPlaneConfig{
+		SandboxEnvironmentControlEnabled: true, SandboxEnvironmentSettings: &active,
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := controller.SandboxEnvironment(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Backends) != 3 {
+		t.Fatalf("unexpected backends: %+v", view.Backends)
+	}
+	for _, backend := range view.Backends[1:] {
+		if backend.Enabled || backend.Ready || backend.Status != "disabled" ||
+			len(backend.Blockers) != 1 || backend.Blockers[0].Code != "BACKEND_DISABLED" {
+			t.Fatalf("disabled backend reported a readiness error: %+v", backend)
+		}
+	}
+}
+
 func TestDesktopSBXAssemblyCanonicalizesApplicationHome(t *testing.T) {
 	t.Chdir(t.TempDir())
 	backend, err := NewDesktopSBXBackend("relative-home", application.DefaultSandboxEnvironmentSettings())

@@ -6,30 +6,20 @@ import (
 	"context"
 	"os/exec"
 	"strconv"
-	"syscall"
 	"time"
 
-	"golang.org/x/sys/windows"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
-
-func hiddenWindowsSysProcAttr() *syscall.SysProcAttr {
-	return &syscall.SysProcAttr{
-		CreationFlags: windows.CREATE_NO_WINDOW,
-		HideWindow:    true,
-	}
-}
 
 // configureScriptProcess hides console windows on Windows so desktop GUI
 // builds do not flash a visible console when running script hooks; the tree
 // kill goes through the in-box taskkill below.
 func configureScriptProcess(cmd *exec.Cmd) {
-	cmd.SysProcAttr = hiddenWindowsSysProcAttr()
+	subprocess.ConfigureBackground(cmd)
 }
 
 func newTaskkillTreeCommand(ctx context.Context, pid int) *exec.Cmd {
-	tree := exec.CommandContext(ctx, "taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))
-	tree.SysProcAttr = hiddenWindowsSysProcAttr()
-	return tree
+	return subprocess.CommandContext(ctx, "taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))
 }
 
 // killScriptProcessTree kills the hook's process tree. The interpreter may

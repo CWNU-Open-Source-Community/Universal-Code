@@ -30,13 +30,17 @@ func NewDesktopSBXBackend(home string, settings application.SandboxEnvironmentSe
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
-	helper, err := os.Executable()
-	if err != nil {
-		return nil, err
+	// Even when disabled, the journal must be locked and recovered. Recovery
+	// uses the daemon's ownership checks and needs neither executable.
+	config := sandbox.SBXBackendConfig{Enabled: settings.SBXEnabled, TemplateReference: settings.SBXTemplate, JournalRoot: root}
+	if settings.SBXEnabled {
+		config.HelperExecutable, err = os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		config.ExecutablePath = desktopSBXExecutable()
 	}
-	executable := desktopSBXExecutable()
-	return sandbox.NewSBXBackend(sandbox.SBXBackendConfig{Enabled: settings.SBXEnabled,
-		ExecutablePath: executable, HelperExecutable: helper, TemplateReference: settings.SBXTemplate, JournalRoot: root})
+	return sandbox.NewSBXBackend(config)
 }
 
 func desktopSBXExecutable() string {
@@ -82,6 +86,9 @@ func newDesktopSandboxEnvironmentController(home string, config ControlPlaneConf
 		},
 		Docker: func(ctx context.Context, active application.SandboxEnvironmentSettings) (application.SandboxEnvironmentObservation, error) {
 			_, commandErr := exec.LookPath("docker")
+			if !active.DockerEnabled {
+				return environmentObservation(commandErr == nil, false, "", ""), nil
+			}
 			transport := sandbox.NewLocalDockerReadOnlyTransport()
 			pingErr := transport.Ping(ctx)
 			installed := commandErr == nil || pingErr == nil
@@ -103,6 +110,10 @@ func newDesktopSandboxEnvironmentController(home string, config ControlPlaneConf
 		SBX: func(ctx context.Context, active application.SandboxEnvironmentSettings) (application.SandboxEnvironmentObservation, error) {
 			var proof sandbox.SBXReadiness
 			var err error
+			if !active.SBXEnabled {
+				// An explicit settings check may discover an installation, without starting it.
+				return environmentObservation(desktopSBXExecutable() != "", false, "", ""), nil
+			}
 			if config.SBXBackend != nil {
 				proof, err = config.SBXBackend.Readiness(ctx)
 			} else {

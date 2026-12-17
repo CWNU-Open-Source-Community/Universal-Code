@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -27,6 +26,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/standardcodedelivery"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
 
 const maximumManualEvidenceBytes int64 = 128 << 20
@@ -858,7 +858,7 @@ func asciiOnly(value string) bool {
 func gitValue(root string, arguments ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "git", append([]string{
+	command := subprocess.CommandContext(ctx, "git", append([]string{
 		"-c", "core.autocrlf=false", "-c", "core.hooksPath=" + os.DevNull,
 		"-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false",
 	}, arguments...)...)

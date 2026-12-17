@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQue
 import { Brain, SlidersHorizontal } from "lucide-react";
 import { UniversalCodeBrand } from "../components/universal-code-brand";
 import { useUniversalCodeTheme } from "../lib/appearance";
-import type { APIClient } from "../api/client";
+import { APIRequestError, type APIClient } from "../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../api/types";
 import { normalizedTaskBudget } from "../api/task-configuration";
 import { useConnectionStore } from "../state/connection";
@@ -29,7 +29,7 @@ import { registerV2RecoveredTurn, useV2RestoreTurns, useV2ThreadTurn, v2TurnFail
 import { ProjectDialog, V2WorkspaceStart } from "./components/workspace-start";
 import { useV2Navigation, type V2RunPane } from "./navigation";
 import { readDensity } from "../lib/ui-density";
-import { useLocale } from "../lib/locale";
+import { useLocale, type LocaleText } from "../lib/locale";
 import { V2PersistenceConflicts, V2RecoveryProvider, useV2PersistentState, useV2PersistenceWarning, useV2RecoveryStore } from "./recovery-storage";
 import { useV2Drafts, validRecoveryTurn } from "./recovery-session";
 import { readV2Route } from "./navigation";
@@ -308,6 +308,33 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   </section>}</V2DraftBrowserWorkspace>;
 }
 
+function archiveVersionChanged(error: unknown) {
+  return error instanceof APIRequestError && error.code === "CONFLICT" &&
+    (error.message === "Thread lifecycle version changed" || error.message === "Thread lifecycle changed concurrently");
+}
+
+function archiveErrorText(error: unknown, t: LocaleText) {
+  if (error instanceof APIRequestError) {
+    switch (error.message) {
+      case "Thread lifecycle requires terminal Sessions to stop":
+        return t("请先关闭这个对话中的终端，再归档。", "Close this conversation’s terminals before archiving.");
+      case "Thread lifecycle requires command runtime Jobs to stop":
+        return t("命令仍在运行。请等待命令结束或先停止它。", "A command is running. Wait for it to finish or stop it first.");
+      case "Run lifecycle control requires no active execution lease":
+        return t("任务仍在执行。请等它完成或先停止任务。", "Wait for the task to finish or stop it before archiving.");
+      case "Run pause requires a quiescent Supervisor boundary":
+        return t("对话中还有未结束的操作，请稍后再归档。", "Some actions are still pending. Try archiving again later.");
+    }
+    if (archiveVersionChanged(error)) {
+      return t("对话状态已变化，请重新确认归档。", "The conversation changed. Confirm the archive again.");
+    }
+    if (error.code === "FAILED_PRECONDITION") {
+      return t("还有操作结果待确认，请先查看对话中的执行记录。", "Review the conversation’s pending actions before archiving.");
+    }
+  }
+  return t("暂时无法归档，请重试。", "Couldn’t archive the conversation. Try again.");
+}
+
 export function V2Workbench({ client }: { client: APIClient }) {
   const scopeID = useConnectionStore((state) => state.health?.data_store_id);
   const parentQueries = useQueryClient();
@@ -548,16 +575,36 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     mutationFn: (thread: ThreadView) => client.transitionThread(thread.id, "archive", {
       version: "thread_lifecycle.v1", expected_version: thread.version,
     }, `v2-thread-archive-${globalThis.crypto.randomUUID()}`),
+    onError: async (error, thread) => {
+      if (!archiveVersionChanged(error)) return;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") }),
+        queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(thread.id) }),
+      ]);
+    },
     onSuccess: (result) => {
       const fallback = threads.find(({ id }) => id !== result.thread.id);
       if (selectedThreadID === result.thread.id) {
         navigate(fallback ? { kind: "thread", threadID: fallback.id } : { kind: "new" }, true);
       }
       setArchiveCandidate(null);
+      void queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(result.thread.id) });
       void queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") });
       void queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("archived") });
     },
   });
+  const confirmArchive = () => {
+    if (!archiveCandidate) return;
+    let target = archiveCandidate;
+    if (archiveVersionChanged(archiveMutation.error)) {
+      const detail = queryClient.getQueryData<ThreadDetailView>(v2QueryKeys.thread(target.id))?.thread;
+      const row = threads.find(({ id }) => id === target.id);
+      if (row && row.version > target.version) target = row;
+      if (detail && detail.version > target.version) target = detail;
+      setArchiveCandidate(target);
+    }
+    archiveMutation.mutate(target);
+  };
   const projectMoveKeys = useRef(new Map<string, string>());
   const moveMutation = useMutation({
     mutationFn: async ({ thread, destination }: { thread: ThreadView; destination: string }) => {
@@ -959,11 +1006,11 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
       {t("未读回复暂未同步，已有标记会保留。", "Unread replies could not be refreshed. Existing markers have been kept.")}
       <button className="v2-retry-action" type="button" onClick={() => void unread.retry()}>{t("重试", "Retry")}</button>
     </div>}
-    <V2ConfirmDialog busy={archiveMutation.isPending} confirmLabel={t("归档", "Archive")} description={t("此对话会从侧栏隐藏，但消息、执行记录和审计证据都会保留。你可以随时从设置中恢复。", "This conversation will be hidden from the sidebar. Messages, execution records, and audit evidence will be kept. You can restore it in Settings at any time.")}
-      onCancel={() => setArchiveCandidate(null)} onConfirm={() => archiveCandidate && archiveMutation.mutate(archiveCandidate)}
+    <V2ConfirmDialog busy={archiveMutation.isPending} confirmLabel={t("归档", "Archive")}
+      description={t("对话将从侧栏隐藏，消息和执行记录会保留。可在设置中恢复。", "This hides the conversation from the sidebar. Messages and activity are kept. Restore it in Settings.")}
+      error={archiveMutation.isError ? archiveErrorText(archiveMutation.error, t) : undefined}
+      onCancel={() => { setArchiveCandidate(null); archiveMutation.reset(); }} onConfirm={confirmArchive}
       open={Boolean(archiveCandidate)} title={t("归档这个对话？", "Archive this conversation?")} />
-    {archiveMutation.isError && <div className="v2-toast" role="alert">{archiveMutation.error instanceof Error
-      ? archiveMutation.error.message : t("归档失败", "Archive failed")}</div>}
   </div>;
 }
 

@@ -5,17 +5,14 @@ package packagede2e
 import (
 	"fmt"
 	"os/exec"
-	"syscall"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 	"golang.org/x/sys/windows"
 )
 
 func configurePackagedE2EProcess(command *exec.Cmd) {
 	if command != nil {
-		command.SysProcAttr = &syscall.SysProcAttr{
-			CreationFlags: windows.CREATE_NO_WINDOW,
-			HideWindow:    true,
-		}
+		subprocess.ConfigureBackground(command)
 	}
 }
 

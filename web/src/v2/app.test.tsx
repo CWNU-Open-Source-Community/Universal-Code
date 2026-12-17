@@ -332,6 +332,60 @@ describe("V2Workbench resource navigation", () => {
     expectNoNavigationWrites(client);
   });
 
+  it.each([
+    ["Run pause requires a quiescent Supervisor boundary", "FAILED_PRECONDITION", "还有未结束的操作"],
+    ["Thread lifecycle requires terminal Sessions to stop", "FAILED_PRECONDITION", "先关闭这个对话中的终端"],
+    ["Thread lifecycle requires command runtime Jobs to stop", "FAILED_PRECONDITION", "命令仍在运行"],
+    ["Run lifecycle control requires no active execution lease", "CONFLICT", "任务仍在执行"],
+    ["internal database failure", "INTERNAL", "暂时无法归档"],
+  ])("explains an archive blocker inside the dialog and clears it on cancel (%s)", async (message, code, hint) => {
+    window.history.replaceState({}, "", `#/threads/${createdThread.id}`);
+    const client = navigationClient();
+    vi.mocked(client.transitionThread).mockRejectedValueOnce(new APIRequestError(message, code, 409));
+    const user = userEvent.setup();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    async function openArchive() {
+      await user.click(await screen.findByRole("button", { name: "First turn 聊天选项" }));
+      await user.click(screen.getByRole("menuitem", { name: "归档 First turn" }));
+      return within(screen.getByRole("dialog", { name: "归档这个对话？" }));
+    }
+    const dialog = await openArchive();
+    await user.click(dialog.getByRole("button", { name: "归档" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(hint);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(document.querySelector('.v2-toast[role="alert"]')).toBeNull();
+    await user.click(dialog.getByRole("button", { name: "取消" }));
+    expect((await openArchive()).queryByRole("alert")).not.toBeInTheDocument();
+    expect(client.transitionThread).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes a stale conversation and waits for confirmation before retrying archive", async () => {
+    window.history.replaceState({}, "", `#/threads/${createdThread.id}`);
+    const client = navigationClient();
+    const user = userEvent.setup();
+    const updated = { ...createdThread, version: 2 };
+    vi.mocked(client.transitionThread)
+      .mockRejectedValueOnce(new APIRequestError("Thread lifecycle version changed", "CONFLICT", 409))
+      .mockResolvedValueOnce({ version: "thread_lifecycle.v1", capability_grant: false,
+        thread: { ...updated, status: "archived", version: 3 } });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "First turn 聊天选项" }));
+    await user.click(screen.getByRole("menuitem", { name: "归档 First turn" }));
+    const dialog = within(screen.getByRole("dialog", { name: "归档这个对话？" }));
+    vi.mocked(client.getPage).mockImplementation(async (path: string) => ({
+      items: path === "/workspaces" ? [workspace] : [updated], page: { limit: 100 }, requestID: path,
+    }) as never);
+    await user.click(dialog.getByRole("button", { name: "归档" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("对话状态已变化");
+    expect(client.transitionThread).toHaveBeenCalledTimes(1);
+    await user.click(dialog.getByRole("button", { name: "归档" }));
+    expect(client.transitionThread).toHaveBeenLastCalledWith(createdThread.id, "archive",
+      { version: "thread_lifecycle.v1", expected_version: 2 }, expect.any(String));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "归档这个对话？" })).not.toBeInTheDocument());
+  });
+
   it("keeps a restored manual unread marker until an explicit sidebar click, including the current chat", async () => {
     const scope = `ds1_${"9".repeat(64)}`;
     useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1", app_version: "fixture", schema_version: 216, data_store_id: scope });

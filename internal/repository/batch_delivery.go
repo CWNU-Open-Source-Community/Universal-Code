@@ -178,7 +178,7 @@ func batchGitDigest(ctx context.Context, gitPath, root string, limit int64,
 ) (string, int64, error) {
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath,
+	command := repositoryCommandContext(commandCtx, gitPath,
 		append([]string{"-C", root, "--no-optional-locks"}, args...)...)
 	command.Dir, command.Env = root, hardenedGitEnvironment()
 	writer := &batchDigestWriter{hash: sha256.New(), limit: limit}
@@ -256,7 +256,7 @@ func IsAncestor(ctx context.Context, root, ancestor, descendant string) (bool, e
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath, "-C", root,
+	command := repositoryCommandContext(commandCtx, gitPath, "-C", root,
 		"--no-optional-locks", "merge-base", "--is-ancestor", ancestor, descendant)
 	command.Dir, command.Env = root, hardenedGitEnvironment()
 	var stderr boundedBuffer
@@ -368,7 +368,7 @@ func RemoveWorktreeKeepBranch(ctx context.Context, sourceRoot, destinationRoot,
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath, "-C", source,
+	command := repositoryCommandContext(commandCtx, gitPath, "-C", source,
 		"--no-optional-locks", "worktree", "remove", destination)
 	command.Dir, command.Env = source, hardenedGitEnvironment()
 	var stderr boundedBuffer
@@ -778,7 +778,7 @@ func runBatchGitMutation(ctx context.Context, gitPath, root string, args ...stri
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, MaxGitDuration)
 	defer cancel()
-	command := exec.CommandContext(commandCtx, gitPath,
+	command := repositoryCommandContext(commandCtx, gitPath,
 		append([]string{"-C", root, "--no-optional-locks"}, args...)...)
 	command.Dir, command.Env = root, hardenedGitEnvironment()
 	var stdout, stderr boundedBuffer

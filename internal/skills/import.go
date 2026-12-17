@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 )
 
 const (
@@ -122,7 +124,7 @@ func stageGitCommit(ctx context.Context, repoURL, commitSHA, stagingDir string) 
 		prefix := []string{"-c", "core.autocrlf=false", "-c", "core.hooksPath=" + hooksDir,
 			"-c", "core.fsmonitor=false", "-c", "credential.helper=",
 			"-c", "core.attributesFile=" + os.DevNull, "-c", "http.followRedirects=false"}
-		cmd := exec.CommandContext(importCtx, "git", append(prefix, args...)...)
+		cmd := subprocess.CommandContext(importCtx, "git", append(prefix, args...)...)
 		cmd.Dir = hooksDir
 		cmd.Env = append(skillGitEnvironment(), "GIT_ALLOW_PROTOCOL="+protocol,
 			"GIT_CEILING_DIRECTORIES="+hooksDir)

@@ -945,7 +945,15 @@ func (s *SQLiteStore) transitionThread(ctx context.Context, id string,
 			return domain.Thread{}, apperror.New(apperror.CodeConflict,
 				"Thread active Run projection is terminal")
 		}
-		if err := requireThreadLifecycleRunQuiescentTx(ctx, tx, active.ID, at); err != nil {
+		if err := requireThreadLifecycleProcessesStoppedTx(ctx, tx, active.ID, at); err != nil {
+			return domain.Thread{}, err
+		}
+		if action == domain.ThreadArchive && (active.Status == domain.RunRunning || active.Status == domain.RunPaused) {
+			if err := settleFailedThreadArchiveTx(ctx, tx, current.ID, active); err != nil {
+				return domain.Thread{}, err
+			}
+		}
+		if err := requireQuiescentRunPauseTx(ctx, tx, active.ID); err != nil {
 			return domain.Thread{}, err
 		}
 		targetRunStatus := domain.RunStatus("")
@@ -1035,18 +1043,19 @@ func (s *SQLiteStore) transitionThread(ctx context.Context, id string,
 	return commitResult(updated)
 }
 
-// requireThreadLifecycleRunQuiescentTx closes every durable execution surface
-// before a Thread lifecycle transition changes its Run or Session projection.
-// An execution lease is necessary but not sufficient evidence of activity:
-// persistent command-runtime Jobs and user terminal Sessions can outlive a
-// Supervisor turn and must independently settle first.
 func requireThreadLifecycleRunQuiescentTx(ctx context.Context, tx *sql.Tx,
 	runID string, at time.Time,
 ) error {
-	if err := requireNoActiveRunControlLeaseTx(ctx, tx, runID, at); err != nil {
+	if err := requireThreadLifecycleProcessesStoppedTx(ctx, tx, runID, at); err != nil {
 		return err
 	}
-	if err := requireQuiescentRunPauseTx(ctx, tx, runID); err != nil {
+	return requireQuiescentRunPauseTx(ctx, tx, runID)
+}
+
+// Jobs and terminals can outlive their execution lease. Check them before
+// reconciling a failed input so the user can see which process is still busy.
+func requireThreadLifecycleProcessesStoppedTx(ctx context.Context, tx *sql.Tx, runID string, at time.Time) error {
+	if err := requireNoActiveRunControlLeaseTx(ctx, tx, runID, at); err != nil {
 		return err
 	}
 	var activeCommandJobs int

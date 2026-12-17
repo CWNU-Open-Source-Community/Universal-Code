@@ -13,16 +13,22 @@ import (
 )
 
 func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
-	for _, location := range []string{"external", "inside-home"} {
+	for _, location := range []string{"external", "inside-home", "inside-home-then-move"} {
 		t.Run(location, func(t *testing.T) {
 			ctx := t.Context()
 			old, home := testPaths(t)
 			root := t.TempDir()
-			if location == "inside-home" {
+			if location != "external" {
 				root = filepath.Join(old, "chats", "example")
 			}
 			file := filepath.Join(root, "example.txt")
 			write(t, file, []byte("before"))
+			// Imported workspaces use the canonical path, even if the profile
+			// itself was opened through an 8.3 alias.
+			root, err := filepath.EvalSymlinks(root)
+			if err != nil {
+				t.Fatal(err)
+			}
 			st, err := store.Open(filepath.Join(old, oldDatabase))
 			if err != nil {
 				t.Fatal(err)
@@ -62,7 +68,7 @@ func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
 
 			parent := filepath.Dir(home)
 			want := home
-			if location == "inside-home" {
+			if location != "external" {
 				want = old
 			}
 			for attempt := 1; attempt <= 2; attempt++ {
@@ -76,6 +82,17 @@ func TestUpgradePreservesCheckpointUndoRedo(t *testing.T) {
 			}
 			if _, err := os.Lstat(filepath.Join(old, oldDatabase)); !os.IsNotExist(err) {
 				t.Fatalf("previous database still present: %v", err)
+			}
+			if location == "inside-home-then-move" {
+				t.Setenv("UNIVERSAL_CODE_HOME", "")
+				profile := Profile{UserRoot: parent, Home: home}
+				if err := profile.Schedule(ctx, t.TempDir(), ""); err != nil {
+					t.Fatal(err)
+				}
+				home, err = profile.ApplyScheduled(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
 			reopened, err := store.Open(filepath.Join(home, DatabaseName))
 			if err != nil {

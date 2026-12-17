@@ -312,11 +312,23 @@ func PrepareHome(ctx context.Context) (string, error) {
 // PrepareHomeWithProviderConfirmation lets an interactive desktop resolve
 // saved provider conflicts. Unattended callers must leave them unresolved.
 func PrepareHomeWithProviderConfirmation(ctx context.Context, confirm identitymigration.ConfirmProvider) (string, error) {
-	home := DefaultHome()
+	home := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME"))
+	useDefault := home == ""
+	if useDefault {
+		root, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		location, err := homepath.Load(root)
+		if err != nil {
+			return "", err
+		}
+		home = location.Home(root)
+		useDefault = location.Directory == ""
+	}
 	if !filepath.IsAbs(home) {
 		return "", apperror.New(apperror.CodeInvalidArgument, "UNIVERSAL_CODE_HOME must be an absolute path")
 	}
-	useDefault := strings.TrimSpace(os.Getenv("UNIVERSAL_CODE_HOME")) == ""
 	return identitymigration.Prepare(ctx, filepath.Clean(home), useDefault, confirm)
 }
 

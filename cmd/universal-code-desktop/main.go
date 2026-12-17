@@ -22,6 +22,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/desktop"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/httpapi"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/packagede2e"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sandbox"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/sbxmcp"
@@ -151,6 +152,14 @@ func (nativeWorkspaceDirectoryPicker) OpenWorkspaceDirectory(ctx context.Context
 		CanCreateDirectories: false,
 		ResolvesAliases:      true,
 	})
+}
+
+func selectStorageDirectory(ctx context.Context, kind string) (string, error) {
+	title := "选择新工作区的默认文件夹"
+	if kind == "data" {
+		title = "为应用数据选择一个空文件夹"
+	}
+	return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: title, ShowHiddenFiles: true, CanCreateDirectories: true, ResolvesAliases: false})
 }
 
 type inProcessAPIHandler struct {
@@ -617,6 +626,21 @@ func runDesktop(config desktopOptions) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errDesktopHome, err)
 	}
+	userRoot, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("%w: %w", errDesktopHome, err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	profile := identitymigration.Profile{UserRoot: userRoot, Home: homePath, InstallDir: filepath.Dir(executable)}
+	// The previous process has released SQLite and WebView2 at this point.
+	homePath, moveErr := profile.ApplyScheduled(context.Background())
+	if homePath == "" {
+		return fmt.Errorf("%w: %w", errDesktopHome, moveErr)
+	}
+	profile.Home = homePath
 	config, verificationSettingsStore, err := loadDesktopVerificationPreferences(context.Background(), config, homePath)
 	if err != nil {
 		return err
@@ -674,10 +698,10 @@ func runDesktop(config desktopOptions) error {
 	}
 	workspaceSandboxAvailable := desktopWorkspaceSandboxRuntimeAvailable(config,
 		localReadiness, dockerReadiness)
-	if sbxBackend != nil {
+	if sbxBackend != nil && environmentSettings.SBXEnabled {
 		// Native startup owns the opt-in registration. Settings GET remains a
 		// read-only observation; an unavailable daemon is surfaced by readiness.
-		if config.workspaceSandbox && environmentSettings.SBXEnabled {
+		if config.workspaceSandbox {
 			_ = sbxBackend.Prepare(context.Background())
 		}
 		readiness, err := sbxBackend.Readiness(context.Background())
@@ -897,6 +921,7 @@ func runDesktop(config desktopOptions) error {
 		PreviewBridge: preview, SkillInstaller: controlPlane.SkillInstaller(),
 		SkillRegistry:     controlPlane.SkillRegistry(),
 		WorkspaceResolver: controlPlane, WorkspaceLauncher: newNativeWorkspaceLauncher(),
+		Storage:                           controlPlane.StorageSettings(profile, selectStorageDirectory, func(path string) error { return desktop.OpenNativeChatFile(path, "open") }, moveErr != nil),
 		WorkspaceDirectoryPicker:          nativeWorkspaceDirectoryPicker{},
 		WorkspaceRegistrar:                controlPlane,
 		ClipboardReader:                   desktop.NewNativeClipboardFileReader(),

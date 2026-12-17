@@ -62,7 +62,7 @@ func copyFile(source *os.File, path string) error {
 // Open only the private copy. SQLite recovers committed WAL/journal data in
 // this copy, so an invalid database or failed path rewrite leaves the original
 // database and its sidecars unchanged.
-func upgradeDatabase(ctx context.Context, path, source, home string) error {
+func checkSQLite(ctx context.Context, path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
@@ -89,6 +89,19 @@ func upgradeDatabase(ctx context.Context, path, source, home string) error {
 	if result != "ok" {
 		return errors.New("SQLite integrity check failed")
 	}
+	return db.Close()
+}
+
+func upgradeDatabase(ctx context.Context, path, source, home string) error {
+	if err := checkSQLite(ctx, path); err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite3", sqlitepath.URI(path)+"?mode=rw")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
 	if source != home {
 		if err := relocatePaths(ctx, db, source, home); err != nil {
 			return inPlace(source, err)
@@ -109,6 +122,7 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 		return err
 	}
 	defer tx.Rollback()
+	sourceRoot := comparisonFolder(source)
 	for _, field := range []struct {
 		table, column string
 		fixed         bool
@@ -154,7 +168,14 @@ func relocatePaths(ctx context.Context, db *sql.DB, source, home string) error {
 			if !filepath.IsAbs(value) {
 				continue
 			}
-			rel, err := filepath.Rel(source, value)
+			// The old profile and registered workspace may use different
+			// Windows spellings of the same root. Keep the database key
+			// verbatim so checkpoint matching and updates use the stored path.
+			candidate := comparisonFolder(value)
+			if field.table == "artifacts" {
+				candidate = filepath.Join(comparisonFolder(filepath.Dir(value)), filepath.Base(value))
+			}
+			rel, err := filepath.Rel(sourceRoot, candidate)
 			if err == nil && filepath.IsLocal(rel) {
 				if field.fixed {
 					rows.Close()

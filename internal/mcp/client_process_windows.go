@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"syscall"
 	"unsafe"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/subprocess"
 	"golang.org/x/sys/windows"
 )
 
@@ -41,15 +41,10 @@ func startClientProcessTree(ctx context.Context, cmd *exec.Cmd) (_ clientProcess
 		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
 		return nil, err
 	}
-	attributes := syscall.SysProcAttr{}
-	if cmd.SysProcAttr != nil {
-		attributes = *cmd.SysProcAttr
-	}
 	// Like the host command runner, bind the Job before executing child code.
 	// exec.Cmd closes the initial thread handle, so resume it through Toolhelp.
-	attributes.CreationFlags |= windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW
-	attributes.HideWindow = true
-	cmd.SysProcAttr = &attributes
+	subprocess.ConfigureBackground(cmd)
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}

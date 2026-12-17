@@ -383,7 +383,7 @@ export interface DesktopLegacySkillInstallResult {
   receipt: DesktopOperationReceipt;
 }
 
-interface NativeDesktopBridge extends Partial<SharedBrowserBridge> {
+interface NativeDesktopBridge extends Partial<SharedBrowserBridge>, Partial<import("./desktop-storage").NativeStorageBridge> {
   GetTerminalSettings?: () => Promise<unknown>;
   ConfirmTerminalSettings?: (request: import("./desktop-terminal-settings").TerminalSettingsRequest) => Promise<unknown>;
   Bootstrap: () => Promise<unknown>;
@@ -540,6 +540,15 @@ export function desktopRuntimeActive(): boolean {
 
 export function desktopWorkspaceImportEnabled(): boolean {
   return activeBootstrap?.workspace_import_enabled === true && getWorkspaceImportBridge() !== null;
+}
+
+export function desktopStorageBridge(): import("./desktop-storage").NativeStorageBridge | null {
+  const bridge = getBridge();
+  if (!desktopProjectlessDirectoryEnabled() || !bridge ||
+    typeof bridge.GetStorageLocations !== "function" || typeof bridge.ChooseApplicationDirectory !== "function" ||
+    typeof bridge.ScheduleDataMigration !== "function" || typeof bridge.CancelDataMigration !== "function" ||
+    typeof bridge.ResetProjectlessDirectory !== "function" || typeof bridge.OpenStorageDirectory !== "function") return null;
+  return bridge as import("./desktop-storage").NativeStorageBridge;
 }
 
 export function desktopProjectlessDirectoryEnabled(): boolean {

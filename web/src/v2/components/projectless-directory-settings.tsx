@@ -3,14 +3,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderOpen } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import type { ProjectlessDirectory } from "../../api/types";
-import { chooseDesktopProjectlessDirectory, desktopBridgeAvailable, desktopProjectlessDirectoryEnabled } from "../../lib/desktop-bridge";
+import { chooseDesktopProjectlessDirectory, desktopBridgeAvailable, desktopProjectlessDirectoryEnabled, desktopStorageBridge } from "../../lib/desktop-bridge";
 import { SettingsDialog } from "./settings-ui";
+import { StorageLocationSettings } from "./storage-location-settings";
 import { useLocale } from "../../lib/locale";
 
 export const projectlessDirectoryQueryKey = ["v2", "projectless-directory"] as const;
 
 export function V2ProjectlessDirectorySettings({ client }: { client: APIClient }) {
-  return client.hasProjectlessWorkspaces ? <ProjectlessDirectorySettings client={client} /> : null;
+  if (!client.hasProjectlessWorkspaces) return null;
+  const storage = desktopProjectlessDirectoryEnabled() && desktopStorageBridge();
+  return storage ? <StorageLocationSettings client={client} bridge={storage} queryKey={projectlessDirectoryQueryKey} />
+    : <ProjectlessDirectorySettings client={client} />;
 }
 
 function ProjectlessDirectorySettings({ client }: { client: APIClient }) {

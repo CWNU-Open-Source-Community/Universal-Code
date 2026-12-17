@@ -14,6 +14,7 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/app"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/identitymigration/homepath"
 
 	"github.com/wailsapp/go-webview2/webviewloader"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -92,6 +93,9 @@ func reportDesktopStartupFailure(err error) {
 }
 
 func desktopStartupFailureMessage(err error) string {
+	if errors.Is(err, homepath.ErrUnavailable) {
+		return "无法访问所选的应用数据目录。\r\n\r\n请检查磁盘是否已连接、盘符是否改变，以及原文件夹是否存在。"
+	}
 	if errors.Is(err, errDesktopHome) {
 		return "Universal-Code 无法打开本地数据目录。\r\n\r\n" +
 			"请关闭其他版本后重试。若有多个数据目录，请将 UNIVERSAL_CODE_HOME 指向要使用的目录。"
