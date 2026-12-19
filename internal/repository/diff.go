@@ -233,7 +233,7 @@ func readHeadText(ctx context.Context, tree *object.Tree,
 		return "", "", 0, false, apperror.New(apperror.CodeFailedPrecondition,
 			"repository diff base file could not be inspected")
 	}
-	if !file.Mode.IsRegular() {
+	if _, readable := readableBlobKind(file.Mode); !readable {
 		return "", DiffContentLinked, 0, false, nil
 	}
 	if file.Size > MaxDiffFileBytes {

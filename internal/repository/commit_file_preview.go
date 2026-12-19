@@ -111,8 +111,8 @@ func InspectCommitFilePreview(ctx context.Context, root string, workspaceID stri
 		return CommitFilePreview{}, apperror.New(apperror.CodeFailedPrecondition,
 			"repository commit file could not be inspected")
 	}
-	kind, supported := commitFileKind(file.Mode)
-	if !supported || (kind != "regular" && kind != "executable") || !file.Mode.IsRegular() {
+	kind, readable := readableBlobKind(file.Mode)
+	if !readable {
 		return CommitFilePreview{}, apperror.New(apperror.CodePolicyDenied,
 			"repository commit preview accepts regular files only")
 	}
