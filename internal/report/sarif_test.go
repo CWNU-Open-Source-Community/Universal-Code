@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,35 @@ func TestSARIFProjectionPreservesValidationTrustBoundary(t *testing.T) {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("SARIF leaked or fabricated %q: %s", forbidden, text)
 		}
+	}
+}
+
+func TestSARIFArtifactURIResolvesToOriginalRelativePath(t *testing.T) {
+	base, err := url.Parse("file:///checkout/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, uri string }{
+		{"2026:12/events.txt", "2026%3A12/events.txt"},
+		{"release:notes:v2.md", "release%3Anotes%3Av2.md"},
+		{"演示:草稿 #1.go", "%E6%BC%94%E7%A4%BA%3A%E8%8D%89%E7%A8%BF%20%231.go"},
+		{"100%:complete/file?.go", "100%25%3Acomplete/file%3F.go"},
+		{"literal%3Aname.txt", "literal%253Aname.txt"},
+		{"src/a:b.go", "src/a:b.go"},
+		{"src/windows module.go", "src/windows%20module.go"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			got := sarifURI(tc.path)
+			ref, err := url.Parse(got)
+			if err != nil || got != tc.uri {
+				t.Fatalf("artifact URI %q, want %q for %q: %v", got, tc.uri, tc.path, err)
+			}
+			resolved := base.ResolveReference(ref)
+			if ref.IsAbs() || resolved.Scheme != base.Scheme || resolved.Path != base.Path+tc.path ||
+				resolved.Host != "" || resolved.Fragment != "" || resolved.RawQuery != "" {
+				t.Fatalf("artifact %q resolves to %v instead of the checkout file", got, resolved)
+			}
+		})
 	}
 }
 

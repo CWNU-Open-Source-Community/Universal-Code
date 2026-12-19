@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -694,8 +695,12 @@ func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) 
 		t.Fatalf("workspace init failed: %s", stderr)
 	}
 	root := filepath.Join(home, "workspaces", "fanout-demo")
+	sourceDir := "src"
+	if runtime.GOOS != "windows" {
+		sourceDir = "2026:12" // Valid POSIX directory and an ambiguous first URI segment.
+	}
 	for index := range 8 {
-		path := filepath.Join(root, "src", fmt.Sprintf("module-%d.go", index+1))
+		path := filepath.Join(root, sourceDir, fmt.Sprintf("module-%d.go", index+1))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -884,6 +889,13 @@ func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) 
 				Kind       string         `json:"kind"`
 				Level      string         `json:"level"`
 				Properties map[string]any `json:"properties"`
+				Locations  []struct {
+					PhysicalLocation struct {
+						ArtifactLocation struct {
+							URI string `json:"uri"`
+						} `json:"artifactLocation"`
+					} `json:"physicalLocation"`
+				} `json:"locations"`
 			} `json:"results"`
 		} `json:"runs"`
 	}
@@ -900,6 +912,17 @@ func TestRunReadOnlyFanoutCLIPlansThenExecutesThroughReadOnlyGate(t *testing.T) 
 	if sarifResult.Properties["universalCodeValidationStatus"] != "validated" ||
 		sarifResult.Kind != "fail" || sarifResult.Level != "note" {
 		t.Fatalf("validated-only SARIF boundary drifted: %#v", sarifResult)
+	}
+	if len(sarifResult.Locations) != 1 {
+		t.Fatalf("expected one SARIF location, got %d", len(sarifResult.Locations))
+	}
+	uri := sarifResult.Locations[0].PhysicalLocation.ArtifactLocation.URI
+	ref, err := url.Parse(uri)
+	if err != nil || ref.IsAbs() || ref.Path != findingReport.Findings[0].RelativePath {
+		t.Fatalf("SARIF URI %q no longer names the original relative file: %v", uri, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(ref.Path))); err != nil || string(data) != "package source\n" {
+		t.Fatalf("opening exported SARIF location %q: bytes=%q err=%v", uri, data, err)
 	}
 	checkText, stderr, code := executeTestCommand(t, "report", "check", findingReport.ID)
 	if code != 0 || stderr != "" || !strings.Contains(checkText, "matched: 0") ||
