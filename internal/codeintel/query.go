@@ -288,7 +288,19 @@ func (c *client) ensureDocument(ctx context.Context, path string) (documentBindi
 		return previous, nil
 	}
 	if exists {
+		if previous.URI != observed.URI {
+			return documentBinding{}, apperror.New(apperror.CodeConflict, "document URI changed since it was bound")
+		}
+		if c.documentSync.OpenClose && c.documentSync.Change == syncNone {
+			return documentBinding{}, apperror.New(apperror.CodeFailedPrecondition,
+				"opened document changed but the language server did not negotiate change notifications")
+		}
 		observed.Version = previous.Version + 1
+	}
+	text := observed.Text
+	observed.Text = ""
+	if c.documentSync.Change == syncIncremental {
+		observed.End = utf16DocumentEnd(text)
 	}
 	c.mu.Lock()
 	c.documents[path] = observed
@@ -304,10 +316,19 @@ func (c *client) ensureDocument(ctx context.Context, path string) (documentBindi
 		delete(c.diagnostics, observed.URI)
 		c.mu.Unlock()
 	}
+	if !c.documentSync.OpenClose {
+		// The server owns the disk-backed content; never send unsought buffers.
+		return observed, nil
+	}
 	if exists {
+		change := map[string]any{"text": text}
+		if c.documentSync.Change == syncIncremental {
+			// Replace the previous document, not a range in the new text.
+			change["range"] = Range{End: previous.End}
+		}
 		if err := c.transport.notify(ctx, "textDocument/didChange", map[string]any{
 			"textDocument":   map[string]any{"uri": observed.URI, "version": observed.Version},
-			"contentChanges": []map[string]string{{"text": observed.Text}},
+			"contentChanges": []map[string]any{change},
 		}); err != nil {
 			rollback()
 			return documentBinding{}, err
@@ -315,7 +336,7 @@ func (c *client) ensureDocument(ctx context.Context, path string) (documentBindi
 	} else {
 		if err := c.transport.notify(ctx, "textDocument/didOpen", map[string]any{
 			"textDocument": map[string]any{"uri": observed.URI, "languageId": languageID,
-				"version": observed.Version, "text": observed.Text},
+				"version": observed.Version, "text": text},
 		}); err != nil {
 			rollback()
 			return documentBinding{}, err
