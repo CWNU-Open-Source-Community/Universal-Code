@@ -43,17 +43,17 @@ type npmLockedPackage struct {
 	Workspaces           json.RawMessage   `json:"workspaces"`
 }
 
-// npmJSON returns the parsing view only. The inspected bytes, manifest hashes,
+// NPMJSONView returns the parsing view only. The inspected bytes, manifest hashes,
 // and approval fingerprints still include any on-disk byte-order mark.
-func npmJSON(file sourceFile) []byte {
-	return bytes.TrimPrefix(file.raw, []byte("\xef\xbb\xbf"))
+func NPMJSONView(raw []byte) []byte {
+	return bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 }
 
 func detectNPM(plan Plan, files map[string]sourceFile, members map[string]npmManifest) Plan {
 	plan.Ecosystem, plan.Toolchain, plan.Manifest = "npm", "node/npm", files["package.json"].File
 	plan.Install = Command{ID: "install.npm", Display: "npm ci --offline --ignore-scripts --bin-links=false --no-audit --no-fund", Arguments: []string{"ci", "--offline", "--ignore-scripts", "--bin-links=false", "--no-audit", "--no-fund"}}
 	var manifest npmManifest
-	raw := npmJSON(files["package.json"])
+	raw := NPMJSONView(files["package.json"].raw)
 	if err := json.Unmarshal(raw, &manifest); err != nil || !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
 		plan.Issues = append(plan.Issues, "package.json is not a valid package manifest")
 		return plan
@@ -90,7 +90,7 @@ func detectNPM(plan Plan, files map[string]sourceFile, members map[string]npmMan
 	}
 	plan.Lockfiles = append(plan.Lockfiles, locked.File)
 	var lock npmLock
-	if err := json.Unmarshal(npmJSON(locked), &lock); err != nil || (lock.LockfileVersion != 2 && lock.LockfileVersion != 3) || lock.Packages == nil {
+	if err := json.Unmarshal(NPMJSONView(locked.raw), &lock); err != nil || (lock.LockfileVersion != 2 && lock.LockfileVersion != 3) || lock.Packages == nil {
 		plan.Issues = append(plan.Issues, "package-lock.json must use supported lockfileVersion 2 or 3 with a packages map")
 		return plan
 	}
