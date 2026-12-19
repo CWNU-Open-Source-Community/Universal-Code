@@ -70,12 +70,13 @@ it.each([true, false])("browses directories and attaches the real snapshot with 
 });
 
 it("filters only the requested directory, preserves surrounding text, and exposes truncation", async () => {
-  const explore = vi.fn(async (_id: string, path: string) => ({ ...directory(path), truncated: true }));
+  const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, _mode?: string, name?: string) =>
+    name ? snapshot(path, "directory") : { ...directory(path), truncated: true });
   render(<Harness plain client={clientWith(explore)} />, { wrapper: wrap() });
   const input = enter("前文 @src/com 后文", true, "前文 @src/com".length);
   await screen.findByRole("option", { name: "component.ts" });
   expect(screen.queryByRole("option", { name: "context.ts" })).not.toBeInTheDocument();
-  expect(explore).toHaveBeenCalledWith("workspace", "src", expect.any(AbortSignal));
+  expect(explore).toHaveBeenCalledWith("workspace", "src", expect.any(AbortSignal), "directory");
   expect(screen.getByText(/仅列出部分目录条目/)).toBeVisible();
   fireEvent.keyDown(input, { key: "Enter" });
   await waitFor(() => expect(screen.getByTestId("draft")).toHaveTextContent("前文 @src/component.ts 后文"));
@@ -189,4 +190,159 @@ it("closes an old plain-text candidate when a restored draft replaces the value"
   view.rerender(component("恢复的草稿"));
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   expect(input).toHaveValue("恢复的草稿");
+});
+
+it.each([true, false])("resolves an omitted exact entry without reading before selection (plain: %s)", async (plain) => {
+  const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, preview?: string, entry?: string) => {
+    if (preview === "directory") return entry
+      ? snapshot(path, "directory", entry === "zzz-final.ts" ? [entry] : [])
+      : { ...snapshot(path, "directory", ["first.ts"]), truncated: true };
+    return snapshot(path, "file");
+  });
+  const attach = vi.fn();
+  render(<Harness plain={plain} client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("Review @src/zzz-final.ts", plain);
+  await screen.findByRole("option", { name: "zzz-final.ts" });
+  expect(explore.mock.calls.map((call) => [call[1], call[3], call[4]])).toEqual([
+    ["src", "directory", undefined], ["src", "directory", "zzz-final.ts"],
+  ]);
+  expect(attach).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(attach).toHaveBeenCalledOnce());
+  expect(explore.mock.calls.at(-1)?.slice(0, 2)).toEqual(["workspace", "src/zzz-final.ts"]);
+});
+
+it("does not invent an entry or report it absent when the underlying scan was truncated", async () => {
+  const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, _preview?: string, entry?: string) =>
+    ({ ...snapshot(path, "directory", entry ? [] : ["other.ts"]), truncated: true }));
+  const attach = vi.fn();
+  render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("Review @src/missing.ts", true);
+  await screen.findByText("未能在有限的目录列表内核实此名称。");
+  expect(screen.queryAllByRole("option")).toHaveLength(0);
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(attach).not.toHaveBeenCalled();
+  expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+});
+
+it.each(["Enter", "Tab"])("does not attach a near match with %s while exact metadata is pending", async (key) => {
+  let finish!: (value: WorkspaceExplorerView) => void;
+  const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, preview?: string, entry?: string) => {
+    if (entry) return new Promise<WorkspaceExplorerView>((resolve) => { finish = resolve; });
+    return preview ? { ...snapshot(path, "directory", ["NOTES.md.bak"]), truncated: true } : snapshot(path, "file");
+  });
+  const attach = vi.fn();
+  render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("Review @src/notes.md", true);
+  await screen.findByRole("option", { name: "NOTES.md.bak" });
+  fireEvent.keyDown(input, { key });
+  expect(screen.getByRole("listbox")).toBeVisible();
+  expect(attach).not.toHaveBeenCalled();
+  await waitFor(() => expect(typeof finish).toBe("function"));
+  await act(async () => finish(snapshot("src", "directory", ["notes.md"])));
+  await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({path:"src/notes.md"})));
+});
+
+it("discards a deferred exact selection when the user dismisses the suggestions", async () => {
+  let finish!: (value: WorkspaceExplorerView) => void;
+  const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, _preview?: string, entry?: string) =>
+    entry ? new Promise<WorkspaceExplorerView>((resolve) => { finish = resolve; }) :
+      { ...snapshot(path, "directory", ["NOTES.md.bak"]), truncated: true });
+  const attach = vi.fn();
+  render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("Review @src/notes.md", true);
+  await screen.findByRole("option");
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(typeof finish).toBe("function"));
+  fireEvent.keyDown(input, { key: "Escape" });
+  await act(async () => finish(snapshot("src", "directory", ["notes.md"])));
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  expect(attach).not.toHaveBeenCalled();
+  expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+});
+
+it("requires a deliberate prefix selection when the exact spelling is outside a bounded check", async () => {
+  const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, preview?: string, entry?: string) =>
+    preview ? { ...snapshot(path, "directory", entry ? [] : ["NOTES.md.bak"]), truncated: true } : snapshot(path, "file"));
+  const attach = vi.fn();
+  render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("Review @src/notes.md", true);
+  await screen.findByRole("option");
+  await waitFor(() => expect(screen.getByRole("listbox")).toHaveAttribute("aria-busy", "false"));
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByText(/无法核实完整名称/);
+  expect(attach).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: "src/NOTES.md.bak" })));
+});
+
+describe.each([true, false])("exact attachment selection (plain: %s)", (plain) => {
+  const name = "notes.md";
+  const backup = "NOTES.md.bak";
+
+  it("defaults to the exact name even when its backup sorts first on the same page", async () => {
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
+      mode ? snapshot(path, "directory", [backup, name]) : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+    const input = enter(`@src/${name}`, plain);
+    expect(await screen.findByRole("option", { name })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${name}` })));
+  });
+
+  it.each(["listed", "deferred", "settled"])("keeps a %s unavailable exact entry from selecting its backup", async (when) => {
+    const offPage = when !== "listed";
+    const blocked = snapshot("src", "directory", [name]).entries[0];
+    blocked.readable = false; blocked.kind = "blocked";
+    let finish!: () => void;
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string, entry?: string) => {
+      if (!mode) return snapshot(path, "file");
+      if (entry) {
+        if (when === "deferred") await new Promise<void>((resolve) => { finish = resolve; });
+        return { ...snapshot(path, "directory"), entries: [blocked] };
+      }
+      const page = snapshot(path, "directory", [backup]);
+      if (!offPage) page.entries.push(blocked);
+      return { ...page, truncated: offPage };
+    });
+    const attach = vi.fn(); const submit = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} submit={submit} />, { wrapper: wrap() });
+    const input = enter(`@src/${name}`, plain);
+    const option = await screen.findByRole("option", { name: backup });
+    if (when === "settled") await waitFor(() => expect(screen.getByRole("listbox")).toHaveAttribute("aria-busy", "false"));
+    fireEvent.keyDown(input, { key: "Tab" });
+    if (when === "deferred") {
+      await waitFor(() => expect(typeof finish).toBe("function"));
+      await act(async () => finish());
+    }
+    await screen.findByRole("alert");
+    expect(option).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByTestId("draft").textContent).toBe(`@src/${name}`);
+    expect(screen.queryByRole("option", { name })).not.toBeInTheDocument();
+    expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+    expect(attach).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${backup}` })));
+  });
+});
+
+it("does not treat an arrow before any options arrive as an explicit backup choice", async () => {
+  let finish!: (listing: WorkspaceExplorerView) => void;
+  const explore = vi.fn((_id: string, path: string, _signal?: AbortSignal, mode?: string) => mode
+    ? new Promise<WorkspaceExplorerView>((resolve) => { finish = resolve; }) : Promise.resolve(snapshot(path, "file")));
+  const attach = vi.fn();
+  render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("@src/notes.md", true);
+  await screen.findByText("正在列出目录…");
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  const listing = snapshot("src", "directory", ["NOTES.md.bak", "notes.md"]);
+  listing.entries[1] = { ...listing.entries[1], kind: "blocked", readable: false };
+  await act(async () => finish(listing));
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByRole("alert");
+  expect(attach).not.toHaveBeenCalled();
+  expect(explore).toHaveBeenCalledTimes(1);
 });

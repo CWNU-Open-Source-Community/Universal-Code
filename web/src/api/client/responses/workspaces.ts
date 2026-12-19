@@ -17,15 +17,16 @@ import type {
 } from "../../types";
 
 export function parseWorkspaceExplorer(value: unknown, workspaceID: string,
-  expectedPath: string, preview?: "static"): WorkspaceExplorerView {
+  expectedPath: string, preview?: "static" | "directory", expectedEntry?: string): WorkspaceExplorerView {
   const staticPreview = preview === "static" && /\.(?:html?|svg)$/i.test(expectedPath);
   const projectionLimit = staticPreview ? 256 * 1024 : 128 * 1024;
   if (!hasExactKeys(value, ["content", "entries", "kind", "path", "protocol_version",
     "provenance", "redaction_count", "returned_bytes", "root_path_exposed", "total_bytes",
     "truncated", "workspace_id"]) || value.protocol_version !== "workspace_explorer.v1" ||
     value.workspace_id !== workspaceID || value.path !== expectedPath ||
+    (preview === "directory" && value.kind !== "directory") ||
     (value.kind !== "directory" && value.kind !== "file") || !Array.isArray(value.entries) ||
-    value.entries.length > 200 || typeof value.content !== "string" ||
+    value.entries.length > (expectedEntry === undefined ? 200 : 1) || typeof value.content !== "string" ||
     value.content.length > projectionLimit || !safeBoundedCount(value.total_bytes, Number.MAX_SAFE_INTEGER) ||
     !safeBoundedCount(value.returned_bytes, projectionLimit) ||
     !safeBoundedCount(value.redaction_count, 65_536) || typeof value.truncated !== "boolean" ||
@@ -50,7 +51,7 @@ export function parseWorkspaceExplorer(value: unknown, workspaceID: string,
     }
     const expectedEntryPath = expectedPath === "." ? String(entry.name) :
       `${expectedPath}/${String(entry.name)}`;
-    if (!validWorkspaceEntryName(entry.name) || !validWorkspaceRelativePath(entry.path) ||
+    if ((expectedEntry !== undefined && entry.name !== expectedEntry) || !validWorkspaceEntryName(entry.name) || !validWorkspaceRelativePath(entry.path) ||
       entry.path !== expectedEntryPath ||
       !["directory", "file", "blocked"].includes(String(entry.kind)) ||
       !safeBoundedCount(entry.size_bytes, Number.MAX_SAFE_INTEGER) ||
