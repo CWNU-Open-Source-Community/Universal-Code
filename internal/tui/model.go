@@ -70,6 +70,9 @@ type Model struct {
 	actionCancel       context.CancelFunc
 	liveSubscription   ActiveCallSubscription
 	cancelPending      bool
+
+	pendingSteeringKey  string
+	steeringDraftEdited bool
 }
 
 type actionDoneMsg struct {
@@ -78,6 +81,7 @@ type actionDoneMsg struct {
 }
 
 type steeringQueuedMsg struct {
+	key    string
 	result domain.OperatorSteeringEnqueueResult
 	err    error
 }
@@ -278,6 +282,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.handleActiveCallCancelDone(msg)
 		return m, nil
 	case steeringQueuedMsg:
+		if msg.key == "" || msg.key != m.pendingSteeringKey {
+			return m, nil
+		}
+		if msg.err == nil && !m.steeringDraftEdited {
+			m.input.SetValue("")
+		}
+		m.pendingSteeringKey, m.steeringDraftEdited = "", false
 		if msg.err != nil {
 			m.status = "queue error: " + msg.err.Error()
 			return m, nil
@@ -344,10 +355,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = "requesting model cancellation..."
 			return m, m.cancelActiveCallCmd(m.liveGeneration, m.session.ID)
 		}
+		if m.pendingSteeringKey != "" && m.focus == focusInput && msg.String() == "enter" {
+			m.status = "waiting for operator guidance receipt"
+			return m, nil
+		}
 		if m.busy {
 			if m.focus == focusInput && msg.String() == "enter" {
 				value := m.input.Value()
-				m.input.SetValue("")
 				if strings.TrimSpace(value) == "" {
 					return m, nil
 				}
@@ -360,10 +374,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.status = "queueing operator guidance..."
-				return m, m.enqueueSteeringCmd(value)
+				m.pendingSteeringKey = idgen.New("tui-steering")
+				m.steeringDraftEdited = false
+				return m, m.enqueueSteeringCmd(value, m.pendingSteeringKey)
 			}
 			if m.focus == focusInput {
-				m.input, cmd = m.input.Update(msg)
+				cmd = m.updateInput(msg)
 				return m, cmd
 			}
 			m.status = "busy; waiting for current action"
@@ -445,9 +461,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	if m.focus == focusInput {
-		m.input, cmd = m.input.Update(msg)
+		cmd = m.updateInput(msg)
 	}
 	return m, cmd
+}
+
+// Keep edits made while the store is acknowledging an earlier draft. Even an
+// edit back to the same content belongs to the operator, not to that receipt.
+func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
+	var before string
+	if m.pendingSteeringKey != "" {
+		before = m.input.Value()
+	}
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	if m.pendingSteeringKey != "" && before != m.input.Value() {
+		m.steeringDraftEdited = true
+	}
+	return cmd
 }
 
 func (m *Model) View() string {
@@ -925,16 +956,16 @@ func (m *Model) submitCmdContext(ctx context.Context, input string) tea.Cmd {
 	}
 }
 
-func (m *Model) enqueueSteeringCmd(input string) tea.Cmd {
+func (m *Model) enqueueSteeringCmd(input, key string) tea.Cmd {
 	run := m.runContext.Run
 	stateStore := m.runStateStore
 	return func() tea.Msg {
 		result, err := stateStore.EnqueueOperatorSteering(context.Background(),
 			domain.EnqueueOperatorSteeringRequest{
 				RunID: run.ID, SessionID: run.SessionID, Content: input,
-				OperationKey: idgen.New("tui-steering"), RequestedBy: "tui_operator",
+				OperationKey: key, RequestedBy: "tui_operator",
 			})
-		return steeringQueuedMsg{result: result, err: err}
+		return steeringQueuedMsg{key: key, result: result, err: err}
 	}
 }
 
