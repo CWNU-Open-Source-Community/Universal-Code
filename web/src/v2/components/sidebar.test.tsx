@@ -141,6 +141,43 @@ describe("sidebar project moves", () => {
     expect(onMoveThread).toHaveBeenCalledWith(local, destination.id);
   });
 
+  it("can explicitly move an unlisted project chat to local without mistaking its execution folder for membership", async () => {
+    const user = userEvent.setup();
+    const onMoveThread = vi.fn();
+    const unlisted = { ...movable, project_workspace_id: "unlisted" };
+    render(<V2Sidebar {...props} threads={[unlisted]} onMoveThread={onMoveThread} />);
+    const open = screen.getByRole("button", { name: "移动 Permission audit 到项目" });
+    await user.click(open);
+    const picker = screen.getByRole("combobox", { name: "目标项目" });
+    expect(picker).toHaveValue("unlisted");
+    await user.selectOptions(picker, "");
+    expect(screen.getByText("移出项目后保留当前工作目录。")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(onMoveThread).not.toHaveBeenCalled();
+    await user.click(open);
+    expect(screen.getByRole("combobox")).toHaveValue("unlisted");
+    await user.selectOptions(screen.getByRole("combobox"), "");
+    await user.click(screen.getByRole("button", { name: "移动" }));
+    expect(onMoveThread).toHaveBeenCalledExactlyOnceWith(unlisted, "");
+  });
+
+  it("does not submit a destination that disappeared during a catalogue refresh", async () => {
+    const user = userEvent.setup();
+    const onMoveThread = vi.fn();
+    const view = (workspaces: typeof props.workspaces) =>
+      <V2Sidebar {...props} workspaces={workspaces} threads={[movable]} onMoveThread={onMoveThread} />;
+    const queryClient = new QueryClient();
+    const { rerender } = renderComponent(view([workspace, destination]), { wrapper: ({ children }) =>
+      <QueryClientProvider client={queryClient}><LocaleProvider>{children}</LocaleProvider></QueryClientProvider> });
+    await user.click(screen.getByRole("button", { name: "移动 Permission audit 到项目" }));
+    const picker = screen.getByRole("combobox", { name: "目标项目" });
+    await user.selectOptions(picker, destination.id);
+    rerender(view([workspace]));
+    expect(picker).toHaveValue(workspace.id);
+    expect(screen.getByRole("button", { name: "移动" })).toBeDisabled();
+    expect(onMoveThread).not.toHaveBeenCalled();
+  });
+
   it("does not let running chats or foreign drag data move projects", () => {
     const onMoveThread = vi.fn();
     render(<V2Sidebar {...props} threads={[{ ...movable, execution_state: "running" }]} onMoveThread={onMoveThread} />);
