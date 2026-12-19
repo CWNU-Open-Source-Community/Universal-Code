@@ -130,7 +130,7 @@ func Search(root string, workspaceID string, query string) (SearchSnapshot, erro
 				snapshot.Truncated = true
 				continue
 			}
-			_, info, resolveErr := resolveExplorerTarget(rootTarget, entryPath)
+			fileTarget, info, resolveErr := resolveExplorerTarget(rootTarget, entryPath)
 			if resolveErr != nil {
 				snapshot.Truncated = true
 				continue
@@ -151,17 +151,17 @@ func Search(root string, workspaceID string, query string) (SearchSnapshot, erro
 				snapshot.Truncated = true
 				continue
 			}
-			file, fileErr := Explore(rootTarget, workspaceID, entryPath)
-			if fileErr != nil || file.Kind != "file" {
+			// Charge the regular-file attempt even if no text projection is available.
+			snapshot.ScannedFiles++
+			file, readBytes, fileErr := readExplorerFile(fileTarget, info, workspaceID, entryPath, nil)
+			snapshot.ScannedBytes += readBytes
+			if fileErr != nil {
 				snapshot.Truncated = true
 				continue
 			}
-			snapshot.ScannedFiles++
-			readBytes := file.TotalBytes
-			if readBytes > MaxExplorerReadBytes+utf8.UTFMax {
-				readBytes = MaxExplorerReadBytes + utf8.UTFMax
+			if file.Truncated {
+				snapshot.Truncated = true
 			}
-			snapshot.ScannedBytes += readBytes
 			filenameMatch := strings.Contains(strings.ToLower(entry.Name()), lowerQuery)
 			line, snippet, contentMatch := searchProjectedContent(file.Content, lowerQuery)
 			if !filenameMatch && !contentMatch {
