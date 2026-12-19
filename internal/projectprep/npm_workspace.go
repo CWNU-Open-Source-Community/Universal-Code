@@ -41,7 +41,7 @@ func detectNPMProject(plan Plan, reader fileReader, selectedFiles map[string]sou
 			break
 		}
 		var manifest npmManifest
-		if found && json.Unmarshal(file.raw, &manifest) == nil {
+		if found && json.Unmarshal(NPMJSONView(file.raw), &manifest) == nil {
 			patterns, err := npmWorkspacePatterns(manifest.Workspaces)
 			if err != nil || len(patterns) > 0 {
 				workspaceRoot = current
@@ -69,7 +69,7 @@ func detectNPMProject(plan Plan, reader fileReader, selectedFiles map[string]sou
 		}
 	}
 	var rootManifest npmManifest
-	if json.Unmarshal(rootFiles["package.json"].raw, &rootManifest) != nil {
+	if json.Unmarshal(NPMJSONView(rootFiles["package.json"].raw), &rootManifest) != nil {
 		return detectNPM(plan, rootFiles, nil)
 	}
 	patterns, err := npmWorkspacePatterns(rootManifest.Workspaces)
@@ -93,7 +93,7 @@ func detectNPMProject(plan Plan, reader fileReader, selectedFiles map[string]sou
 		}
 		bound = append(bound, file.File)
 		var manifest npmManifest
-		if json.Unmarshal(file.raw, &manifest) != nil || !validNPMWorkspaceName(manifest.Name) || names[manifest.Name] {
+		if json.Unmarshal(NPMJSONView(file.raw), &manifest) != nil || !validNPMWorkspaceName(manifest.Name) || names[manifest.Name] {
 			plan.Issues = append(plan.Issues, file.Path+" must declare a valid unique workspace package name")
 			continue
 		}
@@ -128,7 +128,7 @@ func detectNPMProject(plan Plan, reader fileReader, selectedFiles map[string]sou
 	plan.Manifest = selected.File
 	plan.Test = Command{}
 	var selectedManifest npmManifest
-	if json.Unmarshal(selected.raw, &selectedManifest) == nil && strings.TrimSpace(selectedManifest.Scripts["test"]) != "" {
+	if json.Unmarshal(NPMJSONView(selected.raw), &selectedManifest) == nil && strings.TrimSpace(selectedManifest.Scripts["test"]) != "" {
 		plan.Test = Command{ID: "test.npm", Display: "npm test --offline --no-audit --no-fund", Arguments: []string{"test", "--offline", "--no-audit", "--no-fund"}}
 	}
 	for _, file := range bound {

@@ -31,6 +31,8 @@
 | Rust / Cargo | `Cargo.toml`、`Cargo.lock` v3/v4；workspace 成员及本地依赖清单 | 准备经校验的 crates.io vendor，执行 `cargo fetch --offline --locked`；测试复用同一 vendor |
 | Python | `pylock.toml` 1.0 和可选 `pyproject.toml` | Docker 中使用 pip >=25.3 将锁定 wheel 离线安装到任务私有目录；检测原生 unittest 动作 |
 
+npm 准备也能识别开头带一个 UTF-8 BOM 的 `package.json` 和 `package-lock.json`。解析时忽略这个标记，审核指纹仍按原始文件字节计算；仅增加或删除 BOM，也需再次核对准备计划。
+
 使用项目已有的锁文件。缺少锁文件、清单与锁文件不一致、依赖校验信息
 缺失时，先生成并审阅锁文件，再点击「刷新检测」。选择同时包含
 `package.json`、`go.mod`、`Cargo.toml` 或 Python 清单/锁文件的混合项目目录时，应分别选择对应的独立项目目录。
