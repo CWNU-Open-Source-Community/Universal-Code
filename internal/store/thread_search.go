@@ -161,7 +161,7 @@ func (s *SQLiteStore) publicSearchMessage(ctx context.Context, item domain.Threa
 	if syntheticSearchMessage.MatchString(content) || item.Role == "assistant" && mockSearchResponse.MatchString(content) {
 		return false, nil
 	}
-	source, err := s.ListThreadTranscriptSourceBefore(ctx, item.ThreadID, item.RunOrdinal, item.Sequence+1, 1)
+	source, err := s.listThreadTranscriptSourceBefore(ctx, item.ThreadID, item.RunOrdinal, item.Sequence+1, 1, false)
 	if err != nil {
 		return false, err
 	}

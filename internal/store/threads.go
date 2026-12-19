@@ -404,6 +404,14 @@ func (s *SQLiteStore) listThreadRunAuditEvents(ctx context.Context,
 func (s *SQLiteStore) ListThreadTranscriptSourceBefore(ctx context.Context, threadID string,
 	beforeOrdinal, beforeSequence int64, limit int,
 ) ([]threadtranscript.Source, error) {
+	return s.listThreadTranscriptSourceBefore(ctx, threadID, beforeOrdinal, beforeSequence, limit, true)
+}
+
+// Body lookup and search use the same visibility projection, but never display
+// model attribution. Do not read the surrounding model history for those reads.
+func (s *SQLiteStore) listThreadTranscriptSourceBefore(ctx context.Context, threadID string,
+	beforeOrdinal, beforeSequence int64, limit int, withModelAttribution bool,
+) ([]threadtranscript.Source, error) {
 	threadID = strings.TrimSpace(threadID)
 	if threadID == "" {
 		return nil, errors.New("thread transcript requires a Thread id")
@@ -502,8 +510,10 @@ func (s *SQLiteStore) ListThreadTranscriptSourceBefore(ctx context.Context, thre
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	if err := seedTranscriptModelStart(ctx, tx, items); err != nil {
-		return nil, err
+	if withModelAttribution {
+		if err := seedTranscriptModelStart(ctx, tx, items); err != nil {
+			return nil, err
+		}
 	}
 	indexes := map[string]*threadTaskIndex{}
 	for position := range items {
@@ -521,7 +531,7 @@ func (s *SQLiteStore) ListThreadTranscriptSourceBefore(ctx context.Context, thre
 }
 
 // Rows are newest first; only the oldest Run can be missing its beginning.
-// Read at most one primary start in the same snapshot, using the run/sequence
+// Read at most one primary start in the same snapshot, using the sparse primary-start
 // index. Include the oldest row: it may itself be the discarded lookahead.
 func seedTranscriptModelStart(ctx context.Context, reader *sql.Conn, rows []threadtranscript.Source) error {
 	if len(rows) == 0 || rows[len(rows)-1].Sequence == 0 {
@@ -541,11 +551,7 @@ func seedTranscriptModelStart(ctx context.Context, reader *sql.Conn, rows []thre
 		return nil
 	}
 	var publicPayload string
-	err := reader.QueryRowContext(ctx, `SELECT json_object('provider',json_extract(payload_json,'$.provider'),'model',json_extract(payload_json,'$.model'),
-			'attempt_id',json_extract(payload_json,'$.attempt_id'),'model_attempt',json_extract(payload_json,'$.model_attempt'))
-		FROM run_events WHERE run_id=? AND sequence<=? AND type=? AND source='model_gateway'
-		AND COALESCE(json_extract(payload_json,'$.purpose'),'')='' ORDER BY sequence DESC LIMIT 1`,
-		oldest.RunID, oldest.Sequence, events.ModelStartedEvent).Scan(&publicPayload)
+	err := reader.QueryRowContext(ctx, transcriptModelStartSQL, oldest.RunID, oldest.Sequence).Scan(&publicPayload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -1291,3 +1297,11 @@ func scanThread(row scanner) (domain.Thread, error) {
 	item.DeletedAt = parseNullableTS(deleted)
 	return item, item.Validate()
 }
+
+// The generic run/sequence index has the same leading keys. Some bundled
+// SQLite versions choose it before ANALYZE; pin the v245 sparse index so a
+// long branch with no starts cannot turn pagination into a backwards scan.
+const transcriptModelStartSQL = `SELECT json_object('provider',json_extract(payload_json,'$.provider'),'model',json_extract(payload_json,'$.model'),
+	'attempt_id',json_extract(payload_json,'$.attempt_id'),'model_attempt',json_extract(payload_json,'$.model_attempt'))
+	FROM run_events INDEXED BY idx_run_events_primary_model_start
+	WHERE run_id=? AND sequence<=? AND ` + transcriptModelStartPredicate + ` ORDER BY sequence DESC LIMIT 1`
