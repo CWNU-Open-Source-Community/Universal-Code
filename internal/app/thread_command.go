@@ -72,7 +72,7 @@ func (a *App) threadCreate(ctx context.Context, args []string) error {
 	var effective *projectconfig.Effective
 	var instructions *projectconfig.InstructionSnapshot
 	if strings.TrimSpace(*workspaceName) != "" {
-		record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		record, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}
