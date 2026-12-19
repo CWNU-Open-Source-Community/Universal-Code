@@ -529,7 +529,13 @@ func paginateEvidence(items []EvidenceItem, edges []GraphEdge, cursor string, li
 	for index := range items {
 		ids[index] = items[index].ID
 	}
-	fingerprint := digestStrings(queryFingerprint, strings.Join(ids, "\x00"))
+	// Bind a traversal to the projected graph, not just its nodes: a server
+	// can report different relationships among unchanged symbols on a requery.
+	parts := []string{queryFingerprint, strings.Join(ids, "\x00")}
+	for _, edge := range edges {
+		parts = append(parts, edge.From, edge.To, edge.Relationship)
+	}
+	fingerprint := digestStrings(parts...)
 	offset := 0
 	if cursor != "" {
 		decoded, err := base64.RawURLEncoding.DecodeString(cursor)
@@ -554,24 +560,34 @@ func paginateEvidence(items []EvidenceItem, edges []GraphEdge, cursor string, li
 	}
 	end := min(len(items), offset+limit)
 	pageItems := append([]EvidenceItem(nil), items[offset:end]...)
-	present := make(map[string]struct{}, len(pageItems))
-	for _, item := range pageItems {
-		present[item.ID] = struct{}{}
-	}
-	pageEdges := make([]GraphEdge, 0)
-	for _, edge := range edges {
-		_, from := present[edge.From]
-		_, to := present[edge.To]
-		if from && to {
-			pageEdges = append(pageEdges, edge)
-		}
-	}
 	page := Page{Limit: limit, Returned: len(pageItems), Total: len(items),
 		Truncated: end < len(items)}
 	if end < len(items) {
 		raw, _ := json.Marshal(evidenceCursor{Version: ProtocolVersion,
 			Fingerprint: fingerprint, Offset: end})
 		page.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
+	}
+	if len(edges) == 0 {
+		return pageItems, nil, page, nil
+	}
+	// Index only the already filtered and bounded result. An ID outside this
+	// set is not a cross-page reference and must never be projected as one.
+	indices := make(map[string]int, len(items))
+	for i, id := range ids {
+		indices[id] = i
+	}
+	var pageEdges []GraphEdge
+	for _, edge := range edges {
+		from, hasFrom := indices[edge.From]
+		to, hasTo := indices[edge.To]
+		if !hasFrom || !hasTo || from < offset || from >= end {
+			continue
+		}
+		if to >= offset && to < end {
+			pageEdges = append(pageEdges, edge)
+		} else {
+			page.CrossPageEdges = append(page.CrossPageEdges, edge)
+		}
 	}
 	return pageItems, pageEdges, page, nil
 }

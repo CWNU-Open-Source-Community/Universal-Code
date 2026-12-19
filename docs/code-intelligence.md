@@ -23,6 +23,15 @@ The Go-owned `code-intel-lsp.v1` runtime starts only explicitly reviewed local l
 
 只有 Server 在 `initialize` 中真实协商成功的 capability 才进入模型工具定义。缺少某项 capability 会让对应工具保持不可见；它不会用猜测或静态语言表补齐。
 
+### 层级图分页 / Hierarchy pagination
+
+调用/类型层级图按节点分页。`edges` 仍只含两端都在本页的有向关系；
+`page.cross_page_edges`（可省略）仅在源节点所在页返回跨页关系，
+`to` 是同一份已过滤、有限结果中另一页的节点 ID，不是额外的文件或读取权限。
+沿 `page.next_cursor` 读完后，按 ID 合并节点，并合并两处的边，即得到
+不分页时的图。若节点或它们之间的关系在读取期间变化，旧游标失效；
+请从第一页重新读取，不要混拼两个版本。
+
 ### 修改后的诊断反馈
 
 `workspace_apply` 成功结果附带 `diagnostics`：文档相对路径、已应用的
