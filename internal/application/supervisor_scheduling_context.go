@@ -32,6 +32,7 @@ func supervisorSchedulingContext(request llm.ChatRequest, boundary supervisorSeg
 		calls = append(calls, round.Calls...)
 	}
 	replaced := supervisorReplacedReads(calls)
+	protectReferencedReads(replaced, calls, request.Messages)
 	var modified []llm.Message
 	first := len(calls)
 	end := len(request.Messages)

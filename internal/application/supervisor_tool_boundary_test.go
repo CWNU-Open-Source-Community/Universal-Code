@@ -40,7 +40,10 @@ func (p *boundaryJourneyProvider) Chat(ctx context.Context, request llm.ChatRequ
 	return p.respond(ctx, request, index)
 }
 func (p *boundaryJourneyProvider) StreamChat(ctx context.Context, request llm.ChatRequest) (<-chan llm.ChatChunk, error) {
-	response, err := p.Chat(ctx, request)
+	return boundaryResponseStream(p.Chat(ctx, request))
+}
+
+func boundaryResponseStream(response *llm.ChatResponse, err error) (<-chan llm.ChatChunk, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -384,8 +387,23 @@ type toolBoundaryCrash struct{}
 
 func (s *crashAfterToolBoundaryStore) CompleteSupervisorToolBoundary(ctx context.Context, checkpoint domain.SupervisorCheckpoint, response llm.ChatResponse, action domain.RootAction, decision policy.Decision, elapsed time.Duration) (domain.Run, domain.SupervisorCheckpoint, session.TurnMessages, error) {
 	run, next, messages, err := s.SQLiteStore.CompleteSupervisorToolBoundary(ctx, checkpoint, response, action, decision, elapsed)
-	if err == nil && !s.crashed {
-		lease, found, leaseErr := s.GetRunExecutionLease(ctx, run.ID)
+	if err == nil {
+		s.crashAfterCommit(ctx, run.ID)
+	}
+	return run, next, messages, err
+}
+
+func (s *crashAfterToolBoundaryStore) AdvanceSupervisorToolSegment(ctx context.Context, cp domain.SupervisorCheckpoint) (domain.SupervisorCheckpoint, session.Message, bool, error) {
+	next, user, advanced, err := s.SQLiteStore.AdvanceSupervisorToolSegment(ctx, cp)
+	if err == nil && advanced {
+		s.crashAfterCommit(ctx, cp.RunID)
+	}
+	return next, user, advanced, err
+}
+
+func (s *crashAfterToolBoundaryStore) crashAfterCommit(ctx context.Context, runID string) {
+	if !s.crashed {
+		lease, found, leaseErr := s.GetRunExecutionLease(ctx, runID)
 		if leaseErr != nil || !found {
 			panic("crash fixture lost lease")
 		}
@@ -395,13 +413,39 @@ func (s *crashAfterToolBoundaryStore) CompleteSupervisorToolBoundary(ctx context
 		s.crashed = true
 		panic(toolBoundaryCrash{})
 	}
-	return run, next, messages, err
+}
+
+type publicSegmentProvider struct{ *boundaryJourneyProvider }
+
+func (*publicSegmentProvider) Name() string { return "deepseek" }
+func (p *publicSegmentProvider) StreamChat(ctx context.Context, request llm.ChatRequest) (<-chan llm.ChatChunk, error) {
+	response, err := p.Chat(ctx, request)
+	if response != nil {
+		response.Provider = p.Name()
+	}
+	return boundaryResponseStream(response, err)
+}
+func (*publicSegmentProvider) DescribeModelHarness(string) llm.ModelHarness {
+	return llm.ModelHarness{ProtocolVersion: llm.ModelHarnessProtocolVersion, TransportProtocol: llm.HarnessTransportAnthropicMessages,
+		ToolStrategy: llm.HarnessToolStrategyNative, JSONStrategy: llm.HarnessJSONStrategyPrompt, QualificationStatus: llm.HarnessQualificationTrusted,
+		ToolCallsQualified: true, ToolResultsQualified: true, StrictJSONQualified: true, StreamingQualified: true, BindingDigest: strings.Repeat("a", 64)}
 }
 
 func TestThreadToolBoundaryRestartKeepsAppliedEditAndOriginalHandoff(t *testing.T) {
-	st, run, root, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 8, MaxToolCalls: int64(domain.MaxSupervisorToolRounds + 10)})
-	var edit fileedit.Edit
+	t.Run("lifecycle", func(t *testing.T) { testToolSegmentRestart(t, false) })
+	t.Run("host", func(t *testing.T) { testToolSegmentRestart(t, true) })
+}
+
+func testToolSegmentRestart(t *testing.T, native bool) {
 	provider := &boundaryJourneyProvider{}
+	var model llm.Provider = provider
+	resume := domain.MaxSupervisorToolRounds + 2
+	if native {
+		model = &publicSegmentProvider{provider}
+		resume--
+	}
+	st, run, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 8, MaxToolCalls: int64(domain.MaxSupervisorToolRounds + 10)}, model.Name()+"/model", nil)
+	var edit fileedit.Edit
 	provider.respond = func(ctx context.Context, request llm.ChatRequest, index int) (*llm.ChatResponse, error) {
 		switch {
 		case index == 1:
@@ -413,17 +457,17 @@ func TestThreadToolBoundaryRestartKeepsAppliedEditAndOriginalHandoff(t *testing.
 			return boundaryApply("apply", edit), nil
 		case index >= 4 && index <= domain.MaxSupervisorToolRounds:
 			return boundaryRead(fmt.Sprintf("verify-%d", index), 1), nil
-		case index == domain.MaxSupervisorToolRounds+1:
+		case !native && index == domain.MaxSupervisorToolRounds+1:
 			assertBoundaryPrompt(t, request)
 			return textResponse(rootActionResponse(domain.RootActionContinue, "Applied the file; inspect it once more", "", "")), nil
-		case index == domain.MaxSupervisorToolRounds+2:
+		case index == resume:
 			content := boundaryContextText(t, request)
 			assertInternalInputDelivery(t, request, input.Content)
 			if !strings.Contains(content, `"file_written":true`) || !strings.Contains(content, edit.ID) || !strings.Contains(content, edit.ProposedHash) {
 				t.Fatal("restart lost completed apply facts")
 			}
 			return boundaryRead("inspect-after-restart", 1), nil
-		case index == domain.MaxSupervisorToolRounds+3:
+		case index == resume+1:
 			return textResponse(rootActionResponse(domain.RootActionFinish, "Verified after restart", "done", "")), nil
 		default:
 			return nil, fmt.Errorf("unexpected restarted call %d", index)
@@ -432,11 +476,14 @@ func TestThreadToolBoundaryRestartKeepsAppliedEditAndOriginalHandoff(t *testing.
 	crashing := &crashAfterToolBoundaryStore{SQLiteStore: st}
 	func() {
 		defer func() {
-			if _, ok := recover().(toolBoundaryCrash); !ok {
-				t.Fatal("crash fixture did not stop after atomic rollover")
+			if caught := recover(); caught != nil {
+				if _, ok := caught.(toolBoundaryCrash); !ok {
+					panic(caught)
+				}
 			}
 		}()
-		_, _ = toolBoundaryService(crashing, crashing, provider).Execute(t.Context(), input)
+		_, err := toolBoundaryService(crashing, crashing, model).Execute(t.Context(), input)
+		t.Fatalf("crash fixture did not stop after atomic rollover (requests=%d): %v", len(provider.Requests()), err)
 	}()
 	checkpoint, _, err := st.GetSupervisorCheckpoint(t.Context(), run.ID)
 	if err != nil || checkpoint.Phase != domain.SupervisorTurnStarted || checkpoint.NextTurn != 2 || checkpoint.PendingInput != input.Content {
@@ -446,8 +493,8 @@ func TestThreadToolBoundaryRestartKeepsAppliedEditAndOriginalHandoff(t *testing.
 	// The crashed worker's real lease must expire before takeover. No journal,
 	// attempt, tool result or operator input is rewritten to simulate recovery.
 	time.Sleep(150 * time.Millisecond)
-	result, err := toolBoundaryService(st, st, provider).Execute(t.Context(), input)
-	if err != nil || !result.Replayed || len(provider.Requests()) != domain.MaxSupervisorToolRounds+3 {
+	result, err := toolBoundaryService(st, st, model).Execute(t.Context(), input)
+	if err != nil || !result.Replayed || len(provider.Requests()) != resume+1 {
 		t.Fatalf("restart result=%#v err=%v", result, err)
 	}
 	rounds, err := st.ListRunSupervisorToolRoundsPage(t.Context(), run.ID, 0, domain.MaxSupervisorToolRounds+10)
@@ -576,29 +623,46 @@ func TestThreadToolBoundaryHonorsTurnBudgetAndNaturalWait(t *testing.T) {
 }
 
 func TestThreadToolBoundaryStopPreservesOneInputAndQueuedFollowup(t *testing.T) {
-	st, run, _, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 8, MaxToolCalls: int64(domain.MaxSupervisorToolRounds + 10)})
-	started := make(chan struct{})
+	t.Run("lifecycle", func(t *testing.T) { testToolSegmentStop(t, false) })
+	t.Run("host", func(t *testing.T) { testToolSegmentStop(t, true) })
+}
+
+func testToolSegmentStop(t *testing.T, native bool) {
 	provider := &boundaryJourneyProvider{}
+	var model llm.Provider = provider
+	resume := domain.MaxSupervisorToolRounds + 2
+	if native {
+		model = &publicSegmentProvider{provider}
+		resume--
+	}
+	st, run, _, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 8, MaxToolCalls: int64(domain.MaxSupervisorToolRounds + 10)}, model.Name()+"/model", nil)
+	started := make(chan struct{})
 	provider.respond = func(ctx context.Context, request llm.ChatRequest, index int) (*llm.ChatResponse, error) {
 		if index <= domain.MaxSupervisorToolRounds {
 			return boundaryRead(fmt.Sprintf("read-%d", index), 1), nil
 		}
-		if index == domain.MaxSupervisorToolRounds+1 {
+		if !native && index == domain.MaxSupervisorToolRounds+1 {
 			return textResponse(rootActionResponse(domain.RootActionContinue, "Need another segment", "", "")), nil
 		}
-		if index != domain.MaxSupervisorToolRounds+2 {
+		if index != resume {
 			return nil, fmt.Errorf("unexpected post-stop call %d", index)
 		}
-		boundaryContextText(t, request)
+		if !native {
+			boundaryContextText(t, request)
+		} else if !hasToolResults(request) || !hasToolSpec(request, "workspace_read") || request.Metadata["turn"] != "2" {
+			return nil, errors.New("lost active tool pairs at rollover")
+		}
 		close(started)
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
-	turns := toolBoundaryService(st, st, provider)
+	turns := toolBoundaryService(st, st, model)
 	done := make(chan error, 1)
 	go func() { _, err := turns.Execute(t.Context(), input); done <- err }()
 	select {
 	case <-started:
+	case err := <-done:
+		t.Fatalf("failed before the stop point (requests=%d): %v", len(provider.Requests()), err)
 	case <-time.After(20 * time.Second):
 		t.Fatal("model did not start")
 	}
@@ -644,7 +708,7 @@ func TestThreadToolBoundaryStopPreservesOneInputAndQueuedFollowup(t *testing.T) 
 	if err != nil || checkpoint.Phase != domain.SupervisorIdle {
 		t.Fatalf("stop left execution active: %#v %v", checkpoint, err)
 	}
-	if len(provider.Requests()) != domain.MaxSupervisorToolRounds+2 {
+	if len(provider.Requests()) != resume {
 		t.Fatal("stop called the model again")
 	}
 }

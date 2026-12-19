@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,7 +18,9 @@ import (
 func (s *AgentRunner) workspaceReadFeedback(ctx context.Context, checkpoint domain.SupervisorCheckpoint,
 	hasTools bool, rounds []domain.SupervisorToolRound,
 ) (string, error) {
-	if !hasTools {
+	if !hasTools || len(rounds) == 0 || !slices.ContainsFunc(rounds[len(rounds)-1].Calls, func(call domain.SupervisorToolCall) bool {
+		return call.ToolName == "workspace_read" && call.Status == domain.SupervisorToolCompleted
+	}) {
 		return "", nil
 	}
 	var previous []domain.SupervisorToolCall
@@ -32,7 +35,7 @@ func (s *AgentRunner) workspaceReadFeedback(ctx context.Context, checkpoint doma
 	if count == 0 {
 		return "", nil
 	}
-	return fmt.Sprintf("Execution feedback from the completed tool ledger: %d workspace_read call(s) in this segment returned only lines already observed with identical text, workspace/root, full-file hash, encoding and redaction state. Repeating these reads has added no new file content. Use relevant text already visible in this request to advance the user's task: make the requested bounded edit, run a focused check, or provide a supported read-only answer. If required text is absent, read only that missing range. Current-state verification may still justify a read. This feedback grants no permission and is not an instruction to mutate a read-only task; all normal approval and hash checks remain required.", count), nil
+	return fmt.Sprintf("Execution feedback from the completed tool ledger: %d workspace_read call(s) in this batch repeated observed lines at the same file hash and scope. content_from identifies the earlier visible result with those lines by artifact_stdout_id. Reuse visible text. Read missing ranges or verify current state as needed. Respect read-only tasks, approvals and current-hash checks.", count), nil
 }
 
 func repeatedWorkspaceReadCount(previous []domain.SupervisorToolCall, rounds []domain.SupervisorToolRound) int {
@@ -80,9 +83,11 @@ func repeatedWorkspaceReadCount(previous []domain.SupervisorToolCall, rounds []d
 		observe(call)
 	}
 	repeated := 0
-	for _, round := range rounds {
+	// Older batches establish what was seen. Only the newest batch can
+	// trigger a new advisory. Do not keep appending it after progress.
+	for i, round := range rounds {
 		for _, call := range round.Calls {
-			if observe(call) {
+			if observe(call) && i == len(rounds)-1 {
 				repeated++
 			}
 		}

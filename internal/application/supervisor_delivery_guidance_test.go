@@ -81,7 +81,9 @@ func TestSupervisorSingleFileDeliveryGuidanceRequiresWorkspaceChange(t *testing.
 		msg := supervisorToolExposureRequest(request, supervisorToolExposureContext{agentBrowserDelivery: true}, 0).Messages[0]
 		for _, phrase := range []string{
 			"directly on the final path", "Avoid fragment files and assembly scripts", `expected_sha256="missing"`,
-			"valid document skeleton", "unique anchors", "action=propose_patch", "old_text, new_text and expected_occurrences=1",
+			"For a new file, prefer one complete write", "valid document skeleton", "unique anchors",
+			"existing file, combine related changes in one action=propose_patch", "ordered replacements",
+			"short, unique old_text", "new_text", "expected_occurrences only for intentional repeats",
 			"expected_sha256 to the current whole-file content_sha256 from workspace_read", "read just the needed lines",
 			"next workspace_change on the same workspace and path", "reuse proposed_sha256 without rereading only if",
 			`latest result for that file is a create or replace with status="applied", file_written=true and replayed=false`,

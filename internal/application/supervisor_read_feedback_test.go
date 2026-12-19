@@ -145,3 +145,23 @@ func TestSupervisorProjectsOnlyChangedStandardCodeStateAfterTools(t *testing.T) 
 		t.Fatal("the changed state replaced instructions, changed a result, or failed to reach the current step")
 	}
 }
+
+func TestWorkspaceReadFeedbackOnlyForLatestRepeats(t *testing.T) {
+	calls := recordedWorkspacePages(t)
+	runner := &AgentRunner{}
+	var rounds []domain.SupervisorToolRound
+	for i, call := range []domain.SupervisorToolCall{calls[0], calls[0], calls[1], calls[0], {ToolName: "run_tests", Status: domain.SupervisorToolCompleted}} {
+		rounds = append(rounds, domain.SupervisorToolRound{Calls: []domain.SupervisorToolCall{call}})
+		feedback, err := runner.workspaceReadFeedback(t.Context(), domain.SupervisorCheckpoint{}, true, rounds)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 || i == 3 {
+			if !strings.Contains(feedback, "1 workspace_read") || !strings.Contains(feedback, "content_from") {
+				t.Fatalf("batch %d lost the current advisory: %q", i+1, feedback)
+			}
+		} else if feedback != "" {
+			t.Fatalf("batch %d repeated stale advice", i+1)
+		}
+	}
+}

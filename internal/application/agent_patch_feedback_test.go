@@ -23,6 +23,45 @@ func TestAgentPatchConflictIdentifiesStepWithoutSource(t *testing.T) {
 	}
 }
 
+func TestAgentPatchBatchConflictsUseOnlyTheDraftBeforeFailure(t *testing.T) {
+	edits := []toolgateway.WorkspaceReplacement{
+		{OldText: "old", NewText: "secret", ExpectedOccurrences: 1},
+		{OldText: "bad", NewText: "new", ExpectedOccurrences: 1},
+		{OldText: "secret", NewText: "private", ExpectedOccurrences: 1},
+		{OldText: "x", NewText: "y", ExpectedOccurrences: 1},
+		{OldText: "absent", NewText: "private", ExpectedOccurrences: 2},
+		{OldText: "private", NewText: "y", ExpectedOccurrences: 1},
+	}
+	partial, err := applyWorkspaceReplacements("old\r\nxx", edits)
+	if partial != "" || apperror.CodeOf(err) != apperror.CodeConflict {
+		t.Fatalf("expected atomic conflict, got %q %v", partial, err)
+	}
+	msg := err.Error()
+	for _, want := range []string{"2 of 6", "No changes were written", "#4 2/1, #5 0/2, #6 0/1", "dependent edits"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("missing %q in %q", want, msg)
+		}
+	}
+	for _, forbidden := range []string{"#3", "secret", "private", "absent", "bad"} {
+		if strings.Contains(msg, forbidden) {
+			t.Fatalf("unexpected diagnostic %q", msg)
+		}
+	}
+}
+
+func TestAgentPatchBatchDiagnosticIsBounded(t *testing.T) {
+	edits := make([]toolgateway.WorkspaceReplacement, 64)
+	for i := range edits {
+		edits[i] = toolgateway.WorkspaceReplacement{OldText: "missing", ExpectedOccurrences: 1}
+	}
+	if hint := workspacePatchBatchHint("text", edits, 0); strings.Count(hint, "#") != 4 {
+		t.Fatalf("unexpected hint %q", hint)
+	}
+	if hint := workspacePatchBatchHint(strings.Repeat("x", 3<<20), edits, 0); strings.Count(hint, "#") != 2 {
+		t.Fatalf("scan budget not respected: %q", hint)
+	}
+}
+
 func TestAgentPatchConflictScopeIsDiagnosticOnly(t *testing.T) {
 	for _, tc := range []struct {
 		name, text, old, next, hint string

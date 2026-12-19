@@ -319,7 +319,7 @@ var agentCodeDefinitions = []ToolDefinition{
 		Description: "List one directory inside the already selected workspace with stable keyset pagination. Use path '.' for its root or a slash-separated relative path such as 'src'; never pass an absolute host path. Hidden and ignored entries stay excluded by Go policy.",
 		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["version","path","limit"],"properties":{"version":{"const":"agent-code-tools.v1"},"path":{"type":"string","maxLength":512},"cursor":{"type":"string","maxLength":8192},"limit":{"type":"integer","minimum":1,"maximum":200}}}`)},
 	{Name: WorkspaceReadTool, Class: ClassWorkspaceRead, Approval: ApprovalAutomatic,
-		Description: "Read a bounded UTF-8 line range from a slash-separated workspace-relative path such as 'src/main.js', never an absolute host path. Return the requested content, whole-file content_sha256, line range, encoding, newline, redaction, and root provenance. Reuse visible observed text and this file hash for bounded propose_patch replacements; reread when needed text is absent, redacted, or the mutation reports a conflict.",
+		Description: "Read up to 2000 UTF-8 lines (1-based, inclusive) at a slash-separated workspace-relative path. Each range includes whole-file content_sha256, encoding, newline, redaction and provenance. Text displays CRLF as LF. Request only missing or stale lines.",
 		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["version","path","start_line","end_line"],"properties":{"version":{"const":"agent-code-tools.v1"},"path":{"type":"string","minLength":1,"maxLength":512},"start_line":{"type":"integer","minimum":1},"end_line":{"type":"integer","minimum":1}}}`)},
 	{Name: WorkspaceGlobTool, Class: ClassWorkspaceRead, Approval: ApprovalAutomatic,
 		Description: "Find workspace files by a bounded slash-separated glob with stable sorting and pagination.",
@@ -334,7 +334,7 @@ var agentCodeDefinitions = []ToolDefinition{
 		Description: "Read one immutable sanitized GitHub PR evidence graph only when it is bound to this exact Run. This grants no network or write-back authority.",
 		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["version","evidence_id"],"properties":{"version":{"const":"agent-code-tools.v1"},"evidence_id":{"type":"string","minLength":1,"maxLength":256}}}`)},
 	{Name: WorkspaceChangeTool, Class: ClassWorkspaceWrite, Approval: ApprovalPerCall,
-		Description: "Apply or prepare one exact-hash patch, new file, move, or reversal. When automatic operation authorization applies (such as create, replace, non-overwriting move, or a reversal resolving to create/replace under Ask, Auto, or activated Full without a host review requirement), this tool atomically writes the workspace in one step and returns status 'applied', file_written true, and diagnostics. When operator review is required (such as direct deletes, reversals resolving to delete, or host-gated paths), it records a reviewable proposal (status 'proposed', review_required true) without writing bytes; after operator approval, the host applies approved changes directly without requiring a separate workspace_apply call. All paths are workspace-relative. For an existing file, use action replace with content for a complete rewrite, or action propose_patch with replacements [{old_text, new_text}] for a unique match. Set expected_occurrences on each replacement targeting multiple matches. Set expected_sha256 to the file's workspace_read content_sha256. For known text, you can instead reuse proposed_sha256 from the immediately preceding workspace_change on this workspace and path only for create/replace with status=applied, file_written=true and replayed=false. Never use a pending proposal, artifact or page hash. Empty replacement content is allowed. Match exact observed text including whitespace; replacements run in order. Retained complete read pages can be reused; the backend checks the current full-file hash and rejects conflicts before preparing or writing an edit. Refresh affected lines after a conflict, not just because a tool segment ended. To create a new text file, send version='agent-code-tools.v1', action='create', path, expected_sha256='missing' and the full content (empty allowed). The entire encoded arguments, including JSON escapes, must fit in 262144 UTF-8 bytes for create and replace, 92160 for other actions. For larger files, create a valid skeleton then patch unique anchors. A move requires an existing destination parent and destination_expected_sha256 'missing'. propose_revert uses exact source_run_id, source_edit_id, path and applied source hash. Non-delete results include apply_arguments for compatibility; check status and file_written to confirm whether bytes were written. A reversed creation requires separately confirmed workspace_delete apply.",
+		Description: "For local edits use one propose_patch per file with ordered replacements [{old_text,new_text}]. Match exact observed text including whitespace. Set expected_occurrences for multiple matches. Reserve replace with content for whole-file rewrites. Use workspace-relative paths and set expected_sha256 to workspace_read content_sha256. For known text reuse proposed_sha256 only if the latest result on the same workspace and path is a create or replace with status=applied, file_written=true and replayed=false. Never use a pending, page or artifact hash. Refresh affected lines after conflicts. For create, send expected_sha256='missing' and full content (empty allowed). Encoded arguments including JSON escapes must fit in 262144 UTF-8 bytes for create/replace, 92160 otherwise. A move requires an existing destination parent and destination_expected_sha256 'missing'. propose_revert requires source_run_id, source_edit_id, path and applied source hash. Under Ask, Auto or activated Full, an authorized change (create, replace, non-overwriting move, or a reversal resolving to create/replace) atomically writes the workspace in one step with status 'applied', file_written true and diagnostics. Operations requiring review (direct deletes, reversals resolving to delete, or host-gated paths) return a proposal with status 'proposed', review_required true and no write. The host applies approved changes directly. Non-delete apply_arguments are for compatibility. A reversed creation requires separately confirmed workspace_delete apply.",
 		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"x-maxBytes":262144,"required":["version","action","path","expected_sha256"],"properties":{"version":{"const":"agent-code-tools.v1"},"action":{"enum":["propose_patch","replace","create","move","propose_revert"]},"path":{"type":"string","minLength":1,"maxLength":512},"expected_sha256":{"type":"string","minLength":7,"maxLength":64,"pattern":"^(missing|[0-9a-f]{64})$"},"content":{"type":"string","maxLength":262144,"description":"Required for create or replace. Send the complete text. All encoded arguments together must fit in 262144 UTF-8 bytes. Empty content is allowed. Replace an existing file only with its exact whole-file hash. Patch uses replacements instead of content."},"destination_path":{"type":"string","minLength":1,"maxLength":512},"destination_expected_sha256":{"type":"string","minLength":7,"maxLength":64},"replacements":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["old_text","new_text"],"properties":{"old_text":{"type":"string","minLength":1,"maxLength":32768},"new_text":{"type":"string","maxLength":32768},"expected_occurrences":{"type":"integer","minimum":1,"maximum":1024,"default":1,"description":"Exact number of matches. Omit only for one unique match."}}},"description":"Required for propose_patch. Apply in order to exact observed text. Use the exact whole-file hash as expected_sha256. A page hash or artifact hash is not a file hash."},"source_run_id":{"type":"string","minLength":1,"maxLength":256},"source_edit_id":{"type":"string","minLength":1,"maxLength":256}},"oneOf":[{"properties":{"action":{"const":"replace"},"expected_sha256":{"pattern":"^[0-9a-f]{64}$"}},"required":["content"],"allOf":[{"not":{"required":["destination_path"]}},{"not":{"required":["destination_expected_sha256"]}},{"not":{"required":["replacements"]}},{"not":{"required":["source_run_id"]}},{"not":{"required":["source_edit_id"]}}]},{"properties":{"action":{"const":"propose_patch"},"expected_sha256":{"pattern":"^[0-9a-f]{64}$"}},"required":["replacements"],"allOf":[{"not":{"required":["content"]}},{"not":{"required":["destination_path"]}},{"not":{"required":["destination_expected_sha256"]}},{"not":{"required":["source_run_id"]}},{"not":{"required":["source_edit_id"]}}]},{"properties":{"action":{"const":"create"},"expected_sha256":{"const":"missing"}},"required":["content"],"allOf":[{"not":{"required":["destination_path"]}},{"not":{"required":["destination_expected_sha256"]}},{"not":{"required":["replacements"]}},{"not":{"required":["source_run_id"]}},{"not":{"required":["source_edit_id"]}}]},{"properties":{"action":{"const":"move"},"expected_sha256":{"pattern":"^[0-9a-f]{64}$"},"destination_expected_sha256":{"const":"missing"}},"required":["destination_path","destination_expected_sha256"],"allOf":[{"not":{"required":["content"]}},{"not":{"required":["replacements"]}},{"not":{"required":["source_run_id"]}},{"not":{"required":["source_edit_id"]}}]},{"properties":{"action":{"const":"propose_revert"}},"required":["source_run_id","source_edit_id"],"allOf":[{"not":{"required":["content"]}},{"not":{"required":["destination_path"]}},{"not":{"required":["destination_expected_sha256"]}},{"not":{"required":["replacements"]}}]}]}`)},
 	{Name: WorkspaceApplyTool, Class: ClassWorkspaceWrite, Approval: ApprovalPerCall,
 		Description: "Apply one exact-hash patch, create, or non-overwriting move proposal with a durable compare-and-swap receipt (retained for compatibility and recovery when an edit is still status 'approved'; automatically authorized workspace_change calls already apply in one step, and operator-approved edits are applied directly by the host; calling workspace_apply on an already-applied edit replays idempotently with file_written false). The proposal must have operator approval or a current recorded automatic authorization for create/replace/move; expected_action replace and the legacy propose_patch alias both mean an existing-file replacement. The diagnostics field reports bounded feedback for the applied document hash from one ready language server; pending, unavailable or timeout does not undo the write and is not a clean diagnostic result. Use code_diagnostics for follow-up evidence.",
@@ -513,9 +513,11 @@ func NormalizeAgentCodePayload(name ToolName, payload json.RawMessage) (json.Raw
 			return nil, err
 		}
 		if value.Version != AgentCodeRegistryVersion ||
-			!validAgentCodePathArgument(value.Path, maxAgentCodePathRunes, false) || value.StartLine <= 0 ||
-			value.EndLine < value.StartLine || value.EndLine-value.StartLine >= 2000 {
+			!validAgentCodePathArgument(value.Path, maxAgentCodePathRunes, false) {
 			return nil, errors.New("workspace read payload is invalid")
+		}
+		if value.StartLine <= 0 || value.EndLine < value.StartLine || value.EndLine-value.StartLine >= 2000 {
+			return nil, inputFeedback("Use 1-based start_line and end_line spanning 1 to 2000 lines inclusive. Send independent ranges as separate calls in one response.")
 		}
 		return marshalAgentCodePayload(value)
 	case WorkspaceGlobTool:
@@ -558,6 +560,9 @@ func NormalizeAgentCodePayload(name ToolName, payload json.RawMessage) (json.Raw
 			case "version", "action", "path", "expected_sha256":
 				allowed = true
 			case "content":
+				if value.Action == "propose_patch" {
+					return nil, inputFeedback("For propose_patch omit content. Put related edits in one ordered replacements array with old_text and new_text.")
+				}
 				allowed = value.Action == "create" || value.Action == "replace"
 			case "replacements":
 				allowed = value.Action == "propose_patch"
@@ -687,7 +692,7 @@ func marshalAgentCodePayload(value any) (json.RawMessage, error) {
 // null replacement body must never be mistaken for an explicit deletion.
 func completeWorkspaceReplacements(raw json.RawMessage, replacements []WorkspaceReplacement) error {
 	if len(replacements) == 0 || len(replacements) > 64 {
-		return errors.New("workspace patch payload is invalid")
+		return inputFeedback("For propose_patch supply 1 to 64 ordered replacements with old_text and new_text.")
 	}
 	var items []map[string]json.RawMessage
 	if json.Unmarshal(raw, &items) != nil || len(items) != len(replacements) {
@@ -718,8 +723,13 @@ func completeWorkspaceReplacements(raw json.RawMessage, replacements []Workspace
 
 func normalizeWorkspaceChangePayload(value *WorkspaceChangePayload) error {
 	if value == nil || value.Version != AgentCodeRegistryVersion ||
-		!validAgentCodePathArgument(value.Path, maxAgentCodePathRunes, false) ||
-		!validAgentCodeDigest(value.ExpectedSHA256, true) {
+		!validAgentCodePathArgument(value.Path, maxAgentCodePathRunes, false) {
+		return errors.New("workspace change payload is invalid")
+	}
+	if !validAgentCodeDigest(value.ExpectedSHA256, value.Action != "propose_patch") {
+		if value.Action == "propose_patch" {
+			return inputFeedback("For propose_patch set expected_sha256 to the current whole-file content_sha256 from workspace_read.")
+		}
 		return errors.New("workspace change payload is invalid")
 	}
 	if value.Action != "propose_revert" && (value.SourceRunID != "" || value.SourceEditID != "") {
@@ -733,7 +743,7 @@ func normalizeWorkspaceChangePayload(value *WorkspaceChangePayload) error {
 			return errors.New("workspace revert source coordinates are invalid")
 		}
 	case "propose_patch":
-		if value.ExpectedSHA256 == "missing" || value.Content != "" || value.DestinationPath != "" ||
+		if value.Content != "" || value.DestinationPath != "" ||
 			value.DestinationExpectedSHA256 != "" || len(value.Replacements) == 0 ||
 			len(value.Replacements) > 64 {
 			return errors.New("workspace patch payload is invalid")

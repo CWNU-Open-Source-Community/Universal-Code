@@ -726,7 +726,7 @@ func (s *AgentRunner) stepSteeringMessageWithLease(ctx context.Context,
 }
 
 func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain.RunExecutionLease,
-	requestedInput string, requireSteering bool, steeringMessageID string,
+	requestedInput string, requireSteering bool, steeringMessageID string, continuation *supervisorSegmentContinuation,
 ) (LifecycleResult, error) {
 	var turn domain.SupervisorTurn
 	var err error
@@ -772,6 +772,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		return preparedResult, err
 	}
 	result = preparedResult
+	prior := continuation.take(turn, prepared)
 	request := prepared.request
 	baseRequest := request
 	if len(prepared.toolRounds) > 0 {
@@ -848,6 +849,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 	}
 
 	rebuildHistoryRequest := func(compacted bool) error {
+		prior = supervisorSegmentContinuation{}
 		prepared.context.history, prepared.context.summary, prepared.context.hasSummary, err = s.supervisorConversationContext(ctx, &turn)
 		prepared.context.history = withoutCurrentMCPReferenceEvidence(prepared.context.history, prepared.input.mcpEvidenceIDs)
 		result.Checkpoint = turn.Checkpoint
@@ -1032,6 +1034,35 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if boundaryErr != nil {
 			return result, s.recordFailure(ctx, &result, boundaryErr, 0)
 		}
+		if privateHistory || protocolRepair != 0 || receiptedRounds != 0 || awaitingInput != "" || awaitingChild != "" ||
+			!prior.screenshotsCurrent(prepared, s.router) {
+			prior = supervisorSegmentContinuation{}
+		}
+		replayInput := prepared.input.modelInput
+		if prior.active() {
+			modelRequest.Messages = append(slices.Clone(prior.messages), request.Messages[len(baseRequest.Messages):]...)
+			modelContextLayout = prior.layout
+			replayInput = turn.Checkpoint.PendingInput
+		}
+		if boundary.MaxRoundsReached && !privateHistory && protocolRepair == 0 && receiptedRounds == 0 &&
+			awaitingInput == "" && awaitingChild == "" && toolFeedback.ToolRound < len(prepared.toolRounds) &&
+			len(prepared.toolRounds)+toolFeedback.RejectedRounds == domain.MaxSupervisorToolRounds {
+			next, advanceErr := s.continueSupervisorSegment(ctx, turn, prepared, modelRequest, modelContextLayout, prior, editViews, boundary)
+			if advanceErr != nil {
+				return result, apperror.Normalize(advanceErr)
+			}
+			if next.active() {
+				*continuation = next
+				result.Status, result.ToolBoundary = LifecycleTurnCompleted, true
+				result.Checkpoint, result.UserMessage, result.RunStatus = next.checkpoint, next.user, turn.Run.Status
+				return result, nil
+			}
+		}
+		if boundary.Reached && prior.active() {
+			// A hard boundary still needs the normal fitted, no-tools decision.
+			prior = supervisorSegmentContinuation{}
+			continue
+		}
 		if boundary.AllowsContinue() || boundary.NoAcceptedBatch {
 			// The next segment still starts from the durable ledger. Only the
 			// no-tools scheduling decision needs this temporary presentation.
@@ -1130,13 +1161,16 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if toolFact != "" {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + toolFact)
 		}
+		if prior.active() && len(prepared.toolRounds) == 0 && prior.budgetFact != "" {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + prior.budgetFact)
+		}
 		if fact := boundary.toolBudgetFact(); fact != "" && len(modelRequest.Tools) > 0 {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + fact)
 		}
 		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
 		if prepared.codingReplay != nil && receiptedRounds == 0 {
 			modelRequest.Messages = slices.Clone(modelRequest.Messages)
-			retainCodingRuntimeFacts(modelRequest.Messages[historyEnd:], prepared.codingReplay, prepared.input.modelInput)
+			retainCodingRuntimeFacts(modelRequest.Messages[historyEnd:], prepared.codingReplay, replayInput)
 		}
 		var recoveryLimit *int
 		if reader, ok := s.store.(supervisorContextRecoveryLimitStore); ok {
@@ -1160,7 +1194,13 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if limitErr != nil {
 			return result, s.recordFailure(ctx, &result, limitErr, 0)
 		}
-		if receiptedRounds > 0 || prepared.input.boundaryContext != "" {
+		if prior.active() && estimateModelRequestTokens(modelRequest) >= contextmgr.AutoCompactInputThreshold(inputLimit) {
+			// Restore the normal compactable transcript before evicting any
+			// active pairs or requesting a generated summary.
+			prior = supervisorSegmentContinuation{}
+			continue
+		}
+		if !prior.active() && (receiptedRounds > 0 || prepared.input.boundaryContext != "") {
 			blockers := append([]domain.SupervisorToolCall(nil), prepared.input.fileEffectCalls...)
 			for _, round := range prepared.toolRounds {
 				blockers = append(blockers, round.Calls...)
@@ -1228,7 +1268,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			}
 		}
 		modelRequest = boundedRequest
-		if prepared.codingReplayBinding != "" && !privateHistory && prepared.input.boundaryReceipt.Returned > 0 && protocolRepair == 0 {
+		if !prior.active() && prepared.codingReplayBinding != "" && !privateHistory && prepared.input.boundaryReceipt.Returned > 0 && protocolRepair == 0 {
 			skillReferences.continuationTurn = turn.Checkpoint.NextTurn
 		}
 		modelRequest, skillReadGuidance := skillReferences.fit(modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount)
@@ -1238,8 +1278,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		prepared.codingReplay = nil
 		if prepared.codingReplayBinding != "" && prepared.input.pendingInstructions == 0 &&
 			protocolRepair == 0 && toolFact == "" && receiptedRounds == 0 && len(modelRequest.Tools) > 0 {
-			prepared.codingReplay = captureSupervisorCodingReplay(prepared.codingReplayBinding, prepared.input.modelInput,
-				modelContextLayout.currentTurnMessages(modelRequest.Messages), len(prepared.toolRounds))
+			prepared.codingReplay = captureSupervisorCodingReplay(prepared.codingReplayBinding, replayInput,
+				modelContextLayout.currentTurnMessages(modelRequest.Messages), prior.rounds+len(prepared.toolRounds))
 		}
 		if !privateHistory && prepared.codingReplayBinding != "" && len(modelRequest.Tools) > 0 && protocolRepair == 0 {
 			modelRequest = editViews.project(modelRequest, modelContextLayout)
@@ -1293,6 +1333,10 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 						return result, s.recordFailure(ctx, &result, claimErr, 0)
 					}
 					if claimed {
+						if prior.active() && ctx.Err() == nil {
+							prior = supervisorSegmentContinuation{}
+							continue
+						}
 						if privateHistory && len(prepared.toolRounds) > 0 && len(modelRequest.Tools) > 0 && !forceContextPressure && ctx.Err() == nil {
 							forceContextPressure = true
 							continue
@@ -1404,6 +1448,9 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 					}
 					return waiting, nil
 				}
+				if prior.active() && len(prepared.toolRounds) == 1 && toolFact == "" && !replanning {
+					prior.keepLastAdvisory(modelRequest.Messages)
+				}
 				if !privateHistory && prepared.codingReplayBinding != "" {
 					if editViews == nil {
 						editViews = make(supervisorEditViews)
@@ -1473,6 +1520,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			}
 			failure := s.recordFailure(ctx, &result, providerApplicationError(providerErr), 0)
 			return result, failure
+		}
+		if prior.active() {
+			// The ephemeral prefix spans several attempts. The durable coding
+			// replay format binds exactly one, so persist the normal evidence.
+			prepared.codingReplay = nil
 		}
 		completed, retry, err := s.commitAgentRootActionAtBoundary(ctx, &turn, result, modelCall,
 			action, rootActionRecovery, prepared, boundary)
