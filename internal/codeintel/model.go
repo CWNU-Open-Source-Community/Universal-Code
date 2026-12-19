@@ -451,6 +451,10 @@ type Page struct {
 	Total      int    `json:"total"`
 	NextCursor string `json:"next_cursor,omitempty"`
 	Truncated  bool   `json:"truncated"`
+
+	// CrossPageEdges are outgoing hierarchy edges whose authorized target is
+	// on a different page of this cursor traversal. Ordinary Edges stay local.
+	CrossPageEdges []GraphEdge `json:"cross_page_edges,omitempty"`
 }
 
 type Result struct {
@@ -469,7 +473,7 @@ type Result struct {
 func (r Result) Validate() error {
 	if r.ProtocolVersion != ProtocolVersion || !validTool(r.Tool) || !r.State.Valid() ||
 		r.EvidenceLevel != "semantic_language_server" || r.Provenance.Validate() != nil ||
-		len(r.Items) > MaxResultItems || len(r.Edges) > MaxHierarchyEdges ||
+		len(r.Items) > MaxResultItems || len(r.Edges)+len(r.Page.CrossPageEdges) > MaxHierarchyEdges ||
 		len(r.Content) > MaxMarkdownBytes || !validMarkdownText(r.Content, MaxMarkdownBytes) ||
 		r.Page.Limit < 1 ||
 		r.Page.Limit > MaxResultItems || r.Page.Returned != len(r.Items) ||
@@ -503,6 +507,30 @@ func (r Result) Validate() error {
 		}
 		if _, found := itemIDs[edge.To]; !found {
 			return errors.New("LSP semantic graph edge target is absent from its page")
+		}
+	}
+	if len(r.Page.CrossPageEdges) > 0 {
+		relation := ""
+		switch r.Tool {
+		case ToolCallHierarchy:
+			relation = "calls"
+		case ToolTypeHierarchy:
+			relation = "extends"
+		default:
+			return errors.New("cross-page edges require hierarchy evidence")
+		}
+		if r.Page.Total <= r.Page.Returned {
+			return errors.New("cross-page edges require another page")
+		}
+		seen := make(map[GraphEdge]struct{}, len(r.Page.CrossPageEdges))
+		for _, edge := range r.Page.CrossPageEdges {
+			_, source := itemIDs[edge.From]
+			_, localTarget := itemIDs[edge.To]
+			_, duplicate := seen[edge]
+			if !source || localTarget || !validDigest(edge.To) || edge.Relationship != relation || duplicate {
+				return errors.New("LSP cross-page hierarchy edge is invalid")
+			}
+			seen[edge] = struct{}{}
 		}
 	}
 	for _, warning := range r.Warnings {
