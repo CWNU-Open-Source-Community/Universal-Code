@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
 import type { ThreadView } from "../../api/types";
@@ -63,3 +63,27 @@ it("keeps a failed rename editable and saves a corrected title", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(renameThread).toHaveBeenLastCalledWith(thread.id, "Finished review");
 });
+
+it.each([{ isComposing: true }, { keyCode: 229 }])(
+  "keeps the rename draft and focus when Escape cancels an IME candidate (%o)", async (ime) => {
+    const user = userEvent.setup();
+    const renameThread = vi.fn();
+    show({ renameThread });
+    const opener = screen.getByRole("button", { name: "Review result chat options" });
+    await user.click(opener);
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const input = screen.getByRole("textbox", { name: "Chat name" });
+    await user.clear(input);
+    await user.type(input, "設計");
+    fireEvent.compositionStart(input);
+    expect(fireEvent.keyDown(input, { key: "Escape", ...ime })).toBe(true);
+    expect(input).toHaveValue("設計");
+    expect(input).toHaveFocus();
+
+    fireEvent.compositionEnd(input);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(renameThread).not.toHaveBeenCalled();
+  },
+);

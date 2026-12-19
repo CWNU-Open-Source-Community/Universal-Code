@@ -97,6 +97,8 @@ export function useModalFocusTrap<T extends HTMLElement>(open: boolean, onEscape
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !escapeDisabledRef.current) {
+        // Escape cancels the active IME candidate before it dismisses the dialog.
+        if (event.isComposing || event.keyCode === 229) return;
         event.preventDefault();
         event.stopPropagation();
         onEscapeRef.current();
