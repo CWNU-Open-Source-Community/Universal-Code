@@ -134,8 +134,9 @@ func (s *AgentRunner) stepWithLeaseMode(ctx context.Context, lease domain.RunExe
 	requestedInput string, requireSteering bool, steeringMessageID string,
 ) (LifecycleResult, error) {
 	var previous LifecycleResult
+	var continuation supervisorSegmentContinuation
 	for {
-		step, err := s.stepSegmentWithLeaseMode(ctx, lease, requestedInput, requireSteering, steeringMessageID)
+		step, err := s.stepSegmentWithLeaseMode(ctx, lease, requestedInput, requireSteering, steeringMessageID, &continuation)
 		if step.Turn == 0 && previous.Turn > 0 {
 			previous.ToolBoundary = false
 			return previous, err

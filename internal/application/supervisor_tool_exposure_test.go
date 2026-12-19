@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -133,6 +134,11 @@ func TestSupervisorToolExposureMatchesActualOpenAIChatStreamSchema(t *testing.T)
 				for _, message := range wire.Messages {
 					if message.Role == "system" && strings.Contains(message.Content, `"version":"root_tool_exposure.v1"`) {
 						found = true
+						if strings.Contains(message.Content, "independent reads and searches together as separate native calls in one response") != slices.Contains(names, "workspace_read") ||
+							strings.Contains(message.Content, "Wait for results before dependent calls") != slices.Contains(names, "workspace_read") ||
+							strings.Contains(message.Content, "combine related changes in one action=propose_patch") != slices.Contains(names, "workspace_change") {
+							t.Errorf("workspace guidance differs from wire tools: %v", names)
+						}
 						start := strings.Index(message.Content, "{")
 						if err := json.Unmarshal([]byte(message.Content[start:]), &exposure); err != nil {
 							t.Errorf("decode exposure: %v", err)

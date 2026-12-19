@@ -21,7 +21,7 @@ func TestSupervisorBrowserDeliveryGuidanceFollowsCurrentCapabilities(t *testing.
 			"give key groups meaningful IDs", "requested relative positions", "layout.svg_groups.boxes",
 			"same viewport CSS coordinates", "Path counts cannot verify placement", "cannot prove pixel contact or occlusion",
 			"use existing evidence and report the gap", "Prioritize requested content and interactions",
-			"usable without native fullscreen", "use present if offered for the final deliverable paths",
+			"usable without native fullscreen", "Reserve a call for delivery", "use present if offered for the final deliverable paths",
 			"static pages without configured project tests", "prioritize browser checks", "do not retry unavailable tests",
 			"authorized project service use url and service_job_id",
 			"layout.animations", "running and paused", "CSS or Web Animations should be playing but running=0",
@@ -81,7 +81,10 @@ func TestSupervisorSingleFileDeliveryGuidanceRequiresWorkspaceChange(t *testing.
 		msg := supervisorToolExposureRequest(request, supervisorToolExposureContext{agentBrowserDelivery: true}, 0).Messages[0]
 		for _, phrase := range []string{
 			"directly on the final path", "Avoid fragment files and assembly scripts", `expected_sha256="missing"`,
-			"valid document skeleton", "unique anchors", "action=propose_patch", "old_text, new_text and expected_occurrences=1",
+			"For a new file, prefer one complete write", "valid document skeleton", "unique anchors",
+			"existing file, combine related changes in one action=propose_patch", "ordered replacements",
+			"short, unique old_text", "new_text", "expected_occurrences only for intentional repeats",
+			"Never overwrite it with a temporary placeholder", "replace only for a complete rewrite",
 			"expected_sha256 to the current whole-file content_sha256 from workspace_read", "read just the needed lines",
 			"next workspace_change on the same workspace and path", "reuse proposed_sha256 without rereading only if",
 			`latest result for that file is a create or replace with status="applied", file_written=true and replayed=false`,

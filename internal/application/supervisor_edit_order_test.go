@@ -71,6 +71,42 @@ func TestSupervisorEditOrderUsesOnlyAdmittedValues(t *testing.T) {
 	}
 }
 
+func TestSupervisorEditOrderKeepsIndependentReadBatchCanonicalForRecovery(t *testing.T) {
+	proposed := []llm.ToolCall{
+		{ID: "list", Name: "workspace_list", Arguments: json.RawMessage(`{"path":".","limit":5,"version":"agent-code-tools.v1"}`)},
+		{ID: "glob", Name: "workspace_glob", Arguments: json.RawMessage(`{"pattern":"*.go","limit":5,"version":"agent-code-tools.v1"}`)},
+		{ID: "grep", Name: "workspace_grep", Arguments: json.RawMessage(`{"pattern":"*.go","query":"main","case_sensitive":true,"limit":5,"version":"agent-code-tools.v1"}`)},
+		{ID: "read", Name: "workspace_read", Arguments: json.RawMessage(`{"path":"main.go","start_line":1,"end_line":8,"version":"agent-code-tools.v1"}`)},
+	}
+	a, b := llm.Message{Role: "assistant"}, llm.Message{Role: "user"}
+	for _, c := range proposed {
+		raw, err := toolgateway.NormalizeAgentCodePayload(toolgateway.ToolName(c.Name), c.Arguments)
+		if err != nil || bytes.Equal(raw, c.Arguments) {
+			t.Fatalf("expected reordered %s: %v", c.Name, err)
+		}
+		c.ID, c.Arguments = "durable-"+c.ID, raw
+		a.ToolCalls = append(a.ToolCalls, c)
+		b.ToolResults = append(b.ToolResults, llm.ToolResult{ToolCallID: c.ID, Content: "observed"})
+	}
+	v := make(supervisorEditViews)
+	v.remember(proposed, a.ToolCalls)
+	req := llm.ChatRequest{Messages: []llm.Message{a, b}}
+	wire := v.project(req, modelContextLayout{})
+	for i, c := range wire.Messages[0].ToolCalls {
+		raw, err := toolgateway.NormalizeAgentCodePayload(toolgateway.ToolName(c.Name), c.Arguments)
+		saved := req.Messages[0].ToolCalls[i]
+		if err != nil || !bytes.Equal(raw, saved.Arguments) || !bytes.Equal(c.Arguments, proposed[i].Arguments) ||
+			c.ID != saved.ID || c.ID != wire.Messages[1].ToolResults[i].ToolCallID {
+			t.Fatalf("lost field order, canonical payload or result pairing for %s: %v", c.Name, err)
+		}
+	}
+	// A different workspace tool must never borrow the previous presentation.
+	req.Messages[0].ToolCalls[0].Name = "workspace_glob"
+	if !bytes.Equal(v.project(req, modelContextLayout{}).Messages[0].ToolCalls[0].Arguments, a.ToolCalls[0].Arguments) {
+		t.Fatal("reused a projection for a different tool")
+	}
+}
+
 func TestSupervisorEditOrderRejectsUnknownShapes(t *testing.T) {
 	approved := json.RawMessage(`{"action":"create","path":"index.html"}`)
 	for _, raw := range []string{`{}`, `[]`, `{"path":1,"path":2,"action":"x"}`, `{"path":1,"action":2,"other":0}`, `{"path":"x"}`, `{"path":`} {

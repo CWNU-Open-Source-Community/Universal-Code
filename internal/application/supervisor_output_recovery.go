@@ -41,6 +41,62 @@ func (call modelCallResult) canReplanFile(turn domain.SupervisorTurn, request ll
 	return false
 }
 
+// A third large write after two malformed edits can exhaust the entire
+// correction allowance. On the last existing attempt, offer a small read of
+// the working file instead. Only the model can choose a path and request the
+// read. The usual authorization, tool accounting and result checks still run.
+const fileInspectionGuidance = "This has failed twice. Neither invalid batch ran. For this request only, inspect the relevant lines with one short workspace_read call. Use the returned text and whole-file hash for one small exact patch on the following step. Do not reconstruct the broken JSON or repeat a completed change."
+
+// Local to this invocation. Neither tool arguments nor failed assistant
+// responses enter replay. A fresh segment has its own retry accounting.
+type fileInputRecovery struct {
+	attempt, round int
+	steering       int64
+	permission     string
+	inspect, used  bool
+}
+
+// Called only after canReplanOutput has confirmed settlement and budget.
+func (r *fileInputRecovery) observe(call modelCallResult, permission string) {
+	a := call.Attempt
+	r.inspect = call.FileInputRejected && r.attempt > 0 && r.attempt+1 == a.Number &&
+		a.TransportNumber()+1 == a.MaxAttempts && r.round == a.ToolRound &&
+		r.steering == a.SteeringSequence && r.permission == permission
+	r.attempt = 0
+	if call.FileInputRejected {
+		r.attempt, r.round = a.Number, a.ToolRound
+		r.steering, r.permission = a.SteeringSequence, permission
+	}
+}
+
+func (r fileInputRecovery) offerRead(request *llm.ChatRequest, prepared *agentTurnPreparation,
+	receipted int, boundary supervisorSegmentBoundaryState,
+) bool {
+	if !r.inspect || r.used || boundary.Reached || boundary.ToolCallsLeft == 1 ||
+		r.round != len(prepared.toolRounds) || r.steering != prepared.input.steeringSequence ||
+		r.permission != prepared.tools.permission.ID || !supervisorOffersTool(request.Tools, "workspace_change") {
+		return false
+	}
+	for _, tool := range request.Tools {
+		if tool.Name != "workspace_read" {
+			continue
+		}
+		for i := len(prepared.toolRounds) - 1; i >= receipted; i-- {
+			for _, call := range prepared.toolRounds[i].Calls {
+				if call.ToolName != "workspace_change" || call.Status != domain.SupervisorToolCompleted {
+					continue
+				}
+				effect := domain.ObservedSupervisorToolEffect(call)
+				if effect != nil && effect.Effect == "recorded_applied" && effect.FileWritten != nil && *effect.FileWritten {
+					request.Tools = []llm.ToolSpec{tool}
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // Do not reserve the entire advertised completion capacity on top of an
 // already large request. Overflow that cannot leave any room for output still
 // goes through the normal compaction/receipt path; never silently drop input.

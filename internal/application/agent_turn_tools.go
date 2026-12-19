@@ -85,15 +85,15 @@ func (s *AgentRunner) advanceAgentTools(ctx context.Context, turn *domain.Superv
 	}
 
 	result.ToolRounds, result.ToolCalls = supervisorToolStats(prepared.toolRounds)
-	prepared.context.workItems, err = s.store.ListWorkItems(ctx, domain.WorkItemFilter{
-		RunID:    turn.Run.ID,
+	return agentToolAdvance{}, nil
+}
+
+func (s *AgentRunner) activeSupervisorWorkItems(ctx context.Context, runID string) ([]domain.WorkItem, error) {
+	return s.store.ListWorkItems(ctx, domain.WorkItemFilter{
+		RunID:    runID,
 		Statuses: []domain.WorkItemStatus{domain.WorkItemInProgress, domain.WorkItemBlocked, domain.WorkItemPending},
 		Limit:    maxSupervisorWorkItems,
 	})
-	if err != nil {
-		return agentToolAdvance{}, apperror.Normalize(err)
-	}
-	return agentToolAdvance{}, nil
 }
 
 // Settle the provider once, whether its proposal passed validation or was

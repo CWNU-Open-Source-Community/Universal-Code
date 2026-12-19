@@ -726,7 +726,7 @@ func (s *AgentRunner) stepSteeringMessageWithLease(ctx context.Context,
 }
 
 func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain.RunExecutionLease,
-	requestedInput string, requireSteering bool, steeringMessageID string,
+	requestedInput string, requireSteering bool, steeringMessageID string, continuation *supervisorSegmentContinuation,
 ) (LifecycleResult, error) {
 	var turn domain.SupervisorTurn
 	var err error
@@ -772,6 +772,9 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		return preparedResult, err
 	}
 	result = preparedResult
+	prior := continuation.take(turn, prepared)
+	work := prior.work
+	work.items, work.changed = prepared.context.workItems, false
 	request := prepared.request
 	baseRequest := request
 	if len(prepared.toolRounds) > 0 {
@@ -848,6 +851,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 	}
 
 	rebuildHistoryRequest := func(compacted bool) error {
+		prior = supervisorSegmentContinuation{}
 		prepared.context.history, prepared.context.summary, prepared.context.hasSummary, err = s.supervisorConversationContext(ctx, &turn)
 		prepared.context.history = withoutCurrentMCPReferenceEvidence(prepared.context.history, prepared.input.mcpEvidenceIDs)
 		result.Checkpoint = turn.Checkpoint
@@ -986,6 +990,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 
 	forceContextPressure := false
 	outputRecoveryRound, recoveryGuidance := -1, ""
+	var fileRecovery fileInputRecovery
 	for {
 		// Each logical model request uses the current confirmed records. A
 		// transport retry remains bound to the same prepared request and audit.
@@ -994,6 +999,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			return result, s.recordFailure(ctx, &result, permissionErr, 0)
 		}
 		if changed {
+			work.invalid = true
 			if err := rebuildHistoryRequest(false); err != nil {
 				return result, s.recordFailure(ctx, &result, err, 0)
 			}
@@ -1032,6 +1038,35 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if boundaryErr != nil {
 			return result, s.recordFailure(ctx, &result, boundaryErr, 0)
 		}
+		if privateHistory || protocolRepair != 0 || receiptedRounds != 0 || awaitingInput != "" || awaitingChild != "" ||
+			!prior.work.offered(request.Tools) || !prior.screenshotsCurrent(prepared, s.router) {
+			prior = supervisorSegmentContinuation{}
+		}
+		replayInput := prepared.input.modelInput
+		if prior.active() {
+			modelRequest.Messages = append(slices.Clone(prior.messages), request.Messages[len(baseRequest.Messages):]...)
+			modelContextLayout = prior.layout
+			replayInput = turn.Checkpoint.PendingInput
+		}
+		if boundary.MaxRoundsReached && !privateHistory && protocolRepair == 0 && receiptedRounds == 0 &&
+			awaitingInput == "" && awaitingChild == "" && toolFeedback.ToolRound < len(prepared.toolRounds) &&
+			len(prepared.toolRounds)+toolFeedback.RejectedRounds == domain.MaxSupervisorToolRounds {
+			next, advanceErr := s.continueSupervisorSegment(ctx, turn, prepared, modelRequest, modelContextLayout, prior, editViews, boundary, work)
+			if advanceErr != nil {
+				return result, apperror.Normalize(advanceErr)
+			}
+			if next.active() {
+				*continuation = next
+				result.Status, result.ToolBoundary = LifecycleTurnCompleted, true
+				result.Checkpoint, result.UserMessage, result.RunStatus = next.checkpoint, next.user, turn.Run.Status
+				return result, nil
+			}
+		}
+		if boundary.Reached && prior.active() {
+			// A hard boundary still needs the normal fitted, no-tools decision.
+			prior = supervisorSegmentContinuation{}
+			continue
+		}
 		if boundary.AllowsContinue() || boundary.NoAcceptedBatch {
 			// The next segment still starts from the durable ledger. Only the
 			// no-tools scheduling decision needs this temporary presentation.
@@ -1066,6 +1101,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			modelRequest.Tools = nil
 			modelRequest.Messages = append(append([]llm.Message(nil), modelRequest.Messages...), llm.Message{Role: "user", Content: "The requested child wait is pending for " + awaitingChild + ". Return root_lifecycle.v1 action=wait with a short progress message so the child's authorized execution can acquire the Run lease. Its report returns through the parent inbox."})
 		}
+		inspectFile := protocolRepair == 0 && !privateHistory && outputRecoveryRound == len(prepared.toolRounds) &&
+			fileRecovery.offerRead(&modelRequest, prepared, receiptedRounds, boundary)
 		exposurePrefixEnd := modelContextLayout.HistoryStart
 		if modelContextLayout.recentOperatorCount > 0 {
 			exposurePrefixEnd = modelContextLayout.recentOperatorStart
@@ -1111,12 +1148,19 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
+		if len(modelRequest.Tools) > 0 {
+			if conflict := prior.repeatedPatchConflictFeedback(prepared.toolRounds[receiptedRounds:]); conflict != "" {
+				readFeedback = strings.TrimSpace(readFeedback + "\n" + conflict)
+			}
+		}
 		historyEnd := modelContextLayout.HistoryStart + modelContextLayout.HistoryCount
 		if !searchUnavailable && searchGuidance != "" {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + searchGuidance)
 		}
 		replanning := outputRecoveryRound == len(prepared.toolRounds)
-		if replanning {
+		if inspectFile {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + fileInspectionGuidance)
+		} else if replanning {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + recoveryGuidance)
 		}
 		// Include the continuation state before fitting the receipt and the
@@ -1130,13 +1174,16 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if toolFact != "" {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + toolFact)
 		}
+		if prior.active() && len(prepared.toolRounds) == 0 && prior.budgetFact != "" {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + prior.budgetFact)
+		}
 		if fact := boundary.toolBudgetFact(); fact != "" && len(modelRequest.Tools) > 0 {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + fact)
 		}
 		modelRequest = supervisorRuntimeFacts(modelRequest, modelWindow, configuredOutputCap, historyEnd, prepared.tools.standardCode, readFeedback)
 		if prepared.codingReplay != nil && receiptedRounds == 0 {
 			modelRequest.Messages = slices.Clone(modelRequest.Messages)
-			retainCodingRuntimeFacts(modelRequest.Messages[historyEnd:], prepared.codingReplay, prepared.input.modelInput)
+			retainCodingRuntimeFacts(modelRequest.Messages[historyEnd:], prepared.codingReplay, replayInput)
 		}
 		var recoveryLimit *int
 		if reader, ok := s.store.(supervisorContextRecoveryLimitStore); ok {
@@ -1160,7 +1207,13 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if limitErr != nil {
 			return result, s.recordFailure(ctx, &result, limitErr, 0)
 		}
-		if receiptedRounds > 0 || prepared.input.boundaryContext != "" {
+		if prior.active() && estimateModelRequestTokens(modelRequest) >= contextmgr.AutoCompactInputThreshold(inputLimit) {
+			// Restore the normal compactable transcript before evicting any
+			// active pairs or requesting a generated summary.
+			prior = supervisorSegmentContinuation{}
+			continue
+		}
+		if !prior.active() && (receiptedRounds > 0 || prepared.input.boundaryContext != "") {
 			blockers := append([]domain.SupervisorToolCall(nil), prepared.input.fileEffectCalls...)
 			for _, round := range prepared.toolRounds {
 				blockers = append(blockers, round.Calls...)
@@ -1228,7 +1281,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			}
 		}
 		modelRequest = boundedRequest
-		if prepared.codingReplayBinding != "" && !privateHistory && prepared.input.boundaryReceipt.Returned > 0 && protocolRepair == 0 {
+		if !prior.active() && prepared.codingReplayBinding != "" && !privateHistory && prepared.input.boundaryReceipt.Returned > 0 && protocolRepair == 0 {
 			skillReferences.continuationTurn = turn.Checkpoint.NextTurn
 		}
 		modelRequest, skillReadGuidance := skillReferences.fit(modelRequest, modelContextLayout.HistoryStart+modelContextLayout.HistoryCount)
@@ -1238,14 +1291,18 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		prepared.codingReplay = nil
 		if prepared.codingReplayBinding != "" && prepared.input.pendingInstructions == 0 &&
 			protocolRepair == 0 && toolFact == "" && receiptedRounds == 0 && len(modelRequest.Tools) > 0 {
-			prepared.codingReplay = captureSupervisorCodingReplay(prepared.codingReplayBinding, prepared.input.modelInput,
-				modelContextLayout.currentTurnMessages(modelRequest.Messages), len(prepared.toolRounds))
+			prepared.codingReplay = captureSupervisorCodingReplay(prepared.codingReplayBinding, replayInput,
+				modelContextLayout.currentTurnMessages(modelRequest.Messages), prior.rounds+len(prepared.toolRounds))
 		}
 		if !privateHistory && prepared.codingReplayBinding != "" && len(modelRequest.Tools) > 0 && protocolRepair == 0 {
 			modelRequest = editViews.project(modelRequest, modelContextLayout)
 		}
 		modelCall, err := s.callModelWithRetry(ctx, turn, prepared.ref, modelRequest, protocolRepair,
 			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance, replanning)
+		if inspectFile {
+			fileRecovery.used = true
+			outputRecoveryRound, recoveryGuidance = -1, ""
+		}
 		if modelCall.Checkpoint.RunID != "" {
 			turn.Checkpoint = modelCall.Checkpoint
 			result.Checkpoint = modelCall.Checkpoint
@@ -1271,6 +1328,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			var correction string
 			switch {
 			case modelCall.ToolInputProblem != "" && modelCall.canReplanOutput(turn, modelRequest, protocolRepair):
+				fileRecovery.observe(modelCall, prepared.tools.permission.ID)
 				correction = modelCall.ToolInputProblem + " " + rejectedInputGuidance
 				if replanning {
 					correction += " This has failed twice. Change approach: use one short call. For edits, match just the affected lines rather than rewriting the whole document. If the intended change is already present, verify it instead."
@@ -1293,6 +1351,10 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 						return result, s.recordFailure(ctx, &result, claimErr, 0)
 					}
 					if claimed {
+						if prior.active() && ctx.Err() == nil {
+							prior = supervisorSegmentContinuation{}
+							continue
+						}
 						if privateHistory && len(prepared.toolRounds) > 0 && len(modelRequest.Tools) > 0 && !forceContextPressure && ctx.Err() == nil {
 							forceContextPressure = true
 							continue
@@ -1393,10 +1455,6 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				if err != nil {
 					return result, err
 				}
-				if step.feedback.ModelAttempt != 0 {
-					toolFeedback = step.feedback
-					continue
-				}
 				if step.waitingApproval {
 					waiting, waitErr := s.supervisorApprovalWaitingResult(ctx, &turn, result, prepared.toolRounds)
 					if waitErr != nil {
@@ -1404,13 +1462,47 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 					}
 					return waiting, nil
 				}
-				if !privateHistory && prepared.codingReplayBinding != "" {
-					if editViews == nil {
-						editViews = make(supervisorEditViews)
+				var settled []domain.SupervisorToolCall
+				rejected := step.feedback.ModelAttempt != 0
+				if rejected {
+					toolFeedback = step.feedback
+					if !prior.active() {
+						continue
 					}
-					editViews.remember(proposed, response.ToolCalls)
+					// No calls ran. Only an unchanged board can still use the
+					// carried prefix for the correction request.
+				} else {
+					if len(prepared.toolRounds) > 0 {
+						settled = prepared.toolRounds[len(prepared.toolRounds)-1].Calls
+					}
+					if prior.active() && len(prepared.toolRounds) == 1 && toolFact == "" && !replanning {
+						prior.keepLastAdvisory(modelRequest.Messages)
+					}
+					if !privateHistory && prepared.codingReplayBinding != "" {
+						if editViews == nil {
+							editViews = make(supervisorEditViews)
+						}
+						editViews.remember(proposed, response.ToolCalls)
+					}
+				}
+				prepared.context.workItems, err = s.activeSupervisorWorkItems(ctx, turn.Run.ID)
+				if err != nil {
+					return result, apperror.Normalize(err)
 				}
 				baseRequest.Metadata["active_work_items"] = fmt.Sprint(len(prepared.context.workItems))
+				if !work.invalid && !privateHistory && prepared.codingReplayBinding != "" && prepared.context.threadEndTurn &&
+					!work.observe(turn, settled, prepared.context.workItems) {
+					// Use the newly loaded board immediately. An unrelated update
+					// cannot be inferred from this attempt's native receipts.
+					work.invalid = true
+					if err := rebuildHistoryRequest(false); err != nil {
+						return result, s.recordFailure(ctx, &result, err, 0)
+					}
+					continue
+				}
+				if rejected {
+					continue
+				}
 				refreshStandardCodeSupervisorRequest(&baseRequest, prepared.tools.standardCode)
 				request, err = rebuildToolRequest()
 				if err != nil {
@@ -1473,6 +1565,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			}
 			failure := s.recordFailure(ctx, &result, providerApplicationError(providerErr), 0)
 			return result, failure
+		}
+		if prior.active() {
+			// The ephemeral prefix spans several attempts. The durable coding
+			// replay format binds exactly one, so persist the normal evidence.
+			prepared.codingReplay = nil
 		}
 		completed, retry, err := s.commitAgentRootActionAtBoundary(ctx, &turn, result, modelCall,
 			action, rootActionRecovery, prepared, boundary)
