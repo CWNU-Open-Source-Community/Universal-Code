@@ -202,6 +202,13 @@ POST /api/v1/code-intel/configurations/{server_id}/test
 
 Git 来源绑定复用仓库的 exact-root 检查；带重定向 `.git` 文件的 linked worktree 当前会明确失败关闭，而不会悄悄省略 commit/branch 证明。脏状态摘要包含有界 Git index 与脏文件内容哈希；路径被清洗、状态被截断或内容超过绑定上限时，同样拒绝生成可能误标为 current 的语义证据。
 
+### 文档同步 / Document synchronization
+
+查询文件前，客户端按 Server 的 `textDocumentSync` 同步内容。Full 发送完整文本；
+Incremental 使用上一版文档的 UTF-16 行列范围替换内容（CRLF 按一个换行计算）。
+未启用 open/close 时由 Server 从磁盘读取，不推送文档；若 Server 只接收打开事件但不接收修改，
+已打开文件的内容改变后，查询会报错，而不是把旧缓冲区的结果标为 `current`。
+
 ## 验证 / Verification
 
 普通测试使用协议级假 Server 覆盖崩溃、hang、cancel、oversize、非法 JSON-RPC、restart、进程回收、恶意 URI/link/secret 和稳定分页。CI 另在 Linux 和 Windows 安装固定版本的 `gopls v0.21.1`、`typescript-language-server 6.0.0` 和 `typescript 5.9.3`：gopls 必须协商并执行全部十项工具；TypeScript Server 必须执行其实际声明的九项工具，完整集合由两者共同覆盖。Linux 还运行 race/fault suite。

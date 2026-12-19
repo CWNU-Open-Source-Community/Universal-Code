@@ -40,7 +40,8 @@ type documentBinding struct {
 	Path    string
 	Target  string
 	URI     string
-	Text    string
+	Text    string   // only while preparing a notification, never retained by the client
+	End     Position // end of the previously synchronized incremental document
 	SHA256  string
 	Version int
 }

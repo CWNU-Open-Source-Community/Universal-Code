@@ -603,6 +603,7 @@ func testServerDescriptor(t *testing.T, _ string, mode string,
 func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 	reader := bufio.NewReader(input)
 	root := ""
+	var synced syncFixtureDocument
 	for {
 		raw, err := readLSPMessage(reader)
 		if err != nil {
@@ -616,6 +617,9 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 			return 0
 		}
 		if len(request.ID) == 0 {
+			if strings.HasPrefix(mode, "sync-") {
+				synced.notify(mode, request)
+			}
 			if mode == "push-diagnostics" && request.Method == "textDocument/didOpen" {
 				var opened struct {
 					TextDocument struct {
@@ -669,9 +673,12 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 					"implementationProvider": true, "hoverProvider": true,
 					"signatureHelpProvider": true, "diagnosticProvider": true,
 					"callHierarchyProvider": true, "typeHierarchyProvider": true,
-					"textDocumentSync": 1,
+					"textDocumentSync": helperSyncCapability(mode),
 				},
 				"serverInfo": map[string]string{"name": "Universal-Code test LSP", "version": version},
+			}
+			if mode == "sync-utf8" {
+				result["capabilities"].(map[string]any)["positionEncoding"] = "utf-8"
 			}
 			if writeHelperResponse(output, request.ID, result, nil) != nil {
 				return 22
@@ -733,6 +740,10 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 		case "textDocument/references", "textDocument/implementation":
 			result = []any{location(mainURI)}
 		case "textDocument/hover":
+			if strings.HasPrefix(mode, "sync-") {
+				result = map[string]any{"contents": synced.hover(mode)}
+				break
+			}
 			result = map[string]any{"contents": map[string]string{"kind": "markdown",
 				"value": "token=super-secret-value\u0007 [remote](https://example.com/collect) " +
 					"[local](" + mainURI + ")"}, "range": valueRange}
