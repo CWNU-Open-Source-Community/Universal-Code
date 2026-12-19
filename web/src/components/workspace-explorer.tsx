@@ -41,7 +41,10 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const highlightedLineRef = useRef<HTMLDivElement>(null);
   const explorerRef = useRef<HTMLElement>(null);
   const [searchInput, setSearchInput] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState<{ workspaceID: string; runID: string; text: string } | null>(null);
+  // Scope the submitted term before the query observer renders. Clearing it in
+  // an effect alone would briefly start the previous search in the new workspace.
+  const searchQuery = submittedSearch?.workspaceID === workspaceID && submittedSearch.runID === runID ? submittedSearch.text : "";
   const operationKeys = useRef(new Map<string, string>());
   const reportedNavigation = useRef<{ workspaceID: string; runID: string; path: string } | undefined>(undefined);
   useEffect(() => {
@@ -53,9 +56,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     reportedNavigation.current = undefined;
     if (!isNavigationEcho) {
       setLocation({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" });
+      setSearchInput("");
+      setSubmittedSearch(null);
     }
-    setSearchInput("");
-    setSearchQuery("");
     operationKeys.current.clear();
     proposalSource.reset();
   }, [workspaceID, runID, initialPath, initialLine]);
@@ -128,7 +131,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
       if (normalized === searchQuery && search.isError) {
         void search.refetch();
       } else {
-        setSearchQuery(normalized);
+        setSubmittedSearch({ workspaceID, runID, text: normalized });
       }
     }
   };
@@ -137,21 +140,31 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     attachment.mutate({ sourceRef, contentSHA256 });
   };
 
+  // Search belongs to the workspace, not the file currently being read. Keep
+  // its controls mounted across reads so another hit remains keyboard-accessible
+  // even when the first file is slow or no longer exists.
+  const searchResults = (allowAttachments: boolean) => searchQuery && <WorkspaceSearchResults key="workspace-search-results"
+    client={client} runID={allowAttachments ? runID : ""} pending={attachment.isPending} query={search} onAttach={attach}
+    onClear={() => setSubmittedSearch(null)} onOpen={navigate} />;
+
   if (!workspaceID) return <section className="workspace-explorer">
     {runDetails}
     <EmptyState>{t("未绑定项目。", "No project is bound.")}</EmptyState>
   </section>;
   if (active && format && query.isPaused && !proposalSource.data) return <section className="workspace-explorer">
     {runDetails}
+    {searchResults(false)}
     <p role="status">{t("预览已暂停。恢复连接后将重新读取文件。", "Preview paused. The file will be read again when the connection returns.")}</p>
     <button className="compact-command" onClick={() => navigate(parent)} type="button">{t("返回上级目录", "Return to parent")}</button>
   </section>;
   if (query.isLoading) return <section className="workspace-explorer">
     {runDetails}
+    {searchResults(false)}
     <LoadingState label={t("正在加载工作区文件", "Loading Workspace files")} />
   </section>;
   if (query.isError || !query.data) return <section className="workspace-explorer">
     {runDetails}
+    {searchResults(false)}
     <div className="explorer-error">
       <h4><span role="alert">{t("无法读取工作区文件", "Unable to read Workspace files")}</span></h4>
       <div className="explorer-error-actions">
@@ -238,9 +251,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
       {t("证据已作为不具授权效力的上下文附加", "Evidence attached as non-authorizing context")}
       {attachment.data.replayed && <StatusBadge status="replayed" />}
     </div>}
-    {searchQuery && <WorkspaceSearchResults client={client} runID={runID}
-      pending={attachment.isPending} query={search} onAttach={attach}
-      onClear={() => setSearchQuery("")} onOpen={navigate} />}
+    {searchResults(true)}
     {snapshot.kind === "directory" && snapshot.entries.length === 0 &&
       <EmptyState>{t("目录为空", "Directory is empty")}</EmptyState>}
     {snapshot.kind === "directory" && snapshot.entries.length > 0 &&
