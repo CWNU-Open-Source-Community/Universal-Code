@@ -797,7 +797,11 @@ D1-E2 `workspace_search.v1` searches only those bounded redacted Explorer projec
 It accepts one normalized query of at most 128 Unicode code points and scans at most
 128 directories, 1,000 entries, 64 regular files, and 50 results. It follows no links,
 creates no persistent index, and returns only canonical relative references, bounded
-plain-text snippets, and false-authority provenance.
+plain-text snippets, and false-authority provenance. `scanned_files` counts regular-file
+read attempts (also when the content is not UTF-8); `scanned_bytes` counts bytes
+actually read, including the bounded UTF-8 look-ahead. A `truncated` response means
+coverage is partial, even if there are no matches: a skipped file or a file whose
+projection stops before the end may contain additional matches.
 
 Schema v77 D1-C1 adds the independently gated `session_evidence_attachment.v1` POST.
 The browser submits an exact projected reference/hash and an in-memory idempotency key.
