@@ -69,7 +69,7 @@ func (a *App) codeIntelStatus(ctx context.Context, args []string, qualify bool) 
 	result := output{ProtocolVersion: codeintel.ProtocolVersion,
 		ConfigSHA256: a.codeIntelConfigDigest, Qualifications: []codeintel.Qualification{}}
 	if strings.TrimSpace(*workspaceName) != "" {
-		record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		record, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}

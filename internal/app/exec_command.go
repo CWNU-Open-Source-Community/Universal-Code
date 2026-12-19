@@ -202,7 +202,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		workspaceRecord, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		workspaceRecord, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}

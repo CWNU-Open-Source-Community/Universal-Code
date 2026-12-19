@@ -1808,6 +1808,14 @@ universal-code workspace tree demo scripts --depth 2
 universal-code workspace read demo README.md
 ```
 
+Workspace commands first resolve an exact registered project name, including a
+desktop import or rename. Existing ASCII aliases still work (for example,
+`Demo Workspace` → `demo-workspace`). New managed projects with non-ASCII
+names such as `课程笔记` and `设计稿` keep distinct directories and display names.
+Older versions may already have registered such inputs as `workspace`; use
+the stored name shown by `workspace list` to open existing data. It is not
+automatically attributed to a new project or moved.
+
 `workspace tree` and `workspace read` only accept paths relative to the selected workspace. Attempts to read outside the workspace, such as `../outside.txt`, are rejected. Text returned by `workspace read` is passed through secret redaction before printing.
 
 The Web/Desktop Run **Files** tab uses the separate read-only

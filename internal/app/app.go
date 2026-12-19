@@ -678,7 +678,7 @@ func (a *App) workspaceCommand(ctx context.Context, args []string) error {
 		if fs.NArg() != 1 {
 			return errors.New("usage: universal-code workspace show <name>")
 		}
-		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+		rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 		if err != nil {
 			return err
 		}
@@ -704,7 +704,7 @@ func (a *App) workspaceTree(ctx context.Context, args []string) error {
 	if fs.NArg() < 1 || fs.NArg() > 2 {
 		return errors.New("usage: universal-code workspace tree <workspace> [path] [--depth <n>]")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -740,7 +740,7 @@ func (a *App) workspaceRead(ctx context.Context, args []string) error {
 	if fs.NArg() != 2 {
 		return errors.New("usage: universal-code workspace read <workspace> <path> [--max-bytes <n>]")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -851,7 +851,7 @@ func (a *App) scriptRun(ctx context.Context, args []string) error {
 	if fs.NArg() < 1 || strings.TrimSpace(*workspaceName) == "" {
 		return errors.New("usage: universal-code script run <workspace-relative-path> --workspace <name> [--local] [args...]")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+	rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 	if err != nil {
 		return err
 	}
@@ -963,7 +963,7 @@ func (a *App) ctfAnalyze(ctx context.Context, args []string) error {
 	if fs.NArg() != 1 {
 		return errors.New("usage: universal-code ctf analyze <workspace>")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -1015,7 +1015,7 @@ func (a *App) ctfWriteup(ctx context.Context, args []string) error {
 	if fs.NArg() != 1 {
 		return errors.New("usage: universal-code ctf writeup <workspace>")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}

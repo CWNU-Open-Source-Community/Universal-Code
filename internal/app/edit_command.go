@@ -155,7 +155,7 @@ func (a *App) editPropose(ctx context.Context, manager fileEditManager, args []s
 		}
 		replacement = loaded
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+	rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 	if err != nil {
 		return err
 	}
@@ -184,7 +184,7 @@ func (a *App) editList(ctx context.Context, manager fileEditManager, args []stri
 	}
 	filter := fileedit.ListFilter{SessionID: *sessionID, Status: *status}
 	if strings.TrimSpace(*workspaceName) != "" {
-		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}

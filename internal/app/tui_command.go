@@ -43,7 +43,7 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 	workspaceID := ""
 	if strings.TrimSpace(*workspaceName) != "" {
 		mgr := workspace.NewManager(a.home, a.store)
-		rec, err := mgr.Ensure(ctx, workspace.Slug(*workspaceName))
+		rec, err := mgr.Ensure(ctx, *workspaceName)
 		if err != nil {
 			return err
 		}

@@ -161,7 +161,7 @@ func (a *App) sessionCreate(ctx context.Context, manager *session.Manager, args 
 	}
 	workspaceID := ""
 	if strings.TrimSpace(*workspaceName) != "" {
-		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}

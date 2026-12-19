@@ -1763,7 +1763,7 @@ func (a *App) runCreate(ctx context.Context, service *application.RunService, ar
 	workspaceID := ""
 	var workspaceRecord *store.WorkspaceRecord
 	if strings.TrimSpace(*workspaceName) != "" {
-		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}

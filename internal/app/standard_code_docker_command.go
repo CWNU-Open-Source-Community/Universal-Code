@@ -84,8 +84,7 @@ func (a *App) runStandardCodePreset(ctx context.Context, command string,
 	}
 	workspaceID := ""
 	if strings.TrimSpace(*workspaceName) != "" {
-		record, err := a.store.GetWorkspaceByName(ctx,
-			workspace.Slug(strings.TrimSpace(*workspaceName)))
+		record, err := workspace.LookupByName(ctx, a.store, strings.TrimSpace(*workspaceName))
 		if err != nil {
 			return err
 		}
