@@ -185,6 +185,9 @@ POST /api/v1/code-intel/configurations/{server_id}/test
 - Server ID、process generation 和 capability fingerprint；
 - query fingerprint、稳定分页 cursor/offset、截断和 warning。
 
+同一声明范围中不同的目标选区、相同消息但等级不同的诊断，都视为不同条目。
+完全相同的结果仍去重。结果变化后，请从第一页重新获取，不复用旧游标。
+
 编辑文件、切换 branch/commit、改变 dirty 集合、换 Workspace root、重启或崩溃恢复 Server、改变协商 capability，都会使旧证据成为 `stale`。Server 不健康或运行时不存在时为 `unavailable`；Server 返回了被丢弃的越界项、fallback diagnostics、截断页或其他 warning 时为 `partial`。只有所有绑定仍相同才是 `current`。
 
 `review@1.5.0` 和 `focused-checks@1.2.0` 会消费这些状态及 GitHub Review evidence graph，但语义 Server 结果始终只是 `semantic_language_server` 级证据，不是代码正确性证明、测试通过、审阅批准或写入授权。
