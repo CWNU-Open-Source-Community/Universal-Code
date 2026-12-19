@@ -59,7 +59,7 @@ message content 增量、完整 `tool_calls`（合成确定性 ID）、终态 `d
 的非空事件、重复 tool_calls、超限文本、截断流与 EOF 缺失终态均按协议错误拒绝。
 Ollama 的 tool call 没有 ID，adapter 按顺序合成 `ollama_call_<n>`；arguments 若被
 上游序列化成 JSON 字符串则解包为对象。usage 优先采用 daemon 计数，缺失时按
-字符/4 向上取整保守估算（input 按序列化消息字节、output 按响应文本），保证预算
+字节数/4 向上取整估算，每个缺失的类别分别估算（input 按消息估算字节、output 按整个响应文本的 UTF-8 字节；显式零值保留，非流式和流式遵循同一规则），保证预算
 记账始终有界。
 
 ### 5. 稳定错误映射与可解释诊断
