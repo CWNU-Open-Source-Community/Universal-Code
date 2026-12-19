@@ -290,3 +290,26 @@ func TestProjectPreparationColdReplaySurvivesMissingProjectAndNeverRestarts(t *t
 		t.Fatalf("foreign operation exposed %v", err)
 	}
 }
+
+func TestProjectPreparationInspectsNPMUTF8BOM(t *testing.T) {
+	f, s := preparationFixture(t)
+	before, err := s.Inspect(t.Context(), f.run.ID, ".")
+	if err != nil || !before.Plan.Ready {
+		t.Fatalf("baseline %+v, %v", before, err)
+	}
+	for _, file := range []string{"package.json", "package-lock.json"} {
+		p := filepath.Join(f.root, file)
+		body, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, append([]byte("\uFEFF"), body...), 0600); err != nil {
+			t.Fatal(err)
+		}
+		after, err := s.Inspect(t.Context(), f.run.ID, ".")
+		if err != nil || !after.Plan.Ready || after.Plan.Fingerprint == before.Plan.Fingerprint || after.Plan.InstallCommand != before.Plan.InstallCommand || after.Plan.TestCommand != before.Plan.TestCommand || after.Available != before.Available {
+			t.Fatalf("inspection for %s: %+v, %v", file, after, err)
+		}
+		before = after
+	}
+}
