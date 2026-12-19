@@ -20,13 +20,14 @@ const (
 )
 
 type modelStreamResult struct {
-	Response        *llm.ChatResponse
-	Events          int
-	Bytes           int
-	Usage           *llm.Usage
-	ToolCallCount   int
-	DecodeMillis    *int64
-	FileCallStarted bool
+	Response         *llm.ChatResponse
+	Events           int
+	Bytes            int
+	Usage            *llm.Usage
+	ToolCallCount    int
+	DecodeMillis     *int64
+	FileCallStarted  bool
+	OtherToolStarted bool
 }
 
 type modelStreamAggregator struct {
@@ -51,6 +52,7 @@ type modelStreamAggregator struct {
 	observedUsage     *llm.Usage
 	observedToolCalls int
 	fileCallStarted   bool
+	otherToolStarted  bool
 	decodeMillis      *int64
 }
 
@@ -252,8 +254,12 @@ func (a *modelStreamAggregator) acceptStreamEvents(items []llm.StreamEvent) erro
 			// Preflight validates the original provider response unchanged.
 			item.ToolName = "redacted_tool"
 		}
-		if item.Type == llm.StreamToolCallStarted && item.ToolName == "workspace_change" {
-			a.fileCallStarted = true
+		if item.Type == llm.StreamToolCallStarted {
+			if item.ToolName == "workspace_change" {
+				a.fileCallStarted = true
+			} else {
+				a.otherToolStarted = true
+			}
 		}
 		if boundary, ok := llm.BoundaryForEvent(item); ok {
 			a.pendingBoundaries = append(a.pendingBoundaries, boundary)
@@ -367,7 +373,8 @@ func (a *modelStreamAggregator) observeUsage(chunk llm.ChatChunk) {
 
 func (a *modelStreamAggregator) result(response *llm.ChatResponse) modelStreamResult {
 	return modelStreamResult{Response: response, Events: a.events, Bytes: a.durableBytes,
-		Usage: a.observedUsage, ToolCallCount: a.observedToolCalls, DecodeMillis: a.decodeMillis, FileCallStarted: a.fileCallStarted}
+		Usage: a.observedUsage, ToolCallCount: a.observedToolCalls, DecodeMillis: a.decodeMillis,
+		FileCallStarted: a.fileCallStarted, OtherToolStarted: a.otherToolStarted}
 }
 
 // Call only after ItemStreamAccumulator.Consume has validated the terminal.

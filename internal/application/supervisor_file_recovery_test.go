@@ -19,7 +19,7 @@ import (
 // A real Messages stream and a real workspace, with only the remote HTTP
 // endpoint replaced. Malformed proposals never enter the tool history.
 func TestFileInputRecoveryInspectsBeforeTryingAnotherEdit(t *testing.T) {
-	for _, scenario := range []string{"continue", "last_tool", "unavailable", "payment"} {
+	for _, scenario := range []string{"continue", "last_tool", "mixed", "unavailable", "payment"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
 			budget := domain.Budget{MaxTurns: 10, MaxToolCalls: 10}
@@ -27,6 +27,8 @@ func TestFileInputRecoveryInspectsBeforeTryingAnotherEdit(t *testing.T) {
 			if scenario == "last_tool" {
 				// With one tool left a read would displace the actual edit.
 				budget.MaxToolCalls, patchStep = 2, 4
+			} else if scenario == "mixed" {
+				patchStep = 4
 			}
 			st, run, root, input := toolBoundaryFixtureForRoute(t, budget, "deepseek/deepseek-flash", nil)
 			input.Content = "Write a status file with a draft, then update it."
@@ -84,6 +86,7 @@ func TestFileInputRecoveryInspectsBeforeTryingAnotherEdit(t *testing.T) {
 				event := func(m map[string]any) { boundaryAnthropicEvent(w, m) }
 				event(map[string]any{"type": "message_start", "message": map[string]any{"id": fmt.Sprintf("msg-%d", n), "model": "deepseek-flash", "usage": map[string]any{"input_tokens": 330, "output_tokens": 0}}})
 				reason := "tool_use"
+				index := 0
 				if n == patchStep+1 {
 					event(map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
 					event(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": rootActionResponse(domain.RootActionFinish, "Updated status.txt.", "", "")}})
@@ -92,6 +95,14 @@ func TestFileInputRecoveryInspectsBeforeTryingAnotherEdit(t *testing.T) {
 					name := "workspace_change"
 					args := `{"path":"never-replay-this",`
 					switch {
+					case scenario == "mixed" && (n == 2 || n == 3):
+						// A valid edit followed by a malformed read is not a bad
+						// file proposal. The whole batch must still be rejected.
+						valid := fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"propose_patch","path":"status.txt","expected_sha256":%q,"replacements":[{"old_text":"draft","new_text":"unexpected","expected_occurrences":1}]}`, fileedit.HashText("draft"))
+						event(map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "name": "workspace_change", "id": fmt.Sprintf("valid-%d", n), "input": map[string]any{}}})
+						event(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": valid}})
+						event(map[string]any{"type": "content_block_stop", "index": 0})
+						index, name = 1, "workspace_read"
 					case n == 1:
 						args = `{"version":"agent-code-tools.v1","action":"create","path":"status.txt","expected_sha256":"missing","content":"draft"}`
 					case wantRead:
@@ -102,10 +113,10 @@ func TestFileInputRecoveryInspectsBeforeTryingAnotherEdit(t *testing.T) {
 					case n == patchStep:
 						args = fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"propose_patch","path":"status.txt","expected_sha256":%q,"replacements":[{"old_text":"draft","new_text":"ready","expected_occurrences":1}]}`, fileedit.HashText("draft"))
 					}
-					event(map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "name": name, "id": fmt.Sprintf("step-%d", n), "input": map[string]any{}}})
-					event(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": args}})
+					event(map[string]any{"type": "content_block_start", "index": index, "content_block": map[string]any{"type": "tool_use", "name": name, "id": fmt.Sprintf("step-%d", n), "input": map[string]any{}}})
+					event(map[string]any{"type": "content_block_delta", "index": index, "delta": map[string]any{"type": "input_json_delta", "partial_json": args}})
 				}
-				event(map[string]any{"type": "content_block_stop", "index": 0})
+				event(map[string]any{"type": "content_block_stop", "index": index})
 				event(map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": reason}, "usage": map[string]any{"output_tokens": 70}})
 				event(map[string]any{"type": "message_stop"})
 				return w.Result(), nil
@@ -123,7 +134,7 @@ func TestFileInputRecoveryInspectsBeforeTryingAnotherEdit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if scenario == "continue" || scenario == "last_tool" {
+			if scenario == "continue" || scenario == "last_tool" || scenario == "mixed" {
 				if executeErr != nil || requests.Load() != patchStep+1 || string(actual) != "ready" || len(rounds) != int(patchStep)-2 ||
 					(scenario == "continue" && (len(rounds[1].Calls) != 1 || rounds[1].Calls[0].ToolName != "workspace_read")) {
 					t.Fatalf("recovery requests=%d rounds=%d file=%q error=%v", requests.Load(), len(rounds), actual, executeErr)

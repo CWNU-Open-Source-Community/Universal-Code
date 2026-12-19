@@ -223,7 +223,9 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			streamed.FileCallStarted && streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0
 		if streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0 {
 			result.ToolInputProblem = providerErr.ToolInputProblem()
-			result.FileInputRejected = streamed.FileCallStarted && result.ToolInputProblem != ""
+			// The terminal rejects a whole batch. In a mixed batch we cannot
+			// attribute the malformed arguments to a particular tool.
+			result.FileInputRejected = streamed.FileCallStarted && !streamed.OtherToolStarted && result.ToolInputProblem != ""
 		}
 		attempt.ErrorText = providerErr.Error()
 		attempt.RetryAfter = providerErr.RetryAfter
