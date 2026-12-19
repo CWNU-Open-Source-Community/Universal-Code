@@ -1290,7 +1290,7 @@ func (p *OpenAICompatibleProvider) readStream(ctx context.Context, body io.ReadC
 	}
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 64*1024), maxOpenAIStreamLineBytes)
-	lines := providerStreamLines{}
+	lines := sseStreamLines{}
 	scanner.Split(lines.split)
 	dataLines := make([]string, 0, 1)
 	eventBytes := 0

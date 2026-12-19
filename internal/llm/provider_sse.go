@@ -18,7 +18,7 @@ var errProviderSSEEventLimit = errors.New("provider SSE event exceeds its limit"
 func readProviderSSE(ctx context.Context, body io.Reader, consume func(string) bool) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 64*1024), maxOpenAIStreamLineBytes)
-	lines := providerStreamLines{}
+	lines := sseStreamLines{}
 	scanner.Split(lines.split)
 	dataLines := make([]string, 0, 1)
 	eventSize := providerSSEEventSize{}
