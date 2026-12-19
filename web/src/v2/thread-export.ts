@@ -6,6 +6,11 @@ import { projectThreadNarrative, type NarrativeEntry } from "./projection/narrat
 export type ExportMessage = Extract<NarrativeEntry, { kind: "user" | "assistant" }>;
 export type ThreadExportFormat = "markdown" | "text";
 
+function isSavedMessage(item: ThreadTranscriptItemView): boolean {
+  return item.activity_type === "message" && (item.source === "operator" && item.kind === "operator_input" ||
+    item.source === "model" && item.kind === "model_update");
+}
+
 // Read independently of the visible transcript window: older pages and full
 // saved bodies must all succeed before the caller receives anything to save.
 export async function readThreadExport(client: Pick<APIClient, "get" | "getPage">, threadID: string,
@@ -21,10 +26,7 @@ export async function readThreadExport(client: Pick<APIClient, "get" | "getPage"
     const page = await client.getPage<ThreadTranscriptItemView>(`${path}/transcript`, { limit: 100 }, cursor, signal);
     if (page.page.truncated) throw new Error(t("聊天历史未完整读取，请重新导出。", "Conversation history could not be read in full. Try exporting again."));
     for (const item of page.items) {
-      if (item.durable && !item.provisional && item.activity_type === "message" &&
-        (item.source === "operator" && item.kind === "operator_input" || item.source === "model" && item.kind === "model_update")) {
-        if (!items.has(item.id)) items.set(item.id, item);
-      }
+      if (item.durable && !item.provisional && !items.has(item.id)) items.set(item.id, item);
     }
     cursor = page.page.next_cursor ?? "";
   } while (cursor);
@@ -33,21 +35,19 @@ export async function readThreadExport(client: Pick<APIClient, "get" | "getPage"
     left.sequence - right.sequence || (left.position ?? 0) - (right.position ?? 0));
   // Use the conversation's existing visibility rules for synthetic inputs and
   // internal model updates, then resolve every contributing original message.
-  const visible = new Set(projectThreadNarrative(ordered).flatMap((entry) =>
+  const visible = new Set(projectThreadNarrative(ordered, undefined, t, isSavedMessage).flatMap((entry) =>
     entry.kind === "user" ? [entry.id] : entry.kind === "assistant" ? entry.messageIDs ?? [entry.id] : []));
   const messages = ordered.filter((item) => visible.has(item.id));
-  const complete: ThreadTranscriptItemView[] = [];
   const savedBodies = new Map<string, string>();
   for (let offset = 0; offset < messages.length; offset += 4) {
     signal.throwIfAborted();
-    complete.push(...await Promise.all(messages.slice(offset, offset + 4).map(async (item) => {
+    await Promise.all(messages.slice(offset, offset + 4).map(async (item) => {
       const saved = await client.get<ThreadSavedMessageView>(`${path}/messages/${encodeURIComponent(item.id)}`, {}, signal);
       if (saved.message_id !== item.id || typeof saved.content !== "string") {
         throw new Error(t("完整消息身份不匹配，请重新导出。", "A saved message did not match the conversation. Try exporting again."));
       }
       savedBodies.set(item.id, saved.content);
-      return { ...item, detail: saved.content };
-    })));
+    }));
   }
   signal.throwIfAborted();
   const savedText = (id: string) => {
@@ -58,7 +58,10 @@ export async function readThreadExport(client: Pick<APIClient, "get" | "getPage"
   // Keep visibility, grouping and duplicate-ending decisions in the shared
   // projection. Its display text is trimmed, so reconstruct only the export
   // from contributing saved bodies with the same paragraph separator.
-  return projectThreadNarrative(complete).filter((entry): entry is ExportMessage =>
+  // Keep visible non-message rows as grouping boundaries without fetching
+  // their bodies or serializing them into the export.
+  const complete = ordered.map((item) => savedBodies.has(item.id) ? { ...item, detail: savedText(item.id) } : item);
+  return projectThreadNarrative(complete, undefined, t, (item) => savedBodies.has(item.id)).filter((entry): entry is ExportMessage =>
     entry.kind === "user" || entry.kind === "assistant").map((entry) => ({ ...entry,
       text: entry.kind === "user" ? savedText(entry.id)
         : (entry.textMessageIDs ?? [entry.id]).map(savedText).join("\n\n"),
