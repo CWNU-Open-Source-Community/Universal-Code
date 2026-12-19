@@ -166,13 +166,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 		return nil, result, failure
 	}
 	result.ContextSummaryID = summary.ID
-	workItems, err := s.store.ListWorkItems(ctx, domain.WorkItemFilter{
-		RunID: turn.Run.ID,
-		Statuses: []domain.WorkItemStatus{
-			domain.WorkItemInProgress, domain.WorkItemBlocked, domain.WorkItemPending,
-		},
-		Limit: maxSupervisorWorkItems,
-	})
+	workItems, err := s.activeSupervisorWorkItems(ctx, turn.Run.ID)
 	if err != nil {
 		failure := s.recordFailure(ctx, &result, err, 0)
 		return nil, result, failure

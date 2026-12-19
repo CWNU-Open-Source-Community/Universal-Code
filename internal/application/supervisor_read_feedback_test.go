@@ -169,6 +169,7 @@ func TestWorkspaceReadFeedbackOnlyForLatestRepeats(t *testing.T) {
 }
 
 func TestRepeatedPatchConflictFeedback(t *testing.T) {
+	var standalone supervisorSegmentContinuation
 	patch := toolgateway.WorkspaceChangePayload{
 		Version: toolgateway.AgentCodeRegistryVersion, Action: "propose_patch", Path: "private.txt", ExpectedSHA256: strings.Repeat("a", 64),
 		Replacements: []toolgateway.WorkspaceReplacement{
@@ -198,18 +199,28 @@ func TestRepeatedPatchConflictFeedback(t *testing.T) {
 	read.ToolName = "workspace_read"
 	rounds := []domain.SupervisorToolRound{coverageTestRound(t, 1, first), coverageTestRound(t, 2, read), coverageTestRound(t, 3, latest)}
 	before := stringMustMarshal(rounds)
-	got := repeatedPatchConflictFeedback(rounds)
+	got := standalone.repeatedPatchConflictFeedback(rounds)
 	if !strings.Contains(got, "edit 2") || !strings.Contains(got, "through edit 1 if it stands alone") ||
 		!strings.Contains(got, "re-read the failing anchor and current hash") || strings.Contains(got, "private") || stringMustMarshal(rounds) != before {
 		t.Fatalf("missing, unsafe or mutating retry hint: %q", got)
 	}
 	initial := []domain.SupervisorToolRound{coverageTestRound(t, 1, conflict(1, "")), coverageTestRound(t, 2, conflict(2, ""))}
-	if got := repeatedPatchConflictFeedback(initial); !strings.Contains(got, "edit 1") || !strings.Contains(got, "re-read") || strings.Contains(got, "prefix") {
+	if got := standalone.repeatedPatchConflictFeedback(initial); !strings.Contains(got, "edit 1") || !strings.Contains(got, "re-read") || strings.Contains(got, "prefix") {
 		t.Fatalf("first anchor has no matched prefix: %q", got)
 	}
-	if repeatedPatchConflictFeedback(rounds[1:]) != "" || repeatedPatchConflictFeedback(rounds[:2]) != "" ||
-		repeatedPatchConflictFeedback([]domain.SupervisorToolRound{coverageTestRound(t, 1, first, latest)}) != "" {
+	if standalone.repeatedPatchConflictFeedback(rounds[1:]) != "" || standalone.repeatedPatchConflictFeedback(rounds[:2]) != "" ||
+		standalone.repeatedPatchConflictFeedback([]domain.SupervisorToolRound{coverageTestRound(t, 1, first, latest)}) != "" {
 		t.Fatal("an invisible, stale or same-batch failure triggered a retry hint")
+	}
+	var carried supervisorSegmentContinuation
+	carried.lastConflict.observe(&first)
+	carried.lastConflict.observe(&read)
+	if carried.repeatedPatchConflictFeedback(rounds[1:]) != "" {
+		t.Fatal("dropped prefix still influenced retry advice")
+	}
+	carried.messages = []llm.Message{{Role: "user", Content: "continued"}}
+	if carried.repeatedPatchConflictFeedback(rounds[1:]) != got {
+		t.Fatal("read-only calls broke the carried conflict pair")
 	}
 	for name, change := range map[string]func(*domain.SupervisorToolCall){
 		"file": func(c *domain.SupervisorToolCall) {
@@ -225,6 +236,8 @@ func TestRepeatedPatchConflictFeedback(t *testing.T) {
 			c.AuthorityJSON = `{"workspace_id":"same","permission_revision":2}`
 		},
 		"attempt": func(c *domain.SupervisorToolCall) { c.AttemptID = "other" },
+		"agent":   func(c *domain.SupervisorToolCall) { c.AgentID = "another" },
+		"replay":  func(c *domain.SupervisorToolCall) { c.CallID = first.CallID },
 		"success": func(c *domain.SupervisorToolCall) { c.Status = domain.SupervisorToolCompleted },
 		"denied":  func(c *domain.SupervisorToolCall) { c.Status = domain.SupervisorToolDenied },
 		"other conflict": func(c *domain.SupervisorToolCall) {
@@ -238,19 +251,27 @@ func TestRepeatedPatchConflictFeedback(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			pair := []domain.SupervisorToolRound{coverageTestRound(t, 1, first), coverageTestRound(t, 3, latest)}
 			change(&pair[1].Calls[0])
-			if got := repeatedPatchConflictFeedback(pair); got != "" {
+			if got := standalone.repeatedPatchConflictFeedback(pair); got != "" {
 				t.Fatalf("different or invalid retry: %q", got)
+			}
+			// Only the verified cross-segment case spans distinct attempts.
+			if name != "attempt" && carried.repeatedPatchConflictFeedback(pair[1:]) != "" {
+				t.Fatal("unrelated carried conflict influenced a new edit")
 			}
 			if name == "other conflict" || name == "wrong count" || name == "noncanonical" {
 				change(&pair[0].Calls[0])
-				if got := repeatedPatchConflictFeedback(pair); got != "" {
+				if got := standalone.repeatedPatchConflictFeedback(pair); got != "" {
 					t.Fatalf("matching invalid pair: %q", got)
 				}
 			}
 		})
 	}
 	rounds[1].Calls[0].ToolName = "workspace_apply"
-	if got := repeatedPatchConflictFeedback(rounds); got != "" {
+	carried.lastConflict.observe(&rounds[1].Calls[0])
+	if carried.repeatedPatchConflictFeedback(rounds[2:]) != "" {
+		t.Fatal("carried a conflict across an intervening write")
+	}
+	if got := standalone.repeatedPatchConflictFeedback(rounds); got != "" {
 		t.Fatalf("intervening write ignored: %q", got)
 	}
 }

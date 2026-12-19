@@ -97,10 +97,41 @@ func repeatedWorkspaceReadCount(previous []domain.SupervisorToolCall, rounds []d
 	return repeated
 }
 
+// Only a verified native continuation can cross attempt IDs. Remember one
+// conflict for diagnostics, without retaining a replayable edit or its text.
+type segmentPatchConflict struct {
+	run, agent, call           string
+	authority, payload, result string
+}
+
+func settledPatchConflict(call *domain.SupervisorToolCall) bool {
+	return call.ToolName == string(toolgateway.WorkspaceChangeTool) && call.ProjectHook == nil &&
+		call.CompletedAt != nil && call.Status == domain.SupervisorToolFailed && call.ErrorCode == string(apperror.CodeConflict)
+}
+
+func (c *segmentPatchConflict) observe(call *domain.SupervisorToolCall) {
+	if isReadOnlyConcurrencySafeTool(call.ToolName) {
+		return
+	}
+	*c = segmentPatchConflict{}
+	if settledPatchConflict(call) && call.AuthorityJSON != "" {
+		c.run, c.agent, c.call = call.RunID, call.AgentID, call.CallID
+		c.authority = session.ContentSHA256(call.AuthorityJSON)
+		c.payload = session.ContentSHA256(call.PayloadJSON)
+		c.result = session.ContentSHA256(call.ResultJSON)
+	}
+}
+
+func (c segmentPatchConflict) matches(call *domain.SupervisorToolCall) bool {
+	return c.call != "" && c.call != call.CallID && c.run == call.RunID && c.agent == call.AgentID &&
+		c.authority == session.ContentSHA256(call.AuthorityJSON) && c.payload == session.ContentSHA256(call.PayloadJSON) &&
+		c.result == session.ContentSHA256(call.ResultJSON)
+}
+
 // Only compare consecutive patch attempts in the visible transcript. Pure
 // reads may intervene, but any other operation could invalidate the draft.
-func repeatedPatchConflictFeedback(rounds []domain.SupervisorToolRound) string {
-	if len(rounds) < 2 {
+func (prior *supervisorSegmentContinuation) repeatedPatchConflictFeedback(rounds []domain.SupervisorToolRound) string {
+	if len(rounds) < 2 && !prior.active() {
 		return ""
 	}
 	var latest *domain.SupervisorToolCall
@@ -113,8 +144,7 @@ func repeatedPatchConflictFeedback(rounds []domain.SupervisorToolRound) string {
 			if isReadOnlyConcurrencySafeTool(call.ToolName) {
 				continue
 			}
-			if call.ToolName != string(toolgateway.WorkspaceChangeTool) || call.ProjectHook != nil ||
-				call.CompletedAt == nil || call.Status != domain.SupervisorToolFailed || call.ErrorCode != string(apperror.CodeConflict) {
+			if !settledPatchConflict(call) {
 				return ""
 			}
 			if latest == nil {
@@ -132,6 +162,9 @@ func repeatedPatchConflictFeedback(rounds []domain.SupervisorToolRound) string {
 		if latest == nil {
 			return "" // Nothing to advise on in the newest batch.
 		}
+	}
+	if latest != nil && prior.active() && prior.lastConflict.matches(latest) {
+		return patchCountConflictAdvice(*latest)
 	}
 	return ""
 }

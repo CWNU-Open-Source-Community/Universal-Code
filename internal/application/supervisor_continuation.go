@@ -25,6 +25,7 @@ type supervisorSegmentContinuation struct {
 	rounds                          int
 	requiresRecall                  bool
 	work                            supervisorSegmentWork
+	lastConflict                    segmentPatchConflict
 	screenAuthority                 string
 	screenVision                    llm.VisionSupport
 	user                            session.Message
@@ -305,12 +306,14 @@ func (s *AgentRunner) continueSupervisorSegment(ctx context.Context, turn domain
 		return empty, nil
 	}
 	screenAuthority, screenVision := prior.screenAuthority, prior.screenVision
+	lastConflict := prior.lastConflict
 	requiresRecall, hasEvidence := prior.requiresRecall, false
 	for _, round := range p.toolRounds {
 		if round.ProjectHook() || !round.Complete() {
 			return empty, nil
 		}
 		for _, call := range round.Calls {
+			lastConflict.observe(&call)
 			name := toolgateway.ToolName(call.ToolName)
 			if toolgateway.IsHistoryRecallTool(name) {
 				if !p.tools.options.HistoryRecall || !supervisorOffersTool(request.Tools, call.ToolName) || !supervisorSegmentRecall(turn, call) {
@@ -363,7 +366,7 @@ func (s *AgentRunner) continueSupervisorSegment(ctx context.Context, turn domain
 	return supervisorSegmentContinuation{
 		checkpoint: next, rounds: prior.rounds + len(p.toolRounds), user: user, attempts: append(prior.attempts, cp.AttemptID),
 		binding: p.codingReplayBinding, permission: p.tools.permission.ID, budgetFact: boundary.toolBudgetFact(),
-		messages: request.Messages, layout: layout, requiresRecall: requiresRecall, work: work,
+		messages: request.Messages, layout: layout, requiresRecall: requiresRecall, work: work, lastConflict: lastConflict,
 		screenAuthority: screenAuthority, screenVision: screenVision,
 	}, nil
 }

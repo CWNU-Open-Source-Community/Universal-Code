@@ -1149,7 +1149,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
 		if len(modelRequest.Tools) > 0 {
-			if conflict := repeatedPatchConflictFeedback(prepared.toolRounds[receiptedRounds:]); conflict != "" {
+			if conflict := prior.repeatedPatchConflictFeedback(prepared.toolRounds[receiptedRounds:]); conflict != "" {
 				readFeedback = strings.TrimSpace(readFeedback + "\n" + conflict)
 			}
 		}
@@ -1455,10 +1455,6 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 				if err != nil {
 					return result, err
 				}
-				if step.feedback.ModelAttempt != 0 {
-					toolFeedback = step.feedback
-					continue
-				}
 				if step.waitingApproval {
 					waiting, waitErr := s.supervisorApprovalWaitingResult(ctx, &turn, result, prepared.toolRounds)
 					if waitErr != nil {
@@ -1466,24 +1462,45 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 					}
 					return waiting, nil
 				}
-				if prior.active() && len(prepared.toolRounds) == 1 && toolFact == "" && !replanning {
-					prior.keepLastAdvisory(modelRequest.Messages)
-				}
-				if !privateHistory && prepared.codingReplayBinding != "" {
-					if editViews == nil {
-						editViews = make(supervisorEditViews)
+				var settled []domain.SupervisorToolCall
+				rejected := step.feedback.ModelAttempt != 0
+				if rejected {
+					toolFeedback = step.feedback
+					if !prior.active() {
+						continue
 					}
-					editViews.remember(proposed, response.ToolCalls)
+					// No calls ran. Only an unchanged board can still use the
+					// carried prefix for the correction request.
+				} else {
+					if len(prepared.toolRounds) > 0 {
+						settled = prepared.toolRounds[len(prepared.toolRounds)-1].Calls
+					}
+					if prior.active() && len(prepared.toolRounds) == 1 && toolFact == "" && !replanning {
+						prior.keepLastAdvisory(modelRequest.Messages)
+					}
+					if !privateHistory && prepared.codingReplayBinding != "" {
+						if editViews == nil {
+							editViews = make(supervisorEditViews)
+						}
+						editViews.remember(proposed, response.ToolCalls)
+					}
+				}
+				prepared.context.workItems, err = s.activeSupervisorWorkItems(ctx, turn.Run.ID)
+				if err != nil {
+					return result, apperror.Normalize(err)
 				}
 				baseRequest.Metadata["active_work_items"] = fmt.Sprint(len(prepared.context.workItems))
 				if !work.invalid && !privateHistory && prepared.codingReplayBinding != "" && prepared.context.threadEndTurn &&
-					len(prepared.toolRounds) > 0 && !work.observe(turn, prepared.toolRounds[len(prepared.toolRounds)-1].Calls, prepared.context.workItems) {
+					!work.observe(turn, settled, prepared.context.workItems) {
 					// Use the newly loaded board immediately. An unrelated update
 					// cannot be inferred from this attempt's native receipts.
 					work.invalid = true
 					if err := rebuildHistoryRequest(false); err != nil {
 						return result, s.recordFailure(ctx, &result, err, 0)
 					}
+					continue
+				}
+				if rejected {
 					continue
 				}
 				refreshStandardCodeSupervisorRequest(&baseRequest, prepared.tools.standardCode)

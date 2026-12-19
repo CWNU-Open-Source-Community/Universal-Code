@@ -19,6 +19,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/projectconfig"
@@ -275,7 +276,7 @@ func TestSupervisorDeepSeekPreservesOnlySettledPairsAfterCorrections(t *testing.
 }
 
 func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
-	for _, scenario := range []string{"owned", "external", "permission"} {
+	for _, scenario := range []string{"owned", "external", "permission", "rejected", "external-rejected"} {
 		t.Run(scenario, func(t *testing.T) {
 			const boundary = domain.MaxSupervisorToolRounds
 			ctx := t.Context()
@@ -285,6 +286,10 @@ func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
 				t.Fatal(err)
 			}
 			total := 2 * boundary
+			rejected := strings.HasSuffix(scenario, "rejected")
+			if rejected {
+				total = boundary + 4
+			}
 			if scenario == "owned" {
 				total++
 			}
@@ -306,7 +311,7 @@ func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
 					switch scenario {
 					case "owned":
 						return "work_item_transition", fmt.Sprintf(`{"work_item_id":%q,"expected_version":2,"status":"completed"}`, lookup().ID)
-					case "external":
+					case "external", "external-rejected":
 						title := "Updated outside the tool loop"
 						if _, err := application.NewWorkItemService(st).Update(ctx, application.UpdateWorkItemRequest{ID: lookup().ID, ExpectedVersion: 2, Title: &title}); err != nil {
 							t.Errorf("external edit: %v", err)
@@ -319,6 +324,9 @@ func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
 							t.Errorf("permission switch: %v", err)
 						}
 					}
+				}
+				if rejected && n == boundary+3 {
+					return "workspace_read", `{"version":"invalid-version","path":"rejected-only.md"}`
 				}
 				return "workspace_read", fmt.Sprintf(`{"version":"agent-code-tools.v1","path":"README.md","start_line":%d,"end_line":%d}`, n, n)
 			})
@@ -356,12 +364,19 @@ func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
 				}
 				if scenario != "owned" && n == boundary+4 {
 					raw, _ := json.Marshal(current.Messages)
-					if !bytes.Contains(raw, []byte("supervisor_input_delivery.v1")) ||
-						scenario == "external" && !bytes.Contains(raw, []byte("Updated outside the tool loop")) {
-						t.Fatal("did not restore current context after an external update")
+					if rejected && (!bytes.Contains(raw, []byte("tool_feedback")) || bytes.Contains(raw, []byte("rejected-only.md"))) {
+						t.Fatal("correction lost the rejection feedback or replayed an invalid call")
+					}
+					rebuilt := bytes.Contains(raw, []byte("supervisor_input_delivery.v1"))
+					if scenario == "rejected" {
+						if rebuilt || !bytes.Contains(raw, []byte("Verify examples")) {
+							t.Fatal("unchanged board lost its native continuation on rejection")
+						}
+					} else if !rebuilt || strings.HasPrefix(scenario, "external") && !bytes.Contains(raw, []byte("Updated outside the tool loop")) {
+						t.Fatal("did not restore current context immediately after an external update")
 					}
 				}
-				if scenario != "owned" && n == total+1 && len(current.Tools) != 0 {
+				if !rejected && scenario != "owned" && n == total+1 && len(current.Tools) != 0 {
 					t.Fatal("expected the normal scheduling decision after invalidation")
 				}
 				previous = current
@@ -377,6 +392,38 @@ func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSupervisorDeepSeekRepeatedPatchAcrossSegments(t *testing.T) {
+	const boundary = domain.MaxSupervisorToolRounds
+	st, _, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 3, MaxToolCalls: 64}, "deepseek/model", nil)
+	const original = "original text\n"
+	patch := fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"propose_patch","path":"README.md","expected_sha256":%q,"replacements":[{"old_text":"original","new_text":"draft","expected_occurrences":1},{"old_text":"missing anchor","new_text":"unused","expected_occurrences":1}]}`, fileedit.HashText(original))
+	router, wire := newDeepSeekToolRouter(t, boundary+1, 0, func(n int32) (string, string) {
+		if n >= boundary {
+			return "workspace_change", patch
+		}
+		return "workspace_read", `{"version":"agent-code-tools.v1","path":"README.md","start_line":1,"end_line":1}`
+	})
+	service := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st),
+		application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()).WithGeneratedContextCompaction(false))
+	if _, err := service.Execute(t.Context(), input); err != nil || len(wire) != boundary+2 {
+		t.Fatalf("requests=%d err=%v", len(wire), err)
+	}
+	for n := 1; n <= boundary+2; n++ {
+		request := <-wire
+		if n <= boundary {
+			continue
+		}
+		raw, _ := json.Marshal(request.Messages)
+		if bytes.Contains(raw, []byte("supervisor_input_delivery.v1")) || bytes.Count(raw, []byte("Draft matched through edit 1.")) != n-boundary ||
+			bytes.Count(raw, []byte("Repeated propose_patch conflict at edit 2")) != n-boundary-1 {
+			t.Fatalf("request %d should advise only after the second visible conflict", n)
+		}
+	}
+	if raw, err := os.ReadFile(filepath.Join(root, "README.md")); err != nil || string(raw) != original {
+		t.Fatalf("a failed patch changed the file: %v", err)
 	}
 }
 
