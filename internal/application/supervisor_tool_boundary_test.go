@@ -247,6 +247,66 @@ func TestThreadToolBoundaryReturnsCompactionFromEarlierSegment(t *testing.T) {
 	}
 }
 
+func TestThreadToolBoundaryRepeatingPatchConflictPreservesReadFeedback(t *testing.T) {
+	for _, limit := range []int64{4, 8} {
+		t.Run(fmt.Sprintf("limit-%d", limit), func(t *testing.T) {
+			st, _, root, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 3, MaxToolCalls: limit})
+			patch := fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"propose_patch","path":"README.md","expected_sha256":%q,"replacements":[{"old_text":"original","new_text":"draft","expected_occurrences":1},{"old_text":"missing anchor","new_text":"unused","expected_occurrences":1}]}`, fileedit.HashText("original text\n"))
+			provider := &boundaryJourneyProvider{}
+			provider.respond = func(_ context.Context, _ llm.ChatRequest, n int) (*llm.ChatResponse, error) {
+				switch n {
+				case 1:
+					return boundaryRead("initial", 1), nil
+				case 2:
+					return toolResponse("first", "workspace_change", patch), nil
+				case 3:
+					return toolBatchResponse(boundaryRead("repeat", 1).ToolCalls[0], toolResponse("second", "workspace_change", patch).ToolCalls[0]), nil
+				case 4:
+					if limit > 4 {
+						return boundaryRead("inspect", 1), nil
+					}
+				}
+				return textResponse(rootActionResponse(domain.RootActionFinish, "The patch conflicted. No changes were written.", "Reported the conflict.", "")), nil
+			}
+			if _, err := toolBoundaryService(st, st, provider).Execute(t.Context(), input); err != nil {
+				t.Fatal(err)
+			}
+			requests := provider.Requests()
+			want := 4
+			if limit > 4 {
+				want++
+			}
+			if len(requests) != want {
+				t.Fatalf("got %d requests, want %d", len(requests), want)
+			}
+			const retry = "Repeated propose_patch conflict at edit 2"
+			facts := func(request llm.ChatRequest) string {
+				for _, m := range request.Messages {
+					if strings.HasPrefix(m.Content, "Current host-reported request state") {
+						return m.Content
+					}
+				}
+				return ""
+			}
+			if !hasToolResult(requests[2], "Draft matched through edit 1.") || strings.Contains(facts(requests[2]), retry) {
+				t.Fatal("first conflict lost the edit index or triggered a repeat advisory")
+			}
+			advice := facts(requests[3])
+			if limit == 4 {
+				if len(requests[3].Tools) != 0 || strings.Contains(advice, retry) {
+					t.Fatal("issued a retry advisory with no available tools")
+				}
+			} else if strings.Count(advice, retry) != 1 || !strings.Contains(advice, "repeated observed lines") ||
+				strings.Contains(advice, "missing anchor") || strings.Contains(advice, "README.md") || strings.Contains(facts(requests[4]), retry) {
+				t.Fatal("expected one source-free retry hint alongside read feedback only on the repeated conflict")
+			}
+			if raw, err := os.ReadFile(filepath.Join(root, "README.md")); err != nil || string(raw) != "original text\n" {
+				t.Fatalf("a failed batch changed the file: %v", err)
+			}
+		})
+	}
+}
+
 func TestThreadToolBoundaryContinuesSixDependentWorkspaceCalls(t *testing.T) {
 	st, run, root, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 8, MaxToolCalls: int64(domain.MaxSupervisorToolRounds + 10)})
 	var edit fileedit.Edit

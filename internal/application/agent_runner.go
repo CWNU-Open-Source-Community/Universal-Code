@@ -1145,6 +1145,11 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if err != nil {
 			return result, s.recordFailure(ctx, &result, err, 0)
 		}
+		if len(modelRequest.Tools) > 0 {
+			if conflict := repeatedPatchConflictFeedback(prepared.toolRounds[receiptedRounds:]); conflict != "" {
+				readFeedback = strings.TrimSpace(readFeedback + "\n" + conflict)
+			}
+		}
 		historyEnd := modelContextLayout.HistoryStart + modelContextLayout.HistoryCount
 		if !searchUnavailable && searchGuidance != "" {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + searchGuidance)

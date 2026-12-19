@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 func TestWorkspaceReadFeedbackUsesObservedLinesNotCallCounts(t *testing.T) {
@@ -163,5 +165,92 @@ func TestWorkspaceReadFeedbackOnlyForLatestRepeats(t *testing.T) {
 		} else if feedback != "" {
 			t.Fatalf("batch %d repeated stale advice", i+1)
 		}
+	}
+}
+
+func TestRepeatedPatchConflictFeedback(t *testing.T) {
+	patch := toolgateway.WorkspaceChangePayload{
+		Version: toolgateway.AgentCodeRegistryVersion, Action: "propose_patch", Path: "private.txt", ExpectedSHA256: strings.Repeat("a", 64),
+		Replacements: []toolgateway.WorkspaceReplacement{
+			{OldText: "private-a", NewText: "private-b", ExpectedOccurrences: 1},
+			{OldText: "private-b", NewText: "private-c", ExpectedOccurrences: 1},
+		},
+	}
+	conflict := func(round int, source string) domain.SupervisorToolCall {
+		t.Helper()
+		_, err := applyWorkspaceReplacements(source, patch.Replacements)
+		if apperror.CodeOf(err) != apperror.CodeConflict {
+			t.Fatal("expected an atomic patch conflict")
+		}
+		c := segmentReceiptCall(t, round, 1, "")
+		c.ToolName, c.Status, c.ErrorCode = "workspace_change", domain.SupervisorToolFailed, string(apperror.CodeConflict)
+		c.PayloadJSON = stringMustMarshal(patch)
+		c.AuthorityJSON = `{"workspace_id":"same","permission_revision":1}`
+		c.ResultJSON = stringMustMarshal(map[string]string{
+			"version": supervisorToolResultVersion, "tool": c.ToolName, "status": string(c.Status), "code": c.ErrorCode,
+			"message": err.Error() + " private diagnostic",
+		})
+		return c
+	}
+	const source = "private-a private-b"
+	first, latest := conflict(1, source), conflict(3, source)
+	read := segmentReceiptCall(t, 2, 1, "")
+	read.ToolName = "workspace_read"
+	rounds := []domain.SupervisorToolRound{coverageTestRound(t, 1, first), coverageTestRound(t, 2, read), coverageTestRound(t, 3, latest)}
+	before := stringMustMarshal(rounds)
+	got := repeatedPatchConflictFeedback(rounds)
+	if !strings.Contains(got, "edit 2") || !strings.Contains(got, "through edit 1 if it stands alone") ||
+		!strings.Contains(got, "re-read the failing anchor and current hash") || strings.Contains(got, "private") || stringMustMarshal(rounds) != before {
+		t.Fatalf("missing, unsafe or mutating retry hint: %q", got)
+	}
+	initial := []domain.SupervisorToolRound{coverageTestRound(t, 1, conflict(1, "")), coverageTestRound(t, 2, conflict(2, ""))}
+	if got := repeatedPatchConflictFeedback(initial); !strings.Contains(got, "edit 1") || !strings.Contains(got, "re-read") || strings.Contains(got, "prefix") {
+		t.Fatalf("first anchor has no matched prefix: %q", got)
+	}
+	if repeatedPatchConflictFeedback(rounds[1:]) != "" || repeatedPatchConflictFeedback(rounds[:2]) != "" ||
+		repeatedPatchConflictFeedback([]domain.SupervisorToolRound{coverageTestRound(t, 1, first, latest)}) != "" {
+		t.Fatal("an invisible, stale or same-batch failure triggered a retry hint")
+	}
+	for name, change := range map[string]func(*domain.SupervisorToolCall){
+		"file": func(c *domain.SupervisorToolCall) {
+			c.PayloadJSON = strings.Replace(c.PayloadJSON, "private.txt", "other.txt", 1)
+		},
+		"hash": func(c *domain.SupervisorToolCall) {
+			c.PayloadJSON = strings.Replace(c.PayloadJSON, patch.ExpectedSHA256, strings.Repeat("b", 64), 1)
+		},
+		"edit": func(c *domain.SupervisorToolCall) {
+			c.PayloadJSON = strings.Replace(c.PayloadJSON, "private-c", "other", 1)
+		},
+		"authority": func(c *domain.SupervisorToolCall) {
+			c.AuthorityJSON = `{"workspace_id":"same","permission_revision":2}`
+		},
+		"attempt": func(c *domain.SupervisorToolCall) { c.AttemptID = "other" },
+		"success": func(c *domain.SupervisorToolCall) { c.Status = domain.SupervisorToolCompleted },
+		"denied":  func(c *domain.SupervisorToolCall) { c.Status = domain.SupervisorToolDenied },
+		"other conflict": func(c *domain.SupervisorToolCall) {
+			c.ResultJSON = strings.Replace(c.ResultJSON, "workspace patch replacement", "workspace patch source changed", 1)
+		},
+		"wrong count": func(c *domain.SupervisorToolCall) {
+			c.ResultJSON = strings.Replace(c.ResultJSON, "expected 1", "expected 7", 1)
+		},
+		"noncanonical": func(c *domain.SupervisorToolCall) { c.PayloadJSON += " " },
+	} {
+		t.Run(name, func(t *testing.T) {
+			pair := []domain.SupervisorToolRound{coverageTestRound(t, 1, first), coverageTestRound(t, 3, latest)}
+			change(&pair[1].Calls[0])
+			if got := repeatedPatchConflictFeedback(pair); got != "" {
+				t.Fatalf("different or invalid retry: %q", got)
+			}
+			if name == "other conflict" || name == "wrong count" || name == "noncanonical" {
+				change(&pair[0].Calls[0])
+				if got := repeatedPatchConflictFeedback(pair); got != "" {
+					t.Fatalf("matching invalid pair: %q", got)
+				}
+			}
+		})
+	}
+	rounds[1].Calls[0].ToolName = "workspace_apply"
+	if got := repeatedPatchConflictFeedback(rounds); got != "" {
+		t.Fatalf("intervening write ignored: %q", got)
 	}
 }

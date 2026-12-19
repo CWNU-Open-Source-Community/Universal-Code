@@ -8,8 +8,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 )
 
 // Recompute advisory feedback from sealed calls, including after recovery. It
@@ -93,4 +95,71 @@ func repeatedWorkspaceReadCount(previous []domain.SupervisorToolCall, rounds []d
 		}
 	}
 	return repeated
+}
+
+// Only compare consecutive patch attempts in the visible transcript. Pure
+// reads may intervene, but any other operation could invalidate the draft.
+func repeatedPatchConflictFeedback(rounds []domain.SupervisorToolRound) string {
+	if len(rounds) < 2 {
+		return ""
+	}
+	var latest *domain.SupervisorToolCall
+	for i := len(rounds) - 1; i >= 0; i-- {
+		if !rounds[i].Complete() {
+			return ""
+		}
+		for j := len(rounds[i].Calls) - 1; j >= 0; j-- {
+			call := &rounds[i].Calls[j]
+			if isReadOnlyConcurrencySafeTool(call.ToolName) {
+				continue
+			}
+			if call.ToolName != string(toolgateway.WorkspaceChangeTool) || call.ProjectHook != nil ||
+				call.CompletedAt == nil || call.Status != domain.SupervisorToolFailed || call.ErrorCode != string(apperror.CodeConflict) {
+				return ""
+			}
+			if latest == nil {
+				latest = call
+				continue
+			}
+			if call.Round >= latest.Round || call.CallID == latest.CallID || call.RunID != latest.RunID ||
+				call.Turn != latest.Turn || call.AttemptID != latest.AttemptID || call.AgentID != latest.AgentID ||
+				call.AgentAttemptID != latest.AgentAttemptID || call.AuthorityJSON == "" || call.AuthorityJSON != latest.AuthorityJSON ||
+				call.PayloadJSON != latest.PayloadJSON || call.ResultJSON != latest.ResultJSON {
+				return ""
+			}
+			return patchCountConflictAdvice(*latest)
+		}
+		if latest == nil {
+			return "" // Nothing to advise on in the newest batch.
+		}
+	}
+	return ""
+}
+
+// Only a verified edit index reaches runtime facts. Never quote file contents,
+// paths, or free-form diagnostics from a tool result.
+func patchCountConflictAdvice(call domain.SupervisorToolCall) string {
+	var fields map[string]string
+	if json.Unmarshal([]byte(call.ResultJSON), &fields) != nil || len(fields) != 5 ||
+		fields["version"] != supervisorToolResultVersion || fields["tool"] != call.ToolName ||
+		fields["status"] != string(call.Status) || fields["code"] != call.ErrorCode {
+		return ""
+	}
+	var edit, total, want, found int
+	if _, err := fmt.Sscanf(fields["message"], "workspace patch replacement %d of %d expected %d occurrence(s), found %d after earlier replacements. No changes were written.",
+		&edit, &total, &want, &found); err != nil || edit < 1 || edit > total || found < 0 || found == want {
+		return ""
+	}
+	payload, err := toolgateway.NormalizeAgentCodePayload(toolgateway.WorkspaceChangeTool, json.RawMessage(call.PayloadJSON))
+	var patch toolgateway.WorkspaceChangePayload
+	if err != nil || string(payload) != call.PayloadJSON || json.Unmarshal(payload, &patch) != nil ||
+		patch.Action != "propose_patch" || len(patch.Replacements) != total || patch.Replacements[edit-1].ExpectedOccurrences != want {
+		return ""
+	}
+	advice := fmt.Sprintf("Repeated propose_patch conflict at edit %d. Do not resend the unchanged batch. ", edit)
+	const reread = "re-read the failing anchor and current hash, then correct old_text and its exact match count."
+	if edit > 1 {
+		return advice + fmt.Sprintf("Propose only the matched prefix through edit %d if it stands alone, then refresh the file and hash. Otherwise, ", edit-1) + reread
+	}
+	return advice + "First, " + reread
 }
