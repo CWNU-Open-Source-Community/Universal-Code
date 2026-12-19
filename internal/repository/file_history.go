@@ -117,7 +117,7 @@ func InspectFileHistory(ctx context.Context, root string, workspaceID string,
 			return FileHistory{}, err
 		}
 		base.ScannedCommitCount++
-		current, err := fileHistoryStateAt(ctx, commit, canonical)
+		current, err := fileHistoryStateAt(ctx, commit, canonical, base.ScannedCommitCount == 1)
 		if err != nil {
 			return FileHistory{}, err
 		}
@@ -129,7 +129,7 @@ func InspectFileHistory(ctx context.Context, root string, workspaceID string,
 				return FileHistory{}, apperror.New(apperror.CodeFailedPrecondition,
 					"repository file history parent could not be inspected")
 			}
-			previous, err = fileHistoryStateAt(ctx, parent, canonical)
+			previous, err = fileHistoryStateAt(ctx, parent, canonical, false)
 			if err != nil {
 				return FileHistory{}, err
 			}
@@ -158,7 +158,7 @@ func InspectFileHistory(ctx context.Context, root string, workspaceID string,
 }
 
 func fileHistoryStateAt(ctx context.Context, commit *object.Commit,
-	path string,
+	path string, atHead bool,
 ) (fileHistoryState, error) {
 	if err := ctx.Err(); err != nil {
 		return fileHistoryState{}, err
@@ -176,9 +176,18 @@ func fileHistoryStateAt(ctx context.Context, commit *object.Commit,
 	if errors.Is(err, object.ErrEntryNotFound) || errors.Is(err, object.ErrDirectoryNotFound) {
 		return fileHistoryState{}, nil
 	}
+	if errors.Is(err, plumbing.ErrObjectNotFound) && hasFileAncestor(tree, path) {
+		return fileHistoryState{}, nil
+	}
 	if err != nil {
 		return fileHistoryState{}, apperror.New(apperror.CodeFailedPrecondition,
 			"repository file history path could not be inspected")
+	}
+	// A tree in an older commit is an interval where the exact file did not
+	// exist. Do not conflate its descendants with the file or accept a HEAD
+	// directory as a file-history query.
+	if entry.Mode == filemode.Dir && !atHead {
+		return fileHistoryState{}, nil
 	}
 	kind, supported := commitFileKind(entry.Mode)
 	if !supported {
@@ -186,6 +195,33 @@ func fileHistoryStateAt(ctx context.Context, commit *object.Commit,
 			"repository file history path has an unsupported file mode")
 	}
 	return fileHistoryState{exists: true, hash: entry.Hash, mode: entry.Mode, kind: kind}, nil
+}
+
+// FindEntry looks up each path prefix as a tree. When a prefix is an
+// ordinary file it returns the same error as a genuinely missing tree object.
+// Only treat the former as absence; a link, submodule or broken tree is not
+// evidence that a file was added or removed.
+func hasFileAncestor(tree *object.Tree, path string) bool {
+	for i, ch := range path {
+		if ch != '/' {
+			continue
+		}
+		prefix := path[:i]
+		entry, err := tree.FindEntry(prefix)
+		if err != nil {
+			return false
+		}
+		switch entry.Mode {
+		case filemode.Dir:
+			continue
+		case filemode.Regular, filemode.Executable, filemode.Deprecated:
+			_, err := tree.Size(prefix) // check the stored object without reading its contents
+			return err == nil
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 func fileHistoryStateChanged(previous fileHistoryState, current fileHistoryState) bool {
