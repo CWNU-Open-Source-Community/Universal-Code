@@ -120,3 +120,45 @@ func TestScheduledJobExactExpiryOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduledJobScopesSkipEarlierLiveAndUnconsented(t *testing.T) {
+	whole := time.Date(2026, 3, 4, 0, 0, 3, 0, time.UTC)
+	st, err := store.Open(filepath.Join(t.TempDir(), "scope.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	run := createScheduledStoreRun(t, st)
+	service := application.NewScheduledJobService(st).WithClock(&storeScheduledClock{now: whole})
+	makeJob := func(wake time.Time, key string, consent bool) string {
+		r := scheduledStoreRequest(run.ID, wake)
+		r.OperationKey = "precision-scope-" + key
+		r.MaxModelCalls = 0
+		if consent {
+			r.ObservationConsentVersion = domain.ScheduledJobObservationConsentVersion
+		}
+		res, err := service.Create(t.Context(), r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Job.ID
+	}
+	leased := makeJob(whole, "live", true)
+	_, l, ok, err := st.ClaimDueObservationScheduledJob(t.Context(), "first", whole)
+	if err != nil || !ok || l.JobID != leased {
+		t.Fatalf("initial lease: %+v %v", l, err)
+	}
+	makeJob(whole, "unconfirmed", false)
+	after := whole.Add(time.Second + time.Nanosecond)
+	first := makeJob(after, "allowed-a", true)
+	second := makeJob(after, "allowed-b", true)
+	if second < first {
+		first, second = second, first
+	}
+	for _, want := range []string{first, second} {
+		_, l, ok, err := st.ClaimDueObservationScheduledJob(t.Context(), "second", after)
+		if err != nil || !ok || l.JobID != want {
+			t.Fatalf("wrong eligible tie winner: got %s want %s %v", l.JobID, want, err)
+		}
+	}
+}
