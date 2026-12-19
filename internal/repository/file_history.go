@@ -89,7 +89,7 @@ func InspectFileHistory(ctx context.Context, root string, workspaceID string,
 	if err := ctx.Err(); err != nil {
 		return FileHistory{}, err
 	}
-	_, repo, available, err := openExactRepository(ctx, root)
+	resolvedRoot, repo, available, err := openExactRepository(ctx, root)
 	if err != nil {
 		return FileHistory{}, err
 	}
@@ -112,6 +112,10 @@ func InspectFileHistory(ctx context.Context, root string, workspaceID string,
 		return FileHistory{}, apperror.New(apperror.CodeFailedPrecondition,
 			"repository file history commit could not be inspected")
 	}
+	shallow, err := shallowHistoryBoundaries(ctx, resolvedRoot)
+	if err != nil {
+		return FileHistory{}, err
+	}
 	for base.ScannedCommitCount < MaxFileHistoryCommitScan {
 		if err := ctx.Err(); err != nil {
 			return FileHistory{}, err
@@ -120,6 +124,11 @@ func InspectFileHistory(ctx context.Context, root string, workspaceID string,
 		current, err := fileHistoryStateAt(ctx, commit, canonical)
 		if err != nil {
 			return FileHistory{}, err
+		}
+		// No change can be attributed to the boundary without comparing its parent.
+		if len(commit.ParentHashes) > 0 && shallow[commit.Hash] {
+			base.Truncated = true
+			break
 		}
 		previous := fileHistoryState{}
 		var parent *object.Commit

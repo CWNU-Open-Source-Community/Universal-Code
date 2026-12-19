@@ -929,7 +929,10 @@ Native browser `EventSource` cannot attach the current Bearer header. The React/
 registered Workspace root. The projection is capped at 50 first-parent commits, 64
 returned local branches, and 1,024 scanned branch references. It excludes author
 identity, email, commit body, remote configuration, host root, subprocess, network,
-and hook data. Redirected or linked Git metadata fails closed.
+and hook data. For a shallow clone, history includes the local boundary commit and
+sets `truncated` when older parents are outside the available history. A missing
+parent not declared as a shallow boundary remains an error. Redirected or linked
+Git metadata fails closed.
 
 `GET /api/v1/workspaces/{workspace_id}/repository-commits/{object_id}` returns
 `repository_commit_detail.v1`. `object_id` must be one exact lowercase 40-character
@@ -978,8 +981,11 @@ the export digest before creating a local download.
 `GET /api/v1/workspaces/{workspace_id}/repository-file-history?path=...` requires
 exactly one canonical relative `path`. The pure-Go projection starts at current HEAD,
 walks first-parent history, scans at most 512 commits, and returns at most 50 commits
-where that exact path changed. Each item contains only object/time, a bounded redacted
-subject, added/modified/deleted status, previous/current kind, and content/mode-change
+where that exact path changed. At a shallow boundary whose parent is not part of
+this history, it returns known changes with `truncated: true` and does not guess
+whether the file was added or modified in the boundary commit. Each item contains
+only object/time, a bounded redacted subject, added/modified/deleted status,
+previous/current kind, and content/mode-change
 flags. It returns no raw blob, patch, identity/body, remote/root, rename inference, or
 authority, and performs no checkout, ref mutation, process, network, or hook action.
 
