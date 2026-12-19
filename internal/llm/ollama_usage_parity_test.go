@@ -18,6 +18,9 @@ func TestOllamaUsageParityAcrossStreamingModes(t *testing.T) {
 		{"reported_input_only", new(73), nil, 73, 200},
 		{"reported_output_only", nil, new(91), 0, 91},
 		{"reported_zero_input", new(0), new(91), 0, 91},
+		{"both_reported_zero", new(0), new(0), 0, 0},
+		{"zero_output_missing_input", nil, new(0), 0, 0},
+		{"zero_input_missing_output", new(0), nil, 0, 200},
 		{"both_reported", new(73), new(91), 73, 91},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
@@ -75,6 +78,9 @@ func TestOllamaUsageParityAcrossStreamingModes(t *testing.T) {
 			if terminal == nil || *terminal != normal.Usage {
 				t.Fatalf("same response, different usage: chat=%+v, stream=%+v", normal.Usage, terminal)
 			}
+			if normal.Usage.ZeroTokensReported != (fixture.name == "both_reported_zero") {
+				t.Fatalf("incorrect zero provenance: %+v", normal.Usage)
+			}
 			if normal.Usage.OutputTokens != fixture.wantOutput || (fixture.input != nil && normal.Usage.InputTokens != fixture.wantInput) || (fixture.input == nil && normal.Usage.InputTokens <= 0) {
 				t.Fatalf("wrong independent usage: %+v", normal.Usage)
 			}
@@ -110,5 +116,31 @@ func TestOllamaRejectsInvalidReportedUsage(t *testing.T) {
 		if !failed {
 			t.Fatalf("StreamChat accepted invalid token counts: (%d,1)", input)
 		}
+	}
+}
+
+func TestPersistedZeroUsageNeedsExplicitEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		known   bool
+	}{
+		{"legacy zero", `{"input_tokens":0,"output_tokens":0}`, false},
+		{"cache zero only", `{"cache_usage_reported":true}`, false},
+		{"explicit zero", `{"input_tokens":0,"output_tokens":0,"total_tokens":0,"zero_tokens_reported":true}`, true},
+		{"unattributed total", `{"total_tokens":1}`, false},
+		{"invalid explicit zero", `{"total_tokens":1,"zero_tokens_reported":true}`, false},
+		{"invalid cache", `{"cache_read_tokens":1,"zero_tokens_reported":true}`, false},
+		{"partial reported total", `{"input_tokens":1,"output_tokens":2}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var u Usage
+			if err := json.Unmarshal([]byte(tc.payload), &u); err != nil {
+				t.Fatal(err)
+			}
+			if got := u.TokensKnownForPricing(); got != tc.known {
+				t.Fatalf("known=%v, want %v", got, tc.known)
+			}
+		})
 	}
 }

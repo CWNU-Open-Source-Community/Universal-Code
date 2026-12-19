@@ -526,7 +526,8 @@ func ollamaUsage(promptEval, eval *int, outputBytes, messagesBytes int) Usage {
 	if eval != nil {
 		output = *eval
 	}
-	return Usage{InputTokens: input, OutputTokens: output, TotalTokens: input + output}
+	return Usage{InputTokens: input, OutputTokens: output, TotalTokens: input + output,
+		ZeroTokensReported: promptEval != nil && eval != nil && input == 0 && output == 0}
 }
 
 type ollamaChatRequest struct {

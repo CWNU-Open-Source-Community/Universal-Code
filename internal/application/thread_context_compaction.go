@@ -216,7 +216,7 @@ func (g *threadContextSummaryGenerator) generate(ctx context.Context, input cont
 	var text string
 	var usage *llm.Usage
 	if received != nil {
-		if received.Usage.Validate() == nil && (received.Usage.InputTokens > 0 || received.Usage.OutputTokens > 0 || received.Usage.TotalTokens > 0) {
+		if received.Usage.Validate() == nil && (received.Usage.InputTokens > 0 || received.Usage.OutputTokens > 0 || received.Usage.TotalTokens > 0 || received.Usage.ZeroTokensReported) {
 			copy := received.Usage
 			if copy.TotalTokens == 0 {
 				copy.TotalTokens = copy.InputTokens + copy.OutputTokens

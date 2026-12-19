@@ -58,16 +58,17 @@ func (s *SQLiteStore) GetModelUsage(ctx context.Context, runID string) (domain.M
 	return result, rows.Err()
 }
 
-func sameModelCacheUsage(a, b *llm.Usage) bool {
+func sameModelUsageDetails(a, b *llm.Usage) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
-	return a.CacheReadTokens == b.CacheReadTokens && a.CacheCreationTokens == b.CacheCreationTokens &&
+	return a.ZeroTokensReported == b.ZeroTokensReported &&
+		a.CacheReadTokens == b.CacheReadTokens && a.CacheCreationTokens == b.CacheCreationTokens &&
 		a.CacheCreation5mTokens == b.CacheCreation5mTokens && a.CacheCreation1hTokens == b.CacheCreation1hTokens &&
 		a.CacheCreationBreakdownKnown == b.CacheCreationBreakdownKnown && a.CacheUsageReported == b.CacheUsageReported
 }
 
-func requireFanoutCacheUsageReplayTx(ctx context.Context, tx *sql.Tx, runID, executionID string, ordinal, attempt int, usage *llm.Usage) error {
+func requireFanoutUsageDetailsReplayTx(ctx context.Context, tx *sql.Tx, runID, executionID string, ordinal, attempt int, usage *llm.Usage) error {
 	var encoded sql.NullString
 	if err := tx.QueryRowContext(ctx, `SELECT json_extract(payload_json,'$.usage') FROM run_events
 		WHERE run_id=? AND source='readonly_fanout' AND subject_id=? AND json_extract(payload_json,'$.attempt')=?
@@ -83,11 +84,11 @@ func requireFanoutCacheUsageReplayTx(ctx context.Context, tx *sql.Tx, runID, exe
 		}
 	} else if usage != nil {
 		// Earlier fan-out events retained only relational input/output/total.
-		// Their absence of cache details remains compatible with plain usage.
+		// Their absent usage details remain compatible with plain usage.
 		prior = &llm.Usage{}
 	}
-	if !sameModelCacheUsage(prior, usage) {
-		return apperror.New(apperror.CodeConflict, "read-only fan-out cache usage replay differs from its durable record")
+	if !sameModelUsageDetails(prior, usage) {
+		return apperror.New(apperror.CodeConflict, "read-only fan-out usage details replay differs from its durable record")
 	}
 	return nil
 }

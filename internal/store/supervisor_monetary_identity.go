@@ -51,9 +51,7 @@ func supervisorAccountingUsageAcknowledgedTx(ctx context.Context, tx *sql.Tx, ru
 }
 
 func supervisorModelUsageUnknown(usage llm.Usage) bool {
-	return usage.InputTokens < 0 || usage.OutputTokens < 0 || usage.TotalTokens < 0 ||
-		(usage.InputTokens == 0 && usage.OutputTokens == 0 && usage.TotalTokens == 0) ||
-		usage.TotalTokens-usage.InputTokens > usage.OutputTokens
+	return !usage.TokensKnownForPricing()
 }
 
 // A failed/aborted response may still carry known billable usage. This path
