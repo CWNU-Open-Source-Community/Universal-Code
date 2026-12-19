@@ -224,20 +224,67 @@ func readSearchDirectory(path string, limit int) ([]os.DirEntry, bool, error) {
 }
 
 func searchProjectedContent(content string, lowerQuery string) (int, string, bool) {
-	// Search one original line at a time. Unicode case mapping can change byte
-	// length, so offsets from a lower-cased copy must never slice the source.
 	for index, original := range strings.Split(content, "\n") {
-		if !strings.Contains(strings.ToLower(original), lowerQuery) {
+		line := strings.TrimSpace(original)
+		lower := strings.ToLower(line)
+		offset := strings.Index(lower, lowerQuery)
+		if offset < 0 {
 			continue
 		}
-		snippet := strings.TrimSpace(original)
-		if len([]byte(snippet)) > MaxSearchSnippetBytes {
-			projected, err := validExplorerUTF8Prefix([]byte(snippet), MaxSearchSnippetBytes)
-			if err == nil {
-				snippet = string(projected)
-			}
+		if len(line) <= MaxSearchSnippetBytes {
+			return index + 1, line, true
 		}
-		return index + 1, snippet, true
+		// Go's simple lowercase mapping preserves rune count, not byte length
+		// (e.g. K -> k or Ⱥ -> ⱥ). Recover both boundaries in the source.
+		start := bytesForRunes(line, utf8.RuneCountInString(lower[:offset]))
+		end := start + bytesForRunes(line[start:], utf8.RuneCountInString(lowerQuery))
+		return index + 1, searchMatchSnippet(line, start, end), true
 	}
 	return 0, "", false
+}
+
+func bytesForRunes(text string, count int) int {
+	offset := 0
+	for range count {
+		_, size := utf8.DecodeRuneInString(text[offset:])
+		offset += size
+	}
+	return offset
+}
+
+func searchMatchSnippet(line string, start, end int) string {
+	// Keep the complete original match first: even 128 four-byte runes fit
+	// exactly. Mark omitted context only when space remains for the marker.
+	const omission = "…"
+	budget := MaxSearchSnippetBytes - (end - start)
+	leftMark, rightMark := "", ""
+	if start > 0 && budget >= len(omission) {
+		leftMark = omission
+		budget -= len(omission)
+	}
+	if end < len(line) && budget >= len(omission) {
+		rightMark = omission
+		budget -= len(omission)
+	}
+
+	// A short lead-in keeps the hit visible in the one-line Explorer row.
+	const maxLeadBytes = 24
+	left := start - min(start, budget, maxLeadBytes)
+	for !utf8.RuneStart(line[left]) {
+		left++
+	}
+	budget -= start - left
+	if left == 0 {
+		budget += len(leftMark)
+		leftMark = ""
+	}
+	right := min(len(line), end+budget)
+	if right == len(line) {
+		rightMark = ""
+	} else {
+		for !utf8.RuneStart(line[right]) {
+			right--
+		}
+	}
+	return leftMark + line[left:right] + rightMark
 }
