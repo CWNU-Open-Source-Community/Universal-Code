@@ -988,6 +988,11 @@ only object/time, a bounded redacted subject, added/modified/deleted status,
 previous/current kind, and content/mode-change
 flags. It returns no raw blob, patch, identity/body, remote/root, rename inference, or
 authority, and performs no checkout, ref mutation, process, network, or hook action.
+A directory at HEAD is not a file-history target. If a file path was a directory
+in an older commit, the file is absent for that interval: changing from file to
+directory records a deletion, changing back records an addition, and edits inside
+the directory do not appear as file changes. If an ancestor is an ordinary file, the nested path
+is absent at that revision, including at HEAD when inspecting a deleted file.
 
 `GET /api/v1/workspaces/{workspace_id}/repository-commit-comparison` requires exactly
 one `base_object_id` and one `head_object_id`. Both must be lowercase 40-character local
