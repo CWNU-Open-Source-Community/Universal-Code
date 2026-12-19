@@ -2111,7 +2111,7 @@ For a Run-bound Session, the activity pane reads Plan/Delivery state, WorkItems,
 
 The interactive TUI polls only the local Store and never starts a Run by polling. It reads at most 32 new events per batch, keeps the most recent 50 in the panel, validates contiguous sequence plus exact Run/Mission binding, and refreshes the composite Session/tool/Run/FileEdit projection only when durable events arrive. Each refresh compares the event tail before and after all reads and retries up to eight times if a concurrent transaction lands in the middle. A stale asynchronous result cannot overwrite a newer manual/action refresh; a terminal Run stops polling. Event payloads are not rendered, Finding details and Evidence remain on the existing CLI/Web detail surfaces, and all displayed C0/DEL terminal controls are converted to visible text.
 
-TUI text layout uses terminal-cell-aware grapheme wrapping, so wide Unicode text does not break panel boundaries.
+TUI text layout uses terminal-cell-aware grapheme wrapping. Messages and activity sit side by side in wide terminals and stack in a standard 80×24 terminal, keeping the input and status visible. In a very short window only the focused pane is shown; press `Tab` to switch. Resizing does not discard the draft.
 
 When a session has an attached workspace, the TUI side panel shows workspace identity, root path, and lightweight counts for `attachments`, `scripts`, `outputs`, `logs`, and `writeups`. This is metadata only; the panel does not read file contents.
 

@@ -295,10 +295,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyActionResult(msg.result)
 		return m, nil
 	case tea.WindowSizeMsg:
-		m.width = msg.Width
-		m.height = msg.Height
-		m.input.Width = max(20, msg.Width-4)
+		m.resize(msg.Width, msg.Height)
 	case tea.KeyMsg:
+		if terminalTooSmall(m.width, m.height) && msg.Type != tea.KeyCtrlC && msg.Type != tea.KeyCtrlX {
+			return m, nil
+		}
 		if m.editDetailOpen {
 			switch msg.String() {
 			case "ctrl+c":
@@ -454,45 +455,45 @@ func (m *Model) View() string {
 	return m.Snapshot()
 }
 
+func (m *Model) resize(width, height int) {
+	m.width, m.height = width, height
+	// Leave room for padding, the prompt and the text input cursor cell.
+	inputWidth := max(1, width-inputStyle.GetHorizontalFrameSize()-3)
+	if m.input.Width != inputWidth {
+		cursor := m.input.Position()
+		m.input.Width = inputWidth
+		// Reflow the editor even if the cursor was inside the old viewport.
+		m.input.CursorEnd()
+		m.input.SetCursor(cursor)
+	}
+}
+
 func (m *Model) Snapshot() string {
+	if terminalTooSmall(m.width, m.height) {
+		if m.busy && m.activeCalls != nil && m.width > 0 && m.height > 0 {
+			return ansi.Truncate("Ctrl+X: cancel | resize terminal", m.width, "")
+		}
+		return resizeNotice(m.width, m.height)
+	}
 	if m.editDetailOpen {
 		return m.renderEditDetailScreen()
 	}
-	width := max(80, m.width)
-	height := max(24, m.height)
-	contentHeight := max(8, height-8)
-	sideWidth := 34
-	messageWidth := width - sideWidth - 6
-	if width < 110 {
-		messageWidth = width - 4
-		sideWidth = width - 4
-	}
-
+	width := m.width
 	headerText := fmt.Sprintf("Universal-Code  session=%s  route=%s", m.session.ID, m.session.Route)
 	if m.runContext.Found {
 		headerText = fmt.Sprintf("Universal-Code  run=%s  status=%s  mode=%s/%s  session=%s  route=%s",
 			m.runContext.Run.ID, m.runContext.Run.Status, m.runContext.Mode.Surface,
 			m.runContext.Mode.Phase, m.session.ID, m.session.Route)
 	}
-	header := headerStyle.Width(width).Render(truncate(headerText, max(20, width-2)))
-	messages := panelStyle.Width(messageWidth).Height(contentHeight).Render(m.renderMessages(messageWidth-2, contentHeight-2))
-	workspaceHeight := min(8, max(6, contentHeight/3))
-	toolHeight := max(6, contentHeight-workspaceHeight-1)
-	workspace := panelStyle.Width(sideWidth).Height(workspaceHeight).Render(m.renderWorkspace(sideWidth-2, workspaceHeight-2))
-	tools := panelStyle.Width(sideWidth).Height(toolHeight).Render(m.renderActivity(sideWidth-2, toolHeight-2))
-	sidebar := lipgloss.JoinVertical(lipgloss.Left, workspace, tools)
-	body := lipgloss.JoinHorizontal(lipgloss.Top, messages, "  ", sidebar)
-	if width < 110 {
-		body = lipgloss.JoinVertical(lipgloss.Left, messages, workspace, tools)
-	}
+	header := bar(headerStyle, width, headerText)
 	inputPrefix := "> "
 	if m.focus == focusTools {
 		inputPrefix = "  "
 	}
-	input := inputStyle.Width(width).Render(inputPrefix + m.input.View())
-	status := statusStyle.Width(width).Render(m.statusLine())
-	footer := footerStyle.Width(width).Render(footerHelp(width))
-	return lipgloss.JoinVertical(lipgloss.Left, header, body, input, status, footer)
+	input := inputStyle.Width(width).Render(ansi.Truncate(inputPrefix+m.input.View(), width-inputStyle.GetHorizontalFrameSize(), ""))
+	status := bar(statusStyle, width, m.statusLine())
+	footer := bar(footerStyle, width, footerHelp(width))
+	return lipgloss.JoinVertical(lipgloss.Left, header, m.renderBody(), input, status, footer)
 }
 
 func (m *Model) Submit(ctx context.Context, input string) error {
@@ -566,14 +567,12 @@ func (m *Model) ToggleFocus() {
 }
 
 func (m *Model) ScrollMessages(delta int) {
-	m.messageScroll += delta
-	if m.messageScroll < 0 {
-		m.messageScroll = 0
+	width, height := m.layout().messages.inner()
+	if width <= 0 || height <= 1 {
+		return
 	}
-	maxScroll := max(0, len(m.messageLines(80))-1)
-	if m.messageScroll > maxScroll {
-		m.messageScroll = maxScroll
-	}
+	maxScroll := max(0, len(m.messageLines(width))-(height-1))
+	m.messageScroll = min(max(0, m.messageScroll+delta), maxScroll)
 	m.status = fmt.Sprintf("message scroll: %d", m.messageScroll)
 }
 
@@ -1036,9 +1035,12 @@ func (m *Model) applyActionResult(result actionResult) {
 }
 
 func (m *Model) renderMessages(width int, height int) string {
-	lines := []string{m.messageTitle()}
 	messageLines := m.messageLines(width)
-	lines = append(lines, windowFromBottom(messageLines, max(0, height-1), m.messageScroll)...)
+	// Rewrapping on resize can reduce the number of scrollable rows.
+	visible := max(0, height-1)
+	m.messageScroll = min(m.messageScroll, max(0, len(messageLines)-visible))
+	lines := []string{m.messageTitle()}
+	lines = append(lines, windowFromBottom(messageLines, visible, m.messageScroll)...)
 	return strings.Join(lines, "\n")
 }
 
@@ -1150,7 +1152,8 @@ func (m *Model) renderTools(width int, height int) string {
 		lines = append(lines, "none")
 		return strings.Join(windowTop(lines, height+1), "\n")
 	}
-	visible := max(1, height-len(lines))
+	// Each tool uses two lines; reserve the selected tool's output line.
+	visible := max(1, (height-len(lines)-1)/2)
 	m.ensureSelectedVisible(visible)
 	end := min(len(m.toolRuns), m.toolScroll+visible)
 	for i := m.toolScroll; i < end; i++ {
@@ -1178,7 +1181,7 @@ func (m *Model) renderWorkItems(width int, height int) string {
 		lines = append(lines, "none")
 		return strings.Join(lines, "\n")
 	}
-	visible := max(1, height-2)
+	visible := max(1, height-len(lines)-1) // selected work item detail
 	m.ensureWorkItemVisible(visible)
 	end := min(len(m.runContext.WorkItems), m.workItemScroll+visible)
 	for index := m.workItemScroll; index < end; index++ {
@@ -1214,7 +1217,7 @@ func (m *Model) renderNotes(width int, height int) string {
 		lines = append(lines, "none")
 		return strings.Join(lines, "\n")
 	}
-	visible := max(1, height-3)
+	visible := max(1, height-len(lines)-2) // selected note metadata and content
 	m.ensureNoteVisible(visible)
 	end := min(len(m.runContext.Notes), m.noteScroll+visible)
 	for index := m.noteScroll; index < end; index++ {
@@ -1253,7 +1256,7 @@ func (m *Model) renderToolRounds(width int, height int) string {
 	}
 	m.normalizeActivitySelection()
 	detailLines := len(m.runContext.ToolRounds[m.selectedRound].Calls)
-	visible := max(1, height+1-len(lines)-detailLines)
+	visible := max(1, height-len(lines)-detailLines)
 	m.ensureRoundVisible(visible)
 	end := min(len(m.runContext.ToolRounds), m.roundScroll+visible)
 	for index := m.roundScroll; index < end; index++ {

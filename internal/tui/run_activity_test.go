@@ -15,7 +15,7 @@ import (
 
 func TestRunActivityViewsRenderEventsAgentsAndFindings(t *testing.T) {
 	now := time.Date(2026, 7, 13, 12, 0, 0, 0, time.UTC)
-	model := &Model{focus: focusTools, runContext: runContext{
+	model := &Model{width: 80, height: 24, focus: focusTools, runContext: runContext{
 		Found: true,
 		Run: domain.Run{ID: "run-view", MissionID: "mission-view",
 			SessionID: "session-view", Status: domain.RunRunning},
@@ -98,7 +98,7 @@ func TestRunActivityProjectsPlanDeliveryAsReadOnly(t *testing.T) {
 		Items: []domain.PlanDeliverySelectionItem{{Ordinal: 1, ModuleOrdinal: 1,
 			WorkItemID: "work-plan-one"}, {Ordinal: 2, ModuleOrdinal: 2,
 			WorkItemID: "work-plan-two"}}}
-	model := &Model{focus: focusTools, activityView: activityPlan, runContext: runContext{
+	model := &Model{width: 80, height: 24, focus: focusTools, activityView: activityPlan, runContext: runContext{
 		Found: true, Run: domain.Run{ID: "run-plan", MissionID: "mission-plan",
 			SessionID: "session-plan", Status: domain.RunPaused},
 		Mode: domain.RunModeSnapshot{ID: "mode-plan", Revision: 3,
