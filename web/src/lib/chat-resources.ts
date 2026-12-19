@@ -88,19 +88,30 @@ export function resourceErrorMessage(value: unknown, t: LocaleText): string {
 
 export function parseProjectFileLink(href: string): FileLinkTarget | null {
   if (!href || href.startsWith("//") || /^[#?]/u.test(href) || /[\u0000-\u001f\u007f]/u.test(href)) return null;
-  let raw: string;
-  try { raw = decodeURIComponent(href); } catch { return null; }
+  // Split the URL fragment before decoding: %23 belongs to the filename, even in "notes%23L2".
+  const hash = href.indexOf("#");
+  let raw: string, fragment: string | undefined;
+  try {
+    raw = decodeURIComponent(hash < 0 ? href : href.slice(0, hash));
+    if (hash >= 0) fragment = decodeURIComponent(href.slice(hash + 1));
+  } catch { return null; }
   if (/^file:/iu.test(raw)) {
     if (!/^file:\/\/\//iu.test(raw)) return null;
     raw = raw.slice(7).replace(/^\/([a-z]:)/iu, "$1");
   }
   let line: number | undefined;
-  const location = /(?:#L|:)(\d+)(?::\d+)?(?:-L?\d+)?$/iu.exec(raw);
-  if (location) { line = Number(location[1]); raw = raw.slice(0, location.index); }
+  if (fragment !== undefined) {
+    const location = /^L(\d+)(?::\d+)?(?:-L?\d+)?$/iu.exec(fragment);
+    if (!location) return null;
+    line = Number(location[1]);
+  } else {
+    const location = /:(\d+)(?::\d+)?(?:-L?\d+)?$/iu.exec(raw);
+    if (location) { line = Number(location[1]); raw = raw.slice(0, location.index); }
+  }
   if (line !== undefined && (!Number.isSafeInteger(line) || line < 1)) return null;
   if (/^[a-z][a-z\d+.-]*:/iu.test(raw) && !/^[a-z]:[\\/]/iu.test(raw)) return null;
   raw = raw.replace(/\\/gu, "/").replace(/^(\.\/)+/u, "");
-  if (!raw || raw === "." || raw.split("/").includes("..") || /[?#]/u.test(raw)) return null;
+  if (!raw || raw === "." || raw.split("/").includes("..") || /[?\u0000-\u001f\u007f]/u.test(raw)) return null;
   return { path: raw, line };
 }
 
