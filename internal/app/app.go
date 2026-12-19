@@ -1300,7 +1300,12 @@ func reorderFlags(args []string, takesValue map[string]bool) []string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
-			rest = append(rest, args[i:]...)
+			// FlagSet stops at the first operand. Only give it the terminator
+			// if there is no earlier operand; otherwise it becomes user data.
+			if len(rest) == 0 {
+				flags = append(flags, "--")
+			}
+			rest = append(rest, args[i+1:]...)
 			break
 		}
 		if strings.HasPrefix(arg, "-") && len(arg) > 1 {

@@ -1369,6 +1369,8 @@ curl.exe -N -H "Authorization: Bearer $env:UNIVERSAL_CODE_API_TOKEN" http://127.
 
 ```powershell
 universal-code todo create <run-id> "inspect parser" --priority high --owner reviewer
+# End option parsing before a title that starts with a flag name.
+universal-code todo create <run-id> --priority high -- --priority rollout
 universal-code todo create <run-id> "root-owned plan" --owner-agent <agent-id>
 universal-code todo create <run-id> "write tests" --depends-on <work-id> --acceptance "tests pass"
 universal-code todo list <run-id>
