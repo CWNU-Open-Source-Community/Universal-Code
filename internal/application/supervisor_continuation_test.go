@@ -171,7 +171,7 @@ func TestSupervisorSegmentContinuationKeepsVerifiedScreenshotsAcrossTwoBoundarie
 		if err != nil {
 			t.Fatal(err)
 		}
-		next, err := runner.continueSupervisorSegment(t.Context(), turn, p, req, p.layout, prior, nil, supervisorSegmentBoundaryState{Reached: true, MaxRoundsReached: true})
+		next, err := runner.continueSupervisorSegment(t.Context(), turn, p, req, p.layout, prior, nil, supervisorSegmentBoundaryState{Reached: true, MaxRoundsReached: true}, supervisorSegmentWork{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -301,7 +301,7 @@ func TestSupervisorSegmentContinuationKeepsTextOnlyBrowserEvidence(t *testing.T)
 	}
 	full := supervisorSegmentBoundaryState{Reached: true, MaxRoundsReached: true}
 	advance := func() supervisorSegmentContinuation {
-		next, err := runner.continueSupervisorSegment(t.Context(), turn, p, req, p.layout, supervisorSegmentContinuation{}, nil, full)
+		next, err := runner.continueSupervisorSegment(t.Context(), turn, p, req, p.layout, supervisorSegmentContinuation{}, nil, full, supervisorSegmentWork{})
 		if err != nil {
 			t.Fatal(err)
 		}

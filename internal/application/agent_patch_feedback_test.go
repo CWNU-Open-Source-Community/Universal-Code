@@ -49,6 +49,28 @@ func TestAgentPatchBatchConflictsUseOnlyTheDraftBeforeFailure(t *testing.T) {
 	}
 }
 
+func TestAgentPatchBatchIdentifiesOnlyMatchedDraftPrefix(t *testing.T) {
+	edits := []toolgateway.WorkspaceReplacement{
+		{OldText: "private-a", NewText: "private-b", ExpectedOccurrences: 1},
+		{OldText: "private-b", NewText: "private-c", ExpectedOccurrences: 1},
+		{OldText: "missing", NewText: "private-d", ExpectedOccurrences: 1},
+	}
+	for _, initial := range []string{"private-a", "unrelated"} {
+		got, err := applyWorkspaceReplacements(initial, edits)
+		if got != "" || apperror.CodeOf(err) != apperror.CodeConflict {
+			t.Fatalf("unexpected partial edit or result: %q %v", got, err)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "No changes were written") || strings.Contains(msg, "private") ||
+			strings.Contains(msg, "missing") || strings.Contains(msg, "stands alone") != (initial == "private-a") {
+			t.Fatalf("incorrect conflict guidance: %s", msg)
+		}
+		if initial == "private-a" && !strings.Contains(msg, "Draft matched through edit 2.") {
+			t.Fatalf("missing draft progress: %s", msg)
+		}
+	}
+}
+
 func TestAgentPatchBatchDiagnosticIsBounded(t *testing.T) {
 	edits := make([]toolgateway.WorkspaceReplacement, 64)
 	for i := range edits {

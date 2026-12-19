@@ -24,6 +24,7 @@ type supervisorSegmentContinuation struct {
 	checkpoint                      domain.SupervisorCheckpoint
 	rounds                          int
 	requiresRecall                  bool
+	work                            supervisorSegmentWork
 	screenAuthority                 string
 	screenVision                    llm.VisionSupport
 	user                            session.Message
@@ -34,6 +35,107 @@ type supervisorSegmentContinuation struct {
 }
 
 func (c supervisorSegmentContinuation) active() bool { return len(c.messages) != 0 }
+
+// Track the bounded, active board using the same store snapshot already
+// refreshed after each batch. A tool result is an observation, never a grant
+// to replay the mutation or to bypass a new model's tool selection.
+type supervisorSegmentWork struct {
+	items                 []domain.WorkItem
+	created, transitioned bool
+	changed, invalid      bool
+}
+
+func (w supervisorSegmentWork) tracked() bool { return w.created || w.transitioned }
+
+func (w supervisorSegmentWork) offered(tools []llm.ToolSpec) bool {
+	return (!w.created || supervisorOffersTool(tools, string(toolgateway.WorkItemCreateTool))) &&
+		(!w.transitioned || supervisorOffersTool(tools, string(toolgateway.WorkItemTransitionTool)))
+}
+
+func supervisorBoardMutation(call domain.SupervisorToolCall) bool {
+	return call.ToolName == string(toolgateway.WorkItemCreateTool) || call.ToolName == string(toolgateway.WorkItemTransitionTool)
+}
+
+// A version gap, another owner's mutation, or any other unexplained change
+// requires fresh context. At the query limit the active set may be incomplete.
+func (w *supervisorSegmentWork) observe(turn domain.SupervisorTurn, calls []domain.SupervisorToolCall, current []domain.WorkItem) bool {
+	same := reflect.DeepEqual(w.items, current)
+	if !slices.ContainsFunc(calls, supervisorBoardMutation) {
+		return same
+	}
+	if len(w.items) >= maxSupervisorWorkItems || len(current) >= maxSupervisorWorkItems {
+		return false
+	}
+	type entry struct {
+		owner   string
+		status  domain.WorkItemStatus
+		version int64
+	}
+	expected := make(map[string]entry, len(w.items))
+	for _, item := range w.items {
+		if item.RunID != turn.Run.ID {
+			return false
+		}
+		expected[item.ID] = entry{item.OwnerAgentID, item.Status, item.Version}
+	}
+	for _, call := range calls {
+		if !supervisorBoardMutation(call) {
+			continue
+		}
+		var receipt supervisorToolResultEnvelope
+		if call.RunID != turn.Run.ID || call.Turn != turn.Checkpoint.NextTurn || call.AttemptID != turn.Checkpoint.AttemptID ||
+			call.AgentID == "" || call.AgentID != turn.Agent.ID || call.AgentAttemptID != call.AttemptID ||
+			call.Status != domain.SupervisorToolCompleted || call.ErrorCode != "" ||
+			json.Unmarshal([]byte(call.ResultJSON), &receipt) != nil || receipt.Version != supervisorToolResultVersion ||
+			receipt.Tool != call.ToolName || receipt.Status != string(call.Status) || receipt.Truncated || receipt.Code != "" {
+			return false
+		}
+		if call.ToolName == string(toolgateway.WorkItemCreateTool) {
+			id := receipt.Metadata["entity_id"]
+			if id == "" || expected[id].version != 0 || receipt.Metadata["entity_kind"] != "work_item" ||
+				receipt.Metadata["status"] != string(domain.WorkItemPending) || receipt.Metadata["version"] != "1" {
+				return false
+			}
+			expected[id] = entry{call.AgentID, domain.WorkItemPending, 1}
+			w.created = true
+			continue
+		}
+		var input toolgateway.WorkItemTransitionInput
+		var output toolgateway.WorkItemTransitionResult
+		if json.Unmarshal([]byte(call.PayloadJSON), &input) != nil || json.Unmarshal([]byte(receipt.Stdout), &output) != nil ||
+			input.WorkItemID != output.WorkItemID || input.Status != output.Status || !domain.ValidWorkItemStatus(output.Status) {
+			return false
+		}
+		old, found := expected[input.WorkItemID]
+		if !found || old.owner != call.AgentID || old.version != input.ExpectedVersion {
+			return false
+		}
+		if old.status != output.Status {
+			old.version++
+		}
+		if old.version != output.Version {
+			return false
+		}
+		old.status = output.Status
+		if output.Status == domain.WorkItemCompleted || output.Status == domain.WorkItemCancelled {
+			delete(expected, input.WorkItemID)
+		} else {
+			expected[input.WorkItemID] = old
+		}
+		w.transitioned = true
+	}
+	for _, item := range current {
+		if item.RunID != turn.Run.ID || expected[item.ID] != (entry{item.OwnerAgentID, item.Status, item.Version}) {
+			return false
+		}
+		delete(expected, item.ID)
+	}
+	if len(expected) != 0 {
+		return false
+	}
+	w.items, w.changed = current, w.changed || !same
+	return true
+}
 
 // An advisory delivered with the previous segment's final result belongs
 // beside that result on subsequent requests, even for browser or skill
@@ -99,6 +201,15 @@ func (c *supervisorSegmentContinuation) take(turn domain.SupervisorTurn, p *agen
 	history := p.context.history
 	layout := p.layout
 	layout.HistoryCount -= added
+	if prior.work.tracked() {
+		if !prior.work.offered(p.request.Tools) || !reflect.DeepEqual(prior.work.items, p.context.workItems) ||
+			len(p.context.notes) != 0 {
+			return supervisorSegmentContinuation{}
+		}
+		// The active board can appear or disappear. Compare it separately,
+		// without exempting notes or other memory from the prefix check.
+		layout.currentWorkCount = prior.layout.currentWorkCount
+	}
 	if layout != prior.layout || len(history) < added {
 		return supervisorSegmentContinuation{}
 	}
@@ -116,16 +227,35 @@ func (c *supervisorSegmentContinuation) take(turn domain.SupervisorTurn, p *agen
 	end := layout.HistoryStart + layout.HistoryCount
 	input := end + layout.currentWorkCount
 	fresh := p.request.Messages
+	freshInput := end + added + p.layout.currentWorkCount
 	base := prior.messages[:len(prior.messages)-2*prior.rounds]
-	if len(fresh) != len(base)+added+1 || input >= len(base) ||
+	if len(fresh)-freshInput != len(base)-input+1 || input >= len(base) ||
 		!reflect.DeepEqual(fresh[:end], base[:end]) ||
-		!reflect.DeepEqual(fresh[end+added:input+added], base[end:input]) ||
-		!reflect.DeepEqual(fresh[input+added], llm.Message{Role: "user", Content: p.input.modelInput}) {
+		!reflect.DeepEqual(fresh[freshInput], llm.Message{Role: "user", Content: p.input.modelInput}) {
+		return supervisorSegmentContinuation{}
+	}
+	currentWork := fresh[end+added : freshInput]
+	if prior.work.tracked() {
+		board := supervisorWorkBoardContext(p.context.workItems, true)
+		if len(p.context.workItems) == 0 {
+			if len(currentWork) != 0 {
+				return supervisorSegmentContinuation{}
+			}
+			board = `{"version":"work_board.v1","active_count":0,"included_count":0,"omitted_count":0,"items":[]}`
+		} else if board == "" || !reflect.DeepEqual(currentWork, []llm.Message{{Role: "user", Content: board}}) {
+			return supervisorSegmentContinuation{}
+		}
+		if prior.work.changed {
+			prior.messages = slices.Clone(prior.messages)
+			last := &prior.messages[len(prior.messages)-1]
+			last.Content += "\nLatest Run work board. This replaces earlier board snapshots. Later work item receipts take precedence.\n" + board
+		}
+	} else if !reflect.DeepEqual(currentWork, base[end:input]) {
 		return supervisorSegmentContinuation{}
 	}
 	// Pinned project commands follow the operator input but precede the
 	// receipt. Other guidance may follow it. Remove only this exact receipt.
-	after := fresh[input+added+1:]
+	after := fresh[freshInput+1:]
 	evidence := toolBoundaryEvidenceMessage(turn.Run.SessionID, cp.AttemptID, p.input.boundaryContext)
 	i := slices.IndexFunc(after, func(m llm.Message) bool { return reflect.DeepEqual(m, evidence) })
 	if i < 0 || !reflect.DeepEqual(after[:i], base[input+1:input+1+i]) ||
@@ -149,12 +279,13 @@ func (c *supervisorSegmentContinuation) take(turn domain.SupervisorTurn, p *agen
 // opaque reasoning and all images other than verified browser evidence.
 func (s *AgentRunner) continueSupervisorSegment(ctx context.Context, turn domain.SupervisorTurn, p *agentTurnPreparation,
 	request llm.ChatRequest, layout modelContextLayout, prior supervisorSegmentContinuation, views supervisorEditViews,
-	boundary supervisorSegmentBoundaryState,
+	boundary supervisorSegmentBoundaryState, work supervisorSegmentWork,
 ) (supervisorSegmentContinuation, error) {
 	var empty supervisorSegmentContinuation
 	store, ok := s.store.(supervisorSegmentStore)
 	cp, budget := turn.Checkpoint, turn.Run.Budget
-	if !ok || !boundary.MaxRoundsReached || boundary.ToolBudgetZero || boundary.ContextPressure ||
+	if !ok || work.invalid || !work.offered(request.Tools) || (work.tracked() && len(p.context.notes) != 0) ||
+		!boundary.MaxRoundsReached || boundary.ToolBudgetZero || boundary.ContextPressure ||
 		!p.context.threadEndTurn || !turn.OperatorSteering || turn.ApprovalContinuation || (turn.Recovered && !prior.active()) ||
 		p.codingReplayBinding == "" || p.tools.standardCode != nil || len(request.Tools) == 0 ||
 		cp.NextTurn >= budget.MaxTurns || (budget.MaxTokens > 0 && cp.TotalTokens >= budget.MaxTokens) ||
@@ -189,6 +320,9 @@ func (s *AgentRunner) continueSupervisorSegment(ctx context.Context, turn domain
 				continue
 			}
 			hasEvidence = true
+			if supervisorBoardMutation(call) && work.tracked() {
+				continue
+			}
 			if !codingReplayTool(call.ToolName) && name != toolgateway.SkillReadTool && !toolgateway.IsBrowserActionTool(name) {
 				return empty, nil
 			}
@@ -229,7 +363,7 @@ func (s *AgentRunner) continueSupervisorSegment(ctx context.Context, turn domain
 	return supervisorSegmentContinuation{
 		checkpoint: next, rounds: prior.rounds + len(p.toolRounds), user: user, attempts: append(prior.attempts, cp.AttemptID),
 		binding: p.codingReplayBinding, permission: p.tools.permission.ID, budgetFact: boundary.toolBudgetFact(),
-		messages: request.Messages, layout: layout, requiresRecall: requiresRecall,
+		messages: request.Messages, layout: layout, requiresRecall: requiresRecall, work: work,
 		screenAuthority: screenAuthority, screenVision: screenVision,
 	}, nil
 }

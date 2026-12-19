@@ -773,6 +773,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 	}
 	result = preparedResult
 	prior := continuation.take(turn, prepared)
+	work := prior.work
+	work.items, work.changed = prepared.context.workItems, false
 	request := prepared.request
 	baseRequest := request
 	if len(prepared.toolRounds) > 0 {
@@ -996,6 +998,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			return result, s.recordFailure(ctx, &result, permissionErr, 0)
 		}
 		if changed {
+			work.invalid = true
 			if err := rebuildHistoryRequest(false); err != nil {
 				return result, s.recordFailure(ctx, &result, err, 0)
 			}
@@ -1035,7 +1038,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			return result, s.recordFailure(ctx, &result, boundaryErr, 0)
 		}
 		if privateHistory || protocolRepair != 0 || receiptedRounds != 0 || awaitingInput != "" || awaitingChild != "" ||
-			!prior.screenshotsCurrent(prepared, s.router) {
+			!prior.work.offered(request.Tools) || !prior.screenshotsCurrent(prepared, s.router) {
 			prior = supervisorSegmentContinuation{}
 		}
 		replayInput := prepared.input.modelInput
@@ -1047,7 +1050,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		if boundary.MaxRoundsReached && !privateHistory && protocolRepair == 0 && receiptedRounds == 0 &&
 			awaitingInput == "" && awaitingChild == "" && toolFeedback.ToolRound < len(prepared.toolRounds) &&
 			len(prepared.toolRounds)+toolFeedback.RejectedRounds == domain.MaxSupervisorToolRounds {
-			next, advanceErr := s.continueSupervisorSegment(ctx, turn, prepared, modelRequest, modelContextLayout, prior, editViews, boundary)
+			next, advanceErr := s.continueSupervisorSegment(ctx, turn, prepared, modelRequest, modelContextLayout, prior, editViews, boundary, work)
 			if advanceErr != nil {
 				return result, apperror.Normalize(advanceErr)
 			}
@@ -1458,6 +1461,16 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 					editViews.remember(proposed, response.ToolCalls)
 				}
 				baseRequest.Metadata["active_work_items"] = fmt.Sprint(len(prepared.context.workItems))
+				if !work.invalid && !privateHistory && prepared.codingReplayBinding != "" && prepared.context.threadEndTurn &&
+					len(prepared.toolRounds) > 0 && !work.observe(turn, prepared.toolRounds[len(prepared.toolRounds)-1].Calls, prepared.context.workItems) {
+					// Use the newly loaded board immediately. An unrelated update
+					// cannot be inferred from this attempt's native receipts.
+					work.invalid = true
+					if err := rebuildHistoryRequest(false); err != nil {
+						return result, s.recordFailure(ctx, &result, err, 0)
+					}
+					continue
+				}
 				refreshStandardCodeSupervisorRequest(&baseRequest, prepared.tools.standardCode)
 				request, err = rebuildToolRequest()
 				if err != nil {

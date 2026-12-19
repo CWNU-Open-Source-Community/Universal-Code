@@ -84,6 +84,11 @@ type deepSeekReadWireRequest struct {
 
 func newDeepSeekReadRouter(t *testing.T, reads, extra int32, rejected ...int32) (*llm.Router, chan deepSeekReadWireRequest) {
 	t.Helper()
+	return newDeepSeekToolRouter(t, reads, extra, nil, rejected...)
+}
+
+func newDeepSeekToolRouter(t *testing.T, reads, extra int32, override func(int32) (string, string), rejected ...int32) (*llm.Router, chan deepSeekReadWireRequest) {
+	t.Helper()
 	var calls atomic.Int32
 	recorded := make(chan deepSeekReadWireRequest, reads+1+extra)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -117,9 +122,15 @@ func newDeepSeekReadRouter(t *testing.T, reads, extra int32, rejected ...int32) 
 			boundaryAnthropicEvent(w, map[string]any{"type": "content_block_stop", "index": 0})
 			index++
 		}
-		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_start", "index": index,
-			"content_block": map[string]any{"type": "tool_use", "id": fmt.Sprintf("read-%d", n), "name": "workspace_read", "input": map[string]any{}}})
+		name := "workspace_read"
 		args := fmt.Sprintf(`{"version":"agent-code-tools.v1","path":"README.md","start_line":%d,"end_line":%d}`, min(2, max(1, n-1)), min(2, max(1, n-1)))
+		if override != nil {
+			if tool, payload := override(n); tool != "" {
+				name, args = tool, payload
+			}
+		}
+		boundaryAnthropicEvent(w, map[string]any{"type": "content_block_start", "index": index,
+			"content_block": map[string]any{"type": "tool_use", "id": fmt.Sprintf("read-%d", n), "name": name, "input": map[string]any{}}})
 		if slices.Contains(rejected, n) {
 			args = `{"version":"invalid-version","path":"rejected-only.md"}`
 		}
@@ -260,6 +271,112 @@ func TestSupervisorDeepSeekPreservesOnlySettledPairsAfterCorrections(t *testing.
 			}
 		}
 		previous = current
+	}
+}
+
+func TestSupervisorDeepSeekWorkBoardAcrossSegments(t *testing.T) {
+	for _, scenario := range []string{"owned", "external", "permission"} {
+		t.Run(scenario, func(t *testing.T) {
+			const boundary = domain.MaxSupervisorToolRounds
+			ctx := t.Context()
+			st, run, root, input := toolBoundaryFixtureForRoute(t, domain.Budget{MaxTurns: 4, MaxToolCalls: 96}, "deepseek/model", nil)
+			input.Content = "Track the example check, inspect the lines and report."
+			if err := os.WriteFile(filepath.Join(root, "README.md"), []byte(strings.Repeat("a sample line\n", 64)), 0600); err != nil {
+				t.Fatal(err)
+			}
+			total := 2 * boundary
+			if scenario == "owned" {
+				total++
+			}
+			lookup := func() domain.WorkItem {
+				items, err := st.ListWorkItems(ctx, domain.WorkItemFilter{RunID: run.ID})
+				if err != nil || len(items) != 1 {
+					t.Errorf("expected one durable work item, got %d: %v", len(items), err)
+					return domain.WorkItem{}
+				}
+				return items[0]
+			}
+			router, wire := newDeepSeekToolRouter(t, int32(total), 0, func(n int32) (string, string) {
+				switch n {
+				case 1:
+					return "work_item_create", `{"title":"Verify examples","priority":"high"}`
+				case 2:
+					return "work_item_transition", fmt.Sprintf(`{"work_item_id":%q,"expected_version":1,"status":"in_progress"}`, lookup().ID)
+				case boundary + 3:
+					switch scenario {
+					case "owned":
+						return "work_item_transition", fmt.Sprintf(`{"work_item_id":%q,"expected_version":2,"status":"completed"}`, lookup().ID)
+					case "external":
+						title := "Updated outside the tool loop"
+						if _, err := application.NewWorkItemService(st).Update(ctx, application.UpdateWorkItemRequest{ID: lookup().ID, ExpectedVersion: 2, Title: &title}); err != nil {
+							t.Errorf("external edit: %v", err)
+						}
+					case "permission":
+						_, err := application.NewThreadExecutionPermissionService(st, domain.ExecutionPermissionRuntimeCapabilities{}).Change(ctx, application.ChangeThreadExecutionPermissionRequest{
+							ThreadID: input.ThreadID, Mode: "auto", OperationKey: "switch-at-next-segment", RequestedBy: "test_operator", Reason: "switch while inspecting the board",
+						})
+						if err != nil {
+							t.Errorf("permission switch: %v", err)
+						}
+					}
+				}
+				return "workspace_read", fmt.Sprintf(`{"version":"agent-code-tools.v1","path":"README.md","start_line":%d,"end_line":%d}`, n, n)
+			})
+			window := llm.DefaultContextWindow()
+			window.Source, window.WindowTokens = "test_board_window", 128*1024
+			if err := router.SetContextWindow(llm.ModelRef{Provider: "deepseek", Model: "model"}, window); err != nil {
+				t.Fatal(err)
+			}
+			service := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st),
+				application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()).WithGeneratedContextCompaction(false))
+			result, err := service.Execute(ctx, input)
+			if err != nil || len(wire) != total+1 {
+				t.Fatalf("board journey stopped after %d requests: %v", len(wire), err)
+			}
+			step := result.Execution.Execution.Steps[0]
+			var previous deepSeekReadWireRequest
+			for n := 1; n <= total+1; n++ {
+				current := <-wire
+				if n == boundary+1 || n == boundary+2 || scenario == "owned" && (n == 2*boundary+1 || n == 2*boundary+2) {
+					if len(current.Tools) == 0 || !bytes.Equal(previous.Tools, current.Tools) || !bytes.Equal(previous.System, current.System) ||
+						len(current.Messages) != len(previous.Messages)+2 || !reflect.DeepEqual(previous.Messages, current.Messages[:len(previous.Messages)]) {
+						t.Fatalf("request %d rewrote a prior board or lost the prefix: messages=%d->%d tools=%d turn=%d", n, len(previous.Messages), len(current.Messages), len(current.Tools), step.Turn)
+					}
+				}
+				if n == boundary+1 || scenario == "owned" && n == 2*boundary+1 {
+					last := string(current.Messages[len(current.Messages)-1])
+					want := `\"active_count\":1`
+					if n == 2*boundary+1 {
+						want = `\"active_count\":0`
+					}
+					if strings.Count(last, "work_board.v1") != 1 || !strings.Contains(last, want) ||
+						n == boundary+1 && (!strings.Contains(last, "Verify examples") || !strings.Contains(last, "in_progress")) {
+						t.Fatalf("request %d did not append exactly the latest board state", n)
+					}
+				}
+				if scenario != "owned" && n == boundary+4 {
+					raw, _ := json.Marshal(current.Messages)
+					if !bytes.Contains(raw, []byte("supervisor_input_delivery.v1")) ||
+						scenario == "external" && !bytes.Contains(raw, []byte("Updated outside the tool loop")) {
+						t.Fatal("did not restore current context after an external update")
+					}
+				}
+				if scenario != "owned" && n == total+1 && len(current.Tools) != 0 {
+					t.Fatal("expected the normal scheduling decision after invalidation")
+				}
+				previous = current
+			}
+			item := lookup()
+			if scenario == "owned" && (item.Version != 3 || item.Status != domain.WorkItemCompleted || step.Turn != 3 || step.ToolCalls != total) {
+				t.Fatalf("owned item status=%s version=%d turn=%d calls=%d", item.Status, item.Version, step.Turn, step.ToolCalls)
+			}
+			if scenario == "permission" {
+				permission, err := st.GetRunExecutionPermission(ctx, run.ID)
+				if err != nil || permission.Mode != domain.RunExecutionPermissionAuto {
+					t.Fatalf("permission=%s err=%v", permission.Mode, err)
+				}
+			}
+		})
 	}
 }
 

@@ -976,6 +976,9 @@ func applyWorkspaceReplacements(text string, replacements []toolgateway.Workspac
 				}
 			}
 			hint += workspacePatchBatchHint(text, replacements, i)
+			if i > 0 {
+				hint += fmt.Sprintf(" Draft matched through edit %d. Split there only if that group stands alone, then refresh the text and hash.", i)
+			}
 			return "", apperror.New(apperror.CodeConflict, fmt.Sprintf(
 				"workspace patch replacement %d of %d expected %d occurrence(s), found %d after earlier replacements. No changes were written. %s",
 				i+1, len(replacements), replacement.ExpectedOccurrences, count, hint))
