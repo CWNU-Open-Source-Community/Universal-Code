@@ -17,6 +17,7 @@ import (
 type modelCallResult struct {
 	FailureRecorded    bool
 	FileCallTruncated  bool
+	FileInputRejected  bool
 	ToolInputProblem   string
 	Response           *llm.ChatResponse
 	Attempt            llm.ModelAttempt
@@ -222,6 +223,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			streamed.FileCallStarted && streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0
 		if streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0 {
 			result.ToolInputProblem = providerErr.ToolInputProblem()
+			result.FileInputRejected = streamed.FileCallStarted && result.ToolInputProblem != ""
 		}
 		attempt.ErrorText = providerErr.Error()
 		attempt.RetryAfter = providerErr.RetryAfter

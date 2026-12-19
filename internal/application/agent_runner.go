@@ -990,6 +990,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 
 	forceContextPressure := false
 	outputRecoveryRound, recoveryGuidance := -1, ""
+	var fileRecovery fileInputRecovery
 	for {
 		// Each logical model request uses the current confirmed records. A
 		// transport retry remains bound to the same prepared request and audit.
@@ -1100,6 +1101,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			modelRequest.Tools = nil
 			modelRequest.Messages = append(append([]llm.Message(nil), modelRequest.Messages...), llm.Message{Role: "user", Content: "The requested child wait is pending for " + awaitingChild + ". Return root_lifecycle.v1 action=wait with a short progress message so the child's authorized execution can acquire the Run lease. Its report returns through the parent inbox."})
 		}
+		inspectFile := protocolRepair == 0 && !privateHistory && outputRecoveryRound == len(prepared.toolRounds) &&
+			fileRecovery.offerRead(&modelRequest, prepared, receiptedRounds, boundary)
 		exposurePrefixEnd := modelContextLayout.HistoryStart
 		if modelContextLayout.recentOperatorCount > 0 {
 			exposurePrefixEnd = modelContextLayout.recentOperatorStart
@@ -1155,7 +1158,9 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + searchGuidance)
 		}
 		replanning := outputRecoveryRound == len(prepared.toolRounds)
-		if replanning {
+		if inspectFile {
+			readFeedback = strings.TrimSpace(readFeedback + "\n" + fileInspectionGuidance)
+		} else if replanning {
 			readFeedback = strings.TrimSpace(readFeedback + "\n" + recoveryGuidance)
 		}
 		// Include the continuation state before fitting the receipt and the
@@ -1294,6 +1299,10 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 		}
 		modelCall, err := s.callModelWithRetry(ctx, turn, prepared.ref, modelRequest, protocolRepair,
 			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance, replanning)
+		if inspectFile {
+			fileRecovery.used = true
+			outputRecoveryRound, recoveryGuidance = -1, ""
+		}
 		if modelCall.Checkpoint.RunID != "" {
 			turn.Checkpoint = modelCall.Checkpoint
 			result.Checkpoint = modelCall.Checkpoint
@@ -1319,6 +1328,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			var correction string
 			switch {
 			case modelCall.ToolInputProblem != "" && modelCall.canReplanOutput(turn, modelRequest, protocolRepair):
+				fileRecovery.observe(modelCall, prepared.tools.permission.ID)
 				correction = modelCall.ToolInputProblem + " " + rejectedInputGuidance
 				if replanning {
 					correction += " This has failed twice. Change approach: use one short call. For edits, match just the affected lines rather than rewriting the whole document. If the intended change is already present, verify it instead."
