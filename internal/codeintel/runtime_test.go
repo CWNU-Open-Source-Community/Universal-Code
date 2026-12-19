@@ -691,7 +691,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 			return map[string]any{"uri": uri, "range": valueRange}
 		}
 		hierarchyItem := func(name string) map[string]any {
-			return map[string]any{"name": name, "kind": 12, "detail": "semantic node",
+			return map[string]any{"name": name, "kind": 12, "detail": "semantic node\npackage main",
 				"uri": mainURI, "range": valueRange, "selectionRange": valueRange,
 				"data": map[string]string{"root": root}}
 		}
@@ -705,7 +705,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 				map[string]any{"name": "Gamma", "kind": 12, "location": location(mainURI)},
 			}
 		case "textDocument/documentSymbol":
-			result = []any{map[string]any{"name": "Main", "kind": 12,
+			result = []any{map[string]any{"name": "Main", "kind": 12, "detail": "entry point\npackage main",
 				"range": valueRange, "selectionRange": valueRange}}
 		case "textDocument/definition":
 			switch mode {
@@ -743,7 +743,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 					"[local](" + mainURI + ")"}, "range": valueRange}
 		case "textDocument/signatureHelp":
 			result = map[string]any{"signatures": []any{map[string]any{"label": "Main(value string)",
-				"documentation": map[string]string{"kind": "markdown", "value": "signature"}}},
+				"documentation": map[string]string{"kind": "markdown", "value": "Evaluate a value.\n\nReturns its printable form."}}},
 				"activeSignature": 0, "activeParameter": 0}
 		case "textDocument/diagnostic":
 			if mode == "selection-severity" {
@@ -761,7 +761,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 			} else {
 				result = map[string]any{"items": []any{map[string]any{"range": valueRange,
 					"severity": 2, "code": "TEST001", "source": "test-lsp",
-					"message": "token=diagnostic-super-secret-value", "tags": []int{1}}}}
+					"message": "expected two arguments\r\n\tfound one; token=diagnostic-super-secret-value", "tags": []int{1}}}}
 			}
 		case "textDocument/prepareCallHierarchy":
 			result = []any{hierarchyItem("Main")}

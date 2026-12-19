@@ -209,6 +209,7 @@ POST /api/v1/code-intel/configurations/{server_id}/test
 - 单帧、结果、日志、Markdown、link、diagnostic、hierarchy、页数和请求时间都有硬上限。
 - Server 返回的每个 file URI 都重新通过 Workspace 路径策略；外部路径、链接/reparse point、大小写混淆、远程 URI 和非法转义被拒绝或降级为 partial。
 - Markdown/link、控制字符和 secret-shaped 文本会被清洗；远程 link 不进入证据。
+- 签名说明、诊断消息、符号和层次节点的详情保留换行及行内缩进。例如，多行类型错误的期望值和实际值会出现在同一条诊断中。名称、代码和元数据仍为单行，脱敏与字节上限不变。
 
 显式审查的 LSP Server 仍是本地用户权限下的真实进程。`network_access_granted=false`、去凭证环境和 `GOPROXY=off`/npm offline 是Universal-Code不授予网络意图的事实，不是 OS 防火墙或文件系统 Sandbox 的证明。不要把未知仓库提供的二进制、脚本或配置写入本配置；需要更强隔离时使用独立低权限账户、容器或其他 OS 级 Sandbox。
 

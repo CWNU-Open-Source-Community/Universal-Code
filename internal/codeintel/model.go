@@ -581,7 +581,8 @@ func (q Qualification) Validate() error {
 func (item EvidenceItem) validate() error {
 	if !validDigest(item.ID) || !validDisplayText(item.Kind, 64, false) ||
 		!redactionInvariant(item.Kind) || !validDisplayText(item.Name, 4096, true) ||
-		!redactionInvariant(item.Name) || !validDisplayText(item.Detail, MaxMarkdownBytes, true) ||
+		!redactionInvariant(item.Name) || len(item.Detail) > MaxMarkdownBytes ||
+		!validMarkdownText(item.Detail, MaxMarkdownBytes) ||
 		!redactionInvariant(item.Detail) || !validRelativeEvidencePath(item.Path) ||
 		item.Severity < 0 || item.Severity > 4 ||
 		!validDisplayText(item.Code, 256, true) || !redactionInvariant(item.Code) ||
