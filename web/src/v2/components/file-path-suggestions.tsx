@@ -31,9 +31,10 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   const listed = directory.data?.kind === "directory" ? directory.data.entries.filter((entry) =>
     entry.readable && entry.name.toLocaleLowerCase().startsWith(target.prefix.toLocaleLowerCase())) : [];
   const name = target.prefix;
+  const listedExact = directory.data?.entries.find((entry) => entry.name === name);
   const probe = directory.data?.kind === "directory" && directory.data.truncated &&
     validWorkspaceEntryName(name) && name !== "." && name !== ".." &&
-    !directory.data.entries.some((entry) => entry.name === name);
+    !listedExact;
   const token = probe ? JSON.stringify([workspaceID, target.parent, name]) : "";
   useEffect(() => {
     if (!token) return;
@@ -43,16 +44,24 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   const exact = useQuery({ queryKey: ["workspace", workspaceID, "directory-entry", target.parent, name],
     enabled: !!token && token === settled, retry: false,
     queryFn: ({ signal }) => client.workspaceExplore(workspaceID, target.parent, signal, "directory", name) });
-  const additional = probe && exact.data?.entries.find((entry) => entry.readable && entry.name === name);
+  // Resolve the requested spelling before filtering out non-attachable entries.
+  // An unavailable exact entry is not a negative lookup for a prefix.
+  const probedExact = probe ? exact.data?.entries.find((entry) => entry.name === name) : undefined;
+  const exactEntry = listedExact ?? probedExact;
+  const additional = probedExact?.readable ? probedExact : undefined;
   // Append so a keyboard selection already made in the displayed page doesn't move.
   const entries = additional ? [...listed, additional] : listed;
-  const index = Math.min(selected ?? (additional ? listed.length : 0), Math.max(0, entries.length - 1));
   const looking = probe && !exact.data && !exact.isError;
+  const manualOnly = exactEntry ? !exactEntry.readable : probe && (exact.isError || !!exact.data?.truncated);
+  const defaultIndex = exactEntry?.readable ? entries.indexOf(exactEntry) : manualOnly || looking ? -1 : 0;
+  const index = Math.min(selected ?? defaultIndex, entries.length - 1);
+  const chooseExplicitly = () => setError(t("无法核实完整名称或该项不可选；请点击或用方向键选择其他条目。",
+    "The exact name is unverified or unavailable. Click an entry or select it with the arrow keys."));
   useEffect(() => {
     setSelected(undefined); setError(""); setReading(false);
     return () => { pendingKey.current = null; request.current?.abort(); request.current = null; };
   }, [target, client, workspaceID]);
-  useEffect(() => { onActive(entries.length ? `${listID}-${index}` : undefined); }, [listID, index, entries.length, onActive]);
+  useEffect(() => { onActive(index >= 0 ? `${listID}-${index}` : undefined); }, [listID, index, entries.length, onActive]);
   useEffect(() => { active.current?.scrollIntoView?.({ block: "nearest" }); }, [index, target, entries.length]);
   const select = async (entry: typeof entries[number]) => {
     pendingKey.current = null;
@@ -80,12 +89,12 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     if (!pending || looking || directory.isPending) return;
     pendingKey.current = null;
     if (pending.target !== target) return;
-    const exactMatch = entries.find((entry) => entry.name === name);
+    if (manualOnly) { chooseExplicitly(); return; }
     // Falling back is valid only for a prefix candidate the user actually saw,
     // and only after a complete, successful check ruled out an exact spelling.
     const fallback = !exact.isError && exact.data && !exact.data.truncated &&
       entries.find((entry) => entry.path === pending.visible);
-    const choice = exactMatch || fallback;
+    const choice = exactEntry?.readable ? exactEntry : fallback;
     if (choice) void select(choice);
   });
   useImperativeHandle(inputRef, () => ({ keyDown: (event) => {
@@ -95,22 +104,20 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     // Never attach a neighboring file just because Enter beat the metadata reply.
     if ((event.key === "Tab" || event.key === "Enter") &&
       (directory.isPending || (looking && selected === undefined))) {
-      pendingKey.current = { target, visible: entries[index]?.path };
+      pendingKey.current = { target, visible: entries[0]?.path };
       event.preventDefault(); event.stopPropagation(); return true;
     }
     pendingKey.current = null;
-    if ((event.key === "Tab" || event.key === "Enter") && selected === undefined && listed.length &&
-      probe && !additional && (exact.isError || exact.data?.truncated)) {
+    if ((event.key === "Tab" || event.key === "Enter") && selected === undefined && entries.length && manualOnly) {
       event.preventDefault(); event.stopPropagation();
-      setError(t("无法核实完整名称；请点击或用方向键选择已列出的条目。",
-        "Exact name unverified. Click a listed entry or select it with the arrow keys."));
+      chooseExplicitly();
       return true;
     }
     if (event.key === "Tab" && !entries.length) { onClose(); return false; }
     event.preventDefault(); event.stopPropagation();
     if (event.key === "Escape") onClose();
-    else if (event.key === "ArrowUp") setSelected(Math.max(0, index - 1));
-    else if (event.key === "ArrowDown") setSelected(Math.max(0, Math.min(entries.length - 1, index + 1)));
+    else if (event.key === "ArrowUp" && entries.length) setSelected(index < 0 ? Math.max(0, entries.length - 1) : Math.max(0, index - 1));
+    else if (event.key === "ArrowDown" && entries.length) setSelected(Math.max(0, Math.min(entries.length - 1, index + 1)));
     else if (entries[index]) void select(entries[index]);
     return true;
   } }));
@@ -138,7 +145,8 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
       reading ? <p role="status">{t("正在读取文件…", "Reading file…")}</p> :
         looking ? <p role="status">{t("正在核对完整名称…", "Checking the exact name…")}</p> :
         directory.isPending ? <p role="status">{t("正在列出目录…", "Listing directory…")}</p> :
-          !entries.length ? <p role="status">{!directory.data?.truncated
+          !entries.length ? <p role="status">{exactEntry && !exactEntry.readable
+            ? t("此名称不可选。", "This name is not selectable.") : !directory.data?.truncated
             ? t("当前目录没有匹配项。", "No matches in this directory.")
             : exact.isError || exact.data?.truncated || !probe
               ? t("未能在有限的目录列表内核实此名称。", "This name could not be verified within the bounded directory listing.")

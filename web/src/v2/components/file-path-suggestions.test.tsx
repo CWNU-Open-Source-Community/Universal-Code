@@ -276,3 +276,73 @@ it("requires a deliberate prefix selection when the exact spelling is outside a 
   fireEvent.keyDown(input, { key: "Enter" });
   await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: "src/NOTES.md.bak" })));
 });
+
+describe.each([true, false])("exact attachment selection (plain: %s)", (plain) => {
+  const name = "notes.md";
+  const backup = "NOTES.md.bak";
+
+  it("defaults to the exact name even when its backup sorts first on the same page", async () => {
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
+      mode ? snapshot(path, "directory", [backup, name]) : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+    const input = enter(`@src/${name}`, plain);
+    expect(await screen.findByRole("option", { name })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${name}` })));
+  });
+
+  it.each(["listed", "deferred", "settled"])("keeps a %s unavailable exact entry from selecting its backup", async (when) => {
+    const offPage = when !== "listed";
+    const blocked = snapshot("src", "directory", [name]).entries[0];
+    blocked.readable = false; blocked.kind = "blocked";
+    let finish!: () => void;
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string, entry?: string) => {
+      if (!mode) return snapshot(path, "file");
+      if (entry) {
+        if (when === "deferred") await new Promise<void>((resolve) => { finish = resolve; });
+        return { ...snapshot(path, "directory"), entries: [blocked] };
+      }
+      const page = snapshot(path, "directory", [backup]);
+      if (!offPage) page.entries.push(blocked);
+      return { ...page, truncated: offPage };
+    });
+    const attach = vi.fn(); const submit = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} submit={submit} />, { wrapper: wrap() });
+    const input = enter(`@src/${name}`, plain);
+    const option = await screen.findByRole("option", { name: backup });
+    if (when === "settled") await waitFor(() => expect(screen.getByRole("listbox")).toHaveAttribute("aria-busy", "false"));
+    fireEvent.keyDown(input, { key: "Tab" });
+    if (when === "deferred") {
+      await waitFor(() => expect(typeof finish).toBe("function"));
+      await act(async () => finish());
+    }
+    await screen.findByRole("alert");
+    expect(option).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByTestId("draft").textContent).toBe(`@src/${name}`);
+    expect(screen.queryByRole("option", { name })).not.toBeInTheDocument();
+    expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+    expect(attach).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${backup}` })));
+  });
+});
+
+it("does not treat an arrow before any options arrive as an explicit backup choice", async () => {
+  let finish!: (listing: WorkspaceExplorerView) => void;
+  const explore = vi.fn((_id: string, path: string, _signal?: AbortSignal, mode?: string) => mode
+    ? new Promise<WorkspaceExplorerView>((resolve) => { finish = resolve; }) : Promise.resolve(snapshot(path, "file")));
+  const attach = vi.fn();
+  render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("@src/notes.md", true);
+  await screen.findByText("正在列出目录…");
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  const listing = snapshot("src", "directory", ["NOTES.md.bak", "notes.md"]);
+  listing.entries[1] = { ...listing.entries[1], kind: "blocked", readable: false };
+  await act(async () => finish(listing));
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByRole("alert");
+  expect(attach).not.toHaveBeenCalled();
+  expect(explore).toHaveBeenCalledTimes(1);
+});
