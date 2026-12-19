@@ -483,8 +483,11 @@ func (p *OllamaProvider) normalizeResponse(model string, parsed ollamaChatRespon
 		return nil, ollamaProtocolError(p.name, "returned invalid message content")
 	}
 	response := &ChatResponse{
-		Text: text, Usage: ollamaUsage(parsed.PromptEvalCount, parsed.EvalCount, text, messagesBytes),
+		Text: text, Usage: ollamaUsage(parsed.PromptEvalCount, parsed.EvalCount, len(text), messagesBytes),
 		Model: model, Provider: p.name, FinishReason: finishReason,
+	}
+	if response.Usage.Validate() != nil {
+		return nil, ollamaProtocolError(p.name, "returned invalid usage counters")
 	}
 	if completionErr := CompletionError(p.name, finishReason); completionErr != nil {
 		return response, completionErr
@@ -512,23 +515,19 @@ func normalizeOllamaFinishReason(reason string) FinishReason {
 	}
 }
 
-// ollamaUsage uses the daemon token counts when present and otherwise falls
-// back to a conservative characters/4 estimate so budget accounting still has
-// a bound on older servers that omit counts.
-func ollamaUsage(promptEval, eval int, text string, messagesBytes int) Usage {
-	if promptEval > 0 && eval > 0 {
-		return Usage{InputTokens: promptEval, OutputTokens: eval,
-			TotalTokens: promptEval + eval}
+// A missing daemon counter falls back to an estimate for that category
+// alone. An explicit zero is a reported count, not an absent field.
+func ollamaUsage(promptEval, eval *int, outputBytes, messagesBytes int) Usage {
+	input := max(1, (messagesBytes+3)/4)
+	output := max(1, (outputBytes+3)/4)
+	if promptEval != nil {
+		input = *promptEval
 	}
-	input := (messagesBytes + 3) / 4
-	output := (len(text) + 3) / 4
-	if input < 1 {
-		input = 1
+	if eval != nil {
+		output = *eval
 	}
-	if output < 1 {
-		output = 1
-	}
-	return Usage{InputTokens: input, OutputTokens: output, TotalTokens: input + output}
+	return Usage{InputTokens: input, OutputTokens: output, TotalTokens: input + output,
+		ZeroTokensReported: promptEval != nil && eval != nil && input == 0 && output == 0}
 }
 
 type ollamaChatRequest struct {
@@ -577,8 +576,8 @@ type ollamaChatResponse struct {
 	Message         *ollamaResponseMessage "json:\"message\""
 	Done            bool                   "json:\"done\""
 	DoneReason      string                 "json:\"done_reason\""
-	PromptEvalCount int                    "json:\"prompt_eval_count\""
-	EvalCount       int                    "json:\"eval_count\""
+	PromptEvalCount *int                   "json:\"prompt_eval_count\""
+	EvalCount       *int                   "json:\"eval_count\""
 	Error           string                 "json:\"error\""
 }
 
@@ -1043,7 +1042,10 @@ func (s *ollamaStreamState) consume(line []byte) (*ChatChunk, error) {
 		if s.finishReason == FinishReasonUnknown {
 			return nil, ollamaProtocolError(s.provider, "returned an invalid done reason")
 		}
-		usage := ollamaUsage(event.PromptEvalCount, event.EvalCount, "", s.messagesBytes)
+		usage := ollamaUsage(event.PromptEvalCount, event.EvalCount, s.text.Len(), s.messagesBytes)
+		if usage.Validate() != nil {
+			return nil, ollamaProtocolError(s.provider, "returned invalid usage counters")
+		}
 		s.usage = &usage
 		chunk.FinishReason = s.finishReason
 		chunk.Usage = s.usage
@@ -1061,7 +1063,7 @@ func (s *ollamaStreamState) consume(line []byte) (*ChatChunk, error) {
 			chunk.Err = ollamaProtocolError(s.provider, "returned invalid tool calls")
 			// A rejected tool has no executable output. Keep only token counts
 			// actually reported by the daemon on this terminal frame.
-			if event.PromptEvalCount <= 0 || event.EvalCount <= 0 || usage.Validate() != nil {
+			if event.PromptEvalCount == nil || event.EvalCount == nil {
 				chunk.Usage = nil
 			}
 			chunk.Events = append(streamEvents, s.events.terminalEvent(OutcomeInvalidResponse, nil))

@@ -625,14 +625,14 @@ func TestOllamaChatValidatesRequests(t *testing.T) {
 }
 
 func TestOllamaUsageEstimateBounds(t *testing.T) {
-	if usage := ollamaUsage(0, 0, "", 0); usage.InputTokens != 1 || usage.OutputTokens != 1 ||
+	if usage := ollamaUsage(nil, nil, 0, 0); usage.InputTokens != 1 || usage.OutputTokens != 1 ||
 		usage.TotalTokens != 2 {
 		t.Fatalf("floor estimate is wrong: %#v", usage)
 	}
-	if usage := ollamaUsage(0, 0, "", 100); usage.InputTokens != 25 {
+	if usage := ollamaUsage(nil, nil, 0, 100); usage.InputTokens != 25 {
 		t.Fatalf("input estimate is wrong: %#v", usage)
 	}
-	if usage := ollamaUsage(3, 2, "ignored", 0); usage.InputTokens != 3 ||
+	if usage := ollamaUsage(new(3), new(2), 0, 0); usage.InputTokens != 3 ||
 		usage.OutputTokens != 2 || usage.TotalTokens != 5 {
 		t.Fatalf("daemon counts were not preferred: %#v", usage)
 	}

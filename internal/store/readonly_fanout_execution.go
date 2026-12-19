@@ -591,7 +591,7 @@ func (s *SQLiteStore) CompleteReadOnlyFanoutExecutionShard(ctx context.Context,
 				apperror.CodeConflict,
 				"read-only fan-out completion replay differs from stored state")
 		}
-		if err := requireFanoutCacheUsageReplayTx(ctx, tx, lease.RunID, executionID, ordinal, attempt, &usage); err != nil {
+		if err := requireFanoutUsageDetailsReplayTx(ctx, tx, lease.RunID, executionID, ordinal, attempt, &usage); err != nil {
 			return domain.ReadOnlyFanoutExecutionShard{}, err
 		}
 		if err := tx.Commit(); err != nil {
@@ -735,7 +735,7 @@ func (s *SQLiteStore) FailReadOnlyFanoutExecutionShard(ctx context.Context,
 				apperror.CodeConflict,
 				"read-only fan-out failure replay differs from stored state")
 		}
-		if err := requireFanoutCacheUsageReplayTx(ctx, tx, lease.RunID, executionID, ordinal, attempt, usage); err != nil {
+		if err := requireFanoutUsageDetailsReplayTx(ctx, tx, lease.RunID, executionID, ordinal, attempt, usage); err != nil {
 			return domain.ReadOnlyFanoutExecutionShard{}, err
 		}
 		if err := tx.Commit(); err != nil {
