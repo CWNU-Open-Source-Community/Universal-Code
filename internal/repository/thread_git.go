@@ -23,8 +23,9 @@ import (
 
 // Thread mutation previews keep their original bounds independently of repository review.
 const (
-	maxThreadDiffFileBytes  = 64 * 1024
-	maxThreadDiffPatchBytes = 64 * 1024
+	maxThreadBranchListBytes = 1 << 20
+	maxThreadDiffFileBytes   = 64 * 1024
+	maxThreadDiffPatchBytes  = 64 * 1024
 )
 
 // SelectedGitFile is immutable evidence of the bytes selected by the operator.
@@ -52,7 +53,11 @@ func (e *MutationExecutor) AdvancedBinding(ctx context.Context, root string) (gi
 // ReadThreadGitMetadata uses the real executable, including linked worktrees.
 // Credentials embedded in a remote URL are never projected.
 func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root string) ([]string, map[string]string, error) {
-	branches, err := e.gitOutput(ctx, root, "for-each-ref", "--format=%(refname)", "refs/heads/")
+	// Strip exactly refs/heads/, not Git's ambiguity-dependent :short.
+	// The dropdown must never consume a prefix as a complete branch list.
+	// Include one sentinel byte so an exact-limit list still fits.
+	branches, err := e.threadGitOutput(ctx, root, "", nil, nil, maxThreadBranchListBytes+1,
+		"for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -73,11 +78,8 @@ func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root strin
 	}
 	result := []string{}
 	for ref := range strings.SplitSeq(branches, "\n") {
-		// Git's :short formatter returns a revision expression. A same-named
-		// tag can turn "release" into "heads/release", which is not the local
-		// branch name expected by the preview/execute request.
-		name, ok := strings.CutPrefix(strings.TrimSuffix(ref, "\r"), "refs/heads/")
-		if ok && validateBranchName(name) == nil {
+		name := strings.TrimSuffix(ref, "\r")
+		if validateBranchName(name) == nil {
 			result = append(result, name)
 		}
 	}
@@ -301,6 +303,10 @@ func (e *MutationExecutor) threadGit(ctx context.Context, root, index string, st
 }
 
 func (e *MutationExecutor) threadGitWithAuthor(ctx context.Context, root, index string, stdin []byte, author *GitCommitAuthor, args ...string) (string, error) {
+	return e.threadGitOutput(ctx, root, index, stdin, author, MaxGitOutputBytes, args...)
+}
+
+func (e *MutationExecutor) threadGitOutput(ctx context.Context, root, index string, stdin []byte, author *GitCommitAuthor, limit int, args ...string) (string, error) {
 	if err := rootfs.CheckExternalDirectory(root); err != nil {
 		return "", err
 	}
@@ -324,7 +330,8 @@ func (e *MutationExecutor) threadGitWithAuthor(ctx context.Context, root, index 
 		cmd.Env = append(cmd.Env, "GIT_INDEX_FILE="+index)
 	}
 	cmd.Stdin = bytes.NewReader(stdin)
-	var stdout, stderr boundedBuffer
+	stdout := advancedBoundedBuffer{max: limit}
+	var stderr boundedBuffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := checkThreadGitDispatch(ctx); err != nil {
@@ -333,7 +340,7 @@ func (e *MutationExecutor) threadGitWithAuthor(ctx context.Context, root, index 
 	if err := cmd.Run(); err != nil {
 		return "", apperror.New(apperror.CodeFailedPrecondition, "Git operation failed: "+redact.String(boundedOutput(stderr.String())))
 	}
-	if stdout.buf.Len() >= MaxGitOutputBytes {
+	if stdout.buf.Len() >= limit {
 		return "", apperror.New(apperror.CodeResourceExhausted, "Git response exceeds the evidence bound")
 	}
 	if len(args) > 1 && args[0] == "cat-file" && args[1] == "blob" {
