@@ -223,6 +223,9 @@ func sarifURI(relativePath string) string {
 	for index := range parts {
 		parts[index] = url.PathEscape(parts[index])
 	}
+	// A relative URI reference cannot have a colon in its first segment
+	// (RFC 3986, path-noscheme). PathEscape allows colons within a segment.
+	parts[0] = strings.ReplaceAll(parts[0], ":", "%3A")
 	return strings.Join(parts, "/")
 }
 
