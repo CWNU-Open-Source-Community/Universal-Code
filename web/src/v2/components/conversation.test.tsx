@@ -1827,3 +1827,49 @@ function render(ui: ReactElement, options?: RenderOptions) {
   window.localStorage.setItem("universal-code.locale.v1", "zh-CN");
   return renderComponent(ui, { wrapper: LocaleProvider, ...options });
 }
+
+it("recovers an uncertain withdrawal after the last run ends without reopening the queue", async () => {
+  const queue = queueSnapshot();
+  queue.items[0].can_cancel = true;
+  const cancel = vi.fn().mockRejectedValue(new Error("response lost"));
+  const running = { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "running" } };
+  const terminal = { ...detail("thread-a"), last_run: { id: queue.run_id, session_id: queue.session_id, status: "completed" } };
+  let ended = false;
+  const get = vi.fn(async (path: string) => {
+    if (path.endsWith("/queued-messages")) return queue;
+    if (path.includes("/cancellations/")) {
+      return { version: "session_steering_cancellation.v1", session_id: queue.session_id, message_id: "queued-one",
+        state: "sealed", capability_grant: false, receipt: { kind: "operator", cancellation_id: "cancel-one",
+          run_id: queue.run_id, session_id: queue.session_id, message_id: "queued-one", created_at: "2026-09-29T01:15:00Z" } };
+    }
+    return ended ? terminal : running;
+  });
+  const client = baseClient({ baseURL: "/api/v1", hasSessionSteeringControl: true, cancelSessionSteering: cancel,
+    get } as unknown as Partial<APIClient>);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const view = () => <QueryClientProvider client={qc}><V2RecoveryProvider client={client} scopeID="ended-queue">
+    <V2Conversation client={client} onArchive={vi.fn()} onManageModels={vi.fn()} threadID="thread-a" workspaces={workspaces} />
+  </V2RecoveryProvider></QueryClientProvider>;
+  const user = userEvent.setup();
+  const initial = render(view());
+  await user.click(await screen.findByRole("button", { name: "撤回" }));
+  await screen.findByRole("button", { name: "核对撤回结果" });
+  const key = cancel.mock.calls[0][3];
+  expect(typeof key).toBe("string");
+  ended = true;
+  await act(async () => { qc.setQueryData(v2QueryKeys.thread("thread-a"), terminal); });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "继续撤回" })).not.toBeInTheDocument());
+  initial.unmount();
+  qc.clear();
+  get.mockClear();
+  render(view());
+  const check = await screen.findByRole("button", { name: "核对撤回结果" });
+  expect(screen.queryByRole("button", { name: "撤回" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "继续撤回" })).not.toBeInTheDocument();
+  await user.click(check);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "核对撤回结果" })).not.toBeInTheDocument());
+  expect(get.mock.calls.some(([path]) => path === `/sessions/${queue.session_id}/messages/queued-one/cancellations/${key}`)).toBe(true);
+  expect(get.mock.calls.some(([path]) => path.endsWith("/queued-messages"))).toBe(false);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(client.submitThreadTurn).not.toHaveBeenCalled();
+});

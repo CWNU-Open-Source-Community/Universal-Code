@@ -58,8 +58,8 @@ function fixture(initial = [message(1), message(2)]) {
 }
 function mount(client: APIClient, current = binding, canPromote = false, running = false) {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  const view = (selected = current, promotable = canPromote, active = running) => <V2RecoveryProvider client={client} scopeID="queue-test-store">
-    <QueryClientProvider client={query}><V2QueuedMessages client={client} {...selected} running={active} canPromote={promotable} /></QueryClientProvider>
+  const view = (selected = current, promotable = canPromote, active = running, recoveryOnly = false) => <V2RecoveryProvider client={client} scopeID="queue-test-store">
+    <QueryClientProvider client={query}><V2QueuedMessages client={client} {...selected} running={active} canPromote={promotable} recoveryOnly={recoveryOnly} /></QueryClientProvider>
   </V2RecoveryProvider>;
   return { ...render(view()), query, view };
 }
@@ -561,6 +561,20 @@ it("recovers a lost sealed rejection after reload without posting or removing th
   expect(screen.queryByRole("button", { name: "核对引导结果" })).not.toBeInTheDocument();
   expect(screen.queryByText("更新当前任务")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "查看消息 1 全文" })).toHaveTextContent("要求 1");
+});
+
+
+it("does not suggest sending rejected guidance again after the run has ended", async () => {
+  const f = promotionFixture(); f.hooks.responseLost = true;
+  f.hooks.post = async () => { f.hooks.executionObserved = false; };
+  const ui = mount(f.client, binding, true); const user = userEvent.setup();
+  await promoteFirst(user); await screen.findByText(/引导结果待确认。promotion response lost/u);
+  ui.rerender(ui.view(binding, false, false, true));
+  await user.click(await screen.findByRole("button", { name: "核对引导结果" }));
+  await screen.findByText("这次引导未生效，请在对话记录中核对原消息。");
+  expect(screen.queryByText(/可重新引导/u)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重试原引导" })).not.toBeInTheDocument();
+  expect(f.postControl).toHaveBeenCalledTimes(1);
 });
 
 it("retains the original promotion journal when a rejection receipt belongs to a different execution", async () => {
