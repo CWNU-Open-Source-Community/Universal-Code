@@ -423,3 +423,54 @@ func TestMutationReceiptReportsBothSidesOfModifyDeleteConflicts(t *testing.T) {
 		})
 	}
 }
+
+func TestMutationReceiptWithLargeUnmergedIndex(t *testing.T) {
+	root := newMutationRepo(t)
+	git := func(args ...string) string { return fixtureGit(t, append([]string{"-C", root}, args...)...) }
+	// Real index stages in the same format a UU merge leaves. Keep the
+	// porcelain list below 64 KiB while the three index entries per path
+	// cross it, isolating the post-mutation conflict predicate.
+	const count = 420
+	oid := git("rev-parse", "HEAD:base.txt")
+	var stages strings.Builder
+	for i := range count {
+		name := fmt.Sprintf("ordinary-%03d-%s", i, strings.Repeat("x", 39))
+		for stage := 1; stage <= 3; stage++ {
+			fmt.Fprintf(&stages, "100644 %s %d\t%s\n", oid, stage, name)
+		}
+	}
+	update := exec.Command("git", "-C", root, "update-index", "--index-info")
+	update.Stdin = strings.NewReader(stages.String())
+	if out, err := update.CombinedOutput(); err != nil {
+		t.Fatalf("populate unmerged index: %s: %v", out, err)
+	}
+	if n := len(git("ls-files", "--unmerged", "-z")); n <= MaxGitOutputBytes {
+		t.Fatalf("fixture index listing is only %d bytes", n)
+	}
+	exe, err := NewMutationExecutor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const leaf = "additional.txt"
+	if err := os.WriteFile(filepath.Join(root, leaf), []byte("selected\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	bind, err := exe.CaptureBinding(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := exe.Execute(t.Context(), root, MutationSpec{ProtocolVersion: MutationProtocolVersion, Operation: MutationStage, Paths: []string{leaf}}, bind)
+	if err != nil || !receipt.Conflicted || receipt.Clean || receipt.PostHead != bind.Head || receipt.CompletedAt.IsZero() || git("show", ":"+leaf) != "selected" {
+		t.Fatalf("stage and its completion receipt disagree: %+v, %v", receipt, err)
+	}
+}
+
+func TestMutationReceiptProbeDoesNotTreatGitFailureAsEmpty(t *testing.T) {
+	exe, err := NewMutationExecutor()
+	if err != nil {
+		t.Skip(err)
+	}
+	if found, err := exe.gitHasOutput(t.Context(), t.TempDir(), "ls-files", "--unmerged", "-z"); found || err == nil {
+		t.Fatalf("not a repository: found=%v err=%v", found, err)
+	}
+}

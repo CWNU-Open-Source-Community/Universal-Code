@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -234,18 +235,18 @@ func (e *MutationExecutor) Execute(ctx context.Context, root string, spec Mutati
 		return receipt, err
 	}
 	receipt.PostHead = post.Head
-	status, err := e.gitOutput(ctx, root, "status", "--porcelain=v1")
+	dirty, err := e.gitHasOutput(ctx, root, "status", "--porcelain=v1")
 	if err != nil {
 		return receipt, err
 	}
-	receipt.Clean = len(status) == 0
+	receipt.Clean = !dirty
 	// Unmerged index stages are the source of truth. A porcelain XY shortlist
 	// missed both sides of modify/delete and could omit late conflict paths.
-	unmerged, err := e.gitOutput(ctx, root, "ls-files", "--unmerged", "-z")
+	unmerged, err := e.gitHasOutput(ctx, root, "ls-files", "--unmerged", "-z")
 	if err != nil {
 		return receipt, err
 	}
-	receipt.Conflicted = unmerged != ""
+	receipt.Conflicted = unmerged
 	if spec.Operation == MutationCommit {
 		receipt.CommitID = post.Head
 		if post.Head == current.Head {
@@ -404,23 +405,39 @@ func bindingCurrent(left, right MutationBinding) bool {
 		left.StatusFingerprint == right.StatusFingerprint
 }
 
+// Receipt predicates need only distinguish empty output from nonempty output.
+// Keep one byte, drain the rest, and still require Git to exit successfully.
+func (e *MutationExecutor) gitHasOutput(ctx context.Context, root string, args ...string) (bool, error) {
+	stdout := advancedBoundedBuffer{max: 1}
+	err := e.gitOutputTo(ctx, root, &stdout, args...)
+	return err == nil && stdout.buf.Len() != 0, err
+}
+
 func (e *MutationExecutor) gitOutput(ctx context.Context, root string, args ...string) (string, error) {
-	if err := rootfs.CheckExternalDirectory(root); err != nil {
+	var stdout boundedBuffer
+	if err := e.gitOutputTo(ctx, root, &stdout, args...); err != nil {
 		return "", err
+	}
+	return stdout.String(), nil
+}
+
+func (e *MutationExecutor) gitOutputTo(ctx context.Context, root string, stdout io.Writer, args ...string) error {
+	if err := rootfs.CheckExternalDirectory(root); err != nil {
+		return err
 	}
 	full := append([]string{"-C", root, "--no-optional-locks", "--literal-pathspecs"}, args...)
 	command := repositoryCommandContext(ctx, e.gitPath, full...)
 	command.Env = hardenedGitEnvironment()
 	command.Dir = root
-	var stdout, stderr boundedBuffer
-	command.Stdout = &stdout
+	stderr := advancedBoundedBuffer{max: MaxGitOutputBytes}
+	command.Stdout = stdout
 	command.Stderr = &stderr
 	err := command.Run()
 	if err != nil {
-		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err,
+		return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err,
 			strings.TrimSpace(stderr.String()))
 	}
-	return stdout.String(), nil
+	return nil
 }
 
 func normalizeRepositoryRoot(root string) (string, error) {
