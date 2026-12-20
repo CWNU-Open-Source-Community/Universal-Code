@@ -10,7 +10,7 @@ export function highlightSourceLines(source: string, language: string): ReactNod
   const fragment = DOMPurify.sanitize(markup.replaceAll("\r", "&#13;"), {
     ALLOWED_TAGS: ["span"], ALLOWED_ATTR: ["class"], RETURN_DOM_FRAGMENT: true, FORCE_BODY: true,
   });
-  if (fragment.textContent !== source) return;
+  if (!fragment || fragment.textContent !== source) return;
 
   const lines: ReactNode[][] = [[]];
   const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
