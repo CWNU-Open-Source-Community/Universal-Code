@@ -52,7 +52,7 @@ func (e *MutationExecutor) AdvancedBinding(ctx context.Context, root string) (gi
 // ReadThreadGitMetadata uses the real executable, including linked worktrees.
 // Credentials embedded in a remote URL are never projected.
 func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root string) ([]string, map[string]string, error) {
-	branches, err := e.gitOutput(ctx, root, "for-each-ref", "--format=%(refname:short)", "refs/heads/")
+	branches, err := e.gitOutput(ctx, root, "for-each-ref", "--format=%(refname)", "refs/heads/")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -72,9 +72,13 @@ func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root strin
 		}
 	}
 	result := []string{}
-	for _, value := range strings.Split(strings.TrimSpace(branches), "\n") {
-		if value = strings.TrimSpace(value); value != "" && validateBranchName(value) == nil {
-			result = append(result, value)
+	for ref := range strings.SplitSeq(branches, "\n") {
+		// Git's :short formatter returns a revision expression. A same-named
+		// tag can turn "release" into "heads/release", which is not the local
+		// branch name expected by the preview/execute request.
+		name, ok := strings.CutPrefix(strings.TrimSuffix(ref, "\r"), "refs/heads/")
+		if ok && validateBranchName(name) == nil {
+			result = append(result, name)
 		}
 	}
 	return result, remotes, nil
