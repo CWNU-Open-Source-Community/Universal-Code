@@ -39,7 +39,8 @@ func checkRuntimeLayout(dir string) error {
 		}
 	}
 	for _, rel := range []string{
-		"libreoffice-kit/lib/index.js", "libreoffice-kit-wasm/prebuilds.json",
+		"libreoffice-kit/lib/index.js", "libreoffice-kit/lib/worker.js",
+		"libreoffice-kit-wasm/prebuilds.json",
 		"libreoffice-kit-wasm/assets/dsoffice.cjs", "libreoffice-kit-wasm/assets/dsoffice.wasm",
 		"libreoffice-kit-wasm/assets/dsoffice.data", "libreoffice-kit-wasm/assets/dsoffice.data.js.metadata",
 	} {

@@ -45,7 +45,8 @@ func TestOfficePinnedLocalLayout(t *testing.T) {
 	for _, name := range []string{"libreoffice-kit", "libreoffice-kit-wasm"} {
 		write(name+"/package.json", pkg(name, "0.2.4"))
 	}
-	for _, rel := range []string{"libreoffice-kit/lib/index.js", "libreoffice-kit-wasm/prebuilds.json", "libreoffice-kit-wasm/assets/dsoffice.cjs", "libreoffice-kit-wasm/assets/dsoffice.wasm", "libreoffice-kit-wasm/assets/dsoffice.data.js.metadata"} {
+	const workerFile = "libreoffice-kit/lib/worker.js"
+	for _, rel := range []string{"libreoffice-kit/lib/index.js", workerFile, "libreoffice-kit-wasm/prebuilds.json", "libreoffice-kit-wasm/assets/dsoffice.cjs", "libreoffice-kit-wasm/assets/dsoffice.wasm", "libreoffice-kit-wasm/assets/dsoffice.data.js.metadata"} {
 		write(rel, []byte("fixture"))
 	}
 	const dataFile = "libreoffice-kit-wasm/assets/dsoffice.data"
@@ -64,6 +65,18 @@ func TestOfficePinnedLocalLayout(t *testing.T) {
 	if _, err := Install(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "Node.js") {
 		t.Fatalf("wrong missing-node diagnosis: %v", err)
 	}
+	// The converter dispatches to the sibling worker; index.js alone is not usable.
+	if err := os.Remove(filepath.Join(base, filepath.FromSlash(workerFile))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "worker.js") || !strings.Contains(err.Error(), "move it aside") {
+		t.Fatalf("wrong missing-worker install diagnosis: %v", err)
+	}
+	write(workerFile, nil)
+	if _, err := OpenDefault(); err == nil || !strings.Contains(err.Error(), "worker.js") {
+		t.Fatalf("wrong empty-worker availability diagnosis: %v", err)
+	}
+	write(workerFile, []byte("fixture"))
 	write("libreoffice-kit/package.json", pkg("libreoffice-kit", "0.2.3"))
 	if err := checkRuntimeLayout(dir); err == nil {
 		t.Fatal("accepted a mismatched pinned version")
