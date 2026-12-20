@@ -142,6 +142,53 @@ func PreviewWorkspaceRestore(expected, target, observed Snapshot) (Preview, erro
 	return previewRestore(expected, target, observed, true)
 }
 
+// PreviewLiveRestore checks destinations against the bound physical root as
+// well as the manifests: Git does not list directories (including empty ones).
+func PreviewLiveRestore(ctx context.Context, root string, expected, target, observed Snapshot) (Preview, error) {
+	return previewLiveRestore(ctx, root, expected, target, observed, false)
+}
+
+// PreviewLiveWorkspaceRestore is the cross-Run equivalent for an already
+// authorized physical workspace binding.
+func PreviewLiveWorkspaceRestore(ctx context.Context, root string, expected, target, observed Snapshot) (Preview, error) {
+	return previewLiveRestore(ctx, root, expected, target, observed, true)
+}
+
+func previewLiveRestore(ctx context.Context, workspaceRoot string, expected, target, observed Snapshot, sameWorkspace bool) (Preview, error) {
+	preview, err := previewRestore(expected, target, observed, sameWorkspace)
+	if err != nil || len(preview.Conflicts) != 0 || len(preview.Changes) == 0 {
+		return preview, err
+	}
+	root, err := openRestoreRoot(workspaceRoot, expected)
+	if err != nil {
+		return preview, err
+	}
+	defer root.Close()
+	err = checkRestoreDestinations(ctx, root, &preview)
+	return preview, err
+}
+
+// Automatic restore only replaces regular files. Never delete a directory to
+// make room, even if it looks empty. The actual writes still recheck each path.
+func checkRestoreDestinations(ctx context.Context, root *rootfs.ExactRoot, preview *Preview) error {
+	for _, change := range preview.Changes {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if change.Kind == ChangeDelete {
+			continue
+		}
+		// PreviousPath on a rename is a removal, not a write destination.
+		info, linked, err := capturePathInfo(root, change.Path)
+		if err == nil && !linked && info.IsDir() {
+			appendConflict(preview, Conflict{Kind: ConflictUnrecoverable, Path: change.Path,
+				Reason: "cannot replace a Workspace directory with a checkpoint file"})
+			preview.RecoveryLevel = RecoveryUnavailable
+		}
+	}
+	return nil
+}
+
 func previewRestore(expected, target, observed Snapshot, sameWorkspace bool) (Preview, error) {
 	for _, snapshot := range []Snapshot{expected, target, observed} {
 		if err := snapshot.Validate(); err != nil {
@@ -276,29 +323,22 @@ func applyRestore(ctx context.Context, workspaceRoot string, expected, target,
 	if len(preview.Conflicts) != 0 {
 		return result, &ConflictError{Conflicts: preview.Conflicts}
 	}
-	rootPath, err := canonicalRoot(workspaceRoot)
-	if err != nil {
-		return result, err
-	}
-	rootFingerprint, err := workspaceRootFingerprint(rootPath)
-	if err != nil {
-		return result, err
-	}
-	if rootFingerprint != expected.Checkpoint.RootFingerprint {
-		conflict := Conflict{Kind: ConflictRootDrift,
-			Reason: "workspace root identity changed before restore"}
-		return result, &ConflictError{Conflicts: []Conflict{conflict}}
-	}
-	root, err := rootfs.OpenExactRoot(rootPath)
+	root, err := openRestoreRoot(workspaceRoot, expected)
 	if err != nil {
 		return result, err
 	}
 	defer root.Close()
+	if err := checkRestoreDestinations(ctx, root, &result.Preview); err != nil {
+		return result, err
+	}
+	if len(result.Preview.Conflicts) != 0 {
+		return result, &ConflictError{Conflicts: result.Preview.Conflicts}
+	}
 
 	var restoreIndex func() error
 	if preview.IndexChanged {
 		var releaseIndex func()
-		restoreIndex, releaseIndex, err = prepareGitIndexRestore(ctx, rootPath, expected, target)
+		restoreIndex, releaseIndex, err = prepareGitIndexRestore(ctx, root.Name(), expected, target)
 		if err != nil {
 			return result, err
 		}
@@ -307,6 +347,7 @@ func applyRestore(ctx context.Context, workspaceRoot string, expected, target,
 
 	expectedEntries := entryMap(expected.Entries)
 	targetEntries := entryMap(target.Entries)
+	observedEntries := entryMap(observed.Entries)
 	blobs := blobMap(target.Blobs)
 	paths := unionPaths(expectedEntries, targetEntries, nil)
 	for _, currentPath := range paths {
@@ -317,6 +358,18 @@ func applyRestore(ctx context.Context, workspaceRoot string, expected, target,
 		to, toOK := targetEntries[currentPath]
 		if sameWorktreeEntry(from, fromOK, to, toOK) {
 			continue
+		}
+		// A removed file may already be absent in the fresh manifest while
+		// an unrelated directory occupies its old name. Keep that directory:
+		// neither Git nor the target checkpoint asks us to remove it.
+		if restoreEntryAbsent(to, toOK) {
+			seen, seenOK := observedEntries[currentPath]
+			if restoreEntryAbsent(seen, seenOK) {
+				info, linked, err := capturePathInfo(root, currentPath)
+				if err == nil && !linked && info.IsDir() {
+					continue
+				}
+			}
 		}
 		live, liveOK, inspectErr := inspectLiveEntry(ctx, root, currentPath)
 		if inspectErr != nil {
@@ -369,6 +422,22 @@ func applyRestore(ctx context.Context, workspaceRoot string, expected, target,
 		result.IndexRestored = true
 	}
 	return result, nil
+}
+
+func openRestoreRoot(workspaceRoot string, expected Snapshot) (*rootfs.ExactRoot, error) {
+	rootPath, err := canonicalRoot(workspaceRoot)
+	if err != nil {
+		return nil, err
+	}
+	fingerprint, err := workspaceRootFingerprint(rootPath)
+	if err != nil {
+		return nil, err
+	}
+	if fingerprint != expected.Checkpoint.RootFingerprint {
+		return nil, &ConflictError{Conflicts: []Conflict{{Kind: ConflictRootDrift,
+			Reason: "workspace root identity changed before restore"}}}
+	}
+	return rootfs.OpenExactRoot(rootPath)
 }
 
 func workspaceRootFingerprint(root string) (string, error) {

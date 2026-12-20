@@ -1,0 +1,161 @@
+package workspacecheckpoint
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+)
+
+func TestRestoreRefusesDirectoryBeforeChangingOtherFilesOrIndex(t *testing.T) {
+	for _, empty := range []bool{false, true} {
+		t.Run(map[bool]string{false: "populated", true: "empty"}[empty], func(t *testing.T) {
+			root := newCheckpointRepository(t)
+			now := time.Now().UTC()
+			first := filepath.Join(root, "a.txt") // processed before z in path order
+			dst := filepath.Join(root, "z")
+			mustCheckpointWrite(t, first, []byte("before"))
+			mustCheckpointWrite(t, dst, []byte("file"))
+			runCheckpointGit(t, root, "add", "-A")
+			target := captureRestoreFixture(t, root, "target", "target-receipt", now)
+			mustCheckpointWrite(t, first, []byte("after"))
+			if err := os.Remove(dst); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(dst, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			nested := filepath.Join(dst, "nested.txt")
+			if !empty {
+				mustCheckpointWrite(t, nested, []byte("nested"))
+			}
+			runCheckpointGit(t, root, "add", "-A")
+			current := captureRestoreFixture(t, root, "current", "current-receipt", now.Add(time.Second))
+			indexPath := filepath.Join(root, ".git", "index")
+			index, err := os.ReadFile(indexPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			conflictsAtDestination := func(p Preview) bool {
+				return p.RecoveryLevel == RecoveryUnavailable && slices.ContainsFunc(p.Conflicts, func(c Conflict) bool {
+					return c.Kind == ConflictUnrecoverable && c.Path == "z"
+				})
+			}
+			for _, preview := range []func() (Preview, error){
+				func() (Preview, error) { return PreviewLiveRestore(t.Context(), root, current, target, current) },
+				func() (Preview, error) {
+					return PreviewLiveWorkspaceRestore(t.Context(), root, current, target, current)
+				},
+			} {
+				if p, err := preview(); err != nil || !conflictsAtDestination(p) {
+					t.Fatalf("directory not reported before restore: %+v, %v", p, err)
+				}
+			}
+			result, err := ApplyRestore(t.Context(), root, current, target, current)
+			var conflict *ConflictError
+			if !errors.As(err, &conflict) || !conflictsAtDestination(result.Preview) ||
+				len(result.AppliedPaths)+len(result.DeletedPaths) != 0 || result.IndexRestored {
+				t.Fatalf("directory not rejected before writes: %+v, %v", result, err)
+			}
+			if data, err := os.ReadFile(first); err != nil || string(data) != "after" {
+				t.Fatalf("earlier file changed: %q, %v", data, err)
+			}
+			if info, err := os.Stat(dst); err != nil || !info.IsDir() {
+				t.Fatalf("directory changed: %v, %v", info, err)
+			}
+			if !empty {
+				if data, err := os.ReadFile(nested); err != nil || string(data) != "nested" {
+					t.Fatalf("child changed: %q, %v", data, err)
+				}
+			}
+			if data, err := os.ReadFile(indexPath); err != nil || !bytes.Equal(data, index) {
+				t.Fatalf("Git index changed, read error: %v", err)
+			}
+		})
+	}
+}
+
+func TestRestoreCanReplaceFileWithDirectoryOfFiles(t *testing.T) {
+	root := newCheckpointRepository(t)
+	now := time.Now().UTC()
+	dst := filepath.Join(root, "entry")
+	nested := filepath.Join(dst, "nested.txt")
+	mustCheckpointWrite(t, nested, []byte("original child"))
+	runCheckpointGit(t, root, "add", "-A")
+	target := captureRestoreFixture(t, root, "target", "target-receipt", now)
+	for _, path := range []string{nested, dst} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustCheckpointWrite(t, dst, []byte("replacement"))
+	runCheckpointGit(t, root, "add", "-A")
+	current := captureRestoreFixture(t, root, "current", "current-receipt", now.Add(time.Second))
+	p, err := PreviewLiveRestore(t.Context(), root, current, target, current)
+	if err != nil || len(p.Conflicts) != 0 {
+		t.Fatalf("valid reverse transition blocked: %+v %v", p, err)
+	}
+	if _, err := ApplyRestore(t.Context(), root, current, target, current); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(nested); err != nil || string(data) != "original child" {
+		t.Fatalf("child not restored: %q, %v", data, err)
+	}
+}
+
+// Empty directories are absent from Git's inventory even when they replace a
+// file after the current checkpoint. Check the source of a folded rename too.
+func TestRestoreKeepsDirectoryAtAlreadyDeletedOrRenamedSource(t *testing.T) {
+	for _, rename := range []bool{false, true} {
+		t.Run(map[bool]string{false: "delete", true: "rename"}[rename], func(t *testing.T) {
+			root := newCheckpointRepository(t)
+			now := time.Now().UTC()
+			earlier, source, dest := filepath.Join(root, "a.txt"), filepath.Join(root, "z"), filepath.Join(root, "b")
+			mustCheckpointWrite(t, earlier, []byte("before"))
+			if rename {
+				mustCheckpointWrite(t, dest, []byte("move"))
+			}
+			target := captureRestoreFixture(t, root, "target", "receipt-target", now)
+			mustCheckpointWrite(t, earlier, []byte("after"))
+			if rename {
+				if err := os.Rename(dest, source); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				mustCheckpointWrite(t, source, []byte("remove"))
+			}
+			current := captureRestoreFixture(t, root, "current", "receipt-current", now.Add(time.Second))
+			if err := os.Remove(source); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(source, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			observed := captureRestoreFixture(t, root, "observed", "receipt-observed", now.Add(2*time.Second))
+			p, err := PreviewLiveRestore(t.Context(), root, current, target, observed)
+			if err != nil || len(p.Conflicts) != 0 {
+				t.Fatalf("already absent file must not block restore: %+v %v", p, err)
+			}
+			result, err := ApplyRestore(t.Context(), root, current, target, observed)
+			if err != nil || len(result.DeletedPaths) != 0 {
+				t.Fatalf("source directory was not preserved: %+v %v", result, err)
+			}
+			if data, err := os.ReadFile(earlier); err != nil || string(data) != "before" {
+				t.Fatalf("earlier file was not restored: %q %v", data, err)
+			}
+			if info, err := os.Stat(source); err != nil || !info.IsDir() {
+				t.Fatalf("unrelated directory was not preserved: %v %v", info, err)
+			}
+			if rename {
+				if data, err := os.ReadFile(dest); err != nil || string(data) != "move" {
+					t.Fatalf("rename destination not restored: %q %v", data, err)
+				}
+			} else if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("unexpected destination: %v", err)
+			}
+		})
+	}
+}
