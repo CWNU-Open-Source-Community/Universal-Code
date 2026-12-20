@@ -155,20 +155,22 @@ it("exports the loaded usage as CSV with totals, day, model, and session rows", 
   const rows = csv.replace(/\r\n$/u, "").split("\r\n");
   expect(rows).toHaveLength(5);
   const header = rows[0].split(",");
-  expect(header).toHaveLength(21);
+  expect(header).toHaveLength(27);
   expect(header.slice(0, 8)).toEqual(["kind", "date", "provider", "model", "thread_id", "title", "last_activity_at", "input_tokens"]);
   expect(header.slice(13, 16)).toEqual(["usage_reported_calls", "cache_usage_reported_calls", "unassigned_calls"]);
-  for (const row of rows) expect(row.split(",")).toHaveLength(21);
+  for (const row of rows) expect(row.split(",")).toHaveLength(27);
+  expect(header.slice(21)).toEqual(["report_scope", "report_thread_id", "report_period", "report_start_date", "report_end_date", "utc_offset_minutes"]);
+  for (const row of rows.slice(1)) expect(row.split(",").slice(21)).toEqual(["all_chats", "", "30d", "2026-09-20", "2026-10-19", "480"]);
   const totalsRow = rows[1].split(",");
   expect(totalsRow[0]).toBe("totals");
   expect(totalsRow.slice(1, 7)).toEqual(["", "", "", "", "", ""]);
   expect(totalsRow.slice(7, 15)).toEqual(["1200", "300", "800", "100", "1500", "4", "3", "2"]);
-  expect(totalsRow.slice(15)).toEqual(["1", "USD", "0.125000", "2", "1", "1"]);
+  expect(totalsRow.slice(15, 21)).toEqual(["1", "USD", "0.125000", "2", "1", "1"]);
   const dayRow = rows[2].split(",");
   expect(dayRow.slice(0, 2)).toEqual(["day", "2026-10-19"]);
   expect(dayRow.slice(2, 7)).toEqual(["", "", "", "", ""]);
   expect(dayRow.slice(7, 15)).toEqual(["1200", "300", "800", "100", "1500", "4", "3", "2"]);
-  expect(dayRow.slice(15)).toEqual(["", "", "", "", "", ""]);
+  expect(dayRow.slice(15, 21)).toEqual(["", "", "", "", "", ""]);
   const modelRow = rows[3].split(",");
   expect(modelRow.slice(0, 7)).toEqual(["model", "", "test-provider", "test-model", "", "", ""]);
   expect(modelRow.slice(7, 15)).toEqual(["1200", "300", "800", "100", "1500", "4", "3", "2"]);
@@ -247,7 +249,7 @@ it.each([
   expect(rows).toHaveLength(2);
   const total = rows[1].split(",");
   expect(total[12]).toBe("0");
-  expect(total.slice(16)).toEqual(["USD", (cost.known_cost_micros / 1_000_000).toFixed(6),
+  expect(total.slice(16, 21)).toEqual(["USD", (cost.known_cost_micros / 1_000_000).toFixed(6),
     String(cost.priced_calls), String(cost.unpriced_calls), String(cost.untracked_calls)]);
 });
 
@@ -343,4 +345,19 @@ it("skips zero charts and zero summaries while leaving period selection and coun
   expect(screen.getByRole("dialog")).toHaveTextContent("settlement time");
   await userEvent.keyboard("{Escape}");
   expect(method).toHaveFocus();
+});
+
+
+it("identifies cost-only reports independently of session rows or a private conversation title", async () => {
+  vi.mocked(downloadTextFile).mockClear();
+  setup(vi.fn().mockResolvedValue({ ...data, totals: emptyTotals, days: [], models: [], recent_sessions: [] }), false, "thread-a");
+  await screen.findByRole("region", { name: "Usage overview" });
+  await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+  await userEvent.click(screen.getByRole("button", { name: "Current chat" }));
+  await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+  const [global, scoped] = vi.mocked(downloadTextFile).mock.calls;
+  expect(scoped[0]).not.toBe(global[0]);
+  expect(scoped[0]).toMatch(/-chat-[a-f0-9]{16}\.csv$/u);
+  expect(scoped[2].trimEnd().split("\r\n")).toHaveLength(2);
+  expect(scoped[2]).toContain(",thread,thread-a,30d,2026-09-20,2026-10-19,480");
 });
