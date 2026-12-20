@@ -26,8 +26,18 @@ func Install(ctx context.Context, log io.Writer) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := OpenDefault(); err == nil {
+	// Never overwrite or remove a pre-existing operator path. A complete layout
+	// needs Node for conversion but does not need npm or another download.
+	if _, statErr := os.Lstat(dir); statErr == nil {
+		if err := checkRuntimeLayout(dir); err != nil {
+			return "", fmt.Errorf("Office runtime path already exists and is incomplete; move it aside or choose a new UNIVERSAL_CODE_OFFICE_RUNTIME path before installing: %w", err)
+		}
+		if _, err := officeNode(); err != nil {
+			return "", err
+		}
 		return dir, nil
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return "", statErr
 	}
 	node, err := exec.LookPath("node")
 	if err != nil || !filepath.IsAbs(node) {
@@ -61,6 +71,9 @@ func Install(ctx context.Context, log io.Writer) (string, error) {
 	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = stage, log, log, cleanNodeEnvironment()
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("install Office runtime: %w", err)
+	}
+	if err := checkRuntimeLayout(stage); err != nil {
+		return "", fmt.Errorf("Office installation produced an incomplete runtime: %w", err)
 	}
 	if err := os.Rename(stage, dir); err != nil {
 		if _, concurrent := OpenDefault(); concurrent != nil {
