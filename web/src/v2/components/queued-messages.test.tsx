@@ -267,6 +267,23 @@ it("keeps old-run drafts and unresolved operations reachable when the thread sta
   expect(f.postControl).toHaveBeenCalledTimes(1);
 });
 
+it("only inspects a moved thread's old journal, even with an active successor and edit permission", async () => {
+  const f = fixture(); const actual = f.postControl.getMockImplementation()!;
+  f.postControl.mockImplementation(async (...args) => { await actual(...args); throw new TypeError("lost"); });
+  const ui = mount(f.client); const user = userEvent.setup(); const input = await editFirst(user);
+  await user.clear(input); await user.type(input, "旧项目的编辑稿"); await user.click(screen.getByRole("button", { name: "保存修改" }));
+  await screen.findByText(/保存结果待确认。lost/u);
+  f.hooks.successor = true;
+  ui.rerender(ui.view({ ...binding, workspaceID: "workspace-b", runID: "run-next", sessionID: "session-next" }));
+  const check = await screen.findByRole("button", { name: "核对保存结果" });
+  expect(screen.queryByRole("textbox", { name: "编辑消息 1" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重试原保存" })).not.toBeInTheDocument();
+  await user.click(check);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "核对保存结果" })).not.toBeInTheDocument());
+  expect(f.get.mock.calls.some(([path]) => path === "/sessions/session-a/messages/message-1/revisions/" + f.postControl.mock.calls[0][2])).toBe(true);
+  expect(f.postControl).toHaveBeenCalledOnce();
+});
+
 it("does not treat an unauthorized retry as proof that the original unknown save was rejected", async () => {
   const f = fixture(); const actual = f.postControl.getMockImplementation()!;
   f.postControl.mockImplementationOnce(async (...args) => { await actual(...args); throw new TypeError("connection lost"); })

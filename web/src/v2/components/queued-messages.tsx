@@ -105,10 +105,13 @@ function QueuePanel({ client, running, recoveryOnly = false, canPromote = false,
       ? t("已转为引导。", "Sent as guidance.") : t("消息已撤回。", "Message withdrawn."), true);
     await invalidate();
   };
+  // Moved-thread records are for checking the original session only, even
+  // when the destination has its own live queue and execution permissions.
+  const observeOnly = (operation: QueueOperation) => recoveryOnly || operation.workspaceID !== binding.workspaceID;
   const finishRejectedPromotion = async (operation: QueueOperation) => {
     if (!store) return;
     settleQueueOperation(store, operation, "obsolete"); refresh();
-    setNotice(recoveryOnly
+    setNotice(observeOnly(operation)
       ? t("这次引导未生效，请在对话记录中核对原消息。", "Guidance was not applied. Check the original message in conversation history.")
       : t("这次引导未生效，原消息保留，可重新引导。", "The guidance was not applied. The original message is kept and can be sent as guidance again."));
     await invalidate();
@@ -134,19 +137,19 @@ function QueuePanel({ client, running, recoveryOnly = false, canPromote = false,
     if (obsolete) {
       settleQueueOperation(store, operation, "obsolete"); refresh();
       setNotice(operation.kind === "revise" ? t("原消息版本已变化或已处理，原修改请求已失效。编辑稿已保留，请核对最新消息。", "The message changed or was processed, so the original revision request expired. Your edits are kept. Check the latest message.")
-        : recoveryOnly ? t("原消息已处理，原撤回请求已失效。请查看对话记录。", "The original message was processed and this withdrawal expired. Check conversation history.")
+        : observeOnly(operation) ? t("原消息已处理，原撤回请求已失效。请查看对话记录。", "The original message was processed and this withdrawal expired. Check conversation history.")
         : t("消息已被撤回或已交给模型，原撤回请求已失效。请查看最新队列状态。", "The message was withdrawn or delivered to the model. The original withdrawal request expired; check the latest queue."));
       await invalidate(); return true;
     }
     return false;
   };
   const perform = async (operation: QueueOperation, observe = false) => {
-    if (!store || busy.includes(operation.messageID) || (recoveryOnly && !observe)) return;
+    if (!store || busy.includes(operation.messageID) || (!observe && observeOnly(operation))) return;
     setBusy((current) => [...current, operation.messageID]); setNotice("");
     let resolved = false;
     try {
       if (observe) {
-        if (!await observeOperation(operation)) setNotice(recoveryOnly
+        if (!await observeOperation(operation)) setNotice(observeOnly(operation)
           ? t("尚未查到这次操作的最终记录。原记录已保留，可以稍后再次核对。", "No final record was found. The original request is kept; check again later.")
           : operation.kind === "promote"
           ? t("尚未查到这次引导的最终记录。原操作已保留，可以继续核对或重试原引导。", "No final guidance record was found. The original request is kept; check again or retry it.")
@@ -250,7 +253,7 @@ function QueuePanel({ client, running, recoveryOnly = false, canPromote = false,
     {operations.map((operation) => <div className="v2-queued-message-pending" key={operation.operationKey}>
       <p>{operation.runID !== binding.runID && t("上轮操作 ·", "Previous operation · ")}{operation.kind === "revise" ? t("修改保存结果待确认", "Saved edit awaiting confirmation") : operation.kind === "promote" ? t("引导结果待确认", "Guidance awaiting confirmation") : t("撤回结果待确认", "Withdrawal awaiting confirmation")} {t("· 消息", " · Message ")}{operation.messageID}</p>
       <button type="button" disabled={busy.includes(operation.messageID)} onClick={() => void perform(operation, true)}>{operation.kind === "revise" ? t("核对保存结果", "Check saved edit") : operation.kind === "promote" ? t("核对引导结果", "Check guidance") : t("核对撤回结果", "Check withdrawal")}</button>
-      {!recoveryOnly && <button type="button" disabled={busy.includes(operation.messageID) || !client.hasSessionSteeringControl}
+      {!observeOnly(operation) && <button type="button" disabled={busy.includes(operation.messageID) || !client.hasSessionSteeringControl}
         onClick={() => void perform(operation)}>{operation.kind === "revise" ? t("重试原保存", "Retry original save") : operation.kind === "promote" ? t("重试原引导", "Retry original guidance") : t("继续撤回", "Continue withdrawal")}</button>}
     </div>)}
     </div>

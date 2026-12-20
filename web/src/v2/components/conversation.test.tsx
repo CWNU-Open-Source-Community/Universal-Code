@@ -1828,12 +1828,15 @@ function render(ui: ReactElement, options?: RenderOptions) {
   return renderComponent(ui, { wrapper: LocaleProvider, ...options });
 }
 
-it("recovers an uncertain withdrawal after the last run ends without reopening the queue", async () => {
+it.each([false, true])("recovers an uncertain withdrawal after the last run ends without reopening the queue (moved project: %s)", async (moved) => {
   const queue = queueSnapshot();
   queue.items[0].can_cancel = true;
   const cancel = vi.fn().mockRejectedValue(new Error("response lost"));
   const running = { ...detail("thread-a"), active_run: { id: queue.run_id, session_id: queue.session_id, status: "running" } };
-  const terminal = { ...detail("thread-a"), last_run: { id: queue.run_id, session_id: queue.session_id, status: "completed" } };
+  const previous = detail("thread-a");
+  const terminal = { ...previous,
+    thread: moved ? { ...previous.thread, workspace_id: "workspace-two" } : previous.thread,
+    last_run: { id: moved ? "run-successor" : queue.run_id, session_id: moved ? "session-successor" : queue.session_id, status: "completed" } };
   let ended = false;
   const get = vi.fn(async (path: string) => {
     if (path.endsWith("/queued-messages")) return queue;
