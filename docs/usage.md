@@ -2130,6 +2130,7 @@ When a session has an attached workspace, the TUI side panel shows workspace ide
 ```powershell
 universal-code session create --workspace demo --title "Agent basics" --route learn
 universal-code session list
+universal-code session list --workspace demo --limit 20
 universal-code session send <session-id> "summarize your current capabilities"
 universal-code session send <run-session-id> "queue this exactly once" --operation-key <stable-key>
 universal-code session send <session-id> "/help"
@@ -2144,6 +2145,8 @@ universal-code session send <session-id> "/run echo hello"
 universal-code session history <session-id>
 universal-code session history <session-id> --all
 ```
+
+`session list` keeps newest-first Session order. Select a registered Workspace using `--workspace`, or use `--limit` (1–500) to cap the number of results after filtering. Without flags, it lists all Sessions as before.
 
 Thread history and its Run composer are the primary path for generic AI agent features. The `session` command is an advanced diagnostic and compatibility path for one Run-local context/authority boundary. Ordinary text in a Run-bound Session is supervised and consumes that Run's turn, token, and model-time budgets. Older Sessions created directly with `session create` have no Run and temporarily retain the legacy direct Router path for compatibility. Slash commands remain explicit command paths, but `/ls`, `/read`, `/write`, and `/run` now enter the same Go Tool Gateway used by the CLI and TUI and consume the Run tool-call budget. Workspace commands require an attached workspace; `/read` responses are bounded and redacted before persistence or model use. `/write` and `/run` normally create reviewable proposals. A matching active Run-local Session grant may apply a file edit immediately or complete Shell as a dry run; Shell is never executed on the host.
 
