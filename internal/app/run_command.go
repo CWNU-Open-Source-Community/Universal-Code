@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/coordinator"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/headless"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/pricing"
@@ -75,7 +77,7 @@ func (a *App) runCommand(ctx context.Context, args []string) error {
 	case "command-proposal":
 		return a.runCommandProposal(ctx, args[1:])
 	case "events":
-		return a.runEvents(ctx, service, args[1:])
+		return a.runEvents(ctx, args[1:])
 	case "step":
 		return a.runSupervisorStep(ctx, args[1:])
 	case "execute":
@@ -2879,15 +2881,19 @@ func writeTransientControlledOutput(
 	return err
 }
 
-func (a *App) runEvents(ctx context.Context, service *application.RunService, args []string) error {
+func (a *App) runEvents(ctx context.Context, args []string) error {
 	fs := newFlagSet("run events", a.errOut)
 	follow := fs.Bool("follow", false, "stream events as NDJSON until the run reaches a terminal status or the 10000-event ceiling")
 	timeout := fs.Duration("timeout", 0, "optional follow timeout (bounded to 24h)")
-	if err := fs.Parse(reorderFlags(args, map[string]bool{"follow": false, "timeout": true})); err != nil {
+	after := fs.Int64("after-sequence", 0, "resume after this durable event sequence")
+	maximum := fs.Int("max-events", 0, "maximum events to emit (1 to 10000; default: entire snapshot, or 10000 when following)")
+	if err := fs.Parse(reorderFlags(args, map[string]bool{
+		"after-sequence": true, "follow": false, "max-events": true, "timeout": true,
+	})); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: universal-code run events <run-id> [--follow] [--timeout <duration>]")
+		return errors.New("usage: universal-code run events <run-id> [--follow] [--timeout <duration>] [--after-sequence <n>] [--max-events <n>]")
 	}
 	if *timeout < 0 || *timeout > maxRunFollowTimeout {
 		return apperror.New(apperror.CodeInvalidArgument, "timeout must be between zero and 24h")
@@ -2895,35 +2901,84 @@ func (a *App) runEvents(ctx context.Context, service *application.RunService, ar
 	if !*follow && flagWasSet(fs, "timeout") {
 		return apperror.New(apperror.CodeInvalidArgument, "timeout requires --follow")
 	}
-	if *follow {
-		return a.streamRunEvents(ctx, fs.Arg(0), *timeout)
+	if flagWasSet(fs, "max-events") && (*maximum < 1 || *maximum > headless.MaxEvents) {
+		return apperror.New(apperror.CodeInvalidArgument, "max-events must be between 1 and 10000")
 	}
-	items, err := service.Events(ctx, fs.Arg(0))
+	request, err := (headless.Request{RunID: fs.Arg(0), AfterSequence: *after,
+		MaxEvents: *maximum, Follow: *follow}).Normalize()
 	if err != nil {
 		return err
 	}
-	if len(items) == 0 {
-		fmt.Fprintln(a.out, "no run events")
-		return nil
+	if *follow {
+		if *maximum == 0 {
+			request.MaxEvents = headless.MaxEvents
+		}
+		return a.streamRunEvents(ctx, request, *timeout)
 	}
-	for _, event := range items {
-		fmt.Fprintf(a.out, "#%d\t%s\t%s\t%s\t%s\n", event.Sequence, event.CreatedAt.Format(time.RFC3339), event.Type, event.Source, event.PayloadJSON)
+	return writeRunEventsSnapshot(ctx, a.out, a.store, request.RunID, request.AfterSequence,
+		*maximum, flagWasSet(fs, "after-sequence"))
+}
+
+type runEventsSnapshotStore interface {
+	GetRun(context.Context, string) (domain.Run, error)
+	LatestRunEventSequence(context.Context, string) (int64, error)
+	ListRunEventsAfterSequence(context.Context, string, int64, int) ([]events.Event, error)
+}
+
+func writeRunEventsSnapshot(ctx context.Context, out io.Writer, store runEventsSnapshotStore,
+	runID string, after int64, maximum int, resuming bool,
+) error {
+	if _, err := store.GetRun(ctx, runID); err != nil {
+		return err
+	}
+	// Pin the durable high-water mark once. A writer can append while stdout
+	// is slow, but the snapshot never includes those later events.
+	tail, err := store.LatestRunEventSequence(ctx, runID)
+	if err != nil {
+		return err
+	}
+	if after > tail {
+		return apperror.New(apperror.CodeInvalidArgument, "after-sequence is beyond the durable event tail")
+	}
+	if tail == 0 && !resuming {
+		_, err := fmt.Fprintln(out, "no run events")
+		return err
+	}
+	end := tail
+	if maximum > 0 && tail-after > int64(maximum) {
+		end = after + int64(maximum)
+	}
+	cursor := after
+	for cursor < end {
+		limit := int(min(end-cursor, 100))
+		batch, err := store.ListRunEventsAfterSequence(ctx, runID, cursor, limit)
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return apperror.New(apperror.CodeConflict, "stored Run event sequence is incomplete")
+		}
+		for _, event := range batch {
+			if event.Sequence != cursor+1 || event.Sequence > end {
+				return apperror.New(apperror.CodeConflict, "stored Run event sequence is not contiguous")
+			}
+			if _, err := fmt.Fprintf(out, "#%d\t%s\t%s\t%s\t%s\n", event.Sequence,
+				event.CreatedAt.Format(time.RFC3339), event.Type, event.Source, event.PayloadJSON); err != nil {
+				return err
+			}
+			cursor = event.Sequence
+		}
+	}
+	if end < tail {
+		return apperror.New(apperror.CodeResourceExhausted, fmt.Sprintf(
+			"run event limit was reached; resume with --after-sequence %d", cursor))
 	}
 	return nil
 }
 
 // streamRunEvents follows one run's durable events as NDJSON through the
-// same exporter the headless command and exec --stream use, ending when the
-// run reaches a terminal status.
-func (a *App) streamRunEvents(ctx context.Context, runID string, timeout time.Duration) error {
-	if err := a.ensureStore(); err != nil {
-		return err
-	}
-	request, err := (headless.Request{RunID: runID, Follow: true,
-		MaxEvents: headless.MaxEvents}).Normalize()
-	if err != nil {
-		return err
-	}
+// same exporter the headless command and exec --stream use.
+func (a *App) streamRunEvents(ctx context.Context, request headless.Request, timeout time.Duration) error {
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -2981,7 +3036,7 @@ func (a *App) runTransition(ctx context.Context, service *application.RunService
 		// another terminal, or the stream simply waits for a terminal state.
 		fmt.Fprintf(a.errOut, "run %s %s\n", run.ID, run.Status)
 		fmt.Fprintln(a.errOut, "note: lifecycle is running; use `universal-code run step <run-id>` for one supervised turn")
-		return a.streamRunEvents(ctx, run.ID, timeout)
+		return a.streamRunEvents(ctx, headless.Request{RunID: run.ID, Follow: true, MaxEvents: headless.MaxEvents}, timeout)
 	}
 	fmt.Fprintf(a.out, "run %s %s\n", run.ID, run.Status)
 	if action == "start" {

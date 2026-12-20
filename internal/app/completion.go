@@ -291,7 +291,7 @@ var commandFlags = map[string][]string{
 	"run delegations":                 {"--limit"},
 	"run delivery checkpoint":         {"--diff-audit", "--focused", "--functional", "--handoff", "--operation-key", "--operator", "--robustness", "--security-audit"},
 	"run delivery list":               {"--limit"},
-	"run events":                      {"--follow", "--timeout"},
+	"run events":                      {"--after-sequence", "--follow", "--max-events", "--timeout"},
 	"run execute":                     {"--confirm-full", "--enable-danger-full-access", "--enable-permission-control", "--finish", "--max-steps", "--summary"},
 	"run execution-interaction set":   {"--confirm-container-boundary", "--confirm-debug-boundary", "--confirm-workspace-trust", "--operation-key", "--operator", "--reason", "--trust"},
 	"run execution-permission set":    {"--confirm-full", "--enable-danger-full-access", "--enable-permission-control", "--operation-key", "--operator", "--reason"},

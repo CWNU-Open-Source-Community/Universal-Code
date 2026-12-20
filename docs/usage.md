@@ -520,7 +520,10 @@ universal-code run events <run-id>
 # Follow durable events as headless.v1 NDJSON until the run is terminal or 10,000 events are emitted.
 universal-code run events <run-id> --follow
 # At the cap, an active run exits 8 with reason "max_events". Resume from the cursor in stream.end.
-universal-code headless events <run-id> --after-sequence <suggested_resume_after> --follow --timeout 30m
+universal-code run events <run-id> --after-sequence <suggested_resume_after> --follow --timeout 30m
+# For a bounded TSV snapshot page, set --max-events (1..10000).
+# An incomplete page exits 8 and prints the resume sequence on stderr.
+universal-code run events <run-id> --after-sequence 0 --max-events 1000
 universal-code headless events <run-id> --max-events 1000
 universal-code run start <run-id>
 # Start and follow the same stream. The start receipt and run step hint go to stderr.

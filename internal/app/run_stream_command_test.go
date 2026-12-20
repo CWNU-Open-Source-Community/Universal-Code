@@ -4,10 +4,14 @@ import (
 	"bufio"
 	"context"
 	"io"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
 func streamUntilCancelled(t *testing.T, runID string, args ...string) (string, string, int) {
@@ -184,7 +188,7 @@ func TestRunStreamTimeoutEmitsResumableDeadlineRecord(t *testing.T) {
 			if _, stderr, code := executeTestCommand(t, "run", "cancel", runID); code != 0 {
 				t.Fatal(stderr)
 			}
-			stdout, stderr, code = executeTestCommand(t, "headless", "events", runID, "--after-sequence",
+			stdout, stderr, code = executeTestCommand(t, "run", "events", runID, "--follow", "--after-sequence",
 				strconv.FormatInt(end.SuggestedResume, 10))
 			resumed := decodeHeadlessCLIRecords(t, stdout)
 			if code != 7 || len(resumed) < 2 || resumed[0].Sequence != end.LastSequence+1 ||
@@ -211,15 +215,93 @@ func TestRunStreamTimeoutValidation(t *testing.T) {
 		{"events", []string{"--timeout", "1s"}, "timeout requires --follow"},
 		{"events", []string{"--timeout=0"}, "timeout requires --follow"},
 		{"events", []string{"--follow", "--timeout", "25h"}, "between zero and 24h"},
+		{"events", []string{"--after-sequence=-1"}, "cannot be negative"},
+		{"events", []string{"--after-sequence=9223372036854775808"}, "invalid value"},
+		{"events", []string{"--after-sequence=10000"}, "beyond the durable event tail"},
+		{"events", []string{"--follow", "--after-sequence=10000"}, "beyond the durable event tail"},
+		{"events", []string{"--max-events=0"}, "between 1 and 10000"},
+		{"events", []string{"--follow", "--max-events=10001"}, "between 1 and 10000"},
 		{"start", []string{"--timeout", "30m"}, "timeout requires --stream"},
 		{"start", []string{"--timeout=0"}, "timeout requires --stream"},
 		{"cancel", []string{"--timeout=0"}, "flag provided but not defined"},
 	} {
 		args := append([]string{"run", tc.action, runID}, tc.flags...)
-		_, stderr, code := executeTestCommand(t, args...)
-		if code != 2 || !strings.Contains(stderr, tc.message) {
+		stdout, stderr, code := executeTestCommand(t, args...)
+		if code != 2 || stdout != "" || !strings.Contains(stderr, tc.message) {
 			t.Errorf("%v: expected usage error %q, got code=%d stderr=%q", args, tc.message, code, stderr)
 		}
 	}
 	requireRunStillCreated(t, runID)
+}
+
+type appendDuringSnapshot struct {
+	strings.Builder
+	appendOnce func()
+}
+
+func (w *appendDuringSnapshot) Write(p []byte) (int, error) {
+	if w.appendOnce != nil {
+		appendEvent := w.appendOnce
+		w.appendOnce = nil
+		appendEvent()
+	}
+	return w.Builder.Write(p)
+}
+
+func TestRunEventsSnapshotPinsTailAndResumesAcrossBatches(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("UNIVERSAL_CODE_HOME", home)
+	created, stderr, code := executeTestCommand(t, "run", "create", "bounded event history")
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	runID := runIDPattern.FindString(created)
+	// Seed more than one batch using the same durable lifecycle but keep a
+	// single open store instead of initializing the CLI for each transition.
+	seed, err := store.Open(filepath.Join(home, DatabaseName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer seed.Close()
+	runs := application.NewRunService(seed)
+	if _, err = runs.Start(t.Context(), runID); err != nil {
+		t.Fatal(err)
+	}
+	for range 51 {
+		if _, err = runs.Pause(t.Context(), runID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = runs.Resume(t.Context(), runID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, stderr, code := executeTestCommand(t, "run", "events", runID)
+	if code != 0 || strings.Count(before, "\n") <= 100 {
+		t.Fatalf("need multiple durable event batches: code=%d stderr=%q", code, stderr)
+	}
+	out := appendDuringSnapshot{appendOnce: func() {
+		if _, stderr, code := executeTestCommand(t, "run", "cancel", runID); code != 0 {
+			t.Fatal(stderr)
+		}
+	}}
+	if code := ExecuteContext(t.Context(), []string{"run", "events", runID}, &out, io.Discard); code != 0 || out.String() != before {
+		t.Fatalf("snapshot included events appended during output: code=%d", code)
+	}
+	full, stderr, code := executeTestCommand(t, "run", "events", runID)
+	if code != 0 || !strings.HasPrefix(full, before) || full == before {
+		t.Fatalf("missing newly appended event: stderr=%q code=%d", stderr, code)
+	}
+	first, stderr, code := executeTestCommand(t, "run", "events", runID, "--max-events=101")
+	if code != 8 || !strings.Contains(stderr, "--after-sequence 101") || strings.Count(first, "\n") != 101 {
+		t.Fatalf("invalid bounded snapshot: code=%d stderr=%q", code, stderr)
+	}
+	last, stderr, code := executeTestCommand(t, "run", "events", "--after-sequence", "101", runID)
+	if code != 0 || stderr != "" || first+last != full {
+		t.Fatalf("resumed snapshot lost or repeated events: code=%d stderr=%q", code, stderr)
+	}
+	end, stderr, code := executeTestCommand(t, "run", "events", runID, "--after-sequence",
+		strconv.Itoa(strings.Count(full, "\n")))
+	if code != 0 || end != "" || stderr != "" {
+		t.Fatalf("empty resumed snapshot must not print a synthetic TSV row: code=%d stdout=%q stderr=%q", code, end, stderr)
+	}
 }
