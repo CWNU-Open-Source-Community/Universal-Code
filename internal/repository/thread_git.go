@@ -80,12 +80,18 @@ func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root strin
 	return result, remotes, nil
 }
 
+// Keep task changes and post-mutation receipts independent of the operator's
+// status display preferences. Receipts only need to check whether this list is empty.
+func threadWorktreeStatusArgs() []string {
+	return []string{"status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"}
+}
+
 func (e *MutationExecutor) InspectThreadGitState(ctx context.Context, root, workspaceID string) (State, error) {
 	bound, err := e.AdvancedBinding(ctx, root)
 	if err != nil {
 		return State{}, err
 	}
-	status, err := e.threadGit(ctx, root, "", nil, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+	status, err := e.threadGit(ctx, root, "", nil, threadWorktreeStatusArgs()...)
 	if err != nil {
 		return State{}, err
 	}

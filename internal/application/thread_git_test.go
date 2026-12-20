@@ -365,6 +365,8 @@ func TestThreadGitDrydockCommitAndCheckpointUseActualTaskDirectory(t *testing.T)
 func TestThreadGitSelectedStageReceiptsReflectPublishedIndex(t *testing.T) {
 	svc, st, threadID, runID, root := threadGitApplicationFixture(t)
 	git := func(args ...string) string { return runFixtureGit(t, append([]string{"-C", root}, args...)...) }
+	// Task status still includes untracked files when the operator hides them in Git.
+	git("config", "status.showUntrackedFiles", "no")
 	head := git("rev-parse", "HEAD")
 	// read-tree -m makes a real unmerged index without changing the selected file.
 	original := git("rev-parse", "HEAD^{tree}")
@@ -403,7 +405,7 @@ func TestThreadGitSelectedStageReceiptsReflectPublishedIndex(t *testing.T) {
 		rec, ok, err := st.GetGitMutationByKey(ctx, threadGitKey(threadID, key))
 		if err != nil || !ok || rec.CompletedAt == nil || rec.PostHead != head ||
 			rec.Clean != clean || rec.Conflicted != conflicted ||
-			rec.Clean != (git("status", "--porcelain=v1") == "") || rec.Conflicted != (git("ls-files", "--unmerged") != "") {
+			rec.Clean != (git("status", "--porcelain=v1", "--untracked-files=all") == "") || rec.Conflicted != (git("ls-files", "--unmerged") != "") {
 			t.Fatalf("stored receipt does not match Git: %#v, %v", rec, err)
 		}
 	}

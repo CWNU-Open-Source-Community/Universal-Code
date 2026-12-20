@@ -399,7 +399,7 @@ func bindingCurrent(left, right MutationBinding) bool {
 // ReadReceiptStatus records the state observed after a successful Git mutation.
 // Do not persist the zero values as an observation if either read fails.
 func (e *MutationExecutor) ReadReceiptStatus(ctx context.Context, root string, receipt *MutationReceipt) error {
-	dirty, err := e.gitHasOutput(ctx, root, "status", "--porcelain=v1")
+	dirty, err := e.gitHasOutput(ctx, root, threadWorktreeStatusArgs()...)
 	if err != nil {
 		return err
 	}
