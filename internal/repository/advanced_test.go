@@ -96,6 +96,52 @@ func TestAdvancedHunkIdentityStagesSelectionAndRejectsDrift(t *testing.T) {
 	}
 }
 
+func TestAdvancedHunksIgnoreForcedColor(t *testing.T) {
+	for _, setting := range []string{"color.diff", "color.ui"} {
+		t.Run(setting, func(t *testing.T) {
+			root := newMutationRepo(t)
+			fixtureGit(t, "-C", root, "config", setting, "always")
+			path := filepath.Join(root, "color.txt")
+			if err := os.WriteFile(path, []byte("original\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			fixtureGit(t, "-C", root, "add", "--", "color.txt")
+			fixtureGit(t, "-C", root, "commit", "--quiet", "-m", "add color fixture")
+			if err := os.WriteFile(path, []byte("changed\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			executor := newAdvancedExecutor(t)
+			for _, op := range []gitadvanced.Operation{gitadvanced.HunkStage, gitadvanced.HunkUnstage, gitadvanced.HunkRevert} {
+				spec := advancedSpec(op)
+				spec.Paths = []string{"color.txt"}
+				discovery, err := executor.ReviewAdvanced(t.Context(), root, spec)
+				if err != nil || len(discovery.Hunks) != 1 {
+					t.Fatalf("%s discovery: %v %+v", op, err, discovery.Hunks)
+				}
+				hunk := discovery.Hunks[0]
+				if hunk.Path != "color.txt" || strings.Contains(hunk.Patch, "\x1b") {
+					t.Fatalf("invalid %s hunk: %#v", op, hunk)
+				}
+				spec.HunkIDs = []string{hunk.ID}
+				preview, err := executor.ReviewAdvanced(t.Context(), root, spec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				receipt, err := executor.ExecuteAdvanced(t.Context(), root, preview)
+				if err != nil || receipt.Status != gitadvanced.ReceiptSucceeded {
+					t.Fatalf("%s execute: %v %#v", op, err, receipt)
+				}
+			}
+			if content, err := os.ReadFile(path); err != nil || string(content) != "original\n" {
+				t.Fatalf("reverted content = %q, %v", content, err)
+			}
+			if settingValue := strings.TrimSpace(fixtureGit(t, "-C", root, "config", "--get", setting)); settingValue != "always" {
+				t.Fatalf("changed repository setting: %q", settingValue)
+			}
+		})
+	}
+}
+
 func TestAdvancedHunkRevertRestoresOnlySelectedContent(t *testing.T) {
 	root := newMutationRepo(t)
 	original := "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n"
