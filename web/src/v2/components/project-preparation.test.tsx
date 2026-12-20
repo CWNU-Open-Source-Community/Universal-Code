@@ -144,6 +144,32 @@ it("restores an unresolved request after reopening and reconciles it even when d
   expect(client.prepareProject).toHaveBeenLastCalledWith(...original);
 });
 
+it("can check the saved request after refreshing a cached plan for a renamed directory without reloading", async () => {
+  const { client, ui } = setup();
+  client.prepareProject.mockRejectedValueOnce(new TypeError("first reply lost"))
+    .mockRejectedValueOnce(new APIRequestError("old target invalid", "INVALID_ARGUMENT", 400));
+  const page = render(ui());
+  fireEvent.click(await screen.findByRole("button", { name: "准备项目" }));
+  await screen.findByText("first reply lost");
+  client.getProjectPreparation.mockRejectedValue(new APIRequestError("old directory gone", "INVALID_ARGUMENT", 400));
+  fireEvent.click(screen.getByRole("button", { name: "刷新检测" }));
+  await screen.findByText("old directory gone");
+  expect(screen.getByRole("button", { name: "准备项目" })).toBeDisabled();
+  client.hasControl = false;
+  page.rerender(ui());
+  expect(screen.getByRole("button", { name: "确认上次准备" })).toBeDisabled();
+  client.hasControl = true;
+  page.rerender(ui());
+  const check = screen.getByRole("button", { name: "确认上次准备" });
+  expect(check).toBeEnabled();
+  fireEvent.click(check);
+  fireEvent.click(await screen.findByRole("button", { name: "结束本地核对并重新检测" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "检测目录" })).toBeEnabled());
+  expect(client.prepareProject).toHaveBeenCalledTimes(2);
+  expect(client.prepareProject.mock.calls[0]).toEqual(client.prepareProject.mock.calls[1]);
+  expect(client.cancelProjectPreparation).not.toHaveBeenCalled();
+});
+
 it("cancels the displayed operation and makes a new request only after a terminal failure", async () => {
   const { client, ui } = setup();
   const running = preparationOperation({ state: "downloading", completed_packages: 1, can_cancel: true, job: undefined });

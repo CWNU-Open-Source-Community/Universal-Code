@@ -377,7 +377,7 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     {prepare.isError && <ErrorState error={prepare.error} />}
     {cancel.isError && <ErrorState error={cancel.error} />}
     {prepare.isPending && <p role="status">{t("正在提交准备请求…", "Submitting preparation…")}</p>}
-    {uncertain && !plan.data && <div role="status"><p>{t("上次准备请求的结果尚未确认。", "The previous preparation outcome is unconfirmed.")}</p>
+    {uncertain && (!plan.data || plan.isError) && <div role="status"><p>{t("上次准备请求的结果尚未确认。", "The previous preparation outcome is unconfirmed.")}</p>
       <button type="button" disabled={disabled || prepare.isPending} onClick={() => { if (attempt) submit(attempt); }}>
         {t("确认上次准备", "Check previous preparation")}</button></div>}
     {canRelease && <div>
@@ -395,7 +395,7 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       </li>)}</ul>
     </details>}
     {plan.data && <ProjectPreparationPanel key={plan.data.plan.fingerprint} view={plan.data} operation={result}
-      disabled={disabled || plan.isError} busy={prepare.isPending || cancel.isPending} uncertain={uncertain}
+      disabled={disabled || plan.isError} busy={prepare.isPending || cancel.isPending} uncertain={uncertain && !plan.isError}
       operationReadFailed={operation.isError} onReadOperation={() => void operation.refetch()}
       onCancel={stop} onReconcile={() => { if (attempt) submit(attempt); }}
       onPrepare={(selection) => submit({ runID, key: "project-preparation-" + crypto.randomUUID(), body: {
