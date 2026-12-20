@@ -361,3 +361,58 @@ func TestThreadGitDrydockCommitAndCheckpointUseActualTaskDirectory(t *testing.T)
 		t.Fatalf("owned branch switch not blocked: %#v %v", blocked, err)
 	}
 }
+
+func TestThreadGitSelectedStageReceiptsReflectPublishedIndex(t *testing.T) {
+	svc, st, threadID, runID, root := threadGitApplicationFixture(t)
+	git := func(args ...string) string { return runFixtureGit(t, append([]string{"-C", root}, args...)...) }
+	head := git("rev-parse", "HEAD")
+	// read-tree -m makes a real unmerged index without changing the selected file.
+	original := git("rev-parse", "HEAD^{tree}")
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("base.txt", "ours\n")
+	git("add", "base.txt")
+	ours := git("write-tree")
+	write("base.txt", "theirs\n")
+	git("add", "base.txt")
+	theirs := git("write-tree")
+	git("read-tree", "-m", original, ours, theirs)
+	if git("ls-files", "--unmerged") == "" {
+		t.Fatal("fixture did not create an index conflict")
+	}
+	write("selected.txt", "selected\n")
+
+	check := func(op, file, key string, clean, conflicted bool) {
+		t.Helper()
+		ctx := t.Context()
+		spec := ThreadGitSpec{Operation: op, Paths: []string{file}}
+		p, err := svc.Preview(ctx, threadID, ThreadGitPreviewRequest{Version: ThreadGitProtocolVersion, RunID: runID, Spec: spec})
+		if err != nil || !p.CanExecute {
+			t.Fatalf("preview: %#v, %v", p, err)
+		}
+		r, err := svc.Execute(ctx, threadID, ThreadGitExecuteRequest{Version: ThreadGitProtocolVersion, RunID: runID, Spec: spec, OperationKey: key, ExpectedPreviewFingerprint: p.PreviewFingerprint, RequestedBy: "desktop-ui"})
+		if err != nil || !r.ReceiptSaved {
+			t.Fatalf("execution: %#v, %v", r, err)
+		}
+		rec, ok, err := st.GetGitMutationByKey(ctx, threadGitKey(threadID, key))
+		if err != nil || !ok || rec.CompletedAt == nil || rec.PostHead != head ||
+			rec.Clean != clean || rec.Conflicted != conflicted ||
+			rec.Clean != (git("status", "--porcelain=v1") == "") || rec.Conflicted != (git("ls-files", "--unmerged") != "") {
+			t.Fatalf("stored receipt does not match Git: %#v, %v", rec, err)
+		}
+	}
+	check("stage", "selected.txt", "stage-with-conflict", false, true)
+	if git("show", ":selected.txt") != "selected" {
+		t.Fatal("selected content was not staged")
+	}
+	git("restore", "--source=HEAD", "--staged", "--worktree", "--", "base.txt")
+	check("unstage", "selected.txt", "unstage-after-resolution", false, false)
+	if err := os.Remove(filepath.Join(root, "selected.txt")); err != nil {
+		t.Fatal(err)
+	}
+	check("stage", "base.txt", "stage-clean", true, false)
+}

@@ -590,6 +590,9 @@ func (s *ThreadGitService) executeOnce(ctx context.Context, bound threadGitBindi
 	} else {
 		receipt, err = s.local.ExecuteThreadBranch(stopCtx, bound.public.RootPath, threadGitBranchSpec(intent), bound.repository, intent.TargetCommitOID, guards...)
 	}
+	if err == nil {
+		err = s.local.ReadReceiptStatus(stopCtx, bound.public.RootPath, &receipt)
+	}
 	completionCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	_, boundaryErr := checkpoints.CompleteBoundary(completionCtx, boundary, err)

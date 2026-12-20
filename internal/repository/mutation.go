@@ -235,18 +235,9 @@ func (e *MutationExecutor) Execute(ctx context.Context, root string, spec Mutati
 		return receipt, err
 	}
 	receipt.PostHead = post.Head
-	dirty, err := e.gitHasOutput(ctx, root, "status", "--porcelain=v1")
-	if err != nil {
+	if err := e.ReadReceiptStatus(ctx, root, &receipt); err != nil {
 		return receipt, err
 	}
-	receipt.Clean = !dirty
-	// Unmerged index stages are the source of truth. A porcelain XY shortlist
-	// missed both sides of modify/delete and could omit late conflict paths.
-	unmerged, err := e.gitHasOutput(ctx, root, "ls-files", "--unmerged", "-z")
-	if err != nil {
-		return receipt, err
-	}
-	receipt.Conflicted = unmerged
 	if spec.Operation == MutationCommit {
 		receipt.CommitID = post.Head
 		if post.Head == current.Head {
@@ -403,6 +394,22 @@ func validateBranchName(branch string) error {
 func bindingCurrent(left, right MutationBinding) bool {
 	return left.Head == right.Head && left.IndexSHA256 == right.IndexSHA256 &&
 		left.StatusFingerprint == right.StatusFingerprint
+}
+
+// ReadReceiptStatus records the state observed after a successful Git mutation.
+// Do not persist the zero values as an observation if either read fails.
+func (e *MutationExecutor) ReadReceiptStatus(ctx context.Context, root string, receipt *MutationReceipt) error {
+	dirty, err := e.gitHasOutput(ctx, root, "status", "--porcelain=v1")
+	if err != nil {
+		return err
+	}
+	// Unmerged stages also cover modify/delete conflicts and late paths.
+	unmerged, err := e.gitHasOutput(ctx, root, "ls-files", "--unmerged", "-z")
+	if err != nil {
+		return err
+	}
+	receipt.Clean, receipt.Conflicted = !dirty, unmerged
+	return nil
 }
 
 // Receipt predicates need only distinguish empty output from nonempty output.
