@@ -536,7 +536,7 @@ func (a *App) printHelp() {
 	fmt.Fprintln(a.out, "  universal-code ctf init|analyze|writeup  (analyze writes a worksheet; it does not perform analysis)")
 	fmt.Fprintln(a.out, "  universal-code learn ask")
 	fmt.Fprintln(a.out, "  universal-code provider list|test|qualify|price-import|price-list")
-	fmt.Fprintln(a.out, "  universal-code model list|set")
+	fmt.Fprintln(a.out, "  universal-code model list [--provider <id>] | model set <route> <provider/model>")
 	fmt.Fprintln(a.out, "  universal-code skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog")
 	fmt.Fprintln(a.out, "  universal-code skill catalog list|trust|revoke|pin|enable|disable|audit")
 	fmt.Fprintln(a.out, "  universal-code office install")
@@ -1183,10 +1183,24 @@ func (a *App) modelCommand(ctx context.Context, args []string) error {
 	}
 	switch args[0] {
 	case "list":
+		fs := newFlagSet("model list", a.errOut)
+		provider := fs.String("provider", "", "list models and routes from this registered provider only")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || (flagWasSet(fs, "provider") && strings.TrimSpace(*provider) == "") {
+			return errors.New("usage: universal-code model list [--provider <id>]")
+		}
 		if err := a.ensureStore(); err != nil {
 			return err
 		}
-		models, err := a.router.ListModels(ctx)
+		var models []llm.ModelInfo
+		var err error
+		if *provider == "" {
+			models, err = a.router.ListModels(ctx)
+		} else {
+			models, err = a.router.ListProviderModels(ctx, *provider)
+		}
 		if err != nil {
 			return err
 		}
@@ -1195,8 +1209,10 @@ func (a *App) modelCommand(ctx context.Context, args []string) error {
 		}
 		routes := a.router.Routes()
 		names := make([]string, 0, len(routes))
-		for name := range routes {
-			names = append(names, name)
+		for name, ref := range routes {
+			if *provider == "" || ref.Provider == *provider {
+				names = append(names, name)
+			}
 		}
 		sort.Strings(names)
 		fmt.Fprintln(a.out, "routes:")
