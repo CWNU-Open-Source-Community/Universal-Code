@@ -42,14 +42,12 @@ func TestOfficePinnedLocalLayout(t *testing.T) {
 		d, _ := json.Marshal(map[string]string{"name": "@deepseek-ai/" + name, "version": version})
 		return d
 	}
-	for _, name := range []string{"libreoffice-kit", "libreoffice-kit-wasm"} {
-		write(name+"/package.json", pkg(name, "0.2.4"))
-	}
+	writeModuleFixtures(t, dir)
 	const workerFile = "libreoffice-kit/lib/worker.js"
-	for _, rel := range []string{"libreoffice-kit/lib/index.js", workerFile, "libreoffice-kit-wasm/prebuilds.json", "libreoffice-kit-wasm/assets/dsoffice.cjs", "libreoffice-kit-wasm/assets/dsoffice.wasm", "libreoffice-kit-wasm/assets/dsoffice.data.js.metadata"} {
-		write(rel, []byte("fixture"))
-	}
 	const dataFile = "libreoffice-kit-wasm/assets/dsoffice.data"
+	if err := os.Remove(filepath.Join(base, filepath.FromSlash(dataFile))); err != nil {
+		t.Fatal(err)
+	}
 	if err := checkRuntimeLayout(dir); err == nil || !strings.Contains(err.Error(), "dsoffice.data") {
 		t.Fatalf("missing data was accepted: %v", err)
 	}
