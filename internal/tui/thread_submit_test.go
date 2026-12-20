@@ -1,14 +1,18 @@
 package tui
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
@@ -52,7 +56,7 @@ func newThreadHarness(t *testing.T) *threadHarness {
 	input := textinput.New()
 	input.Focus()
 	p := &tuiThreadProbe{thread: "thread-A", sends: make(chan tuiThreadSend, 4)}
-	m := (&Model{input: input, session: session.Session{ID: "old"}, focus: focusInput, width: 100, height: 32}).WithThreadTurnSubmitter(p)
+	m := (&Model{callPaint: &callPaint{}, input: input, session: session.Session{ID: "old"}, focus: focusInput, width: 100, height: 32}).WithThreadTurnSubmitter(p)
 	return &threadHarness{t, m, p, make(chan tea.Msg, 8)}
 }
 func (h *threadHarness) launch(cmd tea.Cmd) {
@@ -299,6 +303,7 @@ func (p *threadCancelProbe) CancelActiveCall(_ context.Context, request applicat
 
 func TestThreadCtrlXUsesDisplayedAttemptNotNewRegistryEntry(t *testing.T) {
 	h := newThreadHarness(t)
+	h.m.WithThreadTurnSubmitter(&controlsProbe{tuiThreadProbe: h.probe})
 	h.write("first")
 	h.enter()
 	h.step()
@@ -310,6 +315,8 @@ func TestThreadCtrlXUsesDisplayedAttemptNotNewRegistryEntry(t *testing.T) {
 	controller.info = application.ActiveCallInfo{RunID: "run-old", SessionID: "old", AttemptID: "unseen-B", ModelAttempt: 2}
 	h.m.activeCalls = controller
 	h.m.live = activeCallView{State: "streaming", Info: application.ActiveCallInfo{RunID: "run-old", SessionID: "old", AttemptID: "shown-A", ModelAttempt: 1}}
+	h.m.Update(tea.WindowSizeMsg{Width: 132, Height: 32})
+	paintViewport(t, h.m)
 	c := h.key(tea.KeyCtrlX, "")
 	if c == nil {
 		t.Fatal("displayed attempt had no cancel command")
@@ -348,7 +355,11 @@ func TestThreadCtrlXUsesDisplayedAttemptNotNewRegistryEntry(t *testing.T) {
 	if c := h.key(tea.KeyCtrlX, ""); c != nil || one.ctx.Err() != nil {
 		t.Fatal("connecting to the next attempt cancelled the foreground owner")
 	}
-	h.step() // B's snapshot is now rendered
+	h.step() // B's snapshot is ready to be shown.
+	if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil {
+		t.Fatal("reconnect without a view authorized its successor")
+	}
+	paintViewport(t, h.m)
 	if h.m.live.Info.AttemptID != "unseen-B" || h.m.live.State != "streaming" {
 		t.Fatalf("next attempt never became visible: %+v", h.m.live)
 	}
@@ -437,4 +448,176 @@ func TestThreadStoppedReceiptCanReleaseAnchorBeforeOwnerFinalEvent(t *testing.T)
 	}
 	explicit.finish <- threadReceiptMsg{err: errors.New("fixture complete")}
 	h.step()
+}
+
+func TestThreadCtrlXDoesNotCancelNewAttemptHiddenByNarrowWindow(t *testing.T) {
+	h, _ := newControlsModel(t)
+	controller := &threadCancelProbe{}
+	h.m.activeCalls = controller
+
+	h.m.Update(tea.WindowSizeMsg{Width: 132, Height: 32})
+	paintViewport(t, h.m)
+	h.m.Update(tea.WindowSizeMsg{Width: 20, Height: 7})
+	paintViewport(t, h.m)
+	dispatch(h, h.key(tea.KeyCtrlX, ""))
+	if controller.request.ExpectedAttemptID != "attempt-A" || controller.request.ExpectedModelAttempt != 1 {
+		t.Fatalf("still-running previously displayed attempt was not the cancellation target: %+v", controller.request)
+	}
+
+	h.m.live.Info.AttemptID = "attempt-B"
+	h.m.live.Info.ModelAttempt = 2
+	paintViewport(t, h.m)
+	if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil || h.m.cancelPending || !strings.Contains(h.m.status, "no cancellation sent") {
+		t.Fatalf("new attempt in a hidden view was cancellable: %q", h.m.status)
+	}
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 32})
+	if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil {
+		t.Fatal("resizing without drawing authorized the new call")
+	}
+	if screen := paintViewport(t, h.m); !strings.Contains(screen, "Call attempt-B/2") {
+		t.Fatalf("cancellation target not rendered: %q", screen)
+	}
+	dispatch(h, h.key(tea.KeyCtrlX, ""))
+	if controller.request.RunID != "run-old" || controller.request.ExpectedAttemptID != "attempt-B" || controller.request.ExpectedModelAttempt != 2 {
+		t.Fatalf("visible attempt did not receive its exact cancellation: %+v", controller.request)
+	}
+}
+
+func TestThreadCtrlXUsesCallLabelInTrustedViewportRows(t *testing.T) {
+	for _, tc := range []struct {
+		width, height int
+		wantCancel    bool
+	}{
+		{20, 7, false},
+		{79, 32, false},
+		{80, 24, true},
+		{109, 24, true},
+		{109, 23, false},
+		{110, 23, true},
+		{120, 23, true},
+		{132, 23, true},
+		{100, 32, true},
+	} {
+		t.Run(fmt.Sprintf("%dx%d", tc.width, tc.height), func(t *testing.T) {
+			h, probe := newControlsModel(t)
+			h.m.live.Info.AttemptID, h.m.live.Info.ModelAttempt = "attempt-B", 2
+			controller := &threadCancelProbe{}
+			h.m.activeCalls = controller
+			h.m.Update(tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			_ = h.m.Snapshot()
+			_ = h.m.View()
+			if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil {
+				t.Fatal("Snapshot, unpainted View or resize authorized cancellation")
+			}
+			paintViewport(t, h.m)
+			cmd := h.key(tea.KeyCtrlX, "")
+			if (cmd != nil) != tc.wantCancel {
+				t.Fatalf("cancel offered=%t, expected=%t (status=%q)", cmd != nil, tc.wantCancel, h.m.status)
+			}
+			if tc.wantCancel {
+				dispatch(h, cmd)
+				if controller.request.ExpectedAttemptID != "attempt-B" || controller.request.ExpectedModelAttempt != 2 {
+					t.Fatalf("wrong cancellation identity: %+v", controller.request)
+				}
+			}
+			if tc.height < 24 {
+				h.write("current turn correction")
+				if cmd := h.key(tea.KeyF2, ""); cmd != nil || probe.writes != 0 || h.m.input.Value() != "current turn correction" {
+					t.Fatal("new cancellation evidence widened the F2 control")
+				}
+			}
+		})
+	}
+}
+
+// Mirror only the standard renderer's clipping; end-to-end PTY tests exercise
+// the actual Bubble Tea writer. Snapshot is intentionally side-effect free.
+func paintViewport(t *testing.T, m *Model) string {
+	t.Helper()
+	rows := strings.Split(m.View(), "\n")
+	if len(rows) > m.height {
+		rows = rows[len(rows)-m.height:]
+	}
+	for i, row := range rows {
+		rows[i] = ansi.Truncate(row, m.width, "")
+	}
+	var out bytes.Buffer
+	if _, err := m.callPaint.write(&out, []byte(strings.Join(rows, "\n"))); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), callMarkPrefix) {
+		t.Fatal("private render metadata escaped to the terminal")
+	}
+	return out.String()
+}
+
+func TestCallPaintRequiresCompletedWriteOfCurrentLabel(t *testing.T) {
+	h, _ := newControlsModel(t)
+	m := h.m
+	p := m.callPaint
+	m.Update(tea.WindowSizeMsg{Width: 132, Height: 32})
+	oldFrame := m.View()
+	m.live.Info.AttemptID = "new-attempt"
+	currentFrame := m.View()
+	h.write("correct only the displayed turn")
+	if cmd := h.key(tea.KeyF2, ""); cmd != nil {
+		t.Fatal("F2 targeted an unpainted successor")
+	}
+	label := m.visibleCallLabel()
+	tag := p.marker(m.live.Info, label)
+	for _, b := range []string{oldFrame, m.Snapshot(), label + " | " + strings.Repeat("body", 8), label[:4] + tag} {
+		p.write(io.Discard, []byte(b))
+		if p.wasShown(m.live.Info) {
+			t.Fatal("superseded frame, untrusted text, or clipped label acknowledged a call")
+		}
+	}
+	if _, err := p.write(shortCallWriter{}, []byte(currentFrame)); !errors.Is(err, io.ErrShortWrite) || p.wasShown(m.live.Info) {
+		t.Fatal("partial write authorized cancellation")
+	}
+	if _, err := p.write(io.Discard, []byte(currentFrame)); err != nil || !p.wasShown(m.live.Info) {
+		t.Fatal("complete frame write did not acknowledge the exact call")
+	}
+}
+
+type shortCallWriter struct{}
+
+func (shortCallWriter) Write(b []byte) (int, error) { return len(b) / 2, nil }
+
+func TestReopenedRunDoesNotCancelUnseenRegistryEntry(t *testing.T) {
+	h, _ := newControlsModel(t)
+	h.m.turns.active = nil
+	h.m.turns.threadID = ""
+	controller := &threadCancelProbe{}
+	controller.active, controller.info = true, h.m.live.Info
+	controller.info.AttemptID = "unseen-replacement"
+	h.m.activeCalls = controller
+	// The observation still shows A; the registry already points to B.
+	dispatch(h, h.key(tea.KeyCtrlX, ""))
+	if controller.request.ExpectedAttemptID != "attempt-A" {
+		t.Fatalf("reopened Run targeted unrelated registry entry: %+v", controller.request)
+	}
+	h.m.live.Info = controller.info
+	_ = h.m.View()
+	if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil {
+		t.Fatal("reopening conferred cancellation before paint")
+	}
+	paintViewport(t, h.m)
+	dispatch(h, h.key(tea.KeyCtrlX, ""))
+	if controller.request.ExpectedAttemptID != "unseen-replacement" {
+		t.Fatal("painted replacement could not be cancelled")
+	}
+}
+
+func TestRunRefreshCannotArmCancellationForTheNextCall(t *testing.T) {
+	h, _ := newControlsModel(t)
+	h.m.turns.active = nil
+	h.m.turns.threadID = "" // Freshly opened Run: no first submission yet.
+	h.m.live = activeCallView{}
+	h.m.activeCalls = &threadCancelProbe{}
+	if cmd := h.key(tea.KeyCtrlR, ""); cmd == nil || !h.m.busy {
+		t.Fatal("refresh did not start")
+	}
+	if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil || h.m.cancelPending {
+		t.Fatal("refresh armed an asynchronous cancellation for a later call")
+	}
 }

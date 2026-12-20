@@ -42,6 +42,8 @@ type Model struct {
 	busy               bool
 	width              int
 	height             int
+	hasTerminalSize    bool
+	callPaint          *callPaint
 	focus              focusArea
 	messageScroll      int
 	selectedTool       int
@@ -331,6 +333,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+		m.hasTerminalSize = msg.Width > 0 && msg.Height > 0
 		m.input.Width = max(20, msg.Width-4)
 	case tea.KeyMsg:
 		if m.controls.panel {
@@ -395,7 +398,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, tea.Quit
 		case "ctrl+x":
-			if m.turns.submitter != nil && (len(m.turns.active) > 0 || !m.busy) {
+			// A refresh is busy without owning a turn. Never fall through to
+			// the legacy wait-for-next-call path in a Thread-enabled Run.
+			if m.turns.submitter != nil && (m.turns.threadID != "" || m.controlBarVisible() || len(m.turns.active) > 0 || !m.busy) {
 				return m, m.cancelVisibleThreadCall()
 			}
 			if m.activeCalls == nil {
@@ -555,15 +560,18 @@ func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
 }
 
 func (m *Model) View() string {
-	// Bind only identities actually rendered by the interactive view. A
-	// poll/reconnect in a hidden or tiny view cannot authorize its successor.
-	if m.controlBarVisible() && m.steerRoom() && !m.controls.panel && !m.editDetailOpen {
-		m.controls.shown = m.live.Info
+	mark := ""
+	if m.callPaint != nil && m.hasTerminalSize && !m.controls.panel && !m.editDetailOpen && m.controlBarVisible() {
+		if label := m.visibleCallLabel(); label != "" {
+			mark = m.callPaint.marker(m.live.Info, label)
+		}
 	}
-	return m.Snapshot()
+	return m.render(mark)
 }
 
-func (m *Model) Snapshot() string {
+func (m *Model) Snapshot() string { return m.render("") }
+
+func (m *Model) render(mark string) string {
 	if m.controls.panel {
 		return m.messageQueueView()
 	}
@@ -590,6 +598,9 @@ func (m *Model) Snapshot() string {
 		headerText = m.visibleCallLabel() + " | " + headerText
 	}
 	header := headerStyle.Width(width).Render(truncate(headerText, max(20, width-2)))
+	if mark != "" {
+		header = markCallLabel(header, headerText, m.visibleCallLabel(), mark)
+	}
 	messages := panelStyle.Width(messageWidth).Height(contentHeight).Render(m.renderMessages(messageWidth-2, contentHeight-2))
 	workspaceHeight := min(8, max(6, contentHeight/3))
 	toolHeight := max(6, contentHeight-workspaceHeight-1)
@@ -611,6 +622,9 @@ func (m *Model) Snapshot() string {
 		help = m.threadControlsHelp()
 	}
 	footer := footerStyle.Width(width).Render(help)
+	if mark != "" {
+		footer = markCallLabel(footer, help, m.visibleCallLabel(), mark)
+	}
 	return lipgloss.JoinVertical(lipgloss.Left, header, body, input, status, footer)
 }
 
@@ -1429,7 +1443,9 @@ func (m *Model) renderWorkspace(width int, height int) string {
 }
 
 func Run(model *Model) error {
-	_, err := tea.NewProgram(model, tea.WithAltScreen()).Run()
+	output := newCallOutput()
+	model.callPaint = output.paint
+	_, err := tea.NewProgram(model, tea.WithAltScreen(), tea.WithOutput(output)).Run()
 	return err
 }
 

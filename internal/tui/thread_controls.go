@@ -10,7 +10,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
@@ -49,7 +48,6 @@ type withdrawResult struct {
 	err     error
 }
 type threadControlsState struct {
-	shown                   application.ActiveCallInfo
 	current                 currentDraft
 	wait, edited            bool
 	panel, requireSelection bool
@@ -472,8 +470,7 @@ func (m *Model) threadControlsHelp() string {
 }
 
 func (m *Model) callWasShown() bool {
-	v := m.controls.shown
-	return v.AttemptID != "" && v.SessionID == m.session.ID && sameActiveCallAttempt(v, m.live.Info) &&
+	return m.callPaint.wasShown(m.live.Info) &&
 		(m.live.State == "streaming" || m.live.State == "cancelling")
 }
 func (m *Model) visibleCallLabel() string {

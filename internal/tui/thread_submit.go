@@ -396,9 +396,15 @@ func (m *Model) cancelVisibleThreadCall() tea.Cmd {
 		// For an owned turn, cancel only the call actually displayed for
 		// this owner. Looking up a Session again can discover its successor.
 		info := m.live.Info
-		ok := owner != nil && info.SessionID == m.session.ID &&
+		ok := owner != nil && owner.ownerSessionID == m.session.ID &&
+			owner.ownerRunID != "" && owner.ownerRunID == info.RunID &&
+			info.SessionID == m.session.ID && m.callPaint.wasShown(info) &&
 			(m.live.State == "streaming" || m.live.State == "cancelling")
-		if owner == nil && m.turns.threadID == "" {
+		if owner == nil && m.controlBarVisible() {
+			// Reopening a Run does not make its latest registry entry visible.
+			ok = m.runContext.Found && info.RunID == m.runContext.Run.ID &&
+				info.SessionID == m.session.ID && m.callWasShown()
+		} else if owner == nil && m.turns.threadID == "" {
 			// Legacy observation, including opening a running Session, remains
 			// available but must snapshot its current attempt without polling.
 			info, ok = controller.ActiveCallForSession(m.session.ID)

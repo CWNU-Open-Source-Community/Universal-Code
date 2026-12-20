@@ -61,6 +61,8 @@ type Picker struct {
 	status            string
 	width             int
 	height            int
+	hasTerminalSize   bool
+	callPaint         *callPaint
 }
 
 func (p *Picker) WithThreadTurnSubmitter(submitter ThreadTurnSubmitter) *Picker {
@@ -123,6 +125,7 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		p.width = msg.Width
 		p.height = msg.Height
+		p.hasTerminalSize = msg.Width > 0 && msg.Height > 0
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "esc", "q":
@@ -149,7 +152,7 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				p.status = "error: " + err.Error()
 				return p, nil
 			}
-			return model, model.Init()
+			return p.open(model)
 		case "enter":
 			var model *Model
 			var err error
@@ -162,10 +165,20 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				p.status = "error: " + err.Error()
 				return p, nil
 			}
-			return model, model.Init()
+			return p.open(model)
 		}
 	}
 	return p, nil
+}
+
+// Bubble Tea does not resend the last WindowSizeMsg when replacing the picker
+// model. Initialize the conversation from the actual measured terminal.
+func (p *Picker) open(model *Model) (tea.Model, tea.Cmd) {
+	model.callPaint = p.callPaint
+	if p.hasTerminalSize {
+		model.Update(tea.WindowSizeMsg{Width: p.width, Height: p.height})
+	}
+	return model, model.Init()
 }
 
 func (p *Picker) View() string {
@@ -450,6 +463,8 @@ func (p *Picker) normalizeSelection() {
 }
 
 func RunPicker(picker *Picker) error {
-	_, err := tea.NewProgram(picker, tea.WithAltScreen()).Run()
+	output := newCallOutput()
+	picker.callPaint = output.paint
+	_, err := tea.NewProgram(picker, tea.WithAltScreen(), tea.WithOutput(output)).Run()
 	return err
 }

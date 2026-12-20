@@ -67,7 +67,8 @@ func newControlsModel(t *testing.T) (*threadHarness, *controlsProbe) {
 	m.runContext = runContext{Found: true, Run: domain.Run{ID: "run-old", SessionID: "old"}}
 	m.live = activeCallView{State: "streaming", Connected: true, Info: application.ActiveCallInfo{RunID: "run-old", SessionID: "old", AttemptID: "attempt-A", ModelAttempt: 1}}
 	p.queue = domain.ThreadQueuedMessagesSnapshot{ThreadID: "thread-A", RunID: "run-old", SessionID: "old"}
-	m.View()
+	m.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
+	paintViewport(t, m)
 	return h, p
 }
 func row(id string, seq int64) domain.OperatorSteeringMessage {
