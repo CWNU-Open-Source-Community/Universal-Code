@@ -165,8 +165,16 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         const selectable = catalog.routes.filter((route) => route.selectable);
         const selected = modelRoute && selectable.find((route) =>
           route.provider_id === modelRoute.provider && route.model === modelRoute.model);
-        if (!selectable.length || (modelRoute && !selected)) {
+        if (!selectable.length) {
           onManageModels(true);
+          return v2ComposerNotSubmitted;
+        }
+        if (modelRoute && !selected) {
+          // Another route is available. Keep the editor and refresh the
+          // chooser; substituting a model would change the user's request.
+          queryClient.setQueryData(["v2", "models", "available-routes"], catalog);
+          setModelCatalogError(t("所选模型已不可用。请在输入框旁选择其他模型，草稿已保留。",
+            "The selected model is no longer available. Choose another model next to the composer. Your draft has been kept."));
           return v2ComposerNotSubmitted;
         }
         if (modelRoute?.reasoning_effort && !selected?.reasoning_efforts?.includes(modelRoute.reasoning_effort)) {

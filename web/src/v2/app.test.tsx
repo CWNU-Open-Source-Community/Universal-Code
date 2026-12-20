@@ -1210,21 +1210,22 @@ describe("V2Workbench first turn", () => {
 	  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("离开后也保留的首条草稿");
 	});
 
-	it("rejects a stale selected route before creation and preserves the exact draft", async () => {
+	it("keeps the editor and requires explicit reselection when a selected model becomes unavailable", async () => {
 	  window.history.replaceState({}, "", "#/new");
 	  const stale = selectableModelCatalog("old-provider", "old-model");
 	  const availableModelRoutes = vi.fn()
 		.mockResolvedValueOnce(stale)
-		.mockResolvedValueOnce({ ...stale, generation: 2, routes: [
-		  { ...stale.routes[0], selectable: false, enabled: false,
-			unavailable_reason: "definition_disabled" },
+		.mockResolvedValue({ ...stale, generation: 2, routes: [
+		  { ...stale.routes[0], selectable: false, enabled: false, harness_ready: false,
+			unavailable_reason: "provider_disabled" },
 		  ...selectableModelCatalog("new-provider", "new-model").routes,
 		] });
-	  const createThread = vi.fn();
+	  const createThread = vi.fn().mockResolvedValue({ thread: createdThread });
+	  const submitThreadTurn = vi.fn().mockResolvedValue({});
 	  const client = { hasThreadControl: true, hasModelControl: true,
 		hasProviderDefinitions: true, hasProviderCredentials: true,
 		getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [],
-		  page: { limit: 100 }, requestID: path })), availableModelRoutes, createThread,
+		  page: { limit: 100 }, requestID: path })), availableModelRoutes, createThread, submitThreadTurn,
 		providerDefinitions: vi.fn().mockResolvedValue({ version: "provider_definition_collection.v1", revision: 0, providers: [] }),
 		providerCredentialStatuses: vi.fn().mockResolvedValue({ protocol_version: "provider_credential.v1", items: [] }),
 	  } as unknown as APIClient;
@@ -1238,10 +1239,22 @@ describe("V2Workbench first turn", () => {
 	  await user.click(await screen.findByRole("menuitemradio", { name: /old-model/ }));
 	  await user.type(composer, "旧模型失效时保留的任务");
 	  await user.click(screen.getByRole("button", { name: "发送消息" }));
-	  await waitFor(() => expect(window.location.hash).toBe("#/new/settings/models"));
+	  expect(await screen.findByText(/所选模型已不可用/)).toBeVisible();
+	  expect(window.location.hash).toBe("#/new");
 	  expect(createThread).not.toHaveBeenCalled();
-	  await user.click(screen.getByRole("button", { name: "返回应用" }));
-	  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("旧模型失效时保留的任务");
+	  expect(submitThreadTurn).not.toHaveBeenCalled();
+	  expect(composer).toHaveValue("旧模型失效时保留的任务");
+
+	  await user.click(screen.getByRole("button", { name: /模型路由，当前/u }));
+	  await user.click(screen.getByRole("menuitem", { name: /^模型/ }));
+	  expect(screen.getByRole("menuitemradio", { name: /old-model/ })).toBeDisabled();
+	  await user.click(screen.getByRole("menuitemradio", { name: /new-model/ }));
+	  expect(screen.queryByText(/所选模型已不可用/)).not.toBeInTheDocument();
+	  expect(createThread).not.toHaveBeenCalled();
+	  await user.click(screen.getByRole("button", { name: "发送消息" }));
+	  await waitFor(() => expect(createThread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+	    provider: "new-provider", model: "new-model", goal: "旧模型失效时保留的任务",
+	  }), expect.any(String)));
 	});
 
   it("keeps the import receipt and current draft when a reimported project is outside the first page", async () => {
