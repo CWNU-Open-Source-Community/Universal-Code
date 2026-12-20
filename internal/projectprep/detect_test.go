@@ -220,3 +220,42 @@ func TestProjectTestDiscoveryRequiresReadableManifests(t *testing.T) {
 		t.Fatalf("unsafe or missing discovery failure: %v", err)
 	}
 }
+
+func TestGoReplacementSelectionMatchesGoCommand(t *testing.T) {
+	const wildcard = "replace example.org/Library => example.org/fallback v1.0.0\n"
+	const exact = "replace example.org/Library v1.2.3 => example.org/fork v1.4.0\n"
+	const other = "replace example.org/Library v1.2.4 => example.org/other v1.5.0\n"
+	for _, tc := range []struct {
+		name, rules, path, version string
+	}{
+		{"wildcard first", wildcard + exact, "example.org/fork", "v1.4.0"},
+		{"exact first", exact + wildcard, "example.org/fork", "v1.4.0"},
+		{"other specific version", other + wildcard, "example.org/fallback", "v1.0.0"},
+		{"no matching replacement", other, "example.org/Library", "v1.2.3"},
+		{"identical rule repeated", exact + exact, "example.org/fork", "v1.4.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := goFiles()
+			files["go.mod"] += tc.rules
+			files["go.sum"] = strings.ReplaceAll(files["go.sum"], "example.org/Library v1.2.3", tc.path+" "+tc.version)
+			plan, err := projectprep.Detect(t.Context(), fixture(t, files), ".")
+			if err != nil || !plan.Ready {
+				t.Fatalf("Go selects %s@%s, but plan is not ready: %v (%v)", tc.path, tc.version, plan.Issues, err)
+			}
+		})
+	}
+	for _, tc := range []struct{ name, rules, sums, issue string }{
+		{"wrong replacement checksums", wildcard + exact, "example.org/fallback v1.0.0", "example.org/fork@v1.4.0"},
+		{"conflicting replacement", exact + strings.Replace(exact, "example.org/fork", "example.org/other", 1), "example.org/fork v1.4.0", "conflicting replacements"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := goFiles()
+			files["go.mod"] += tc.rules
+			files["go.sum"] = strings.ReplaceAll(files["go.sum"], "example.org/Library v1.2.3", tc.sums)
+			plan, err := projectprep.Detect(t.Context(), fixture(t, files), ".")
+			if err != nil || plan.Ready || !strings.Contains(strings.Join(plan.Issues, " "), tc.issue) {
+				t.Fatalf("incorrect replacement must not be ready: %v (%v)", plan.Issues, err)
+			}
+		})
+	}
+}
