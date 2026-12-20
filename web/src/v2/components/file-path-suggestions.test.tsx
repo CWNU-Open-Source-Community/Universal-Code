@@ -32,8 +32,7 @@ function Harness({ plain, client, scope = "one", attach = vi.fn(), submit = vi.f
     filePaths={{ client, workspaceID: "workspace", onAttach: (file, next) => { attach(file); setValue(next); } }} />
     <output data-testid="draft">{value}</output></>;
 }
-function wrap() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+function wrap(queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })) {
   return ({ children }: { children: React.ReactNode }) => <LocaleProvider><QueryClientProvider client={queryClient}>
     {children}</QueryClientProvider></LocaleProvider>;
 }
@@ -345,4 +344,73 @@ it("does not treat an arrow before any options arrive as an explicit backup choi
   await screen.findByRole("alert");
   expect(attach).not.toHaveBeenCalled();
   expect(explore).toHaveBeenCalledTimes(1);
+});
+
+describe("path suggestions with cached metadata", () => {
+  const backup = "notes.md.bak";
+  const exactName = "notes.md";
+  const page = (...names: string[]) => snapshot("src", "directory", names);
+  const dirKey = ["workspace", "workspace", "directory", "src"];
+  const exactKey = ["workspace", "workspace", "directory-entry", "src", exactName];
+
+  it.each([
+    { key: "Enter", stage: "debounce" }, { key: "Tab", stage: "debounce" },
+    { key: "Enter", stage: "refresh" }, { key: "Tab", stage: "refresh" },
+  ])("waits for updated exact metadata on $key during $stage", async ({ key, stage }) => {
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } });
+    cache.setQueryData(exactKey, page()); // Yesterday's lookup found no exact name.
+    let finish!: (value: WorkspaceExplorerView) => void;
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string, entry?: string) =>
+      entry ? new Promise<WorkspaceExplorerView>((resolve) => { finish = resolve; }) :
+        mode ? { ...page(backup), truncated: true } : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap(cache) });
+    const input = enter(`@src/${exactName}`, true);
+    await screen.findByRole("option", { name: backup });
+    if (stage === "refresh") await waitFor(() => expect(finish).toBeTypeOf("function"));
+    else expect(finish).toBeUndefined();
+    fireEvent.keyDown(input, { key });
+    await waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+    await act(async () => finish(page(exactName)));
+    await waitFor(() => expect(attach).toHaveBeenCalledOnce());
+    expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${exactName}` }));
+    expect(explore.mock.calls.filter((call) => !call[3]).map((call) => call[1])).toEqual([`src/${exactName}`]);
+  });
+
+  it.each(["default", "arrow", "click", "disappeared"])("retains the intended %s choice across a directory refresh", async (choice) => {
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } });
+    cache.setQueryData(dirKey, page(backup, "notes.md.old"));
+    let finish!: (value: WorkspaceExplorerView) => void;
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
+      mode ? new Promise<WorkspaceExplorerView>((resolve) => { finish = resolve; }) : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap(cache) });
+    const input = enter(`@src/${exactName}`, true);
+    const option = await screen.findByRole("option", { name: backup });
+    if (choice === "default") fireEvent.keyDown(input, { key: "Enter" });
+    if (choice === "arrow" || choice === "disappeared") {
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(option).toHaveAttribute("aria-selected", "true");
+    }
+    if (choice === "click") fireEvent.click(option);
+    else expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+    if (choice === "disappeared") {
+      await act(async () => finish(page(exactName, "notes.md.old")));
+      await waitFor(() => expect(option).not.toBeInTheDocument());
+      fireEvent.keyDown(input, { key: "Tab" });
+      await screen.findByRole("alert");
+      expect(attach).not.toHaveBeenCalled();
+      expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+      return;
+    }
+    await act(async () => finish(page(exactName, "notes.md.old", backup)));
+    if (choice === "arrow") {
+      await screen.findByRole("option", { name: exactName });
+      expect(option).toHaveAttribute("aria-selected", "true");
+      fireEvent.keyDown(input, { key: "Tab" });
+    }
+    await waitFor(() => expect(attach).toHaveBeenCalledOnce());
+    expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${choice === "default" ? exactName : backup}` }));
+  });
 });

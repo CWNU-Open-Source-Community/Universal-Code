@@ -17,7 +17,7 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   onSelect: (target: FilePathTarget, path: string, file?: WorkspaceExplorerView) => void;
 }) {
   const { t } = useLocale();
-  const [selected, setSelected] = useState<number>();
+  const [selectedPath, setSelectedPath] = useState<string>();
   const [settled, setSettled] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
@@ -26,7 +26,8 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   const active = useRef<HTMLButtonElement>(null);
   const current = useRef(target);
   current.current = target;
-  const directory = useQuery({ queryKey: ["workspace", workspaceID, "directory", target.parent],
+  // Never reuse a recent negative listing as proof on reopening the picker.
+  const directory = useQuery({ staleTime: 0, queryKey: ["workspace", workspaceID, "directory", target.parent],
     queryFn: ({ signal }) => client.workspaceExplore(workspaceID, target.parent, signal, "directory"), retry: false });
   const listed = directory.data?.kind === "directory" ? directory.data.entries.filter((entry) =>
     entry.readable && entry.name.toLocaleLowerCase().startsWith(target.prefix.toLocaleLowerCase())) : [];
@@ -41,7 +42,7 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     const timer = setTimeout(() => setSettled(token), 180);
     return () => clearTimeout(timer);
   }, [token]);
-  const exact = useQuery({ queryKey: ["workspace", workspaceID, "directory-entry", target.parent, name],
+  const exact = useQuery({ staleTime: 0, queryKey: ["workspace", workspaceID, "directory-entry", target.parent, name],
     enabled: !!token && token === settled, retry: false,
     queryFn: ({ signal }) => client.workspaceExplore(workspaceID, target.parent, signal, "directory", name) });
   // Resolve the requested spelling before filtering out non-attachable entries.
@@ -51,14 +52,21 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   const additional = probedExact?.readable ? probedExact : undefined;
   // Append so a keyboard selection already made in the displayed page doesn't move.
   const entries = additional ? [...listed, additional] : listed;
-  const looking = probe && !exact.data && !exact.isError;
-  const manualOnly = exactEntry ? !exactEntry.readable : probe && (exact.isError || !!exact.data?.truncated);
-  const defaultIndex = exactEntry?.readable ? entries.indexOf(exactEntry) : manualOnly || looking ? -1 : 0;
-  const index = Math.min(selected ?? defaultIndex, entries.length - 1);
+  // Query data survives a refresh. A cached negative lookup does not settle an
+  // implicit keyboard choice before its debounce, or while either lookup runs.
+  const looking = probe && (token !== settled || exact.isFetching);
+  const waiting = directory.isFetching || looking;
+  const manualOnly = directory.isError || directory.fetchStatus === "paused" ||
+    (probe && (exact.isError || exact.fetchStatus === "paused")) ||
+    (exactEntry ? !exactEntry.readable : probe && !!exact.data?.truncated);
+  const defaultIndex = manualOnly || waiting ? -1 : exactEntry ? entries.indexOf(exactEntry) : 0;
+  // An explicitly highlighted row may move or vanish on refresh.
+  const index = selectedPath === undefined ? Math.min(defaultIndex, entries.length - 1)
+    : entries.findIndex((entry) => entry.path === selectedPath);
   const chooseExplicitly = () => setError(t("无法核实完整名称或该项不可选；请点击或用方向键选择其他条目。",
     "The exact name is unverified or unavailable. Click an entry or select it with the arrow keys."));
   useEffect(() => {
-    setSelected(undefined); setError(""); setReading(false);
+    setSelectedPath(undefined); setError(""); setReading(false);
     return () => { pendingKey.current = null; request.current?.abort(); request.current = null; };
   }, [target, client, workspaceID]);
   useEffect(() => { onActive(index >= 0 ? `${listID}-${index}` : undefined); }, [listID, index, entries.length, onActive]);
@@ -86,14 +94,14 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   };
   useEffect(() => {
     const pending = pendingKey.current;
-    if (!pending || looking || directory.isPending) return;
+    if (!pending || waiting || directory.isPending) return;
     pendingKey.current = null;
     if (pending.target !== target) return;
     if (manualOnly) { chooseExplicitly(); return; }
     // Falling back is valid only for a prefix candidate the user actually saw,
     // and only after a complete, successful check ruled out an exact spelling.
-    const fallback = !exact.isError && exact.data && !exact.data.truncated &&
-      entries.find((entry) => entry.path === pending.visible);
+    const complete = !directory.data?.truncated || (probe && !!exact.data && !exact.data.truncated);
+    const fallback = complete && entries.find((entry) => entry.path === pending.visible);
     const choice = exactEntry?.readable ? exactEntry : fallback;
     if (choice) void select(choice);
   });
@@ -103,12 +111,13 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     // The actual exact name can arrive after visible, case-folded prefix matches.
     // Never attach a neighboring file just because Enter beat the metadata reply.
     if ((event.key === "Tab" || event.key === "Enter") &&
-      (directory.isPending || (looking && selected === undefined))) {
+      (directory.isPending || (waiting && selectedPath === undefined))) {
       pendingKey.current = { target, visible: entries[0]?.path };
       event.preventDefault(); event.stopPropagation(); return true;
     }
     pendingKey.current = null;
-    if ((event.key === "Tab" || event.key === "Enter") && selected === undefined && entries.length && manualOnly) {
+    const unavailable = selectedPath === undefined ? manualOnly : index < 0;
+    if ((event.key === "Tab" || event.key === "Enter") && unavailable && entries.length) {
       event.preventDefault(); event.stopPropagation();
       chooseExplicitly();
       return true;
@@ -116,8 +125,8 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     if (event.key === "Tab" && !entries.length) { onClose(); return false; }
     event.preventDefault(); event.stopPropagation();
     if (event.key === "Escape") onClose();
-    else if (event.key === "ArrowUp" && entries.length) setSelected(index < 0 ? Math.max(0, entries.length - 1) : Math.max(0, index - 1));
-    else if (event.key === "ArrowDown" && entries.length) setSelected(Math.max(0, Math.min(entries.length - 1, index + 1)));
+    else if (event.key === "ArrowUp" && entries.length) setSelectedPath(entries[index < 0 ? entries.length - 1 : Math.max(0, index - 1)].path);
+    else if (event.key === "ArrowDown" && entries.length) setSelectedPath(entries[Math.min(entries.length - 1, index + 1)].path);
     else if (entries[index]) void select(entries[index]);
     return true;
   } }));
