@@ -2079,7 +2079,16 @@ universal-code tui --session <session-id> --print
 
 Without `--run` or `--session`, the TUI opens a Run-first picker backed by bounded Store pages. `Tab` or `h/l` switches between the latest 50 Runs and latest 50 Sessions. Press `Enter` to open the selected item, `n` to create and open a new Session, `j/k` to move, `r` to refresh, and `q` or `Esc` to quit. `--run` and `--session` are mutually exclusive; an exact Run open rechecks that its persisted Session resolves back to the same Run projection.
 
-The chat TUI uses the same session and tool approval runtime as the CLI. Normal text sends a session message. Slash commands such as `/run echo hello`, `/model script`, and `/compact` go through the session manager. Tool approvals can be handled in the input box:
+The chat TUI uses the same session and tool approval runtime as the CLI. In a Run-backed conversation, Enter submits normal text once. It starts immediately if no turn is active, or waits in the conversation's queue for the current turn to finish. If this TUI's foreground turn has just finished normally when the follow-up is accepted, no second Enter is required. If the observed Run stopped, failed, paused, or requires another budget before admission, the draft stays available instead of automatically starting or resuming work. Pressing Enter after seeing that result is a new explicit submission. An unconfirmed submission is not automatically sent again.
+
+For a new Run-backed conversation, create an interactive Run first, then open it from the default picker or by ID:
+
+```powershell
+universal-code run create "Explain this code" --workspace demo --profile learn --interactive
+universal-code tui --run <run-id>
+```
+
+The picker's `n` key still creates a standalone Session, not a Run. Standalone Sessions send normal text when idle and cannot queue follow-ups while busy. Slash commands such as `/run echo hello`, `/model script`, and `/compact` go through the session manager. Tool approvals can be handled in the input box:
 
 ```text
 /approve <tool-run-id>
@@ -2105,7 +2114,7 @@ Esc              return from diff detail, otherwise quit when idle
 
 `--print` renders one snapshot and exits, which is useful for non-interactive verification.
 
-Message sends, live-call discovery, refreshes, cancellation, and tool approval/deny actions run asynchronously. During a Run-bound model call, the status line shows provider/model, attempt, chunk/byte progress, cancellation, slow-consumer disconnect, and terminal state. `Ctrl+X` prefers the application audit-first cancellation API; if a legacy or not-yet-active request has no registry entry, it cancels the current application request context instead. Additional input is held until the current action finishes, and raw model text is never included in the live envelope.
+Message sends, live-call discovery, refreshes, cancellation, and tool approval/deny actions run asynchronously. During a Run-bound model call, the status line shows provider/model, attempt, chunk/byte progress, cancellation, slow-consumer disconnect, and terminal state. In a Run-backed foreground conversation, `Ctrl+X` requests cancellation of the current model attempt shown in the TUI. If none is visible yet, the TUI waits for a visible attempt instead of stopping whichever call happens to start next. Run-backed messages that are accepted while a turn is active wait for a safe turn boundary. Queueing does not bypass approvals or resume a cancelled turn. Raw model text is never included in the live envelope.
 
 For a Run-bound Session, the activity pane reads Plan/Delivery state, WorkItems, Notes, durable Supervisor ToolRounds, recent Run Events, Agent nodes/completions, bounded Finding-report summaries, active Shell grants, ToolRuns, and FileEdit previews from the Go Store. Plan shows the three directions, any selected direction and projected WorkItem count, and whether an explicit Deliver transition is still needed. Plan, Work, Notes, Rounds, Events, Agents, Findings, and Edits are read-only views; approval keys act only in Tools. Edits loads at most the latest 20 exact-Session/Workspace records through a metadata/diff-only SQL query that excludes `original_text` and `proposed_text`. `Enter` opens a full-screen read-only diff; `j/k` or `PgUp/PgDn` scrolls and `Enter`, `b`, or `Esc` returns. Displayed diff data is valid UTF-8, terminal-control neutralized, and capped at 128 KiB/4096 lines even though the durable proposal remains unchanged. `a` uses the existing durable per-call decision, while `g` creates or reuses a revocable Grant scoped to the exact Run, Session, Workspace, `shell` tool, and `shell` ActionClass. Keyboard and slash-command approval paths both reject ToolRun IDs outside the currently open Session. The current proposal is matched against its persisted fingerprint and rechecked by Policy before the Grant is created. Later allowed Shell calls may complete automatically as dry runs; Policy denial always wins.
 

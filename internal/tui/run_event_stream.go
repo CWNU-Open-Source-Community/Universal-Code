@@ -93,6 +93,10 @@ func (m *Model) pollRunEventsCmd(tick runEventPollTickMsg) tea.Cmd {
 
 func (m *Model) handleRunEventPollResult(msg runEventPollResultMsg) (tea.Model, tea.Cmd) {
 	if !m.matchesEventPollTick(msg.tick) {
+		if msg.tick.runID != m.runContext.Run.ID || msg.tick.missionID != m.runContext.Run.MissionID {
+			// A successor Run starts its own poll chain; retire this one.
+			return m, nil
+		}
 		return m, m.scheduleRunEventPoll(tuiEventPollInterval)
 	}
 	if msg.err != nil {

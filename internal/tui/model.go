@@ -71,13 +71,15 @@ type Model struct {
 	liveSubscription   ActiveCallSubscription
 	cancelPending      bool
 
+	turns               threadInputState
 	pendingSteeringKey  string
 	steeringDraftEdited bool
 }
 
 type actionDoneMsg struct {
-	result actionResult
-	err    error
+	sourceSession string
+	result        actionResult
+	err           error
 }
 
 type steeringQueuedMsg struct {
@@ -281,6 +283,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case activeCallCancelDoneMsg:
 		m.handleActiveCallCancelDone(msg)
 		return m, nil
+	case threadResolvedMsg:
+		return m, m.afterThreadLookup(msg)
+	case threadReceiptMsg:
+		return m, m.afterThreadReceipt(msg)
+	case threadSnapshotMsg:
+		return m, m.afterThreadSnapshot(msg)
 	case steeringQueuedMsg:
 		if msg.key == "" || msg.key != m.pendingSteeringKey {
 			return m, nil
@@ -297,8 +305,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			msg.result.Message.ID, msg.result.Message.Sequence)
 		return m, nil
 	case actionDoneMsg:
-		m.stopLiveTracking(msg.err)
 		m.busy = false
+		if m.turns.liveKey == "" {
+			m.stopLiveTracking(msg.err)
+		}
+		if msg.sourceSession != "" && msg.sourceSession != m.session.ID {
+			return m, nil
+		}
 		if msg.err != nil {
 			m.status = "error: " + msg.err.Error()
 			return m, nil
@@ -337,12 +350,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "ctrl+c", "esc":
-			if m.busy {
+			if m.actionRunning() {
 				m.status = "action running; Ctrl+X cancels the model call"
 				return m, nil
 			}
 			return m, tea.Quit
 		case "ctrl+x":
+			if m.turns.submitter != nil && (len(m.turns.active) > 0 || !m.busy) {
+				return m, m.cancelVisibleThreadCall()
+			}
 			if m.activeCalls == nil {
 				m.status = "active call control unavailable"
 				return m, nil
@@ -355,17 +371,25 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = "requesting model cancellation..."
 			return m, m.cancelActiveCallCmd(m.liveGeneration, m.session.ID)
 		}
-		if m.pendingSteeringKey != "" && m.focus == focusInput && msg.String() == "enter" {
-			m.status = "waiting for operator guidance receipt"
+		if m.focus == focusInput && msg.String() == "enter" &&
+			(m.pendingSteeringKey != "" || m.turns.pending != "") {
+			m.status = "waiting for message receipt"
 			return m, nil
 		}
-		if m.busy {
+		if m.focus == focusInput && msg.String() == "enter" && m.turns.submitter != nil {
+			input := m.input.Value()
+			trimmed := strings.TrimSpace(input)
+			if trimmed != "" && !strings.HasPrefix(trimmed, "/") {
+				return m, m.beginThreadInput(input)
+			}
+		}
+		if m.actionRunning() {
 			if m.focus == focusInput && msg.String() == "enter" {
 				value := m.input.Value()
 				if strings.TrimSpace(value) == "" {
 					return m, nil
 				}
-				if strings.HasPrefix(value, "/") {
+				if strings.HasPrefix(strings.TrimSpace(value), "/") {
 					m.status = "slash commands are unavailable while an action is running"
 					return m, nil
 				}
@@ -470,13 +494,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // edit back to the same content belongs to the operator, not to that receipt.
 func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
 	var before string
-	if m.pendingSteeringKey != "" {
+	if m.pendingSteeringKey != "" || m.turns.pending != "" || m.turns.retry.key != "" {
 		before = m.input.Value()
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
 	if m.pendingSteeringKey != "" && before != m.input.Value() {
 		m.steeringDraftEdited = true
+	}
+	if before != m.input.Value() && (m.turns.pending != "" || m.turns.retry.key != "") {
+		m.turns.edited = true
+		m.turns.retry = threadIntent{}
 	}
 	return cmd
 }
@@ -952,7 +980,7 @@ func (m *Model) submitCmdContext(ctx context.Context, input string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.submitAction(ctx, sess, input)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -973,7 +1001,7 @@ func (m *Model) refreshCmd(status string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.refreshAction(context.Background(), sess, status, "")
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -981,7 +1009,7 @@ func (m *Model) approveToolCmd(id string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.approveAction(context.Background(), sess, id)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -989,7 +1017,7 @@ func (m *Model) approveToolForSessionCmd(id string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.approveForSessionAction(context.Background(), sess, id)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -997,7 +1025,7 @@ func (m *Model) denyToolCmd(id string, reason string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.denyAction(context.Background(), sess, id, reason)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -1053,6 +1081,7 @@ func (m *Model) applyActionResult(result actionResult) {
 	m.toolRuns = result.toolRuns
 	m.workspace = result.workspace
 	m.runContext = result.runContext
+	m.turns.queued.observe(m.runContext)
 	m.status = result.status
 	target := result.selectedToolID
 	if target == "" {
@@ -1418,8 +1447,8 @@ func (m *Model) statusLine() string {
 	if m.focus == focusTools {
 		focus = "activity:" + string(m.activityView)
 	}
-	parts := []string{m.status, "focus=" + focus}
-	if m.busy {
+	parts := []string{m.turns.queued.visibleStatus(m.status), "focus=" + focus}
+	if m.actionRunning() {
 		parts = append(parts, "busy")
 	}
 	if live := m.live.summary(); live != "" {

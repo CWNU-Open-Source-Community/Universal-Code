@@ -45,6 +45,12 @@ func threadMessageIntentIdentity(request domain.ThreadMessageIntentRequest) (str
 	}
 	fingerprint := runmutation.Fingerprint("thread_message_intent_request.v1", request.ThreadID,
 		domain.OperatorSteeringContentSHA256(content), request.RequestedBy, string(raw))
+	if request.ObservedRunID != "" {
+		if !domain.ValidAgentID(request.ObservedRunID) {
+			return "", "", "", apperror.New(apperror.CodeInvalidArgument, "invalid observed Run")
+		}
+		fingerprint = runmutation.Fingerprint("thread_observed_run.v1", fingerprint, request.ObservedRunID)
+	}
 	if request.QuestionReply != nil {
 		replyJSON, err := json.Marshal(request.QuestionReply)
 		if err != nil {
@@ -267,7 +273,16 @@ func (s *SQLiteStore) commitThreadMessage(ctx context.Context, request domain.Th
 	if err != nil {
 		return domain.OperatorSteeringEnqueueResult{}, err
 	}
+	if err := checkObservedThreadRunTx(ctx, tx, threadRecord, request.ObservedRunID); err != nil {
+		return domain.OperatorSteeringEnqueueResult{}, err
+	}
 	if !threadRecord.CanAcceptMessages() || threadRecord.ActiveRunID != runID {
+		// The guarded check above proves this old target completed naturally
+		// and the same Thread still admits it. This transaction wrote no message.
+		if request.ObservedRunID != "" && runID == request.ObservedRunID && intent.RunID == "" {
+			return domain.OperatorSteeringEnqueueResult{}, apperror.Wrap(apperror.CodeConflict,
+				domain.ErrObservedThreadRunFinished.Error(), domain.ErrObservedThreadRunFinished)
+		}
 		return domain.OperatorSteeringEnqueueResult{}, apperror.New(apperror.CodeConflict, "Thread active Run changed")
 	}
 	if proposalID != "" {

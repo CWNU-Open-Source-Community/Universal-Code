@@ -47,6 +47,7 @@ type Picker struct {
 	workspaceStore    WorkspaceStore
 	runStore          RunPickerStore
 	activeCalls       ActiveCallController
+	threadTurns       ThreadTurnSubmitter
 	sessions          []session.Session
 	runs              []runPickerItem
 	selected          int
@@ -60,6 +61,13 @@ type Picker struct {
 	status            string
 	width             int
 	height            int
+}
+
+func (p *Picker) WithThreadTurnSubmitter(submitter ThreadTurnSubmitter) *Picker {
+	if p != nil {
+		p.threadTurns = submitter
+	}
+	return p
 }
 
 func (p *Picker) WithActiveCallController(controller ActiveCallController) *Picker {
@@ -299,7 +307,7 @@ func (p *Picker) SelectedSessionModel(ctx context.Context) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return model.WithActiveCallController(p.activeCalls), nil
+	return model.WithActiveCallController(p.activeCalls).WithThreadTurnSubmitter(p.threadTurns), nil
 }
 
 func (p *Picker) SelectedRunModel(ctx context.Context) (*Model, error) {
@@ -325,7 +333,7 @@ func (p *Picker) SelectedRunModel(ctx context.Context) (*Model, error) {
 	if projection, found := model.CurrentRunProjection(); !found || projection.RunID != run.ID {
 		return nil, errors.New("selected Run did not resolve to the expected TUI projection")
 	}
-	return model.WithActiveCallController(p.activeCalls), nil
+	return model.WithActiveCallController(p.activeCalls).WithThreadTurnSubmitter(p.threadTurns), nil
 }
 
 func (p *Picker) NewSessionModel(ctx context.Context) (*Model, error) {
@@ -337,7 +345,7 @@ func (p *Picker) NewSessionModel(ctx context.Context) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return model.WithActiveCallController(p.activeCalls), nil
+	return model.WithActiveCallController(p.activeCalls).WithThreadTurnSubmitter(p.threadTurns), nil
 }
 
 func (p *Picker) renderSessions(width int, height int) string {
@@ -393,7 +401,7 @@ func (p *Picker) renderRuns(width int, height int) string {
 	if len(p.runs) == 0 {
 		lines = append(lines, "none")
 		lines = append(lines, "")
-		lines = append(lines, "Switch to Sessions or create a Run with the CLI.")
+		lines = append(lines, "Switch to Sessions or create an interactive Run with the CLI for queued follow-ups.")
 		return strings.Join(lines, "\n")
 	}
 	visible := max(1, (height-2)/2)

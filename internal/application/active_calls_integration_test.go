@@ -60,9 +60,21 @@ func TestAgentRunnerActiveCallSubscriptionAndAuditedCancellation(t *testing.T) {
 	if progress.Type != application.ActiveCallProgressEvent || progress.DeltaBytes == 0 || progress.Call.StreamBytes == 0 {
 		t.Fatalf("unexpected live progress event: %#v", progress)
 	}
+	// A delayed UI stop must neither audit nor signal a different attempt,
+	// even when the successor reused the same Run or logical attempt ID.
+	for _, stale := range []application.ActiveCallCancelRequest{
+		{RunID: run.ID, ExpectedAttemptID: "old-attempt", ExpectedModelAttempt: info.ModelAttempt},
+		{RunID: run.ID, ExpectedAttemptID: info.AttemptID, ExpectedModelAttempt: info.ModelAttempt + 1},
+	} {
+		stopped, err := supervisor.CancelActiveCall(ctx, stale)
+		if err != nil || stopped.Found || stopped.AuditRecorded || stopped.Signaled {
+			t.Fatalf("stale UI stop selected another model call: %+v err=%v", stopped, err)
+		}
+	}
 	secret := "s" + "k-" + strings.Repeat("a", 30)
 	cancelResult, err := supervisor.CancelActiveCall(context.Background(), application.ActiveCallCancelRequest{
 		RunID: run.ID, Reason: "operator stopped test with token=" + secret,
+		ExpectedAttemptID: info.AttemptID, ExpectedModelAttempt: info.ModelAttempt,
 	})
 	if err != nil {
 		t.Fatal(err)

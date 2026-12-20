@@ -98,6 +98,7 @@ type threadRunExecutionPermissionReader interface {
 }
 
 type SubmitThreadMessageRequest struct {
+	observedRunID  string
 	peer           bool
 	questionReply  *domain.ThreadQuestionReply
 	plan           *threadPlanCommitBinding
@@ -126,7 +127,7 @@ type threadMessageSuccessorStore interface {
 }
 
 func threadMessageIntentRequest(request SubmitThreadMessageRequest) domain.ThreadMessageIntentRequest {
-	return domain.ThreadMessageIntentRequest{ThreadID: request.ThreadID, Content: request.Content, QuestionReply: request.questionReply,
+	return domain.ThreadMessageIntentRequest{ObservedRunID: request.observedRunID, ThreadID: request.ThreadID, Content: request.Content, QuestionReply: request.questionReply,
 		OperationKey: request.OperationKey, RequestedBy: request.RequestedBy, Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences}
 }
 
@@ -138,7 +139,7 @@ func (s *ThreadService) reserveMessage(ctx context.Context, request SubmitThread
 	}
 	store, ok := s.store.(threadMessageIntentStore)
 	if !ok {
-		if len(request.Files) != 0 || len(request.Images) != 0 || len(request.Attachments) != 0 || len(request.MCPReferences) != 0 {
+		if request.observedRunID != "" || len(request.Files) != 0 || len(request.Images) != 0 || len(request.Attachments) != 0 || len(request.MCPReferences) != 0 {
 			return domain.ThreadMessageIntent{}, apperror.New(apperror.CodeFailedPrecondition, "Thread file reference persistence is unavailable")
 		}
 		return domain.ThreadMessageIntent{}, nil
@@ -234,11 +235,21 @@ func (s *ThreadService) Submit(ctx context.Context,
 	if err != nil {
 		return SubmitThreadMessageResult{}, err
 	}
-	result, _, err := s.prepareMessage(ctx, request, intent)
-	if err != nil || result.Message.ID != "" {
-		return result, err
+	for attempt := 0; ; attempt++ {
+		result, _, err := s.prepareMessage(ctx, request, intent)
+		if err == nil && result.Message.ID == "" {
+			result, err = s.commitMessage(ctx, request, result, nil)
+		}
+		if attempt != 0 || request.observedRunID == "" || !errors.Is(err, domain.ErrObservedThreadRunFinished) {
+			return result, err
+		}
+		// Only this typed, definitely-uncommitted normal transition can be
+		// reselected, once and with the original operation and its full guards.
+		intent, err = s.reserveMessage(ctx, request)
+		if err != nil {
+			return SubmitThreadMessageResult{}, err
+		}
 	}
-	return s.commitMessage(ctx, request, result, nil)
 }
 
 func (s *ThreadService) prepareMessage(ctx context.Context, request SubmitThreadMessageRequest,
@@ -301,6 +312,12 @@ func (s *ThreadService) prepareRun(ctx context.Context, request SubmitThreadMess
 			return SubmitThreadMessageResult{}, apperror.Normalize(err)
 		}
 		if run.Terminal() {
+			if run.ID == request.observedRunID {
+				if run.Status == domain.RunCompleted {
+					return SubmitThreadMessageResult{}, domain.ErrObservedThreadRunFinished
+				}
+				return SubmitThreadMessageResult{}, domain.ErrObservedThreadRunStopped
+			}
 			return SubmitThreadMessageResult{}, apperror.New(apperror.CodeConflict,
 				"Thread active Run projection is terminal")
 		}
@@ -308,6 +325,10 @@ func (s *ThreadService) prepareRun(ctx context.Context, request SubmitThreadMess
 		predecessor, err := s.store.GetRun(ctx, threadRecord.LastRunID)
 		if err != nil {
 			return SubmitThreadMessageResult{}, apperror.Normalize(err)
+		}
+		if request.observedRunID != "" && (predecessor.ID != request.observedRunID || predecessor.Status != domain.RunCompleted) {
+			return SubmitThreadMessageResult{}, apperror.Wrap(apperror.CodeFailedPrecondition,
+				domain.ErrObservedThreadRunStopped.Error(), domain.ErrObservedThreadRunStopped)
 		}
 		if !predecessor.Terminal() {
 			return SubmitThreadMessageResult{}, apperror.New(apperror.CodeConflict,
