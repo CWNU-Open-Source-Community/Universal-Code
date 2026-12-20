@@ -116,15 +116,23 @@ function QuestionForm({ group, canAnswer, draftKey, submit }: { group: QuestionR
               {options.map((option, optionIndex) => <option value={optionIndex} key={option}>{option}</option>)}
               <option value="custom">{t("自行填写", "Write an answer")}</option>
             </InquirySelect>}
-            {(!options.length || custom) && <input aria-describedby={custom ? questionID : undefined} aria-label={customLabel}
-              id={custom ? undefined : answerID} placeholder={customLabel} required type="text"
+            {(!options.length || custom) && <textarea aria-describedby={custom ? questionID : undefined} aria-label={customLabel}
+              id={custom ? undefined : answerID} placeholder={customLabel} required rows={2}
               disabled={!canAnswer || sending} value={text} maxLength={16384}
-              onChange={(e) => edit(q.id, { text: e.currentTarget.value })} />}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+                  event.nativeEvent.isComposing || event.keyCode === 229) return;
+                event.preventDefault();
+                if (!event.repeat) event.currentTarget.form?.requestSubmit();
+              }} onChange={(e) => edit(q.id, { text: e.currentTarget.value })} />}
           </div>
         </div>;
       })}
     </div>
     {error && <p role="alert">{error}</p>}
-    {canAnswer && <footer className="v2-approval-actions"><button type="submit" className="primary" disabled={sending}>{t("提交答复", "Submit reply")}</button></footer>}
+    {canAnswer && <footer className="v2-approval-actions">
+      {group.questions.some((q) => !q.options?.length || answerInput(draft, q.id).choice === "custom") &&
+        <small>{t("Enter 提交，Shift+Enter 换行。", "Enter submits; Shift+Enter adds a line.")}</small>}
+      <button type="submit" className="primary" disabled={sending}>{t("提交答复", "Submit reply")}</button></footer>}
   </form>;
 }

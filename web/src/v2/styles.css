@@ -1916,7 +1916,7 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
 .v2-inquiry-field { border: 0; gap: 6px; margin: 0; padding: 0; }
 .v2-inquiry-field > label:not(.v2-mcp-checkbox) { display: grid; gap: 6px; min-width: 0; }
 .v2-inquiry-controls { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.v2-mcp-input :is(input:not([type="checkbox"]), select) {
+.v2-mcp-input :is(input:not([type="checkbox"]), select, textarea) {
   background: var(--v2-control);
   border: 1px solid var(--v2-border);
   border-radius: var(--universal-code-radius-control);
@@ -1934,7 +1934,7 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
 .v2-inquiry-select > svg { color: var(--v2-muted); inset-inline-end: 10px; pointer-events: none; position: absolute; }
 .v2-mcp-input .v2-inquiry-select select:not([multiple]) { appearance: none; padding-inline-end: 32px; text-overflow: ellipsis; }
 .v2-thread-inquiry .v2-inquiry-select { flex: 0 1 12em; }
-.v2-thread-inquiry .v2-inquiry-controls > input { flex: 1 1 12em; }
+.v2-thread-inquiry .v2-inquiry-controls > textarea { flex: 1 1 12em; resize: vertical; }
 .v2-mcp-input select[multiple] { min-height: 76px; }
 .v2-mcp-checkbox { align-items: center; display: flex; gap: 8px; }
 .v2-mcp-checkbox input { order: -1; }
@@ -1944,14 +1944,14 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
 .v2-mcp-input .v2-approval-actions .primary { background: var(--approval-ink); color: var(--approval-surface); }
 .v2-mcp-input .v2-approval-actions .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--approval-ink) 88%, var(--approval-surface)); }
 .v2-mcp-input .v2-approval-actions .secondary:hover:not(:disabled) { background: var(--v2-control-hover); }
-.v2-mcp-input :is(button, select, input, a):focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
+.v2-mcp-input :is(button, select, input, textarea, a):focus-visible { outline: 2px solid var(--universal-code-focus); outline-offset: 2px; }
 .v2-mcp-input button:disabled { opacity: .45; }
 @container conversation (min-width: 550px) {
   .v2-thread-inquiry:has(> .v2-inquiry-fields + footer) { align-items: end; column-gap: 12px; grid-template-columns: minmax(0, 1fr) auto; }
 }
 @container conversation (max-width: 480px) {
   .v2-mcp-input { padding: 12px; }
-  .v2-thread-inquiry .v2-inquiry-controls > :is(.v2-inquiry-select, input) { flex-basis: 100%; }
+  .v2-thread-inquiry .v2-inquiry-controls > :is(.v2-inquiry-select, textarea) { flex-basis: 100%; }
 }
 
 .v2-new-conversation {

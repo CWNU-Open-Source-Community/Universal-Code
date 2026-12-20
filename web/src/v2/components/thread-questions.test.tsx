@@ -135,3 +135,40 @@ it.each(["here", "another window"])("clears an unsaved conflict after the reques
   expect(screen.queryByRole("textbox", { name: "文件名？" })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.queryByText(/无法保存本机恢复数据/)).not.toBeInTheDocument());
 });
+
+
+it("keeps pasted and typed line breaks in normal and custom answers without submitting during composition", async () => {
+  const group = { thread_id: "thread-lines", run_id: "run-1", request_id: "question-lines", turn: 1, questions: [
+    { id: "notes", question: "两步说明", options: [] },
+    { id: "detail", question: "补充内容", options: ["无"] },
+  ] };
+  let pending = true;
+  const submitThreadTurn = vi.fn(async () => { pending = false; });
+  const client = { baseURL: "/api/v1", get: async () => pending ? [group] : [], submitThreadTurn,
+    hasThreadControl: true, hasRunExecution: true, hasSessionMessages: true } as unknown as APIClient;
+  const open = () => render(<LocaleProvider><QueryClientProvider client={new QueryClient()}>
+    <V2RecoveryProvider client={client} scopeID="answer-lines">
+      <ThreadQuestionCards client={client} threadID={group.thread_id} />
+    </V2RecoveryProvider></QueryClientProvider></LocaleProvider>);
+  const user = userEvent.setup(), first = open();
+  const notes = await screen.findByRole("textbox", { name: "两步说明" });
+  await user.click(notes);
+  await user.paste("first\n  second");
+  await user.selectOptions(screen.getByRole("combobox", { name: "补充内容" }), "自行填写");
+  const extra = screen.getByRole("textbox", { name: "你的回答" });
+  await user.type(extra, "甲{Shift>}{Enter}{/Shift}乙");
+  expect(submitThreadTurn).not.toHaveBeenCalled();
+  first.unmount();
+  open();
+  expect(await screen.findByRole("textbox", { name: "两步说明" })).toHaveValue("first\n  second");
+  const restored = screen.getByRole("textbox", { name: "你的回答" });
+  expect(restored).toHaveValue("甲\n乙");
+  fireEvent.keyDown(restored, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(restored, { key: "Enter", keyCode: 229 });
+  fireEvent.keyDown(restored, { key: "Enter", repeat: true });
+  expect(submitThreadTurn).not.toHaveBeenCalled();
+  await user.type(restored, "{Enter}");
+  await waitFor(() => expect(submitThreadTurn).toHaveBeenCalledExactlyOnceWith(group.thread_id,
+    { version: "thread_message_submission.v1", content: "", question_reply: {
+      request_id: group.request_id, answers: { notes: "first\n  second", detail: "甲\n乙" } } }, "question-question-lines"));
+});
