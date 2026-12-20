@@ -932,6 +932,40 @@ describe("V2Workbench model navigation", () => {
 });
 
 describe("V2Workbench first turn", () => {
+  it.each([false, true])("keeps the restored off-page project visible and submits to that project (local chats=%s)", async (allowLocal) => {
+    window.history.replaceState({}, "", "#/new");
+    const scope = `ds1_${"a".repeat(64)}`;
+    useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1", app_version: "fixture", schema_version: 216, data_store_id: scope });
+    const key = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent("/api/v1")}:${scope}:workspace`;
+    localStorage.setItem(key, JSON.stringify({ version: "v2_recovery.v1", value: workspace.id }));
+    const first = Array.from({ length: 100 }, (_, i) => ({ ...workspace, id: `other-${i}`, name: `Other project ${i}` }));
+    const createThread = vi.fn().mockResolvedValue({ thread: createdThread });
+    const client = { baseURL: "/api/v1", hasThreadControl: true, hasProjectlessWorkspaces: allowLocal,
+      getPage: vi.fn(async (path: string, _params: unknown, cursor: string) => ({
+        items: path !== "/workspaces" ? [] : cursor ? [workspace] : first,
+        page: { limit: 100, next_cursor: path === "/workspaces" && !cursor ? "page-two" : "" }, requestID: path })),
+      availableModelRoutes: readyModelCatalog(), createThread, submitThreadTurn: vi.fn().mockResolvedValue({ accepted: true }),
+      inspectThreadCreationRequest: vi.fn().mockResolvedValue({ kind: "creation", workspace_id: workspace.id, state: "not_received", settled: false }),
+    } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    const picker = await screen.findByRole("combobox", { name: "选择工作区" });
+    await screen.findByRole("option", { name: first[0].name });
+    expect(picker).toHaveValue(workspace.id);
+    expect((picker as HTMLSelectElement).selectedOptions[0].textContent).toContain(workspace.id);
+    const input = await screen.findByRole("textbox", { name: "开始新对话" });
+    fireEvent.change(input, { target: { value: "Use the restored project" } });
+    if (!allowLocal) {
+      await userEvent.click(screen.getByRole("button", { name: "加载更多项目" }));
+      await screen.findByRole("option", { name: workspace.name });
+      expect(picker).toHaveValue(workspace.id);
+    }
+    expect(input).toHaveValue("Use the restored project");
+    await userEvent.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() => expect(createThread).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ workspace_id: workspace.id, goal: "Use the restored project" }), expect.any(String)));
+  });
+
   it("refreshes an expired effort before sending the first message and keeps the draft", async () => {
     window.history.replaceState({}, "", "#/new");
     const catalog = selectableModelCatalog("deepseek", "deepseek-flash");
