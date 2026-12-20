@@ -1119,7 +1119,7 @@ func TestCompleteRunFlagsAtTheirDispatchPaths(t *testing.T) {
 	}{
 		{[]string{"run", "delivery", "checkpoint", "work-id", "--oper"}, []string{"--operation-key", "--operator"}},
 		{[]string{"run", "delivery", "list", "run-id", "--l"}, []string{"--limit"}},
-		{[]string{"run", "events", "run-id", "--"}, []string{"--follow", "--timeout"}},
+		{[]string{"run", "events", "run-id", "--"}, []string{"--after-sequence", "--follow", "--max-events", "--timeout"}},
 		{[]string{"run", "start", "run-id", "--"}, []string{"--stream", "--timeout"}},
 	} {
 		out, err := dispatchForOutput(t, append([]string{"__complete"}, test.args...)...)
