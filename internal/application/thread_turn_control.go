@@ -99,6 +99,9 @@ func (s *ThreadTurnService) SubmitCurrentSteering(ctx context.Context,
 			return SubmitSessionMessageResult{}, err
 		}
 		if !found {
+			if request.CurrentTarget != nil {
+				return SubmitSessionMessageResult{}, apperror.Wrap(apperror.CodeFailedPrecondition, "The current task is stopping; keep this draft", domain.ErrCurrentSteeringNotAccepted)
+			}
 			return SubmitSessionMessageResult{}, apperror.New(apperror.CodeFailedPrecondition,
 				"The current task is stopping; keep this draft and send it after stopping completes")
 		}

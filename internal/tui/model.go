@@ -71,6 +71,7 @@ type Model struct {
 	liveSubscription   ActiveCallSubscription
 	cancelPending      bool
 
+	controls            threadControlsState
 	turns               threadInputState
 	pendingSteeringKey  string
 	steeringDraftEdited bool
@@ -195,6 +196,7 @@ type operatorSteeringContext struct {
 }
 
 type operatorSteeringMetadata struct {
+	Prepared  bool
 	ID        string
 	Sequence  int64
 	Status    domain.OperatorSteeringStatus
@@ -283,6 +285,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case activeCallCancelDoneMsg:
 		m.handleActiveCallCancelDone(msg)
 		return m, nil
+	case currentResult:
+		return m, m.finishCurrent(msg)
+	case queueListResult:
+		m.applyMessageQueue(msg)
+		return m, nil
+	case withdrawResult:
+		m.finishWithdrawal(msg)
+		return m, nil
 	case threadResolvedMsg:
 		return m, m.afterThreadLookup(msg)
 	case threadReceiptMsg:
@@ -323,6 +333,35 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		m.input.Width = max(20, msg.Width-4)
 	case tea.KeyMsg:
+		if m.controls.panel {
+			// The queue hides live model identity. Never cancel a hidden call.
+			if msg.Type == tea.KeyCtrlX {
+				m.controls.panel = false
+				m.controls.listStamp = ""
+				m.status = "queue closed; view the model call before cancelling"
+				return m, nil
+			}
+			if msg.Type != tea.KeyCtrlC {
+				return m, m.panelKey(msg)
+			}
+		}
+		// IME commits and bracketed paste deliver rune strings; even when a
+		// string spells "enter" or "ctrl+x" it is text, not a key event.
+		if !m.controls.panel && !m.editDetailOpen && m.focus == focusInput && msg.Type == tea.KeyRunes && !msg.Alt {
+			return m, m.updateInput(msg)
+		}
+		if !m.editDetailOpen && !msg.Alt {
+			switch msg.Type {
+			case tea.KeyF2:
+				return m, m.steerCurrent()
+			case tea.KeyF3:
+				return m, m.loadMessageQueue()
+			}
+		}
+		if m.focus == focusInput && msg.Type == tea.KeyEnter && m.controls.current.key != "" {
+			m.status = "current-turn receipt pending; F2 checks the original correction"
+			return m, nil
+		}
 		if m.editDetailOpen {
 			switch msg.String() {
 			case "ctrl+c":
@@ -494,11 +533,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // edit back to the same content belongs to the operator, not to that receipt.
 func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
 	var before string
-	if m.pendingSteeringKey != "" || m.turns.pending != "" || m.turns.retry.key != "" {
+	if m.controls.current.key != "" || m.pendingSteeringKey != "" || m.turns.pending != "" || m.turns.retry.key != "" {
 		before = m.input.Value()
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
+	if m.controls.current.key != "" && before != m.input.Value() {
+		m.controls.edited = true
+		if !m.controls.wait {
+			m.controls.current = currentDraft{}
+		}
+	}
 	if m.pendingSteeringKey != "" && before != m.input.Value() {
 		m.steeringDraftEdited = true
 	}
@@ -510,10 +555,18 @@ func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
 }
 
 func (m *Model) View() string {
+	// Bind only identities actually rendered by the interactive view. A
+	// poll/reconnect in a hidden or tiny view cannot authorize its successor.
+	if m.controlBarVisible() && m.steerRoom() && !m.controls.panel && !m.editDetailOpen {
+		m.controls.shown = m.live.Info
+	}
 	return m.Snapshot()
 }
 
 func (m *Model) Snapshot() string {
+	if m.controls.panel {
+		return m.messageQueueView()
+	}
 	if m.editDetailOpen {
 		return m.renderEditDetailScreen()
 	}
@@ -533,6 +586,9 @@ func (m *Model) Snapshot() string {
 			m.runContext.Run.ID, m.runContext.Run.Status, m.runContext.Mode.Surface,
 			m.runContext.Mode.Phase, m.session.ID, m.session.Route)
 	}
+	if m.controlBarVisible() && m.visibleCallLabel() != "" {
+		headerText = m.visibleCallLabel() + " | " + headerText
+	}
 	header := headerStyle.Width(width).Render(truncate(headerText, max(20, width-2)))
 	messages := panelStyle.Width(messageWidth).Height(contentHeight).Render(m.renderMessages(messageWidth-2, contentHeight-2))
 	workspaceHeight := min(8, max(6, contentHeight/3))
@@ -550,7 +606,11 @@ func (m *Model) Snapshot() string {
 	}
 	input := inputStyle.Width(width).Render(inputPrefix + m.input.View())
 	status := statusStyle.Width(width).Render(m.statusLine())
-	footer := footerStyle.Width(width).Render(footerHelp(width))
+	help := footerHelp(width)
+	if m.controlBarVisible() {
+		help = m.threadControlsHelp()
+	}
+	footer := footerStyle.Width(width).Render(help)
 	return lipgloss.JoinVertical(lipgloss.Left, header, body, input, status, footer)
 }
 
@@ -1075,6 +1135,9 @@ func (m *Model) applyActionResult(result actionResult) {
 	oldEditID := ""
 	if len(m.runContext.FileEdits) > 0 {
 		oldEditID = m.runContext.FileEdits[m.selectedEdit].Preview.ID
+	}
+	if m.session.ID != result.session.ID {
+		m.controls = threadControlsState{}
 	}
 	m.session = result.session
 	m.messages = result.messages
@@ -1610,7 +1673,7 @@ func loadOperatorSteeringContext(ctx context.Context, stateStore RunStateStore,
 		}
 		result.Messages[index] = operatorSteeringMetadata{
 			ID: value.ID, Sequence: value.Sequence, Status: value.Status,
-			CreatedAt: value.CreatedAt,
+			CreatedAt: value.CreatedAt, Prepared: value.Prepared,
 		}
 	}
 	return result, nil

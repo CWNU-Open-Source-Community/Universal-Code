@@ -34,6 +34,7 @@ type threadInputState struct {
 }
 
 type queuedReceipt struct {
+	prepared                 bool
 	runID, messageID, notice string
 	status                   domain.OperatorSteeringStatus
 	sequence                 int64
@@ -268,7 +269,7 @@ func (m *Model) afterThreadReceipt(msg threadReceiptMsg) tea.Cmd {
 			m.status = "message accepted"
 		case sub.Message.Status == domain.OperatorSteeringPending:
 			m.status = fmt.Sprintf("message queued at sequence %d", sub.Message.Sequence)
-			t.queued = queuedReceipt{runID: sub.Run.ID, messageID: sub.Message.ID, sequence: sub.Message.Sequence, status: sub.Message.Status, notice: m.status}
+			t.queued = queuedReceipt{runID: sub.Run.ID, messageID: sub.Message.ID, sequence: sub.Message.Sequence, status: sub.Message.Status, prepared: sub.Message.Prepared, notice: m.status}
 		case msg.started:
 			m.status = "message processed"
 		default:
@@ -354,7 +355,7 @@ func (q *queuedReceipt) observe(view runContext) {
 	}
 	for _, msg := range view.Steering.Messages {
 		if msg.ID == q.messageID && msg.Sequence == q.sequence {
-			q.status = msg.Status
+			q.status, q.prepared = msg.Status, msg.Prepared
 			return
 		}
 	}
@@ -364,6 +365,11 @@ func (q queuedReceipt) visibleStatus(status string) string {
 		return status
 	}
 	switch q.status {
+	case domain.OperatorSteeringPending:
+		if q.prepared {
+			return fmt.Sprintf("message at sequence %d prepared for delivery", q.sequence)
+		}
+		return status
 	case domain.OperatorSteeringCommitted:
 		return fmt.Sprintf("message at sequence %d delivered", q.sequence)
 	case domain.OperatorSteeringCancelled:

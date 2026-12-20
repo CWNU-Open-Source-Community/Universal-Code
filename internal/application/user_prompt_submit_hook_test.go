@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
@@ -463,5 +465,40 @@ func TestUserPromptSubmitCommittedReplaySurvivesPolicyChange(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A denied current-turn edit is editable again, not an uncertain delivery. An
+// explicit retry after the policy changes still submits to the original target.
+func TestPinnedCurrentCorrectionPolicyDenyThenExplicitRetry(t *testing.T) {
+	ctx := t.Context()
+	db := openPromptHookStore(t, "current-policy.db")
+	run := promptHookRun(t, db, "correct the running task")
+	run, err := application.NewRunService(db).Start(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := db.AcquireRunExecutionLease(ctx, domain.AcquireRunExecutionLeaseRequest{RunID: run.ID, OwnerID: "tui-policy-test", TTL: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn, err := db.BeginSupervisorTurn(ctx, lease.Lease, "original input")
+	if err != nil {
+		t.Fatal(err)
+	}
+	audit := &promptHookAuditSink{}
+	service := application.NewSessionMessageSubmissionService(db).WithLifecycleHooks(promptHookEngine(t, audit, hooks.ActionDeny))
+	req := application.SubmitSessionMessageRequest{Version: domain.SessionMessageSubmissionProtocolVersion, SessionID: run.SessionID, OperationKey: "pinned-policy-correction", RequestedBy: "tui_operator", Content: "tests only", DeliveryMode: domain.OperatorSteeringCurrentTurn, CurrentTarget: &domain.CurrentSteeringTarget{ThreadID: domain.InitialThreadID(run.ID), RunID: run.ID, AttemptID: turn.Checkpoint.AttemptID}}
+	_, err = service.Submit(ctx, req)
+	if apperror.CodeOf(err) != apperror.CodePolicyDenied || !errors.Is(err, domain.ErrCurrentSteeringNotAccepted) {
+		t.Fatalf("wrong refusal: %v", err)
+	}
+	if _, found, err := db.InspectOperatorSteeringOperation(ctx, run.SessionID, req.OperationKey); err != nil || found {
+		t.Fatalf("rejected correction was persisted: %v %v", found, err)
+	}
+	service.WithLifecycleHooks(promptHookEngine(t, audit, hooks.ActionRecord))
+	accepted, err := service.Submit(ctx, req)
+	if err != nil || accepted.Replayed || accepted.Message.TargetAttemptID != turn.Checkpoint.AttemptID || len(audit.records) != 2 {
+		t.Fatalf("wrong explicit retry: %+v (%v), hook executions %d", accepted, err, len(audit.records))
 	}
 }

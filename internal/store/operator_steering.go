@@ -176,6 +176,17 @@ func enqueueSteeringTx(ctx context.Context, tx *sql.Tx,
 		if err != nil {
 			return domain.OperatorSteeringEnqueueResult{}, false, err
 		}
+		if target := normalized.CurrentTarget; target != nil {
+			// Replays may outlive the active turn. Check the immutable original binding,
+			// not whichever attempt happens to be executing now.
+			var originalThread string
+			if err := tx.QueryRowContext(ctx, `SELECT thread_id FROM thread_runs WHERE run_id=? AND session_id=?`, message.RunID, message.SessionID).Scan(&originalThread); err != nil {
+				return domain.OperatorSteeringEnqueueResult{}, false, err
+			}
+			if originalThread != target.ThreadID || message.TargetAttemptID != target.AttemptID {
+				return domain.OperatorSteeringEnqueueResult{}, false, apperror.New(apperror.CodeConflict, "operation key belongs to a different current turn")
+			}
+		}
 		return domain.OperatorSteeringEnqueueResult{Message: message, Replayed: true}, true, nil
 	}
 	run, err := scanRun(tx.QueryRowContext(ctx, `SELECT id, mission_id, session_id, status,
@@ -206,6 +217,24 @@ func enqueueSteeringTx(ctx context.Context, tx *sql.Tx,
 			return domain.OperatorSteeringEnqueueResult{}, false, err
 		}
 	}
+	if t := normalized.CurrentTarget; t != nil {
+		// The Run write lock above serializes this check with turn completion,
+		// cancellation and successor creation. A fresh lookup outside it is not a fence.
+		var same int
+		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM threads t
+      JOIN thread_runs tr ON tr.thread_id=t.id AND tr.run_id=t.active_run_id
+      JOIN sessions s ON s.id=tr.session_id
+      JOIN run_supervisor_checkpoints c ON c.run_id=tr.run_id
+      WHERE t.id=? AND t.status='active' AND tr.run_id=? AND tr.session_id=?
+      AND s.status='active' AND c.phase='turn_started' AND c.attempt_id=?)`,
+			t.ThreadID, t.RunID, normalized.SessionID, t.AttemptID).Scan(&same)
+		if err != nil {
+			return domain.OperatorSteeringEnqueueResult{}, false, err
+		}
+		if same != 1 || run.Status != domain.RunRunning {
+			return domain.OperatorSteeringEnqueueResult{}, false, apperror.Wrap(apperror.CodeFailedPrecondition, domain.ErrCurrentSteeringTargetChanged.Error(), domain.ErrCurrentSteeringTargetChanged)
+		}
+	}
 	if run.Terminal() {
 		return domain.OperatorSteeringEnqueueResult{}, false,
 			apperror.New(apperror.CodeFailedPrecondition,
@@ -233,7 +262,13 @@ func enqueueSteeringTx(ctx context.Context, tx *sql.Tx,
 		var live int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM run_execution_leases
 			WHERE run_id=? AND status='active' AND julianday(expires_at)>julianday(?)`,
-			run.ID, ts(time.Now().UTC())).Scan(&live); err != nil || live != 1 {
+			run.ID, ts(time.Now().UTC())).Scan(&live); err != nil {
+			return domain.OperatorSteeringEnqueueResult{}, false, err
+		}
+		if live != 1 {
+			if normalized.CurrentTarget != nil {
+				return domain.OperatorSteeringEnqueueResult{}, false, apperror.Wrap(apperror.CodeFailedPrecondition, "The observed execution is no longer owned; keep this draft", domain.ErrCurrentSteeringNotAccepted)
+			}
 			return domain.OperatorSteeringEnqueueResult{}, false,
 				apperror.New(apperror.CodeFailedPrecondition,
 					"The current execution is no longer owned; keep this draft")
@@ -256,6 +291,9 @@ func enqueueSteeringTx(ctx context.Context, tx *sql.Tx,
 	}
 	if pendingCount >= domain.MaxPendingOperatorSteering ||
 		pendingBytes+len([]byte(normalized.Content)) > domain.MaxPendingOperatorSteeringBytes {
+		if normalized.CurrentTarget != nil {
+			return domain.OperatorSteeringEnqueueResult{}, false, apperror.Wrap(apperror.CodeResourceExhausted, "The queue is full; keep this draft and try again when space is available", domain.ErrCurrentSteeringNotAccepted)
+		}
 		return domain.OperatorSteeringEnqueueResult{}, false,
 			apperror.New(apperror.CodeResourceExhausted,
 				"operator steering queue reached its pending count or byte limit")
