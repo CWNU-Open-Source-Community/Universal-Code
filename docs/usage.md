@@ -1376,6 +1376,7 @@ universal-code todo create <run-id> "write tests" --depends-on <work-id> --accep
 universal-code todo list <run-id>
 universal-code todo list <run-id> --status pending,blocked --owner reviewer
 universal-code todo list <run-id> --owner-agent <agent-id>
+universal-code todo list <run-id> --status pending --limit 100 --offset 100
 universal-code todo show <work-id>
 universal-code todo update <work-id> --description "cover malformed input" --version 1
 universal-code todo update <work-id> --owner-agent <agent-id> --version 1
@@ -1388,6 +1389,8 @@ universal-code todo cancel <work-id>
 ```
 
 Plan items belong to exactly one Run. Their API/DB/Go compatibility identity remains `WorkItem`/`work_item`. `--owner` remains a free-form compatibility label; `--owner-agent` is an authoritative reference to a nonterminal Agent in that same Run, and both may coexist. Dependencies must already exist in that same Run, cannot form a cycle, and must be completed before a dependent item starts or completes. Statuses are `pending`, `in_progress`, `blocked`, `completed`, and `cancelled`; priorities are `low`, `normal`, `high`, and `critical`. Blocked items require a reason, while completed and cancelled items are terminal.
+
+For both `todo list` and `note list`, `--offset` skips matching rows *after* filtering (default 0, maximum 100000). Keep the same filters and increase the offset by the page size to see the next page. The default page size is 100, with a maximum of 500. Updating items between requests can change the ordering.
 
 Every Plan item starts at version 1. Mutation commands accept optional `--version <n>` optimistic locking; omitting it uses the version read immediately before the transaction, while an explicit stale value returns conflict exit code 4. `--acceptance` and `--depends-on` may be repeated. `--clear-acceptance` and `--clear-dependencies` replace those lists with empty values. Compatibility `WorkItem` records and `work_item.created/changed` Run events commit atomically, and terminal Runs reject later Plan mutation.
 
@@ -1402,6 +1405,7 @@ universal-code note create <run-id> "Agent memory" --content "Private context" -
 universal-code note list <run-id> --status active --category decision,summary --tag parser
 universal-code note list <run-id> --visibility root --pinned true
 universal-code note list <run-id> --owner-agent <agent-id>
+universal-code note list <run-id> --tag parser --limit 100 --offset 100
 universal-code note show <note-id>
 universal-code note update <note-id> --content "Revised decision" --version 1
 universal-code note update <note-id> --owner-agent <agent-id> --version 1

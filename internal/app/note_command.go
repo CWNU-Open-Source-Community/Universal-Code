@@ -98,16 +98,17 @@ func (a *App) noteList(ctx context.Context, service *application.NoteService, ar
 	ownerAgent := fs.String("owner-agent", "", "exact owner Agent id filter")
 	pinnedValue := fs.String("pinned", "", "true or false")
 	limit := fs.Int("limit", 100, "maximum rows")
+	offset := fs.Int("offset", 0, "skip this many matching rows")
 	var tags stringListFlag
 	fs.Var(&tags, "tag", "required tag; repeat to require all tags")
 	if err := fs.Parse(reorderFlags(args, map[string]bool{
 		"status": true, "category": true, "visibility": true, "owner": true, "owner-agent": true,
-		"pinned": true, "limit": true, "tag": true,
+		"pinned": true, "limit": true, "offset": true, "tag": true,
 	})); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: universal-code note list <run-id> [--status active] [--category decision] [--tag <tag>]")
+		return errors.New("usage: universal-code note list <run-id> [--status active] [--category decision] [--tag <tag>] [--limit <n>] [--offset <n>]")
 	}
 	if *limit <= 0 || *limit > 500 {
 		return errors.New("note list limit must be between 1 and 500")
@@ -130,7 +131,7 @@ func (a *App) noteList(ctx context.Context, service *application.NoteService, ar
 	}
 	notes, err := service.List(ctx, domain.NoteFilter{
 		RunID: fs.Arg(0), Statuses: statuses, Categories: categories, Visibilities: visibilities,
-		Owner: *owner, OwnerAgentID: *ownerAgent, Tags: tags.values, Pinned: pinned, Limit: *limit,
+		Owner: *owner, OwnerAgentID: *ownerAgent, Tags: tags.values, Pinned: pinned, Limit: *limit, Offset: *offset,
 	})
 	if err != nil {
 		return err
