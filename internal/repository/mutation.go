@@ -234,8 +234,18 @@ func (e *MutationExecutor) Execute(ctx context.Context, root string, spec Mutati
 		return receipt, err
 	}
 	receipt.PostHead = post.Head
-	receipt.Clean = len(strings.TrimSpace(mustStatus(e, ctx, root))) == 0
-	receipt.Conflicted = hasConflicts(e, ctx, root)
+	status, err := e.gitOutput(ctx, root, "status", "--porcelain=v1")
+	if err != nil {
+		return receipt, err
+	}
+	receipt.Clean = len(status) == 0
+	// Unmerged index stages are the source of truth. A porcelain XY shortlist
+	// missed both sides of modify/delete and could omit late conflict paths.
+	unmerged, err := e.gitOutput(ctx, root, "ls-files", "--unmerged", "-z")
+	if err != nil {
+		return receipt, err
+	}
+	receipt.Conflicted = unmerged != ""
 	if spec.Operation == MutationCommit {
 		receipt.CommitID = post.Head
 		if post.Head == current.Head {
@@ -411,28 +421,6 @@ func (e *MutationExecutor) gitOutput(ctx context.Context, root string, args ...s
 			strings.TrimSpace(stderr.String()))
 	}
 	return stdout.String(), nil
-}
-
-func mustStatus(e *MutationExecutor, ctx context.Context, root string) string {
-	value, err := e.gitOutput(ctx, root, "status", "--porcelain=v1")
-	if err != nil {
-		return ""
-	}
-	return value
-}
-
-func hasConflicts(e *MutationExecutor, ctx context.Context, root string) bool {
-	value, err := e.gitOutput(ctx, root, "status", "--porcelain=v1")
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(value, "\n") {
-		if strings.HasPrefix(line, "UU ") || strings.HasPrefix(line, "AA ") ||
-			strings.HasPrefix(line, "DD ") || strings.HasPrefix(line, "AU ") || strings.HasPrefix(line, "UA ") {
-			return true
-		}
-	}
-	return false
 }
 
 func normalizeRepositoryRoot(root string) (string, error) {

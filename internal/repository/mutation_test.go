@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -355,4 +356,70 @@ func TestMutationGitHelperProcess(t *testing.T) {
 		return
 	}
 	time.Sleep(10 * time.Second)
+}
+
+func TestMutationReceiptReportsBothSidesOfModifyDeleteConflicts(t *testing.T) {
+	for _, oursDeleted := range []bool{false, true} {
+		t.Run(fmt.Sprintf("ours-deleted=%t", oursDeleted), func(t *testing.T) {
+			root := newMutationRepo(t)
+			git := func(args ...string) string { return fixtureGit(t, append([]string{"-C", root}, args...)...) }
+			write := func(path, body string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(root, path), []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write("conflict.txt", "base\n")
+			git("add", "conflict.txt")
+			git("commit", "-qm", "add base")
+			base := git("branch", "--show-current")
+			change := func(del bool) {
+				if del {
+					git("rm", "--", "conflict.txt")
+				} else {
+					write("conflict.txt", "modified\n")
+					git("add", "conflict.txt")
+				}
+				git("commit", "-qm", "change")
+			}
+			git("switch", "-qc", "other-side")
+			change(!oursDeleted)
+			git("switch", "-q", base)
+			change(oursDeleted)
+			if err := exec.Command("git", "-C", root, "merge", "--no-edit", "other-side").Run(); err == nil {
+				t.Fatal("fixture merge should conflict")
+			}
+			if git("ls-files", "--unmerged") == "" {
+				t.Fatal("fixture should have unmerged index entries")
+			}
+			write("unrelated.txt", "another change\n")
+			exe, err := NewMutationExecutor()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stage := func(path string) MutationReceipt {
+				t.Helper()
+				bind, err := exe.CaptureBinding(t.Context(), root)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r, err := exe.Execute(t.Context(), root, MutationSpec{ProtocolVersion: MutationProtocolVersion, Operation: MutationStage, Paths: []string{path}}, bind)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return r
+			}
+			r := stage("unrelated.txt")
+			if !r.Conflicted || r.Clean {
+				t.Fatalf("unresolved receipt %+v", r)
+			}
+			write("conflict.txt", "resolved\n")
+			git("add", "--", "conflict.txt")
+			write("unrelated.txt", "new unrelated change\n")
+			r = stage("unrelated.txt")
+			if r.Conflicted || r.Clean || git("ls-files", "--unmerged") != "" {
+				t.Fatalf("resolved receipt %+v", r)
+			}
+		})
+	}
 }
