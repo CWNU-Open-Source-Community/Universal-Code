@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { useLayoutEffect, useState } from "react";
 import type { APIClient } from "../api/client";
 import type { ThreadTranscriptItemView } from "../api/types";
-import { readPromptHistory, usePromptHistory } from "./use-prompt-history";
+import { newPromptHistoryIndex, readPromptHistoryThrough, usePromptHistory } from "./use-prompt-history";
 
 const t = (_zh: string, en: string) => en;
 function item(id: string, order: number, patch: Partial<ThreadTranscriptItemView> = {}): ThreadTranscriptItemView {
@@ -20,14 +20,57 @@ it("reads all pages newest first across runs and excludes unsent, internal, stre
     item("assistant", 6, { source: "model", kind: "model_update" }), item("live", 7, { provisional: true }),
     item("empty", 8, { detail: "" }), item("undurable", 9, { durable: false }),
   ], "older")));
-  expect(await readPromptHistory(clientOf(getPage), "thread-a", new AbortController().signal, t)).toEqual(["new", "old"]);
+  const index = newPromptHistoryIndex(), signal = new AbortController().signal;
+  const read = (n: number) => readPromptHistoryThrough(clientOf(getPage), "thread-a", signal, t, index, n);
+  expect(await read(0)).toBe("new");
+  expect(getPage.mock.calls.map((args) => args[2])).toEqual([""]);
+  expect(await read(1)).toBe("old");
+  expect(await read(2)).toBeUndefined();
+  expect(await read(0)).toBe("new");
   expect(getPage.mock.calls.map((args) => args[2])).toEqual(["", "older"]);
 });
 
-it.each(["repeated", "truncated"])("rejects %s history instead of treating a partial index as complete", async (reason) => {
+it.each(["repeated", "truncated"])("retains confirmed prompts without treating %s history as complete", async (reason) => {
   const getPage = vi.fn(async () => ({ ...page([item("one", 1)], "same"),
     ...(reason === "truncated" ? { page: { limit: 100, truncated: true } } : {}) }));
-  await expect(readPromptHistory(clientOf(getPage), "thread-a", new AbortController().signal, t)).rejects.toThrow(/history/);
+  const index = newPromptHistoryIndex(), signal = new AbortController().signal;
+  const read = (n: number) => readPromptHistoryThrough(clientOf(getPage), "thread-a", signal, t, index, n);
+  expect(await read(0)).toBe("one");
+  await expect(read(1)).rejects.toThrow(/history/);
+  expect(await read(0)).toBe("one");
+  expect(index.ids).toEqual(["one"]);
+});
+
+it.each(["C", "B"])("can retry the same frontier after a transient %s cycle without adopting that page", async (badNext) => {
+  const getPage = vi.fn()
+    .mockResolvedValueOnce(page([item("new", 5)], "B"))
+    .mockResolvedValueOnce(page([], "C"))
+    .mockResolvedValueOnce(page([item("unverified", 4)], badNext))
+    .mockResolvedValueOnce(page([], "D"))
+    .mockResolvedValueOnce(page([item("old", 2)]));
+  const index = newPromptHistoryIndex(), signal = new AbortController().signal;
+  const read = (n: number) => readPromptHistoryThrough(clientOf(getPage), "thread", signal, t, index, n);
+  expect(await read(0)).toBe("new");
+  await expect(read(1)).rejects.toThrow(/repeated/);
+  expect(index.ids).toEqual(["new"]);
+  expect(await read(0)).toBe("new");
+  expect(await read(1)).toBe("old");
+  expect(index.ids).toEqual(["new", "old"]);
+  expect(getPage.mock.calls.map((args) => args[2])).toEqual(["", "B", "C", "C", "D"]);
+});
+
+it("orders by the durable cursor even across a clock change and retries only the failed older page", async () => {
+  const getPage = vi.fn().mockResolvedValueOnce(page([
+    item("recent", 3, {created_at:"2000-01-01T00:00:00Z"}), item("second", 2),
+  ], "older")).mockRejectedValueOnce(new Error("disconnected")).mockResolvedValueOnce(page([item("second", 2), item("old", 1)]));
+  const index = newPromptHistoryIndex(), signal = new AbortController().signal;
+  const read = (n: number) => readPromptHistoryThrough(clientOf(getPage), "a", signal, t, index, n);
+  expect(await read(0)).toBe("recent");
+  expect(await read(1)).toBe("second");
+  await expect(read(2)).rejects.toThrow("disconnected");
+  expect(await read(2)).toBe("old");
+  expect(getPage.mock.calls.map((args) => args[2])).toEqual(["", "older", "older"]);
+  expect(index.ids).toEqual(["recent", "second", "old"]);
 });
 
 function harness(client: APIClient) {
