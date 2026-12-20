@@ -50,20 +50,31 @@ func (e *MutationExecutor) AdvancedBinding(ctx context.Context, root string) (gi
 	return a.CaptureAdvancedBinding(ctx, root)
 }
 
-// ReadThreadGitMetadata uses the real executable, including linked worktrees.
-// Credentials embedded in a remote URL are never projected.
-func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root string) ([]string, map[string]string, error) {
+// ReadThreadGitBranches returns complete exact names or an error, never a partial menu.
+func (e *MutationExecutor) ReadThreadGitBranches(ctx context.Context, root string) ([]string, error) {
 	// Strip exactly refs/heads/, not Git's ambiguity-dependent :short.
 	// The dropdown must never consume a prefix as a complete branch list.
 	// Include one sentinel byte so an exact-limit list still fits.
 	branches, err := e.threadGitOutput(ctx, root, "", nil, nil, maxThreadBranchListBytes+1,
 		"for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
+	result := []string{}
+	for ref := range strings.SplitSeq(branches, "\n") {
+		name := strings.TrimSuffix(ref, "\r")
+		if validateBranchName(name) == nil {
+			result = append(result, name)
+		}
+	}
+	return result, nil
+}
+
+// ReadThreadGitRemotes observes push destinations independently of the branch menu.
+func (e *MutationExecutor) ReadThreadGitRemotes(ctx context.Context, root string) (map[string]string, error) {
 	names, err := e.gitOutput(ctx, root, "remote")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	remotes := map[string]string{}
 	for _, name := range strings.Fields(names) {
@@ -76,14 +87,7 @@ func (e *MutationExecutor) ReadThreadGitMetadata(ctx context.Context, root strin
 			remotes[name] = strings.TrimSpace(value)
 		}
 	}
-	result := []string{}
-	for ref := range strings.SplitSeq(branches, "\n") {
-		name := strings.TrimSuffix(ref, "\r")
-		if validateBranchName(name) == nil {
-			result = append(result, name)
-		}
-	}
-	return result, remotes, nil
+	return remotes, nil
 }
 
 func (e *MutationExecutor) InspectThreadGitState(ctx context.Context, root, workspaceID string) (State, error) {

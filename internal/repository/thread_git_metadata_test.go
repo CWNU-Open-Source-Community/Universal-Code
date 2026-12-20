@@ -32,7 +32,7 @@ func TestThreadGitMetadataListsCompleteLongBranchNames(t *testing.T) {
 	}
 	git("tag", names[len(names)-1])
 	git("pack-refs", "--all")
-	got, _, err := exe.ReadThreadGitMetadata(t.Context(), root)
+	got, err := exe.ReadThreadGitBranches(t.Context(), root)
 	slices.Sort(names)
 	if err != nil || !slices.Equal(got, names) {
 		t.Fatalf("metadata returned %d branches, wanted all %d exact names: %v", len(got), len(names), err)
