@@ -11,8 +11,16 @@ import (
 )
 
 func TestRestoreRefusesDirectoryBeforeChangingOtherFilesOrIndex(t *testing.T) {
-	for _, empty := range []bool{false, true} {
-		t.Run(map[bool]string{false: "populated", true: "empty"}[empty], func(t *testing.T) {
+	for _, tc := range []struct {
+		name, dir string
+		empty     bool
+		kind      ConflictKind
+	}{
+		{"populated", "z", false, ConflictUnrecoverable},
+		{"empty", "z", true, ConflictUnrecoverable},
+		{"case-aliased-directory", "Z", true, ConflictRedirectedPath},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			root := newCheckpointRepository(t)
 			now := time.Now().UTC()
 			first := filepath.Join(root, "a.txt") // processed before z in path order
@@ -25,11 +33,12 @@ func TestRestoreRefusesDirectoryBeforeChangingOtherFilesOrIndex(t *testing.T) {
 			if err := os.Remove(dst); err != nil {
 				t.Fatal(err)
 			}
+			dst = filepath.Join(root, tc.dir)
 			if err := os.Mkdir(dst, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			nested := filepath.Join(dst, "nested.txt")
-			if !empty {
+			if !tc.empty {
 				mustCheckpointWrite(t, nested, []byte("nested"))
 			}
 			runCheckpointGit(t, root, "add", "-A")
@@ -41,7 +50,7 @@ func TestRestoreRefusesDirectoryBeforeChangingOtherFilesOrIndex(t *testing.T) {
 			}
 			conflictsAtDestination := func(p Preview) bool {
 				return p.RecoveryLevel == RecoveryUnavailable && slices.ContainsFunc(p.Conflicts, func(c Conflict) bool {
-					return c.Kind == ConflictUnrecoverable && c.Path == "z"
+					return c.Kind == tc.kind && c.Path == "z"
 				})
 			}
 			for _, preview := range []func() (Preview, error){
@@ -66,7 +75,7 @@ func TestRestoreRefusesDirectoryBeforeChangingOtherFilesOrIndex(t *testing.T) {
 			if info, err := os.Stat(dst); err != nil || !info.IsDir() {
 				t.Fatalf("directory changed: %v, %v", info, err)
 			}
-			if !empty {
+			if !tc.empty {
 				if data, err := os.ReadFile(nested); err != nil || string(data) != "nested" {
 					t.Fatalf("child changed: %q, %v", data, err)
 				}
@@ -157,5 +166,33 @@ func TestRestoreKeepsDirectoryAtAlreadyDeletedOrRenamedSource(t *testing.T) {
 				t.Fatalf("unexpected destination: %v", err)
 			}
 		})
+	}
+}
+
+func TestRestoreKeepsOrderedCaseOnlyFileRename(t *testing.T) {
+	root := newCheckpointRepository(t)
+	now := time.Now().UTC()
+	old, newPath := filepath.Join(root, "z.md"), filepath.Join(root, "Z.md")
+	mustCheckpointWrite(t, old, []byte("keep"))
+	if _, err := os.Stat(newPath); err == nil {
+		t.Skip("requires a case-sensitive filesystem")
+	}
+	runCheckpointGit(t, root, "add", "-A")
+	target := captureRestoreFixture(t, root, "target", "target-receipt", now)
+	if err := os.Rename(old, newPath); err != nil {
+		t.Fatal(err)
+	}
+	runCheckpointGit(t, root, "add", "-A")
+	current := captureRestoreFixture(t, root, "current", "current-receipt", now.Add(time.Second))
+	if current.Checkpoint.RecoveryLevel != RecoveryComplete {
+		t.Skip("Git did not record a recoverable case-only rename on this filesystem")
+	}
+	p, err := PreviewLiveRestore(t.Context(), root, current, target, current)
+	if err != nil || len(p.Conflicts) != 0 {
+		t.Fatalf("regular rename blocked: %+v, %v", p, err)
+	}
+	result, err := ApplyRestore(t.Context(), root, current, target, current)
+	if err != nil || !slices.Contains(result.DeletedPaths, "Z.md") || !slices.Contains(result.AppliedPaths, "z.md") {
+		t.Fatalf("regular rename not restored: %+v, %v", result, err)
 	}
 }

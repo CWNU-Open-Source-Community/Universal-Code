@@ -171,19 +171,47 @@ func previewLiveRestore(ctx context.Context, workspaceRoot string, expected, tar
 // Automatic restore only replaces regular files. Never delete a directory to
 // make room, even if it looks empty. The actual writes still recheck each path.
 func checkRestoreDestinations(ctx context.Context, root *rootfs.ExactRoot, preview *Preview) error {
+	removals := make(map[string]bool)
 	for _, change := range preview.Changes {
+		if change.Kind == ChangeDelete {
+			removals[change.Path] = true
+		}
+		if change.Kind == ChangeRename {
+			removals[change.PreviousPath] = true
+		}
+	}
+	check := func(relative string, destination bool) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if change.Kind == ChangeDelete {
-			continue
-		}
-		// PreviousPath on a rename is a removal, not a write destination.
-		info, linked, err := capturePathInfo(root, change.Path)
-		if err == nil && !linked && info.IsDir() {
-			appendConflict(preview, Conflict{Kind: ConflictUnrecoverable, Path: change.Path,
+		info, err := inspectRestorePath(root, relative, false, removals)
+		var conflict *ConflictError
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return nil
+		case errors.As(err, &conflict):
+			for _, c := range conflict.Conflicts {
+				appendConflict(preview, c)
+			}
+		case err != nil:
+			return err
+		case destination && info.IsDir():
+			appendConflict(preview, Conflict{Kind: ConflictUnrecoverable, Path: relative,
 				Reason: "cannot replace a Workspace directory with a checkpoint file"})
-			preview.RecoveryLevel = RecoveryUnavailable
+		default:
+			return nil
+		}
+		preview.RecoveryLevel = RecoveryUnavailable
+		return nil
+	}
+	for _, change := range preview.Changes {
+		if err := check(change.Path, change.Kind != ChangeDelete); err != nil {
+			return err
+		}
+		if change.Kind == ChangeRename {
+			if err := check(change.PreviousPath, false); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -658,22 +686,27 @@ func inspectLiveEntry(ctx context.Context, root *rootfs.ExactRoot, relative stri
 }
 
 func inspectExactRootPath(root *rootfs.ExactRoot, relative string, createParents bool) error {
+	_, err := inspectRestorePath(root, relative, createParents, nil)
+	return err
+}
+
+func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents bool, removals map[string]bool) (os.FileInfo, error) {
 	components := strings.Split(filepath.ToSlash(relative), "/")
 	current := "."
 	for index, component := range components {
 		directory, err := root.OpenReadOnly(current)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		dirInfo, err := directory.Stat()
 		if err != nil || !dirInfo.IsDir() {
 			_ = directory.Close()
-			return errors.Join(errors.New("workspace path parent is no longer a directory"), err)
+			return nil, errors.Join(errors.New("workspace path parent is no longer a directory"), err)
 		}
 		entries, err := directory.ReadDir(-1)
 		closeErr := directory.Close()
 		if err != nil || closeErr != nil {
-			return errors.Join(err, closeErr)
+			return nil, errors.Join(err, closeErr)
 		}
 		var exact os.DirEntry
 		alias := false
@@ -683,6 +716,20 @@ func inspectExactRootPath(root *rootfs.ExactRoot, relative string, createParents
 				break
 			}
 			if strings.EqualFold(entry.Name(), component) {
+				// Preflight models only earlier planned removals. A regular
+				// Z.md can be removed before z.md is written. An unrelated
+				// directory, or a later removal, remains an obstacle.
+				aliasPath := filepath.Join(current, entry.Name())
+				slashPath := filepath.ToSlash(aliasPath)
+				if removals[slashPath] && slashPath < relative {
+					info, err := root.Lstat(aliasPath)
+					if err != nil {
+						return nil, err
+					}
+					if info.Mode().IsRegular() {
+						continue
+					}
+				}
 				alias = true
 			}
 		}
@@ -690,31 +737,40 @@ func inspectExactRootPath(root *rootfs.ExactRoot, relative string, createParents
 		current = filepath.Join(current, component)
 		if exact == nil {
 			if alias {
-				return &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
+				return nil, &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
 					Path: relative, Reason: "workspace path casing changed"}}}
 			}
 			if createParents && !last {
 				if err := root.Mkdir(current, 0o755); err != nil {
-					return err
+					return nil, err
 				}
 				continue
 			}
-			return os.ErrNotExist
+			return nil, os.ErrNotExist
 		}
 		info, err := root.Lstat(current)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if (exact.Type()|info.Mode())&(os.ModeSymlink|os.ModeIrregular) != 0 {
-			return &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
+			return nil, &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
 				Path: relative, Reason: "workspace path contains a symlink or junction"}}}
 		}
-		if !last && !info.IsDir() {
-			return &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
+		if last {
+			return info, nil
+		}
+		if !info.IsDir() {
+			// In sorted apply order this exact regular file will have been
+			// removed before its children are created. Only preflight has
+			// planned removals; immediately before a write we check again.
+			if info.Mode().IsRegular() && removals[filepath.ToSlash(current)] {
+				return nil, os.ErrNotExist
+			}
+			return nil, &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
 				Path: relative, Reason: "workspace path parent is not a directory"}}}
 		}
 	}
-	return nil
+	return nil, os.ErrNotExist
 }
 
 func atomicRootWrite(root *rootfs.ExactRoot, relative string, content []byte, mode os.FileMode) error {
