@@ -229,7 +229,7 @@ var commandFlags = map[string][]string{
 	"approval grant revoke":           {"--by", "--idempotency-key", "--reason"},
 	"approval list":                   {"--limit", "--run", "--session", "--status", "--tool"},
 	"artifact list":                   {"--limit", "--run", "--source", "--stream"},
-	"artifact read":                   {"--max-bytes"},
+	"artifact read":                   {"--max-bytes", "--raw"},
 	"code-intel status":               {"--config", "--json", "--start", "--workspace"},
 	"context compact":                 {"--message", "--task", "--workspace"},
 	"context instructions":            {"--confirm", "--expected-fingerprint", "--expected-live-fingerprint", "--json", "--operator", "--run", "--target", "--workspace"},

@@ -2215,10 +2215,11 @@ universal-code artifact list --run <run-id>
 universal-code artifact list --source <proposal-or-invocation-id> --stream stdout
 universal-code artifact show <artifact-id>
 universal-code artifact read <artifact-id> --max-bytes 65536
+universal-code artifact read <artifact-id> --raw > saved-output.txt
 universal-code artifact verify <artifact-id>
 ```
 
-`artifact list` and `artifact show` expose metadata without printing content. `artifact read` loads and verifies the stored size and SHA-256 first, then prints at most the requested UTF-8-safe byte limit; its default is 64 KiB and maximum is 4 MiB. `artifact verify` reloads the blob and reports the verified digest and size. Capture is idempotent by Run, source, and stream. Reusing a source with changed content or MIME is a conflict, and a Policy-denied proposal creates no output Artifact.
+`artifact list` and `artifact show` expose metadata without printing content. `artifact read` loads and verifies the stored size and SHA-256 first, then prints at most the requested UTF-8-safe byte limit; its default is 64 KiB and maximum is 4 MiB. Use `artifact read --raw` to save the verified stored bytes (already redacted) without added line endings, preview messages, or truncation. `--raw` cannot be combined with `--max-bytes`. Use byte-preserving stdout redirection when saving the output. `artifact verify` reloads the blob and reports the verified digest and size. Capture is idempotent by Run, source, and stream. Reusing a source with changed content or MIME is a conflict, and a Policy-denied proposal creates no output Artifact.
 
 ## Approval Ledger
 
