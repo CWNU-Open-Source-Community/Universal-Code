@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspaceidentity"
@@ -180,11 +181,16 @@ func checkRestoreDestinations(ctx context.Context, root *rootfs.ExactRoot, previ
 			removals[change.PreviousPath] = true
 		}
 	}
+	created := make(plannedRestoreEntries)
 	check := func(relative string, destination bool) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		info, err := inspectRestorePath(root, relative, false, removals)
+		var additions plannedRestoreEntries
+		if destination {
+			additions = created
+		}
+		info, err := inspectRestorePath(root, relative, false, removals, additions)
 		var conflict *ConflictError
 		switch {
 		case errors.Is(err, os.ErrNotExist):
@@ -686,11 +692,43 @@ func inspectLiveEntry(ctx context.Context, root *rootfs.ExactRoot, relative stri
 }
 
 func inspectExactRootPath(root *rootfs.ExactRoot, relative string, createParents bool) error {
-	_, err := inspectRestorePath(root, relative, createParents, nil)
+	_, err := inspectRestorePath(root, relative, createParents, nil, nil)
 	return err
 }
 
-func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents bool, removals map[string]bool) (os.FileInfo, error) {
+// Only missing components are projected: on a case-sensitive filesystem,
+// distinct, already-existing exact directories remain independently usable.
+type plannedRestoreEntries map[string]string // exact parent + folded child -> exact spelling
+
+func (added plannedRestoreEntries) missing(relative string, components []string, first int) error {
+	if added != nil {
+		parent := strings.Join(components[:first], "/")
+		for _, name := range components[first:] {
+			key := path.Join(parent, strings.Map(restoreFoldRune, name))
+			if existing, ok := added[key]; ok && existing != name {
+				return &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
+					Path: relative, Reason: "planned checkpoint paths differ only in casing"}}}
+			}
+			added[key] = name
+			parent = path.Join(parent, name)
+		}
+	}
+	return os.ErrNotExist
+}
+
+// SimpleFold enumerates each EqualFold equivalence class in increasing rune
+// order before wrapping. The first non-increase selects its canonical member.
+func restoreFoldRune(r rune) rune {
+	for {
+		next := unicode.SimpleFold(r)
+		if next <= r {
+			return next
+		}
+		r = next
+	}
+}
+
+func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents bool, removals map[string]bool, additions plannedRestoreEntries) (os.FileInfo, error) {
 	components := strings.Split(filepath.ToSlash(relative), "/")
 	current := "."
 	for index, component := range components {
@@ -746,7 +784,7 @@ func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents b
 				}
 				continue
 			}
-			return nil, os.ErrNotExist
+			return nil, additions.missing(relative, components, index)
 		}
 		info, err := root.Lstat(current)
 		if err != nil {
@@ -764,7 +802,7 @@ func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents b
 			// removed before its children are created. Only preflight has
 			// planned removals; immediately before a write we check again.
 			if info.Mode().IsRegular() && removals[filepath.ToSlash(current)] {
-				return nil, os.ErrNotExist
+				return nil, additions.missing(relative, components, index)
 			}
 			return nil, &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
 				Path: relative, Reason: "workspace path parent is not a directory"}}}

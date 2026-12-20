@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -194,5 +195,76 @@ func TestRestoreKeepsOrderedCaseOnlyFileRename(t *testing.T) {
 	result, err := ApplyRestore(t.Context(), root, current, target, current)
 	if err != nil || !slices.Contains(result.DeletedPaths, "Z.md") || !slices.Contains(result.AppliedPaths, "z.md") {
 		t.Fatalf("regular rename not restored: %+v, %v", result, err)
+	}
+}
+
+func TestRestoreChecksPathsCreatedByEarlierWrites(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second string
+		keepDirs, reject    bool
+	}{
+		{"missing aliases", "Docs/a", "docs/b", false, true},
+		{"nested Unicode aliases", "shared/Σ/a", "shared/ς/b", false, true},
+		{"same planned parent", "Docs/a", "Docs/b", false, false},
+		{"existing exact parents", "Docs/a", "docs/b", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := newCheckpointRepository(t)
+			first := filepath.Join(root, filepath.FromSlash(tc.first))
+			second := filepath.Join(root, filepath.FromSlash(tc.second))
+			mustCheckpointWrite(t, first, []byte("one"))
+			if !strings.HasPrefix(tc.second, filepath.ToSlash(filepath.Dir(tc.first))+"/") {
+				if _, err := os.Stat(filepath.Dir(second)); err == nil {
+					t.Skip("requires independently addressable directories")
+				}
+			}
+			mustCheckpointWrite(t, second, []byte("two"))
+			early := filepath.Join(root, "0-earlier")
+			mustCheckpointWrite(t, early, []byte("target"))
+			runCheckpointGit(t, root, "add", "-A")
+			now := time.Now().UTC()
+			target := captureRestoreFixture(t, root, "target", "target-receipt", now)
+			for _, f := range []string{first, second} {
+				if err := os.Remove(f); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !tc.keepDirs {
+				for _, d := range []string{filepath.Dir(first), filepath.Dir(second)} {
+					if err := os.Remove(d); err != nil && !errors.Is(err, os.ErrNotExist) {
+						t.Fatal(err)
+					}
+				}
+			}
+			mustCheckpointWrite(t, early, []byte("current"))
+			runCheckpointGit(t, root, "add", "-A")
+			current := captureRestoreFixture(t, root, "current", "current-receipt", now.Add(time.Second))
+			read := func(path string) []byte {
+				t.Helper()
+				b, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
+			}
+			index := filepath.Join(root, ".git", "index")
+			before := read(index)
+			p, err := PreviewLiveRestore(t.Context(), root, current, target, current)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := ApplyRestore(t.Context(), root, current, target, current)
+			if tc.reject {
+				var conflict *ConflictError
+				if p.RecoveryLevel != RecoveryUnavailable || !slices.ContainsFunc(p.Conflicts, func(c Conflict) bool {
+					return c.Kind == ConflictRedirectedPath && (c.Path == tc.first || c.Path == tc.second)
+				}) ||
+					!errors.As(err, &conflict) || len(result.AppliedPaths)+len(result.DeletedPaths) != 0 || result.IndexRestored || !bytes.Equal(before, read(index)) || string(read(early)) != "current" {
+					t.Fatalf("not rejected before writes: preview=%+v, result=%+v, err=%v", p, result, err)
+				}
+			} else if len(p.Conflicts) != 0 || err != nil || string(read(first)) != "one" || string(read(second)) != "two" {
+				t.Fatalf("valid restore blocked: %+v %v", p, err)
+			}
+		})
 	}
 }
