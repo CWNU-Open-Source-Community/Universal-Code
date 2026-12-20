@@ -5,7 +5,8 @@ import { normalizePreparationTarget, projectPreparationIsActive, validProjectPre
   type ProjectPreparationOperation, type ProjectPreparationRequest, type ProjectPreparationView } from "../../api/project-preparation";
 import { ErrorState } from "../../components/common";
 import { useLocale } from "../../lib/locale";
-import { useV2PersistentState, useV2RecoveryStore } from "../recovery-storage";
+import { updateBrowserStorageRecord } from "../../lib/browser-storage-record";
+import { useV2PersistentState, useV2RecoveryRecordKey, useV2RecoveryStore } from "../recovery-storage";
 import { taskReviewKey } from "./task-overview";
 import "./project-preparation.css";
 
@@ -13,6 +14,12 @@ interface PreparationAttempt {
   runID: string;
   key: string;
   body: ProjectPreparationRequest;
+  // Per HTTP invocation, not per logical operation. Earlier clients have one
+  // unresolved submission unless they have already saved an operation ID.
+  pendingReplies?: string[];
+  unconfirmed?: true;
+  planChanged?: true;
+  released?: true;
   operationID?: string;
   cancelKey?: string;
 }
@@ -21,6 +28,11 @@ function validAttempt(value: unknown, runID: string): value is PreparationAttemp
   const attempt = value as Partial<PreparationAttempt>;
   return attempt.runID === runID && typeof attempt.key === "string" && /^project-preparation-[\w-]+$/u.test(attempt.key) &&
     validProjectPreparationRequest(attempt.body) &&
+    (attempt.pendingReplies === undefined || (Array.isArray(attempt.pendingReplies) && attempt.pendingReplies.length <= 64 &&
+      attempt.pendingReplies.every((id) => typeof id === "string") && new Set(attempt.pendingReplies).size === attempt.pendingReplies.length)) &&
+    (attempt.unconfirmed === undefined || attempt.unconfirmed === true) &&
+    (attempt.planChanged === undefined || attempt.planChanged === true) &&
+    (attempt.released === undefined || (attempt.released === true && attempt.planChanged === true)) &&
     (attempt.operationID === undefined || (typeof attempt.operationID === "string" && attempt.operationID.length > 0)) &&
     (attempt.cancelKey === undefined || (typeof attempt.cancelKey === "string" && /^project-preparation-cancel-[\w-]+$/u.test(attempt.cancelKey)));
 }
@@ -155,9 +167,15 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   const queries = useQueryClient();
   const store = useV2RecoveryStore();
   const storageKey = "run:" + runID + ":project-preparation";
+  const recordKey = useV2RecoveryRecordKey(storageKey);
   const [saved, setSaved] = useV2PersistentState<PreparationAttempt | null>(storageKey, null);
   const attempt = validAttempt(saved, runID) ? saved : null;
   const damaged = saved !== null && !attempt;
+  const memory = useRef(attempt);
+  const live = useRef({ mounted: true, client, working });
+  live.current.client = client;
+  live.current.working = working;
+  useEffect(() => { live.current.mounted = true; return () => { live.current.mounted = false; }; }, []);
   const [target, setTarget] = useState(attempt?.body.target ?? ".");
   const [draftTarget, setDraftTarget] = useState(target);
   const [localError, setLocalError] = useState("");
@@ -170,7 +188,7 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     enabled: Boolean(latestID), retry: false, refetchOnMount: "always",
     refetchInterval: (query) => query.state.data && projectPreparationIsActive(query.state.data.state) ? 1500 : false });
   const result = operation.data ?? plan.data?.latest;
-  const uncertain = Boolean(attempt && !attempt.operationID);
+  const uncertain = Boolean(attempt && !attempt.operationID && !attempt.released);
   const active = Boolean(result && projectPreparationIsActive(result.state));
   const terminalID = result && !projectPreparationIsActive(result.state) ? result.id : undefined;
   const preparedTarget = result?.state === "ready" ? result.target : undefined;
@@ -184,22 +202,75 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   useEffect(() => {
     if (preparedTarget !== undefined) onPrepared?.(preparedTarget);
   }, [terminalID, preparedTarget, onPrepared]);
-  const saveAttempt = (value: PreparationAttempt | null) => {
-    store?.write(storageKey, value);
-    setSaved(value);
-  };
+  // The existing localStorage record remains readable by earlier clients. Serialize
+  // read/compare/write across current windows using an IndexedDB transaction; its
+  // role here is the cross-window lock, not a second copy of the request.
+  async function changeAttempt(update: (current: PreparationAttempt | null) => PreparationAttempt | null | undefined) {
+    const compareAndWrite = () => {
+      if (store) store.assertReadable(storageKey);
+      const current = store ? store.read<PreparationAttempt | null>(storageKey, null) : memory.current;
+      const replacement = update(current);
+      if (replacement === undefined) return false;
+      if (store) store.write(storageKey, replacement);
+      else { memory.current = replacement; setSaved(replacement); }
+      return true;
+    };
+    if (!recordKey) return compareAndWrite();
+    return new Promise<boolean>((resolve, reject) => {
+      let changed = false;
+      updateBrowserStorageRecord("v2_project_preparation_serial.v1", () => {
+        changed = compareAndWrite();
+        return undefined;
+      }, (result) => result.ok ? resolve(changed) : reject(new Error(t("无法保存准备请求。", "Could not save the preparation request."))), recordKey);
+    });
+  }
+  const sameIntent = (current: PreparationAttempt | null, expected: PreparationAttempt) => current && current.key === expected.key &&
+    current.runID === expected.runID && JSON.stringify(current.body) === JSON.stringify(expected.body);
+  function replaceAttempt(expected: PreparationAttempt | null, next: PreparationAttempt | null) {
+    return changeAttempt((current) => JSON.stringify(current) === JSON.stringify(expected) ? next : undefined);
+  }
   const prepare = useMutation({ retry: false,
-    mutationFn: (input: PreparationAttempt) => client.prepareProject(input.runID, input.body, input.key),
-    onSuccess: (view, input) => {
-      queries.setQueryData(preparationKey(client, input.runID, input.body.target), view);
-      if (view.latest) queries.setQueryData(operationKey(client, input.runID, view.latest.id), view.latest);
-      try { saveAttempt({ ...input, operationID: view.latest!.id }); }
-      catch (error) { setLocalError(error instanceof Error ? error.message : t("无法保存准备记录。", "Could not save the preparation record.")); }
+    mutationFn: async ({ input, observed, replyID }: { input: PreparationAttempt; observed: PreparationAttempt | null; replyID: string }) => {
+      const previous = observed && sameIntent(observed, input) ? observed : null;
+      const pending = previous?.pendingReplies ?? [];
+      // Bound crashed-window markers without treating dropped identities as rejected.
+      const unknown = previous && (previous.unconfirmed || !previous.pendingReplies || pending.length >= 64);
+      if (!await replaceAttempt(observed, { ...input, pendingReplies: [...pending.slice(-63), replyID],
+        ...(unknown ? { unconfirmed: true as const } : {}) }))
+        throw new Error(t("另一窗口已更新准备记录，请先核对当前操作。", "Another window updated the preparation record. Check the current operation first."));
+      const current = live.current;
+      if (!current.mounted || current.client !== client || current.working || !client.hasControl || !client.hasRunExecution)
+        throw new Error(t("任务状态已变化，请核对已保存的请求。", "The task state changed. Check the saved request."));
+      return client.prepareProject(input.runID, input.body, input.key);
     },
-    onError: (error) => {
-      if (error instanceof APIRequestError && error.status >= 400 && error.status < 500) {
-        try { saveAttempt(null); } catch { /* Recovery storage reports the failure. */ }
-      }
+    onSuccess: async (view, { input }) => {
+      if (!view.latest) return;
+      try {
+        const id = view.latest.id;
+        if (!await changeAttempt((current) => current && !current.operationID && sameIntent(current, input)
+          ? { runID: input.runID, key: input.key, body: input.body, operationID: id } : undefined)) return;
+        queries.setQueryData(preparationKey(client, input.runID, input.body.target), view);
+        queries.setQueryData(operationKey(client, input.runID, view.latest.id), view.latest);
+      } catch (error) { setLocalError(error instanceof Error ? error.message : t("无法保存准备记录。", "Could not save the preparation record.")); }
+    },
+    onError: async (error, { input, replyID }) => {
+      const code = error instanceof APIRequestError ? error.code.toUpperCase() : "";
+      const status = error instanceof APIRequestError ? error.status : 0;
+      const changedPlan = status === 409 && code === "PROJECT_PREPARATION_PLAN_CHANGED";
+      const refused = changedPlan || (status === 400 && code === "INVALID_ARGUMENT") ||
+        ([401, 403].includes(status) && ["POLICY_DENIED", "PERMISSION_DENIED"].includes(code)) ||
+        (status === 404 && code === "NOT_FOUND") || (status === 409 && code === "CONFLICT") ||
+        (status === 412 && code === "FAILED_PRECONDITION");
+      try {
+        await changeAttempt((current) => {
+          if (!current || current.operationID || !sameIntent(current, input) || !current.pendingReplies?.includes(replyID)) return undefined;
+          const remaining = current.pendingReplies.filter((id) => id !== replyID);
+          const unknown = current.unconfirmed || !refused;
+          if (!remaining.length && !unknown) return null;
+          return { ...current, pendingReplies: remaining, ...(unknown ? { unconfirmed: true as const } : {}),
+            ...(changedPlan ? { planChanged: true as const } : {}) };
+        });
+      } catch { /* A failed save must not authorize a new preparation. */ }
     },
     onSettled: () => { submitting.current = false; void plan.refetch(); },
   });
@@ -212,19 +283,26 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   function submit(input: PreparationAttempt) {
     if (submitting.current || disabled) return;
     setLocalError("");
-    try { saveAttempt(input); }
-    catch (error) { setLocalError(error instanceof Error ? error.message : t("无法保存准备请求。", "Could not save the preparation request.")); return; }
     submitting.current = true;
-    prepare.mutate(input);
+    prepare.mutate({ input, observed: attempt, replyID: crypto.randomUUID() });
   }
-  function stop() {
+  async function releaseChangedPlan() {
+    if (!uncertain || !attempt?.planChanged || prepare.isPending) return;
+    try {
+      // Keep a tombstone: a delayed success may still identify the operation,
+      // but must never displace a newer intent. This click sends no POST.
+      if (await replaceAttempt(attempt, { ...attempt, released: true })) void plan.refetch();
+    } catch { setLocalError(t("无法保存准备记录。", "Could not save the preparation record.")); }
+  }
+  async function stop() {
     if (!result?.can_cancel || disabled || cancel.isPending) return;
     const key = attempt?.operationID === result.id && attempt.cancelKey
       ? attempt.cancelKey : "project-preparation-cancel-" + result.id;
     if (attempt?.operationID === result.id) {
-      try { saveAttempt({ ...attempt, cancelKey: key }); }
+      try { if (!await replaceAttempt(attempt, { ...attempt, cancelKey: key })) return; }
       catch (error) { setLocalError(error instanceof Error ? error.message : t("无法保存取消请求。", "Could not save the cancellation request.")); return; }
     }
+    if (!live.current.mounted || live.current.client !== client || live.current.working || !client.hasControl || !client.hasRunExecution) return;
     cancel.mutate({ id: result.id, key });
   }
   return <section className="v2-task-delivery v2-project-preparation" aria-label={t("准备项目", "Prepare project")}>
@@ -254,6 +332,12 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     {uncertain && !plan.data && <div role="status"><p>{t("上次准备请求的结果尚未确认。", "The previous preparation outcome is unconfirmed.")}</p>
       <button type="button" disabled={disabled || prepare.isPending} onClick={() => { if (attempt) submit(attempt); }}>
         {t("确认上次准备", "Check previous preparation")}</button></div>}
+    {uncertain && attempt?.planChanged && <div>
+      <p>{t("旧计划已变化。结束本地核对不会取消或重新提交之前的请求；另一窗口的请求仍可能完成。",
+        "The old plan changed. Ending this local check does not cancel or resubmit the previous request. Another window's request may still finish.")}</p>
+      <button type="button" disabled={prepare.isPending || disabled} onClick={() => void releaseChangedPlan()}>
+        {t("结束本地核对并重新检测", "End local check and inspect again")}</button>
+    </div>}
     {plan.data && <ProjectPreparationPanel key={plan.data.plan.fingerprint} view={plan.data} operation={result}
       disabled={disabled || plan.isError} busy={prepare.isPending || cancel.isPending} uncertain={uncertain}
       operationReadFailed={operation.isError} onReadOperation={() => void operation.refetch()}

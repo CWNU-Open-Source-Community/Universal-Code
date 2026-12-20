@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { APIRequestError, type APIClient } from "../../api/client";
 import { LocaleProvider } from "../../lib/locale";
@@ -232,4 +232,113 @@ it("displays actionable detection failures without offering an unavailable prepa
   expect(screen.getByText("缺少 package-lock.json，请先生成锁文件。")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "准备项目" })).toBeDisabled();
   expect(screen.getByRole("checkbox", { name: "允许下载：https://registry.npmjs.org" })).toBeDisabled();
+});
+
+it("retains a second window's confirmed preparation when an earlier request fails late", async () => {
+  const first = setup();
+  let reject!: (reason: Error) => void;
+  first.client.prepareProject.mockImplementationOnce(() => new Promise((_, nope) => { reject = nope; }));
+  const a = render(first.ui());
+  fireEvent.click(await screen.findByRole("button", { name: "准备项目" }));
+  await waitFor(() => expect(first.client.prepareProject).toHaveBeenCalledTimes(1));
+  const key = first.client.prepareProject.mock.calls[0][2];
+  // An independently mounted view opens while the first window's response is still outstanding.
+  const second = setup();
+  const b = render(second.ui());
+  const original = await within(b.container).findByRole("button", { name: "确认上次准备" });
+  fireEvent.click(original);
+  await waitFor(() => expect(second.client.prepareProject).toHaveBeenCalledWith("run-1", expect.anything(), key));
+  const storageKey = Object.keys(localStorage).find((id) => id.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  await waitFor(() => expect(localStorage.getItem(storageKey)).toContain("prep-1"));
+  await act(async () => reject(new APIRequestError("permission changed", "permission_denied", 403)));
+  // Late rejection is about the original POST, not the more recent receipt.
+  expect(JSON.parse(localStorage.getItem(storageKey)!).value?.operationID).toBe("prep-1");
+  a.unmount(); b.unmount();
+});
+
+
+it("can confirm the initial submission after a later reconciliation is rejected", async () => {
+  const first = setup();
+  let finish!: (view: ReturnType<typeof preparationView>) => void;
+  first.client.prepareProject.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const a = render(first.ui());
+  fireEvent.click(await within(a.container).findByRole("button", { name: "准备项目" }));
+  await waitFor(() => expect(first.client.prepareProject).toHaveBeenCalledTimes(1));
+  const second = setup();
+  second.client.prepareProject.mockRejectedValueOnce(new APIRequestError("permission changed", "permission_denied", 403));
+  const b = render(second.ui());
+  fireEvent.click(await within(b.container).findByRole("button", { name: "确认上次准备" }));
+  await waitFor(() => expect(second.client.prepareProject).toHaveBeenCalledTimes(1));
+  const storageKey = Object.keys(localStorage).find((id) => id.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  await within(b.container).findByRole("alert");
+  expect(JSON.parse(localStorage.getItem(storageKey)!).value.key).toBe(first.client.prepareProject.mock.calls[0][2]);
+  await act(async () => finish(preparationView({ latest: preparationOperation() })));
+  await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!).value.operationID).toBe("prep-1"));
+});
+
+
+it("can re-inspect after both windows definitively reject original consent for a changed lockfile", async () => {
+  const a = setup();
+  let reject!: (reason: Error) => void;
+  a.client.prepareProject.mockImplementationOnce(() => new Promise((_, nope) => {reject=nope;}));
+  const one = render(a.ui());
+  fireEvent.click(await within(one.container).findByRole("button",{name:"准备项目"}));
+  await waitFor(()=>expect(a.client.prepareProject).toHaveBeenCalledTimes(1));
+  const stale = new APIRequestError("项目文件已变化，请重新检测并确认依赖源", "PROJECT_PREPARATION_PLAN_CHANGED",409);
+  const b=setup(); b.client.prepareProject.mockRejectedValue(stale);
+  const two = render(b.ui());
+  fireEvent.click(await within(two.container).findByRole("button",{name:"确认上次准备"}));
+  await within(two.container).findByRole("alert");
+  await act(async()=>reject(stale));
+  await within(one.container).findByRole("alert");
+  one.unmount();two.unmount();
+  const c=setup();c.client.prepareProject.mockRejectedValue(stale);
+  const reopened=render(c.ui());
+  const inspect=await within(reopened.container).findByRole("button",{name:"检测目录"});
+  await waitFor(()=>expect(inspect).toBeEnabled(),{timeout:600});
+});
+
+it("can explicitly stop checking a lost request after the server rejects the outdated plan, without a second preparation", async () => {
+  const first = setup();
+  first.client.prepareProject.mockRejectedValue(new TypeError("connection lost"));
+  const a = render(first.ui());
+  fireEvent.click(await within(a.container).findByRole("button", { name: "准备项目" }));
+  await within(a.container).findByRole("alert");
+  a.unmount();
+  const second = setup();
+  second.client.prepareProject.mockRejectedValueOnce(new APIRequestError("not authorized", "POLICY_DENIED", 403))
+    .mockRejectedValue(new APIRequestError("old plan", "PROJECT_PREPARATION_PLAN_CHANGED", 409));
+  const b = render(second.ui());
+  fireEvent.click(await within(b.container).findByRole("button", { name: "确认上次准备" }));
+  await within(b.container).findByText("not authorized");
+  expect(within(b.container).queryByRole("button", { name: "结束本地核对并重新检测" })).not.toBeInTheDocument();
+  fireEvent.click(within(b.container).getByRole("button", { name: "确认上次准备" }));
+  const release = await within(b.container).findByRole("button", { name: "结束本地核对并重新检测" });
+  fireEvent.click(release);
+  await waitFor(() => expect(within(b.container).getByRole("button", { name: "检测目录" })).toBeEnabled());
+  expect(second.client.prepareProject).toHaveBeenCalledTimes(2);
+  expect(second.client.cancelProjectPreparation).not.toHaveBeenCalled();
+  expect(new Set([...first.client.prepareProject.mock.calls, ...second.client.prepareProject.mock.calls].map((args) => args[2])).size).toBe(1);
+});
+
+
+it("can re-inspect when both concurrent submissions get independent permission denials", async () => {
+  const a = setup();
+  let reject!: (reason: Error) => void;
+  a.client.prepareProject.mockImplementationOnce(() => new Promise((_, nope) => {reject=nope;}));
+  const one = render(a.ui());
+  fireEvent.click(await within(one.container).findByRole("button",{name:"准备项目"}));
+  await waitFor(()=>expect(a.client.prepareProject).toHaveBeenCalledTimes(1));
+  const stale = new APIRequestError("permission denied", "POLICY_DENIED",403);
+  const b=setup(); b.client.prepareProject.mockRejectedValue(stale);
+  const two = render(b.ui());
+  fireEvent.click(await within(two.container).findByRole("button",{name:"确认上次准备"}));
+  await within(two.container).findByRole("alert");
+  await act(async()=>reject(stale));
+  await within(one.container).findByRole("alert");
+  one.unmount();two.unmount();
+  const c=setup();c.client.prepareProject.mockRejectedValue(stale);
+  const reopened=render(c.ui());
+  const inspect=await within(reopened.container).findByRole("button",{name:"检测目录"});
+  await waitFor(()=>expect(inspect).toBeEnabled(),{timeout:600});
 });
