@@ -380,6 +380,8 @@ func TestThreadGitSelectedStageReceiptsReflectPublishedIndex(t *testing.T) {
 	write("base.txt", "theirs\n")
 	git("add", "base.txt")
 	theirs := git("write-tree")
+	// Three-way read-tree expects the live index and worktree to be ours.
+	git("read-tree", "--reset", "-u", ours)
 	git("read-tree", "-m", original, ours, theirs)
 	if git("ls-files", "--unmerged") == "" {
 		t.Fatal("fixture did not create an index conflict")
