@@ -299,7 +299,7 @@ it("can re-inspect after both windows definitively reject original consent for a
 });
 
 it.each([
-  [409, "PROJECT_PREPARATION_PLAN_CHANGED"], [412, "FAILED_PRECONDITION"],
+  [409, "PROJECT_PREPARATION_PLAN_CHANGED"], [412, "FAILED_PRECONDITION"], [400, "INVALID_ARGUMENT"],
 ] as const)("can explicitly leave an unknown request after its stale plan is refused (%s), without cancelling or resubmitting", async (status, code) => {
   const first = setup();
   first.client.prepareProject.mockRejectedValue(new TypeError("connection lost"));
@@ -345,10 +345,14 @@ it("can re-inspect when both concurrent submissions get independent permission d
   await waitFor(()=>expect(inspect).toBeEnabled(),{timeout:600});
 });
 
-it("keeps a released request's late receipt without replacing the newer directory's intent", async () => {
+it.each([
+  ["success", false], ["refusal", false], ["network loss", false],
+  ["success", true], ["refusal", true], ["network loss", true],
+] as const)("retains the old %s in ended checks across reload (new request: %s)", async (outcome, startNew) => {
   const first = setup();
   let finish!: (view: ReturnType<typeof preparationView>) => void;
-  first.client.prepareProject.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  let fail!: (error: Error) => void;
+  first.client.prepareProject.mockImplementationOnce(() => new Promise((resolve, reject) => { finish = resolve; fail = reject; }));
   const a = render(first.ui());
   fireEvent.click(await within(a.container).findByRole("button", { name: "准备项目" }));
   await waitFor(() => expect(first.client.prepareProject).toHaveBeenCalledTimes(1));
@@ -361,20 +365,26 @@ it("keeps a released request's late receipt without replacing the newer director
   fireEvent.click(await controls.findByRole("button", { name: "确认上次准备" }));
   fireEvent.click(await controls.findByRole("button", { name: "结束本地核对并重新检测" }));
   await waitFor(() => expect(controls.getByRole("button", { name: "检测目录" })).toBeEnabled());
-  fireEvent.change(controls.getByRole("textbox", { name: /项目目录/ }), { target: { value: "web" } });
-  fireEvent.click(controls.getByRole("button", { name: "检测目录" }));
-  await waitFor(() => expect(second.client.getProjectPreparation).toHaveBeenCalledWith("run-1", "web", expect.anything()));
-  fireEvent.click(await controls.findByRole("button", { name: "准备项目" }));
+  if (startNew) {
+    fireEvent.change(controls.getByRole("textbox", { name: /项目目录/ }), { target: { value: "web" } });
+    fireEvent.click(controls.getByRole("button", { name: "检测目录" }));
+    await waitFor(() => expect(second.client.getProjectPreparation).toHaveBeenCalledWith("run-1", "web", expect.anything()));
+    fireEvent.click(await controls.findByRole("button", { name: "准备项目" }));
+  }
   const currentKey = Object.keys(localStorage).find((id) => id.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
-  await waitFor(() => expect(JSON.parse(localStorage.getItem(currentKey)!).value.operationID).toBe("prep-new"));
-  await act(async () => finish(preparationView({ latest: preparationOperation({ id: "prep-original" }) })));
+  if (startNew) await waitFor(() => expect(JSON.parse(localStorage.getItem(currentKey)!).value.operationID).toBe("prep-new"));
+  await act(async () => {
+    if (outcome === "success") finish(preparationView({ latest: preparationOperation({ id: "prep-original" }) }));
+    else fail(outcome === "refusal" ? new APIRequestError("denied", "POLICY_DENIED", 403) : new TypeError("lost"));
+  });
   a.unmount(); b.unmount();
   render(setup().ui());
   const history = await screen.findByLabelText("已结束的本地核对");
   expect(history).toHaveTextContent(original);
-  expect(history).toHaveTextContent("prep-original");
-  expect(JSON.parse(localStorage.getItem(currentKey)!).value.operationID).toBe("prep-new");
+  expect(history).toHaveTextContent(outcome === "success" ? "prep-original" :
+    outcome === "refusal" ? "提交均已被拒绝" : "结果仍未确认");
+  if (startNew) expect(JSON.parse(localStorage.getItem(currentKey)!).value.operationID).toBe("prep-new");
   expect(first.client.prepareProject).toHaveBeenCalledTimes(1);
-  expect(second.client.prepareProject).toHaveBeenCalledTimes(2);
+  expect(second.client.prepareProject).toHaveBeenCalledTimes(startNew ? 2 : 1);
   expect(second.client.cancelProjectPreparation).not.toHaveBeenCalled();
 });

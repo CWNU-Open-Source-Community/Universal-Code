@@ -20,6 +20,7 @@ interface PreparationAttempt {
   unconfirmed?: true;
   planChanged?: true;
   preconditionFailed?: true;
+  invalidArgument?: true;
   released?: true;
   operationID?: string;
   cancelKey?: string;
@@ -34,7 +35,9 @@ function validAttempt(value: unknown, runID: string): value is PreparationAttemp
     (attempt.unconfirmed === undefined || attempt.unconfirmed === true) &&
     (attempt.planChanged === undefined || attempt.planChanged === true) &&
     (attempt.preconditionFailed === undefined || attempt.preconditionFailed === true) &&
-    (attempt.released === undefined || (attempt.released === true && (attempt.planChanged === true || attempt.preconditionFailed === true))) &&
+    (attempt.invalidArgument === undefined || attempt.invalidArgument === true) &&
+    (attempt.released === undefined || (attempt.released === true &&
+      (attempt.planChanged === true || attempt.preconditionFailed === true || attempt.invalidArgument === true))) &&
     (attempt.operationID === undefined || (typeof attempt.operationID === "string" && attempt.operationID.length > 0)) &&
     (attempt.cancelKey === undefined || (typeof attempt.cancelKey === "string" && /^project-preparation-cancel-[\w-]+$/u.test(attempt.cancelKey)));
 }
@@ -183,18 +186,17 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   }
   // Called only under the same cross-window lock as the active record. Archive
   // before replacing it: if storage is full, do not send the new request.
-  function rememberReleased(input: PreparationAttempt, lateID?: string) {
+  function rememberReleased(input: PreparationAttempt, settle?: (previous: PreparationAttempt) => PreparationAttempt | undefined) {
     const records = store ? store.read<unknown>(historyKey, []) : memoryHistory.current;
     store?.assertReadable(historyKey);
     if (!validHistory(records)) throw new Error(t("无法读取已结束的核对记录。", "Could not read the history of ended checks."));
     const previous = records.find((item) => item.key === input.key);
-    if (lateID && !previous) return;
     if (previous && !sameIntent(previous, input)) throw new Error(t("原准备请求不匹配。", "The original preparation request does not match."));
-    const original = previous ?? input;
-    const receiptID = original.operationID ?? lateID ?? input.operationID;
-    if (previous && receiptID === previous.operationID) return;
-    const next = [...records.filter((item) => item.key !== input.key),
-      { ...original, ...(receiptID ? { operationID: receiptID } : {}) }];
+    // A response can settle only a record that was explicitly released. It
+    // must not resurrect missing records or displace the active request.
+    const replacement = settle ? (previous && settle(previous)) : input;
+    if (!replacement || previous?.operationID) return;
+    const next = previous ? records.map((item) => item.key === input.key ? replacement : item) : [...records, replacement];
     if (store) store.write(historyKey, next);
     else { memoryHistory.current = next; setHistory(next); }
   }
@@ -259,6 +261,16 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       return next;
     });
   }
+  // A released record can live in the active slot until the next submission,
+  // then in history. Settle the original intent under the same lock in either
+  // location. Only active-slot updates may refresh the displayed operation.
+  function settleReply(input: PreparationAttempt, settle: (record: PreparationAttempt) => PreparationAttempt | null | undefined) {
+    return changeAttempt((current) => {
+      if (current && sameIntent(current, input)) return settle(current);
+      rememberReleased(input, (archived) => settle(archived) ?? undefined);
+      return undefined;
+    });
+  }
   const prepare = useMutation({ retry: false,
     mutationFn: async ({ input, observed, replyID }: { input: PreparationAttempt; observed: PreparationAttempt | null; replyID: string }) => {
       const previous = observed && sameIntent(observed, input) ? observed : null;
@@ -277,8 +289,7 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       if (!view.latest) return;
       try {
         const id = view.latest.id;
-        if (!await changeAttempt((current) => {
-          if (!current || !sameIntent(current, input)) { rememberReleased(input, id); return undefined; }
+        if (!await settleReply(input, (current) => {
           if (current.operationID) return undefined;
           return current.released ? { ...current, operationID: id } : { runID: input.runID, key: input.key, body: input.body, operationID: id };
         })) return;
@@ -291,18 +302,20 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       const status = error instanceof APIRequestError ? error.status : 0;
       const changedPlan = status === 409 && code === "PROJECT_PREPARATION_PLAN_CHANGED";
       const preconditionFailed = status === 412 && code === "FAILED_PRECONDITION";
-      const refused = changedPlan || (status === 400 && code === "INVALID_ARGUMENT") ||
+      const invalidArgument = status === 400 && code === "INVALID_ARGUMENT";
+      const refused = changedPlan || invalidArgument ||
         ([401, 403].includes(status) && ["POLICY_DENIED", "PERMISSION_DENIED"].includes(code)) ||
         (status === 404 && code === "NOT_FOUND") || (status === 409 && code === "CONFLICT") ||
         preconditionFailed;
       try {
-        await changeAttempt((current) => {
-          if (!current || current.operationID || !sameIntent(current, input) || !current.pendingReplies?.includes(replyID)) return undefined;
+        await settleReply(input, (current) => {
+          if (current.operationID || !current.pendingReplies?.includes(replyID)) return undefined;
           const remaining = current.pendingReplies.filter((id) => id !== replyID);
           const unknown = current.unconfirmed || !refused;
-          if (!remaining.length && !unknown) return null;
+          if (!remaining.length && !unknown && !current.released) return null;
           return { ...current, pendingReplies: remaining, ...(unknown ? { unconfirmed: true as const } : {}),
-            ...(changedPlan ? { planChanged: true as const } : {}), ...(preconditionFailed ? { preconditionFailed: true as const } : {}) };
+            ...(changedPlan ? { planChanged: true as const } : {}), ...(preconditionFailed ? { preconditionFailed: true as const } : {}),
+            ...(invalidArgument ? { invalidArgument: true as const } : {}) };
         });
       } catch { /* A failed save must not authorize a new preparation. */ }
     },
@@ -320,7 +333,7 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     submitting.current = true;
     prepare.mutate({ input, observed: attempt, replyID: crypto.randomUUID() });
   }
-  const canRelease = uncertain && (attempt?.planChanged || attempt?.preconditionFailed);
+  const canRelease = uncertain && (attempt?.planChanged || attempt?.preconditionFailed || attempt?.invalidArgument);
   async function releaseLocalCheck() {
     if (!canRelease || !attempt || disabled || prepare.isPending) return;
     try {
@@ -377,7 +390,8 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       <summary>{t("已结束的本地核对", "Ended local checks")}</summary>
       <ul>{[...history.filter((item) => item.key !== attempt?.key), ...(attempt?.released ? [attempt] : [])].map((item) => <li key={item.key}>
         <code>{item.body.target}</code> · <code>{item.key}</code> · {item.operationID
-          ? <code>{item.operationID}</code> : t("结果仍未确认", "Outcome still unconfirmed")}
+          ? <code>{item.operationID}</code> : item.pendingReplies?.length === 0 && !item.unconfirmed
+            ? t("提交均已被拒绝", "All submissions were rejected") : t("结果仍未确认", "Outcome still unconfirmed")}
       </li>)}</ul>
     </details>}
     {plan.data && <ProjectPreparationPanel key={plan.data.plan.fingerprint} view={plan.data} operation={result}
