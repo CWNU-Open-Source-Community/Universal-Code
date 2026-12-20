@@ -1,12 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, Mail, MailOpen, MoreHorizontal, Pencil, Pin, PinOff, X } from "lucide-react";
+import { Archive, Check, Copy, Mail, MailOpen, MoreHorizontal, Pencil, Pin, PinOff, X } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import type { ThreadView } from "../../api/types";
 import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
 import { useLocale } from "../../lib/locale";
 import { v2QueryKeys } from "../query-keys";
+import { SettingsDialog } from "./settings-ui";
 import "./chat-sidebar.css";
 
 export function ThreadActions({ thread, client, onArchive, unread = false, onReadStateChange }: {
@@ -19,9 +20,28 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "pending" | "copied">("idle");
+  const [showIdentity, setShowIdentity] = useState(false);
+  const identity = useRef<HTMLInputElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const close = () => { setOpen(false); trigger.current?.focus(); };
+  const copyIdentity = async () => {
+    const currentMenu = menu.current;
+    if (!currentMenu || copyState === "pending") return;
+    setCopyState("pending");
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(thread.id);
+      if (menu.current === currentMenu) setCopyState("copied");
+    } catch {
+      // A response for a closed (or reopened) popup must not steal focus.
+      if (menu.current === currentMenu) {
+        close();
+        setShowIdentity(true);
+      }
+    }
+  };
   const mutation = useMutation({
     mutationFn: (change: { title: string } | { pinned: boolean }) => "title" in change
       ? client!.renameThread(thread.id, change.title) : client!.pinThread(thread.id, change.pinned),
@@ -58,7 +78,7 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   }, [open]);
   return <>
     <button className="v2-thread-more" ref={trigger} type="button" aria-label={t(`${thread.title} 聊天选项`, `${thread.title} chat options`)}
-      aria-haspopup="menu" aria-expanded={open} disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(!open); }}>
+      aria-haspopup="menu" aria-expanded={open} disabled={mutation.isPending} onClick={() => { mutation.reset(); setCopyState("idle"); setOpen(!open); }}>
       <MoreHorizontal aria-hidden="true" size={16} /></button>
     {open && createPortal(<div className="v2-thread-menu v2-chat-actions" ref={menu} role="menu" aria-label={t("聊天选项", "Chat options")} style={position}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}
@@ -82,9 +102,24 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
       {onReadStateChange && <button role="menuitem" type="button" onClick={() => { close(); onReadStateChange(thread.id, unread); }}>
         {unread ? <MailOpen aria-hidden="true" size={15} /> : <Mail aria-hidden="true" size={15} />}
         {unread ? t("标为已读", "Mark as read") : t("标为未读", "Mark as unread")}</button>}
+      <button role="menuitem" type="button" aria-disabled={copyState === "pending" || undefined}
+        onClick={() => void copyIdentity()}>
+        {copyState === "copied" ? <Check aria-hidden="true" size={15} /> : <Copy aria-hidden="true" size={15} />}
+        {copyState === "copied" ? t("已复制聊天 ID", "Chat ID copied") : copyState === "pending" ?
+          t("正在复制聊天 ID…", "Copying chat ID…") : t("复制聊天 ID", "Copy chat ID")}
+      </button>
       <button role="menuitem" type="button" aria-label={t(`归档 ${thread.title}`, `Archive ${thread.title}`)} onClick={() => { close(); onArchive(thread); }}>
         <Archive aria-hidden="true" size={15} />{t("归档聊天", "Archive chat")}</button>
     </div>, document.body)}
+    {open && <span className="sr-only" aria-live="polite">{copyState === "copied" ?
+      t("聊天 ID 已复制。", "Chat ID copied.") : ""}</span>}
+    {showIdentity && <SettingsDialog open title={t("聊天 ID", "Chat ID")} onClose={() => setShowIdentity(false)}
+      initialFocusRef={identity} returnFocusRef={trigger}>
+      <p>{t("剪贴板不可用。请手动复制完整聊天 ID，可用于 CLI 继续此聊天。", "The clipboard is unavailable. Copy the full chat ID manually to continue this chat in the CLI.")}</p>
+      <label className="v2-chat-rename-field">{t("完整聊天 ID", "Full chat ID")}
+        <input ref={identity} readOnly value={thread.id} onFocus={(event) => event.currentTarget.select()} />
+      </label>
+    </SettingsDialog>}
     {mutation.isError && !renaming && <p className="v2-chat-action-error" role="alert">{mutation.error.message}</p>}
     {renaming && <ThreadRenameDialog thread={thread} pending={mutation.isPending} error={mutation.isError ? mutation.error.message : ""}
       onSave={(title) => mutation.mutate({ title })} onClose={() => { setRenaming(false); mutation.reset(); trigger.current?.focus(); }} />}
