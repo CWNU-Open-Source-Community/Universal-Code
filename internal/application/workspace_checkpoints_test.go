@@ -848,3 +848,61 @@ func copyWorkspaceCheckpointApplicationIndex(t *testing.T, sourceRoot, targetRoo
 		t.Fatal(err)
 	}
 }
+
+func TestWorkspaceRewindUsesFreshPlanButRejectsUnreviewedContent(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		t.Run(map[bool]string{false: "already absent source", true: "source reappeared after preview"}[changed], func(t *testing.T) {
+			f := newWorkspaceCheckpointApplicationFixture(t)
+			defer f.state.Close()
+			dst, src := filepath.Join(f.root, "Z.md"), filepath.Join(f.root, "z.md")
+			mustWorkspaceCheckpointApplicationWrite(t, dst, []byte("move"))
+			if _, err := os.Stat(src); err == nil {
+				t.Skip("requires a case-sensitive filesystem")
+			}
+			capture := func(key string) string {
+				t.Helper()
+				runWorkspaceCheckpointApplicationGit(t, f.root, "add", "-A")
+				cp, _, err := f.service.Capture(t.Context(), application.WorkspaceCheckpointCaptureRequest{
+					RunID: f.run.ID, OperationKey: key, RequestedBy: "cli_operator"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return cp.ID
+			}
+			target := capture("case-target")
+			if err := os.Rename(dst, src); err != nil {
+				t.Fatal(err)
+			}
+			current := capture("case-current")
+			if err := os.Remove(src); err != nil {
+				t.Fatal(err)
+			}
+			f.pause(t)
+			req := application.WorkspaceRestoreRequest{RunID: f.run.ID, TargetCheckpointID: target,
+				ExpectedCurrentCheckpointID: current, OperationKey: "rewind-case", RequestedBy: "cli_operator",
+				Kind: workspacecheckpoint.TransactionRewind}
+			preview, err := f.service.Restore(t.Context(), req)
+			if err != nil || len(preview.Preview.Conflicts) != 0 || preview.Preview.ExpectedCurrentCheckpointID != current {
+				t.Fatalf("already absent source should not block rewind: %+v, %v", preview, err)
+			}
+			if changed {
+				mustWorkspaceCheckpointApplicationWrite(t, src, []byte("new external content"))
+			}
+			req.Confirm = true
+			result, err := f.service.Restore(t.Context(), req)
+			if changed {
+				var conflict *workspacecheckpoint.ConflictError
+				b, readErr := os.ReadFile(src)
+				_, dstErr := os.Stat(dst)
+				if !errors.As(err, &conflict) || string(b) != "new external content" || readErr != nil || !errors.Is(dstErr, os.ErrNotExist) {
+					t.Fatalf("external change not preserved: result=%+v err=%v src=%q dstErr=%v", result, err, b, dstErr)
+				}
+			} else {
+				b, readErr := os.ReadFile(dst)
+				if err != nil || result.After == nil || readErr != nil || string(b) != "move" {
+					t.Fatalf("fresh-plan rewind did not restore file: result=%+v err=%v dst=%q", result, err, b)
+				}
+			}
+		})
+	}
+}

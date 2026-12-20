@@ -268,3 +268,91 @@ func TestRestoreChecksPathsCreatedByEarlierWrites(t *testing.T) {
 		})
 	}
 }
+
+func TestRestoreChecksPlannedWritesBeforeAlreadyAbsentRemovals(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, dest, extra string
+		reject                    bool
+	}{
+		{"written alias before removal", "z.md", "Z.md", "", true},
+		{"file blocks removal of child", "z/child", "z", "", true},
+		{"separate write after folded rename destination", "z.md", "A.md", "Z.md", true},
+		{"absent source before case-only destination", "Z.md", "z.md", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := newCheckpointRepository(t)
+			now := time.Now().UTC()
+			early := filepath.Join(root, "0-first")
+			dst := filepath.Join(root, tc.dest)
+			src := filepath.Join(root, filepath.FromSlash(tc.source))
+			mustCheckpointWrite(t, early, []byte("target"))
+			mustCheckpointWrite(t, dst, []byte("moved"))
+			if tc.extra != "" {
+				mustCheckpointWrite(t, filepath.Join(root, tc.extra), []byte("independent"))
+			}
+			if strings.EqualFold(tc.source, tc.dest) || strings.EqualFold(tc.source, tc.extra) {
+				if _, err := os.Stat(src); err == nil {
+					t.Skip("requires a case-sensitive filesystem")
+				}
+			}
+			runCheckpointGit(t, root, "add", "-A")
+			target := captureRestoreFixture(t, root, "target", "receipt-target", now)
+			if err := os.Remove(dst); err != nil {
+				t.Fatal(err)
+			}
+			if tc.extra != "" {
+				if err := os.Remove(filepath.Join(root, tc.extra)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mustCheckpointWrite(t, early, []byte("current"))
+			mustCheckpointWrite(t, src, []byte("moved"))
+			runCheckpointGit(t, root, "add", "-A")
+			current := captureRestoreFixture(t, root, "current", "receipt-current", now.Add(time.Second))
+			if err := os.Remove(src); err != nil {
+				t.Fatal(err)
+			}
+			if dir := filepath.Dir(src); dir != root {
+				if err := os.Remove(dir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			observed := captureRestoreFixture(t, root, "observed", "receipt-observed", now.Add(2*time.Second))
+			read := func(path string) []byte {
+				t.Helper()
+				b, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
+			}
+			index := filepath.Join(root, ".git", "index")
+			before := read(index)
+			p, err := PreviewLiveRestore(t.Context(), root, current, target, observed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := ApplyRestore(t.Context(), root, current, target, observed)
+			if !tc.reject {
+				if len(p.Conflicts) != 0 || err != nil || string(read(dst)) != "moved" || string(read(early)) != "target" || !r.IndexRestored {
+					t.Fatalf("valid restore blocked: preview=%+v, result=%+v, err=%v", p, r, err)
+				}
+				return
+			}
+			var conflict *ConflictError
+			if !slices.ContainsFunc(p.Conflicts, func(c Conflict) bool { return c.Path == tc.source && c.Kind == ConflictRedirectedPath }) ||
+				p.RecoveryLevel != RecoveryUnavailable || !errors.As(err, &conflict) || len(r.AppliedPaths)+len(r.DeletedPaths) != 0 || r.IndexRestored ||
+				!bytes.Equal(read(index), before) || string(read(early)) != "current" {
+				t.Fatalf("not rejected before writes: preview=%+v, result=%+v, err=%v", p, r, err)
+			}
+			for _, target := range []string{tc.dest, tc.extra} {
+				if target == "" {
+					continue
+				}
+				if _, err := os.Lstat(filepath.Join(root, target)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("unexpected destination %s: %v", target, err)
+				}
+			}
+		})
+	}
+}

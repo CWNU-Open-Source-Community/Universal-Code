@@ -172,12 +172,16 @@ func previewLiveRestore(ctx context.Context, workspaceRoot string, expected, tar
 // Automatic restore only replaces regular files. Never delete a directory to
 // make room, even if it looks empty. The actual writes still recheck each path.
 func checkRestoreDestinations(ctx context.Context, root *rootfs.ExactRoot, preview *Preview) error {
+	// Apply visits individual paths in lexical order, not folded renames.
+	paths := make([]string, 0, len(preview.Changes))
 	removals := make(map[string]bool)
 	for _, change := range preview.Changes {
+		paths = append(paths, change.Path)
 		if change.Kind == ChangeDelete {
 			removals[change.Path] = true
 		}
 		if change.Kind == ChangeRename {
+			paths = append(paths, change.PreviousPath)
 			removals[change.PreviousPath] = true
 		}
 	}
@@ -186,11 +190,7 @@ func checkRestoreDestinations(ctx context.Context, root *rootfs.ExactRoot, previ
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		var additions plannedRestoreEntries
-		if destination {
-			additions = created
-		}
-		info, err := inspectRestorePath(root, relative, false, removals, additions)
+		info, err := inspectRestorePath(root, relative, false, removals, created)
 		var conflict *ConflictError
 		switch {
 		case errors.Is(err, os.ErrNotExist):
@@ -210,14 +210,10 @@ func checkRestoreDestinations(ctx context.Context, root *rootfs.ExactRoot, previ
 		preview.RecoveryLevel = RecoveryUnavailable
 		return nil
 	}
-	for _, change := range preview.Changes {
-		if err := check(change.Path, change.Kind != ChangeDelete); err != nil {
+	sort.Strings(paths)
+	for _, relative := range paths {
+		if err := check(relative, !removals[relative]); err != nil {
 			return err
-		}
-		if change.Kind == ChangeRename {
-			if err := check(change.PreviousPath, false); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -698,20 +694,38 @@ func inspectExactRootPath(root *rootfs.ExactRoot, relative string, createParents
 
 // Only missing components are projected: on a case-sensitive filesystem,
 // distinct, already-existing exact directories remain independently usable.
-type plannedRestoreEntries map[string]string // exact parent + folded child -> exact spelling
+type plannedRestoreEntry struct {
+	name string
+	file bool
+}
 
-func (added plannedRestoreEntries) missing(relative string, components []string, first int) error {
-	if added != nil {
-		parent := strings.Join(components[:first], "/")
-		for _, name := range components[first:] {
-			key := path.Join(parent, strings.Map(restoreFoldRune, name))
-			if existing, ok := added[key]; ok && existing != name {
+type plannedRestoreEntries map[string]plannedRestoreEntry // exact parent + folded child
+
+func (added plannedRestoreEntries) missing(relative string, components []string, first int, write bool) error {
+	if added == nil {
+		return os.ErrNotExist
+	}
+	parent := strings.Join(components[:first], "/")
+	for i := first; i < len(components); i++ {
+		name := components[i]
+		key := path.Join(parent, strings.Map(restoreFoldRune, name))
+		last := i == len(components)-1
+		if existing, ok := added[key]; ok {
+			if existing.name != name {
 				return &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
 					Path: relative, Reason: "planned checkpoint paths differ only in casing"}}}
 			}
-			added[key] = name
-			parent = path.Join(parent, name)
+			if existing.file && !last {
+				return &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
+					Path: relative, Reason: "planned checkpoint file would block a path beneath it"}}}
+			}
+		} else if write {
+			added[key] = plannedRestoreEntry{name: name, file: last}
+		} else {
+			// An absent removal observes earlier writes but creates no parents.
+			break
 		}
+		parent = path.Join(parent, name)
 	}
 	return os.ErrNotExist
 }
@@ -784,7 +798,7 @@ func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents b
 				}
 				continue
 			}
-			return nil, additions.missing(relative, components, index)
+			return nil, additions.missing(relative, components, index, !removals[relative])
 		}
 		info, err := root.Lstat(current)
 		if err != nil {
@@ -802,7 +816,7 @@ func inspectRestorePath(root *rootfs.ExactRoot, relative string, createParents b
 			// removed before its children are created. Only preflight has
 			// planned removals; immediately before a write we check again.
 			if info.Mode().IsRegular() && removals[filepath.ToSlash(current)] {
-				return nil, additions.missing(relative, components, index)
+				return nil, additions.missing(relative, components, index, !removals[relative])
 			}
 			return nil, &ConflictError{Conflicts: []Conflict{{Kind: ConflictRedirectedPath,
 				Path: relative, Reason: "workspace path parent is not a directory"}}}
