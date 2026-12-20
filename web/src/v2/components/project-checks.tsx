@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useLocale } from "../../lib/locale";
 import type { APIClient } from "../../api/client";
 import { ProjectActions } from "./project-actions";
 import { ProjectHooks } from "./project-hooks";
@@ -18,7 +17,6 @@ export function ProjectChecks(props: ProjectChecksProps) {
 }
 
 function ProjectChecksForRun(props: ProjectChecksProps) {
-  const { t } = useLocale();
   const [preparedTarget, setPreparedTarget] = useState<string>();
   // Undefined means follow preparation; an explicitly empty value means root.
   const [manualTarget, setManualTarget] = useState<string>();
@@ -26,9 +24,8 @@ function ProjectChecksForRun(props: ProjectChecksProps) {
   return <>
     <ProjectPreparation {...props} onPrepared={setPreparedTarget} />
     <ProjectHooks client={props.client} threadID={props.threadID} />
-    {manualTarget !== undefined && preparedTarget !== undefined && <button type="button"
-      className="v2-setting-link" onClick={() => setManualTarget(undefined)}>
-      {t(`使用已准备的测试目录：${preparedTarget}`, `Use prepared test directory: ${preparedTarget}`)}</button>}
-    <ProjectActions {...props} testTarget={testTarget} onTestTargetChange={setManualTarget} />
+    <ProjectActions {...props} testTarget={testTarget} onTestTargetChange={setManualTarget}
+      preparedShortcut={manualTarget !== undefined && preparedTarget !== undefined
+        ? { target: preparedTarget, select: () => setManualTarget(undefined) } : undefined} />
   </>;
 }

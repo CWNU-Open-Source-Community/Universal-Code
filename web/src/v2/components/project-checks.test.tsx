@@ -92,3 +92,31 @@ it("lets an explicit root selection stay empty and resumes automatic selection o
   expect(field).toHaveValue("web");
   expect(client.runProjectAction).not.toHaveBeenCalled();
 });
+
+it("locks both target controls while a job is starting or unconfirmed and keeps its receipt bound to the submitted directory", async () => {
+  const { client, complete } = setup();
+  let lose!: () => void;
+  client.runProjectAction.mockImplementationOnce(() => new Promise((_resolve, reject) => { lose = () => reject(new TypeError("offline")); }));
+  await startPreparation(client);
+  const field = screen.getByRole("textbox", { name: /测试目录/ });
+  fireEvent.change(field, { target: { value: "server" } });
+  await act(async () => complete());
+  const shortcut = await screen.findByRole("button", { name: "使用已准备的测试目录：web" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "运行测试" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "运行测试" }));
+  await waitFor(() => expect(client.runProjectAction).toHaveBeenCalledTimes(1));
+  expect(shortcut).toBeDisabled();
+  fireEvent.click(shortcut);
+  expect(field).toHaveValue("server");
+  await act(async () => lose());
+  const check = await screen.findByRole("button", { name: "确认上次运行" });
+  expect(shortcut).toBeDisabled();
+  fireEvent.click(check);
+  const receipt = await screen.findByRole("region", { name: "最近运行结果" });
+  expect(receipt).toHaveTextContent("server");
+  await waitFor(() => expect(shortcut).toBeEnabled());
+  fireEvent.click(shortcut);
+  expect(field).toHaveValue("web");
+  expect(receipt).toHaveTextContent("server");
+  expect(client.runProjectAction.mock.calls[0]).toEqual(client.runProjectAction.mock.calls[1]);
+});
