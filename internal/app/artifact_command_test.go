@@ -1,10 +1,14 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
 )
 
 func TestArtifactCLIListsReadsAndVerifiesCapturedScriptOutput(t *testing.T) {
@@ -59,6 +63,25 @@ func TestArtifactCLIListsReadsAndVerifiesCapturedScriptOutput(t *testing.T) {
 	if code != 0 || !strings.Contains(verified, "verified") || !strings.Contains(verified, "sha256:") {
 		t.Fatalf("artifact verify failed: code=%d stderr=%s output=%s", code, stderr, verified)
 	}
+	exact, stderr, code := executeTestCommand(t, "artifact", "read", "--raw", artifactID)
+	if code != 0 || stderr != "" || strings.Contains(exact, token) || !strings.Contains(exact, "[REDACTED:") ||
+		!strings.Contains(verified, "sha256: "+artifact.Hash(exact)+"\n") ||
+		!strings.Contains(verified, "size_bytes: "+strconv.Itoa(len(exact))+"\n") {
+		t.Fatalf("raw export was not the exact verified redacted bytes: code=%d stderr=%q", code, stderr)
+	}
+	if content != exact+"\n" {
+		t.Fatal("expected this fixture's preview, but not its raw export, to append an EOF newline")
+	}
+	bad, stderr, code := executeTestCommand(t, "artifact", "read", artifactID, "--raw", "--max-bytes=12")
+	if code != 2 || bad != "" || !strings.Contains(stderr, "cannot be combined") {
+		t.Fatalf("raw export accepted a truncation flag: code=%d stderr=%q", code, stderr)
+	}
+	var writeDiagnostic strings.Builder
+	code = ExecuteContext(t.Context(), []string{"artifact", "read", artifactID, "--raw"}, artifactWriteFailure{}, &writeDiagnostic)
+	if code == 0 || !strings.Contains(writeDiagnostic.String(), "write exact artifact") {
+		t.Fatalf("raw export reported success for a broken sink: code=%d stderr=%s", code, &writeDiagnostic)
+	}
+
 	toolDetail, stderr, code := executeTestCommand(t, "tool", "show", processID)
 	if code != 0 || !strings.Contains(toolDetail, "artifact_stdout: "+artifactID) {
 		t.Fatalf("tool detail did not link its artifact: code=%d stderr=%s output=%s", code, stderr, toolDetail)
@@ -77,4 +100,10 @@ func TestArtifactCLIRejectsInvalidFiltersAndBounds(t *testing.T) {
 	if _, stderr, code := executeTestCommand(t, "artifact", "read", "artifact-missing", "--max-bytes", "0"); code != 2 || !strings.Contains(stderr, "max-bytes") {
 		t.Fatalf("invalid artifact read bound was not rejected: code=%d stderr=%s", code, stderr)
 	}
+}
+
+type artifactWriteFailure struct{}
+
+func (artifactWriteFailure) Write([]byte) (int, error) {
+	return 0, errors.New("synthetic full sink")
 }
