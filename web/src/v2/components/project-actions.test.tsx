@@ -191,7 +191,7 @@ it("blocks new execution during directory detection and ignores a late response 
   expect(screen.getByRole("button", { name: "运行测试" })).toBeDisabled();
 });
 
-it("retains a running Job and its stop control when the selected test directory changes", async () => {
+it("pins a running Job, its directory and its stop control when preparation selects another target", async () => {
   const { client, ui } = setup();
   const running = { ...result(), job: { ...result().job, state: "running", can_stop: true, exit_code: undefined } };
   client.runProjectAction.mockResolvedValue(running);
@@ -200,7 +200,8 @@ it("retains a running Job and its stop control when the selected test directory 
   fireEvent.click(await readyTests());
   await screen.findByRole("button", { name: "停止运行" });
   rerender(ui("run-1", "other"));
-  await waitFor(() => expect(client.listProjectActions).toHaveBeenCalledWith("run-1", "other", expect.any(AbortSignal)));
+  expect(screen.getByLabelText(/测试目录/)).toHaveValue("web");
+  expect(screen.getByRole("region", { name: "最近运行结果" })).toHaveTextContent("web");
   fireEvent.click(screen.getByRole("button", { name: "停止运行" }));
   await waitFor(() => expect(client.stopThreadApplicationService).toHaveBeenCalledWith("thread-1", "run-1", "job-run-1"));
   expect(client.getProjectActionJob).toHaveBeenCalledWith("run-1", "job-run-1", expect.any(AbortSignal));

@@ -18,17 +18,19 @@ export function ProjectActions(props: {
   onFeedback?: (context: string) => void;
   testTarget?: string;
   onTestTargetChange?: (target: string) => void;
+  preparedShortcut?: { target: string; select: () => void };
 }) {
   const recordKey = useV2RecoveryRecordKey("run:" + props.runID + ":project-action");
   return <ProjectActionsForRun key={JSON.stringify([props.client.baseURL, props.runID, recordKey])}
     {...props} recordKey={recordKey} />;
 }
 
-function ProjectActionsForRun({ client, runID, threadID, working = false, onFeedback, testTarget, onTestTargetChange, recordKey }: {
+function ProjectActionsForRun({ client, runID, threadID, working = false, onFeedback, testTarget, onTestTargetChange, preparedShortcut, recordKey }: {
   client: APIClient; runID: string; threadID: string; working?: boolean;
   onFeedback?: (context: string) => void;
   testTarget?: string;
   onTestTargetChange?: (target: string) => void;
+  preparedShortcut?: { target: string; select: () => void };
   recordKey?: string;
 }) {
   const { t } = useLocale();
@@ -44,13 +46,6 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
     live.current.mounted = true;
     return () => { live.current.mounted = false; };
   }, []);
-  const testDirectory = testTarget ?? targets.test;
-  let inspectedTarget: string | undefined;
-  try { inspectedTarget = normalizePreparationTarget(testDirectory || "."); }
-  catch { /* Invalid input stays editable and cannot start an action. */ }
-  const actions = useQuery({ queryKey: [...actionKey(client, runID), inspectedTarget ?? null],
-    queryFn: ({ signal }) => client.listProjectActions(runID, inspectedTarget!, signal),
-    enabled: inspectedTarget !== undefined, retry: false });
   const job = useQuery({ queryKey: jobKey(client, runID, attempt?.jobID ?? ""),
     queryFn: ({ signal }) => client.getProjectActionJob(runID, attempt!.jobID!, signal),
     enabled: Boolean(attempt?.jobID), retry: false, refetchOnMount: "always",
@@ -63,7 +58,7 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
     void queries.invalidateQueries({ queryKey: ["run", runID, "project-actions", baseURL] });
     void queries.invalidateQueries({ queryKey: taskReviewKey(threadID) });
   }, [terminalJobID, baseURL, runID, threadID, queries]);
-  const active = Boolean(attempt && (!attempt.jobID || !result || projectActionIsRunning(result.job.state)));
+  const active = Boolean(attempt && (!attempt.jobID || !result || job.isError || projectActionIsRunning(result.job.state)));
   const execute = useMutation({ retry: false,
     mutationFn: async ({ input, observed }: { input: ProjectActionAttempt; observed: ProjectActionAttempt | null }) => {
       let saved: ProjectActionAttempt | null;
@@ -120,6 +115,15 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
     submitting.current = true;
     execute.mutate({ input: { ...input, submissionID: crypto.randomUUID() }, observed: attempt });
   }
+  const targetLocked = !ready || execute.isPending || active || working;
+  const pending = execute.isPending ? execute.variables?.input : active ? attempt : null;
+  const testDirectory = pending?.slot === "test" ? pending.target : testTarget ?? targets.test;
+  let inspectedTarget: string | undefined;
+  try { inspectedTarget = normalizePreparationTarget(testDirectory || "."); }
+  catch { /* Invalid input stays editable and cannot start an action. */ }
+  const actions = useQuery({ queryKey: [...actionKey(client, runID), inspectedTarget ?? null],
+    queryFn: ({ signal }) => client.listProjectActions(runID, inspectedTarget!, signal),
+    enabled: inspectedTarget !== undefined, retry: false });
   const backend = actions.data?.backend ?? result?.backend;
   const backendLabel = backend === "host" || backend === "host_unsandboxed" ? t("本机", "Host")
     : backend === "local" || backend === "local_sandbox" || backend === "local_windows_lpac" ? t("本地沙箱", "Local sandbox")
@@ -174,7 +178,7 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
             : action && <p>{t("此目录未检测到项目动作。", "No project action detected in this directory.")}</p>}
           {(directory || action?.command_id) && <label>
             {directory ? t("测试目录（留空使用项目根目录）", "Test directory (empty for project root)") : t("要格式化的文件", "File to format")}
-            <input value={directory ? testDirectory : targets.format} required={needsFile} disabled={active || working}
+            <input value={directory ? testDirectory : targets.format} required={needsFile} disabled={targetLocked}
               placeholder={directory ? "web" : "internal/example.go"}
               onChange={(event) => {
                 if (directory && onTestTargetChange) onTestTargetChange(event.target.value);
@@ -182,6 +186,10 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
               }} />
             <small>{t("填写相对于项目目录的路径。", "Enter a path relative to the project directory.")}</small>
           </label>}
+          {directory && preparedShortcut && <button type="button" className="v2-setting-link"
+            disabled={targetLocked} onClick={preparedShortcut.select}>
+            {t(`使用已准备的测试目录：${preparedShortcut.target}`, `Use prepared test directory: ${preparedShortcut.target}`)}
+          </button>}
           {action?.reason && <p className="v2-delivery-muted">{reasonLabel(action.reason)}</p>}
           <button type="submit" disabled={!ready || !available || active || execute.isPending || working || !client.hasControl ||
             !client.hasRunExecution || (needsFile && targets.format === "")}>
@@ -202,6 +210,9 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
     {result && <section className="v2-project-action-result" aria-label={t("最近运行结果", "Latest execution result")}>
       <div className="v2-delivery-heading"><h3>{result.slot === "test" ? t("测试结果", "Test result") : t("格式化结果", "Formatting result")}</h3>
         <StatusLabel status={job.isError ? "unknown" : failed ? "failed" : result.job.state} /></div>
+      {attempt?.jobID === result.job.id && attempt.slot === result.slot && <p>
+        {result.slot === "test" ? t("测试目录：", "Test directory: ") : t("格式化文件：", "Formatted file: ")}
+        <code>{attempt.target || "."}</code></p>}
       {result.job.exit_code !== undefined && <p>{t("退出码：", "Exit code: ")}{result.job.exit_code}</p>}
       <details><summary>{t("命令记录", "Command record")}</summary><p>Job <code>{result.job.id}</code></p><p>Run <code>{runID}</code></p></details>
       {result.job.can_stop && <button type="button" disabled={stop.isPending || !client.hasControl || !client.hasRunExecution}
