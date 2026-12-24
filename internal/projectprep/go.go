@@ -29,7 +29,15 @@ func detectGo(plan Plan, files map[string]sourceFile) Plan {
 		plan.Lockfiles = append(plan.Lockfiles, file.File)
 		plan.Issues = append(plan.Issues, "go.work requires a reviewed workspace plan; select a standalone module")
 	}
+	// cmd/go checks an exact module version before a path-wide replacement,
+	// independent of directive order. Reject conflicting rules just as it does.
+	replacements := make(map[module.Version]module.Version, len(manifest.Replace))
 	for _, replacement := range manifest.Replace {
+		if previous, exists := replacements[replacement.Old]; exists && previous != replacement.New {
+			plan.Issues = append(plan.Issues, "go.mod contains conflicting replacements for "+replacement.Old.String())
+			return plan
+		}
+		replacements[replacement.Old] = replacement.New
 		if replacement.New.Version == "" {
 			plan.Issues = append(plan.Issues, "go.mod contains a local replace directive; prepare its local module inputs explicitly")
 		}
@@ -89,11 +97,10 @@ func detectGo(plan Plan, files map[string]sourceFile) Plan {
 	}
 	for _, requirement := range manifest.Require {
 		needed := requirement.Mod
-		for _, replacement := range manifest.Replace {
-			if replacement.Old.Path == needed.Path && (replacement.Old.Version == "" || replacement.Old.Version == needed.Version) {
-				needed = replacement.New
-				break
-			}
+		if replacement, exact := replacements[needed]; exact {
+			needed = replacement
+		} else if fallback, ok := replacements[module.Version{Path: needed.Path}]; ok {
+			needed = fallback
 		}
 		if needed.Version == "" {
 			continue
