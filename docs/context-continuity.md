@@ -137,6 +137,8 @@ universal-code context memory export --scope project --workspace demo --all
 universal-code context memory delete <memory-id> --version 4
 ```
 
+记忆导出按选定范围读取同一次数据库快照，包含已禁用和已过期的记录，不受交互列表 500 条限制。CLI 可直接将完整 JSON 重定向到文件（请先检查退出码再使用）；Web/API 只在整个范围都能放入 7 MiB 的记录预算时提供下载。超出预算会明确报错，可改用相同范围的 CLI 流式导出，不会返回看似完整的部分备份。
+
 Secret-like content 默认拒绝；只有 `--redact-sensitive` 或 Desktop 的显式脱敏选项允许
 保存脱敏结果。`.env`、credentials、private keys、Secret、stdin、terminal input、
 keystrokes 等敏感来源/引用始终拒绝，不能用脱敏选项绕过来源边界。正文上限 16 KiB，

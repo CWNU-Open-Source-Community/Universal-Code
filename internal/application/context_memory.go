@@ -14,6 +14,7 @@ type ContextMemoryStore interface {
 	CreateContextMemory(context.Context, contextmgr.Memory) error
 	GetContextMemory(context.Context, string) (contextmgr.Memory, error)
 	ListContextMemories(context.Context, contextmgr.MemoryFilter, time.Time) ([]contextmgr.Memory, error)
+	WalkContextMemoryExport(context.Context, contextmgr.MemoryFilter, func(contextmgr.Memory) error) error
 	UpdateContextMemory(context.Context, contextmgr.Memory, int64) error
 	DeleteContextMemory(context.Context, string, int64) (bool, error)
 	GetWorkspaceInfo(context.Context, string) (session.WorkspaceInfo, error)
@@ -108,23 +109,6 @@ func (s *ContextMemoryService) Delete(ctx context.Context, id string,
 		return false, err
 	}
 	return s.store.DeleteContextMemory(ctx, id, expectedVersion)
-}
-
-func (s *ContextMemoryService) Export(ctx context.Context,
-	filter contextmgr.MemoryFilter,
-) (ContextMemoryExport, error) {
-	filter.IncludeDisabled = true
-	filter.IncludeExpired = true
-	if filter.Limit == 0 {
-		filter.Limit = contextmgr.MaxMemoryListItems
-	}
-	items, err := s.List(ctx, filter)
-	if err != nil {
-		return ContextMemoryExport{}, err
-	}
-	return ContextMemoryExport{ProtocolVersion: "context_memory_export.v1",
-		ExportedAt: time.Now().UTC(), Scope: filter.Scope, ScopeID: filter.ScopeID,
-		Items: items, CapabilityGrant: false}, nil
 }
 
 func (s *ContextMemoryService) validateScope(ctx context.Context,
