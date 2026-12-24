@@ -332,6 +332,7 @@ var commandFlags = map[string][]string{
 	"script new":                      {"--language", "--workspace"},
 	"script run":                      {"--idempotency-key", "--local", "--workspace"},
 	"session create":                  {"--route", "--title", "--workspace"},
+	"session list":                    {"--limit", "--workspace"},
 	"session history":                 {"--all"},
 	"session send":                    {"--operation-key"},
 	"session tree":                    {"--json"},

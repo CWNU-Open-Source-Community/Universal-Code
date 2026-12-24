@@ -291,6 +291,7 @@ var commandFlagScanTargets = map[string]string{
 	"script new":                      "scriptNew",
 	"script run":                      "scriptRun",
 	"session create":                  "sessionCreate",
+	"session list":                    "sessionList",
 	"session history":                 "sessionHistory",
 	"session send":                    "sessionSend",
 	"session tree":                    "sessionTree",
@@ -395,7 +396,7 @@ func TestCompleteFlagsUseTheSelectedParser(t *testing.T) {
 	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	flagLine := regexp.MustCompile(`(?m)^  -([a-z][a-z0-9-]*)\b`)
 	for _, command := range []string{
-		"exec", "run create", "thread create", "thread list", "approval grant create", "approval grant list",
+		"exec", "run create", "thread create", "thread list", "session list", "approval grant create", "approval grant list",
 		"mcp client stage", "mcp client list", "mcp credential set", "mcp credential delete",
 		"run execution-interaction set", "run execution-permission set", "run execution-profile set",
 		"run schedule list", "run schedule show", "run steer cancel", "run steer list", "run wake consume",

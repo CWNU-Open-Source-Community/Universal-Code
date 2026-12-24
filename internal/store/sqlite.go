@@ -828,8 +828,28 @@ func (s *SQLiteStore) GetSession(ctx context.Context, id string) (session.Sessio
 }
 
 func (s *SQLiteStore) ListSessions(ctx context.Context) ([]session.Session, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, workspace_id, title, route, status, created_at, updated_at
-		FROM sessions ORDER BY `+sessionCreationTimestampKeySQL+` DESC, id DESC`)
+	return s.ListSessionsFiltered(ctx, "", 0)
+}
+
+// ListSessionsFiltered matches a registered Workspace ID before applying the
+// existing newest-first order and optional limit. An empty ID or zero limit
+// preserves the respective unfiltered behavior for compatibility.
+func (s *SQLiteStore) ListSessionsFiltered(ctx context.Context, workspaceID string, limit int) ([]session.Session, error) {
+	if limit < 0 {
+		return nil, errors.New("session list limit cannot be negative")
+	}
+	query := `SELECT id, workspace_id, title, route, status, created_at, updated_at FROM sessions`
+	args := make([]any, 0, 2)
+	if workspaceID != "" {
+		query += ` WHERE workspace_id = ?`
+		args = append(args, workspaceID)
+	}
+	query += ` ORDER BY ` + sessionCreationTimestampKeySQL + ` DESC, id DESC`
+	if limit > 0 {
+		query += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
