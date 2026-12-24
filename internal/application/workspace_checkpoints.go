@@ -750,6 +750,27 @@ func filterWorkspaceCheckpointTransactions(values []workspacecheckpoint.Transact
 	return filtered
 }
 
+// Rewind first verifies the reviewed checkpoint, then applies from its fresh
+// preflight capture (resumeRestore). A path already at its target can be in the
+// historical diff without being visited by the transaction.
+func previewWorkspaceRewind(ctx context.Context, root string, current, target, observed workspacecheckpoint.Snapshot) (workspacecheckpoint.Preview, error) {
+	if current.Checkpoint.ManifestSHA256 == observed.Checkpoint.ManifestSHA256 {
+		return workspacecheckpoint.PreviewLiveRestore(ctx, root, current, target, observed)
+	}
+	reviewed, err := workspacecheckpoint.PreviewRestore(current, target, observed)
+	if err != nil || len(reviewed.Conflicts) != 0 {
+		return reviewed, err
+	}
+	remaining, err := workspacecheckpoint.PreviewLiveRestore(ctx, root, observed, target, observed)
+	// Keep the reviewed IDs, changes, and any weaker historical recovery level.
+	reviewed.Conflicts = remaining.Conflicts
+	reviewed.Truncated = reviewed.Truncated || remaining.Truncated
+	if len(remaining.Conflicts) != 0 {
+		reviewed.RecoveryLevel = workspacecheckpoint.RecoveryUnavailable
+	}
+	return reviewed, err
+}
+
 func (s *WorkspaceCheckpointService) Restore(ctx context.Context,
 	request WorkspaceRestoreRequest,
 ) (WorkspaceRestoreResult, error) {
@@ -863,7 +884,7 @@ func (s *WorkspaceCheckpointService) Restore(ctx context.Context,
 		if captureErr != nil {
 			return WorkspaceRestoreResult{}, apperror.Normalize(captureErr)
 		}
-		preview, previewErr := workspacecheckpoint.PreviewRestore(current, target, observed)
+		preview, previewErr := previewWorkspaceRewind(ctx, binding.workspace.RootPath, current, target, observed)
 		return WorkspaceRestoreResult{ProtocolVersion: WorkspaceCheckpointAPIProtocolVersion,
 			Preview: preview, Before: current.Checkpoint}, apperror.Normalize(previewErr)
 	}
@@ -882,7 +903,7 @@ func (s *WorkspaceCheckpointService) Restore(ctx context.Context,
 	if err != nil {
 		return WorkspaceRestoreResult{}, err
 	}
-	preview, err := workspacecheckpoint.PreviewRestore(current, target, preflight)
+	preview, err := previewWorkspaceRewind(ctx, binding.workspace.RootPath, current, target, preflight)
 	if err != nil {
 		return WorkspaceRestoreResult{}, apperror.Normalize(err)
 	}
@@ -1705,7 +1726,7 @@ func (s *WorkspaceCheckpointService) resumeRestore(ctx context.Context,
 	if err != nil {
 		return WorkspaceRestoreResult{}, apperror.Normalize(err)
 	}
-	preview, err := workspacecheckpoint.PreviewRestore(before, target, observed)
+	preview, err := workspacecheckpoint.PreviewLiveRestore(ctx, binding.workspace.RootPath, before, target, observed)
 	if err != nil {
 		return WorkspaceRestoreResult{}, apperror.Normalize(err)
 	}
@@ -2201,7 +2222,7 @@ func materializeWorkspaceFork(ctx context.Context, sourceRoot, destinationRoot,
 	if err := rebound.Validate(); err != nil {
 		return cleanupOnError(err)
 	}
-	preview, err := workspacecheckpoint.PreviewRestore(observed, rebound, observed)
+	preview, err := workspacecheckpoint.PreviewLiveRestore(ctx, createdRoot, observed, rebound, observed)
 	if err != nil || len(preview.Conflicts) != 0 {
 		return cleanupOnError(errors.Join(err,
 			&workspacecheckpoint.ConflictError{Conflicts: preview.Conflicts}))

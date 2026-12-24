@@ -237,7 +237,7 @@ func (s *ThreadChangeUndoService) Undo(ctx context.Context, threadID string, req
 	observed = scopeThreadUndoSnapshot(observed, paths)
 	before := threadUndoSnapshot(observed, paths, false, idgen.New("thread-undo-before"))
 	target := threadUndoSnapshot(observed, paths, true, idgen.New("thread-undo-target"))
-	preview, err := workspacecheckpoint.PreviewRestore(before, target, observed)
+	preview, err := workspacecheckpoint.PreviewLiveRestore(ctx, files.Workspace.RootPath, before, target, observed)
 	if err != nil {
 		return r, apperror.Normalize(err)
 	}
