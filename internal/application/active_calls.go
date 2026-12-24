@@ -214,6 +214,10 @@ func (s *ActiveCallSubscription) Close() {
 type ActiveCallCancelRequest struct {
 	RunID  string
 	Reason string
+	// Interactive callers pin the call they observed. A successor or retry
+	// may already be running by the time the asynchronous stop is handled.
+	ExpectedAttemptID    string
+	ExpectedModelAttempt int
 }
 
 type ActiveCallCancelResult struct {
@@ -839,7 +843,9 @@ func (s *AgentRunner) CancelActiveCall(ctx context.Context, request ActiveCallCa
 		return ActiveCallCancelResult{}, apperror.New(apperror.CodeInvalidArgument, "run id is required")
 	}
 	target, ok := s.activeCalls.cancellationTarget(runID)
-	if !ok {
+	pinned := request.ExpectedAttemptID != "" || request.ExpectedModelAttempt != 0
+	if !ok || (pinned && (target.key.attemptID != request.ExpectedAttemptID ||
+		target.key.modelAttempt != request.ExpectedModelAttempt)) {
 		return ActiveCallCancelResult{Found: false}, nil
 	}
 	reason := sanitizeActiveCallReason(request.Reason)

@@ -45,7 +45,17 @@ func ValidateThreadMessageFiles(files []WorkspaceFileReference) error {
 	return nil
 }
 
+// ErrObservedThreadRunStopped denotes a stale foreground submission, not a
+// generic execution conflict. The caller must fence its intent before it can
+// report that the message was not admitted.
+var ErrObservedThreadRunStopped = errors.New("the observed task stopped or requires explicit continuation; keep this draft")
+
+// ErrObservedThreadRunFinished records a proven non-commit: a normally
+// completed Run ended between selecting it and committing the message.
+var ErrObservedThreadRunFinished = errors.New("observed task completed before admission")
+
 type ThreadMessageIntentRequest struct {
+	ObservedRunID string
 	ThreadID      string
 	QuestionReply *ThreadQuestionReply
 	Content       string

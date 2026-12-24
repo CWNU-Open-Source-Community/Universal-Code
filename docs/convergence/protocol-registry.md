@@ -11,7 +11,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 | [agent-browser-supervisor-ledger](#agent-browser-supervisor-ledger) | `internal-durable` | Agent browser, Supervisor tool, and persistence maintainers | 13 | true |
 | [agent-scheduling-delivery-ledgers](#agent-scheduling-delivery-ledgers) | `internal-durable` | Agent graph, scheduler, and batch-delivery maintainers | 94 | true |
 | [analyzer-interchange](#analyzer-interchange) | `external-durable` | Analyzer contract maintainers | 40 | true |
-| [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 60 | true |
+| [authority-approval-ledgers](#authority-approval-ledgers) | `internal-durable` | Execution authority and approval maintainers | 61 | true |
 | [browser-cdp-process-session](#browser-cdp-process-session) | `ephemeral` | Browser runtime maintainers | 24 | false |
 | [browser-ui-evidence-ledgers](#browser-ui-evidence-ledgers) | `internal-durable` | Browser and UI evidence maintainers | 44 | true |
 | [capability-readiness-projection](#capability-readiness-projection) | `projection` | Application readiness maintainers | 6 | true |
@@ -302,7 +302,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
   - `computer-use-app-grant-fingerprint-reader` (`v1`, active) at `internal/store/computer_use_app_approval.go`
   - `model-reasoning-effort-reader` (`v1`, active) at `internal/store/run_creation_operations.go`
 
-<details><summary>60 active identifiers</summary>
+<details><summary>61 active identifiers</summary>
 
 - `approval_grant_consumption.v1`
 - `approval_grant_operation_key.v1`
@@ -358,6 +358,7 @@ This document is generated from [`protocols/registry.json`](../../protocols/regi
 - `thread_message_intent_request.v1`
 - `thread_model_route_operation.v1`
 - `thread_model_route_request.v1`
+- `thread_observed_run.v1`
 - `thread_peer_operation.v1`
 - `thread_peer_request.v1`
 - `thread_question_reply.v1`

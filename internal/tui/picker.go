@@ -47,6 +47,7 @@ type Picker struct {
 	workspaceStore    WorkspaceStore
 	runStore          RunPickerStore
 	activeCalls       ActiveCallController
+	threadTurns       ThreadTurnSubmitter
 	sessions          []session.Session
 	runs              []runPickerItem
 	selected          int
@@ -60,6 +61,15 @@ type Picker struct {
 	status            string
 	width             int
 	height            int
+	hasTerminalSize   bool
+	callPaint         *callPaint
+}
+
+func (p *Picker) WithThreadTurnSubmitter(submitter ThreadTurnSubmitter) *Picker {
+	if p != nil {
+		p.threadTurns = submitter
+	}
+	return p
 }
 
 func (p *Picker) WithActiveCallController(controller ActiveCallController) *Picker {
@@ -115,6 +125,7 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		p.width = msg.Width
 		p.height = msg.Height
+		p.hasTerminalSize = msg.Width > 0 && msg.Height > 0
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "esc", "q":
@@ -141,7 +152,7 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				p.status = "error: " + err.Error()
 				return p, nil
 			}
-			return model, model.Init()
+			return p.open(model)
 		case "enter":
 			var model *Model
 			var err error
@@ -154,10 +165,20 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				p.status = "error: " + err.Error()
 				return p, nil
 			}
-			return model, model.Init()
+			return p.open(model)
 		}
 	}
 	return p, nil
+}
+
+// Bubble Tea does not resend the last WindowSizeMsg when replacing the picker
+// model. Initialize the conversation from the actual measured terminal.
+func (p *Picker) open(model *Model) (tea.Model, tea.Cmd) {
+	model.callPaint = p.callPaint
+	if p.hasTerminalSize {
+		model.Update(tea.WindowSizeMsg{Width: p.width, Height: p.height})
+	}
+	return model, model.Init()
 }
 
 func (p *Picker) View() string {
@@ -299,7 +320,7 @@ func (p *Picker) SelectedSessionModel(ctx context.Context) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return model.WithActiveCallController(p.activeCalls), nil
+	return model.WithActiveCallController(p.activeCalls).WithThreadTurnSubmitter(p.threadTurns), nil
 }
 
 func (p *Picker) SelectedRunModel(ctx context.Context) (*Model, error) {
@@ -325,7 +346,7 @@ func (p *Picker) SelectedRunModel(ctx context.Context) (*Model, error) {
 	if projection, found := model.CurrentRunProjection(); !found || projection.RunID != run.ID {
 		return nil, errors.New("selected Run did not resolve to the expected TUI projection")
 	}
-	return model.WithActiveCallController(p.activeCalls), nil
+	return model.WithActiveCallController(p.activeCalls).WithThreadTurnSubmitter(p.threadTurns), nil
 }
 
 func (p *Picker) NewSessionModel(ctx context.Context) (*Model, error) {
@@ -337,7 +358,7 @@ func (p *Picker) NewSessionModel(ctx context.Context) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return model.WithActiveCallController(p.activeCalls), nil
+	return model.WithActiveCallController(p.activeCalls).WithThreadTurnSubmitter(p.threadTurns), nil
 }
 
 func (p *Picker) renderSessions(width int, height int) string {
@@ -393,7 +414,7 @@ func (p *Picker) renderRuns(width int, height int) string {
 	if len(p.runs) == 0 {
 		lines = append(lines, "none")
 		lines = append(lines, "")
-		lines = append(lines, "Switch to Sessions or create a Run with the CLI.")
+		lines = append(lines, "Switch to Sessions or create an interactive Run with the CLI for queued follow-ups.")
 		return strings.Join(lines, "\n")
 	}
 	visible := max(1, (height-2)/2)
@@ -442,6 +463,8 @@ func (p *Picker) normalizeSelection() {
 }
 
 func RunPicker(picker *Picker) error {
-	_, err := tea.NewProgram(picker, tea.WithAltScreen()).Run()
+	output := newCallOutput()
+	picker.callPaint = output.paint
+	_, err := tea.NewProgram(picker, tea.WithAltScreen(), tea.WithOutput(output)).Run()
 	return err
 }

@@ -49,6 +49,9 @@ type threadEpochTransitionStore interface {
 }
 
 type ExecuteThreadTurnRequest struct {
+	// ObservedRunID pins a foreground follow-up to the Run seen at Enter.
+	// An empty value denotes a fresh explicit turn, not an in-flight follow-up.
+	ObservedRunID string
 	QuestionReply *domain.ThreadQuestionReply
 	onSubmitted   func(SubmitThreadMessageResult)
 	queued        *SubmitThreadMessageResult
@@ -63,6 +66,14 @@ type ExecuteThreadTurnRequest struct {
 	Images        []domain.ImageReference
 	Attachments   []domain.FileAttachmentReference
 	MCPReferences []domain.MCPReference
+}
+
+// WithSubmissionObserver notifies an interactive foreground caller after its own
+// message was durably admitted but before waiting on model execution. Queued
+// messages and sealed replays instead carry their receipt in Execute's result.
+func (r ExecuteThreadTurnRequest) WithSubmissionObserver(observer func(SubmitThreadMessageResult)) ExecuteThreadTurnRequest {
+	r.onSubmitted = observer
+	return r
 }
 
 type ExecuteThreadTurnResult struct {
@@ -159,7 +170,7 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 			"Thread turn dependencies are required")
 	}
 	normalized, err := normalizeSubmitThreadMessageRequest(SubmitThreadMessageRequest{
-		Version: request.Version, ThreadID: request.ThreadID, Content: request.Content,
+		Version: request.Version, ThreadID: request.ThreadID, Content: request.Content, observedRunID: request.ObservedRunID,
 		OperationKey: request.OperationKey, RequestedBy: request.RequestedBy,
 		Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences, plan: request.plan, questionReply: request.QuestionReply,
 	})
@@ -181,7 +192,7 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 		if err := s.checkAutomaticTurn(ctx, normalized.ThreadID, intent.MessageID); err != nil {
 			return ExecuteThreadTurnResult{}, err
 		}
-	} else {
+	} else if normalized.observedRunID == "" {
 		if err := s.advancePastFailedTurn(ctx, normalized); err != nil {
 			return ExecuteThreadTurnResult{}, err
 		}
@@ -366,7 +377,7 @@ func (s *ThreadTurnService) prepareSubmissionLifecycleMode(ctx context.Context,
 		result.Submission.Run = controlled.Run
 		result.Replayed = result.Replayed || controlled.Replayed
 	case domain.RunPaused:
-		if automatic {
+		if automatic || normalized.observedRunID != "" {
 			return result, apperror.New(apperror.CodeFailedPrecondition, "Automatic continuation cannot resume a paused task")
 		}
 		controlled, err := s.lifecycle.Apply(ctx, ControlRunLifecycleRequest{

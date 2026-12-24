@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -98,6 +99,9 @@ func (s *ThreadTurnService) SubmitCurrentSteering(ctx context.Context,
 			return SubmitSessionMessageResult{}, err
 		}
 		if !found {
+			if request.CurrentTarget != nil {
+				return SubmitSessionMessageResult{}, apperror.Wrap(apperror.CodeFailedPrecondition, "The current task is stopping; keep this draft", domain.ErrCurrentSteeringNotAccepted)
+			}
 			return SubmitSessionMessageResult{}, apperror.New(apperror.CodeFailedPrecondition,
 				"The current task is stopping; keep this draft and send it after stopping completes")
 		}
@@ -115,7 +119,7 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 			"Thread turn dependencies are required")
 	}
 	normalized, err := normalizeSubmitThreadMessageRequest(SubmitThreadMessageRequest{
-		Version: request.Version, ThreadID: request.ThreadID, Content: request.Content,
+		Version: request.Version, ThreadID: request.ThreadID, Content: request.Content, observedRunID: request.ObservedRunID,
 		OperationKey: request.OperationKey, RequestedBy: request.RequestedBy,
 		Files: request.Files, Images: request.Images, Attachments: request.Attachments, MCPReferences: request.MCPReferences, plan: request.plan, questionReply: request.QuestionReply,
 	})
@@ -158,6 +162,24 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 		if replay, found, err := s.findCompletedReplay(ctx, normalized); found || err != nil {
 			return replay, err
 		}
+	}
+	if normalized.observedRunID != "" {
+		// Only a definitive stale-anchor observation permits a negative receipt.
+		// A concurrent winner, read failure or ordinary execution error never does.
+		defer func() {
+			if !errors.Is(resultErr, domain.ErrObservedThreadRunStopped) {
+				return
+			}
+			store, ok := s.threads.store.(threadMessageIntentStore)
+			if !ok {
+				return
+			}
+			decisionCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			defer cancel()
+			if rejected, err := store.RejectThreadMessageIntent(decisionCtx, threadMessageIntentRequest(normalized)); err == nil && rejected {
+				resultErr = &ThreadMessageNotQueuedError{Cause: resultErr}
+			}
+		}()
 	}
 	canReject := true
 	if len(normalized.Files) > 0 || len(normalized.Images) > 0 || len(normalized.Attachments) > 0 || len(normalized.MCPReferences) > 0 {
@@ -221,6 +243,10 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 				"Thread project file and MCP references require an idle task. Wait for this execution or remove the references")
 		}
 		if active.stopping {
+			if normalized.observedRunID != "" {
+				return ExecuteThreadTurnResult{}, apperror.Wrap(apperror.CodeFailedPrecondition,
+					domain.ErrObservedThreadRunStopped.Error(), domain.ErrObservedThreadRunStopped)
+			}
 			return ExecuteThreadTurnResult{}, apperror.New(apperror.CodeFailedPrecondition,
 				"The current turn is stopping; keep this draft and send it after stopping completes")
 		}
@@ -319,6 +345,14 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 				return result, executionErr
 			}
 			continue
+		}
+		if executionErr == nil && turnCtx.Err() == nil && !active.stopping && len(active.queue) == 0 {
+			// No work remains. Release ownership before unlocking: a racing
+			// explicit message must be able to start the next turn, not see a
+			// transient "stopping" owner. The defer cannot remove a new owner.
+			delete(s.activeTurns, request.ThreadID)
+			s.turnMu.Unlock()
+			return result, nil
 		}
 		if executionErr != nil || turnCtx.Err() != nil || len(active.queue) == 0 {
 			// Accepted inputs belong to the Thread, not this request owner.

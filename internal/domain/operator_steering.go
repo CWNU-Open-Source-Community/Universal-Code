@@ -63,15 +63,26 @@ func (s OperatorSteeringDeliveryStatus) Valid() bool {
 		s == OperatorSteeringDeliverySuperseded || s == OperatorSteeringDeliveryCancelled
 }
 
+// CurrentSteeringTarget is the supervisor turn the operator actually saw.
+// Nil preserves existing submission semantics for callers without a pinned target.
+type CurrentSteeringTarget struct{ ThreadID, RunID, AttemptID string }
+
+// ErrCurrentSteeringNotAccepted denotes a definitive refusal of this admission
+// attempt, not an instruction to resend or to choose a different turn.
+var ErrCurrentSteeringNotAccepted = errors.New("current correction was not accepted")
+
+var ErrCurrentSteeringTargetChanged = errors.New("the observed current turn has ended or changed; the correction was not sent")
+
 type EnqueueOperatorSteeringRequest struct {
-	RunID        string
-	SessionID    string
-	Content      string
-	OperationKey string
-	RequestedBy  string
-	DeliveryMode OperatorSteeringDeliveryMode
-	Images       []ImageReference
-	Attachments  []FileAttachmentReference
+	CurrentTarget *CurrentSteeringTarget
+	RunID         string
+	SessionID     string
+	Content       string
+	OperationKey  string
+	RequestedBy   string
+	DeliveryMode  OperatorSteeringDeliveryMode
+	Images        []ImageReference
+	Attachments   []FileAttachmentReference
 }
 
 type OperatorSteeringCancellationKind string
@@ -124,6 +135,9 @@ func (r EnqueueOperatorSteeringRequest) Normalize() (EnqueueOperatorSteeringRequ
 	}
 	if !r.DeliveryMode.Valid() {
 		return EnqueueOperatorSteeringRequest{}, errors.New("operator steering delivery mode is invalid")
+	}
+	if t := r.CurrentTarget; t != nil && (r.DeliveryMode != OperatorSteeringCurrentTurn || !ValidAgentID(t.ThreadID) || !ValidAgentID(t.RunID) || !ValidAgentID(t.AttemptID) || r.RunID != t.RunID) {
+		return EnqueueOperatorSteeringRequest{}, errors.New("current correction requires an exact Thread, Run and supervisor attempt")
 	}
 	r.RunID = strings.TrimSpace(r.RunID)
 	r.SessionID = strings.TrimSpace(r.SessionID)

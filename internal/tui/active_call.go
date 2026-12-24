@@ -75,6 +75,8 @@ type activeCallEventMsg struct {
 }
 
 type activeCallCancelDoneMsg struct {
+	target     application.ActiveCallInfo
+	exact      bool
 	generation uint64
 	result     application.ActiveCallCancelResult
 	err        error
@@ -108,6 +110,14 @@ func (m *Model) startSubmitAction(status string, input string) (tea.Model, tea.C
 }
 
 func (m *Model) discoverActiveCallCmd(ctx context.Context, generation uint64, sessionID string) tea.Cmd {
+	return m.discoverActiveCallAfterCmd(ctx, generation, sessionID, application.ActiveCallInfo{})
+}
+
+func sameActiveCallAttempt(left, right application.ActiveCallInfo) bool {
+	return left.RunID == right.RunID && left.AttemptID == right.AttemptID && left.ModelAttempt == right.ModelAttempt
+}
+
+func (m *Model) discoverActiveCallAfterCmd(ctx context.Context, generation uint64, sessionID string, previous application.ActiveCallInfo) tea.Cmd {
 	controller := m.activeCalls
 	return func() tea.Msg {
 		if controller == nil {
@@ -116,7 +126,7 @@ func (m *Model) discoverActiveCallCmd(ctx context.Context, generation uint64, se
 		ticker := time.NewTicker(activeCallDiscoveryInterval)
 		defer ticker.Stop()
 		for {
-			if info, ok := controller.ActiveCallForSession(sessionID); ok {
+			if info, ok := controller.ActiveCallForSession(sessionID); ok && !sameActiveCallAttempt(info, previous) {
 				subscription, err := controller.SubscribeActiveCall(info.RunID)
 				if err == nil {
 					return activeCallSubscribedMsg{generation: generation, subscription: subscription}
@@ -147,7 +157,7 @@ func waitActiveCallEventCmd(generation uint64, subscription ActiveCallSubscripti
 }
 
 func (m *Model) handleActiveCallSubscribed(msg activeCallSubscribedMsg) tea.Cmd {
-	if msg.generation != m.liveGeneration || !m.busy {
+	if msg.generation != m.liveGeneration || !m.actionRunning() {
 		if msg.subscription != nil {
 			msg.subscription.Close()
 		}
@@ -184,6 +194,20 @@ func (m *Model) handleActiveCallEvent(msg activeCallEventMsg) tea.Cmd {
 			m.status = "live status disconnected: slow consumer"
 		} else if !m.live.terminal() {
 			m.live.State = "closed"
+		}
+		if owner := m.turns.active[m.turns.liveKey]; owner != nil && owner.ownerSessionID == m.session.ID && m.activeCalls != nil {
+			if m.liveDiscoverCancel != nil {
+				m.liveDiscoverCancel()
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			m.liveDiscoverCancel = cancel
+			var previous application.ActiveCallInfo
+			if m.live.terminal() {
+				previous = m.live.Info
+			}
+			// The owner can drain another queued message without returning.
+			// Resubscribe for the next attempt, not the call just completed.
+			return m.discoverActiveCallAfterCmd(ctx, msg.generation, m.session.ID, previous)
 		}
 		return nil
 	}
@@ -250,12 +274,18 @@ func (m *Model) handleActiveCallCancelDone(msg activeCallCancelDoneMsg) {
 		return
 	}
 	m.cancelPending = false
+	if msg.exact && (m.turns.liveKey != "" || m.live.Info.AttemptID != "") &&
+		!sameActiveCallAttempt(m.live.Info, msg.target) {
+		// A delayed audit result for the previous call cannot replace the
+		// progress of the next attempt in the same foreground owner.
+		return
+	}
 	if msg.err != nil {
 		m.status = "cancel failed: " + msg.err.Error()
 		return
 	}
 	if !msg.result.Found {
-		if m.actionCancel != nil {
+		if !msg.exact && m.actionCancel != nil {
 			m.actionCancel()
 			m.live.State = "cancelling"
 			m.status = "current action cancellation requested"

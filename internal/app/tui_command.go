@@ -38,6 +38,7 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 	}
 
 	sessionManager := a.newSessionManager()
+	threadTurns := a.newTUIThreadTurns()
 	activeCalls := &tuiActiveCallController{supervisor: a.newAgentRunner()}
 	toolManager := a.newToolGateway().ToolRuns()
 	workspaceID := ""
@@ -72,6 +73,7 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		model.WithActiveCallController(activeCalls)
+		model.WithThreadTurnSubmitter(threadTurns)
 		if requestedRunID != "" {
 			projection, found := model.CurrentRunProjection()
 			if !found || projection.RunID != requestedRunID {
@@ -98,6 +100,7 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 			return err
 		}
 		model.WithActiveCallController(activeCalls)
+		model.WithThreadTurnSubmitter(threadTurns)
 		fmt.Fprintln(a.out, model.Snapshot())
 		return nil
 	}
@@ -107,6 +110,7 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	picker.WithActiveCallController(activeCalls)
+	picker.WithThreadTurnSubmitter(threadTurns)
 	if !isInteractive() {
 		fmt.Fprintln(a.out, picker.Snapshot())
 		return nil
