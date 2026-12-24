@@ -2099,6 +2099,8 @@ universal-code tui --session <session-id>
 universal-code tui --session <session-id> --print
 ```
 
+用 `--run` 或 `--session` 恢复现有会话时，可用 `--workspace <name>` 核对归属；名称不存在或不匹配即退出，不会另建项目或打开其他项目的会话。没有指定现有会话的新建流程不变。
+
 Without `--run` or `--session`, the TUI opens a Run-first picker backed by bounded Store pages. `Tab` or `h/l` switches between the latest 50 Runs and latest 50 Sessions. Press `Enter` to open the selected item, `n` to create and open a new Session, `j/k` to move, `r` to refresh, and `q` or `Esc` to quit. `--run` and `--session` are mutually exclusive; an exact Run open rechecks that its persisted Session resolves back to the same Run projection.
 
 The chat TUI uses the same session and tool approval runtime as the CLI. Normal text sends a session message. Slash commands such as `/run echo hello`, `/model script`, and `/compact` go through the session manager. Tool approvals can be handled in the input box:
