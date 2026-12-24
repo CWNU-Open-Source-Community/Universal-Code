@@ -32195,8 +32195,10 @@ export interface operations {
             query?: {
                 /** @description Canonical Workspace-relative path returned by a previous explorer response; defaults to the root */
                 path?: string;
-                /** @description Use static for a bounded HTML or SVG preview up to 256 KiB. Omit for file references, edit proposals and evidence. */
-                preview?: "static";
+                /** @description Use static for a bounded HTML or SVG preview up to 256 KiB; directory lists names only and rejects files without reading them. Omit for file references, edit proposals and evidence. */
+                preview?: "static" | "directory";
+                /** @description Optional literal child name with directory preview. Matched within the usual directory scan budget, before the display limit; no recursive or content search. */
+                entry?: string;
             };
             header?: never;
             path: {
