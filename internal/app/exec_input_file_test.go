@@ -16,7 +16,7 @@ func TestExecAttachRejectsAmbiguousPathsAndNonRegularFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, requested := range []string{" " + path, path + " ", "\t" + path, t.TempDir()} {
-		_, err := a.importExecAttachments(t.Context(), "exec-ws", []string{requested})
+		_, err := a.importExecAttachments(t.Context(), "exec-ws", []string{requested}, nil)
 		if err == nil {
 			t.Fatalf("ambiguous or nonregular input %q was accepted", requested)
 		}

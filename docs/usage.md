@@ -289,6 +289,27 @@ workspace 并固定到本次调用的消息上。存储层套用与所有上传�
 附件内容永不授予权威。fresh 与 `--continue` 模式均可用（continue 导入到
 Thread 的 workspace）；可与 `--stdin`、`--json` 自由组合。
 
+#### Piping logs as evidence / 将管道日志作为附件
+
+```sh
+npm test 2>&1 | universal-code exec --workspace demo --stdin-context "Summarize the first failure"
+```
+
+With `--stdin-context`, the positional text is the task. Standard input is saved as
+`stdin.txt` in the workspace, not appended to the prompt. It uses one of the four
+file attachment slots and the same bounded evidence projection as `--attach`; the
+original bytes are retained, even when the model sees only a redacted excerpt.
+Without either stdin flag, exec does not read the pipe. Use `--stdin` **alone**
+if the pipe supplies the entire prompt. Both modes accept at most 5 MiB of raw
+input, and the wait for EOF counts against `--timeout`. The usual thread message
+limits still apply to a prompt.
+
+使用 `--stdin-context` 时，位置参数是任务指令，管道内容以 `stdin.txt` 保存在工作区，
+不拼入指令。它占用四个文件附件名额中的一个，沿用 `--attach` 的有界证据摘录规则；
+模型即使只看到脱敏摘录，原始字节仍会保存。不传这两个选项就不读取管道。整条指令来自管道时，
+只用 `--stdin`，不要另传位置参数。两种模式的原始输入最多 5 MiB，等待输入结束的时间
+计入 `--timeout`；作为指令的文本还需满足普通消息限制。
+
 #### Attaching images / 附加图片
 
 `--image <path>` (repeatable, at most 4) imports a PNG, JPEG, or WebP image
