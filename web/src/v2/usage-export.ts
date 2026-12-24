@@ -12,6 +12,7 @@ const usageCsvHeader = [
   "total_tokens", "calls", "usage_reported_calls", "cache_usage_reported_calls",
   "unassigned_calls",
   "cost_currency", "known_cost_usd", "priced_calls", "unpriced_calls", "untracked_calls",
+  "report_scope", "report_thread_id", "report_period", "report_start_date", "report_end_date", "utc_offset_minutes",
 ] as const;
 
 // A cell whose text starts with a formula trigger is evaluated by Excel, Sheets
@@ -48,22 +49,38 @@ const noFacts = ["", "", "", "", "", ""] as const;
 
 // The exported CSV mirrors the loaded usage projection exactly; it adds no
 // derived numbers beyond formatting known_cost_micros into USD decimals.
-export function formatUsageCsv(data: UsageStatistics): string {
+export function formatUsageCsv(data: UsageStatistics, threadID = ""): string {
+  // Appending rather than reshuffling fields keeps all existing fact columns at
+  // their original positions. The metadata travels with filtered/sorted rows.
+  const scope = [threadID ? "thread" : "all_chats", threadID, data.period, data.start_date, data.end_date, data.utc_offset_minutes];
+  const fact = (columns: (string | number)[]) => csvRow([...columns, ...scope]);
   const rows: string[] = [csvRow(usageCsvHeader)];
-  rows.push(csvRow(["totals", "", "", "", "", "", "", ...tokenColumns(data.totals), data.unassigned_calls, ...emptyCost(data.cost)]));
+  rows.push(fact(["totals", "", "", "", "", "", "", ...tokenColumns(data.totals), data.unassigned_calls, ...emptyCost(data.cost)]));
   for (const day of data.days) {
-    rows.push(csvRow(["day", day.date, "", "", "", "", "", ...tokenColumns(day.usage), ...noFacts]));
+    rows.push(fact(["day", day.date, "", "", "", "", "", ...tokenColumns(day.usage), ...noFacts]));
   }
   for (const model of data.models) {
-    rows.push(csvRow(["model", "", model.provider, model.model, "", "", "", ...tokenColumns(model.usage), ...noFacts]));
+    rows.push(fact(["model", "", model.provider, model.model, "", "", "", ...tokenColumns(model.usage), ...noFacts]));
   }
   for (const session of data.recent_sessions) {
-    rows.push(csvRow(["session", "", "", "", session.thread_id, session.title, session.last_activity_at,
+    rows.push(fact(["session", "", "", "", session.thread_id, session.title, session.last_activity_at,
       ...tokenColumns(session.usage), ...noFacts]));
   }
   return `${rows.join("\r\n")}\r\n`;
 }
 
-export function usageCsvFilename(data: UsageStatistics): string {
-  return `universal-code-usage-${data.period}-${data.start_date}_${data.end_date}.csv`;
+// Short, filesystem-safe labels avoid putting chat titles or raw IDs in a
+// download's name. This is a display tag, not an identity or security check;
+// the full scope is retained in the CSV.
+function threadFileTag(id: string): string {
+  let tag = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(id)) {
+    tag = BigInt.asUintN(64, (tag ^ BigInt(byte)) * 0x100000001b3n);
+  }
+  return tag.toString(16).padStart(16, "0");
+}
+
+export function usageCsvFilename(data: UsageStatistics, threadID = ""): string {
+  const suffix = threadID ? `-chat-${threadFileTag(threadID)}` : "";
+  return `universal-code-usage-${data.period}-${data.start_date}_${data.end_date}${suffix}.csv`;
 }
