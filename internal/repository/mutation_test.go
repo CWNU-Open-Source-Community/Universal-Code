@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -355,4 +356,121 @@ func TestMutationGitHelperProcess(t *testing.T) {
 		return
 	}
 	time.Sleep(10 * time.Second)
+}
+
+func TestMutationReceiptReportsBothSidesOfModifyDeleteConflicts(t *testing.T) {
+	for _, oursDeleted := range []bool{false, true} {
+		t.Run(fmt.Sprintf("ours-deleted=%t", oursDeleted), func(t *testing.T) {
+			root := newMutationRepo(t)
+			git := func(args ...string) string { return fixtureGit(t, append([]string{"-C", root}, args...)...) }
+			write := func(path, body string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(root, path), []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write("conflict.txt", "base\n")
+			git("add", "conflict.txt")
+			git("commit", "-qm", "add base")
+			base := git("branch", "--show-current")
+			change := func(del bool) {
+				if del {
+					git("rm", "--", "conflict.txt")
+				} else {
+					write("conflict.txt", "modified\n")
+					git("add", "conflict.txt")
+				}
+				git("commit", "-qm", "change")
+			}
+			git("switch", "-qc", "other-side")
+			change(!oursDeleted)
+			git("switch", "-q", base)
+			change(oursDeleted)
+			if err := exec.Command("git", "-C", root, "merge", "--no-edit", "other-side").Run(); err == nil {
+				t.Fatal("fixture merge should conflict")
+			}
+			if git("ls-files", "--unmerged") == "" {
+				t.Fatal("fixture should have unmerged index entries")
+			}
+			write("unrelated.txt", "another change\n")
+			exe, err := NewMutationExecutor()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stage := func(path string) MutationReceipt {
+				t.Helper()
+				bind, err := exe.CaptureBinding(t.Context(), root)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r, err := exe.Execute(t.Context(), root, MutationSpec{ProtocolVersion: MutationProtocolVersion, Operation: MutationStage, Paths: []string{path}}, bind)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return r
+			}
+			r := stage("unrelated.txt")
+			if !r.Conflicted || r.Clean {
+				t.Fatalf("unresolved receipt %+v", r)
+			}
+			write("conflict.txt", "resolved\n")
+			git("add", "--", "conflict.txt")
+			write("unrelated.txt", "new unrelated change\n")
+			r = stage("unrelated.txt")
+			if r.Conflicted || r.Clean || git("ls-files", "--unmerged") != "" {
+				t.Fatalf("resolved receipt %+v", r)
+			}
+		})
+	}
+}
+
+func TestMutationReceiptWithLargeUnmergedIndex(t *testing.T) {
+	root := newMutationRepo(t)
+	git := func(args ...string) string { return fixtureGit(t, append([]string{"-C", root}, args...)...) }
+	// Real index stages in the same format a UU merge leaves. Keep the
+	// porcelain list below 64 KiB while the three index entries per path
+	// cross it, isolating the post-mutation conflict predicate.
+	const count = 420
+	oid := git("rev-parse", "HEAD:base.txt")
+	var stages strings.Builder
+	for i := range count {
+		name := fmt.Sprintf("ordinary-%03d-%s", i, strings.Repeat("x", 39))
+		for stage := 1; stage <= 3; stage++ {
+			fmt.Fprintf(&stages, "100644 %s %d\t%s\n", oid, stage, name)
+		}
+	}
+	update := exec.Command("git", "-C", root, "update-index", "--index-info")
+	update.Stdin = strings.NewReader(stages.String())
+	if out, err := update.CombinedOutput(); err != nil {
+		t.Fatalf("populate unmerged index: %s: %v", out, err)
+	}
+	if n := len(git("ls-files", "--unmerged", "-z")); n <= MaxGitOutputBytes {
+		t.Fatalf("fixture index listing is only %d bytes", n)
+	}
+	exe, err := NewMutationExecutor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const leaf = "additional.txt"
+	if err := os.WriteFile(filepath.Join(root, leaf), []byte("selected\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	bind, err := exe.CaptureBinding(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := exe.Execute(t.Context(), root, MutationSpec{ProtocolVersion: MutationProtocolVersion, Operation: MutationStage, Paths: []string{leaf}}, bind)
+	if err != nil || !receipt.Conflicted || receipt.Clean || receipt.PostHead != bind.Head || receipt.CompletedAt.IsZero() || git("show", ":"+leaf) != "selected" {
+		t.Fatalf("stage and its completion receipt disagree: %+v, %v", receipt, err)
+	}
+}
+
+func TestMutationReceiptProbeDoesNotTreatGitFailureAsEmpty(t *testing.T) {
+	exe, err := NewMutationExecutor()
+	if err != nil {
+		t.Skip(err)
+	}
+	if found, err := exe.gitHasOutput(t.Context(), t.TempDir(), "ls-files", "--unmerged", "-z"); found || err == nil {
+		t.Fatalf("not a repository: found=%v err=%v", found, err)
+	}
 }

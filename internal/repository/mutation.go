@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -234,8 +235,9 @@ func (e *MutationExecutor) Execute(ctx context.Context, root string, spec Mutati
 		return receipt, err
 	}
 	receipt.PostHead = post.Head
-	receipt.Clean = len(strings.TrimSpace(mustStatus(e, ctx, root))) == 0
-	receipt.Conflicted = hasConflicts(e, ctx, root)
+	if err := e.ReadReceiptStatus(ctx, root, &receipt); err != nil {
+		return receipt, err
+	}
 	if spec.Operation == MutationCommit {
 		receipt.CommitID = post.Head
 		if post.Head == current.Head {
@@ -394,45 +396,55 @@ func bindingCurrent(left, right MutationBinding) bool {
 		left.StatusFingerprint == right.StatusFingerprint
 }
 
+// ReadReceiptStatus records the state observed after a successful Git mutation.
+// Do not persist the zero values as an observation if either read fails.
+func (e *MutationExecutor) ReadReceiptStatus(ctx context.Context, root string, receipt *MutationReceipt) error {
+	dirty, err := e.gitHasOutput(ctx, root, threadWorktreeStatusArgs()...)
+	if err != nil {
+		return err
+	}
+	// Unmerged stages also cover modify/delete conflicts and late paths.
+	unmerged, err := e.gitHasOutput(ctx, root, "ls-files", "--unmerged", "-z")
+	if err != nil {
+		return err
+	}
+	receipt.Clean, receipt.Conflicted = !dirty, unmerged
+	return nil
+}
+
+// Receipt predicates need only distinguish empty output from nonempty output.
+// Keep one byte, drain the rest, and still require Git to exit successfully.
+func (e *MutationExecutor) gitHasOutput(ctx context.Context, root string, args ...string) (bool, error) {
+	stdout := advancedBoundedBuffer{max: 1}
+	err := e.gitOutputTo(ctx, root, &stdout, args...)
+	return err == nil && stdout.buf.Len() != 0, err
+}
+
 func (e *MutationExecutor) gitOutput(ctx context.Context, root string, args ...string) (string, error) {
-	if err := rootfs.CheckExternalDirectory(root); err != nil {
+	var stdout boundedBuffer
+	if err := e.gitOutputTo(ctx, root, &stdout, args...); err != nil {
 		return "", err
+	}
+	return stdout.String(), nil
+}
+
+func (e *MutationExecutor) gitOutputTo(ctx context.Context, root string, stdout io.Writer, args ...string) error {
+	if err := rootfs.CheckExternalDirectory(root); err != nil {
+		return err
 	}
 	full := append([]string{"-C", root, "--no-optional-locks", "--literal-pathspecs"}, args...)
 	command := repositoryCommandContext(ctx, e.gitPath, full...)
 	command.Env = hardenedGitEnvironment()
 	command.Dir = root
-	var stdout, stderr boundedBuffer
-	command.Stdout = &stdout
+	stderr := advancedBoundedBuffer{max: MaxGitOutputBytes}
+	command.Stdout = stdout
 	command.Stderr = &stderr
 	err := command.Run()
 	if err != nil {
-		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err,
+		return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err,
 			strings.TrimSpace(stderr.String()))
 	}
-	return stdout.String(), nil
-}
-
-func mustStatus(e *MutationExecutor, ctx context.Context, root string) string {
-	value, err := e.gitOutput(ctx, root, "status", "--porcelain=v1")
-	if err != nil {
-		return ""
-	}
-	return value
-}
-
-func hasConflicts(e *MutationExecutor, ctx context.Context, root string) bool {
-	value, err := e.gitOutput(ctx, root, "status", "--porcelain=v1")
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(value, "\n") {
-		if strings.HasPrefix(line, "UU ") || strings.HasPrefix(line, "AA ") ||
-			strings.HasPrefix(line, "DD ") || strings.HasPrefix(line, "AU ") || strings.HasPrefix(line, "UA ") {
-			return true
-		}
-	}
-	return false
+	return nil
 }
 
 func normalizeRepositoryRoot(root string) (string, error) {
