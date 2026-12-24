@@ -593,6 +593,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const queuedRun = activeRun;
   const queueBinding = queuedRun?.session_id ? { threadID, runID: queuedRun.id, sessionID: queuedRun.session_id,
     workspaceID: detailQuery.data?.thread.workspace_id ?? "" } : null;
+  // Last-run metadata identifies local records, not a live queue endpoint.
+  const lastRun = detailQuery.data?.last_run;
+  const queuePanelBinding = queueBinding ?? (lastRun ? { threadID, runID: lastRun.id,
+    sessionID: lastRun.session_id ?? "", workspaceID: detailQuery.data?.thread.workspace_id ?? "" } : null);
   // The panel owns polling; this observer shares its validated snapshots.
   const queueQuery = useV2QueuedMessagesQuery(client, queueBinding, false);
   const eventStream = useRunEventStream(client, streamEnabled ? streamRunID : "");
@@ -1342,7 +1346,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         {stoppedInExecution || stoppedInTranscript ? t("已停止", "Stopped") : null}
       </p>
       <div className="v2-queue-composer-stack">
-      {queueBinding && <V2QueuedMessages client={client} {...queueBinding} running={working || runActive}
+      {queuePanelBinding && <V2QueuedMessages client={client} {...queuePanelBinding} recoveryOnly={!queueBinding} running={working || runActive}
         messagesInTranscript={messagesInTranscript}
         canPromote={client.hasThreadExecutionRead === true
           ? executionQuery.isSuccess && executionQuery.data.state === "running" &&

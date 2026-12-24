@@ -58,8 +58,8 @@ function fixture(initial = [message(1), message(2)]) {
 }
 function mount(client: APIClient, current = binding, canPromote = false, running = false) {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  const view = (selected = current, promotable = canPromote, active = running) => <V2RecoveryProvider client={client} scopeID="queue-test-store">
-    <QueryClientProvider client={query}><V2QueuedMessages client={client} {...selected} running={active} canPromote={promotable} /></QueryClientProvider>
+  const view = (selected = current, promotable = canPromote, active = running, recoveryOnly = false) => <V2RecoveryProvider client={client} scopeID="queue-test-store">
+    <QueryClientProvider client={query}><V2QueuedMessages client={client} {...selected} running={active} canPromote={promotable} recoveryOnly={recoveryOnly} /></QueryClientProvider>
   </V2RecoveryProvider>;
   return { ...render(view()), query, view };
 }
@@ -265,6 +265,23 @@ it("keeps old-run drafts and unresolved operations reachable when the thread sta
   await waitFor(() => expect(screen.queryByRole("region", { name: "待处理消息" })).not.toBeInTheDocument());
   expect(f.get.mock.calls.some(([path]) => path.startsWith("/sessions/session-a/messages/message-1/revisions/"))).toBe(true);
   expect(f.postControl).toHaveBeenCalledTimes(1);
+});
+
+it("only inspects a moved thread's old journal, even with an active successor and edit permission", async () => {
+  const f = fixture(); const actual = f.postControl.getMockImplementation()!;
+  f.postControl.mockImplementation(async (...args) => { await actual(...args); throw new TypeError("lost"); });
+  const ui = mount(f.client); const user = userEvent.setup(); const input = await editFirst(user);
+  await user.clear(input); await user.type(input, "旧项目的编辑稿"); await user.click(screen.getByRole("button", { name: "保存修改" }));
+  await screen.findByText(/保存结果待确认。lost/u);
+  f.hooks.successor = true;
+  ui.rerender(ui.view({ ...binding, workspaceID: "workspace-b", runID: "run-next", sessionID: "session-next" }));
+  const check = await screen.findByRole("button", { name: "核对保存结果" });
+  expect(screen.queryByRole("textbox", { name: "编辑消息 1" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重试原保存" })).not.toBeInTheDocument();
+  await user.click(check);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "核对保存结果" })).not.toBeInTheDocument());
+  expect(f.get.mock.calls.some(([path]) => path === "/sessions/session-a/messages/message-1/revisions/" + f.postControl.mock.calls[0][2])).toBe(true);
+  expect(f.postControl).toHaveBeenCalledOnce();
 });
 
 it("does not treat an unauthorized retry as proof that the original unknown save was rejected", async () => {
@@ -561,6 +578,20 @@ it("recovers a lost sealed rejection after reload without posting or removing th
   expect(screen.queryByRole("button", { name: "核对引导结果" })).not.toBeInTheDocument();
   expect(screen.queryByText("更新当前任务")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "查看消息 1 全文" })).toHaveTextContent("要求 1");
+});
+
+
+it("does not suggest sending rejected guidance again after the run has ended", async () => {
+  const f = promotionFixture(); f.hooks.responseLost = true;
+  f.hooks.post = async () => { f.hooks.executionObserved = false; };
+  const ui = mount(f.client, binding, true); const user = userEvent.setup();
+  await promoteFirst(user); await screen.findByText(/引导结果待确认。promotion response lost/u);
+  ui.rerender(ui.view(binding, false, false, true));
+  await user.click(await screen.findByRole("button", { name: "核对引导结果" }));
+  await screen.findByText("这次引导未生效，请在对话记录中核对原消息。");
+  expect(screen.queryByText(/可重新引导/u)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "重试原引导" })).not.toBeInTheDocument();
+  expect(f.postControl).toHaveBeenCalledTimes(1);
 });
 
 it("retains the original promotion journal when a rejection receipt belongs to a different execution", async () => {
