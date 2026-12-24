@@ -255,7 +255,7 @@ var commandFlags = map[string][]string{
 	"edit propose":                    {"--content", "--content-file", "--path", "--session", "--workspace"},
 	"edit review-approve":             {"--confirm-full", "--enable-danger-full-access", "--enable-permission-control"},
 	"edit review-deny":                {"--confirm-full", "--enable-danger-full-access", "--enable-permission-control"},
-	"exec":                            {"--attach", "--confirm-full", "--continue", "--enable-danger-full-access", "--enable-permission-control", "--image", "--instructions", "--json", "--max-cost-usd", "--max-tokens", "--max-tool-calls", "--max-turns", "--output-last-message", "--profile", "--route", "--stdin", "--stream", "--timeout", "--workspace"},
+	"exec":                            {"--attach", "--confirm-full", "--continue", "--enable-danger-full-access", "--enable-permission-control", "--image", "--instructions", "--json", "--max-cost-usd", "--max-tokens", "--max-tool-calls", "--max-turns", "--output-last-message", "--output-schema", "--profile", "--route", "--stdin", "--stream", "--timeout", "--workspace"},
 	"headless events":                 {"--after-sequence", "--follow", "--max-events", "--poll-interval", "--timeout"},
 	"hooks list":                      {"--json"},
 	"mcp client calls":                {"--limit", "--run"},

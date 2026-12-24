@@ -34,6 +34,7 @@ const execUsage = `universal-code exec (--workspace <name> [--profile code|revie
 	` [--max-turns <n>] [--max-tokens <n>] [--max-tool-calls <n>] [--max-cost-usd <amount>] | --continue <thread-id>)` +
 	` ("prompt" | --stdin) [--instructions <text>] [--timeout <duration>] [--json | --stream]` +
 	` [--attach <file>]... [--image <file>]... [--output-last-message <path>]` +
+	` [--output-schema <path>]` +
 	` [--enable-permission-control [--enable-danger-full-access [--confirm-full]]]`
 
 // execCommand implements `universal-code exec`: one non-interactive prompt
@@ -58,6 +59,14 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	fs := newFlagSet("exec", a.errOut)
+	var outputSchemaPath string
+	fs.Func("output-schema", "validate the final JSON reply locally with an inline schema file (cannot be combined with --stream)", func(path string) error {
+		if path == "" {
+			return errors.New("a schema file path is required")
+		}
+		outputSchemaPath = path
+		return nil
+	})
 	workspaceName := fs.String("workspace", "", "workspace name (required for fresh runs)")
 	profile := fs.String("profile", string(domain.ProfileCode), "mission profile")
 	route := fs.String("route", "", "model route; empty selects the profile's default route")
@@ -85,7 +94,8 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	confirmFull := fs.Bool("confirm-full", false,
 		"activate the Run's existing Full preference for this process")
 	if err := fs.Parse(reorderFlags(args, map[string]bool{
-		"workspace": true, "profile": true, "route": true,
+		"output-schema": true,
+		"workspace":     true, "profile": true, "route": true,
 		"max-turns": true, "max-tokens": true, "max-tool-calls": true,
 		"max-cost-usd": true, "timeout": true, "stdin": false, "json": false,
 		"stream":                    false,
@@ -101,6 +111,10 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	}
 	if *streamEvents && *jsonOutput {
 		return errors.New(`usage: universal-code exec "prompt" [--json | --stream]; --stream and --json cannot be combined`)
+	}
+	outputSchema, err := loadExecOutputSchema(outputSchemaPath, *streamEvents)
+	if err != nil {
+		return err
 	}
 	if *outputLastMessage != strings.TrimSpace(*outputLastMessage) {
 		return errors.New("usage: universal-code exec --output-last-message <path>; --output-last-message path cannot contain surrounding whitespace")
@@ -340,6 +354,13 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		}
 	}
 	result, err := oneShot.Run(ctx, request)
+	// Schema mode is mutually exclusive with event streaming, so nothing
+	// leaves through a CLI reply sink before this terminal check.
+	if outputSchema != nil {
+		if err := checkExecOutputSchema(outputSchema, result, err); err != nil {
+			return err
+		}
+	}
 	var streamErr error
 	if streamDone != nil {
 		close(stop)

@@ -223,6 +223,48 @@ turn 在暂停点的已提交回复会写入文件；仅当 turn 在提交任何
 件才为空。路径首尾包含空白时会明确拒绝。stream 模式下事件在执行期间输出，
 文件会在最终回复打印到 stderr 前写入。
 
+#### Validating JSON output locally / 在本地校验 JSON 回复
+
+```powershell
+universal-code exec --workspace demo "Return only JSON: an object with a string summary" --output-schema summary.schema.json --output-last-message result.json
+```
+
+`--output-schema <file>` checks the final committed reply **locally** when the
+turn finishes, before printing it or replacing the last-message file. Ask
+for the required JSON in your prompt. The schema is not sent to the model,
+does not control generation, and never triggers a retry. With `--json`, the
+existing envelope is unchanged; validation applies to the JSON text inside
+`reply`. Event streaming is incompatible because live events may expose the
+reply before validation. An invalid schema fails before starting the turn;
+a nonmatching reply exits 4 without publishing or overwriting the file. A
+paused, failed or cancelled turn keeps its original nonzero outcome and
+does not publish partial replies in schema mode. The Thread still records
+the original reply, so check the exit code before acting on any output file.
+
+Supply one UTF-8 JSON object schema up to 64 KiB. The supported **inline Draft
+2020-12 subset** is `type`, `properties`, `required`, `additionalProperties`,
+`items`, `enum` (up to 32 values), `const`, `minimum`, `maximum`,
+`minLength`/`maxLength`, `minItems`/`maxItems`, `minProperties`/`maxProperties`,
+`title`, and `description`. An optional root `$schema` must be the Draft 2020-12
+identifier. Size/length keywords take integers from 0 to 65,536.
+Other keywords (including all references, regardless of
+destination) are rejected. The reply must also be one UTF-8 JSON value up to
+64 KiB, without Markdown fences, duplicate keys or invalid Unicode escapes.
+Both schema and reply have depth (48), value-count (16,384), and numeric
+literal (128 characters, exponent within ±1,024) bounds.
+
+`--output-schema <文件>` 在任务正常结束后、打印回复或替换末条回复文件前，**只在本机**
+校验最终回复。请在提示词里写明需要的 JSON；校验文件不会发送给模型，不会约束生成，
+也不会触发重试。`--json` 的外层格式不变，校验的是 `reply` 内的 JSON 文本。
+不能与 `--stream` 一起使用。规则无效时不会启动任务；回复不符合规则时退出码为 4，
+不输出该回复，也不改写目标文件。任务暂停、失败或取消时保留原有非零退出状态，
+不会输出部分回复。原回复仍保存在 Thread；自动脚本应先检查退出码再使用输出文件。
+
+支持上面列出的 **Draft 2020-12 内联子集**，不解析任何引用，也不接受未列出的关键字。
+规则和回复均为最多 64 KiB 的单个 UTF-8 JSON；规则须为对象，回复可为任意符合规则的
+JSON 值。拒绝 Markdown 围栏、重复字段、无效 Unicode 转义，以及超过上面深度、元素
+数量或数字长度与指数边界的输入。
+
 #### Continuing a Thread / 继续既有 Thread
 
 `--continue <thread-id>` continues an existing Thread instead of creating a
