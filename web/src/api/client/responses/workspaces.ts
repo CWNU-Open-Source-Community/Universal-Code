@@ -3,6 +3,7 @@ import {
   hasExactKeys,
   isRecord,
   isSHA256,
+  isWorkspaceEditStagingName,
   safeBoundedCount,
   validDate,
   validWorkspaceDirectoryPath,
@@ -57,7 +58,7 @@ export function parseWorkspaceExplorer(value: unknown, workspaceID: string,
       !safeBoundedCount(entry.size_bytes, Number.MAX_SAFE_INTEGER) ||
       typeof entry.readable !== "boolean" ||
       (entry.kind === "blocked" ? entry.readable !== false : entry.readable !== true) ||
-      String(entry.name).startsWith(".universal-code-edit-")) {
+      isWorkspaceEditStagingName(String(entry.name))) {
       throw new APIRequestError("Workspace explorer entry widened renderer path authority",
         "INVALID_RESPONSE", 502);
     }

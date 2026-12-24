@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { File, Folder, X } from "lucide-react";
 import type { APIClient } from "../../api/client";
 import type { WorkspaceExplorerView } from "../../api/types";
-import { validWorkspaceEntryName } from "../../api/client/validation";
+import { isWorkspaceEditStagingName, validWorkspaceEntryName } from "../../api/client/validation";
 import { useLocale } from "../../lib/locale";
 import type { FilePathMention } from "./file-path-mention";
 import "./file-path-suggestions.css";
@@ -33,7 +33,8 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     entry.readable && entry.name.toLocaleLowerCase().startsWith(target.prefix.toLocaleLowerCase())) : [];
   const name = target.prefix;
   const listedExact = directory.data?.entries.find((entry) => entry.name === name);
-  const probe = directory.data?.kind === "directory" && directory.data.truncated &&
+  const stagingName = isWorkspaceEditStagingName(name);
+  const probe = !stagingName && directory.data?.kind === "directory" && directory.data.truncated &&
     validWorkspaceEntryName(name) && name !== "." && name !== ".." &&
     !listedExact;
   const token = probe ? JSON.stringify([workspaceID, target.parent, name]) : "";
@@ -56,7 +57,7 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   // implicit keyboard choice before its debounce, or while either lookup runs.
   const looking = probe && (token !== settled || exact.isFetching);
   const waiting = directory.isFetching || looking;
-  const manualOnly = directory.isError || directory.fetchStatus === "paused" ||
+  const manualOnly = stagingName || directory.isError || directory.fetchStatus === "paused" ||
     (probe && (exact.isError || exact.fetchStatus === "paused")) ||
     (exactEntry ? !exactEntry.readable : probe && !!exact.data?.truncated);
   const defaultIndex = manualOnly || waiting ? -1 : exactEntry ? entries.indexOf(exactEntry) : 0;

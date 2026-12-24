@@ -280,6 +280,31 @@ describe.each([true, false])("exact attachment selection (plain: %s)", (plain) =
   const name = "notes.md";
   const backup = "NOTES.md.bak";
 
+
+  it.each([false, true])("never implicitly attaches a neighbor for a reserved spelling (truncated: %s)", async (truncated) => {
+    const reserved = ".universal-code-edit-note";
+    const neighbor = ".Universal-code-edit-note-copy";
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string, entry?: string) =>
+      mode ? { ...snapshot(path, "directory", entry ? [] : [neighbor]), truncated: !entry && truncated } : snapshot(path, "file"));
+    const attach = vi.fn(); const submit = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} submit={submit} />, { wrapper: wrap() });
+    const draft = `Review @src/${reserved}`;
+    const input = enter(draft, plain);
+    const option = await screen.findByRole("option", { name: neighbor });
+    for (const key of ["Tab", "Enter"]) {
+      fireEvent.keyDown(input, { key });
+      expect(await screen.findByRole("alert")).toBeVisible();
+      expect(option).toHaveAttribute("aria-selected", "false");
+      expect(screen.getByTestId("draft").textContent).toBe(draft);
+    }
+    expect(explore.mock.calls.every((call) => call[3] === "directory" && !call[4])).toBe(true);
+    expect(attach).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(attach).toHaveBeenCalledTimes(1));
+    expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${neighbor}` }));
+  });
+
   it("defaults to the exact name even when its backup sorts first on the same page", async () => {
     const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
       mode ? snapshot(path, "directory", [backup, name]) : snapshot(path, "file"));
