@@ -401,13 +401,20 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     label: plainText ? t("切换为 Markdown 编辑", "Switch to Markdown editing") : t("切换为纯文本编辑", "Switch to plain text editing"),
     icon: <SquarePen aria-hidden="true" size={18} />, disabled, onSelect: () => toggleEditorMode(addTriggerRef.current) });
 
+  const selectedProjectID = projectID ?? workspaceID;
+  // A restored selection can be outside the loaded pages. Native selects
+  // otherwise display the first option although createThread still uses this ID.
+  const selectedProjectMissing = selectedProjectID && !workspaces.some(({ id }) => id === selectedProjectID);
   const projectRow = !threadID && <div className="v2-composer-project">
     <label className="v2-workspace-picker">
       <FolderOpen aria-hidden="true" size={15} />
       <select aria-label={t("选择工作区", "Select workspace")} disabled={submitting || (!allowProjectless && workspaces.length === 0)}
-        onChange={(event) => onWorkspaceChange(event.target.value)} value={projectID ?? workspaceID}>
+        onChange={(event) => onWorkspaceChange(event.target.value)} value={selectedProjectID}>
         {allowProjectless && <option value="">{t("本地聊天", "Local chats")}</option>}
         {!allowProjectless && !workspaceID && <option value="" disabled>{t("选择工作区", "Select workspace")}</option>}
+        {selectedProjectMissing && <option disabled value={selectedProjectID}>
+          {t(`已选项目：${selectedProjectID}（名称未加载）`, `Selected project: ${selectedProjectID} (name not loaded)`)}
+        </option>}
         {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
       </select>
       <ChevronDown aria-hidden="true" size={12} />
