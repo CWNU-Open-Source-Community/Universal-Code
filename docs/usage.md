@@ -172,7 +172,9 @@ additionally writes the final assistant reply to a file (created or
 truncated; new files use Unix permission bits 0600, Windows stays ACL-controlled) before
 the final reply is printed, so cron jobs and CI steps get a reliable
 file sink for the reply regardless of the output format; a failed write
-fails the command. A paused turn records its committed reply at the pause
+fails the command. A failed final reply write to stdout (or stderr in stream
+mode) also exits non-zero. The turn may already be committed; check the
+reported Thread/Run rather than submitting the prompt again. A paused turn records its committed reply at the pause
 point; the file is empty only when the turn failed before committing any
 reply. Paths with surrounding whitespace are rejected. In stream mode,
 events are emitted during execution and the file is finalized before the reply on stderr.
@@ -215,6 +217,8 @@ Thread 上的后续 turn。它不放宽任何权限：pin 文本始终低于系�
 会先把最终助手回复写入文件（创建或截断；新文件的 Unix 权限位为 0600，Windows 由 ACL
 控制）再打印最终回复，cron
 作业与 CI 步骤因此获得与输出格式无关的可靠文件汇；写入失败将使命令失败。
+最终回复写入 stdout（流式模式为 stderr）失败也返回非零。任务可能已经完成，请先按报告的
+Thread/Run 查询结果，不要直接重发指令。
 turn 在暂停点的已提交回复会写入文件；仅当 turn 在提交任何回复前失败时文
 件才为空。路径首尾包含空白时会明确拒绝。stream 模式下事件在执行期间输出，
 文件会在最终回复打印到 stderr 前写入。

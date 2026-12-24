@@ -357,9 +357,10 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 			return fmt.Errorf("write --output-last-message %s: %w", target, writeErr)
 		}
 	}
+	var replyWriteErr error
 	if *streamEvents {
 		if result.Reply != "" {
-			fmt.Fprintln(a.errOut, result.Reply)
+			_, replyWriteErr = fmt.Fprintln(a.errOut, result.Reply)
 		}
 	} else if *jsonOutput {
 		// A failed handoff can transition the Run after the result snapshot
@@ -369,7 +370,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 			result.RunStatus = string(run.Status)
 		}
 		encoder := json.NewEncoder(a.out)
-		if encodeErr := encoder.Encode(map[string]any{"run_id": result.RunID,
+		replyWriteErr = encoder.Encode(map[string]any{"run_id": result.RunID,
 			"thread_id": result.ThreadID, "status": result.RunStatus,
 			"stop_reason": result.StopReason, "turn_status": result.TurnStatus,
 			"reply": result.Reply,
@@ -379,12 +380,26 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 				"total_tokens":  result.TotalTokens,
 				"duration_ms":   result.DurationMs,
 				"turns":         result.TurnCount,
-			}}); encodeErr != nil {
-			return encodeErr
-		}
+			}})
 	} else if result.Reply != "" {
-		fmt.Fprintln(a.out, result.Reply)
+		_, replyWriteErr = fmt.Fprintln(a.out, result.Reply)
 	}
+	// A committed turn is not proof that its reply reached the caller. Never
+	// rerun it: report the output failure, preserving any original stop reason.
+	outcomeErr := execTurnOutcome(result, err, streamErr)
+	if replyWriteErr != nil {
+		outputErr := fmt.Errorf("write final exec reply (thread %s, run %s): %w", result.ThreadID, result.RunID, replyWriteErr)
+		if outcomeErr != nil {
+			// Classify the primary error before adding diagnostic text: a
+			// secondary writer message must not change the process exit code.
+			return fmt.Errorf("%w (%v)", apperror.Normalize(outcomeErr), outputErr)
+		}
+		return outputErr
+	}
+	return outcomeErr
+}
+
+func execTurnOutcome(result application.OneShotResult, err, streamErr error) error {
 	if err != nil {
 		if streamErr != nil {
 			return fmt.Errorf("%w (stream: %v)", err, streamErr)
