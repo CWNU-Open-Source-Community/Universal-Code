@@ -1987,6 +1987,8 @@ universal-code provider qualify ollama/llama3.2:3b
 universal-code provider price-list
 universal-code provider price-import --file configs/prices.example.json
 universal-code model list
+# Inspect only one registered Provider (does not query other Providers).
+universal-code model list --provider mock
 universal-code model set script mock/mock-code
 ```
 

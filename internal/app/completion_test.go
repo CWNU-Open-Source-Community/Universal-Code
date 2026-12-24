@@ -224,6 +224,7 @@ var commandFlagScanTargets = map[string]string{
 	"mcp credential oauth-login":      "mcpOAuthCommand",
 	"mcp credential set":              "mcpCredentialCommand",
 	"mcp serve":                       "mcpServeCommand",
+	"model list":                      "modelCommand",
 	"note create":                     "noteCreate",
 	"note list":                       "noteList",
 	"note update":                     "noteUpdate",
