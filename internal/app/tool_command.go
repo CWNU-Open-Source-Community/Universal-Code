@@ -147,7 +147,6 @@ func (a *App) toolInvoke(ctx context.Context, args []string) error {
 }
 
 func readStructuredToolPayload(path string) ([]byte, error) {
-	path = strings.TrimSpace(path)
 	if path == "" {
 		return nil, errors.New("structured tool payload file path is required")
 	}

@@ -1128,10 +1128,10 @@ func (a *App) providerCommand(ctx context.Context, args []string) error {
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
-		if fs.NArg() != 0 || strings.TrimSpace(*file) == "" {
+		if fs.NArg() != 0 || *file == "" {
 			return errors.New("usage: universal-code provider price-import --file <path>")
 		}
-		raw, err := os.ReadFile(strings.TrimSpace(*file))
+		raw, err := os.ReadFile(*file)
 		if err != nil {
 			return err
 		}

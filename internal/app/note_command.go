@@ -341,7 +341,6 @@ func parseOptionalBool(value string) (*bool, error) {
 }
 
 func readNoteContent(path string) (string, error) {
-	path = strings.TrimSpace(path)
 	if path == "" {
 		return "", errors.New("note content file path is required")
 	}

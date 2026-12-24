@@ -1418,6 +1418,8 @@ Categories are `observation`, `hypothesis`, `decision`, `summary`, and `referenc
 
 Each Note has normalized tags, source references, Evidence IDs, pinned state, active/archived lifecycle, and an optimistic version. `--tag`, `--source`, and `--evidence` may be repeated; update commands replace those lists or clear them explicitly. Archived Notes remain durable but cannot be edited or selected until restored. Terminal Runs reject later Note mutation.
 
+Local CLI imports (`note create/update --content-file`, `tool invoke --payload-file`, and `provider price-import --file`) open the exact supplied filename, including any whitespace the host filesystem supports. An empty argument is not a filename; an absent file is never retried under a trimmed name.
+
 `--content-file` reads valid UTF-8 through a bounded reader and rejects content over 64 KiB even if the file changes while being read. Content, titles, tags, references, Evidence IDs, event payloads, and model context pass through the redaction boundary. Note records and `note.created/changed` events commit together. Models receive selected Notes as untrusted `note_context.v1` JSON and may create a Note through the bounded RunSupervisor tool loop.
 
 ## Structured Memory Tools
