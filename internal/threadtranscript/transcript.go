@@ -73,6 +73,9 @@ type Source struct {
 	CreatedAt            time.Time
 	Event                *events.Event
 	Task                 *Task
+	// A partial page can start after its producing model call. This is the
+	// public identity only, not an additional event in the transcript.
+	PageModelStart *runactivity.ModelCallIdentity
 }
 
 type Item struct {
@@ -228,6 +231,66 @@ func validWebEvidenceDigest(value string) bool {
 	return err == nil && len(decoded) == 32
 }
 
+func isRootModelStart(event *events.Event) bool {
+	return event != nil && event.Type == events.ModelStartedEvent && event.Source == "model_gateway"
+}
+
+// IsUnreadablePrimaryModelStart identifies a malformed historical root start.
+// The migration indexes these records without parsing them: they must block
+// attribution to older models, but alone they do not block the transcript.
+func IsUnreadablePrimaryModelStart(event *events.Event) bool {
+	return isRootModelStart(event) && !json.Valid([]byte(event.PayloadJSON))
+}
+
+// IsPrimaryModelStart matches the model-start events that update the
+// producing model during transcript projection.
+func IsPrimaryModelStart(event *events.Event) bool {
+	if !isRootModelStart(event) {
+		return false
+	}
+	var payload struct {
+		Purpose string `json:"purpose"`
+	}
+	return json.Unmarshal([]byte(event.PayloadJSON), &payload) == nil && payload.Purpose == ""
+}
+
+func consumesModelStart(record Source, item runactivity.Item) bool {
+	if record.Event.Type == events.ModelPublicCommentaryEvent && record.Event.Source == "thread_branch" {
+		// Copied branch replies are historical evidence, not output of the
+		// current Run's model. They retain the source event reference.
+		return false
+	}
+	return item.Kind == runactivity.KindModelUpdate && item.Source == runactivity.SourceModel
+}
+
+// ConsumesModelStart reuses the public activity projection to decide whether
+// the source needs the producing model. Other records (including queued
+// inputs, private assistant messages and non-displayed messages) do not.
+func ConsumesModelStart(record Source) (bool, error) {
+	if record.Event == nil {
+		return false, nil
+	}
+	switch record.Event.Type {
+	case events.SessionMessageEvent:
+		if record.OperatorMessageBound {
+			return false, nil
+		}
+	case events.ModelPublicCommentaryEvent:
+	default:
+		return false, nil
+	}
+	projection, err := runactivity.Build(record.RunID, []events.Event{*record.Event}, false)
+	if err != nil {
+		return false, err
+	}
+	for _, item := range projection.Items {
+		if consumesModelStart(record, item) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func Build(threadID string, source []Source) ([]Item, error) {
 	threadID = strings.TrimSpace(threadID)
 	if threadID == "" || utf8.RuneCountInString(threadID) > maxIdentityRunes {
@@ -237,14 +300,9 @@ func Build(threadID string, source []Source) ([]Item, error) {
 		return nil, fmt.Errorf("thread transcript accepts at most %d source records", MaxSourceRecords)
 	}
 	ordered := append([]Source(nil), source...)
-	// The run's latest producing model call, so a durable reply projected from a
-	// SessionMessageEvent can inherit the model identity and attempt of the call it closed.
-	type producingModelCall struct {
-		attemptID    string
-		modelAttempt int
-		model        string
-	}
-	modelCallByRun := map[string]producingModelCall{}
+	var activeModel *runactivity.ModelCallIdentity
+	var activeRun string
+	unreadableModelStart := false
 	slices.SortFunc(ordered, func(left, right Source) int {
 		if order := cmp.Compare(left.Ordinal, right.Ordinal); order != 0 {
 			return order
@@ -256,6 +314,10 @@ func Build(threadID string, source []Source) ([]Item, error) {
 	for index, record := range ordered {
 		if err := validateSource(record); err != nil {
 			return nil, err
+		}
+		if record.RunID != activeRun {
+			activeRun, activeModel = record.RunID, record.PageModelStart
+			unreadableModelStart = false
 		}
 		if index > 0 && (record.Ordinal < previousOrdinal ||
 			(record.Ordinal == previousOrdinal && record.Sequence <= previousSequence)) {
@@ -295,41 +357,27 @@ func Build(threadID string, source []Source) ([]Item, error) {
 			// The final durable reply is a SessionMessageEvent without attempt
 			// or model identity; inherit the run's latest producing model call so
 			// the web narrative attributes the reply to the exact model that generated it.
-			if projected.Kind == runactivity.KindModelCall && item.AgentID == "" {
-				call := modelCallByRun[record.RunID]
-				if projected.ModelAttempt != 0 && projected.ModelAttempt != call.modelAttempt {
-					call = producingModelCall{
-						attemptID:    projected.AttemptID,
-						modelAttempt: projected.ModelAttempt,
-						model:        projected.Model,
-					}
-				} else {
-					if projected.AttemptID != "" {
-						call.attemptID = projected.AttemptID
-					}
-					if projected.ModelAttempt != 0 {
-						call.modelAttempt = projected.ModelAttempt
-					}
-					if projected.Model != "" {
-						call.model = projected.Model
-					}
-				}
-				if call.attemptID != "" || call.model != "" {
-					modelCallByRun[record.RunID] = call
-				}
+			if IsPrimaryModelStart(record.Event) {
+				activeModel = &runactivity.ModelCallIdentity{AttemptID: projected.AttemptID, ModelAttempt: projected.ModelAttempt, Model: projected.Model}
+				unreadableModelStart = false
+			} else if IsUnreadablePrimaryModelStart(record.Event) {
+				activeModel = nil
+				unreadableModelStart = true
 			}
-			if item.Kind == runactivity.KindModelUpdate && item.Source == runactivity.SourceModel {
-				if call, ok := modelCallByRun[record.RunID]; ok {
-					if item.AttemptID == "" {
-						item.AttemptID = call.attemptID
-					}
-					if item.ModelAttempt == 0 {
-						item.ModelAttempt = call.modelAttempt
-					}
-					if item.Model == "" {
-						item.Model = call.model
-					}
+			consumesStart := consumesModelStart(record, projected)
+			if consumesStart && unreadableModelStart {
+				return nil, errors.New("thread transcript producing model start contains malformed JSON")
+			}
+			if consumesStart && activeModel != nil &&
+				(item.AttemptID == "" || item.AttemptID == activeModel.AttemptID) &&
+				(item.ModelAttempt == 0 || item.ModelAttempt == activeModel.ModelAttempt) {
+				if item.AttemptID == "" {
+					item.AttemptID = activeModel.AttemptID
 				}
+				if item.ModelAttempt == 0 {
+					item.ModelAttempt = activeModel.ModelAttempt
+				}
+				item.Model = activeModel.Model
 			}
 			items = append(items, item)
 		}

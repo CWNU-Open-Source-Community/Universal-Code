@@ -119,10 +119,10 @@ func projectEvent(event events.Event) (Item, bool) {
 		return projectMessage(event, base)
 	case events.ModelStartedEvent:
 		base.Kind, base.Title, base.Status = KindModelCall, "模型调用开始", "running"
-		base.Model, base.ModelName = modelIdentity(event.PayloadJSON)
+		identity := ProjectModelCallIdentity(event.PayloadJSON)
+		base.Model, base.ModelName = identity.Model, identity.ModelName
 		base.Detail = base.Model
-		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
-		base.ModelAttempt = int(intField(event.PayloadJSON, "model_attempt"))
+		base.AttemptID, base.ModelAttempt = identity.AttemptID, identity.ModelAttempt
 		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
 		if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
 			base.Title = "正在整理上下文"
@@ -136,9 +136,9 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
 	case events.ModelCompletedEvent, events.ModelFailedEvent:
 		base.Kind = KindModelCall
-		base.Model, base.ModelName = modelIdentity(event.PayloadJSON)
-		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
-		base.ModelAttempt = int(intField(event.PayloadJSON, "model_attempt"))
+		identity := ProjectModelCallIdentity(event.PayloadJSON)
+		base.Model, base.ModelName = identity.Model, identity.ModelName
+		base.AttemptID, base.ModelAttempt = identity.AttemptID, identity.ModelAttempt
 		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
 		// The specialist ledger records a rejected proposal as a failed
 		// validation. The provider still completed a billable response.
@@ -891,6 +891,21 @@ func projectMessage(event events.Event, base Item) (Item, bool) {
 	base.Detail = cleanDetail(payload.Content)
 	base.InstructionAuthorized = payload.InstructionAuthorized
 	return base, base.Detail != ""
+}
+
+// ModelCallIdentity is the bounded public identity of a model call. Do not
+// pass the model gateway's raw payload to transcript clients.
+type ModelCallIdentity struct {
+	AttemptID    string
+	ModelAttempt int
+	Model        string
+	ModelName    string
+}
+
+func ProjectModelCallIdentity(payloadJSON string) ModelCallIdentity {
+	model, name := modelIdentity(payloadJSON)
+	return ModelCallIdentity{AttemptID: cleanLabel(stringField(payloadJSON, "attempt_id")),
+		ModelAttempt: int(intField(payloadJSON, "model_attempt")), Model: model, ModelName: name}
 }
 
 func modelIdentity(payloadJSON string) (label, name string) {

@@ -75,8 +75,8 @@ type Store interface {
 	ListThreadRuns(context.Context, string) ([]domain.ThreadRun, error)
 	ListThreadMessagesPage(context.Context, string, bool, int,
 		int) ([]domain.ThreadMessage, error)
-	ListThreadTranscriptSourceBefore(context.Context, string, int64, int64,
-		int) ([]threadtranscript.Source, error)
+	ListThreadTranscriptSourcePage(context.Context, string, int64, int64,
+		int) ([]threadtranscript.Source, bool, error)
 	GetThreadSupervisorToolCall(context.Context, string, string) (
 		domain.SupervisorToolCall, error)
 	GetThreadCommandRuntimeJob(context.Context, string, string) (
