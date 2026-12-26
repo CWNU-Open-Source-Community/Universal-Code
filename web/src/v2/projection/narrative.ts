@@ -465,6 +465,17 @@ export function projectThreadNarrative(
 
     const status = (item.status ?? item.stage ?? "").toLowerCase();
     if (item.activity_type === "approval") continue;
+    if (item.source === "harness" && item.kind === "harness_status" &&
+      item.activity_type === "checkpoint" && item.stage === "result" && item.status === "turn_limit_reached" &&
+      item.verifiable && item.durable && !item.provisional) {
+      const eventKey = `${item.run_id}:${item.sequence}:${item.id}`;
+      if (!noticeEvents.has(eventKey)) {
+        noticeEvents.add(eventKey);
+        result.push({ id: item.id, ...taskFields, kind: "notice", tone: "neutral",
+          text: t("达到轮数上限，等待继续", "Turn limit reached; waiting to continue"), createdAt: item.created_at });
+      }
+      continue;
+    }
     if (item.source === "harness" && isInternalHarnessLifecycle(item)) continue;
     const tone = noticeTone(item);
     if (item.source === "harness" && tone !== "warning") continue;

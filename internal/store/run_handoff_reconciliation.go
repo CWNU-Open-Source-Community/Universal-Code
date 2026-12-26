@@ -3,9 +3,31 @@ package store
 import (
 	"context"
 	"database/sql"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"time"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
+
+// A handoff can contain messages from more than one ingress. Check the entire
+// frozen selection in its transaction; never drop an item or change FIFO order.
+func requireInteractiveHandoffItems(ctx context.Context, tx *sql.Tx, op domain.RunExecutionHandoffOperation, items []domain.RunExecutionHandoffItem) error {
+	if !domain.IsInteractiveThreadOperator(op.RequestedBy) {
+		return errNotInteractiveSelection
+	}
+	for _, item := range items {
+		var actor string
+		if err := tx.QueryRowContext(ctx, `SELECT requested_by FROM operator_steering_messages WHERE id=? AND run_id=? AND session_id=?`, item.MessageID, op.RunID, op.SessionID).Scan(&actor); err != nil {
+			return err
+		}
+		if !domain.IsInteractiveThreadOperator(actor) {
+			return errNotInteractiveSelection
+		}
+	}
+	return nil
+}
+
+var errNotInteractiveSelection = apperror.New(apperror.CodeFailedPrecondition, "Mixed or noninteractive pending inputs require a separate explicit submission")
 
 // ReconcileCoveredRunHandoffs closes only superseded selections under a fenced
 // lease. The successor already completed every selected input in the same
@@ -28,6 +50,12 @@ func (s *SQLiteStore) ReconcileCoveredRunHandoffs(ctx context.Context, lease dom
 	}
 	successor, found, err := getRunExecutionHandoffByID(ctx, tx, successorID)
 	if err != nil || !found {
+		return err
+	}
+	if err := requireInteractiveHandoffItems(ctx, tx, successor.Operation, successor.Items); err != nil {
+		if err == errNotInteractiveSelection {
+			return nil
+		}
 		return err
 	}
 	result := successor.Result

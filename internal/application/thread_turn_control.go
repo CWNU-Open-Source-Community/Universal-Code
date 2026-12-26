@@ -302,7 +302,7 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 	}
 
 	var executionErr error
-	explicitOwner := prepare == nil && !request.automatic && request.queued == nil
+	explicitOwner := prepare == nil && !request.automatic && request.queued == nil && domain.IsInteractiveThreadOperator(normalized.RequestedBy)
 	if request.queued != nil {
 		result, executionErr = s.executeSubmissionMode(turnCtx, normalized, ExecuteThreadTurnResult{Submission: *request.queued}, true)
 	} else {
@@ -315,8 +315,8 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 	// The HTTP reply belongs to the operation which acquired this owner.
 	// Later queue items report their own outcomes through their durable IDs.
 	ownerErr := executionErr
-	sealedFailure := explicitOwner && s.sealedQueueItemFailure(turnCtx, executionErr, result.Submission.Message.ID)
-	if sealedFailure {
+	recoveringQueue := explicitOwner && s.sealedQueueItemFailure(turnCtx, executionErr, result.Submission.Message.ID)
+	if recoveringQueue {
 		executionErr = nil
 	}
 
@@ -324,7 +324,7 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 		s.turnMu.Lock()
 		// Previous policy never advances automatic work or approval continuations
 		// through this failure. Only a later explicit accepted input may proceed.
-		if sealedFailure && ((len(active.queue) > 0 && active.queue[0].automatic) || (len(active.queue) == 0 && len(active.approvals) > 0)) {
+		if recoveringQueue && ((len(active.queue) > 0 && (active.queue[0].automatic || !domain.IsInteractiveThreadOperator(active.queue[0].request.RequestedBy))) || (len(active.queue) == 0 && len(active.approvals) > 0)) {
 			active.stopping = true
 			s.turnMu.Unlock()
 			return result, ownerErr
@@ -368,10 +368,14 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 				next.result.Submission.Run.ID)
 		}
 		if executionErr == nil {
-			_, executionErr = s.executeSubmissionMode(turnCtx, next.request, next.result, next.automatic)
+			nextCtx := turnCtx
+			if recoveringQueue {
+				nextCtx = context.WithValue(turnCtx, interactiveQueueRecoveryKey{}, true)
+			}
+			_, executionErr = s.executeSubmissionMode(nextCtx, next.request, next.result, next.automatic)
 		}
-		sealedFailure = !next.automatic && s.sealedQueueItemFailure(turnCtx, executionErr, next.result.Submission.Message.ID)
-		if sealedFailure {
+		if explicitOwner && !next.automatic && domain.IsInteractiveThreadOperator(next.request.RequestedBy) && s.sealedQueueItemFailure(turnCtx, executionErr, next.result.Submission.Message.ID) {
+			recoveringQueue = true
 			executionErr = nil
 		}
 		if executionErr != nil {

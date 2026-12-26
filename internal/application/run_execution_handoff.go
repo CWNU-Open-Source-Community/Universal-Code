@@ -223,6 +223,9 @@ func (s *RunExecutionHandoffService) executeToNaturalBoundary(ctx context.Contex
 	return s.execute(ctx, request, continuationLimit)
 }
 
+// Marks only follow-up queue drain after a sealed model-output failure.
+type interactiveQueueRecoveryKey struct{}
+
 func (s *RunExecutionHandoffService) execute(ctx context.Context,
 	request ExecuteRunHandoffRequest, continuationLimit int,
 ) (ExecuteRunHandoffResult, error) {
@@ -242,6 +245,7 @@ func (s *RunExecutionHandoffService) execute(ctx context.Context,
 	if err != nil {
 		return ExecuteRunHandoffResult{}, apperror.Normalize(err)
 	}
+	recoveringQueue, _ := ctx.Value(interactiveQueueRecoveryKey{}).(bool)
 	replayedOperation := found
 	if found {
 		if err := validateRunExecutionHandoffReplay(handoff, normalized,
@@ -252,7 +256,8 @@ func (s *RunExecutionHandoffService) execute(ctx context.Context,
 			return ExecuteRunHandoffResult{Handoff: handoff,
 				Execution: executionResultFromHandoff(handoff), Replayed: true}, nil
 		}
-	} else {
+	}
+	if !found || recoveringQueue {
 		run, err := s.store.GetRun(ctx, normalized.RunID)
 		if err != nil {
 			return ExecuteRunHandoffResult{}, apperror.Normalize(err)
@@ -264,7 +269,17 @@ func (s *RunExecutionHandoffService) execute(ctx context.Context,
 			RunID: run.ID, SessionID: run.SessionID, RequestedBy: normalized.RequestedBy,
 			MaxSteps: normalized.MaxSteps, CreatedAt: time.Now().UTC(),
 		}
-		handoff, _, err = s.store.PrepareRunExecutionHandoff(ctx, operation)
+		prepare := s.store.PrepareRunExecutionHandoff
+		if recoveringQueue {
+			guarded, ok := s.store.(interface {
+				PrepareInteractiveRecoveryHandoff(context.Context, domain.RunExecutionHandoffOperation) (domain.RunExecutionHandoff, bool, error)
+			})
+			if !ok {
+				return ExecuteRunHandoffResult{}, apperror.New(apperror.CodeFailedPrecondition, "Queue recovery requires a verified interactive selection")
+			}
+			prepare = guarded.PrepareInteractiveRecoveryHandoff
+		}
+		handoff, _, err = prepare(ctx, operation)
 		if err != nil {
 			return ExecuteRunHandoffResult{}, apperror.Normalize(err)
 		}

@@ -19,6 +19,8 @@ func TestParseRootActionStrictJSON(t *testing.T) {
 
 	invalid := []string{
 		`{"version":"root_lifecycle.v1","action":"continue","message":"ok","extra":true}`,
+		`{"version":"root_lifecycle.v1","action":"wait","message":"work remains","reason":"ask","wait_cause":"turn_limit"}`,
+		`{"version":"root_lifecycle.v1","action":"wait","message":"work remains","reason":"ask","WaitCause":"turn_limit"}`,
 		`{"version":"root_lifecycle.v1","action":"finish","message":"done"}`,
 		"```json\n{\"version\":\"root_lifecycle.v1\",\"action\":\"continue\",\"message\":\"ok\"}\n```",
 		`{"version":"root_lifecycle.v1","action":"continue","message":"ok"} {}`,

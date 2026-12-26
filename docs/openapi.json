@@ -75230,6 +75230,9 @@
             "minLength": 1,
             "type": "string"
           },
+          "completion_unconfirmed": {
+            "type": "boolean"
+          },
           "final_message_id": {
             "maxLength": 256,
             "minLength": 1,

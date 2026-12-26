@@ -69,7 +69,7 @@ func (s *SQLiteStore) AdvanceSupervisorToolSegment(ctx context.Context, cp domai
 	now := time.Now().UTC()
 	// Noninteractive producers can use the same Code Thread facade.
 	// Keep their existing guard; only a verified operator input is exempt.
-	if !interactiveProductEntry(message.RequestedBy) {
+	if !domain.IsInteractiveThreadOperator(message.RequestedBy) {
 		action := domain.RootAction{Version: domain.RootLifecycleVersion, Kind: domain.RootActionContinue, Message: "Continue the current tool segment."}
 		action, err = evaluateSupervisorProgressTx(ctx, tx, run, current, action, action.Kind, now)
 		if err != nil || action.Kind != domain.RootActionContinue {

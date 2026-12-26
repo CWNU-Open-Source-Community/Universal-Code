@@ -1155,16 +1155,7 @@ func journaledOperatorEntryTx(ctx context.Context, tx *sql.Tx, cp domain.Supervi
 	if err != nil {
 		return false, err
 	}
-	return interactiveProductEntry(actor), nil
-}
-
-func interactiveProductEntry(actor string) bool {
-	switch actor {
-	case "http_thread_operator", "cli_thread_operator", "cli_exec_operator", "http_session_operator", "session_operator", "tui_operator":
-		return true
-	default:
-		return false
-	}
+	return domain.IsInteractiveThreadOperator(actor), nil
 }
 
 type supervisorModelTerminalOptions struct {
@@ -2216,9 +2207,11 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 		}
 	}
 	if action.Kind == domain.RootActionWait {
-		if err := appendSupervisorEventTx(ctx, tx, run, events.SupervisorRunWaitingEvent, "run_supervisor", run.ID, map[string]any{
-			"reason": action.Reason, "next_turn": current.NextTurn,
-		}); err != nil {
+		payload := map[string]any{"reason": action.Reason, "next_turn": current.NextTurn}
+		if action.WaitCause == domain.RootWaitTurnLimit {
+			payload["wait_cause"] = action.WaitCause
+		}
+		if err := appendSupervisorEventTx(ctx, tx, run, events.SupervisorRunWaitingEvent, "run_supervisor", run.ID, payload); err != nil {
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 		}
 	}

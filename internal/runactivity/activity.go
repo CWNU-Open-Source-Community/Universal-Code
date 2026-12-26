@@ -369,6 +369,12 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Title, base.Status = "模型协议修复失败", "failed"
 	case events.SupervisorRunWaitingEvent:
 		base.Title, base.Status = "Run 正在等待用户或依赖", "waiting"
+		if event.Source == "run_supervisor" && stringField(event.PayloadJSON, "wait_cause") == string(domain.RootWaitTurnLimit) {
+			// A trusted event carries the budget cause, never model prose.
+			// This result is display-only and cannot resume the Run.
+			base.Title, base.Status = "达到轮数上限，等待继续", "turn_limit_reached"
+			return base, true
+		}
 	case events.SupervisorRunCompletedEvent:
 		base.Title, base.Status = "Run 已完成", "completed"
 	case events.SupervisorRunFailedEvent:

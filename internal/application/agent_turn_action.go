@@ -119,6 +119,15 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 			action.Kind, action.Reason = domain.RootActionWait, unconfirmedReplyWaitReason
 			return agentRootActionEvaluation{action: action, recovery: rootActionRecovery, repairable: repairableRootResponse}
 		}
+		// A valid non-final reply on the last available turn is a budget stop,
+		// not a malformed response. Do not ask the provider to finish it.
+		if codeThread && structuredReply && protocolRepair == 0 &&
+			turn.Checkpoint.NextTurn >= turn.Run.Budget.MaxTurns {
+			action.Kind = domain.RootActionWait
+			action.Reason = "Turn limit reached before task completion."
+			action.WaitCause = domain.RootWaitTurnLimit
+			return agentRootActionEvaluation{action: action, recovery: rootActionRecovery, repairable: repairableRootResponse}
+		}
 		// An explicit continue is not a final reply. After tool work, require
 		// confirmation for legacy plain text too, without guessing from prose.
 		// Do not consume the input as if it had selected an end-of-reply.

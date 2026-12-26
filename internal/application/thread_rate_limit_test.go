@@ -13,7 +13,7 @@ import (
 
 func TestRateLimitEndsThreadWithSpecificRetryAdvice(t *testing.T) {
 	st, run, _, req := toolBoundaryFixture(t, domain.Budget{MaxTurns: 4})
-	req.RequestedBy = "cli_exec_operator"
+	req.RequestedBy = "http_thread_operator"
 	p := &boundaryJourneyProvider{respond: func(context.Context, llm.ChatRequest, int) (*llm.ChatResponse, error) {
 		return nil, &llm.ProviderError{Kind: llm.OutcomeRateLimited, Reason: llm.ProviderFailureRateLimit, StatusCode: 429, RetryAfter: time.Hour, Message: "private upstream body"}
 	}}

@@ -19,12 +19,19 @@ const (
 	RootActionWait     RootActionKind = "wait"
 )
 
+// RootWaitCause describes an application-owned wait boundary. It is not
+// part of the provider lifecycle JSON.
+type RootWaitCause string
+
+const RootWaitTurnLimit RootWaitCause = "turn_limit"
+
 type RootAction struct {
-	Version string         `json:"version"`
-	Kind    RootActionKind `json:"action"`
-	Message string         `json:"message"`
-	Summary string         `json:"summary,omitempty"`
-	Reason  string         `json:"reason,omitempty"`
+	Version   string         `json:"version"`
+	Kind      RootActionKind `json:"action"`
+	Message   string         `json:"message"`
+	Summary   string         `json:"summary,omitempty"`
+	Reason    string         `json:"reason,omitempty"`
+	WaitCause RootWaitCause  `json:"-"`
 }
 
 func (a RootAction) Validate() error {

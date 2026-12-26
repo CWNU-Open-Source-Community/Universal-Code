@@ -12,7 +12,7 @@ import (
 
 func TestRateLimitWaitsShareBudgetWithoutCallerDeadline(t *testing.T) {
 	st, _, _, req := toolBoundaryFixture(t, domain.Budget{MaxTurns: 4, TimeoutSeconds: 2})
-	req.RequestedBy = "cli_exec_operator"
+	req.RequestedBy = "http_thread_operator"
 	p := &boundaryJourneyProvider{respond: func(context.Context, llm.ChatRequest, int) (*llm.ChatResponse, error) {
 		return nil, &llm.ProviderError{Kind: llm.OutcomeRateLimited, Reason: llm.ProviderFailureRateLimit, StatusCode: 429, RetryAfter: 1250 * time.Millisecond}
 	}}
