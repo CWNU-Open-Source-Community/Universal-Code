@@ -118,6 +118,9 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		p.width = msg.Width
 		p.height = msg.Height
 	case tea.KeyMsg:
+		if terminalTooSmall(p.width, p.height) && msg.Type != tea.KeyCtrlC {
+			return p, nil
+		}
 		switch msg.String() {
 		case "ctrl+c", "esc", "q":
 			return p, tea.Quit
@@ -167,18 +170,18 @@ func (p *Picker) View() string {
 }
 
 func (p *Picker) Snapshot() string {
-	width := max(80, p.width)
-	height := max(16, p.height)
-	contentHeight := max(8, height-6)
-	header := headerStyle.Width(width).Render("Universal-Code  " + string(p.view))
-	content := p.renderSessions(width-4, contentHeight-2)
-	if p.view == pickerRuns {
-		content = p.renderRuns(width-4, contentHeight-2)
+	width, height := p.width, p.height
+	if terminalTooSmall(width, height) {
+		return resizeNotice(width, height)
 	}
-	panel := panelStyle.Width(width).Height(contentHeight).Render(content)
-	status := statusStyle.Width(width).Render(p.status)
-	footer := footerStyle.Width(width).Render(truncate(pickerFooterHelp(width), max(20, width-2)))
-	return lipgloss.JoinVertical(lipgloss.Left, header, panel, status, footer)
+	render := p.renderSessions
+	if p.view == pickerRuns {
+		render = p.renderRuns
+	}
+	return lipgloss.JoinVertical(lipgloss.Left,
+		bar(headerStyle, width, "Universal-Code  "+string(p.view)),
+		panelSize{width, height - 3}.render(render), bar(statusStyle, width, p.status),
+		bar(footerStyle, width, pickerFooterHelp(width)))
 }
 
 func (p *Picker) Refresh(ctx context.Context) error {
@@ -321,6 +324,7 @@ func (p *Picker) SelectedSessionModel(ctx context.Context) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
+	model.resize(p.width, p.height)
 	return model.WithActiveCallController(p.activeCalls), nil
 }
 
@@ -349,6 +353,7 @@ func (p *Picker) SelectedRunModel(ctx context.Context) (*Model, error) {
 	if projection, found := model.CurrentRunProjection(); !found || projection.RunID != run.ID {
 		return nil, errors.New("selected Run did not resolve to the expected TUI projection")
 	}
+	model.resize(p.width, p.height)
 	return model.WithActiveCallController(p.activeCalls), nil
 }
 
@@ -361,6 +366,7 @@ func (p *Picker) NewSessionModel(ctx context.Context) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
+	model.resize(p.width, p.height)
 	return model.WithActiveCallController(p.activeCalls), nil
 }
 
@@ -372,13 +378,22 @@ func (p *Picker) renderSessions(width int, height int) string {
 		lines = append(lines, "Press n to create a new session.")
 		return strings.Join(lines, "\n")
 	}
-	visible := max(1, height-1)
-	start := 0
-	if p.selected >= visible {
-		start = p.selected - visible + 1
+	budget := height - 1
+	if p.sessionsTruncated {
+		budget--
 	}
-	end := min(len(p.sessions), start+visible)
-	for i := start; i < end; i++ {
+	rows := func(i int) int {
+		if p.sessions[i].WorkspaceID != "" {
+			return 2
+		}
+		return 1
+	}
+	start, used := p.selected, rows(p.selected)
+	for start > 0 && used+rows(start-1) <= budget {
+		start--
+		used += rows(start)
+	}
+	for i := start; i < len(p.sessions) && len(lines)+rows(i) <= budget+1; i++ {
 		sess := p.sessions[i]
 		marker := " "
 		if !p.sessionSelectionLost && i == p.selected {

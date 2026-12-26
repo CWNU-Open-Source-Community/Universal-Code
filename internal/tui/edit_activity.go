@@ -194,8 +194,7 @@ func (m *Model) scrollEditDetail(delta int) {
 }
 
 func (m *Model) renderEditDetailScreen() string {
-	width := max(48, m.width)
-	height := max(14, m.height)
+	width, height := m.width, m.height
 	if len(m.runContext.FileEdits) == 0 {
 		m.editDetailOpen = false
 		return m.Snapshot()
@@ -203,8 +202,7 @@ func (m *Model) renderEditDetailScreen() string {
 	m.normalizeActivitySelection()
 	selected := m.runContext.FileEdits[m.selectedEdit]
 	preview := selected.Preview
-	header := headerStyle.Width(width).Render(truncate(
-		"Universal-Code  read-only diff  "+preview.Path, width-2))
+	header := bar(headerStyle, width, "Universal-Code  read-only diff  "+preview.Path)
 	meta := []string{
 		truncate(fmt.Sprintf("edit=%s status=%s redacted=%t", preview.ID,
 			preview.Status, preview.SecretsRedacted), width-4),
@@ -214,7 +212,9 @@ func (m *Model) renderEditDetailScreen() string {
 	if strings.TrimSpace(preview.Reason) != "" {
 		meta = append(meta, truncate("reason="+singleLine(preview.Reason), width-4))
 	}
-	bodyHeight := max(4, height-len(meta)-6)
+	panel := panelSize{width, height - 3}
+	_, rows := panel.inner()
+	bodyHeight := rows - len(meta)
 	maxStart := max(0, len(selected.DiffLines)-bodyHeight)
 	if m.editDetailScroll > maxStart {
 		m.editDetailScroll = maxStart
@@ -225,14 +225,13 @@ func (m *Model) renderEditDetailScreen() string {
 		diff = append(diff, truncate(line, width-4))
 	}
 	content := append(meta, diff...)
-	panel := panelStyle.Width(width).Height(height - 5).Render(strings.Join(content, "\n"))
+	body := panel.render(func(int, int) string { return strings.Join(content, "\n") })
 	statusText := fmt.Sprintf(
 		"read-only | lines %d-%d/%d | no approval or write authority",
 		m.editDetailScroll+1, end, len(selected.DiffLines))
-	status := statusStyle.Width(width).Render(truncate(statusText, max(20, width-2)))
-	footer := footerStyle.Width(width).Render(truncate(
-		"j/k or PgUp/PgDn scroll | Enter/b/Esc back | Ctrl+C quit", max(20, width-2)))
-	return lipgloss.JoinVertical(lipgloss.Left, header, panel, status, footer)
+	status := bar(statusStyle, width, statusText)
+	footer := bar(footerStyle, width, "j/k or PgUp/PgDn scroll | Enter/b/Esc back | Ctrl+C quit")
+	return lipgloss.JoinVertical(lipgloss.Left, header, body, status, footer)
 }
 
 func shortHash(value string) string {
