@@ -44,7 +44,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
   search = "", appliedSearch = "", searchPending = false, searchTooLong = false, onSearchChange, onSearchCompositionChange,
   searchResults = [], includeArchived = false, onIncludeArchivedChange, onSelectSearchResult,
   searchCurrentThread = false, onSearchCurrentThreadChange,
-  projectAction, onNewInProject, onEditProject, client, onMoveThread, movingThreadID = "", moveError = "",
+  projectAction, moreProjects, onNewInProject, onEditProject, client, onMoveThread, movingThreadID = "", moveError = "",
   executionFilter = "", onExecutionFilterChange,
   unreadThreadIDs, onReadStateChange,
   visible = true,
@@ -76,7 +76,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
   onSelectSearchResult?: (result: ThreadSearchResultView) => void;
   searchCurrentThread?: boolean;
   onSearchCurrentThreadChange?: (value: boolean) => void;
-  projectAction?: ReactNode;
+  projectAction?: ReactNode; moreProjects?: ReactNode;
   onNewInProject?: (projectID: string) => void;
   onEditProject?: (workspace: WorkspaceView) => void;
   client?: APIClient;
@@ -561,7 +561,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
         <PlugZap aria-hidden="true" size={16} />{t("连接与环境", "Connections and environment")}</button>}
       <button onClick={onOpenSettings} type="button"><Settings aria-hidden="true" size={16} />{t("设置", "Settings")}</button>
     </div>
-    {projectCandidate && onMoveThread && <ThreadProjectDialog thread={projectCandidate} workspaces={workspaces}
+    {projectCandidate && onMoveThread && <ThreadProjectDialog thread={projectCandidate} workspaces={workspaces} moreProjects={moreProjects}
       onClose={() => setProjectCandidate(null)} onMove={onMoveThread} />}
   </aside>;
 }
