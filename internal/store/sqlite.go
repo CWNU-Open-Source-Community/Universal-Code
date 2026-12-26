@@ -540,7 +540,8 @@ func migrationPlan() []migration {
 		migration{Version: 241, Name: "Native coding turn replay", Statements: supervisorCodingReplayStatements},
 		migration{Version: 242, Name: "Universal-Code input mounts, skill receipts and model routes", Statements: universalCodeIdentityStatements()},
 		migration{Version: 243, Name: "Separate Specialist tool feedback from transport retries", Statements: specialistToolFeedbackStatements})
-	return append(previous, migration{Version: 244, Name: "Apply selected Thread permissions at safe current Run boundaries", Statements: threadPermissionBoundaryStatements(previous)})
+	previous = append(previous, migration{Version: 244, Name: "Apply selected Thread permissions at safe current Run boundaries", Statements: threadPermissionBoundaryStatements(previous)})
+	return append(previous, migration{Version: 245, Name: "Index primary model starts and exact scheduled job times", Statements: transcriptAndScheduledIndexes})
 }
 
 func (s *SQLiteStore) SaveWorkspace(ctx context.Context, rec WorkspaceRecord) error {
