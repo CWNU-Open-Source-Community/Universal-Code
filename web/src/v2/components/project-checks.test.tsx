@@ -54,5 +54,5 @@ it("selects the prepared subdirectory for tests only after preparation becomes r
   rerender(ui("run-2"));
   expect(screen.getByRole("textbox", { name: /测试目录/ })).toHaveValue("");
   await waitFor(() => expect(client.listProjectActions).toHaveBeenCalledWith("run-2", ".", expect.any(AbortSignal)));
-  expect(screen.getByRole("button", { name: "运行测试" })).toBeDisabled();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "运行测试" })).not.toBeInTheDocument());
 });

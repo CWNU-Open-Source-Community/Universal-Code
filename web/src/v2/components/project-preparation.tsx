@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { APIRequestError, type APIClient } from "../../api/client";
-import { normalizePreparationTarget, projectPreparationIsActive, validProjectPreparationRequest,
+import { normalizePreparationTarget, projectPreparationIsActive, validPreparationTarget, validProjectPreparationRequest,
   type ProjectPreparationOperation, type ProjectPreparationRequest, type ProjectPreparationView } from "../../api/project-preparation";
 import { ErrorState } from "../../components/common";
 import { useLocale } from "../../lib/locale";
@@ -60,22 +60,49 @@ export interface ProjectPreparationPanelProps {
   disabled?: boolean;
   busy?: boolean;
   uncertain?: boolean;
+  operationReadPending?: boolean;
   operationReadFailed?: boolean;
+  blockers?: ReactNode;
+  emphasizePrepare?: boolean;
+  explicitInspection?: boolean;
+  inspectedTargetMismatch?: boolean;
   onPrepare: (selection: { allowedSources: string[]; runInstallScripts: boolean }) => void;
   onCancel: () => void;
-  onReconcile: () => void;
   onReadOperation: () => void;
 }
 
 /** Displays the Go-owned plan; a click passes the reviewed selections to its controller. */
 export function ProjectPreparationPanel({ view, operation, disabled = false, busy = false, uncertain = false,
-  operationReadFailed = false, onPrepare, onCancel, onReconcile, onReadOperation }: ProjectPreparationPanelProps) {
+  operationReadPending = false, operationReadFailed = false, blockers, emphasizePrepare = true, explicitInspection = false, inspectedTargetMismatch = false, onPrepare, onCancel, onReadOperation }: ProjectPreparationPanelProps) {
   const { t } = useLocale();
   const [allowedSources, setAllowedSources] = useState<string[]>([]);
   const [runInstallScripts, setRunInstallScripts] = useState(false);
   const active = operation ? projectPreparationIsActive(operation.state) : false;
-  const blocked = disabled || busy || active || uncertain || operationReadFailed;
+  const blocked = disabled || busy || active || uncertain || operationReadPending || operationReadFailed;
   const backend = environmentLabel(view.backend, t);
+  const hasSources = view.plan.sources.length > 0;
+  const supportsScripts = view.plan.ecosystem === "npm" || view.plan.ecosystem === "pnpm";
+  const noDownloads = view.plan.ready && view.cache.status === "ready" && view.cache.total_packages === 0;
+  const reason = view.reason === "开始编码以准备所选沙箱"
+    ? t("开始编码后可准备项目", "Start coding to prepare the selected sandbox")
+    : view.reason;
+  // The backend returns the same issue list as a joined reason for an
+  // incomplete plan. Keep all individual issues, not duplicate prose.
+  const displayReason = reason && !view.plan.issues.includes(reason) &&
+    reason !== view.plan.issues.join("; ") ? reason : "";
+  const canShowPrepare = !uncertain && !active && !operationReadPending && !operationReadFailed;
+  const canPrepare = canShowPrepare && view.available && !blocked;
+  const prepareInspected = canPrepare && inspectedTargetMismatch;
+  const showInspection = explicitInspection && canShowPrepare;
+  const showPlan = canPrepare || showInspection;
+  const showPermissions = canPrepare && (hasSources || supportsScripts);
+  const cacheOnly = canPrepare && hasSources && view.cache.total_packages > view.cache.cached_packages && allowedSources.length === 0;
+  const preparationNotes = (blockers || displayReason || cacheOnly || prepareInspected) ? <div className="v2-preparation-notes">
+    {prepareInspected && <p>{t("准备已检测目录：", "Prepare inspected directory: ")}<code>{view.target}</code></p>}
+    {blockers}
+    {displayReason && <p>{displayReason}</p>}
+    {cacheOnly && <p>{t("仅使用缓存", "Use cache only")}</p>}
+  </div> : null;
   const installCommand = runInstallScripts
     ? view.plan.install_command + (view.plan.ecosystem === "pnpm" ? "\npnpm --recursive rebuild --pending" : "\nnpm rebuild --offline") : view.plan.install_command;
   const stateLabel = (state: string) => ({
@@ -88,59 +115,68 @@ export function ProjectPreparationPanel({ view, operation, disabled = false, bus
   const installComplete = operation?.state === "ready";
   const terminalFailure = operation && ["failed", "cancelled", "interrupted"].includes(operation.state);
 
+  const cacheCount = view.plan.ready && view.cache.total_packages > 0
+    ? t(`已缓存 ${view.cache.cached_packages}/${view.cache.total_packages} 个包`,
+        `Cached ${view.cache.cached_packages}/${view.cache.total_packages} packages`) : "";
+  const meta = [backend, showInspection && view.plan.toolchain ? view.plan.toolchain : "",
+    view.plan.requested_version ? t(`项目要求：${view.plan.requested_version}`, `Project requirement: ${view.plan.requested_version}`) : "",
+    cacheCount || (showInspection && noDownloads ? t("无需下载依赖", "No downloads needed") : "")].filter(Boolean);
+
   return <div className="v2-preparation-plan">
-    <dl className="v2-preparation-facts">
-      <div><dt>{t("执行环境", "Environment")}</dt><dd>{backend || t("尚未配置", "Not configured")}</dd></div>
-      <div><dt>{t("工具链", "Toolchain")}</dt><dd>{view.plan.toolchain || t("尚未检测到", "Not detected")}
-        {view.plan.requested_version && <small>{t("项目要求：", "Project requirement: ")}{view.plan.requested_version}</small>}</dd></div>
-      <div><dt>{t("依赖缓存", "Dependency cache")}</dt><dd>{view.cache.status === "ready" ? t("可直接复用", "Ready to reuse")
-        : view.cache.status === "partial" ? t("部分可复用", "Partially cached") : t("尚无缓存", "Empty")}
-        <small>{t("已缓存 ", "Cached ")}{view.cache.cached_packages} / {view.cache.total_packages} {t("个包", "packages")}</small></dd></div>
-    </dl>
-    {view.plan.workspace_root && <p className="v2-delivery-muted">
+    {view.plan.workspace_root && view.plan.workspace_root !== view.target && <p className="v2-delivery-muted">
       {t("依赖安装目录：", "Dependency installation directory: ")}<code>{view.plan.workspace_root}</code>
-      {view.plan.workspace_root !== view.target && <>{t("。将准备整个工作区的依赖；测试仍在所选目录 ", ". Dependencies are prepared for the whole workspace; tests still run in ")}<code>{view.target}</code>{t(" 中运行。", ".")}</>}
+      {t("。将准备整个工作区的依赖；测试仍在所选目录 ", ". Dependencies are prepared for the whole workspace; tests still run in ")}
+      <code>{view.target}</code>{t(" 中运行。", ".")}
     </p>}
-    <details className="v2-preparation-sources">
-      <summary>{t("配置与锁文件", "Configuration and lockfiles")}</summary>
-      {view.plan.files.length > 0 ? <ul>{view.plan.files.map((file) => <li key={file.path}><code>{file.path}</code></li>)}</ul>
-        : <p>{t("此目录未检测到支持的项目文件。", "No supported project files were detected in this directory.")}</p>}
-    </details>
-    <div className="v2-preparation-commands" aria-label={t("检测出的项目命令", "Detected project commands")}>
-      <div><span>{t("安装依赖", "Install dependencies")}</span><code>{installCommand || t("未检测到安装命令", "No install command detected")}</code></div>
-      <div><span>{t("运行测试", "Run tests")}</span><code>{view.plan.test_command || t("未检测到测试命令", "No test command detected")}</code></div>
-    </div>
     {view.plan.issues.length > 0 && <div role="alert" className="v2-preparation-issues"><ul>{view.plan.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
-    {view.reason && <p className="v2-delivery-muted">{view.reason}</p>}
-    <fieldset className="v2-preparation-downloads" disabled={blocked || !view.available}>
-      <legend>{t("本次准备的依赖下载", "Dependency downloads for this preparation")}</legend>
-      <p>{t("下载授权仅适用于本次锁文件。", "Download authorization applies only to this lockfile.")}</p>
-      {view.plan.sources.length > 0 ? view.plan.sources.map((source) => <label key={source}>
-        <input type="checkbox" checked={allowedSources.includes(source)} onChange={(event) => setAllowedSources((current) =>
-          event.target.checked ? [...current, source] : current.filter((item) => item !== source))} />
-        <span>{t("允许下载：", "Allow downloads: ")}<code>{source}</code></span>
-      </label>) : <p>{t("此项目没有需要下载的依赖源。", "This project has no package sources to download from.")}</p>}
-      {(view.plan.ecosystem === "npm" || view.plan.ecosystem === "pnpm") && <label className="v2-preparation-scripts"><input type="checkbox" checked={runInstallScripts}
-        onChange={(event) => setRunInstallScripts(event.target.checked)} />
-        <span>{t("运行依赖的安装脚本（在", "Run dependency install scripts (in ")}{backend}{t("中）", ")")}</span></label>}
-      {view.plan.ecosystem === "pnpm" && <p>{t("安装脚本继续遵守项目的 pnpm 依赖构建白名单。", "Install scripts continue to respect the project's pnpm dependency build allowlist.")}</p>}
-    </fieldset>
-    <div className="v2-preparation-actions">
-      <button type="button" disabled={blocked || !view.available} onClick={() => onPrepare({ allowedSources, runInstallScripts })}>
+    {!canPrepare && preparationNotes}
+    {showPlan && <div className="v2-preparation-inspection">
+      {showInspection && inspectedTargetMismatch && !canPrepare && <p>{t("已检测目录：", "Inspected directory: ")}<code>{view.target}</code></p>}
+      {meta.length > 0 && <p className="v2-preparation-meta">{meta.join(" · ")}</p>}
+      {view.plan.files.length > 0 && (showInspection || hasSources) && <p className="v2-preparation-files">
+        <span>{t("配置与锁文件：", "Configuration and lockfiles: ")}</span>
+        {view.plan.files.map((file, index) => <span key={file.path}>{index > 0 && " · "}<code>{file.path}</code></span>)}
+      </p>}
+      {showInspection && !canPrepare && hasSources && <p className="v2-preparation-files">
+        {t("依赖来源：", "Dependency sources: ")}{view.plan.sources.map((source, index) => <span key={source}>{index > 0 && " · "}<code>{source}</code></span>)}
+      </p>}
+      {showPermissions && <fieldset className="v2-preparation-downloads" aria-label={hasSources
+        ? t("本次准备的依赖下载", "Dependency downloads for this preparation") : t("安装脚本授权", "Install script permission")}>
+        {hasSources && <legend>{t("下载授权仅适用于本次锁文件。", "Download authorization applies only to this lockfile.")}</legend>}
+        {view.plan.sources.map((source) => <label key={source}>
+          <input type="checkbox" checked={allowedSources.includes(source)} onChange={(event) => setAllowedSources((current) =>
+            event.target.checked ? [...current, source] : current.filter((item) => item !== source))} />
+          <span>{t("允许下载：", "Allow downloads: ")}<code>{source}</code></span>
+        </label>)}
+        {supportsScripts && <label className="v2-preparation-scripts"><input type="checkbox" checked={runInstallScripts}
+          onChange={(event) => setRunInstallScripts(event.target.checked)} />
+          <span>{backend ? t(`运行依赖的安装脚本（在${backend}中）`, `Run dependency install scripts (in ${backend})`)
+            : t("运行依赖的安装脚本", "Run dependency install scripts")}</span></label>}
+        {view.plan.ecosystem === "pnpm" && <p>{t("安装脚本继续遵守项目的 pnpm 依赖构建白名单。", "Install scripts continue to respect the project's pnpm dependency build allowlist.")}</p>}
+      </fieldset>}
+      {(installCommand || showInspection && view.plan.test_command) && <div className="v2-preparation-commands" aria-label={t("检测出的项目命令", "Detected project commands")}>
+        {installCommand && <div className="v2-preparation-install-review"><span>{t("安装：", "Install: ")}</span><code>{installCommand}</code></div>}
+        {showInspection && view.plan.test_command && <div><span>{t("测试：", "Test: ")}</span><code>{view.plan.test_command}</code></div>}
+      </div>}
+    </div>}
+    {canPrepare && <div className="v2-preparation-footer">
+      {preparationNotes}
+      <button className={emphasizePrepare ? "v2-preparation-primary" : "v2-preparation-secondary"}
+        type="button" onClick={() => onPrepare({ allowedSources, runInstallScripts })}>
         {terminalFailure ? t("重新准备项目", "Prepare project again") : t("准备项目", "Prepare project")}</button>
-      {allowedSources.length === 0 && <span>{t("使用缓存准备", "Prepare from cache")}</span>}
-      {uncertain && <button type="button" disabled={disabled || busy} onClick={onReconcile}>{t("确认上次准备", "Check previous preparation")}</button>}
-    </div>
-    {uncertain && <p role="status">{t("上次准备请求的结果尚未确认。确认时会核对原请求。", "The previous preparation outcome is unconfirmed. Checking uses the original request.")}</p>}
-    {operationReadFailed && <div role="alert"><p>{t("无法读取准备进度。", "Could not read preparation progress.")}</p>
-      <button type="button" onClick={onReadOperation}>{t("重试读取进度", "Retry reading progress")}</button></div>}
+    </div>}
+    {operationReadPending && <p role="status">{t("正在读取准备进度…", "Reading preparation progress…")}</p>}
+    {operationReadFailed && <div className="v2-preparation-recovery"><p role="alert">{t("无法读取准备进度。", "Could not read preparation progress.")}</p>
+      <div className="v2-preparation-actions"><button className={uncertain ? "v2-preparation-secondary" : "v2-preparation-primary"} type="button" onClick={onReadOperation}>{t("重试读取进度", "Retry reading progress")}</button></div></div>}
     {operation && <section className="v2-preparation-progress" aria-label={t("项目准备进度", "Project preparation progress")}>
-      <div className="v2-delivery-heading"><h3 role="status" aria-live="polite">{stateLabel(operation.state)}</h3>
+      <div className="v2-delivery-heading"><div><h3 role="status" aria-live="polite">{stateLabel(operation.state)}</h3>
+        <small className="v2-preparation-operation-target">{t("准备目录：", "Preparation directory: ")}<code>{operation.target}</code></small></div>
         {operation.can_cancel && <button type="button" disabled={disabled || busy} onClick={onCancel}>{t("取消准备", "Cancel preparation")}</button>}</div>
       <ol>
         <li><span>{t("确认项目与锁文件", "Review project and lockfiles")}</span><strong>{t("已确认", "Reviewed")}</strong></li>
-        <li><span>{t("获取依赖", "Fetch dependencies")}</span><strong>{operation.completed_packages} / {operation.total_packages}
-          {fetchComplete ? t("，已完成", ", complete") : operation.state === "downloading" ? t("，获取中", ", fetching") : ""}</strong></li>
+        <li><span>{t("获取依赖", "Fetch dependencies")}</span><strong>{operation.total_packages === 0 ? t("无需下载", "No downloads needed")
+          : <>{operation.completed_packages} / {operation.total_packages}
+            {fetchComplete ? t("，已完成", ", complete") : operation.state === "downloading" ? t("，获取中", ", fetching") : ""}</>}</strong></li>
         <li><span>{t("在当前环境安装", "Install in the selected environment")}</span><strong>{installComplete ? t("已完成", "Complete")
           : operation.state === "installing" ? t("安装中", "Installing") : operation.job ? stateLabel(operation.state) : t("待安装", "Waiting")}</strong></li>
       </ol>
@@ -148,15 +184,16 @@ export function ProjectPreparationPanel({ view, operation, disabled = false, bus
       <p className="v2-delivery-muted">{t("复用 ", "Reused ")}{operation.cache_hits}{t(" 个缓存包；下载 ", " cached packages; downloaded ")}
         {new Intl.NumberFormat().format(operation.downloaded_bytes)} {t("字节", "bytes")}</p>
       {operation.error && <p role="alert">{operation.error}</p>}
-      {operation.job && <details className="v2-preparation-output" open={operation.state === "failed"}>
-        <summary>{t("安装命令输出", "Install command output")}{operation.job.exit_code !== undefined
-          ? ` (${t("退出码", "exit code")} ${operation.job.exit_code})` : ""}</summary>
-        <pre>{operation.job.stdout || t("暂无标准输出。", "No standard output yet.")}</pre>
+      {operation.job && (operation.job.stdout || operation.job.stderr || operation.job.exit_code !== undefined ||
+        operation.job.stdout_truncated || operation.job.stderr_truncated) && <div className="v2-preparation-output">
+        <p>{t("安装命令输出", "Install command output")}{operation.job.exit_code !== undefined
+          ? ` (${t("退出码", "exit code")} ${operation.job.exit_code})` : ""}</p>
+        {operation.job.stdout && <pre>{operation.job.stdout}</pre>}
         {operation.job.stderr && <pre aria-label={t("标准错误", "Standard error")}>{operation.job.stderr}</pre>}
         {(operation.job.stdout_truncated || operation.job.stderr_truncated) && <p>{t("此处显示保留的部分输出。", "The retained portion of output is shown.")}</p>}
-      </details>}
-      <details><summary>{t("准备记录", "Preparation record")}</summary><p>{t("准备：", "Preparation: ")}<code>{operation.id}</code></p>
-        <p>Run <code>{operation.run_id}</code></p>{operation.job && <p>Job <code>{operation.job.id}</code></p>}</details>
+      </div>}
+      <p className="v2-preparation-record">{t("准备：", "Preparation: ")}<code>{operation.id}</code> ·
+        {" Run "}<code>{operation.run_id}</code>{operation.job && <> · Job <code>{operation.job.id}</code></>}</p>
     </section>}
   </div>;
 }
@@ -204,9 +241,18 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   live.current.client = client;
   live.current.working = working;
   useEffect(() => { live.current.mounted = true; return () => { live.current.mounted = false; }; }, []);
-  const [target, setTarget] = useState(attempt?.body.target ?? ".");
-  const [draftTarget, setDraftTarget] = useState(target);
+  const [inspectedTarget, setTarget] = useState(attempt?.body.target ?? ".");
+  const [draftTarget, setDraftTarget] = useState(inspectedTarget);
+  const [inspectionRequest, setInspectionRequest] = useState<{ target: string; previousUpdates: number }>();
+  const [leftReceipt, setLeftReceipt] = useState<string>();
+  const uncertain = Boolean(attempt && !attempt.operationID && !attempt.released);
+  const followingReceipt = Boolean(attempt?.operationID && attempt.key !== leftReceipt);
+  // Retain the actual submitted target throughout confirmation and progress.
+  // Once a receipt is terminal, the ordinary local draft becomes editable
+  // again; explicitly inspecting it leaves the receipt's directory.
+  const target = attempt && (uncertain || followingReceipt) ? attempt.body.target : inspectedTarget;
   const [localError, setLocalError] = useState("");
+  const [directoryError, setDirectoryError] = useState(false);
   const submitting = useRef(false);
   const plan = useQuery({ queryKey: preparationKey(client, runID, target),
     queryFn: ({ signal }) => client.getProjectPreparation(runID, target, signal), retry: false });
@@ -215,9 +261,9 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     queryFn: ({ signal }) => client.getProjectPreparationOperation(runID, latestID!, signal),
     enabled: Boolean(latestID), retry: false, refetchOnMount: "always",
     refetchInterval: (query) => query.state.data && projectPreparationIsActive(query.state.data.state) ? 1500 : false });
-  const result = operation.data ?? plan.data?.latest;
-  const uncertain = Boolean(attempt && !attempt.operationID && !attempt.released);
+  const result = operation.data ?? (plan.data?.latest?.id === latestID ? plan.data?.latest : undefined);
   const active = Boolean(result && projectPreparationIsActive(result.state));
+  const operationPending = Boolean(latestID && !result && !operation.isError);
   const terminalID = result && !projectPreparationIsActive(result.state) ? result.id : undefined;
   const preparedTarget = result?.state === "ready" ? result.target : undefined;
   const baseURL = client.baseURL;
@@ -353,51 +399,88 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     if (!live.current.mounted || live.current.client !== client || live.current.working || !client.hasControl || !client.hasRunExecution) return;
     cancel.mutate({ id: result.id, key });
   }
-  return <section className="v2-task-delivery v2-project-preparation" aria-label={t("准备项目", "Prepare project")}>
-    <div className="v2-delivery-heading"><h2>{t("准备项目", "Prepare project")}</h2>
-      <button type="button" disabled={plan.isFetching} onClick={() => void plan.refetch()}>{t("刷新检测", "Refresh detection")}</button></div>
-    <form className="v2-preparation-target" onSubmit={(event) => {
-      event.preventDefault();
-      let next: string;
-      try { next = normalizePreparationTarget(draftTarget || "."); }
-      catch (error) { setLocalError(error instanceof Error ? error.message : t("请输入项目内的相对目录。", "Enter a relative directory within the project.")); return; }
-      setLocalError("");
-      setDraftTarget(next);
-      if (next === target) void plan.refetch(); else setTarget(next);
-    }}><label>{t("项目目录", "Project directory")}<input value={draftTarget} disabled={active || uncertain || prepare.isPending}
-      onChange={(event) => setDraftTarget(event.target.value)} placeholder=". / web" />
-      <small>{t("填写项目内的相对目录，留空使用根目录。", "Enter a relative directory within the project; leave empty for its root.")}</small></label>
-      <button type="submit" disabled={active || uncertain || prepare.isPending || plan.isFetching}>{t("检测目录", "Inspect directory")}</button></form>
-    {plan.isPending && <p role="status">{t("正在检测项目…", "Inspecting project…")}</p>}
-    {plan.isError && <ErrorState error={plan.error} />}
+  const fieldID = useId();
+  const rememberInspection = (directory: string) => setInspectionRequest({ target: directory,
+    previousUpdates: queries.getQueryState(preparationKey(client, runID, directory))?.dataUpdateCount ?? 0 });
+  const explicitInspection = inspectionRequest?.target === target && plan.isSuccess && !plan.isFetching &&
+    plan.data?.target === target &&
+    (queries.getQueryState(preparationKey(client, runID, target))?.dataUpdateCount ?? 0) > inspectionRequest.previousUpdates;
+  const directoryLocked = active || uncertain || prepare.isPending || operationPending || (followingReceipt && operation.isError);
+  const rawDraft = draftTarget || ".";
+  const inspectedDraft = validPreparationTarget(rawDraft) ? normalizePreparationTarget(rawDraft) : undefined;
+  const dirty = inspectedDraft !== target;
+  const emphasizeInspect = !directoryLocked && !operation.isError &&
+    (dirty || !plan.data?.plan.ready || plan.isError || (!explicitInspection && (!plan.data?.available || disabled)));
+  const blockers = working || !client.hasControl || !client.hasRunExecution || damaged ? <>
     {working && <p role="status">{t("代理正在执行，暂停后可准备项目。", "The agent is working. Pause it to prepare the project.")}</p>}
     {(!client.hasControl || !client.hasRunExecution) && <p>{t("当前连接可查看准备记录，运行准备需要命令执行权限。", "This connection can view preparation records; preparing requires execution control.")}</p>}
     {damaged && <p role="alert">{t("保存的准备请求无法读取，请先核对准备记录。", "The saved preparation request could not be read. Check preparation records first.")}</p>}
-    {localError && <p role="alert">{localError}</p>}
-    {prepare.isError && <ErrorState error={prepare.error} />}
-    {cancel.isError && <ErrorState error={cancel.error} />}
-    {prepare.isPending && <p role="status">{t("正在提交准备请求…", "Submitting preparation…")}</p>}
-    {uncertain && (!plan.data || plan.isError) && <div role="status"><p>{t("上次准备请求的结果尚未确认。", "The previous preparation outcome is unconfirmed.")}</p>
-      <button type="button" disabled={disabled || prepare.isPending} onClick={() => { if (attempt) submit(attempt); }}>
-        {t("确认上次准备", "Check previous preparation")}</button></div>}
-    {canRelease && <div>
-      <p>{t("原请求已不满足准备条件。结束本地核对不会取消或重发请求，也不能证明它从未执行。",
-        "The original request no longer meets the preparation conditions. Ending this local check neither cancels nor resubmits it and does not prove it never ran.")}</p>
-      <button type="button" disabled={prepare.isPending || disabled} onClick={() => void releaseLocalCheck()}>
-        {t("结束本地核对并重新检测", "End local check and inspect again")}</button>
+  </> : null;
+  return <section className="v2-task-delivery v2-project-preparation" aria-labelledby={fieldID + "-heading"}>
+    <h2 id={fieldID + "-heading"}>{t("项目准备", "Project preparation")}</h2>
+    <form className="v2-preparation-target" onSubmit={(event) => {
+      event.preventDefault();
+      if (plan.isFetching) return;
+      if (directoryLocked) { void plan.refetch(); return; }
+      if (inspectedDraft === undefined) {
+        setDirectoryError(true);
+        return;
+      }
+      setDirectoryError(false);
+      setLocalError("");
+      rememberInspection(inspectedDraft);
+      setDraftTarget(inspectedDraft);
+      if (followingReceipt) setLeftReceipt(attempt?.key);
+      setTarget(inspectedDraft);
+      if (inspectedDraft === target) void plan.refetch();
+    }}>
+      <label htmlFor={fieldID}>{t("目录", "Directory")}</label>
+      <input id={fieldID} aria-label={t("项目目录", "Project directory")} value={directoryLocked ? target : draftTarget} disabled={directoryLocked}
+        onChange={(event) => {
+          const value = event.target.value;
+          setDraftTarget(value);
+          if (validPreparationTarget(value || ".")) setDirectoryError(false);
+        }} placeholder={t("留空使用根目录", "Project root if empty")} />
+      <button type="submit" className={emphasizeInspect ? "v2-preparation-primary" : "v2-preparation-secondary"} disabled={plan.isFetching}>{directoryLocked
+        ? t("刷新检测", "Refresh detection") : t("检测目录", "Inspect directory")}</button>
+      {directoryError && !directoryLocked && inspectedDraft === undefined && <p role="alert">
+        {t("请输入项目内的相对目录。", "Enter a relative directory within the project.")}</p>}
+      {dirty && !directoryLocked && <button className="v2-preparation-refresh" type="button" disabled={plan.isFetching}
+        onClick={() => { rememberInspection(target); void plan.refetch(); }}>{t("刷新已检测目录：", "Refresh inspected directory: ")}<code>{target}</code></button>}
+      {plan.isPending && <p role="status">{t("正在检测项目…", "Inspecting project…")}</p>}
+      {plan.isError && <ErrorState error={plan.error} />}
+    </form>
+    {!plan.data && blockers}
+    {(localError || prepare.isError || cancel.isError || prepare.isPending || uncertain) && <div className="v2-preparation-recovery">
+      {localError && <p role="alert">{localError}</p>}
+      {prepare.isError && <ErrorState error={prepare.error} />}
+      {cancel.isError && <ErrorState error={cancel.error} />}
+      {prepare.isPending && <p role="status">{t("正在提交准备请求…", "Submitting preparation…")}</p>}
+      {uncertain && !prepare.isPending && <>
+        <p role="status">{canRelease
+          ? t("准备结果未确认。结束核对不会取消或重发任务。", "The preparation outcome is unknown. Ending this check does not cancel or resubmit the task.")
+          : t("上次准备的结果尚未确认。", "The previous preparation outcome is unknown.")}</p>
+        <div className="v2-preparation-actions">
+          <button className="v2-preparation-primary" type="button" disabled={disabled} onClick={() => { if (attempt) submit(attempt); }}>
+            {t("确认上次准备", "Check previous preparation")}</button>
+          {canRelease && <button type="button" disabled={disabled} onClick={() => void releaseLocalCheck()}>
+            {t("结束本地核对并重新检测", "End local check and inspect again")}</button>}
+        </div>
+      </>}
     </div>}
-    {validHistory(history) && (history.length > 0 || attempt?.released) && <details aria-label={t("已结束的本地核对", "Ended local checks")}>
-      <summary>{t("已结束的本地核对", "Ended local checks")}</summary>
+    {validHistory(history) && (history.length > 0 || attempt?.released) && <section className="v2-preparation-history" aria-label={t("已结束的本地核对", "Ended local checks")}>
+      <h3>{t("已结束的本地核对", "Ended local checks")}</h3>
       <ul>{[...history.filter((item) => item.key !== attempt?.key), ...(attempt?.released ? [attempt] : [])].map((item) => <li key={item.key}>
         <code>{item.body.target}</code> · <code>{item.key}</code> · {item.operationID
           ? <code>{item.operationID}</code> : item.pendingReplies?.length === 0 && !item.unconfirmed
             ? t("提交均已被拒绝", "All submissions were rejected") : t("结果仍未确认", "Outcome still unconfirmed")}
       </li>)}</ul>
-    </details>}
+    </section>}
     {plan.data && <ProjectPreparationPanel key={plan.data.plan.fingerprint} view={plan.data} operation={result}
-      disabled={disabled || plan.isError} busy={prepare.isPending || cancel.isPending} uncertain={uncertain && !plan.isError}
-      operationReadFailed={operation.isError} onReadOperation={() => void operation.refetch()}
-      onCancel={stop} onReconcile={() => { if (attempt) submit(attempt); }}
+      disabled={disabled || plan.isError} busy={prepare.isPending || cancel.isPending} uncertain={uncertain} blockers={blockers} emphasizePrepare={!emphasizeInspect}
+      explicitInspection={explicitInspection} inspectedTargetMismatch={dirty}
+      operationReadPending={operationPending} operationReadFailed={operation.isError} onReadOperation={() => void operation.refetch()}
+      onCancel={stop}
       onPrepare={(selection) => submit({ runID, key: "project-preparation-" + crypto.randomUUID(), body: {
         version: "project-preparation.v1", target, expected_fingerprint: plan.data!.plan.fingerprint,
         allowed_sources: [...selection.allowedSources].sort(), run_install_scripts: selection.runInstallScripts, confirm_execution: true,

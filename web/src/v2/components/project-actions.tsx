@@ -143,6 +143,9 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
       return t("当前环境未找到工具：", "Tool not found in this environment: ") + reason.slice("project command toolchain is unavailable: ".length);
     return reason;
   };
+  const testReason = actions.data?.actions.find((action) => action.slot === "test")?.reason;
+  const formatReason = actions.data?.actions.find((action) => action.slot === "format")?.reason;
+  const sharedReason = testReason && testReason === formatReason ? testReason : undefined;
   return <section className="v2-task-delivery v2-project-actions" aria-label={t("项目测试与格式化", "Project tests and formatting")}>
     <div className="v2-delivery-heading"><h2>{t("项目测试与格式化", "Project tests and formatting")}</h2>
       <button type="button" disabled={actions.isFetching || inspectedTarget === undefined} onClick={() => {
@@ -158,6 +161,7 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
     {recoveryError === "invalid" && <p role="alert">{t("保存的运行请求无法读取，请先到命令记录核对。", "The saved request could not be read. Check command history first.")}</p>}
     {recoveryError === "unavailable" && <p role="alert">{t("无法读取本机运行记录，请刷新动作后重试。", "Could not read local execution history. Refresh actions and try again.")}</p>}
     {localError && <p role="alert">{localError}</p>}
+    {sharedReason && <p className="v2-delivery-muted">{reasonLabel(sharedReason)}</p>}
     <div className="v2-project-action-forms">
       {(["test", "format"] as const).map((slot) => {
         const action = actions.data?.actions.find((item) => item.slot === slot);
@@ -170,23 +174,24 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
           submit({ runID, slot, target: directory ? inspectedTarget! : targets.format, key: "project-action-" + crypto.randomUUID() });
         }}>
           <h3>{slot === "test" ? t("测试", "Tests") : t("格式化", "Formatting")}</h3>
-          {action?.command_id ? <><code>{action.command_id}</code>{!action.configured && <small>{t("根据项目文件检测", "Detected from project files")}</small>}</>
-            : action && <p>{t("此目录未检测到项目动作。", "No project action detected in this directory.")}</p>}
+          {action?.command_id ? (action.available || action.configured) && <p><code>{action.command_id}</code>
+            {!action.configured && <> · <small>{t("根据项目文件检测", "Detected from project files")}</small></>}</p>
+            : action && <p>{t("未检测到命令", "No command detected")}</p>}
           {(directory || action?.command_id) && <label>
-            {directory ? t("测试目录（留空使用项目根目录）", "Test directory (empty for project root)") : t("要格式化的文件", "File to format")}
+            {directory ? t("测试目录（相对路径，留空为项目根目录）", "Test directory (relative path, empty for project root)") : t("要格式化的文件（相对路径）", "File to format (relative path)")}
             <input value={directory ? testDirectory : targets.format} required={needsFile} disabled={active || working}
+              aria-label={directory ? t("测试目录", "Test directory") : t("要格式化的文件", "File to format")}
               placeholder={directory ? "web" : "internal/example.go"}
               onChange={(event) => {
                 if (directory && onTestTargetChange) onTestTargetChange(event.target.value);
                 else setTargets((current) => ({ ...current, [slot]: event.target.value }));
               }} />
-            <small>{t("填写相对于项目目录的路径。", "Enter a path relative to the project directory.")}</small>
           </label>}
-          {action?.reason && <p className="v2-delivery-muted">{reasonLabel(action.reason)}</p>}
-          <button type="submit" disabled={!ready || !available || active || execute.isPending || working || !client.hasControl ||
+          {action?.reason && action.reason !== sharedReason && <p className="v2-delivery-muted">{reasonLabel(action.reason)}</p>}
+          {(!action || action.command_id) && <button type="submit" disabled={!ready || !available || active || execute.isPending || working || !client.hasControl ||
             !client.hasRunExecution || (needsFile && targets.format === "")}>
             {slot === "test" ? t("运行测试", "Run tests") : t("格式化文件", "Format file")}
-          </button>
+          </button>}
         </form>;
       })}
     </div>
