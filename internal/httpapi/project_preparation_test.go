@@ -6,11 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 )
 
 type preparationControllerStub struct {
 	starts, cancels int
+	prepareErr      error
 	request         application.PrepareProjectRequest
 }
 
@@ -20,6 +22,9 @@ func (*preparationControllerStub) Inspect(_ context.Context, runID, target strin
 func (s *preparationControllerStub) Prepare(_ context.Context, r application.PrepareProjectRequest) (application.ProjectPreparationView, error) {
 	s.starts++
 	s.request = r
+	if s.prepareErr != nil {
+		return application.ProjectPreparationView{}, s.prepareErr
+	}
 	return application.ProjectPreparationView{ProtocolVersion: application.ProjectPreparationProtocolVersion, RunID: r.RunID, Target: r.Target, Latest: &application.ProjectPreparationOperationView{ID: "prep-saved", State: "pending"}}, nil
 }
 func (*preparationControllerStub) GetOperation(_ context.Context, runID, id string) (application.ProjectPreparationOperationView, error) {
@@ -69,4 +74,17 @@ func TestProjectPreparationHTTPRequiresExplicitControlAndPreservesSourceChoice(t
 		t.Fatal("read-only API advertised execution")
 	}
 	assertAPIError(t, performControlPathRequest(t, f.api, path, "prep-disabled", strings.NewReader(body)), http.StatusNotFound, "NOT_FOUND")
+}
+
+func TestProjectPreparationHTTPPreservesPlanChangedReason(t *testing.T) {
+	f := newAPIFixture(t)
+	controller := &preparationControllerStub{}
+	f.api.projectPreparationController = controller
+	f.api.runExecutionEnabled = true
+	path := "/api/v1/runs/" + f.run.ID + "/project-preparation"
+	body := `{"version":"project-preparation.v1","target":".","expected_fingerprint":"` + strings.Repeat("a", 64) + `","allowed_sources":[],"confirm_execution":true,"run_install_scripts":false}`
+	for _, code := range []apperror.Code{apperror.CodePreparationPlanChanged, apperror.CodeConflict} {
+		controller.prepareErr = apperror.New(code, "synthetic admission decision")
+		assertAPIError(t, performControlPathRequest(t, f.api, path, "qa-plan-receipt-case", strings.NewReader(body)), http.StatusConflict, string(code))
+	}
 }

@@ -283,7 +283,7 @@ func (s *ProjectPreparationService) Prepare(ctx context.Context, r PrepareProjec
 		return view, apperror.New(apperror.CodeInvalidArgument, "installation scripts require npm or pnpm preparation")
 	}
 	if r.Target != plan.Target || r.ExpectedFingerprint != plan.Fingerprint {
-		return view, apperror.New(apperror.CodeConflict, "项目文件已变化，请重新检测并确认依赖源")
+		return view, apperror.New(apperror.CodePreparationPlanChanged, "项目文件已变化，请重新检测并确认依赖源")
 	}
 	if !slices.IsSorted(r.AllowedSources) || len(slices.Compact(slices.Clone(r.AllowedSources))) != len(r.AllowedSources) {
 		return view, apperror.New(apperror.CodeInvalidArgument, "package source selection must be unique and sorted")

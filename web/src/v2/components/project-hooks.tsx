@@ -20,17 +20,20 @@ function ProjectHooksForTask({ client, threadID }: ProjectHooksProps) {
     onSuccess: (view) => queries.setQueryData(key, view),
     onSettled: () => { void queries.invalidateQueries({ queryKey: key }); } });
   const view = state.data, busy = state.isFetching || review.isPending;
+  const simpleEmpty = view?.state === "not_configured" && view.hooks.length === 0 &&
+    ["项目尚未配置自动格式化或结束前测试。", "项目尚未配置自动动作。"].includes(view.message);
   const canReview = client.hasControl && !busy && !state.isError && Boolean(view?.fingerprint);
   const labels = { not_configured: t("尚未配置", "Not configured"), needs_review: t("等待首次审阅", "First review required"),
     trusted: t("已信任当前配置", "Current configuration trusted"), changed: t("配置已变化", "Configuration changed"), disabled: t("已停用", "Disabled") };
 
   return <section className="v2-task-delivery v2-project-hooks" aria-label={t("项目自动动作", "Project automatic actions")}>
-    <div className="v2-delivery-heading"><h2>{t("项目自动动作", "Project automatic actions")}</h2>
+    <div className="v2-delivery-heading"><div className="v2-project-hooks-heading"><h2>{t("项目自动动作", "Project automatic actions")}</h2>
+      {simpleEmpty && <span role="status">{labels.not_configured}</span>}</div>
       <button type="button" disabled={busy} onClick={() => { review.reset(); void state.refetch(); }}>{t("刷新配置", "Refresh configuration")}</button></div>
     {state.isLoading && <p role="status">{t("正在读取项目自动动作…", "Reading project automatic actions…")}</p>}
     {state.isError && <ErrorState error={state.error} />}
     {view && <>
-      <div className="v2-project-hooks-state"><strong role="status">{labels[view.state]}</strong><span>{view.message}</span></div>
+      {!simpleEmpty && <div className="v2-project-hooks-state"><strong role="status">{labels[view.state]}</strong><span>{view.message}</span></div>}
       {view.hooks.length > 0 && <ul className="v2-project-hooks-list">{view.hooks.map((hook) => <li key={hook.event}>
         <strong>{hook.event === "after_edit" ? t("编辑后格式化", "Format after edits") : t("结束前测试", "Test before finishing")}</strong>
         <span>{t("注册动作", "Registered action")} <code>{hook.command_id}</code></span>
