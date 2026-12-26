@@ -221,14 +221,10 @@ func (a *API) threadTranscript(request *http.Request, threadID string) (any, *Pa
 	if err != nil {
 		return nil, nil, err
 	}
-	source, err := a.store.ListThreadTranscriptSourceBefore(request.Context(), threadID,
-		pageRequest.BeforeOrdinal, pageRequest.BeforeSequence, pageRequest.Limit+1)
+	source, hasMore, err := a.store.ListThreadTranscriptSourcePage(request.Context(), threadID,
+		pageRequest.BeforeOrdinal, pageRequest.BeforeSequence, pageRequest.Limit)
 	if err != nil {
 		return nil, nil, err
-	}
-	hasMore := len(source) > pageRequest.Limit
-	if hasMore {
-		source = source[:pageRequest.Limit]
 	}
 	buildSource := make([]threadtranscript.Source, 0, len(source))
 	peerStore, _ := a.store.(interface {
