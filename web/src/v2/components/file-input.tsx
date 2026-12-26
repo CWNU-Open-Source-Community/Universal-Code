@@ -50,7 +50,9 @@ function TextAttachmentPreview({ client, file, onClose, onRestore, returnFocusRe
       {query.isPending && <p role="status">{t("正在读取文本…", "Loading text…")}</p>}
       {query.isError && <p role="alert">{t("无法预览此文件，请下载原文件查看。", "Cannot preview this file. Download the original to view it.")}</p>}
       {query.data !== undefined && <pre tabIndex={0}>{query.data.slice(0, 65536)}</pre>}
-      {query.data !== undefined && query.data.length > 65536 && <p>{t("预览已截断；下载或放回正文会保留完整内容。", "Preview shortened. Downloading or restoring keeps the full content.")}</p>}
+      {query.data !== undefined && query.data.length > 65536 && <p>{onRestore
+        ? t("预览已截断；下载或放回正文会保留完整内容。", "Preview shortened. Downloading or restoring keeps the full content.")
+        : t("预览已截断；可下载原文件查看完整内容。", "Preview shortened. Download the original file to view the full content.")}</p>}
       <footer><span>{bytesLabel(file.byte_size)}</span>
         {onRestore && <button className="primary" type="button" disabled={query.data === undefined}
           onClick={() => { if (query.data !== undefined) { onRestore(query.data); onClose(); } }}>{t("放回正文", "Restore to message")}</button>}
@@ -70,7 +72,18 @@ function AttachmentCard({ client, file, onRemove, onRestore, locked }: {
   const [copied, setCopied] = useState(false);
   const reference = { workspace_id: file.workspace_id, attachment_id: file.id };
   const previewTrigger = useRef<HTMLButtonElement>(null);
-  const canPreview = /^text\/(plain|markdown)(?:;|$)/i.test(file.mime_type);
+  // The upload receipt classifies the bytes; browser-supplied MIME types can
+  // be missing for source files, or say text even when the original is binary.
+  const canPreview = file.readability === "text" || file.readability === "partial_text";
+  // Viewing source as plain text does not make it a composer text attachment.
+  const composerTextFormat = /^text\/(plain|markdown)(?:;|$)/i.test(file.mime_type);
+  const openFromMenu = () => {
+    if (canPreview) { setPreview(true); return; }
+    // A mislabeled text file used to open only inside the preview. Do not
+    // switch that action to a native external opener when the receipt rejects it.
+    if (composerTextFormat) { setError(t("此文件不是可预览的文本；可下载原文件。", "This file cannot be previewed as text. Download the original file instead.")); return; }
+    return resourceAction(reference, "open");
+  };
   const download = async () => {
     if (busy) return;
     setBusy(true); setError("");
@@ -110,10 +123,10 @@ function AttachmentCard({ client, file, onRemove, onRestore, locked }: {
     {native && <button type="button" className="v2-composer-icon" aria-label={t(`文件操作 ${file.name}`, `File actions ${file.name}`)} aria-haspopup="menu" onClick={(event) => {
       const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.right - 248, y: rect.bottom, trigger: event.currentTarget });
     }}><MoreHorizontal size={16} /></button>}
-    {menu && <ResourceMenu position={menu} items={fileMenuItems(reference, () => canPreview ? setPreview(true) : resourceAction(reference, "open"), t)}
+    {menu && <ResourceMenu position={menu} items={fileMenuItems(reference, openFromMenu, t)}
       onClose={() => setMenu(null)} onResult={(message, failed) => { if (failed) setError(message); else if (message === t("已复制文件", "File copied")) setCopied(true); }} />}
     {preview && <TextAttachmentPreview client={client} file={file} onClose={() => setPreview(false)}
-      onRestore={locked ? undefined : onRestore} returnFocusRef={previewTrigger} />}
+      onRestore={locked || !composerTextFormat ? undefined : onRestore} returnFocusRef={previewTrigger} />}
   </div>;
 }
 export function V2FileAttachments({ client, attachments, onRemove, onRestore, pendingIDs = [] }: {
