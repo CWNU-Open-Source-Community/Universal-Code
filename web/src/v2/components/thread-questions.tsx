@@ -1,7 +1,7 @@
+import { ArrowUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { InquirySelect } from "./inquiry-select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { APIClient } from "../../api/client";
+import { APIRequestError, type APIClient } from "../../api/client";
 import { isRecord } from "../../api/client/validation";
 import type { components } from "../../api/schema";
 import { useLocale } from "../../lib/locale";
@@ -82,21 +82,42 @@ function QuestionForm({ group, canAnswer, draftKey, submit }: { group: QuestionR
   const { t } = useLocale();
   const formID = useId();
   const [draft, setDraft] = useV2PersistentState<unknown>(draftKey, null);
-  const edit = (id: string, change: Partial<AnswerInput>) => setDraft((current: unknown) => ({
-    ...(isRecord(current) ? current : {}), [id]: { ...answerInput(current, id), ...change },
-  }));
+  const [missing, setMissing] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  return <form aria-labelledby={`${formID}-question-0`} className="v2-approval-card v2-mcp-input v2-thread-inquiry" onSubmit={async (event) => {
+  const [error, setError] = useState<{ message: string; invalidReply: boolean } | null>(null);
+  const edit = (id: string, change: Partial<AnswerInput>) => {
+    setDraft((current: unknown) => ({
+      ...(isRecord(current) ? current : {}), [id]: { ...answerInput(current, id), ...change },
+    }));
+    if (missing === id && (change.choice || change.text?.trim())) setMissing("");
+    setError((current) => current?.invalidReply ? null : current);
+  };
+  const hasTextAnswer = group.questions.some((q) => !q.options?.length || (canAnswer && answerInput(draft, q.id).choice === "custom"));
+  const shortcutID = `${formID}-shortcuts`;
+  const lastQuestionIndex = group.questions.length - 1;
+  const lastQuestion = group.questions[lastQuestionIndex];
+  const lastChoiceMissing = !hasTextAnswer && canAnswer && !!lastQuestion?.options?.length && missing === lastQuestion.id && !answerInput(draft, lastQuestion.id).choice;
+  return <form noValidate data-expanded={hasTextAnswer} aria-labelledby={`${formID}-question-0`} className="v2-approval-card v2-mcp-input v2-thread-inquiry" onSubmit={async (event) => {
     event.preventDefault();
     if (!canAnswer || sending) return;
+    const fields = Array.from(event.currentTarget.elements);
+    const blank = fields.find((field): field is HTMLTextAreaElement | HTMLInputElement =>
+      (field instanceof HTMLTextAreaElement && !field.disabled && !field.value.trim()) ||
+      (field instanceof HTMLInputElement && !field.disabled && field.type === "radio" &&
+        !fields.some((other) => other instanceof HTMLInputElement && other.name === field.name && other.checked)));
+    if (blank) { setMissing(blank.dataset.questionId ?? ""); blank.focus(); return; }
+    setMissing("");
     const answers = Object.fromEntries(group.questions.map((q) => {
       const { choice, text } = answerInput(draft, q.id);
       return [q.id, q.options?.length && choice !== "custom" && choice !== "" ? q.options[Number(choice)] : text.trim()];
     }));
-    setError(""); setSending(true);
+    setError(null); setSending(true);
     try { await submit(answers); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : t("未能提交答复。", "Could not submit this reply.")); }
+    catch (cause) {
+      const invalidReply = cause instanceof APIRequestError && cause.status === 400 && cause.code === "INVALID_ARGUMENT" && cause.message === "invalid question reply";
+      setError({ invalidReply, message: invalidReply ? t("请检查回答后再提交。", "Check your answers and submit again.")
+        : cause instanceof Error ? cause.message : t("未能提交答复。", "Could not submit this reply.") });
+    }
     finally { setSending(false); }
   }}>
     <div className="v2-inquiry-fields">
@@ -106,33 +127,49 @@ function QuestionForm({ group, canAnswer, draftKey, submit }: { group: QuestionR
         const questionID = `${formID}-question-${index}`;
         const answerID = `${formID}-answer-${index}`;
         const custom = options.length > 0 && choice === "custom";
+        const textVisible = !options.length || custom;
         const customLabel = custom ? t("你的回答", "Your answer") : undefined;
+        const missingChoice = missing === q.id && options.length > 0 && !choice;
+        const missingText = missing === q.id && (!options.length || custom) && !text.trim();
+        const errorID = `${answerID}-error`;
         return <div className="v2-inquiry-field" key={q.id}>
-          <label className="v2-approval-question" htmlFor={answerID} id={questionID}>{q.question}</label>
-          <div className="v2-inquiry-controls">
-            {options.length > 0 && <InquirySelect id={answerID} required disabled={!canAnswer || sending} value={choice}
-              onChange={(e) => edit(q.id, { choice: e.currentTarget.value })}>
-              <option value="">{t("请选择", "Choose an option")}</option>
-              {options.map((option, optionIndex) => <option value={optionIndex} key={option}>{option}</option>)}
-              <option value="custom">{t("自行填写", "Write an answer")}</option>
-            </InquirySelect>}
-            {(!options.length || custom) && <textarea aria-describedby={custom ? questionID : undefined} aria-label={customLabel}
-              id={custom ? undefined : answerID} placeholder={customLabel} required rows={2}
-              disabled={!canAnswer || sending} value={text} maxLength={16384}
+          {options.length > 0 ? <fieldset className="v2-inquiry-choice-set" aria-invalid={missingChoice || undefined}>
+            <legend className="v2-approval-question" id={questionID}>{q.question}</legend>
+            <div className="v2-inquiry-options">
+              {[...options.map((option, optionIndex) => ({ label: option, value: String(optionIndex) })),
+                { label: t("自行填写", "Write an answer"), value: "custom" }].map((option) =>
+                <label className="v2-inquiry-option" key={option.value}>
+                  <input type="radio" name={answerID} data-question-id={q.id} required value={option.value}
+                    checked={choice === option.value} disabled={!canAnswer || sending} aria-invalid={missingChoice || undefined}
+                    aria-describedby={missingChoice ? errorID : undefined} onChange={() => edit(q.id, { choice: option.value })} />
+                  <span>{option.label}</span>
+                </label>)}
+            </div>
+          </fieldset> : <label className="v2-approval-question" htmlFor={answerID} id={questionID}>{q.question}</label>}
+          <div className="v2-inquiry-text-expand" data-open={textVisible} inert={!textVisible} aria-hidden={!textVisible || undefined}>
+            <div className="v2-inquiry-text-clip"><div className="v2-inquiry-controls"><textarea data-question-id={q.id} aria-invalid={missingText || undefined} aria-keyshortcuts="Enter Shift+Enter"
+              aria-describedby={[custom && questionID, missingText && errorID, textVisible && canAnswer && shortcutID].filter(Boolean).join(" ") || undefined} aria-label={customLabel}
+              id={!options.length ? answerID : undefined} placeholder={t("你的回答", "Your answer")} required={textVisible} rows={3}
+              disabled={!textVisible || !canAnswer || sending} tabIndex={textVisible ? undefined : -1} value={text} maxLength={16384}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
                   event.nativeEvent.isComposing || event.keyCode === 229) return;
                 event.preventDefault();
                 if (!event.repeat) event.currentTarget.form?.requestSubmit();
-              }} onChange={(e) => edit(q.id, { text: e.currentTarget.value })} />}
+              }} onChange={(e) => edit(q.id, { text: e.currentTarget.value })} /></div></div>
           </div>
+          {(missingText || (missingChoice && !(lastChoiceMissing && index === lastQuestionIndex))) && <p id={errorID} role="alert">{missingChoice
+            ? t("请选择一个选项。", "Choose an option.") : t("请填写回答。", "Enter an answer.")}</p>}
         </div>;
       })}
+      {error && hasTextAnswer && <p role="alert">{error.message}</p>}
     </div>
-    {error && <p role="alert">{error}</p>}
+    {(lastChoiceMissing || (error && !hasTextAnswer)) && <div className="v2-inquiry-feedback">
+      {lastChoiceMissing && <p id={`${formID}-answer-${lastQuestionIndex}-error`} role="alert">{t("请选择一个选项。", "Choose an option.")}</p>}
+      {error && !hasTextAnswer && <p role="alert">{error.message}</p>}
+    </div>}
     {canAnswer && <footer className="v2-approval-actions">
-      {group.questions.some((q) => !q.options?.length || answerInput(draft, q.id).choice === "custom") &&
-        <small>{t("Enter 提交，Shift+Enter 换行。", "Enter submits; Shift+Enter adds a line.")}</small>}
-      <button type="submit" className="primary" disabled={sending}>{t("提交答复", "Submit reply")}</button></footer>}
+      {hasTextAnswer && <small id={shortcutID} className="sr-only v2-inquiry-shortcuts">{t("Enter 提交，Shift+Enter 换行。", "Enter submits; Shift+Enter adds a line.")}</small>}
+      <button type="submit" className="v2-send-button" disabled={sending} aria-label={t("提交答复", "Submit reply")} title={t("提交答复", "Submit reply")}><ArrowUp aria-hidden="true" size={19} /></button></footer>}
   </form>;
 }

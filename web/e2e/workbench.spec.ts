@@ -86,7 +86,7 @@ async function askOfficeFormat(page: Page) {
   await expect(page.getByRole("button", { name: "下载文件 部门预算.xlsx" })).toBeEnabled();
   await page.getByRole("textbox", { name: "开始新对话" }).fill("请先确认交付格式，再转换部门预算并展示首页。");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  const select = page.getByRole("combobox", { name: "交付格式？", exact: true });
+  const select = page.getByRole("group", { name: "交付格式？", exact: true });
   await expect(select).toBeVisible();
   await page.reload();
   await reconnect(page);
@@ -100,7 +100,7 @@ async function checkQuestionLayout(page: Page, select: Locator, info: TestInfo) 
   const composer = dock.locator(".v2-shared-composer .v2-composer-surface");
   const textElements = {
     message: page.locator(".v2-user-markdown").getByText("请先确认交付格式，再转换部门预算并展示首页。", { exact: true }),
-    question: card.locator("label").first(), choice: select, answer: card.getByRole("textbox", { name: "你的回答" }),
+    question: card.locator("legend").first(), choice: select.getByText("PDF", { exact: true }), answer: card.getByRole("textbox", { name: "你的回答" }),
     submit: card.getByRole("button", { name: "提交答复" }),
   };
   const samples = [];
@@ -151,9 +151,9 @@ test("structured questions keep an unfinished custom answer across reload in the
   const conversation = page.url();
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-universal-code-theme", "light");
-  await select.selectOption({ label: "PDF" });
+  await select.getByRole("radio", { name: "PDF", exact: true }).check();
   await page.screenshot({ path: info.outputPath("inquiry-options.png"), animations: "disabled" });
-  await select.selectOption({ label: "自行填写" });
+  await select.getByRole("radio", { name: "自行填写", exact: true }).check();
   const answer = page.getByRole("textbox", { name: "你的回答", exact: true });
   await answer.fill("保留原文件，");
   await page.reload();
@@ -187,7 +187,7 @@ test("Office deliveries persist in the original conversation", async ({ page }, 
   test.setTimeout(120_000);
   const select = await askOfficeFormat(page);
   const conversation = page.url();
-  await select.selectOption({ label: "PDF" });
+  await select.getByRole("radio", { name: "PDF", exact: true }).check();
   await select.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("ask-user.png") });
   await page.getByRole("button", { name: "提交答复", exact: true }).click();
