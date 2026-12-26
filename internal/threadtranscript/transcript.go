@@ -73,6 +73,9 @@ type Source struct {
 	CreatedAt            time.Time
 	Event                *events.Event
 	Task                 *Task
+	// A partial page can start after its producing model call. This is the
+	// public identity only, not an additional event in the transcript.
+	PageModelStart *runactivity.ModelCallIdentity
 }
 
 type Item struct {
@@ -237,14 +240,8 @@ func Build(threadID string, source []Source) ([]Item, error) {
 		return nil, fmt.Errorf("thread transcript accepts at most %d source records", MaxSourceRecords)
 	}
 	ordered := append([]Source(nil), source...)
-	// The run's latest producing model call, so a durable reply projected from a
-	// SessionMessageEvent can inherit the model identity and attempt of the call it closed.
-	type producingModelCall struct {
-		attemptID    string
-		modelAttempt int
-		model        string
-	}
-	modelCallByRun := map[string]producingModelCall{}
+	var activeModel *runactivity.ModelCallIdentity
+	var activeRun string
 	slices.SortFunc(ordered, func(left, right Source) int {
 		if order := cmp.Compare(left.Ordinal, right.Ordinal); order != 0 {
 			return order
@@ -256,6 +253,9 @@ func Build(threadID string, source []Source) ([]Item, error) {
 	for index, record := range ordered {
 		if err := validateSource(record); err != nil {
 			return nil, err
+		}
+		if record.RunID != activeRun {
+			activeRun, activeModel = record.RunID, record.PageModelStart
 		}
 		if index > 0 && (record.Ordinal < previousOrdinal ||
 			(record.Ordinal == previousOrdinal && record.Sequence <= previousSequence)) {
@@ -295,41 +295,24 @@ func Build(threadID string, source []Source) ([]Item, error) {
 			// The final durable reply is a SessionMessageEvent without attempt
 			// or model identity; inherit the run's latest producing model call so
 			// the web narrative attributes the reply to the exact model that generated it.
-			if projected.Kind == runactivity.KindModelCall && item.AgentID == "" {
-				call := modelCallByRun[record.RunID]
-				if projected.ModelAttempt != 0 && projected.ModelAttempt != call.modelAttempt {
-					call = producingModelCall{
-						attemptID:    projected.AttemptID,
-						modelAttempt: projected.ModelAttempt,
-						model:        projected.Model,
-					}
-				} else {
-					if projected.AttemptID != "" {
-						call.attemptID = projected.AttemptID
-					}
-					if projected.ModelAttempt != 0 {
-						call.modelAttempt = projected.ModelAttempt
-					}
-					if projected.Model != "" {
-						call.model = projected.Model
-					}
+			if record.Event.Type == events.ModelStartedEvent && record.Event.Source == "model_gateway" {
+				var payload struct {
+					Purpose string `json:"purpose"`
 				}
-				if call.attemptID != "" || call.model != "" {
-					modelCallByRun[record.RunID] = call
+				if json.Unmarshal([]byte(record.Event.PayloadJSON), &payload) == nil && payload.Purpose == "" {
+					activeModel = &runactivity.ModelCallIdentity{AttemptID: projected.AttemptID, ModelAttempt: projected.ModelAttempt, Model: projected.Model}
 				}
 			}
-			if item.Kind == runactivity.KindModelUpdate && item.Source == runactivity.SourceModel {
-				if call, ok := modelCallByRun[record.RunID]; ok {
-					if item.AttemptID == "" {
-						item.AttemptID = call.attemptID
-					}
-					if item.ModelAttempt == 0 {
-						item.ModelAttempt = call.modelAttempt
-					}
-					if item.Model == "" {
-						item.Model = call.model
-					}
+			if item.Kind == runactivity.KindModelUpdate && item.Source == runactivity.SourceModel && activeModel != nil &&
+				(item.AttemptID == "" || item.AttemptID == activeModel.AttemptID) &&
+				(item.ModelAttempt == 0 || item.ModelAttempt == activeModel.ModelAttempt) {
+				if item.AttemptID == "" {
+					item.AttemptID = activeModel.AttemptID
 				}
+				if item.ModelAttempt == 0 {
+					item.ModelAttempt = activeModel.ModelAttempt
+				}
+				item.Model = activeModel.Model
 			}
 			items = append(items, item)
 		}
