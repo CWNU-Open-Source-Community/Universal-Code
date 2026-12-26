@@ -195,6 +195,61 @@ describe("WorkspaceExplorer", () => {
     expect(client.workspaceExplore).toHaveBeenLastCalledWith("workspace-1", "README.md", expect.any(AbortSignal));
   });
 
+  it("keeps the submitted result set and unsubmitted search text across file-tab navigation", async () => {
+    const client = searchableClient();
+    client.workspaceSearch.mockResolvedValue({ results: [
+      ...searchSnapshot(2, "README.md").results, ...searchSnapshot(1, "notes.txt").results,
+    ], truncated: false });
+    const user = userEvent.setup();
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queries}><MirroredExplorer client={client} initialPath="." /></QueryClientProvider>);
+
+    await searchFor(user, "automated");
+    const input = await screen.findByRole("searchbox");
+    await user.clear(input);
+    await user.type(input, "new query not submitted");
+    await user.click(screen.getByRole("button", { name: /README.md.*line 2/ }));
+    expect(await screen.findByText("Positioned at line 2")).toBeVisible();
+    expect(screen.getByRole("searchbox")).toHaveValue("new query not submitted");
+    await user.click(screen.getByRole("button", { name: /notes.txt.*line 1/ }));
+    expect(await screen.findByText("Positioned at line 1")).toBeVisible();
+    expect(client.workspaceSearch).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Close search results" }));
+    expect(screen.queryByRole("region", { name: "Workspace search results" })).toBeNull();
+  });
+
+  it.each(["loading", "failed"])("keeps other hits reachable while the selected file read is %s", async (state) => {
+    const client = searchableClient();
+    let failRead!: (reason: Error) => void;
+    client.workspaceExplore.mockImplementation(async (_workspaceID, path = ".") => {
+      if (path === "gone.txt") return await new Promise((_, reject) => { failRead = reject; });
+      return path === "." ? directorySnapshot() : { ...fileSnapshot(), path };
+    });
+    client.workspaceSearch.mockResolvedValue({ results: [
+      ...searchSnapshot(1, "gone.txt").results, ...searchSnapshot(2, "README.md").results,
+    ], truncated: false });
+    const user = userEvent.setup();
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queries}><MirroredExplorer client={client} initialPath="." /></QueryClientProvider>);
+    await searchFor(user, "automated");
+    const gone = await screen.findByRole("button", { name: /gone.txt.*line 1/ });
+    await user.click(gone);
+    expect(screen.getByRole("button", { name: /README.md.*line 2/ })).toBeEnabled();
+    expect(gone).toHaveFocus();
+    if (state === "failed") {
+      failRead(new Error("File no longer exists"));
+      expect(await screen.findByText("Unable to read Workspace files")).toBeVisible();
+      expect(gone).toHaveFocus();
+    }
+    await user.click(screen.getByRole("button", { name: /README.md.*line 2/ }));
+    expect(await screen.findByText("Positioned at line 2")).toBeVisible();
+    if (state === "loading") failRead(new Error("Previous file no longer exists"));
+    expect(screen.queryByText("Unable to read Workspace files")).toBeNull();
+    expect(screen.getByRole("searchbox")).toHaveValue("automated");
+    expect(client.workspaceSearch).toHaveBeenCalledTimes(1);
+    expect(client.workspaceExplore.mock.calls.map(([, path]) => path)).toEqual([".", "gone.txt", "README.md"]);
+  });
+
   it("clears a previous hit for filename results and ordinary directory navigation", async () => {
     const client = searchableClient();
     const user = userEvent.setup();
@@ -245,9 +300,15 @@ describe("WorkspaceExplorer", () => {
     expect(await screen.findByText("Positioned at line 2")).toBeInTheDocument();
     view.rerender(explorer("workspace-1", "run-1", 1));
     expect(await screen.findByText("Positioned at line 1")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.queryByRole("region", { name: "Workspace search results" })).toBeNull();
+    await searchFor(user, "automated");
     view.rerender(explorer("workspace-2", "run-2"));
     await waitFor(() => expect(client.workspaceExplore).toHaveBeenLastCalledWith("workspace-2", "README.md", expect.any(AbortSignal)));
     expect(view.container.querySelector(".is-highlighted")).not.toBeInTheDocument();
+    expect(await screen.findByRole("searchbox")).toHaveValue("");
+    expect(screen.queryByRole("region", { name: "Workspace search results" })).toBeNull();
+    expect(client.workspaceSearch.mock.calls.every(([workspace]) => workspace === "workspace-1")).toBe(true);
   });
 
   it("changes neither file nor line until unsaved edits allow the search navigation", async () => {
