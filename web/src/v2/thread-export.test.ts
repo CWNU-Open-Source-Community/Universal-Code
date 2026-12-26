@@ -47,6 +47,43 @@ it("preserves each assistant part and paragraph join while suppressing a repeate
   }
 });
 
+it.each(["Same reply", "Different reply"])("preserves an intervening tool activity as an export boundary (%s)", async (after) => {
+  const before = item("before", 1, "model");
+  const tool = item("tool", 2, "harness", { kind: "tool_call", activity_type: "execute", tool_name: "command_run",
+    detail: "private tool output" });
+  const end = item("after", 3, "model");
+  const repeated = item("repeated", 4, "model");
+  const bodies: Record<string, string> = { before: "Same reply", after, repeated: after };
+  // The newest page is read first; the tool can be in the older page.
+  const getPage = vi.fn(async (_path: string, _query: unknown, cursor: string) =>
+    cursor ? page([before, tool]) : page([end, repeated], "older"));
+  const get = vi.fn(async (path: string) => {
+    const message_id = path.split("/").at(-1)!;
+    return { message_id, content: bodies[message_id] };
+  });
+  const result = await readThreadExport(clientOf(getPage, get), "thread-1", new AbortController().signal, t);
+  expect(result.map((entry) => entry.text)).toEqual(["Same reply", after]);
+  expect(get.mock.calls.map(([path]) => path.split("/").at(-1))).toEqual(["before", "after", "repeated"]);
+  for (const format of ["text", "markdown"] as const) {
+    const role = format === "markdown" ? "## Assistant" : "Assistant";
+    expect(formatThreadExport("Export", result, format, t)).toBe(
+      `${format === "markdown" ? "# " : ""}Export\n\n${role}\n\nSame reply\n\n---\n\n${role}\n\n${after}\n`);
+  }
+});
+
+it("does not fetch or export model-like delivery receipts, or split on hidden lifecycle rows", async () => {
+  const items = [item("one", 1, "model"), item("hidden", 2, "harness", {
+    activity_type: "message", kind: "harness_status", title: "Agent 回合开始",
+  }), item("receipt", 3, "harness", {
+    activity_type: "delivery", kind: "plan", title: "Receipt", detail: "internal receipt",
+  }), item("two", 4, "model")];
+  const get = vi.fn(async (path: string) => ({ message_id: path.split("/").at(-1), content: "Public body" }));
+  const result = await readThreadExport(clientOf(vi.fn(async () => page(items)), get),
+    "thread-1", new AbortController().signal, t);
+  expect(result.map((entry) => entry.text)).toEqual(["Public body"]);
+  expect(get.mock.calls.map(([path]) => path.split("/").at(-1))).toEqual(["one", "two"]);
+});
+
 it("keeps the first saved body's whitespace when a duplicate ending differs only in whitespace", async () => {
   const first = "    done();  \n";
   const entries = [item("first", 1, "model"), item("repeated", 2, "model")];
