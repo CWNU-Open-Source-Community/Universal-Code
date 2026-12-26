@@ -76,3 +76,29 @@ func (a RootAction) Validate() error {
 	}
 	return nil
 }
+
+// PlainReplyAction accepts a bounded legacy public answer, never a protocol fragment.
+func PlainReplyAction(raw string) (RootAction, bool) {
+	if len(raw) > 64*1024 || !utf8.ValidString(raw) {
+		return RootAction{}, false
+	}
+	message := strings.TrimSpace(raw)
+	if message == "" {
+		return RootAction{}, false
+	}
+	lower := strings.ToLower(message)
+	if strings.HasPrefix(message, "{") || strings.HasPrefix(message, "[") ||
+		strings.HasPrefix(message, `"`) || strings.HasPrefix(message, "```") ||
+		strings.Contains(lower, RootLifecycleVersion) {
+		return RootAction{}, false
+	}
+	action := RootAction{
+		Version: RootLifecycleVersion,
+		Kind:    RootActionContinue,
+		Message: message,
+	}
+	if err := action.Validate(); err != nil {
+		return RootAction{}, false
+	}
+	return action, true
+}

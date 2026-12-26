@@ -203,11 +203,14 @@ func (s *SQLiteStore) GetThreadExecutionFacts(ctx context.Context,
 			 AND (checkpoint.phase = 'turn_failed'
 			 OR (checkpoint.phase = 'turn_started' AND NOT EXISTS
 				(SELECT 1 FROM tool_approvals approval WHERE approval.run_id = run.id AND approval.status = 'pending'))))
-		 OR EXISTS (SELECT 1 FROM run_execution_handoff_operations operation
-			WHERE operation.run_id = run.id AND NOT EXISTS
-				(SELECT 1 FROM run_execution_handoff_results result WHERE result.operation_id = operation.id))
 		 OR EXISTS (SELECT 1 FROM thread_message_intents intent
-			WHERE intent.thread_id = thread.id AND intent.message_id IS NULL AND intent.rejected = 0))
+			WHERE intent.thread_id = thread.id AND intent.message_id IS NULL AND intent.rejected = 0)),
+		EXISTS (SELECT 1 FROM run_execution_handoff_operations operation
+			WHERE operation.run_id=run.id AND NOT EXISTS
+			(SELECT 1 FROM run_execution_handoff_results result WHERE result.operation_id=operation.id)),
+		COALESCE((SELECT expires_at FROM run_execution_leases lease
+			WHERE lease.run_id=run.id AND lease.status='active'
+			 AND EXISTS (SELECT 1 FROM run_mode_snapshots mode WHERE mode.run_id=run.id AND mode.surface='code')),'')
 		FROM threads thread JOIN runs run
 		 ON run.id = COALESCE(NULLIF(thread.active_run_id, ''), thread.last_run_id)
 		WHERE thread.id IN (`+strings.Join(placeholders, ",")+`)`, args...)
@@ -218,9 +221,14 @@ func (s *SQLiteStore) GetThreadExecutionFacts(ctx context.Context,
 	for rows.Next() {
 		var id string
 		var fact domain.ThreadExecutionFacts
-		if err := rows.Scan(&id, &fact.RunID, &fact.RunStatus, &fact.PendingApproval, &fact.Unsettled); err != nil {
+		var open bool
+		var expires string
+		if err := rows.Scan(&id, &fact.RunID, &fact.RunStatus, &fact.PendingApproval, &fact.Unsettled, &open, &expires); err != nil {
 			return nil, err
 		}
+		fact.Unsettled = fact.Unsettled || open
+		expiry := parseTS(expires)
+		fact.InterruptedOwner = open && !fact.PendingApproval && fact.RunStatus == domain.RunRunning && !expiry.IsZero() && !expiry.After(time.Now().UTC())
 		if !domain.ValidRunStatus(fact.RunStatus) {
 			return nil, errors.New("Thread execution facts Run status is invalid")
 		}

@@ -129,7 +129,12 @@ func TestSessionGoalRespectsWaitAndRunTurnBudget(t *testing.T) {
 				return nil, nil
 			}
 			turns, _ := generatedThreadServices(st, p, nil)
-			submitHistoryRecall(t, turns, run.ID, "goal-boundary-"+tc.name, "Track the release goal until the release has been checked.")
+			res, runErr := turns.Execute(t.Context(), application.ExecuteThreadTurnRequest{Version: domain.ThreadMessageProtocolVersion, ThreadID: domain.InitialThreadID(run.ID), Content: "Track the release goal until the release has been checked.", OperationKey: "goal-boundary-" + tc.name, RequestedBy: "test_operator"})
+			if tc.wait {
+				assertHistoryRecallSettled(t, res, runErr)
+			} else if runErr == nil || res.Execution == nil || res.Execution.Handoff.Result == nil || res.Execution.Handoff.Result.ErrorCode != "resource_exhausted" {
+				t.Fatalf("goal budget must be visibly exhausted, not successfully finished: result=%+v err=%v", res.Execution, runErr)
+			}
 			goal, err := st.GetSessionGoal(t.Context(), run.ID)
 			if err != nil || n != 2 || goal == nil || goal.Status != "active" {
 				t.Fatalf("goal = %+v, calls=%d, %v", goal, n, err)

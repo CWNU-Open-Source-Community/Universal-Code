@@ -409,6 +409,8 @@ func (s *RunExecutionHandoffService) executeSelectionWithLease(ctx context.Conte
 		errorCode = strings.ToLower(string(apperror.CodeOf(executionErr)))
 		if errors.Is(executionErr, errSupervisorContextWindow) {
 			execution.StopReason = domain.ThreadFailureContextWindowExceeded
+		} else if errorCode == strings.ToLower(string(apperror.CodeResourceExhausted)) && llm.ProviderErrorReason(executionErr) == llm.ProviderFailureRateLimit {
+			execution.StopReason = domain.ThreadFailureProviderRateLimit
 		} else if llm.ProviderErrorReason(executionErr) == llm.ProviderFailureOutputLimit {
 			execution.StopReason = domain.ThreadFailureOutputLimit
 		} else if errors.Is(executionErr, errSupervisorFullPermissionNotReady) {
@@ -438,6 +440,17 @@ func (s *RunExecutionHandoffService) executeSelectionWithLease(ctx context.Conte
 		return apperror.Normalize(completeErr)
 	}
 	handoff.Result = &result
+	explicitThread, _ := ctx.Value(explicitThreadRecoveryKey{}).(bool)
+	if takeover, _ := ctx.Value(executionLeaseTakeoverKey{}).(bool); explicitThread && takeover &&
+		result.Status == domain.RunExecutionHandoffCompleted && result.CommittedCount == len(handoff.Items) {
+		if receipts, ok := s.store.(interface {
+			ReconcileCoveredRunHandoffs(context.Context, domain.RunExecutionLease, string) error
+		}); ok {
+			// The new receipt is already durable even if reconciliation cannot
+			// be proved. Never repeat work to repair a historical receipt.
+			_ = receipts.ReconcileCoveredRunHandoffs(completeCtx, lease, handoff.Operation.ID)
+		}
+	}
 	return nil
 }
 

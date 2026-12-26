@@ -237,3 +237,44 @@ func TestThreadTurnConsumesAcceptedQueueOnceAtNextBoundary(t *testing.T) {
 		t.Fatalf("accepted message retry re-executed the model: calls=%d err=%v", provider.calls, err)
 	}
 }
+
+func TestThreadQueueSealedFailureBelongsOnlyToItsOwnRequest(t *testing.T) {
+	provider := &gatedThreadProvider{started: make(chan struct{}), release: make(chan struct{}),
+		lifecycleProvider: lifecycleProvider{responses: []string{
+			rootActionResponse(domain.RootActionFinish, "first", "complete", ""), "",
+			rootActionResponse(domain.RootActionFinish, "third", "complete", ""),
+		}},
+	}
+	st, turns, first := threadControlFixture(t, provider)
+	done := make(chan error, 1)
+	go func() { _, err := turns.Execute(t.Context(), first); done <- err }()
+	awaitTurnSignal(t, provider.started)
+	second := first
+	second.Content, second.OperationKey = "second", "queued-failure-second"
+	b, err := turns.Execute(t.Context(), second)
+	if err != nil || b.ExecutionStarted {
+		t.Fatalf("B not queued: %v", err)
+	}
+	third := first
+	third.Content, third.OperationKey = "third", "queued-failure-third"
+	c, err := turns.Execute(t.Context(), third)
+	if err != nil || c.ExecutionStarted {
+		t.Fatalf("C not queued: %v", err)
+	}
+	close(provider.release)
+	if err := awaitTurnResult(t, done); err != nil {
+		t.Fatalf("B error leaked to A: %v", err)
+	}
+	if _, err := turns.Execute(t.Context(), second); err == nil {
+		t.Fatal("B lost its failure")
+	} else {
+		var failure *application.ThreadTurnFailedError
+		if !errors.As(err, &failure) || failure.Failure.MessageID != b.Submission.Message.ID {
+			t.Fatalf("B failure = %#v", err)
+		}
+	}
+	message, err := st.GetOperatorSteering(t.Context(), c.Submission.Message.ID)
+	if err != nil || message.Status != domain.OperatorSteeringCommitted || provider.calls != 3 {
+		t.Fatalf("C = %s, err=%v calls=%d", message.Status, err, provider.calls)
+	}
+}

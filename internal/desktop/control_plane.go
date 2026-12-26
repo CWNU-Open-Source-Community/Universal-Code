@@ -49,6 +49,7 @@ type ControlPlane struct {
 	workspaceManager               *workspace.Manager
 	workspaceImportMu              sync.Mutex
 	handler                        http.Handler
+	stopThreadRequests             func()
 	closeOnce                      sync.Once
 	closeErr                       error
 	projectPreparation             *application.ProjectPreparationService
@@ -1103,12 +1104,14 @@ func OpenControlPlane(config ControlPlaneConfig) (*ControlPlane, error) {
 				2*time.Second)
 		}()
 	}
+	threadHandler, stopThreadRequests := api.DesktopHandler()
 	codeIntelTransferred = true
 	commandRuntimeSetTransferred = true
 	return &ControlPlane{mcpClient: mcpClient, stateStore: stateStore, workspaceManager: workspaceManager,
 		projectPreparation: projectPreparation,
 		chatGPTAuth:        chatGPTAuth,
-		handler:            api.Handler(),
+		handler:            threadHandler,
+		stopThreadRequests: stopThreadRequests,
 		skillInstaller:     skillInstaller, dockerSandbox: dockerSandbox,
 		userTerminal:                   userTerminal,
 		debugAgentInput:                debugAgentInput,
@@ -1405,6 +1408,9 @@ func (c *ControlPlane) Close() error {
 		return nil
 	}
 	c.closeOnce.Do(func() {
+		if c.stopThreadRequests != nil {
+			c.stopThreadRequests()
+		}
 		c.workerMu.Lock()
 		c.closed = true
 		cancel, done := c.workerCancel, c.workerDone
