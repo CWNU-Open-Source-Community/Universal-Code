@@ -64,13 +64,27 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 	if err != nil {
 		return domain.OperatorSteeringMessage{}, "", err
 	}
-	if checkpoint.NextTurn >= budget.MaxTurns || (budget.MaxTokens > 0 && checkpoint.TotalTokens >= budget.MaxTokens) {
-		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeResourceExhausted,
-			"Run budget is exhausted before the next tool segment")
+	// Classification is advisory: missing interactive provenance must never
+	// suppress, relax, or replace the actual limit.
+	limitError := func(code apperror.Code, message string, limit domain.ThreadBudgetLimit) error {
+		if run.Config.Interactive && root.Profile == domain.ProfileCode {
+			if ordinary, err := ordinaryCodeInputTx(ctx, tx, run, checkpoint); err == nil && ordinary {
+				return apperror.Wrap(code, message, limit)
+			}
+		}
+		return apperror.New(code, message)
+	}
+	if checkpoint.NextTurn >= budget.MaxTurns {
+		return domain.OperatorSteeringMessage{}, "", limitError(apperror.CodeResourceExhausted,
+			"Run budget is exhausted before the next tool segment", domain.ThreadTurnBudget)
+	}
+	if budget.MaxTokens > 0 && checkpoint.TotalTokens >= budget.MaxTokens {
+		return domain.OperatorSteeringMessage{}, "", limitError(apperror.CodeResourceExhausted,
+			"Run budget is exhausted before the next tool segment", domain.ThreadTokenBudget)
 	}
 	if budget.TimeoutSeconds > 0 && checkpoint.ExecutionMillis >= budget.TimeoutSeconds*1000 {
-		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeDeadlineExceeded,
-			"Run execution timeout is exhausted before the next tool segment")
+		return domain.OperatorSteeringMessage{}, "", limitError(apperror.CodeDeadlineExceeded,
+			"Run execution timeout is exhausted before the next tool segment", domain.ThreadTimeBudget)
 	}
 	if budget.MaxToolCalls > 0 {
 		var consumed int64
@@ -78,8 +92,8 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 			return domain.OperatorSteeringMessage{}, "", err
 		}
 		if consumed >= budget.MaxToolCalls {
-			return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeResourceExhausted,
-				"Run tool-call budget is exhausted before the next tool segment")
+			return domain.OperatorSteeringMessage{}, "", limitError(apperror.CodeResourceExhausted,
+				"Run tool-call budget is exhausted before the next tool segment", domain.ThreadToolBudget)
 		}
 	}
 	message, err := getOperatorSteeringMessageTx(ctx, tx, messageID)

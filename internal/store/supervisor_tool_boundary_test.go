@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -197,6 +198,51 @@ func TestPrepareSupervisorToolBoundaryEarlyRolloverPreconditions(t *testing.T) {
 			t.Fatalf("exhausted tool budget boundary err=%v, want CodeResourceExhausted", err)
 		}
 	})
+}
+
+// The budget boundary labels the exact active operator input, without changing
+// enforcement for an unattended producer that happens to submit identical text.
+func TestToolSegmentBudgetCauseIsBoundToOrdinaryOperator(t *testing.T) {
+	for _, actor := range []string{"http_thread_operator", "store_test_operator"} {
+		t.Run(actor, func(t *testing.T) {
+			st, run := newThreadTaskTest(t)
+			input := queueThreadTaskFrom(t, st, run, "budget-cause", actor)
+			_, lease := prepareThreadTask(t, st, run, 1)
+			cp := beginThreadTask(t, st, lease, input)
+			tx, err := st.db.BeginTx(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			for _, tc := range []struct {
+				limit domain.ThreadBudgetLimit
+				code  apperror.Code
+				setup func(*domain.Run, *domain.SupervisorCheckpoint)
+			}{
+				{domain.ThreadTurnBudget, apperror.CodeResourceExhausted, func(r *domain.Run, c *domain.SupervisorCheckpoint) { r.Budget.MaxTurns = c.NextTurn }},
+				{domain.ThreadTokenBudget, apperror.CodeResourceExhausted, func(r *domain.Run, c *domain.SupervisorCheckpoint) { r.Budget.MaxTokens, c.TotalTokens = 100, 100 }},
+				{domain.ThreadTimeBudget, apperror.CodeDeadlineExceeded, func(r *domain.Run, c *domain.SupervisorCheckpoint) {
+					r.Budget.TimeoutSeconds, c.ExecutionMillis = 5, 5000
+				}},
+				{domain.ThreadToolBudget, apperror.CodeResourceExhausted, func(r *domain.Run, _ *domain.SupervisorCheckpoint) {
+					_, err := tx.ExecContext(t.Context(), `INSERT INTO run_tool_usage (run_id, consumed, updated_at) VALUES (?, ?, ?)
+						ON CONFLICT(run_id) DO UPDATE SET consumed=excluded.consumed`, r.ID, r.Budget.MaxToolCalls, ts(time.Now().UTC()))
+					if err != nil {
+						t.Fatal(err)
+					}
+				}},
+			} {
+				r, c := run, cp
+				tc.setup(&r, &c)
+				_, _, err := prepareSupervisorToolBoundaryTx(t.Context(), tx, r, c, true)
+				var limit domain.ThreadBudgetLimit
+				typed := errors.As(err, &limit)
+				if apperror.CodeOf(err) != tc.code || typed != (actor == "http_thread_operator") || (typed && limit != tc.limit) {
+					t.Fatalf("actor=%s limit=%s typed=%v actual=%s error=%v", actor, tc.limit, typed, limit, err)
+				}
+			}
+		})
+	}
 }
 
 func TestPrepareApprovalContinuationSupportsWorkspaceDeleteAndAppliedOrFailedOutcomes(t *testing.T) {

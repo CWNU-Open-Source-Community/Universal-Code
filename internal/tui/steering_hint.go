@@ -1,0 +1,56 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+)
+
+type steeringHintStore interface {
+	GetThreadByRun(context.Context, string) (domain.Thread, error)
+	GetThreadExecutionFacts(context.Context, []string) (map[string]domain.ThreadExecutionFacts, error)
+}
+
+// Called on projection refresh, not on render. A quiet terminal alone does not
+// mean another client isn't working on the Run or waiting for approval.
+func idleTUIQueue(ctx context.Context, store RunStateStore, run domain.Run, mode domain.RunModeSnapshot, q domain.OperatorSteeringQueueSummary) bool {
+	if run.Status != domain.RunRunning || mode.Surface != domain.ExecutionSurfaceCode ||
+		mode.Phase != domain.ExecutionPhaseDeliver || mode.Profile != domain.ProfileCode ||
+		q.Pending == 0 || q.Prepared != 0 || q.Next == nil || q.Next.RequestedBy != "tui_operator" ||
+		q.Next.DeliveryMode != domain.OperatorSteeringNextTurn {
+		return false
+	}
+	reader, ok := store.(steeringHintStore)
+	if !ok {
+		return false
+	}
+	thread, err := reader.GetThreadByRun(ctx, run.ID)
+	if err != nil {
+		return false
+	}
+	facts, err := reader.GetThreadExecutionFacts(ctx, []string{thread.ID})
+	fact, ok := facts[thread.ID]
+	return err == nil && ok && fact.RunID == run.ID && fact.RunStatus == domain.RunRunning &&
+		!fact.PendingApproval && !fact.Unsettled && !fact.InterruptedOwner
+}
+
+// Only interpolate a shell-safe argument. Other IDs remain visible in the header.
+var shellRunID = regexp.MustCompile(`^run-[A-Za-z0-9_-]+$`)
+
+func (m *Model) contextFooter() string {
+	q := m.runContext.Steering
+	if m.busy || m.eventPollError || !m.runContext.Found || !q.ShowDrainHint {
+		return footerHelp(max(80, m.width))
+	}
+	prefix := fmt.Sprintf("%d queued; CLI: universal-code run steer drain ", q.Pending)
+	id := m.runContext.Run.ID
+	if shellRunID.MatchString(id) && len(prefix)+len(id) <= m.width-2 {
+		return prefix + id
+	}
+	if len(prefix)+len("RUN_ID") <= m.width-2 {
+		return prefix + "RUN_ID"
+	}
+	return fmt.Sprintf("%d queued; continue in CLI", q.Pending)
+}
