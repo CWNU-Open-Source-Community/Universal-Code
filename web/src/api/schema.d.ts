@@ -15231,6 +15231,7 @@ export interface components {
             blocked_reason?: string;
             branch: string;
             branches: string[];
+            branches_unavailable_reason?: string;
             can_execute: boolean;
             changes: components["schemas"]["RepositoryChange"][];
             head_oid: string;

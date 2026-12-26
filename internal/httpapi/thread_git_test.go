@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestThreadGitHTTPSelectedCommitAuthorizationAndReadOnlyObservation(t *testi
 		}
 		return strings.TrimSpace(string(out))
 	}
-	git("init", "-q")
+	git("init", "-q", "-b", "main")
 	git("config", "user.email", "http-git@example.invalid")
 	git("config", "user.name", "HTTP Git fixture")
 	git("config", "core.autocrlf", "false")
@@ -49,6 +50,16 @@ func TestThreadGitHTTPSelectedCommitAuthorizationAndReadOnlyObservation(t *testi
 	}
 	git("add", "README.md")
 	git("commit", "-qm", "baseline")
+	git("tag", "release")
+	git("tag", "版本/发布")
+	git("commit", "--allow-empty", "-qm", "local branch target")
+	branchOID := git("rev-parse", "HEAD")
+	git("branch", "release")
+	git("branch", "版本/发布")
+	git("branch", "feature/ordinary")
+	withUnicodeSpace := "版本/尾部\u3000"
+	git("branch", withUnicodeSpace)
+	git("pack-refs", "--all")
 	git("remote", "add", "unsupported", "git@example.invalid:org/repo.git")
 	w := store.WorkspaceRecord{ID: "workspace-http-git", Name: "HTTP Git fixture", RootPath: root, CreatedAt: time.Now().UTC()}
 	if err = st.SaveWorkspace(ctx, w); err != nil {
@@ -134,6 +145,44 @@ func TestThreadGitHTTPSelectedCommitAuthorizationAndReadOnlyObservation(t *testi
 			t.Fatal(err)
 		}
 	}
+	var stateBefore application.ThreadGitState
+	decode(request("GET", "", testAccessToken, nil), &stateBefore)
+	for _, branch := range []string{"release", "版本/发布", "feature/ordinary", withUnicodeSpace} {
+		if !slices.Contains(stateBefore.Branches, branch) {
+			t.Fatalf("local branch %q is missing from the dropdown: %q", branch, stateBefore.Branches)
+		}
+		input := application.ThreadGitPreviewRequest{Version: application.ThreadGitProtocolVersion, RunID: run.ID,
+			Spec: application.ThreadGitSpec{Operation: "switch_branch", Branch: branch}}
+		raw, _ := json.Marshal(input)
+		var preview application.ThreadGitPreview
+		decode(request("POST", "/preview", testControlToken, raw), &preview)
+		if !preview.CanExecute || preview.Spec.Branch != branch || preview.TargetCommitOID != branchOID {
+			t.Fatalf("dropdown branch %q did not preview the exact branch target: %#v", branch, preview)
+		}
+	}
+	if git("rev-parse", "HEAD") != stateBefore.HeadSHA || git("branch", "--show-current") != stateBefore.Branch {
+		t.Fatal("preview changed the active branch")
+	}
+	// After confirming the exact menu option, verify the receipt and a fresh
+	// observation both carry the literal branch name, including Unicode space.
+	branchInput := application.ThreadGitPreviewRequest{Version: application.ThreadGitProtocolVersion, RunID: run.ID,
+		Spec: application.ThreadGitSpec{Operation: "switch_branch", Branch: withUnicodeSpace}}
+	branchRequest, _ := json.Marshal(branchInput)
+	var branchPreview application.ThreadGitPreview
+	decode(request("POST", "/preview", testControlToken, branchRequest), &branchPreview)
+	branchExecution, _ := json.Marshal(application.ThreadGitExecuteRequest{
+		Version: application.ThreadGitProtocolVersion, RunID: run.ID, Spec: branchInput.Spec,
+		OperationKey: "http-git-exact-branch", ExpectedPreviewFingerprint: branchPreview.PreviewFingerprint, RequestedBy: "desktop-ui"})
+	var branchResult application.ThreadGitResult
+	decode(request("POST", "/execute", testControlToken, branchExecution), &branchResult)
+	if branchResult.State != "completed" || !branchResult.ReceiptSaved || branchResult.Branch != withUnicodeSpace {
+		t.Fatalf("exact branch switch did not confirm the literal branch: %#v", branchResult)
+	}
+	decode(request("GET", "", testAccessToken, nil), &stateBefore)
+	if stateBefore.Branch != withUnicodeSpace || stateBefore.HeadSHA != branchOID {
+		t.Fatalf("active branch differs from confirmed selection: %#v", stateBefore)
+	}
+	git("switch", "--quiet", "main")
 	if err = os.WriteFile(filepath.Join(root, "selected.txt"), []byte("exact selected content\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

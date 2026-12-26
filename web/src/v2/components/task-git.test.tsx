@@ -104,6 +104,40 @@ async function selectCommit(message = "only the selected change") {
 beforeEach(() => window.localStorage.clear());
 afterEach(() => { cleanup(); resetV2RecoveryStorageMemory(); vi.restoreAllMocks(); });
 
+it("keeps file staging usable without presenting an oversized branch list as complete", async () => {
+  const f = fixture();
+  f.hooks.state = (thread) => ({ ...gitState(thread), branches: [], branches_unavailable_reason: "branch list too large" });
+  mount(f);
+  await ready();
+  const user = userEvent.setup();
+  expect(screen.getByText(/本地分支列表过大/u)).toBeVisible();
+  await user.click(screen.getByText("分支、独立目录与暂存"));
+  expect(screen.getByRole("button", { name: "切换已有分支" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "暂存所选文件" }));
+  await user.click(screen.getByRole("checkbox", { name: /chosen.txt/u }));
+  await user.click(screen.getByRole("button", { name: "预览本次操作" }));
+  await user.click(await screen.findByRole("button", { name: "确认暂存所选文件" }));
+  await waitFor(() => expect(f.executions()).toHaveLength(1));
+  expect((f.executions()[0][1] as ThreadGitExecuteRequest).spec).toEqual({ operation: "stage", paths: ["chosen.txt"] });
+});
+
+it("does not execute a previously previewed switch after the branch list becomes unavailable", async () => {
+  const f = fixture();
+  mount(f);
+  await ready();
+  const user = userEvent.setup();
+  await user.click(screen.getByText("分支、独立目录与暂存"));
+  await user.click(screen.getByRole("button", { name: "切换已有分支" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "目标分支" }), "main");
+  await user.click(screen.getByRole("button", { name: "预览本次操作" }));
+  const confirm = await screen.findByRole("button", { name: "确认切换已有分支" });
+  f.hooks.state = (thread) => ({ ...gitState(thread), branches: [], branches_unavailable_reason: "branch list too large" });
+  await user.click(confirm);
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("尚未执行"));
+  expect(f.executions()).toHaveLength(0);
+  expect(screen.getByRole("combobox", { name: "目标分支" })).toBeDisabled();
+});
+
 it("adds a comment bound to the preview fingerprint without executing Git or closing the preview", async () => {
   const f = fixture();
   const view = mount(f);

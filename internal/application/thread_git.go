@@ -111,7 +111,7 @@ func (s *ThreadGitService) bind(ctx context.Context, threadID string) (threadGit
 	if err != nil {
 		return value, apperror.Normalize(err)
 	}
-	_, remotes, err := s.local.ReadThreadGitMetadata(ctx, files.Workspace.RootPath)
+	remotes, err := s.local.ReadThreadGitRemotes(ctx, files.Workspace.RootPath)
 	if err != nil {
 		return value, err
 	}
@@ -169,15 +169,20 @@ func (s *ThreadGitService) State(ctx context.Context, threadID string) (ThreadGi
 	if err != nil {
 		return ThreadGitState{}, err
 	}
-	branches, _, err := s.local.ReadThreadGitMetadata(ctx, bound.public.RootPath)
-	if err != nil {
+	branches, err := s.local.ReadThreadGitBranches(ctx, bound.public.RootPath)
+	var branchReason string
+	if apperror.CodeOf(err) == apperror.CodeResourceExhausted {
+		// File selection and its exact preview do not depend on branch enumeration.
+		branches = []string{}
+		branchReason = "本地分支列表超过大小上限，无法完整显示"
+	} else if err != nil {
 		return ThreadGitState{}, err
 	}
 	state, err := s.local.InspectThreadGitState(ctx, bound.public.RootPath, bound.public.WorkspaceID)
 	if err != nil {
 		return ThreadGitState{}, err
 	}
-	value := ThreadGitState{Version: ThreadGitProtocolVersion, ThreadGitContext: bound.public, Branches: branches, Changes: state.Changes, Truncated: state.Truncated, CanExecute: true}
+	value := ThreadGitState{Version: ThreadGitProtocolVersion, ThreadGitContext: bound.public, Branches: branches, BranchesUnavailableReason: branchReason, Changes: state.Changes, Truncated: state.Truncated, CanExecute: true}
 	if err = s.authority(ctx, bound, false, nil); err != nil {
 		value.CanExecute = false
 		value.BlockedReason = err.Error()

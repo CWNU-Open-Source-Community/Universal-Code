@@ -41,11 +41,12 @@ type ThreadGitContext struct {
 type ThreadGitState struct {
 	Version string `json:"version"`
 	ThreadGitContext
-	Branches      []string            `json:"branches"`
-	Changes       []repository.Change `json:"changes"`
-	Truncated     bool                `json:"truncated"`
-	CanExecute    bool                `json:"can_execute"`
-	BlockedReason string              `json:"blocked_reason,omitempty"`
+	BranchesUnavailableReason string              `json:"branches_unavailable_reason,omitempty"`
+	Branches                  []string            `json:"branches"`
+	Changes                   []repository.Change `json:"changes"`
+	Truncated                 bool                `json:"truncated"`
+	CanExecute                bool                `json:"can_execute"`
+	BlockedReason             string              `json:"blocked_reason,omitempty"`
 }
 
 type ThreadGitPreviewRequest struct {
