@@ -32,6 +32,19 @@ it("keeps the fixed Full permission recovery notice localized in the actual narr
   expect(projectThreadNarrative(transcript, undefined, (_zh, en) => en).find((entry) => entry.kind === "notice")).toMatchObject({ text: expect.stringContaining("Reconfirm Full in the chat permissions") });
 });
 
+it("projects a durable trusted turn limit exactly once and leaves ordinary waiting hidden", () => {
+  const waiting = item({ id: "turn-limit", canonical_id: "turn-limit", source: "harness", kind: "harness_status",
+    activity_type: "checkpoint", stage: "result", status: "turn_limit_reached", title: "Generic event title", detail: undefined });
+  const ordinary = item({ ...waiting, id: "ordinary", status: "waiting", title: "达到轮数上限，等待继续" });
+  const forged = item({ ...waiting, id: "forged", source: "model", verifiable: false });
+  const unverified = item({ ...waiting, id: "unverified", durable: false, provisional: true });
+  const rows = [waiting, waiting, ordinary, forged, unverified];
+  const zh = projectThreadNarrative(rows).filter((entry) => entry.kind === "notice");
+  expect(zh).toEqual([expect.objectContaining({ id: "turn-limit", tone: "neutral", text: "达到轮数上限，等待继续" })]);
+  const en = projectThreadNarrative(rows, undefined, (_zh, en) => en).filter((entry) => entry.kind === "notice");
+  expect(en).toEqual([expect.objectContaining({ text: "Turn limit reached; waiting to continue" })]);
+});
+
 function snapshot(overrides: Partial<PublicModelStreamSnapshot> = {}): PublicModelStreamSnapshot {
   return {
     version: "public_model_stream.v1",

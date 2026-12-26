@@ -222,10 +222,11 @@ func NormalizeThreadTitleQuery(query string) (string, error) {
 // ThreadExecutionFacts is a private read projection. An unsettled durable
 // boundary prevents a process-local observer from claiming execution is idle.
 type ThreadExecutionFacts struct {
-	RunID           string
-	RunStatus       RunStatus
-	PendingApproval bool
-	Unsettled       bool
+	RunID            string
+	RunStatus        RunStatus
+	PendingApproval  bool
+	Unsettled        bool
+	InterruptedOwner bool // An open handoff outlived its active lease.
 }
 
 type ThreadExport struct {

@@ -72,11 +72,13 @@ export function validThreadWebEvidence(value: unknown): boolean {
 
 function validThreadTranscriptTask(value: unknown): boolean {
   const required = ["id", "input_message_id", "state"];
-  const optional = ["started_at", "finished_at", "final_message_id", "change_source_event_id"];
+  const optional = ["started_at", "finished_at", "final_message_id", "change_source_event_id", "completion_unconfirmed"];
   return isRecord(value) && hasOnlyKeys(value, [...required, ...optional]) &&
     required.every((key) => Object.prototype.hasOwnProperty.call(value, key)) &&
     Boolean(boundedIdentity(value.id)) && Boolean(boundedIdentity(value.input_message_id)) &&
     typeof value.state === "string" && ["running", "completed", "interrupted", "failed"].includes(value.state) &&
+    (value.completion_unconfirmed === undefined || typeof value.completion_unconfirmed === "boolean" &&
+      (!value.completion_unconfirmed || value.state === "completed")) &&
     (value.started_at === undefined || validDate(value.started_at)) &&
     (value.finished_at === undefined || validDate(value.finished_at)) &&
     (value.final_message_id === undefined || Boolean(boundedIdentity(value.final_message_id))) &&

@@ -433,6 +433,9 @@ func threadListExecutionState(live application.ThreadExecutionState, observed bo
 	case "running", "stopping", "stop_failed":
 		return live.State
 	case "idle":
+		if validFact && fact.InterruptedOwner {
+			return "paused"
+		}
 		if !validFact || fact.Unsettled {
 			return "unknown"
 		}
@@ -913,7 +916,7 @@ func (a *API) serveThreadMutationControl(writer http.ResponseWriter, request *ht
 			return
 		}
 		// A turn can outlive the ordinary 30-second HTTP write timeout. Its
-		// existing request context and Go execution budgets still own the work.
+		// explicit interrupt, server shutdown and Go execution budgets still bound it.
 		// Restore a bounded write deadline when the final response is ready.
 		responseControl := http.NewResponseController(writer)
 		if err := responseControl.SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
@@ -921,7 +924,17 @@ func (a *API) serveThreadMutationControl(writer http.ResponseWriter, request *ht
 				"Thread response deadline could not be configured", err), 0)
 			return
 		}
-		result, err := a.threadTurnController.Execute(request.Context(),
+		ctx := request.Context()
+		if err := ctx.Err(); err != nil {
+			a.writeError(writer, requestID, err, 0)
+			return
+		}
+		if host, ok := ctx.Value(turnHostKey{}).(*turnRequestHost); ok && a.ordinaryCodeTurn(ctx, threadID) {
+			var finish func()
+			ctx, finish = host.admit(ctx)
+			defer finish()
+		}
+		result, err := a.threadTurnController.Execute(ctx,
 			application.ExecuteThreadTurnRequest{Version: view.Version, ThreadID: threadID,
 				Content: view.Content, OperationKey: operationKey, QuestionReply: view.QuestionReply,
 				Files: view.Files, Images: view.Images, Attachments: view.Attachments, MCPReferences: view.MCPReferences,

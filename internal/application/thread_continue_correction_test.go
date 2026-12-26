@@ -135,9 +135,10 @@ func TestThreadRecoveredTrailingReplyDoesNotAcquireUnverifiableCorrection(t *tes
 		textResponse("{\"version\":\"root_lifecycle.v1\",\"action\":\"continue\",\"message\":\"Current report\"}\n\nBounded trailing commentary."),
 	}}
 	st, turns, request := threadControlFixture(t, provider)
+	request.RequestedBy = "http_thread_operator"
 	result, err := turns.Execute(t.Context(), request)
-	if err != nil || len(provider.Requests()) != 2 {
-		t.Fatalf("calls=%d err=%v", len(provider.Requests()), err)
+	if err != nil || len(provider.Requests()) != 2 || result.Execution == nil || result.Execution.Handoff.Result == nil || result.Execution.Handoff.Result.StopReason != "root_wait" {
+		t.Fatalf("calls=%d result=%+v err=%v", len(provider.Requests()), result.Execution, err)
 	}
 	cp, found, err := st.GetSupervisorCheckpoint(t.Context(), result.Submission.Run.ID)
 	if err != nil || !found || cp.TotalTokens != 8 || cp.RepairPhase != domain.ProtocolRepairNone {
@@ -145,9 +146,10 @@ func TestThreadRecoveredTrailingReplyDoesNotAcquireUnverifiableCorrection(t *tes
 	}
 }
 
-func TestThreadNoToolChatContinueRetainsSingleReplyCompatibility(t *testing.T) {
-	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{textResponse(`{"version":"root_lifecycle.v1","action":"continue","message":"你好。"}`)}}
+func TestThreadPlainChatRetainsSingleReplyCompatibility(t *testing.T) {
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{textResponse("你好。")}}
 	st, turns, request := threadControlFixture(t, provider)
+	request.RequestedBy = "http_thread_operator"
 	request.Content = "你好"
 	result, err := turns.Execute(t.Context(), request)
 	if err != nil || len(provider.Requests()) != 1 || result.Submission.Message.Status != domain.OperatorSteeringCommitted {
@@ -156,5 +158,99 @@ func TestThreadNoToolChatContinueRetainsSingleReplyCompatibility(t *testing.T) {
 	list, err := st.ListRunEvents(t.Context(), result.Submission.Run.ID)
 	if err != nil || countEventType(list, events.ProtocolRepairRequestedEvent) != 0 {
 		t.Fatal("ordinary chat acquired a continuation loop")
+	}
+}
+
+func TestThreadExplicitContinueBeforeFirstToolExecutesOnce(t *testing.T) {
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		textResponse(`{"version":"root_lifecycle.v1","action":"continue","message":"I'll save the note next."}`),
+		toolResponse("one", "note_create", `{"title":"One","content":"actual result"}`),
+		textResponse(rootActionResponse(domain.RootActionFinish, "Saved One.", "Saved", "")),
+	}}
+	st, turns, req := threadControlFixture(t, provider)
+	req.RequestedBy = "http_thread_operator"
+	req.Content = "Save the note named One."
+	result, err := turns.Execute(t.Context(), req)
+	if err != nil || len(provider.Requests()) != 3 {
+		t.Fatalf("calls=%d err=%v", len(provider.Requests()), err)
+	}
+	notes, err := st.ListNotes(t.Context(), domain.NoteFilter{RunID: result.Submission.Run.ID})
+	if err != nil || len(notes) != 1 {
+		t.Fatalf("notes=%d err=%v", len(notes), err)
+	}
+	if _, err = turns.Execute(t.Context(), req); err != nil || len(provider.Requests()) != 3 {
+		t.Fatalf("same key replayed work: %v", err)
+	}
+}
+
+func TestThreadPlainPromiseAfterToolDoesNotDiscardRemainingWork(t *testing.T) {
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		toolResponse("one", "note_create", `{"title":"One","content":"first"}`),
+		textResponse("First note created. I'll save the second next."),
+		toolResponse("two", "note_create", `{"title":"Two","content":"second"}`),
+		textResponse(rootActionResponse(domain.RootActionFinish, "Saved both notes.", "Saved", "")),
+	}}
+	st, turns, req := threadControlFixture(t, provider)
+	req.RequestedBy = "http_thread_operator"
+	req.Content = "Save a note One and another named Two."
+	result, err := turns.Execute(t.Context(), req)
+	if err != nil || len(provider.Requests()) != 4 {
+		t.Fatalf("calls=%d err=%v", len(provider.Requests()), err)
+	}
+	notes, err := st.ListNotes(t.Context(), domain.NoteFilter{RunID: result.Submission.Run.ID})
+	if err != nil || len(notes) != 2 {
+		t.Fatalf("notes=%d err=%v", len(notes), err)
+	}
+}
+
+func TestThreadLegacyPlainAfterCorrectionPreservesAnswerAndEffects(t *testing.T) {
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		toolResponse("one", "note_create", `{"title":"One","content":"first"}`),
+		textResponse("笔记已写好。"), textResponse("笔记已写好。"),
+	}}
+	st, turns, req := threadControlFixture(t, provider)
+	req.RequestedBy = "http_thread_operator"
+	req.Content = "Save note One."
+	result, err := turns.Execute(t.Context(), req)
+	if err != nil || len(provider.Requests()) != 3 || result.Execution == nil || result.Execution.Handoff.Result == nil || result.Execution.Handoff.Result.StopReason != "root_wait" {
+		t.Fatalf("calls=%d result=%+v err=%v", len(provider.Requests()), result.Execution, err)
+	}
+	messages, err := st.ListSessionMessages(t.Context(), result.Submission.Run.SessionID, true)
+	if err != nil || len(messages) == 0 || messages[len(messages)-1].Content != "笔记已写好。" {
+		t.Fatalf("lost reply: %+v err=%v", messages, err)
+	}
+	notes, err := st.ListNotes(t.Context(), domain.NoteFilter{RunID: result.Submission.Run.ID})
+	if err != nil || len(notes) != 1 {
+		t.Fatalf("notes=%d err=%v", len(notes), err)
+	}
+}
+
+// Separate operator inputs are independent even when their answers coincide,
+// and ordinary questions need not produce tracked file or tool changes.
+func TestCodeThreadIndependentInputsDoNotPauseOnReplyCounts(t *testing.T) {
+	for _, replies := range [][]string{{"4", "4", "4"}, {"2", "3", "4", "5", "6", "7"}} {
+		t.Run(fmt.Sprintf("inputs_%d", len(replies)), func(t *testing.T) {
+			p := &scriptedToolProvider{}
+			for _, reply := range replies {
+				p.responses = append(p.responses, textResponse(reply))
+			}
+			st, turns, req := threadControlFixture(t, p)
+			req.RequestedBy = "http_thread_operator"
+			for index, reply := range replies {
+				req.Content = fmt.Sprintf("Question %d: return %s.", index, reply)
+				req.OperationKey = fmt.Sprintf("different-human-question-%d", index)
+				result, err := turns.Execute(t.Context(), req)
+				if err != nil || result.Submission.Run.Status != domain.RunRunning {
+					t.Fatalf("question=%d run=%s err=%v", index, result.Submission.Run.Status, err)
+				}
+				guard, found, err := st.GetRunProgressGuard(t.Context(), result.Submission.Run.ID)
+				if err != nil || found {
+					t.Fatalf("question=%d obsolete interactive guard=%+v err=%v", index, guard, err)
+				}
+			}
+			if len(p.Requests()) != len(replies) {
+				t.Fatalf("calls=%d want=%d", len(p.Requests()), len(replies))
+			}
+		})
 	}
 }

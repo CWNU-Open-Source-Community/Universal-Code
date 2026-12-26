@@ -151,6 +151,13 @@ func projectEvent(event events.Event) (Item, bool) {
 			base.Detail = "本批请求未通过校验。" + completedModelDetail(event.PayloadJSON, base.Model)
 		case event.Type == events.ModelFailedEvent:
 			base.Title, base.Status = "模型调用失败", "failed"
+			if stringField(event.PayloadJSON, "outcome") == "rate_limited" && string(rawField(event.PayloadJSON, "retry_planned")) == "true" {
+				base.Title = "模型限流，等待重试"
+				base.Detail = "将自动重试。"
+				if wait := retryWaitLabel(event.PayloadJSON); wait != "" {
+					base.Detail = "服务要求等待 " + wait + " 后再试。"
+				}
+			}
 			if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
 				base.Title = "上下文整理调用未完成"
 			}
@@ -222,7 +229,13 @@ func projectEvent(event events.Event) (Item, bool) {
 			base.Title, base.Status = "本轮已停止", "cancelled"
 			base.Detail = "本轮已停止。已完成的修改和已受理的补充要求已保留，可发送消息继续。"
 		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" &&
-			stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureOutputLimit {
+			stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureProviderRateLimit {
+			base.Title = "模型服务限流，本轮已停止"
+			base.Detail = "不会自动重试，可稍后发送消息继续。"
+			if wait := retryWaitLabel(event.PayloadJSON); wait != "" {
+				base.Detail = "服务要求等待 " + wait + "。不会自动重试，可稍后发送消息继续。"
+			}
+		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" && stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureOutputLimit {
 			base.Title = "模型单次输出达到上限"
 			base.Detail = "这次输出被截断，未执行其中的操作。请让模型分步继续。"
 		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" &&
@@ -356,6 +369,12 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Title, base.Status = "模型协议修复失败", "failed"
 	case events.SupervisorRunWaitingEvent:
 		base.Title, base.Status = "Run 正在等待用户或依赖", "waiting"
+		if event.Source == "run_supervisor" && stringField(event.PayloadJSON, "wait_cause") == string(domain.RootWaitTurnLimit) {
+			// A trusted event carries the budget cause, never model prose.
+			// This result is display-only and cannot resume the Run.
+			base.Title, base.Status = "达到轮数上限，等待继续", "turn_limit_reached"
+			return base, true
+		}
 	case events.SupervisorRunCompletedEvent:
 		base.Title, base.Status = "Run 已完成", "completed"
 	case events.SupervisorRunFailedEvent:
@@ -992,6 +1011,14 @@ func stringField(payloadJSON string, key string) string {
 	var value string
 	_ = json.Unmarshal(rawField(payloadJSON, key), &value)
 	return value
+}
+
+func retryWaitLabel(payload string) string {
+	ms := intField(payload, "retry_after_millis")
+	if ms <= 0 || ms > int64((time.Duration(1<<63-1))/time.Millisecond) {
+		return ""
+	}
+	return (time.Duration(ms) * time.Millisecond).String()
 }
 
 func intField(payloadJSON string, key string) int64 {

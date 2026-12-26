@@ -7,22 +7,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
 type threadTaskSpan struct {
-	task        threadtranscript.Task
-	start, end  int64
-	latestStart int64
-	inputRowID  int64
-	completions []threadTaskCompletion
+	task            threadtranscript.Task
+	start, end      int64
+	latestStart     int64
+	inputRowID      int64
+	completions     []threadTaskCompletion
+	interactiveCode bool
 }
 
 type threadTaskCompletion struct {
-	sequence int64
-	message  string
-	at       time.Time
+	sequence    int64
+	message     string
+	at          time.Time
+	unconfirmed bool
 }
 
 type threadTaskStart struct {
@@ -49,7 +52,15 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 	index := &threadTaskIndex{tasks: map[string]*threadTaskSpan{}, attempts: map[string]string{}, inputs: map[string]string{}}
 	rows, err := q.QueryContext(ctx, `SELECT started.sequence,started.subject_id,started.created_at,
 		message.id,COALESCE(message.session_message_id,0),
-		EXISTS(SELECT 1 FROM thread_peer_messages peer WHERE peer.steering_message_id=message.id)
+		EXISTS(SELECT 1 FROM thread_peer_messages peer WHERE peer.steering_message_id=message.id),
+		message.requested_by,
+		EXISTS(SELECT 1 FROM runs run WHERE run.id=binding.run_id AND json_extract(run.config_json,'$.interactive')=1)
+		AND EXISTS(SELECT 1 FROM run_mode_snapshots mode WHERE mode.run_id=binding.run_id AND mode.revision=1 AND mode.surface='code')
+		AND NOT EXISTS(SELECT 1 FROM run_mode_snapshots mode WHERE mode.run_id=binding.run_id AND mode.surface<>'code')
+		AND message.status='committed'
+		AND EXISTS(SELECT 1 FROM session_messages original WHERE original.id=message.session_message_id
+			AND original.session_id=binding.session_id AND original.role='user'
+			AND original.source_kind='operator_message' AND original.instruction_authorized=1)
 		FROM thread_runs binding JOIN run_events started ON started.run_id=binding.run_id
 		LEFT JOIN operator_steering_deliveries delivery ON delivery.run_id=started.run_id
 			AND delivery.attempt_id=started.subject_id AND delivery.turn=json_extract(started.payload_json,'$.turn')
@@ -66,13 +77,14 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 	type binding struct {
 		sequence, inputRowID    int64
 		attempt, input, created string
+		interactiveCode         bool
 	}
 	bindings := []binding{}
 	for rows.Next() {
 		var sequence, inputRowID int64
-		var attempt, created, input string
-		var peer bool
-		if err = rows.Scan(&sequence, &attempt, &created, &input, &inputRowID, &peer); err != nil {
+		var attempt, created, input, actor string
+		var peer, interactiveCode bool
+		if err = rows.Scan(&sequence, &attempt, &created, &input, &inputRowID, &peer, &actor, &interactiveCode); err != nil {
 			break
 		}
 		if peer {
@@ -84,7 +96,7 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 		} else {
 			index.attempts[attempt] = input
 		}
-		bindings = append(bindings, binding{sequence, inputRowID, attempt, input, created})
+		bindings = append(bindings, binding{sequence, inputRowID, attempt, input, created, interactiveCode && domain.IsInteractiveThreadOperator(actor)})
 	}
 	if err == nil {
 		err = rows.Err()
@@ -102,11 +114,12 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 		span := index.tasks[owner]
 		if span == nil {
 			at := parseTS(b.created)
-			span = &threadTaskSpan{task: threadtranscript.Task{ID: owner, InputMessageID: owner, State: "running", StartedAt: &at}, start: b.sequence, inputRowID: b.inputRowID}
+			span = &threadTaskSpan{task: threadtranscript.Task{ID: owner, InputMessageID: owner, State: "running", StartedAt: &at}, start: b.sequence, inputRowID: b.inputRowID, interactiveCode: b.interactiveCode}
 			index.tasks[owner] = span
 		}
 		index.inputs[owner] = owner
 		span.latestStart = b.sequence
+		span.interactiveCode = span.interactiveCode && b.interactiveCode
 	}
 	if len(index.tasks) == 0 {
 		return index, nil
@@ -137,7 +150,9 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 	// A Session assistant row alone is not a final reply. Its root receipt must
 	// consume this exact input and must not be a tool-loop yield boundary.
 	rows, err = q.QueryContext(ctx, `SELECT completed.sequence,completed.subject_id,completed.created_at,
-		assistant_event.event_id,json_extract(completed.payload_json,'$.user_message_id')
+		assistant_event.event_id,json_extract(completed.payload_json,'$.user_message_id'),
+		COALESCE(json_extract(completed.payload_json,'$.lifecycle_action'),''),
+		COALESCE(json_extract(completed.payload_json,'$.requested_lifecycle_action'),'')
 		FROM thread_runs binding JOIN run_events completed ON completed.run_id=binding.run_id
 		JOIN session_messages assistant ON assistant.id=json_extract(completed.payload_json,'$.assistant_message_id')
 			AND assistant.session_id=binding.session_id AND assistant.role='assistant' AND assistant.source_kind='model_response'
@@ -155,12 +170,14 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 	}
 	for rows.Next() {
 		var sequence, userID int64
-		var attempt, created, message string
-		if err = rows.Scan(&sequence, &attempt, &created, &message, &userID); err != nil {
+		var attempt, created, message, effective, requested string
+		if err = rows.Scan(&sequence, &attempt, &created, &message, &userID, &effective, &requested); err != nil {
 			break
 		}
 		if span := index.tasks[index.attempts[attempt]]; span != nil && span.inputRowID > 0 && span.inputRowID == userID {
-			span.completions = append(span.completions, threadTaskCompletion{sequence: sequence, message: message, at: parseTS(created)})
+			span.completions = append(span.completions, threadTaskCompletion{sequence: sequence, message: message, at: parseTS(created),
+				unconfirmed: span.interactiveCode && effective == string(domain.RootActionContinue) &&
+					(requested == string(domain.RootActionContinue) || requested == string(domain.RootActionWait))})
 		}
 	}
 	if err == nil {
@@ -208,6 +225,9 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 					at := completion.at
 					span.task.State, span.task.FinishedAt, span.end = "completed", &at, sequence
 					span.task.FinalMessageID, span.task.ChangeSourceEventID = completion.message, completion.message
+					// A completed input receipt does not prove the requested work
+					// is done. Only the exact final action can identify it.
+					span.task.CompletionUnconfirmed = completion.unconfirmed
 				}
 			}
 		} else if status == "failed" && index.ownerAt(sequence) == input {
@@ -217,6 +237,7 @@ func loadThreadTaskIndex(ctx context.Context, q threadTaskQuery, threadID, runID
 				span.task.State = "interrupted"
 			}
 			span.task.FinalMessageID, span.task.ChangeSourceEventID = "", eventID
+			span.task.CompletionUnconfirmed = false
 		}
 	}
 	if err == nil {

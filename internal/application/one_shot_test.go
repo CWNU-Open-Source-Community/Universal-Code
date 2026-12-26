@@ -9,6 +9,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 )
 
@@ -146,8 +147,53 @@ func TestOneShotRunDetectsSupervisorPause(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.StopReason == "turn_finish" {
-		t.Fatalf("unfinished supervisor turn reported finish: %#v", result)
+	if result.StopReason == "turn_finish" || result.StopReason == "" || result.Reply != "Working on it." || provider.calls != 1 {
+		t.Fatalf("last allowed turn did not preserve the unfinished reply: calls=%d result=%#v", provider.calls, result)
+	}
+}
+
+func TestContinueAtInteractiveTurnLimitPreservesUnfinishedReply(t *testing.T) {
+	for _, tt := range []struct {
+		name, response, status, title string
+	}{
+		{"application budget wait", rootActionResponse(domain.RootActionContinue, "Working on it.", "", ""), "turn_limit_reached", "达到轮数上限，等待继续"},
+		{"model reason alone is not a budget wait", rootActionResponse(domain.RootActionWait, "Working on it.", "", "Turn limit reached before task completion."), "waiting", "Run 正在等待用户或依赖"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			st, run, _, req := toolBoundaryFixture(t, domain.Budget{MaxTurns: 1})
+			req.RequestedBy = "http_thread_operator"
+			provider := &scriptedToolProvider{responses: []*llm.ChatResponse{textResponse(tt.response)}}
+			result, err := toolBoundaryService(st, st, provider).Execute(t.Context(), req)
+			if err != nil || result.Execution == nil || result.Execution.Handoff.Result == nil {
+				t.Fatalf("expected a recorded pause, got %+v: %v", result.Execution, err)
+			}
+			ex := result.Execution.Execution
+			if result.Execution.Handoff.Result.StopReason != "root_wait" || len(ex.Steps) != 1 ||
+				ex.Steps[0].ReplyMessage.Content != "Working on it." || !strings.Contains(ex.Steps[0].Action.Reason, "Turn limit") ||
+				len(provider.Requests()) != 1 {
+				t.Fatalf("last turn did not preserve the reply and explicit pause: calls=%d execution=%+v", len(provider.Requests()), ex)
+			}
+			events, err := st.ListRunEvents(t.Context(), run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			activity, err := runactivity.Build(run.ID, events, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var found int
+			for _, item := range activity.Items {
+				if item.Status == tt.status && item.Title == tt.title && item.Source == runactivity.SourceHarness && item.Verifiable {
+					found++
+				}
+				if tt.status != "turn_limit_reached" && item.Status == "turn_limit_reached" {
+					t.Fatal("provider's wait reason impersonated a budget boundary")
+				}
+			}
+			if found != 1 {
+				t.Fatalf("trusted pause projection missing or duplicated: %+v", activity.Items)
+			}
+		})
 	}
 }
 

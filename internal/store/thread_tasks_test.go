@@ -46,9 +46,14 @@ func newThreadTaskTest(t *testing.T) (*SQLiteStore, domain.Run) {
 
 func queueThreadTask(t *testing.T, st *SQLiteStore, run domain.Run, key string) string {
 	t.Helper()
+	return queueThreadTaskFrom(t, st, run, key, "store_test_operator")
+}
+
+func queueThreadTaskFrom(t *testing.T, st *SQLiteStore, run domain.Run, key, actor string) string {
+	t.Helper()
 	queued, err := st.EnqueueOperatorSteering(t.Context(), domain.EnqueueOperatorSteeringRequest{
 		RunID: run.ID, SessionID: run.SessionID, Content: "same text", OperationKey: "thread-task-input-" + key,
-		RequestedBy: "store_test_operator",
+		RequestedBy: actor,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -486,5 +491,102 @@ func TestThreadTasksOmitUnknownOwnership(t *testing.T) {
 		if source.Task != nil {
 			t.Fatalf("unlinked event invented task: %+v", source.Task)
 		}
+	}
+}
+
+func TestThreadTasksDistinguishAcceptedReplyFromCompletion(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		actor    string
+		action   domain.RootAction
+		deferred bool
+		failed   bool
+		want     bool
+	}{
+		{"continue", "http_thread_operator", domain.RootAction{Kind: domain.RootActionContinue}, false, false, true},
+		{"finish", "http_thread_operator", domain.RootAction{Kind: domain.RootActionFinish, Summary: "Complete"}, false, false, false},
+		{"deferred_wait", "tui_operator", domain.RootAction{Kind: domain.RootActionWait, Reason: "Waiting for choice"}, true, false, true},
+		{"noninteractive", "cli_exec_operator", domain.RootAction{Kind: domain.RootActionContinue}, false, false, false},
+		{"unknown_entry", "store_test_operator", domain.RootAction{Kind: domain.RootActionContinue}, false, false, false},
+		{"interrupted", "http_thread_operator", domain.RootAction{Kind: domain.RootActionContinue}, false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, run := newThreadTaskTest(t)
+			input := queueThreadTaskFrom(t, st, run, "original", tc.actor)
+			op, lease := prepareThreadTask(t, st, run, 1)
+			cp := beginThreadTask(t, st, lease, input)
+			if tc.deferred {
+				// A separate accepted input can defer wait, preserving the ledger's
+				// requested wait while the effective action becomes continue.
+				queueThreadTaskFrom(t, st, run, "later", "http_thread_operator")
+			}
+			if task := taskIndexForTest(t, st, run).tasks[input].task; task.State != "running" || task.CompletionUnconfirmed {
+				t.Fatalf("running projection fabricated ending: %+v", task)
+			}
+			action := tc.action
+			action.Version = domain.RootLifecycleVersion
+			action.Message = "Identical public text."
+			a := startToolRepairModel(t, st, cp, 0, 0)
+			a.Outcome = llm.OutcomeSuccess
+			response := llm.ChatResponse{Text: action.Message, Usage: llm.Usage{InputTokens: 1, OutputTokens: 1, TotalTokens: 2}}
+			var err error
+			cp, err = st.RecordSupervisorModelCompleted(t.Context(), cp, a, response)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, _, err = st.CompleteSupervisorTurn(t.Context(), cp, response, action, policy.Decision{Allowed: true}, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			endThreadTask(t, st, op, lease, tc.failed, 1)
+			task := taskIndexForTest(t, st, run).tasks[input].task
+			wantState := "completed"
+			if tc.failed {
+				wantState = "interrupted"
+			}
+			if task.State != wantState || task.CompletionUnconfirmed != tc.want {
+				t.Fatalf("wrong recorded ending: %+v wantState=%s wantUnconfirmed=%t", task, wantState, tc.want)
+			}
+			if tc.failed {
+				return
+			}
+			// Tail pages outside the original input have the same task identity and
+			// the same uncertainty marker as the initial page.
+			threadID := domain.InitialThreadID(run.ID)
+			before := int64(0)
+			foundFinal := false
+			for pages := 0; pages < 250; pages++ {
+				ordinal := int64(0)
+				if before > 0 {
+					ordinal = 1
+				}
+				page, err := st.ListThreadTranscriptSourceBefore(t.Context(), threadID, ordinal, before, 2)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(page) == 0 {
+					break
+				}
+				items, err := threadtranscript.Build(threadID, page)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, item := range items {
+					if item.ID == task.FinalMessageID {
+						foundFinal = true
+						if item.Task == nil || item.Task.State != wantState || item.Task.ID != input || item.Task.CompletionUnconfirmed != tc.want {
+							t.Fatalf("paged final lost receipt: %+v", item)
+						}
+					}
+				}
+				before = page[len(page)-1].Sequence
+				if before == 0 {
+					break
+				}
+			}
+			if !foundFinal {
+				t.Fatal("final reply missing")
+			}
+		})
 	}
 }

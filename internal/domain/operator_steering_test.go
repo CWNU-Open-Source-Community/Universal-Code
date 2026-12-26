@@ -57,3 +57,16 @@ func TestOperatorSteeringMessageRequiresMonotonicTerminalShape(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestInteractiveThreadOperatorExcludesUnattendedLabels(t *testing.T) {
+	for _, entry := range []string{"http_thread_operator", "http_session_operator", "tui_operator"} {
+		if !IsInteractiveThreadOperator(entry) {
+			t.Errorf("explicit product entry %q not recognized", entry)
+		}
+	}
+	for _, entry := range []string{"cli_exec_operator", "cli_thread_operator", "session_operator", "scheduler", "agent_peer", ""} {
+		if IsInteractiveThreadOperator(entry) {
+			t.Errorf("noninteractive or unknown source %q accepted", entry)
+		}
+	}
+}

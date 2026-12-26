@@ -64,3 +64,23 @@ func TestThreadTranscriptTaskViewPreservesExactEndingAndOptionalFields(t *testin
 		t.Fatalf("unknown task was emitted: %s", data)
 	}
 }
+
+func TestThreadTranscriptCompletionUnconfirmedOptional(t *testing.T) {
+	for _, want := range []bool{false, true} {
+		item := threadtranscript.Item{Task: &threadtranscript.Task{ID: "input", InputMessageID: "input", State: "completed", CompletionUnconfirmed: want}}
+		data, err := json.Marshal(threadTranscriptItemView(item))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out struct {
+			Task map[string]any `json:"task"`
+		}
+		if err := json.Unmarshal(data, &out); err != nil {
+			t.Fatal(err)
+		}
+		got, present := out.Task["completion_unconfirmed"]
+		if present != want || want && got != true || out.Task["state"] != "completed" {
+			t.Fatalf("unconfirmed=%t projection=%s", want, data)
+		}
+	}
+}

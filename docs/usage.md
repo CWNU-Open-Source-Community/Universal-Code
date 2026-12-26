@@ -1205,7 +1205,7 @@ Schema v17 serializes execution across processes with a durable Run lease. `run 
 
 Before each model call, the Supervisor passes the remaining token allowance as the request limit and applies the remaining persisted model-execution deadline. Its Context Builder considers the prepared root inbox batch, latest compacted summary, at most 20 active WorkItems, and at most 100 active Notes visible to the root Agent. It selects those structured sections under a separate 8,192-token estimate, requires every prepared inbox item to fit, keeps Work Board JSON under 16 KiB, and truncates individual Note/inbox fields. `model.started` persists only included/omitted source IDs and token estimates, never Note or inbox bodies. A model `finish` action is sent through the existing one-repair protocol when active work remains; `run finish` remains an explicit operator override. Provider-reported usage is authoritative: if one call exceeds the remaining token allowance, its full actual usage is committed and subsequent calls are blocked. `MaxToolCalls` is now enforced by the Tool Gateway with an atomic SQLite ledger; `MaxCostUSD` remains configuration-only until provider pricing metadata is available.
 
-Provider failures are normalized as `retryable`, `rate_limited`, `invalid_response`, `cancelled`, or `permanent`. RunSupervisor retries only retryable transport/capacity outcomes, with three attempts per protocol phase by default, 100 ms exponential backoff, and a 2 second local wait ceiling. A server `Retry-After` longer than that ceiling is not shortened: the turn returns a rate-limit error and keeps its pending input for a later `run step`. Invalid lifecycle JSON is not transport-retried; instead, it receives exactly one explicit repair phase with its own transport counter. Authentication/configuration failures, policy denial, and tool calls are not repaired.
+Provider failures are normalized as `retryable`, `rate_limited`, `invalid_response`, `cancelled`, or `permanent`. RunSupervisor retries only retryable transport/capacity outcomes, with three attempts per protocol phase by default, 100 ms exponential backoff, and a 2 second local wait ceiling. Only interactive Code root turns bound to the operator’s own message allow up to 15 seconds by default, shared with their remaining request/execution time. A server `Retry-After` exceeding the ceiling or remaining request time is not shortened: retry stops rather than calling too early. A product thread records the rate limit and requested wait, when supplied, so the user can continue later. Invalid lifecycle JSON is not transport-retried; instead, it receives exactly one explicit repair phase with its own transport counter. Authentication/configuration failures, policy denial, and tool calls are not repaired.
 
 Every call attempt emits `model.started` and then `model.completed` or `model.failed` in `run events`. RunSupervisor always consumes the Provider stream interface. Schema v130 normalizes OpenAI interleaved tool deltas, Anthropic content blocks, complete-item Ollama/Mock streams, and legacy `ChatChunk` providers through `llm.item_stream.v1`. It reconstructs UTF-8 split across chunks, limits the complete response to 64 KiB, requires a final chunk with valid usage, and routes mid-stream failures through the same retry and protocol-repair path. Global attempt numbers continue across protocol phases and process restart; phase-local transport numbers reset for the one repair phase.
 
@@ -1324,14 +1324,10 @@ The application service exposes in-process active-call query, bounded metadata s
 
 The `universal-code` process handles `Ctrl+C` and termination signals through its command context. An interrupted Provider call records `model.failed` with a cancelled outcome and keeps the started Supervisor checkpoint recoverable instead of abandoning an unaccounted request.
 
-Schema v79 also stops a logically live but unproductive loop. Three completed root
-turns that return the same normalized `continue` action, or six completed `continue`
-turns without selected structured-state progress, atomically pause the Run with stop
-reason `livelock_detected`. The completed Session turn remains durable and replaying
-its original Provider result does not append it twice. Inspect the Run/events, correct
-the plan, input, or structured work as needed, then use the ordinary explicit
-`run resume <run-id>` control; the first later turn starts a fresh observation window.
-No hidden retry or automatic resume occurs.
+Identical replies to separate human inputs, or a lack of visible changes, do not
+pause an interactive Code Thread. Explicit step and Run budgets still bound each
+request. Unattended runs retain their existing progress guard, and historical
+`livelock_detected` pauses remain readable and may be resumed explicitly.
 
 Workspace read/list Tools have a default 15-second execution deadline, honor caller
 cancellation, and reject special files. An exit code of 124 means the Tool deadline

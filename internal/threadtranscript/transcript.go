@@ -131,6 +131,9 @@ type Task struct {
 	FinishedAt          *time.Time
 	FinalMessageID      string
 	ChangeSourceEventID string
+	// True only when a known ordinary interactive reply was delivered without
+	// an explicit completion action. It is not a new execution state.
+	CompletionUnconfirmed bool
 }
 
 type WebEvidencePresentation struct {

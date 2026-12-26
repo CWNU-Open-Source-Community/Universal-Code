@@ -216,6 +216,7 @@ type AgentRunner struct {
 	router                                *llm.Router
 	checker                               policy.Checker
 	retryPolicy                           ModelRetryPolicy
+	customModelRetryPolicy                bool
 	activeCalls                           *ActiveCallRegistry
 	monetary                              *MonetaryBudgetService
 	tools                                 *toolgateway.Gateway
@@ -624,6 +625,7 @@ func DefaultModelRetryPolicy() ModelRetryPolicy {
 func (s *AgentRunner) WithModelRetryPolicy(policy ModelRetryPolicy) *AgentRunner {
 	if s != nil {
 		s.retryPolicy = normalizeModelRetryPolicy(policy)
+		s.customModelRetryPolicy = true
 	}
 	return s
 }
@@ -1298,7 +1300,7 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			modelRequest = editViews.project(modelRequest, modelContextLayout)
 		}
 		modelCall, err := s.callModelWithRetry(ctx, turn, prepared.ref, modelRequest, protocolRepair,
-			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance, replanning)
+			len(prepared.toolRounds), prepared.input.steeringSequence, supervisorModelContextAudit(modelMemory), skillReadGuidance, replanning, prepared.context.threadEndTurn && prepared.input.operatorOwned)
 		if inspectFile {
 			fileRecovery.used = true
 			outputRecoveryRound, recoveryGuidance = -1, ""
