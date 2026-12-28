@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
@@ -97,4 +99,26 @@ func TestPendingTUIQueueFooter(t *testing.T) {
 	if got := m.contextFooter(); got != footerHelp(100) {
 		t.Fatalf("empty footer = %q", got)
 	}
+}
+
+func TestPendingTUIQueueFooterAcrossResizes(t *testing.T) {
+	const runID = "run-20261226190433-3f9a7f7a25f6"
+	m, _ := newActiveCallTestModel(t)
+	m.runContext = runContext{Found: true, Run: domain.Run{ID: runID},
+		Steering: operatorSteeringContext{ShowDrainHint: true, Pending: 64}}
+	m.input.SetValue("draft")
+	for _, tc := range []struct {
+		width int
+		want  string
+	}{
+		{80, "64 queued; CLI: universal-code run steer drain " + runID},
+		{55, "64 queued; CLI: universal-code run steer drain RUN_ID"},
+		{38, "64 queued; continue in CLI"},
+		{24, "64 queued; use CLI"},
+	} {
+		m.Update(tea.WindowSizeMsg{Width: tc.width, Height: 12})
+		checkTerminalFrame(t, m.View(), tc.width, 12, "Messages", "draft", tc.want)
+	}
+	m.busy = true
+	checkTerminalFrame(t, m.View(), 24, 12, "Tab", "Ctrl+X")
 }

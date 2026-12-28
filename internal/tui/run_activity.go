@@ -125,7 +125,8 @@ func (m *Model) renderFindings(width int, height int) string {
 		lines = append(lines, "none")
 		return strings.Join(lines, "\n")
 	}
-	visible := max(1, height-len(lines)-3)
+	// Each report takes a summary and a title. Reserve two rows for details.
+	visible := max(1, (height-len(lines)-2)/2)
 	m.ensureFindingVisible(visible)
 	end := min(len(m.runContext.FindingReports), m.findingScroll+visible)
 	for index := m.findingScroll; index < end; index++ {

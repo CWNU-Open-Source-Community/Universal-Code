@@ -14,8 +14,8 @@ func TestModelInputKeepsJKAndNavigationRespectsFocus(t *testing.T) {
 	input := textinput.New()
 	input.Focus()
 	model := &Model{
-		input: input, focus: focusInput, activityView: activityTools,
-		messages: []session.Message{{Role: "user", Content: "first message"}, {Role: "assistant", Content: "second message"}},
+		width: 32, height: 10, input: input, focus: focusInput, activityView: activityTools,
+		messages: []session.Message{{Role: "user", Content: "first message"}, {Role: "assistant", Content: "a second message that wraps across more than one line when the terminal is narrow"}},
 		toolRuns: []toolrun.ToolRun{{ID: "first"}, {ID: "second"}},
 	}
 	const message = "joke /work/project"

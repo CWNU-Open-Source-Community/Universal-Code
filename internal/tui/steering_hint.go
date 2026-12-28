@@ -41,16 +41,24 @@ var shellRunID = regexp.MustCompile(`^run-[A-Za-z0-9_-]+$`)
 
 func (m *Model) contextFooter() string {
 	q := m.runContext.Steering
+	available := m.width - footerStyle.GetHorizontalFrameSize()
 	if m.busy || m.eventPollError || !m.runContext.Found || !q.ShowDrainHint {
-		return footerHelp(max(80, m.width))
+		help := footerHelp(m.width)
+		if m.busy && m.activeCalls != nil && len(help) > available {
+			return "Tab | Ctrl+X cancel"
+		}
+		return help
 	}
 	prefix := fmt.Sprintf("%d queued; CLI: universal-code run steer drain ", q.Pending)
 	id := m.runContext.Run.ID
-	if shellRunID.MatchString(id) && len(prefix)+len(id) <= m.width-2 {
+	if shellRunID.MatchString(id) && len(prefix)+len(id) <= available {
 		return prefix + id
 	}
-	if len(prefix)+len("RUN_ID") <= m.width-2 {
+	if len(prefix)+len("RUN_ID") <= available {
 		return prefix + "RUN_ID"
 	}
-	return fmt.Sprintf("%d queued; continue in CLI", q.Pending)
+	if compact := fmt.Sprintf("%d queued; continue in CLI", q.Pending); len(compact) <= available {
+		return compact
+	}
+	return fmt.Sprintf("%d queued; use CLI", q.Pending)
 }

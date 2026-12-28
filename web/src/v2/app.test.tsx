@@ -208,6 +208,71 @@ describe("V2Workbench adjacent chat navigation", () => {
   });
 });
 
+it("lets the move picker recover when the first project page never loaded", async () => {
+  const user = userEvent.setup();
+  const current = { ...createdThread, execution_state: "idle", project_workspace_id: workspace.id, project_assignment_version: 1 };
+  let attempts = 0;
+  const client = { ...navigationClient(), getPage: vi.fn(async (path: string) => {
+    if (path !== "/workspaces") return { items: [current], page: { limit: 100 } };
+    if (++attempts === 1) throw new Error("Page unavailable");
+    return { items: [workspace], page: { limit: 100 } };
+  }) } as unknown as APIClient;
+  window.history.replaceState({}, "", `#/threads/${current.id}`);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <V2Workbench client={client} /></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "移动 First turn 到项目" }));
+  const dialog = within(screen.getByRole("dialog", { name: "移动到项目" }));
+  expect(dialog.getByRole("combobox")).toHaveValue(workspace.id);
+  await user.click(await dialog.findByRole("button", { name: "重试加载项目" }));
+  expect(await dialog.findByRole("option", { name: workspace.name })).toHaveProperty("selected", true);
+  expect(dialog.getByRole("button", { name: "移动" })).toBeDisabled();
+  expect(attempts).toBe(2);
+});
+
+it("pages and retries move destinations inside the sidebar picker without changing the current project", async () => {
+  const user = userEvent.setup();
+  const current = { ...createdThread, execution_state: "idle", project_workspace_id: "project-101", project_assignment_version: 4 };
+  const projects = Array.from({ length: 102 }, (_, i) => ({ ...workspace, id: `project-${i + 1}`, name: `Project ${i + 1}` }));
+  const secondPage = deferred<void>();
+  const cursors: string[] = [];
+  const client = { ...navigationClient(), baseURL: "/api/v1",
+    getPage: vi.fn(async (path: string, _params: unknown, cursor: string) => {
+      if (path !== "/workspaces") return { items: [current], page: { limit: 100 } };
+      cursors.push(cursor);
+      if (!cursor) return { items: projects.slice(0, 100), page: { limit: 100, next_cursor: "more" } };
+      if (cursors.length === 2) throw new Error("Page unavailable");
+      await secondPage.promise;
+      return { items: projects.slice(100), page: { limit: 100 } };
+    }),
+    moveThreadToProject: vi.fn(() => new Promise(() => undefined)),
+  } as unknown as APIClient;
+  window.history.replaceState({}, "", `#/threads/${current.id}`);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <V2Workbench client={client} /></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "移动 First turn 到项目" }));
+  const dialog = within(screen.getByRole("dialog", { name: "移动到项目" }));
+  const picker = dialog.getByRole("combobox", { name: "目标项目" });
+  const confirm = dialog.getByRole("button", { name: "移动" });
+  expect(picker).toHaveValue(current.project_workspace_id);
+  expect(dialog.getByRole("option", { name: /project-101/ })).toHaveProperty("selected", true);
+  expect(confirm).toBeDisabled();
+  expect(cursors).toEqual([""]);
+  await user.click(dialog.getByRole("button", { name: "加载更多项目" }));
+  await user.click(await dialog.findByRole("button", { name: "重试加载项目" }));
+  expect(dialog.getByRole("button", { name: "正在加载项目" })).toBeDisabled();
+  expect(picker).toHaveValue(current.project_workspace_id);
+  await act(async () => secondPage.resolve());
+  expect(await dialog.findByRole("option", { name: "Project 101" })).toHaveValue(current.project_workspace_id);
+  expect(dialog.getAllByRole("option")).toHaveLength(103);
+  expect(dialog.queryByRole("button", { name: "加载更多项目" })).not.toBeInTheDocument();
+  expect(cursors).toEqual(["", "more", "more"]);
+  expect(confirm).toBeDisabled();
+  await user.selectOptions(picker, "project-102");
+  expect(client.moveThreadToProject).not.toHaveBeenCalled();
+  await user.click(confirm);
+  await waitFor(() => expect(client.moveThreadToProject).toHaveBeenCalledWith(current.id, "project-102", 4, expect.any(String)));
+});
+
 it.each([false, true])("moves the text draft while retaining a late file reference: %s", async (lateUpload) => {
   const storeID = `ds1_${"d".repeat(64)}`;
   const prefix = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent("/api/v1")}:${storeID}:`;
@@ -932,6 +997,40 @@ describe("V2Workbench model navigation", () => {
 });
 
 describe("V2Workbench first turn", () => {
+  it.each([false, true])("keeps the restored off-page project visible and submits to that project (local chats=%s)", async (allowLocal) => {
+    window.history.replaceState({}, "", "#/new");
+    const scope = `ds1_${"a".repeat(64)}`;
+    useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1", app_version: "fixture", schema_version: 216, data_store_id: scope });
+    const key = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent("/api/v1")}:${scope}:workspace`;
+    localStorage.setItem(key, JSON.stringify({ version: "v2_recovery.v1", value: workspace.id }));
+    const first = Array.from({ length: 100 }, (_, i) => ({ ...workspace, id: `other-${i}`, name: `Other project ${i}` }));
+    const createThread = vi.fn().mockResolvedValue({ thread: createdThread });
+    const client = { baseURL: "/api/v1", hasThreadControl: true, hasProjectlessWorkspaces: allowLocal,
+      getPage: vi.fn(async (path: string, _params: unknown, cursor: string) => ({
+        items: path !== "/workspaces" ? [] : cursor ? [workspace] : first,
+        page: { limit: 100, next_cursor: path === "/workspaces" && !cursor ? "page-two" : "" }, requestID: path })),
+      availableModelRoutes: readyModelCatalog(), createThread, submitThreadTurn: vi.fn().mockResolvedValue({ accepted: true }),
+      inspectThreadCreationRequest: vi.fn().mockResolvedValue({ kind: "creation", workspace_id: workspace.id, state: "not_received", settled: false }),
+    } as unknown as APIClient;
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    const picker = await screen.findByRole("combobox", { name: "选择工作区" });
+    await screen.findByRole("option", { name: first[0].name });
+    expect(picker).toHaveValue(workspace.id);
+    expect((picker as HTMLSelectElement).selectedOptions[0].textContent).toContain(workspace.id);
+    const input = await screen.findByRole("textbox", { name: "开始新对话" });
+    fireEvent.change(input, { target: { value: "Use the restored project" } });
+    if (!allowLocal) {
+      await userEvent.click(screen.getByRole("button", { name: "加载更多项目" }));
+      await screen.findByRole("option", { name: workspace.name });
+      expect(picker).toHaveValue(workspace.id);
+    }
+    expect(input).toHaveValue("Use the restored project");
+    await userEvent.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() => expect(createThread).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ workspace_id: workspace.id, goal: "Use the restored project" }), expect.any(String)));
+  });
+
   it("refreshes an expired effort before sending the first message and keeps the draft", async () => {
     window.history.replaceState({}, "", "#/new");
     const catalog = selectableModelCatalog("deepseek", "deepseek-flash");
@@ -1210,21 +1309,22 @@ describe("V2Workbench first turn", () => {
 	  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("离开后也保留的首条草稿");
 	});
 
-	it("rejects a stale selected route before creation and preserves the exact draft", async () => {
+	it("keeps the editor and requires explicit reselection when a selected model becomes unavailable", async () => {
 	  window.history.replaceState({}, "", "#/new");
 	  const stale = selectableModelCatalog("old-provider", "old-model");
 	  const availableModelRoutes = vi.fn()
 		.mockResolvedValueOnce(stale)
-		.mockResolvedValueOnce({ ...stale, generation: 2, routes: [
-		  { ...stale.routes[0], selectable: false, enabled: false,
-			unavailable_reason: "definition_disabled" },
+		.mockResolvedValue({ ...stale, generation: 2, routes: [
+		  { ...stale.routes[0], selectable: false, enabled: false, harness_ready: false,
+			unavailable_reason: "provider_disabled" },
 		  ...selectableModelCatalog("new-provider", "new-model").routes,
 		] });
-	  const createThread = vi.fn();
+	  const createThread = vi.fn().mockResolvedValue({ thread: createdThread });
+	  const submitThreadTurn = vi.fn().mockResolvedValue({});
 	  const client = { hasThreadControl: true, hasModelControl: true,
 		hasProviderDefinitions: true, hasProviderCredentials: true,
 		getPage: vi.fn(async (path: string) => ({ items: path === "/workspaces" ? [workspace] : [],
-		  page: { limit: 100 }, requestID: path })), availableModelRoutes, createThread,
+		  page: { limit: 100 }, requestID: path })), availableModelRoutes, createThread, submitThreadTurn,
 		providerDefinitions: vi.fn().mockResolvedValue({ version: "provider_definition_collection.v1", revision: 0, providers: [] }),
 		providerCredentialStatuses: vi.fn().mockResolvedValue({ protocol_version: "provider_credential.v1", items: [] }),
 	  } as unknown as APIClient;
@@ -1238,10 +1338,22 @@ describe("V2Workbench first turn", () => {
 	  await user.click(await screen.findByRole("menuitemradio", { name: /old-model/ }));
 	  await user.type(composer, "旧模型失效时保留的任务");
 	  await user.click(screen.getByRole("button", { name: "发送消息" }));
-	  await waitFor(() => expect(window.location.hash).toBe("#/new/settings/models"));
+	  expect(await screen.findByText(/所选模型已不可用/)).toBeVisible();
+	  expect(window.location.hash).toBe("#/new");
 	  expect(createThread).not.toHaveBeenCalled();
-	  await user.click(screen.getByRole("button", { name: "返回应用" }));
-	  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("旧模型失效时保留的任务");
+	  expect(submitThreadTurn).not.toHaveBeenCalled();
+	  expect(composer).toHaveValue("旧模型失效时保留的任务");
+
+	  await user.click(screen.getByRole("button", { name: /模型路由，当前/u }));
+	  await user.click(screen.getByRole("menuitem", { name: /^模型/ }));
+	  expect(screen.getByRole("menuitemradio", { name: /old-model/ })).toBeDisabled();
+	  await user.click(screen.getByRole("menuitemradio", { name: /new-model/ }));
+	  expect(screen.queryByText(/所选模型已不可用/)).not.toBeInTheDocument();
+	  expect(createThread).not.toHaveBeenCalled();
+	  await user.click(screen.getByRole("button", { name: "发送消息" }));
+	  await waitFor(() => expect(createThread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+	    provider: "new-provider", model: "new-model", goal: "旧模型失效时保留的任务",
+	  }), expect.any(String)));
 	});
 
   it("keeps the import receipt and current draft when a reimported project is outside the first page", async () => {

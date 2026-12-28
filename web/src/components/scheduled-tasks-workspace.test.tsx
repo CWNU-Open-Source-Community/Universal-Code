@@ -64,6 +64,36 @@ describe("ScheduledTasksWorkspace", () => {
     expect(createScheduledJob.mock.calls[0]?.[2]).toMatch(/^web-scheduled-job-create-/);
   });
 
+  it.each([
+    ["First run", "The first run time does not exist"],
+    ["Deadline", "The deadline does not exist"],
+  ])("never submits an adjusted local %s time and retains the form", async (label, message) => {
+    const user = userEvent.setup();
+    const createScheduledJob = vi.fn().mockResolvedValue({ job: scheduledJob() });
+    renderWorkspace({ createScheduledJob });
+    await user.click(screen.getByRole("button", { name: "Read-only observation" }));
+    const field = screen.getByLabelText<HTMLInputElement>(label);
+    const chosen = field.value;
+    const chosenInstant = new Date(chosen).getTime();
+    const original = Date.prototype.getTimezoneOffset;
+    // Simulate the round trip of a browser-normalized wall time independently of
+    // the test machine's timezone. Chromium covers an actual timezone gap.
+    const timezoneOffset = vi.spyOn(Date.prototype, "getTimezoneOffset").mockImplementation(function (this: Date) {
+      return original.call(this) - (this.getTime() === chosenInstant ? 60 : 0);
+    });
+    const submit = screen.getByRole("button", { name: "Create and observe" });
+    try {
+      await user.click(submit);
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(field).toHaveValue(chosen);
+      expect(createScheduledJob).not.toHaveBeenCalled();
+    } finally {
+      timezoneOffset.mockRestore();
+    }
+    await user.click(submit);
+    await waitFor(() => expect(createScheduledJob).toHaveBeenCalledTimes(1));
+  });
+
   it("pauses by exact revision and keeps diagnostics as a redacted export", async () => {
     const user = userEvent.setup();
     const job = scheduledJob();

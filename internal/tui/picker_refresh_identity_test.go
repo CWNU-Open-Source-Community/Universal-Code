@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -106,16 +107,21 @@ func TestPickerRefreshRetainsBothTabIdentities(t *testing.T) {
 func TestPickerRefreshDoesNotOpenReplacementAfterPageEviction(t *testing.T) {
 	ctx := context.Background()
 	reader, writer := openPickerClients(t)
-	sm := session.NewManager(writer, llm.NewDefaultRouter(), policy.NewDefaultChecker())
+	// A clock tick can span several inserts on Windows. Equal timestamps
+	// sort by ID, so the last insert need not be the first visible row.
+	created := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	create := func() session.Session {
-		s, err := sm.Create(ctx, "", "same title", "learn")
-		if err != nil {
+		s := session.New("", "same title", "learn")
+		s.CreatedAt, s.UpdatedAt = created, created
+		created = created.Add(time.Second)
+		if err := writer.SaveSession(ctx, s); err != nil {
 			t.Fatal(err)
 		}
 		return s
 	}
 	create()
 	p := openRefreshPicker(t, reader, "") // sessions-only picker
+	p.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	var latest session.Session
 	for i := 0; i < maxTUIPickerSessions; i++ {
 		latest = create()
@@ -131,6 +137,9 @@ func TestPickerRefreshDoesNotOpenReplacementAfterPageEviction(t *testing.T) {
 		pickerKey(t, p, tea.KeyCtrlR) // still needs explicit selection, even after another refresh
 	}
 	pickerKey(t, p, tea.KeyDown)
+	if !strings.Contains(p.View(), "> "+latest.ID) {
+		t.Fatal("first selection is not visible in the narrow picker")
+	}
 	requireOpens(t, p, latest.ID, "")
 }
 
