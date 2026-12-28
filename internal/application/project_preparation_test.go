@@ -313,3 +313,20 @@ func TestProjectPreparationInspectsNPMUTF8BOM(t *testing.T) {
 		before = after
 	}
 }
+
+// The stale-plan result is scoped to this submission; another request with the
+// same key could still be in flight. Never emit it for an admitted receipt.
+func TestProjectPreparationChangedPlanHasSpecificAdmissionResult(t *testing.T) {
+	f, service := preparationFixture(t)
+	service.runtime = preparationAdmissionRuntime{CommandRuntimeService: f.service, selected: &CommandRuntimeService{store: f.st, adapter: commandruntimeadapter.SandboxedWorkspace(CommandRuntimeSBXBackend, "changed-plan-synthetic", "generation")}}
+	request := PrepareProjectRequest{RunID: f.run.ID, Target: ".", ExpectedFingerprint: strings.Repeat("0", 64),
+		AllowedSources: []string{}, OperationKey: "changed-plan-operator", RequestedBy: "operator", ConfirmExecution: true}
+	for range 2 {
+		if _, err := service.Prepare(t.Context(), request); apperror.CodeOf(err) != apperror.CodePreparationPlanChanged || apperror.HTTPStatus(err) != 409 {
+			t.Fatalf("wrong stale-plan admission result: %v", err)
+		}
+	}
+	if _, found, err := f.st.LatestProjectPreparation(t.Context(), f.run.ID, "."); err != nil || found {
+		t.Fatalf("rejected plan created an operation: found=%t err=%v", found, err)
+	}
+}

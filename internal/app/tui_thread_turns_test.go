@@ -6,11 +6,87 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/tui"
 )
+
+func TestTUIThreadEnterKeepsIndependentCodeAnswers(t *testing.T) {
+	ctx := t.Context()
+	a, provider, db := newExecContinueTestApp(t)
+	// A Thread finishes each reply explicitly. The active interactive Run
+	// remains open for the next independent Enter.
+	provider.response = execFinishResponse("Four.")
+	runs := application.NewRunService(db)
+	_, run, err := runs.Create(ctx, application.CreateRunRequest{
+		Goal: "Answer independent arithmetic questions", Profile: "code", Phase: "deliver",
+		WorkspaceID: "exec-ws", ModelRoute: provider.Name() + "/model", Interactive: true,
+		Budget: domain.Budget{MaxTurns: 12},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runs.Start(ctx, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := db.GetSession(ctx, run.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, err := tui.NewModel(ctx, sess, a.newSessionManager(), a.newToolGateway().ToolRuns(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.WithThreadTurnSubmitter(a.newTUIThreadTurns())
+	for _, input := range []string{"What is 2+2?", "What is 6-2?", "What is 8/2?"} {
+		model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(input)})
+		_, submit := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		if submit == nil {
+			t.Fatal("Enter did not submit")
+		}
+		// Dispatch the finite command chain for this Enter, including both
+		// the durable receipt and execution result. No terminal poll is needed.
+		commands := []tea.Cmd{submit}
+		for step := 0; len(commands) > 0; step++ {
+			if step >= 32 {
+				t.Fatal("Enter did not settle")
+			}
+			msg := commands[0]()
+			commands = commands[1:]
+			if batch, ok := msg.(tea.BatchMsg); ok {
+				commands = append(commands, batch...)
+			} else if msg != nil {
+				if _, next := model.Update(msg); next != nil {
+					commands = append(commands, next)
+				}
+			}
+		}
+	}
+	current, err := db.GetRun(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages, err := db.ListOperatorSteering(ctx, run.ID, 10)
+	if err != nil || len(messages) != 3 {
+		t.Fatalf("Thread submissions = %d, err=%v", len(messages), err)
+	}
+	for _, msg := range messages {
+		if msg.RequestedBy != "tui_operator" || msg.Status != domain.OperatorSteeringCommitted {
+			t.Fatalf("unexpected Thread delivery: %+v", msg)
+		}
+	}
+	provider.mu.Lock()
+	calls := len(provider.requests)
+	provider.mu.Unlock()
+	guard, found, err := db.GetRunProgressGuard(ctx, run.ID)
+	if err != nil || found || current.Status != domain.RunRunning || calls != 3 {
+		t.Fatalf("independent Enter submissions: calls=%d status=%s guard=%+v err=%v", calls, current.Status, guard, err)
+	}
+}
 
 func TestTUIThreadOrdinarySubmitReusesOwnerAndStableIntent(t *testing.T) {
 	a, provider, db := newExecContinueTestApp(t)

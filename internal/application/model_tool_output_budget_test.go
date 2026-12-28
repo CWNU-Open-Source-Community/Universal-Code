@@ -2,6 +2,7 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,16 @@ func fileGeneratingModelRequest() llm.ChatRequest {
 	}
 }
 
+func TestModelTokenBudgetCauseRequiresOrdinaryCodeInput(t *testing.T) {
+	for _, ordinary := range []bool{false, true} {
+		_, err := supervisorRequestWithinBudget(llm.ChatRequest{}, domain.Budget{MaxTokens: 10}, domain.SupervisorCheckpoint{TotalTokens: 10}, ordinary)
+		var limit domain.ThreadBudgetLimit
+		if apperror.CodeOf(err) != apperror.CodeResourceExhausted || errors.As(err, &limit) != ordinary || (ordinary && limit != domain.ThreadTokenBudget) {
+			t.Fatalf("ordinary=%v limit=%q error=%v", ordinary, limit, err)
+		}
+	}
+}
+
 func TestModelToolOutputBudgetReservesExistingCapAndHonorsRemainingBudget(t *testing.T) {
 	window := llm.DefaultContextWindow()
 	for _, tc := range []struct {
@@ -34,7 +45,7 @@ func TestModelToolOutputBudgetReservesExistingCapAndHonorsRemainingBudget(t *tes
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			request, err := supervisorRequestWithinBudget(fileGeneratingModelRequest(), tc.budget,
-				domain.SupervisorCheckpoint{TotalTokens: tc.used})
+				domain.SupervisorCheckpoint{TotalTokens: tc.used}, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -61,7 +72,7 @@ func TestModelToolOutputBudgetReservesExistingCapAndHonorsRemainingBudget(t *tes
 		t.Fatalf("plain reply default changed: %d, %v", bounded.MaxTokens, err)
 	}
 	if _, err := supervisorRequestWithinBudget(fileGeneratingModelRequest(), domain.Budget{MaxTokens: 400},
-		domain.SupervisorCheckpoint{TotalTokens: 400}); apperror.CodeOf(err) != apperror.CodeResourceExhausted {
+		domain.SupervisorCheckpoint{TotalTokens: 400}, false); apperror.CodeOf(err) != apperror.CodeResourceExhausted {
 		t.Fatalf("exhausted budget accepted: %v", err)
 	}
 }
@@ -109,7 +120,7 @@ func TestModelToolOutputBudgetReachesResponsesWireAndPreservesLargeFileArguments
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := supervisorRequestWithinBudget(fileGeneratingModelRequest(), domain.Budget{}, domain.SupervisorCheckpoint{})
+	request, err := supervisorRequestWithinBudget(fileGeneratingModelRequest(), domain.Budget{}, domain.SupervisorCheckpoint{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

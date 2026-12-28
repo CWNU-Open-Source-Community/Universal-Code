@@ -190,11 +190,12 @@ type runContext struct {
 }
 
 type operatorSteeringContext struct {
-	Pending   int
-	Prepared  int
-	Committed int
-	Cancelled int
-	Messages  []operatorSteeringMetadata
+	ShowDrainHint bool
+	Pending       int
+	Prepared      int
+	Committed     int
+	Cancelled     int
+	Messages      []operatorSteeringMetadata
 }
 
 type operatorSteeringMetadata struct {
@@ -618,10 +619,7 @@ func (m *Model) render(mark string) string {
 	}
 	input := inputStyle.Width(width).Render(ansi.Truncate(inputPrefix+m.input.View(), width-inputStyle.GetHorizontalFrameSize(), ""))
 	status := bar(statusStyle, width, m.statusLine())
-	help := footerHelp(width)
-	if m.controlBarVisible() {
-		help = m.threadControlsHelp()
-	}
+	help := m.contextFooter()
 	footer := bar(footerStyle, width, help)
 	if mark != "" {
 		footer = markCallLabel(footer, help, m.visibleCallLabel(), mark)
@@ -630,7 +628,7 @@ func (m *Model) render(mark string) string {
 }
 
 func (m *Model) Submit(ctx context.Context, input string) error {
-	result, err := m.submitAction(ctx, m.session, input)
+	result, err := m.submitAction(ctx, m.session, input, m.sessionManager.Send)
 	if err != nil {
 		return err
 	}
@@ -638,7 +636,7 @@ func (m *Model) Submit(ctx context.Context, input string) error {
 	return nil
 }
 
-func (m *Model) submitAction(ctx context.Context, sess session.Session, input string) (actionResult, error) {
+func (m *Model) submitAction(ctx context.Context, sess session.Session, input string, send func(context.Context, string, string) (session.SendResult, error)) (actionResult, error) {
 	rawInput := input
 	input = strings.TrimSpace(input)
 	if input == "" {
@@ -661,7 +659,7 @@ func (m *Model) submitAction(ctx context.Context, sess session.Session, input st
 	case input == "/tools":
 		return m.refreshAction(ctx, sess, "tool list refreshed", "")
 	default:
-		result, err := m.sessionManager.Send(ctx, sess.ID, rawInput)
+		result, err := send(ctx, sess.ID, rawInput)
 		if err != nil {
 			return actionResult{}, err
 		}
@@ -1052,7 +1050,7 @@ func (m *Model) submitCmd(input string) tea.Cmd {
 func (m *Model) submitCmdContext(ctx context.Context, input string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
-		result, err := m.submitAction(ctx, sess, input)
+		result, err := m.submitAction(ctx, sess, input, m.sessionManager.SendTerminalInput)
 		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
@@ -1651,7 +1649,7 @@ func loadRunContext(ctx context.Context, runStateStore RunStateStore,
 	if err != nil {
 		return runContext{}, err
 	}
-	steering, err := loadOperatorSteeringContext(ctx, runStateStore, run)
+	steering, err := loadOperatorSteeringContext(ctx, runStateStore, run, mode)
 	if err != nil {
 		return runContext{}, err
 	}
@@ -1669,7 +1667,7 @@ func loadRunContext(ctx context.Context, runStateStore RunStateStore,
 }
 
 func loadOperatorSteeringContext(ctx context.Context, stateStore RunStateStore,
-	run domain.Run,
+	run domain.Run, mode domain.RunModeSnapshot,
 ) (operatorSteeringContext, error) {
 	values, err := stateStore.ListOperatorSteering(ctx, run.ID, 20)
 	if err != nil {
@@ -1683,7 +1681,8 @@ func loadOperatorSteeringContext(ctx context.Context, stateStore RunStateStore,
 		return operatorSteeringContext{}, errors.New("TUI operator steering summary is cross-Run")
 	}
 	result := operatorSteeringContext{
-		Pending: summary.Pending, Prepared: summary.Prepared,
+		ShowDrainHint: idleTUIQueue(ctx, stateStore, run, mode, summary),
+		Pending:       summary.Pending, Prepared: summary.Prepared,
 		Committed: summary.Committed, Cancelled: summary.Cancelled,
 		Messages: make([]operatorSteeringMetadata, len(values)),
 	}

@@ -373,7 +373,6 @@ func (m *Model) stopLiveTracking(actionErr error) {
 		m.live = activeCallView{}
 	}
 	if strings.TrimSpace(m.live.Info.RunID) != "" && !m.live.terminal() {
-		m.live.Connected = false
 		if actionErr == nil {
 			m.live.State = "completed"
 			m.live.Outcome = llm.OutcomeSuccess
@@ -389,6 +388,8 @@ func (m *Model) stopLiveTracking(actionErr error) {
 }
 
 func (m *Model) closeLiveSubscription() {
+	// The final channel read may arrive after the generation has changed.
+	m.live.Connected = false
 	if m.liveSubscription != nil {
 		m.liveSubscription.Close()
 		m.liveSubscription = nil

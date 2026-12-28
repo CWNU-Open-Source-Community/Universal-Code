@@ -12,6 +12,30 @@ const (
 	ThreadFailureFullPermissionNotReady = "full_permission_not_ready"
 )
 
+// ThreadBudgetLimit is set only by a local tool-segment budget check for an
+// interactive Code input. Neither an HTTP error code nor model text is evidence.
+type ThreadBudgetLimit string
+
+const (
+	ThreadTurnBudget  ThreadBudgetLimit = "run_turn_limit"
+	ThreadTokenBudget ThreadBudgetLimit = "run_token_limit"
+	ThreadToolBudget  ThreadBudgetLimit = "run_tool_call_limit"
+	ThreadTimeBudget  ThreadBudgetLimit = "run_time_limit"
+)
+
+func (limit ThreadBudgetLimit) Error() string { return string(limit) }
+
+func (limit ThreadBudgetLimit) Matches(code string) bool {
+	switch limit {
+	case ThreadTurnBudget, ThreadTokenBudget, ThreadToolBudget:
+		return code == "RESOURCE_EXHAUSTED"
+	case ThreadTimeBudget:
+		return code == "DEADLINE_EXCEEDED"
+	default:
+		return false
+	}
+}
+
 // ThreadTurnFailure is the immutable product-turn outcome. Committing its
 // operator message records consumption into the conversation, not success.
 type ThreadTurnFailure struct {

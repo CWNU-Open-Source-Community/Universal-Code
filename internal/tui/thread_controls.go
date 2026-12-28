@@ -462,7 +462,7 @@ func (m *Model) controlBarVisible() bool {
 }
 func (m *Model) threadControlsHelp() string {
 	if m.width < 26 {
-		return "Ctrl+X | F3 queue"
+		return "Tab  Ctrl+X  F3 queue"
 	}
 	if m.width < 54 {
 		return "Ctrl+X cancel | F3 queue"

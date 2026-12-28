@@ -48,7 +48,8 @@ it("keeps directory selection available when only a subdirectory contains the de
       : action),
   }));
   render(ui());
-  expect(await screen.findByRole("button", { name: "运行测试" })).toBeDisabled();
+  await screen.findByText("未检测到命令");
+  expect(screen.queryByRole("button", { name: "运行测试" })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/测试目录/), { target: { value: "web" } });
   await waitFor(() => expect(screen.getByRole("button", { name: "运行测试" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "运行测试" }));

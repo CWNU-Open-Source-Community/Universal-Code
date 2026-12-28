@@ -1133,7 +1133,8 @@ func (s *AgentRunner) stepSegmentWithLeaseMode(ctx context.Context, lease domain
 			modelRequest.MaxTokens = modelRequest.PlannedOutputTokens(modelWindow)
 		}
 		configuredOutputCap := modelRequest.MaxTokens
-		modelRequest, err = supervisorRequestWithinBudget(modelRequest, turn.Run.Budget, turn.Checkpoint)
+		modelRequest, err = supervisorRequestWithinBudget(modelRequest, turn.Run.Budget, turn.Checkpoint,
+			prepared.input.operatorOwned && turn.Agent.Profile == domain.ProfileCode)
 		if err != nil {
 			failure := s.recordFailure(ctx, &result, err, 0)
 			return result, failure

@@ -33,6 +33,11 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 ) (modelCallResult, error) {
 	policy := normalizeModelRetryPolicy(s.retryPolicy)
 	code := operatorThread && turn.Mode.Surface == domain.ExecutionSurfaceCode
+	ordinaryCode := code && turn.Agent.Profile == domain.ProfileCode
+	deadlineCause := error(context.DeadlineExceeded)
+	if ordinaryCode {
+		deadlineCause = errOrdinaryTaskBudgetDeadline
+	}
 	if code && !s.customModelRetryPolicy {
 		policy.MaxDelay = 15 * time.Second
 	}
@@ -65,7 +70,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 	retryCtx := ctx
 	if code {
 		var cancelRetries context.CancelFunc
-		retryCtx, cancelRetries = supervisorModelContext(ctx, turn.Run.Budget, turn.Checkpoint, 0)
+		retryCtx, cancelRetries = supervisorModelContextWithCause(ctx, turn.Run.Budget, turn.Checkpoint, 0, deadlineCause)
 		defer cancelRetries()
 	}
 	globalAttempt := nextGlobalAttempt
@@ -76,7 +81,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			Checkpoint: result.Checkpoint, StreamEvents: result.StreamEvents, StreamBytes: result.StreamBytes,
 		}
 		if err := retryCtx.Err(); err != nil {
-			return result, apperror.Normalize(err)
+			return result, modelBudgetDeadlineFailure(apperror.Normalize(err), ordinaryCode && context.Cause(retryCtx) == errOrdinaryTaskBudgetDeadline)
 		}
 		if err := s.requireCurrentPinnedProjectInstructions(ctx, turn.Run); err != nil {
 			return result, err
@@ -84,7 +89,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 		if err := skillReadGuidance.requireCurrent(ctx, s.store, turn.Mode, request); err != nil {
 			return result, err
 		}
-		request, err = supervisorRequestWithinBudget(request, turn.Run.Budget, result.Checkpoint)
+		request, err = supervisorRequestWithinBudget(request, turn.Run.Budget, result.Checkpoint, ordinaryCode)
 		if err != nil {
 			return result, err
 		}
@@ -121,7 +126,11 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 				"Current-turn correction arrived before model request; rebuild the request")
 		}
 		if supervisorModelBudgetExhausted(turn.Run.Budget, result.Checkpoint, 0) {
-			return result, apperror.New(apperror.CodeDeadlineExceeded, "supervisor model execution timeout was exhausted during retry")
+			const message = "supervisor model execution timeout was exhausted during retry"
+			if ordinaryCode {
+				return result, apperror.Wrap(apperror.CodeDeadlineExceeded, message, domain.ThreadTimeBudget)
+			}
+			return result, apperror.New(apperror.CodeDeadlineExceeded, message)
 		}
 		attempt := llm.ModelAttempt{
 			Number: globalAttempt, TransportAttempt: transportAttempt, MaxAttempts: policy.MaxAttempts,
@@ -202,12 +211,16 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			return result, apperror.Normalize(err)
 		}
 		stopCancellationWatch := s.watchModelCancellation(ctx, result.Checkpoint, attempt, lease)
-		callCtx, budgetCancel := supervisorModelContext(lease.Context(), turn.Run.Budget, result.Checkpoint, 0)
+		callCtx, budgetCancel := supervisorModelContextWithCause(lease.Context(), turn.Run.Budget, result.Checkpoint, 0, deadlineCause)
 		startedAt := time.Now()
 		streamed, callErr := s.streamModel(callCtx, result.Checkpoint, attempt, ref, request, lease)
+		// Observe the timer cause at the stream outcome, before cancellation
+		// cleanup can outlast a separate provider deadline.
+		ownDeadlineExpired := ordinaryCode && context.Cause(callCtx) == errOrdinaryTaskBudgetDeadline
 		stopCancellationWatch()
 		if callErr == nil && callCtx.Err() != nil {
 			callErr = callCtx.Err()
+			ownDeadlineExpired = ordinaryCode && context.Cause(callCtx) == errOrdinaryTaskBudgetDeadline
 		}
 		attempt.Elapsed = time.Since(startedAt)
 		attempt.DecodeMillis = streamed.DecodeMillis
@@ -264,13 +277,13 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 		if eventErr != nil {
 			return result, errors.Join(providerApplicationError(providerErr), eventErr)
 		}
-		appErr := providerApplicationError(providerErr)
+		appErr := modelBudgetDeadlineFailure(providerApplicationError(providerErr), ownDeadlineExpired)
 		result.FailureRecorded = true
 		if !attempt.RetryPlanned {
 			return result, appErr
 		}
 		if err := waitForModelRetry(retryCtx, delay); err != nil {
-			return result, apperror.Normalize(err)
+			return result, modelBudgetDeadlineFailure(apperror.Normalize(err), ordinaryCode && context.Cause(retryCtx) == errOrdinaryTaskBudgetDeadline)
 		}
 	}
 	return result, apperror.New(apperror.CodeUnavailable, "model retry limit exhausted")
@@ -415,7 +428,23 @@ func supervisorModelBudgetExhausted(budget domain.Budget, checkpoint domain.Supe
 	return budget.TimeoutSeconds > 0 && checkpoint.ExecutionMillis+additional.Milliseconds() >= budget.TimeoutSeconds*1000
 }
 
+// This private cause distinguishes our Run timer from an earlier parent or
+// an independent provider timeout. Its wrapped error and text stay the same
+// as context.DeadlineExceeded; it confers no additional execution authority.
+var errOrdinaryTaskBudgetDeadline = fmt.Errorf("%w", context.DeadlineExceeded)
+
+func modelBudgetDeadlineFailure(err error, ownedDeadline bool) error {
+	if ownedDeadline && apperror.CodeOf(err) == apperror.CodeDeadlineExceeded && errors.Is(err, context.DeadlineExceeded) {
+		return apperror.Wrap(apperror.CodeDeadlineExceeded, err.Error(), errors.Join(err, domain.ThreadTimeBudget))
+	}
+	return err
+}
+
 func supervisorModelContext(ctx context.Context, budget domain.Budget, checkpoint domain.SupervisorCheckpoint, additional time.Duration) (context.Context, context.CancelFunc) {
+	return supervisorModelContextWithCause(ctx, budget, checkpoint, additional, context.DeadlineExceeded)
+}
+
+func supervisorModelContextWithCause(ctx context.Context, budget domain.Budget, checkpoint domain.SupervisorCheckpoint, additional time.Duration, deadlineCause error) (context.Context, context.CancelFunc) {
 	if budget.TimeoutSeconds <= 0 {
 		return context.WithCancel(ctx)
 	}
@@ -423,7 +452,7 @@ func supervisorModelContext(ctx context.Context, budget domain.Budget, checkpoin
 	if remainingMillis <= 0 {
 		remainingMillis = 1
 	}
-	return context.WithTimeout(ctx, time.Duration(remainingMillis)*time.Millisecond)
+	return context.WithTimeoutCause(ctx, time.Duration(remainingMillis)*time.Millisecond, deadlineCause)
 }
 
 func supervisorTurnInput(goal string, turn int) string {
@@ -434,13 +463,17 @@ func supervisorTurnInput(goal string, turn int) string {
 	return fmt.Sprintf("Continue mission at turn %d using only the structured tools offered by Go when needed: %s", turn, goal)
 }
 
-func supervisorRequestWithinBudget(request llm.ChatRequest, budget domain.Budget, checkpoint domain.SupervisorCheckpoint) (llm.ChatRequest, error) {
+func supervisorRequestWithinBudget(request llm.ChatRequest, budget domain.Budget, checkpoint domain.SupervisorCheckpoint, ordinaryCodeInput bool) (llm.ChatRequest, error) {
 	if budget.MaxTokens <= 0 {
 		return request, nil
 	}
 	remaining := budget.MaxTokens - checkpoint.TotalTokens
 	if remaining <= 0 {
-		return llm.ChatRequest{}, apperror.New(apperror.CodeResourceExhausted, "supervisor token budget was exhausted before the next model call")
+		const message = "supervisor token budget was exhausted before the next model call"
+		if ordinaryCodeInput {
+			return llm.ChatRequest{}, apperror.Wrap(apperror.CodeResourceExhausted, message, domain.ThreadTokenBudget)
+		}
+		return llm.ChatRequest{}, apperror.New(apperror.CodeResourceExhausted, message)
 	}
 	maxInt := int64(int(^uint(0) >> 1))
 	if remaining > maxInt {

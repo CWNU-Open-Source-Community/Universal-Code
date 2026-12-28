@@ -20,6 +20,9 @@ func recordedThreadHandoffFailureStage(ctx context.Context, q interface {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
+	if err == nil && domain.ThreadBudgetLimit(reason).Matches(code) {
+		return reason, nil
+	}
 	if err == nil && code == "RESOURCE_EXHAUSTED" && (reason == domain.ThreadFailureContextWindowExceeded || reason == domain.ThreadFailureOutputLimit || reason == domain.ThreadFailureProviderRateLimit) {
 		return reason, nil
 	}
