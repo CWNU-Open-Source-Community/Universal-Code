@@ -127,6 +127,34 @@ it("opens both user and Agent web links through the desktop browser while retain
   } finally { remove(); }
 });
 
+it.each([
+  { href: "docs/C%23/guide.md#L7", path: "docs/C#/guide.md", line: 7 },
+  { href: "docs/notes%23L2", path: "docs/notes#L2", line: undefined },
+  { href: "docs/notes%23L2#L9-L11", path: "docs/notes#L2", line: 9 },
+  { href: "docs/notes#L2", path: "docs/notes", line: 2 },
+])("opens the exact Markdown file and line for $href in both chat roles", async ({ href, path, line }) => {
+  const bridge = native();
+  bridge.ReadChatResource.mockResolvedValue({ version: "desktop_chat_resource.v1", name: path.split("/").pop()!,
+    relative_path: path, path: `D:/project/${path}`, mime_type: "text/plain", data_base64: btoa("notes") });
+  const open = messages(`[Project notes](${href})`);
+  const links = screen.getAllByRole("link", { name: "Project notes" });
+  expect(links).toHaveLength(2);
+  for (const [index, link] of links.entries()) {
+    fireEvent.click(link);
+    const runID = index === 0 ? undefined : "historical-run";
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(index + 1));
+    expect(bridge.ReadChatResource).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({ workspace_id: "workspace", path, run_id: runID }));
+    expect(open).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({ path, line, runID }));
+  }
+});
+
+it("keeps opaque filenames separate from explicit source locations", () => {
+  expect(parseProjectFileLink("docs/50%25%20%23%E4%BE%8B.md:8:3")).toEqual({ path: "docs/50% #例.md", line: 8 });
+  expect(parseProjectFileLink("docs/notes%2523L2")).toEqual({ path: "docs/notes%23L2", line: undefined });
+  expect(parseProjectFileLink("docs/notes#L%32")).toEqual({ path: "docs/notes", line: 2 });
+  expect(parseProjectFileLink("docs/notes.md#chapter")).toBeNull();
+});
+
 it("keeps root-level file:line links working under the desktop guard and resolves the exact run", async () => {
   const bridge = native(), remove = installDesktopNavigationGuard();
   try {
