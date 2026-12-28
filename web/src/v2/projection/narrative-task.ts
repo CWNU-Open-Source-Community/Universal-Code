@@ -11,6 +11,7 @@ export interface NarrativeTaskSource {
   finished_at?: string;
   final_message_id?: string;
   change_source_event_id?: string;
+  completion_unconfirmed?: boolean;
 }
 export interface NarrativeTask {
   id: string;
@@ -21,6 +22,7 @@ export interface NarrativeTask {
   finishedAt?: string;
   finalMessageID?: string;
   changeSourceEventID?: string;
+  completionUnconfirmed?: boolean;
 }
 export type TaskTranscriptItem = { run_id: string; sequence?: number; task?: NarrativeTaskSource };
 
@@ -40,7 +42,8 @@ export function narrativeTaskIndex(items: TaskTranscriptItem[]) {
     sequences.set(source.id, sequence);
     tasks.set(source.id, { id: source.id, inputMessageID: source.input_message_id, runId: item.run_id,
       state: source.state, startedAt: source.started_at, finishedAt: source.finished_at,
-      finalMessageID: source.final_message_id, changeSourceEventID: source.change_source_event_id });
+      finalMessageID: source.final_message_id, changeSourceEventID: source.change_source_event_id,
+      completionUnconfirmed: source.state === "completed" ? source.completion_unconfirmed : undefined });
   }
   return tasks;
 }
@@ -53,7 +56,7 @@ export function narrativeTaskFields(item: TaskTranscriptItem, tasks: Map<string,
 export function narrativeTaskSource(task: NarrativeTask): NarrativeTaskSource {
   return { id: task.id, input_message_id: task.inputMessageID, state: task.state,
     started_at: task.startedAt, finished_at: task.finishedAt, final_message_id: task.finalMessageID,
-    change_source_event_id: task.changeSourceEventID };
+    change_source_event_id: task.changeSourceEventID, completion_unconfirmed: task.completionUnconfirmed };
 }
 
 export interface NarrativeTaskGroup {

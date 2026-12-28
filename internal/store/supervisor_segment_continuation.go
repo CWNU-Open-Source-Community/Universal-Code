@@ -67,12 +67,14 @@ func (s *SQLiteStore) AdvanceSupervisorToolSegment(ctx context.Context, cp domai
 	}
 
 	now := time.Now().UTC()
-	// Apply the ordinary progress guard to the host's scheduling choice.
-	// If it would pause, roll back and ask for an actual model decision.
-	action := domain.RootAction{Version: domain.RootLifecycleVersion, Kind: domain.RootActionContinue, Message: "Continue the current tool segment."}
-	action, err = evaluateSupervisorProgressTx(ctx, tx, run, current, action, action.Kind, now)
-	if err != nil || action.Kind != domain.RootActionContinue {
-		return cp, empty, false, err
+	// Noninteractive producers can use the same Code Thread facade.
+	// Keep their existing guard; only a verified operator input is exempt.
+	if !domain.IsInteractiveThreadOperator(message.RequestedBy) {
+		action := domain.RootAction{Version: domain.RootLifecycleVersion, Kind: domain.RootActionContinue, Message: "Continue the current tool segment."}
+		action, err = evaluateSupervisorProgressTx(ctx, tx, run, current, action, action.Kind, now)
+		if err != nil || action.Kind != domain.RootActionContinue {
+			return cp, empty, false, err
+		}
 	}
 	user, err := saveSupervisorOperatorInputTx(ctx, tx, run, current)
 	if err != nil || user.Provenance.SourceKind != session.SourceOperatorMessage {

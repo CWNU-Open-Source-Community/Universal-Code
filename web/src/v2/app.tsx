@@ -165,8 +165,16 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         const selectable = catalog.routes.filter((route) => route.selectable);
         const selected = modelRoute && selectable.find((route) =>
           route.provider_id === modelRoute.provider && route.model === modelRoute.model);
-        if (!selectable.length || (modelRoute && !selected)) {
+        if (!selectable.length) {
           onManageModels(true);
+          return v2ComposerNotSubmitted;
+        }
+        if (modelRoute && !selected) {
+          // Another route is available. Keep the editor and refresh the
+          // chooser; substituting a model would change the user's request.
+          queryClient.setQueryData(["v2", "models", "available-routes"], catalog);
+          setModelCatalogError(t("所选模型已不可用。请在输入框旁选择其他模型，草稿已保留。",
+            "The selected model is no longer available. Choose another model next to the composer. Your draft has been kept."));
           return v2ComposerNotSubmitted;
         }
         if (modelRoute?.reasoning_effort && !selected?.reasoning_efforts?.includes(modelRoute.reasoning_effort)) {
@@ -507,6 +515,14 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     initialPageParam: "", getNextPageParam: (last) => last.page.next_cursor || undefined,
     staleTime: 30_000,
   });
+  const retryFirstProjectPage = workspacesQuery.isError && !workspacesQuery.data;
+  const moreProjects = (workspacesQuery.hasNextPage || retryFirstProjectPage || workspacesQuery.isLoading) &&
+    <button className="v2-composer-chip" disabled={workspacesQuery.isFetching} type="button"
+      onClick={() => retryFirstProjectPage ? void workspacesQuery.refetch() : void workspacesQuery.fetchNextPage({ cancelRefetch: false })}>
+      {workspacesQuery.isFetching ? t("正在加载项目", "Loading projects")
+        : retryFirstProjectPage || workspacesQuery.isFetchNextPageError ? t("重试加载项目", "Retry loading projects")
+        : t("加载更多项目", "Load more projects")}
+    </button>;
   const threadsQuery = useInfiniteQuery({
     queryKey: executionFilter
       ? [...v2QueryKeys.threadSearch("active", ""), { execution_state: executionFilter }]
@@ -796,6 +812,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
           onNewInProject={(id) => startNew(id)} client={client}
           executionFilter={executionFilter} onExecutionFilterChange={setExecutionFilter}
           visible={sidebarVisible}
+          moreProjects={moreProjects}
           onEditProject={client.hasControl ? setEditingProject : undefined}
           onMoveThread={client.hasThreadControl ? (thread, destination) => moveMutation.mutate({ thread, destination }) : undefined}
           movingThreadID={moveMutation.isPending ? moveMutation.variables.thread.id : undefined}
@@ -956,9 +973,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
                 [`new:${workspace.id}`]: current[`new:${workspace.id}`] ?? currentDraft ?? current[draftKey] ?? "" }));
               selectWorkspace(workspace.id);
             }}
-            moreProjects={workspacesQuery.hasNextPage && <button className="v2-composer-chip"
-              disabled={workspacesQuery.isFetchingNextPage} onClick={() => void workspacesQuery.fetchNextPage()}
-              type="button">{t("加载更多项目", "Load more projects")}</button>}
+            moreProjects={moreProjects}
             workspaceID={workspaceID} workspaces={workspaces} />
           : <V2Conversation client={client} onArchive={setArchiveCandidate}
             replyReading={unread.reading} readRequest={readRequest.threadID === selectedThreadID ? readRequest.revision : 0}

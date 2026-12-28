@@ -16,6 +16,9 @@ func TestThreadGitMetadataListsCompleteLongBranchNames(t *testing.T) {
 	}
 	const count = 600
 	git := func(args ...string) string { return fixtureGit(t, append([]string{"-C", root}, args...)...) }
+	// The temporary directory plus a loose ref and its lock can exceed
+	// MAX_PATH before the fixture packs the refs on Windows.
+	git("config", "core.longpaths", "true")
 	head, current := git("rev-parse", "HEAD"), git("branch", "--show-current")
 	names := []string{current, "refs/heads/literal"}
 	var lines strings.Builder

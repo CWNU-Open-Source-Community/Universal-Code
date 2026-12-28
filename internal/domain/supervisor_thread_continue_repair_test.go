@@ -5,9 +5,9 @@ import "testing"
 func TestSupervisorThreadContinueRepairMarkerIsBoundedAndDistinct(t *testing.T) {
 	for round := 0; round <= MaxSupervisorExecutionRounds; round++ {
 		reason, err := NewSupervisorThreadContinueRepairReason(round)
-		if round == 0 || round == MaxSupervisorExecutionRounds {
+		if round == MaxSupervisorExecutionRounds {
 			if err == nil {
-				t.Fatal("non-tool or scheduling boundary accepted")
+				t.Fatal("scheduling boundary accepted")
 			}
 			continue
 		}

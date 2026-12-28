@@ -45,6 +45,13 @@ it.each([
   if (metadata.state === "completed") expect(projected[0].task?.final_message_id).toBe(projected[0].id);
 });
 
+it.each([true, false])("preserves explicit completion_unconfirmed=%s without changing delivery state", async (completion_unconfirmed) => {
+  const result = await readTranscript({ ...task, completion_unconfirmed });
+  const projected = mergeThreadTranscriptItems(result.items, [], null, "stopped");
+  const narrative = projectThreadNarrative(projected);
+  expect(narrative[0].task).toMatchObject({ state: "completed", completionUnconfirmed: completion_unconfirmed });
+});
+
 it("keeps transcript responses without task metadata compatible", async () => {
   const result = await readTranscript();
   expect(result.items).toEqual([item]);
@@ -68,6 +75,11 @@ it.each([
   { ...task, change_source_event_id: "x".repeat(257) },
   { ...task, started_at: "invalid-date" },
   { ...task, finished_at: null },
+  { ...task, completion_unconfirmed: "true" },
+  { ...task, completion_unconfirmed: null },
+  { ...task, completion_unconfirmed: 1 },
+  { ...task, state: "running", completion_unconfirmed: true },
+  { ...task, state: "failed", completion_unconfirmed: true },
   { ...task, raw_payload: "unexpected" },
 ])("rejects malformed nested task metadata %#", async (metadata) => {
   await expect(readTranscript(metadata)).rejects.toMatchObject({ code: "INVALID_RESPONSE", status: 502 });

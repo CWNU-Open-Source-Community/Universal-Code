@@ -1,0 +1,19 @@
+{
+  "@deepseek-ai/libreoffice-kit": {"main":"lib/index.js","type":"module","exports":{".":{"types":"./lib/types/index.d.ts","default":"./lib/index.js"}},"files":["lib/index.js","lib/worker.js"]},
+  "@deepseek-ai/libreoffice-kit-wasm": {"type":"module","exports":{"./package.json":"./package.json"},"files":["prebuilds.json","assets/dsoffice.cjs","assets/dsoffice.wasm","assets/dsoffice.data","assets/dsoffice.data.js.metadata"]},
+  "@swc/helpers": {"main":"cjs/index.cjs","type":"module","exports":{"./_/_define_property":{"module-sync":"./esm/_define_property.js","webpack":"./esm/_define_property.js","import":"./esm/_define_property.js","default":"./cjs/_define_property.cjs"},"./_/_ts_decorate":{"module-sync":"./esm/_ts_decorate.js","webpack":"./esm/_ts_decorate.js","import":"./esm/_ts_decorate.js","default":"./cjs/_ts_decorate.cjs"}},"files":["esm/_define_property.js","esm/_ts_decorate.js"]},
+  "base64-js": {"main":"index.js","files":["index.js"]},
+  "brotli": {"main":"index.js","files":["dec/bit_reader.js","dec/context.js","dec/decode.js","dec/dictionary-data.js","dec/dictionary.js","dec/huffman.js","dec/prefix.js","dec/streams.js","dec/transform.js","decompress.js"]},
+  "clone": {"main":"clone.js","files":["clone.js"]},
+  "dfa": {"main":"index.js","files":["index.js"]},
+  "fast-deep-equal": {"main":"index.js","files":["index.js"]},
+  "fflate": {"main":"./lib/index.cjs","exports":{".":{"node":{"import":{"types":"./esm/index.d.mts","default":"./esm/index.mjs"},"require":{"types":"./lib/node.d.cts","default":"./lib/node.cjs"}},"import":{"types":"./esm/browser.d.ts","default":"./esm/browser.js"},"require":{"types":"./lib/browser.d.cts","default":"./lib/browser.cjs"}}},"files":["esm/index.mjs"]},
+  "fontkit": {"main":"dist/main.cjs","type":"module","exports":{"node":{"import":"./dist/module.mjs","require":"./dist/main.cjs"},"import":"./dist/browser-module.mjs","require":"./dist/browser.cjs"},"files":["dist/module.mjs"]},
+  "pako": {"files":["index.js","lib/deflate.js","lib/inflate.js","lib/utils/common.js","lib/utils/strings.js","lib/zlib/adler32.js","lib/zlib/constants.js","lib/zlib/crc32.js","lib/zlib/deflate.js","lib/zlib/gzheader.js","lib/zlib/inffast.js","lib/zlib/inflate.js","lib/zlib/inftrees.js","lib/zlib/messages.js","lib/zlib/trees.js","lib/zlib/zstream.js"]},
+  "restructure": {"main":"./dist/main.cjs","type":"module","exports":{"import":"./index.js","require":"./dist/main.cjs"},"files":["index.js","src/Array.js","src/Base.js","src/Bitfield.js","src/Boolean.js","src/Buffer.js","src/DecodeStream.js","src/EncodeStream.js","src/Enum.js","src/LazyArray.js","src/Number.js","src/Optional.js","src/Pointer.js","src/Reserved.js","src/String.js","src/Struct.js","src/VersionedStruct.js","src/utils.js"]},
+  "saxes": {"main":"saxes.js","files":["saxes.js"]},
+  "tiny-inflate": {"main":"index.js","files":["index.js"]},
+  "unicode-properties": {"main":"./dist/main.cjs","type":"module","exports":{"require":"./dist/main.cjs","import":"./dist/module.mjs"},"files":["dist/module.mjs"]},
+  "unicode-trie": {"files":["index.js","swap.js"]},
+  "xmlchars": {"main":"xmlchars.js","files":["xml/1.0/ed5.js","xml/1.1/ed2.js","xmlns/1.0/ed3.js"]}
+}

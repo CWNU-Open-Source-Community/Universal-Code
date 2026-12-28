@@ -14240,6 +14240,10 @@ CREATE INDEX idx_run_artifacts_source_stream
 CREATE INDEX idx_run_browser_cdp_permission_snapshots_run_revision
 		ON run_browser_cdp_permission_snapshots(run_id, revision DESC);
 -- universal-code-clean-install-object-boundary --
+CREATE INDEX idx_run_events_primary_model_start
+	ON run_events(run_id, sequence) WHERE type='model.started' AND source='model_gateway'
+	AND CASE WHEN json_valid(payload_json) THEN COALESCE(json_extract(payload_json,'$.purpose'),'')='' ELSE 1 END;
+-- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_run_events_run_sequence
 		ON run_events(run_id, sequence);
 -- universal-code-clean-install-object-boundary --
@@ -14436,6 +14440,13 @@ CREATE INDEX idx_scheduled_job_rounds_recent
 -- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_jobs_due
 		ON scheduled_jobs(status, next_wake_at, id);
+-- universal-code-clean-install-object-boundary --
+CREATE INDEX idx_scheduled_jobs_exact_expiry ON scheduled_jobs(status,
+		substr(replace(rtrim(active_lease_expires_at, 'Z'), '.', '') || '000000000', 1, 28), id)
+		WHERE status='active' AND active_lease_generation>0;
+-- universal-code-clean-install-object-boundary --
+CREATE INDEX idx_scheduled_jobs_exact_wake ON scheduled_jobs(status,
+		substr(replace(rtrim(next_wake_at, 'Z'), '.', '') || '000000000', 1, 28), id) WHERE status='active';
 -- universal-code-clean-install-object-boundary --
 CREATE INDEX idx_scheduled_jobs_owner
 		ON scheduled_jobs(owner_run_id, created_at DESC, id DESC);

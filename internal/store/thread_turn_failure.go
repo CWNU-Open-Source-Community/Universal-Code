@@ -270,6 +270,22 @@ func endFailedThreadTurnTx(ctx context.Context, tx *sql.Tx, threadID, runID, han
 	value := domain.ThreadTurnFailure{ThreadID: threadID, RunID: runID, HandoffOperationID: handoffID, MessageID: messageID, AttemptID: checkpoint.AttemptID, Turn: checkpoint.NextTurn, UserMessageID: original.ID, OutcomeMessageID: control.ID, ErrorCode: strings.ToUpper(handoff.Result.ErrorCode)}
 	if value.ErrorCode == string(apperror.CodeResourceExhausted) {
 		switch handoff.Result.StopReason {
+		case domain.ThreadFailureProviderRateLimit:
+			value.FailureStage = handoff.Result.StopReason
+			// Only the last failed root call of this exact attempt can supply
+			// retry advice. Do not copy an upstream response body into the UI.
+			var wait int64
+			err := tx.QueryRowContext(ctx, `SELECT COALESCE(json_extract(payload_json,'$.retry_after_millis'),0)
+				FROM run_events WHERE run_id=? AND type=? AND source='model_gateway'
+				AND json_extract(payload_json,'$.attempt_id')=?
+				AND COALESCE(json_extract(payload_json,'$.purpose'),'')=''
+				ORDER BY sequence DESC LIMIT 1`, runID, events.ModelFailedEvent, checkpoint.AttemptID).Scan(&wait)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return empty, false, err
+			}
+			if wait > 0 && wait <= int64((time.Duration(1<<63-1))/time.Millisecond) {
+				value.RetryAfterMillis = wait
+			}
 		case domain.ThreadFailureContextWindowExceeded, domain.ThreadFailureOutputLimit:
 			value.FailureStage = handoff.Result.StopReason
 		}

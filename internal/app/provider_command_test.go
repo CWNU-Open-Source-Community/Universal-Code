@@ -87,3 +87,35 @@ func TestProviderListProjectsUnconfiguredProvidersWithoutRegisteringThem(t *test
 		t.Fatalf("unconfigured Provider status was not projected: %q", listed)
 	}
 }
+
+func TestModelListQueriesOnlySelectedProvider(t *testing.T) {
+	completed, err := dispatchForOutput(t, "__complete", "model", "list", "--prov")
+	if err != nil || completed != "--provider\n:4\n" {
+		t.Fatalf("provider completion: %q %v", completed, err)
+	}
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
+	t.Setenv("DEEPSEEK_API_KEY", "synthetic-catalog-key")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	t.Setenv("DEEPSEEK_BASE_URL", server.URL)
+	out, stderr, code := executeTestCommand(t, "model", "list", "--provider", "mock")
+	if code != 0 || stderr != "" || !strings.Contains(out, "mock/mock-code") || strings.Contains(out, " -> deepseek/") || requests.Load() != 0 {
+		t.Fatalf("mock selection: code=%d out=%q stderr=%q requests=%d", code, out, stderr, requests.Load())
+	}
+	for _, args := range [][]string{{"--provider", "missing"}, {"--provider="}, {"unused"}} {
+		cmd := append([]string{"model", "list"}, args...)
+		if _, _, code := executeTestCommand(t, cmd...); code != 2 || requests.Load() != 0 {
+			t.Fatalf("%v: code=%d requests=%d", cmd, code, requests.Load())
+		}
+	}
+	for i, args := range [][]string{{"--provider", "deepseek"}, {}} {
+		cmd := append([]string{"model", "list"}, args...)
+		if out, _, code := executeTestCommand(t, cmd...); code == 0 || strings.Contains(out, "mock/mock-code") || requests.Load() != int32(i+1) {
+			t.Fatalf("%v: code=%d requests=%d out=%q", cmd, code, requests.Load(), out)
+		}
+	}
+}

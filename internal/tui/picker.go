@@ -42,24 +42,26 @@ type runPickerItem struct {
 }
 
 type Picker struct {
-	sessionManager    *session.Manager
-	toolManager       ToolManager
-	workspaceStore    WorkspaceStore
-	runStore          RunPickerStore
-	activeCalls       ActiveCallController
-	sessions          []session.Session
-	runs              []runPickerItem
-	selected          int
-	selectedRun       int
-	runsTruncated     bool
-	sessionsTruncated bool
-	view              pickerView
-	workspaceID       string
-	newTitle          string
-	newRoute          string
-	status            string
-	width             int
-	height            int
+	sessionManager       *session.Manager
+	toolManager          ToolManager
+	workspaceStore       WorkspaceStore
+	runStore             RunPickerStore
+	activeCalls          ActiveCallController
+	sessions             []session.Session
+	runs                 []runPickerItem
+	selected             int
+	selectedRun          int
+	sessionSelectionLost bool
+	runSelectionLost     bool
+	runsTruncated        bool
+	sessionsTruncated    bool
+	view                 pickerView
+	workspaceID          string
+	newTitle             string
+	newRoute             string
+	status               string
+	width                int
+	height               int
 }
 
 func (p *Picker) WithActiveCallController(controller ActiveCallController) *Picker {
@@ -126,7 +128,7 @@ func (p *Picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if err := p.Refresh(context.Background()); err != nil {
 				p.status = "error: " + err.Error()
 			} else {
-				p.status = "refreshed"
+				p.setViewStatus("refreshed")
 			}
 			return p, nil
 		case "up", "k":
@@ -182,7 +184,8 @@ func (p *Picker) Snapshot() string {
 func (p *Picker) Refresh(ctx context.Context) error {
 	var sessions []session.Session
 	var err error
-	p.sessionsTruncated = false
+	var sessionsTruncated, runsTruncated bool
+	var items []runPickerItem
 	if p.runStore != nil {
 		sessions, err = p.runStore.ListSessionsPage(ctx, 0, maxTUIPickerSessions+1)
 	} else {
@@ -192,7 +195,7 @@ func (p *Picker) Refresh(ctx context.Context) error {
 		return err
 	}
 	if len(sessions) > maxTUIPickerSessions {
-		p.sessionsTruncated = true
+		sessionsTruncated = true
 		sessions = sessions[:maxTUIPickerSessions]
 	}
 	for _, sess := range sessions {
@@ -200,19 +203,16 @@ func (p *Picker) Refresh(ctx context.Context) error {
 			return err
 		}
 	}
-	p.sessions = sessions
-	p.runs = nil
-	p.runsTruncated = false
 	if p.runStore != nil {
 		runs, err := p.runStore.ListRuns(ctx, domain.RunFilter{Limit: maxTUIPickerRuns + 1})
 		if err != nil {
 			return err
 		}
 		if len(runs) > maxTUIPickerRuns {
-			p.runsTruncated = true
+			runsTruncated = true
 			runs = runs[:maxTUIPickerRuns]
 		}
-		p.runs = make([]runPickerItem, 0, len(runs))
+		items = make([]runPickerItem, 0, len(runs))
 		for _, run := range runs {
 			if err := run.Validate(); err != nil || !boundedTUIIdentity(run.ID) ||
 				!boundedTUIIdentity(run.MissionID) || !boundedTUIIdentity(run.SessionID) ||
@@ -228,11 +228,42 @@ func (p *Picker) Refresh(ctx context.Context) error {
 				!utf8.ValidString(mission.Goal) {
 				return errors.New("TUI Run picker received an invalid Mission binding")
 			}
-			p.runs = append(p.runs, runPickerItem{Run: run, Mission: mission})
+			items = append(items, runPickerItem{Run: run, Mission: mission})
 		}
 	}
-	p.normalizeSelection()
+	// Publish only after both lists and all Mission bindings have validated.
+	// A partially reloaded list must not change the target of Enter.
+	p.selected, p.sessionSelectionLost = refreshedSelection(p.sessions, sessions, p.selected, p.sessionSelectionLost, func(s session.Session) string { return s.ID })
+	p.selectedRun, p.runSelectionLost = refreshedSelection(p.runs, items, p.selectedRun, p.runSelectionLost, func(r runPickerItem) string { return r.Run.ID })
+	p.sessions, p.runs = sessions, items
+	p.sessionsTruncated, p.runsTruncated = sessionsTruncated, runsTruncated
 	return nil
+}
+
+func refreshedSelection[T any](before, after []T, selected int, wasLost bool, id func(T) string) (int, bool) {
+	if wasLost {
+		return 0, true
+	}
+	if len(before) == 0 {
+		return 0, false // first load, before a selection existed
+	}
+	selectedID := id(before[selected])
+	for i, item := range after {
+		if id(item) == selectedID {
+			return i, false
+		}
+	}
+	// The old item was removed or fell outside the bounded page. Do not
+	// silently substitute another row, even on subsequent refreshes.
+	return 0, true
+}
+
+func (p *Picker) setViewStatus(status string) {
+	if (p.view == pickerRuns && len(p.runs) != 0 && p.runSelectionLost) ||
+		(p.view == pickerSessions && len(p.sessions) != 0 && p.sessionSelectionLost) {
+		status += ": previous selection no longer listed; select with j/k"
+	}
+	p.status = status
 }
 
 func (p *Picker) ToggleView() {
@@ -246,18 +277,24 @@ func (p *Picker) ToggleView() {
 	} else {
 		p.view = pickerRuns
 	}
-	p.normalizeSelection()
-	p.status = "picker view: " + string(p.view)
+	p.setViewStatus("picker view: " + string(p.view))
 }
 
-func (p *Picker) SelectNext() {
+func (p *Picker) SelectNext() { p.moveSelection(1) }
+
+func (p *Picker) SelectPrevious() { p.moveSelection(-1) }
+
+func (p *Picker) moveSelection(delta int) {
 	if p.view == pickerRuns {
 		if len(p.runs) == 0 {
 			p.status = "no Runs; switch to Sessions or create one with the CLI"
 			return
 		}
-		p.selectedRun++
-		p.normalizeSelection()
+		if p.runSelectionLost {
+			p.runSelectionLost = false // both arrows explicitly select the first visible item
+		} else {
+			p.selectedRun = min(max(0, p.selectedRun+delta), len(p.runs)-1)
+		}
 		p.status = "selected " + p.runs[p.selectedRun].Run.ID
 		return
 	}
@@ -265,28 +302,11 @@ func (p *Picker) SelectNext() {
 		p.status = "no sessions; press n for new"
 		return
 	}
-	p.selected++
-	p.normalizeSelection()
-	p.status = "selected " + p.sessions[p.selected].ID
-}
-
-func (p *Picker) SelectPrevious() {
-	if p.view == pickerRuns {
-		if len(p.runs) == 0 {
-			p.status = "no Runs; switch to Sessions or create one with the CLI"
-			return
-		}
-		p.selectedRun--
-		p.normalizeSelection()
-		p.status = "selected " + p.runs[p.selectedRun].Run.ID
-		return
+	if p.sessionSelectionLost {
+		p.sessionSelectionLost = false
+	} else {
+		p.selected = min(max(0, p.selected+delta), len(p.sessions)-1)
 	}
-	if len(p.sessions) == 0 {
-		p.status = "no sessions; press n for new"
-		return
-	}
-	p.selected--
-	p.normalizeSelection()
 	p.status = "selected " + p.sessions[p.selected].ID
 }
 
@@ -294,7 +314,9 @@ func (p *Picker) SelectedSessionModel(ctx context.Context) (*Model, error) {
 	if len(p.sessions) == 0 {
 		return nil, fmt.Errorf("no sessions to open; press n to create one")
 	}
-	p.normalizeSelection()
+	if p.sessionSelectionLost {
+		return nil, errors.New("previous Session no longer listed; select with j/k before opening")
+	}
 	model, err := NewModel(ctx, p.sessions[p.selected], p.sessionManager, p.toolManager, p.workspaceStore)
 	if err != nil {
 		return nil, err
@@ -309,7 +331,9 @@ func (p *Picker) SelectedRunModel(ctx context.Context) (*Model, error) {
 	if len(p.runs) == 0 {
 		return nil, errors.New("no Runs to open; switch to Sessions or create a Run with the CLI")
 	}
-	p.normalizeSelection()
+	if p.runSelectionLost {
+		return nil, errors.New("previous Run no longer listed; select with j/k before opening")
+	}
 	run := p.runs[p.selectedRun].Run
 	sess, err := p.runStore.GetSession(ctx, run.SessionID)
 	if err != nil {
@@ -357,7 +381,7 @@ func (p *Picker) renderSessions(width int, height int) string {
 	for i := start; i < end; i++ {
 		sess := p.sessions[i]
 		marker := " "
-		if i == p.selected {
+		if !p.sessionSelectionLost && i == p.selected {
 			marker = ">"
 		}
 		lines = append(lines, truncate(fmt.Sprintf("%s %s  %s  %s", marker, sess.ID, sess.Route, sess.Title), width))
@@ -405,7 +429,7 @@ func (p *Picker) renderRuns(width int, height int) string {
 	for index := start; index < end; index++ {
 		item := p.runs[index]
 		marker := " "
-		if index == p.selectedRun {
+		if !p.runSelectionLost && index == p.selectedRun {
 			marker = ">"
 		}
 		lines = append(lines, truncate(fmt.Sprintf("%s %s  %s  %s", marker,
@@ -416,29 +440,6 @@ func (p *Picker) renderRuns(width int, height int) string {
 		lines = append(lines, fmt.Sprintf("showing latest %d Runs", maxTUIPickerRuns))
 	}
 	return strings.Join(windowTop(lines, height+1), "\n")
-}
-
-func (p *Picker) normalizeSelection() {
-	if len(p.sessions) == 0 {
-		p.selected = 0
-	} else {
-		if p.selected < 0 {
-			p.selected = 0
-		}
-		if p.selected >= len(p.sessions) {
-			p.selected = len(p.sessions) - 1
-		}
-	}
-	if len(p.runs) == 0 {
-		p.selectedRun = 0
-		return
-	}
-	if p.selectedRun < 0 {
-		p.selectedRun = 0
-	}
-	if p.selectedRun >= len(p.runs) {
-		p.selectedRun = len(p.runs) - 1
-	}
 }
 
 func RunPicker(picker *Picker) error {

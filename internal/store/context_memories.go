@@ -89,6 +89,29 @@ func (s *SQLiteStore) ListContextMemories(ctx context.Context,
 	return values, rows.Err()
 }
 
+// WalkContextMemoryExport reads one consistent SQLite statement snapshot, including
+// disabled or expired rows, without reusing the interactive list's page limit.
+func (s *SQLiteStore) WalkContextMemoryExport(ctx context.Context, f contextmgr.MemoryFilter, visit func(contextmgr.Memory) error) error {
+	if err := f.Validate(); err != nil {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, contextMemorySelect+`WHERE scope = ? AND scope_id = ? ORDER BY updated_at DESC, id DESC`, f.Scope, f.ScopeID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		m, err := scanContextMemory(rows)
+		if err != nil {
+			return err
+		}
+		if err = visit(m); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
 func (s *SQLiteStore) UpdateContextMemory(ctx context.Context,
 	memory contextmgr.Memory, expectedVersion int64,
 ) error {

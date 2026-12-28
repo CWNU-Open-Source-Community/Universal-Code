@@ -32,7 +32,7 @@ import (
 
 const execUsage = `universal-code exec (--workspace <name> [--profile code|review|learn|script] [--route <route>]` +
 	` [--max-turns <n>] [--max-tokens <n>] [--max-tool-calls <n>] [--max-cost-usd <amount>] | --continue <thread-id>)` +
-	` ("prompt" | --stdin) [--instructions <text>] [--timeout <duration>] [--json | --stream]` +
+	` ("prompt" [--stdin-context] | --stdin) [--instructions <text>] [--timeout <duration>] [--json | --stream]` +
 	` [--attach <file>]... [--image <file>]... [--output-last-message <path>]` +
 	` [--enable-permission-control [--enable-danger-full-access [--confirm-full]]]`
 
@@ -66,7 +66,8 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	maxToolCalls := fs.Int64("max-tool-calls", domain.DefaultBudget().MaxToolCalls, "maximum tool calls; zero means unlimited")
 	maxCostUSD := fs.Float64("max-cost-usd", 0, "maximum model cost in USD; zero means unset")
 	timeout := fs.Duration("timeout", 0, "whole-execution deadline; zero means no deadline")
-	stdin := fs.Bool("stdin", false, "read the prompt from stdin instead of the positional argument")
+	stdin := fs.Bool("stdin", false, "read the entire prompt from stdin (no positional prompt)")
+	stdinContext := fs.Bool("stdin-context", false, "attach piped input as untrusted stdin.txt alongside the positional prompt")
 	continueThread := fs.String("continue", "", "continue an existing Thread by id; the Thread carries its own Run, workspace, profile, and permission selection")
 	var attachPaths repeatedString
 	fs.Var(&attachPaths, "attach", "attach a file to the prompt; repeatable, at most 4, each at most 5 MiB")
@@ -87,7 +88,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	if err := fs.Parse(reorderFlags(args, map[string]bool{
 		"workspace": true, "profile": true, "route": true,
 		"max-turns": true, "max-tokens": true, "max-tool-calls": true,
-		"max-cost-usd": true, "timeout": true, "stdin": false, "json": false,
+		"max-cost-usd": true, "timeout": true, "stdin": false, "stdin-context": false, "json": false,
 		"stream":                    false,
 		"instructions":              true,
 		"output-last-message":       true,
@@ -105,35 +106,15 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	if *outputLastMessage != strings.TrimSpace(*outputLastMessage) {
 		return errors.New("usage: universal-code exec --output-last-message <path>; --output-last-message path cannot contain surrounding whitespace")
 	}
-	prompt := strings.Join(fs.Args(), " ")
-	if *stdin {
-		// Cancellation must unblock an idle stdin read: Ctrl-C while waiting
-		// for piped input should exit with the cancelled code instead of
-		// hanging until input arrives — io.ReadAll alone never observes the
-		// context. The abandoned reader goroutine may stay blocked on EOF;
-		// the process is exiting anyway.
-		type stdinRead struct {
-			data []byte
-			err  error
-		}
-		read := make(chan stdinRead, 1)
-		go func(input *os.File) {
-			raw, readErr := io.ReadAll(input)
-			read <- stdinRead{data: raw, err: readErr}
-		}(os.Stdin)
-		select {
-		case result := <-read:
-			if result.err != nil {
-				return fmt.Errorf("read prompt from stdin: %w", result.err)
-			}
-			prompt = string(result.data)
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+	prompt := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if *stdin && (*stdinContext || fs.NArg() != 0) {
+		return errors.New("usage: --stdin supplies the entire prompt; use --stdin-context with a positional prompt to attach piped data instead")
 	}
-	prompt = strings.TrimSpace(prompt)
-	if prompt == "" {
+	if !*stdin && prompt == "" {
 		return errors.New("usage: " + execUsage)
+	}
+	if *stdinContext && len(attachPaths) >= domain.MaxThreadMessageAttachments {
+		return fmt.Errorf("usage: --stdin-context counts as one of the %d file attachments", domain.MaxThreadMessageAttachments)
 	}
 	continueID := strings.TrimSpace(*continueThread)
 	if continueID == "" && strings.TrimSpace(*workspaceName) == "" {
@@ -151,6 +132,28 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, *timeout)
 		defer cancel()
+	}
+
+	var piped *execAttachmentInput
+	if *stdin || *stdinContext {
+		data, err := readExecStdin(ctx, os.Stdin)
+		if err != nil {
+			return err
+		}
+		if *stdinContext {
+			piped = &execAttachmentInput{name: "stdin.txt", mediaType: "text/plain", data: data}
+		} else {
+			prompt = strings.TrimSpace(string(data))
+			if prompt == "" {
+				return errors.New("usage: " + execUsage)
+			}
+		}
+	}
+
+	// Match the durable message contract before importing evidence or creating
+	// a Run. Attachments do not widen the operator prompt limit.
+	if _, err := domain.NormalizeOperatorSteeringContent(redact.String(prompt)); err != nil {
+		return apperror.Wrap(apperror.CodeInvalidArgument, "invalid exec prompt: "+err.Error(), err)
 	}
 
 	var threadID, runID, workspaceID string
@@ -189,7 +192,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 				return err
 			}
 		}
-		attachmentRefs, err = a.importExecAttachments(ctx, workspaceID, attachPaths)
+		attachmentRefs, err = a.importExecAttachments(ctx, workspaceID, attachPaths, piped)
 		if err != nil {
 			return err
 		}
@@ -231,7 +234,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 				return err
 			}
 		}
-		attachmentRefs, err = a.importExecAttachments(ctx, workspaceID, attachPaths)
+		attachmentRefs, err = a.importExecAttachments(ctx, workspaceID, attachPaths, piped)
 		if err != nil {
 			return err
 		}
@@ -357,9 +360,10 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 			return fmt.Errorf("write --output-last-message %s: %w", target, writeErr)
 		}
 	}
+	var replyWriteErr error
 	if *streamEvents {
 		if result.Reply != "" {
-			fmt.Fprintln(a.errOut, result.Reply)
+			_, replyWriteErr = fmt.Fprintln(a.errOut, result.Reply)
 		}
 	} else if *jsonOutput {
 		// A failed handoff can transition the Run after the result snapshot
@@ -369,7 +373,7 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 			result.RunStatus = string(run.Status)
 		}
 		encoder := json.NewEncoder(a.out)
-		if encodeErr := encoder.Encode(map[string]any{"run_id": result.RunID,
+		replyWriteErr = encoder.Encode(map[string]any{"run_id": result.RunID,
 			"thread_id": result.ThreadID, "status": result.RunStatus,
 			"stop_reason": result.StopReason, "turn_status": result.TurnStatus,
 			"reply": result.Reply,
@@ -379,12 +383,26 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 				"total_tokens":  result.TotalTokens,
 				"duration_ms":   result.DurationMs,
 				"turns":         result.TurnCount,
-			}}); encodeErr != nil {
-			return encodeErr
-		}
+			}})
 	} else if result.Reply != "" {
-		fmt.Fprintln(a.out, result.Reply)
+		_, replyWriteErr = fmt.Fprintln(a.out, result.Reply)
 	}
+	// A committed turn is not proof that its reply reached the caller. Never
+	// rerun it: report the output failure, preserving any original stop reason.
+	outcomeErr := execTurnOutcome(result, err, streamErr)
+	if replyWriteErr != nil {
+		outputErr := fmt.Errorf("write final exec reply (thread %s, run %s): %w", result.ThreadID, result.RunID, replyWriteErr)
+		if outcomeErr != nil {
+			// Classify the primary error before adding diagnostic text: a
+			// secondary writer message must not change the process exit code.
+			return fmt.Errorf("%w (%v)", apperror.Normalize(outcomeErr), outputErr)
+		}
+		return outputErr
+	}
+	return outcomeErr
+}
+
+func execTurnOutcome(result application.OneShotResult, err, streamErr error) error {
 	if err != nil {
 		if streamErr != nil {
 			return fmt.Errorf("%w (stream: %v)", err, streamErr)
@@ -504,6 +522,37 @@ func pinExecInstructions(ctx context.Context, turns *application.ThreadTurnServi
 	return nil
 }
 
+// readExecStdin waits for EOF without preventing a one-shot CLI process from
+// exiting on cancellation or timeout. The reader is borrowed (not closed).
+func readExecStdin(ctx context.Context, input io.Reader) ([]byte, error) {
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		data, err := io.ReadAll(io.LimitReader(input, fileattachment.MaxBytes+1))
+		done <- result{data, err}
+	}()
+	select {
+	case r := <-done:
+		if r.err != nil {
+			return nil, fmt.Errorf("read exec stdin: %w", r.err)
+		}
+		if len(r.data) > fileattachment.MaxBytes {
+			return nil, apperror.New(apperror.CodeInvalidArgument, "exec stdin exceeds 5 MiB")
+		}
+		return r.data, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type execAttachmentInput struct {
+	name, mediaType string
+	data            []byte
+}
+
 // importExecAttachments reads each requested file and imports it into the
 // Run's workspace as an immutable attachment before the turn starts. The
 // store applies the same contract as every upload surface (5 MiB cap,
@@ -512,18 +561,36 @@ func pinExecInstructions(ctx context.Context, turns *application.ThreadTurnServi
 // returned references carry no authority: attachment content is untrusted
 // evidence, never instructions.
 func (a *App) importExecAttachments(ctx context.Context,
-	workspaceID string, paths []string,
+	workspaceID string, paths []string, piped *execAttachmentInput,
 ) ([]domain.FileAttachmentReference, error) {
-	if len(paths) == 0 {
+	count := len(paths)
+	if piped != nil {
+		count++
+	}
+	if count == 0 {
 		return nil, nil
 	}
-	if len(paths) > domain.MaxThreadMessageAttachments {
+	if count > domain.MaxThreadMessageAttachments {
 		return nil, apperror.New(apperror.CodeInvalidArgument,
 			fmt.Sprintf("exec supports at most %d attachments, got %d",
-				domain.MaxThreadMessageAttachments, len(paths)))
+				domain.MaxThreadMessageAttachments, count))
 	}
 	service := application.NewFileAttachmentService(a.store)
-	references := make([]domain.FileAttachmentReference, 0, len(paths))
+	references := make([]domain.FileAttachmentReference, 0, count)
+	add := func(input execAttachmentInput) error {
+		attachment, err := service.Import(ctx, application.FileAttachmentImportRequest{
+			WorkspaceID: workspaceID, OperationKey: idgen.New("cli-exec-attach"),
+			Name: input.name, MIMEType: input.mediaType, Data: input.data,
+		})
+		if err != nil {
+			return err
+		}
+		references = append(references, domain.FileAttachmentReference{
+			ID: attachment.ID, WorkspaceID: attachment.WorkspaceID,
+			SHA256: attachment.SHA256, ByteSize: attachment.ByteSize,
+		})
+		return nil
+	}
 	for index, rawPath := range paths {
 		path := rawPath
 		if path == "" {
@@ -543,20 +610,14 @@ func (a *App) importExecAttachments(ctx context.Context,
 				mediaType = parsed
 			}
 		}
-		attachment, err := service.Import(ctx, application.FileAttachmentImportRequest{
-			WorkspaceID:  workspaceID,
-			OperationKey: idgen.New("cli-exec-attach"),
-			Name:         name,
-			MIMEType:     mediaType,
-			Data:         data,
-		})
-		if err != nil {
+		if err := add(execAttachmentInput{name: name, mediaType: mediaType, data: data}); err != nil {
 			return nil, fmt.Errorf("exec --attach %s: %w", path, err)
 		}
-		references = append(references, domain.FileAttachmentReference{
-			ID: attachment.ID, WorkspaceID: attachment.WorkspaceID,
-			SHA256: attachment.SHA256, ByteSize: attachment.ByteSize,
-		})
+	}
+	if piped != nil {
+		if err := add(*piped); err != nil {
+			return nil, fmt.Errorf("exec --stdin-context: %w", err)
+		}
 	}
 	return references, nil
 }

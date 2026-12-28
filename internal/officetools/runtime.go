@@ -55,14 +55,22 @@ func OpenDefault() (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(filepath.Join(dir, "node_modules", "@deepseek-ai", "libreoffice-kit-wasm", "package.json")); err != nil {
+	if err := checkRuntimeLayout(dir); err != nil {
 		return nil, fmt.Errorf("Office runtime unavailable; install it with universal-code office install: %w", err)
 	}
-	node, err := exec.LookPath("node")
-	if err != nil || !filepath.IsAbs(node) {
-		return nil, errors.New("Office requires Node.js 22.19 or newer on PATH")
+	node, err := officeNode()
+	if err != nil {
+		return nil, err
 	}
 	return &Runtime{directory: dir, node: node}, nil
+}
+
+func officeNode() (string, error) {
+	node, err := exec.LookPath("node")
+	if err != nil || !filepath.IsAbs(node) {
+		return "", errors.New("Office requires Node.js 22.19 or newer on PATH")
+	}
+	return node, nil
 }
 
 // DefaultDirectory resolves the configured installation against the current application home.

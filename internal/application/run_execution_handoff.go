@@ -223,6 +223,9 @@ func (s *RunExecutionHandoffService) executeToNaturalBoundary(ctx context.Contex
 	return s.execute(ctx, request, continuationLimit)
 }
 
+// Marks only follow-up queue drain after a sealed model-output failure.
+type interactiveQueueRecoveryKey struct{}
+
 func (s *RunExecutionHandoffService) execute(ctx context.Context,
 	request ExecuteRunHandoffRequest, continuationLimit int,
 ) (ExecuteRunHandoffResult, error) {
@@ -242,6 +245,7 @@ func (s *RunExecutionHandoffService) execute(ctx context.Context,
 	if err != nil {
 		return ExecuteRunHandoffResult{}, apperror.Normalize(err)
 	}
+	recoveringQueue, _ := ctx.Value(interactiveQueueRecoveryKey{}).(bool)
 	replayedOperation := found
 	if found {
 		if err := validateRunExecutionHandoffReplay(handoff, normalized,
@@ -252,7 +256,8 @@ func (s *RunExecutionHandoffService) execute(ctx context.Context,
 			return ExecuteRunHandoffResult{Handoff: handoff,
 				Execution: executionResultFromHandoff(handoff), Replayed: true}, nil
 		}
-	} else {
+	}
+	if !found || recoveringQueue {
 		run, err := s.store.GetRun(ctx, normalized.RunID)
 		if err != nil {
 			return ExecuteRunHandoffResult{}, apperror.Normalize(err)
@@ -264,7 +269,17 @@ func (s *RunExecutionHandoffService) execute(ctx context.Context,
 			RunID: run.ID, SessionID: run.SessionID, RequestedBy: normalized.RequestedBy,
 			MaxSteps: normalized.MaxSteps, CreatedAt: time.Now().UTC(),
 		}
-		handoff, _, err = s.store.PrepareRunExecutionHandoff(ctx, operation)
+		prepare := s.store.PrepareRunExecutionHandoff
+		if recoveringQueue {
+			guarded, ok := s.store.(interface {
+				PrepareInteractiveRecoveryHandoff(context.Context, domain.RunExecutionHandoffOperation) (domain.RunExecutionHandoff, bool, error)
+			})
+			if !ok {
+				return ExecuteRunHandoffResult{}, apperror.New(apperror.CodeFailedPrecondition, "Queue recovery requires a verified interactive selection")
+			}
+			prepare = guarded.PrepareInteractiveRecoveryHandoff
+		}
+		handoff, _, err = prepare(ctx, operation)
 		if err != nil {
 			return ExecuteRunHandoffResult{}, apperror.Normalize(err)
 		}
@@ -409,6 +424,8 @@ func (s *RunExecutionHandoffService) executeSelectionWithLease(ctx context.Conte
 		errorCode = strings.ToLower(string(apperror.CodeOf(executionErr)))
 		if errors.Is(executionErr, errSupervisorContextWindow) {
 			execution.StopReason = domain.ThreadFailureContextWindowExceeded
+		} else if errorCode == strings.ToLower(string(apperror.CodeResourceExhausted)) && llm.ProviderErrorReason(executionErr) == llm.ProviderFailureRateLimit {
+			execution.StopReason = domain.ThreadFailureProviderRateLimit
 		} else if llm.ProviderErrorReason(executionErr) == llm.ProviderFailureOutputLimit {
 			execution.StopReason = domain.ThreadFailureOutputLimit
 		} else if errors.Is(executionErr, errSupervisorFullPermissionNotReady) {
@@ -438,6 +455,17 @@ func (s *RunExecutionHandoffService) executeSelectionWithLease(ctx context.Conte
 		return apperror.Normalize(completeErr)
 	}
 	handoff.Result = &result
+	explicitThread, _ := ctx.Value(explicitThreadRecoveryKey{}).(bool)
+	if takeover, _ := ctx.Value(executionLeaseTakeoverKey{}).(bool); explicitThread && takeover &&
+		result.Status == domain.RunExecutionHandoffCompleted && result.CommittedCount == len(handoff.Items) {
+		if receipts, ok := s.store.(interface {
+			ReconcileCoveredRunHandoffs(context.Context, domain.RunExecutionLease, string) error
+		}); ok {
+			// The new receipt is already durable even if reconciliation cannot
+			// be proved. Never repeat work to repair a historical receipt.
+			_ = receipts.ReconcileCoveredRunHandoffs(completeCtx, lease, handoff.Operation.ID)
+		}
+	}
 	return nil
 }
 

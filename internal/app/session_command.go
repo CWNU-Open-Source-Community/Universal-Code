@@ -25,7 +25,7 @@ func (a *App) sessionCommand(ctx context.Context, args []string) error {
 	case "create":
 		return a.sessionCreate(ctx, manager, args[1:])
 	case "list":
-		return a.sessionList(ctx, manager)
+		return a.sessionList(ctx, args[1:])
 	case "send":
 		return a.sessionSend(ctx, manager, args[1:])
 	case "history":
@@ -178,17 +178,42 @@ func (a *App) sessionCreate(ctx context.Context, manager *session.Manager, args 
 	return nil
 }
 
-func (a *App) sessionList(ctx context.Context, manager *session.Manager) error {
-	sessions, err := manager.List(ctx)
+func (a *App) sessionList(ctx context.Context, args []string) error {
+	fs := newFlagSet("session list", a.errOut)
+	workspaceName := fs.String("workspace", "", "registered workspace name")
+	limit := fs.Int("limit", 0, "maximum sessions to list (1..500; default: all)")
+	if err := fs.Parse(reorderFlags(args, map[string]bool{"workspace": true, "limit": true})); err != nil {
+		return apperror.Wrap(apperror.CodeInvalidArgument, "invalid session list options", err)
+	}
+	if fs.NArg() != 0 {
+		return errors.New("usage: universal-code session list [--workspace <name>] [--limit <1..500>]")
+	}
+	if flagWasSet(fs, "limit") && (*limit < 1 || *limit > 500) {
+		return apperror.New(apperror.CodeInvalidArgument, "session list limit must be between 1 and 500")
+	}
+	workspaceID := ""
+	if flagWasSet(fs, "workspace") {
+		if strings.TrimSpace(*workspaceName) == "" {
+			return apperror.New(apperror.CodeInvalidArgument, "session list workspace cannot be blank")
+		}
+		record, err := workspace.LookupByName(ctx, a.store, *workspaceName)
+		if err != nil {
+			return err
+		}
+		workspaceID = record.ID
+	}
+	sessions, err := a.store.ListSessionsFiltered(ctx, workspaceID, *limit)
 	if err != nil {
 		return err
 	}
 	if len(sessions) == 0 {
-		fmt.Fprintln(a.out, "no sessions")
-		return nil
+		_, err := fmt.Fprintln(a.out, "no sessions")
+		return err
 	}
 	for _, sess := range sessions {
-		fmt.Fprintf(a.out, "%s\t%s\t%s\t%s\n", sess.ID, sess.Route, sess.Status, sess.Title)
+		if _, err := fmt.Fprintf(a.out, "%s\t%s\t%s\t%s\n", sess.ID, sess.Route, sess.Status, sess.Title); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -13,6 +13,8 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolbudget"
 )
 
+const unconfirmedReplyWaitReason = "Reply received; task completion was not confirmed. Send a follow-up to continue."
+
 type agentRootActionEvaluation struct {
 	action     domain.RootAction
 	recovery   rootActionTrailingCommentaryRecovery
@@ -30,6 +32,7 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 	var repairableRootResponse bool
 	action, parseErr = parseRootActionForTurn(response.Text, prepared.context.threadEndTurn)
 	structuredReply := parseErr == nil
+	plainReply := false
 	if parseErr != nil && prepared.context.threadEndTurn && !boundary.Reached &&
 		domain.RootActionHasTrailingToolCalls(response.Text) {
 		reason, _ := domain.NewSupervisorTextToolRepairReason(len(prepared.toolRounds))
@@ -43,9 +46,18 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 			parseErr = nil
 		}
 	}
-	if parseErr != nil && turn.OperatorSteering && protocolRepair == 0 {
+	codeThread := prepared.context.threadEndTurn && prepared.input.operatorOwned && turn.Mode.Surface == domain.ExecutionSurfaceCode
+	_, pendingContinuation := domain.SupervisorThreadContinueRepairRound(repairReason)
+	if parseErr != nil && turn.OperatorSteering && (protocolRepair == 0 || (codeThread && protocolRepair == 1 && pendingContinuation)) {
 		if publicAction, ok := publicReplyRootAction(response.Text); ok {
 			action = publicAction
+			// Preserve a legacy route's answer and tool results after its single
+			// correction. A delivered reply does not confirm all work is complete.
+			if protocolRepair == 1 {
+				action.Kind = domain.RootActionWait
+				action.Reason = unconfirmedReplyWaitReason
+			}
+			plainReply = true
 			parseErr = nil
 		}
 	}
@@ -85,9 +97,10 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 		parseErr = errors.New("tool-request correction did not provide a valid corrected tool batch; the rejected batch was not executed")
 	}
 	_, textToolRepair := domain.SupervisorTextToolRepairRound(repairReason)
-	if parseErr == nil && prepared.context.threadEndTurn && action.Kind == domain.RootActionContinue &&
-		((structuredReply && len(prepared.toolRounds) > 0 && !boundary.AllowsContinue()) ||
-			(protocolRepair == 1 && textToolRepair && !boundary.AllowsContinue())) {
+	explicitAfterTools := structuredReply && len(prepared.toolRounds) > 0
+	unconfirmedCodeReply := codeThread && (structuredReply || rootActionRecovery.DiscardedTrailingBytes > 0 || (plainReply && len(prepared.toolRounds) > 0))
+	if parseErr == nil && prepared.context.threadEndTurn && action.Kind == domain.RootActionContinue && !boundary.AllowsContinue() &&
+		(explicitAfterTools || unconfirmedCodeReply || (protocolRepair == 1 && textToolRepair)) {
 		if source, ok := s.store.(interface {
 			GetSessionGoal(context.Context, string) (*domain.SessionGoal, error)
 		}); ok && turn.Mode.Surface == domain.ExecutionSurfaceCode {
@@ -99,7 +112,24 @@ func (s *AgentRunner) evaluateAgentRootAction(ctx context.Context, turn domain.S
 				return agentRootActionEvaluation{action: action, recovery: rootActionRecovery, repairable: repairableRootResponse}
 			}
 		}
-		// The model explicitly selected continue after actual tool work.
+		// A valid lifecycle object followed by legacy prose is not eligible
+		// for a strict-JSON correction. Preserve its recovered answer and
+		// explicit unfinished intent without requesting more work.
+		if rootActionRecovery.DiscardedTrailingBytes > 0 && !textToolRepair {
+			action.Kind, action.Reason = domain.RootActionWait, unconfirmedReplyWaitReason
+			return agentRootActionEvaluation{action: action, recovery: rootActionRecovery, repairable: repairableRootResponse}
+		}
+		// A valid non-final reply on the last available turn is a budget stop,
+		// not a malformed response. Do not ask the provider to finish it.
+		if codeThread && structuredReply && protocolRepair == 0 &&
+			turn.Checkpoint.NextTurn >= turn.Run.Budget.MaxTurns {
+			action.Kind = domain.RootActionWait
+			action.Reason = "Turn limit reached before task completion."
+			action.WaitCause = domain.RootWaitTurnLimit
+			return agentRootActionEvaluation{action: action, recovery: rootActionRecovery, repairable: repairableRootResponse}
+		}
+		// An explicit continue is not a final reply. After tool work, require
+		// confirmation for legacy plain text too, without guessing from prose.
 		// Do not consume the input as if it had selected an end-of-reply.
 		// Reuse the one durable repair; finish/wait remain valid exits.
 		reason, _ := domain.NewSupervisorThreadContinueRepairReason(len(prepared.toolRounds))

@@ -15824,6 +15824,7 @@ export interface components {
         };
         ThreadTranscriptTaskView: {
             change_source_event_id?: string;
+            completion_unconfirmed?: boolean;
             final_message_id?: string;
             /** Format: date-time */
             finished_at?: string;
