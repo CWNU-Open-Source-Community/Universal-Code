@@ -61,6 +61,7 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
     command.run();
   };
   const navigate = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape") {
       event.preventDefault();
       setOpen(false);
@@ -70,7 +71,7 @@ export function CommandPalette({ commands }: { commands: CommandPaletteCommand[]
     } else if (event.key === "ArrowUp" && filtered.length > 0) {
       event.preventDefault();
       setSelected((current) => (current - 1 + filtered.length) % filtered.length);
-    } else if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+    } else if (event.key === "Enter") {
       event.preventDefault();
       execute(filtered[selected]);
     }
