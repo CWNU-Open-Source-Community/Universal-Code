@@ -728,6 +728,44 @@ func TestThreadTranscriptUsesStableCrossRunCursorAndSafeProjection(t *testing.T)
 		http.StatusNotFound, "NOT_FOUND")
 }
 
+func TestThreadTranscriptModelAttributionSurvivesPagination(t *testing.T) {
+	f := newAPIFixture(t)
+	ctx := t.Context()
+	thread, err := f.store.GetThreadByRun(ctx, f.run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Push the actual model start beyond both the requested row and the
+	// pagination lookahead. None of these input records produces a reply.
+	for _, text := range []string{"page gap 1", "page gap 2", "page gap 3"} {
+		if _, err := f.store.SaveSessionMessage(ctx, session.NewMessage(f.run.SessionID, "user", text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const tail = "assistant response after page gap"
+	if _, err := f.store.SaveSessionMessage(ctx, session.NewMessage(f.run.SessionID, "assistant", tail)); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/threads/" + thread.ID + "/transcript?limit="
+	for _, limit := range []string{"100", "1", "2"} {
+		var rows []ThreadTranscriptItemView
+		decodeData(t, f.get(t, path+limit), &rows)
+		if len(rows) == 0 {
+			t.Fatalf("limit=%s: empty page", limit)
+		}
+		got := rows[len(rows)-1]
+		if got.Detail != tail || got.AttemptID != f.checkpoint.AttemptID || got.ModelAttempt != f.attempt.Number ||
+			got.Model != f.attempt.Provider+" / "+f.attempt.Model {
+			t.Errorf("limit=%s: %q attributed to (%q,%d,%q)", limit, got.Detail, got.AttemptID, got.ModelAttempt, got.Model)
+		}
+		for _, item := range rows {
+			if item.Detail == "inspection started" && (item.AttemptID != "" || item.Model != "" || item.ModelAttempt != 0) {
+				t.Fatalf("reply before first call attributed to a later model: %+v", item)
+			}
+		}
+	}
+}
+
 func TestThreadTranscriptNegotiatesModelIdentityForStrictV1Clients(t *testing.T) {
 	fixture := newAPIFixture(t)
 	run, child, _, model := prepareOpenAPISpecialistCancellationTarget(t, fixture)

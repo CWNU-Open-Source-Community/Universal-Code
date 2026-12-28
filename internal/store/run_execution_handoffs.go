@@ -27,6 +27,14 @@ func (s *SQLiteStore) GetRunExecutionHandoff(ctx context.Context,
 func (s *SQLiteStore) PrepareRunExecutionHandoff(ctx context.Context,
 	operation domain.RunExecutionHandoffOperation,
 ) (domain.RunExecutionHandoff, bool, error) {
+	return s.prepareRunExecutionHandoff(ctx, operation, false)
+}
+
+func (s *SQLiteStore) PrepareInteractiveRecoveryHandoff(ctx context.Context, operation domain.RunExecutionHandoffOperation) (domain.RunExecutionHandoff, bool, error) {
+	return s.prepareRunExecutionHandoff(ctx, operation, true)
+}
+
+func (s *SQLiteStore) prepareRunExecutionHandoff(ctx context.Context, operation domain.RunExecutionHandoffOperation, interactiveOnly bool) (domain.RunExecutionHandoff, bool, error) {
 	probe := operation
 	probe.EventSequence = 1
 	probe.SelectedCount = 0
@@ -46,6 +54,11 @@ func (s *SQLiteStore) PrepareRunExecutionHandoff(ctx context.Context,
 	} else if found {
 		if err := sameRunExecutionHandoffIntent(existing.Operation, operation); err != nil {
 			return domain.RunExecutionHandoff{}, false, err
+		}
+		if interactiveOnly && existing.Result == nil {
+			if err := requireInteractiveHandoffItems(ctx, tx, existing.Operation, existing.Items); err != nil {
+				return domain.RunExecutionHandoff{}, false, err
+			}
 		}
 		if err := tx.Commit(); err != nil {
 			return domain.RunExecutionHandoff{}, false, err
@@ -72,6 +85,11 @@ func (s *SQLiteStore) PrepareRunExecutionHandoff(ctx context.Context,
 		run.ID, operation.MaxSteps)
 	if err != nil {
 		return domain.RunExecutionHandoff{}, false, err
+	}
+	if interactiveOnly {
+		if err := requireInteractiveHandoffItems(ctx, tx, operation, items); err != nil {
+			return domain.RunExecutionHandoff{}, false, err
+		}
 	}
 	handoff, err := insertRunExecutionHandoffTx(ctx, tx, run, operation, items)
 	if err != nil {

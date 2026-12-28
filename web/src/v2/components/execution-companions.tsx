@@ -14,7 +14,7 @@ const fullRoom: Seat[] = [[12.5, 72], [37.5, 83], [62.5, 72], [87.5, 83]];
 
 const stateNames: Record<State, [string, string]> = {
   working: ["工作中", "Working"], waiting: ["等待中", "Waiting"], stopping: ["正在停止", "Stopping"],
-  idle: ["待命", "Idle"], paused: ["已暂停", "Paused"], completed: ["已完成", "Completed"],
+  interrupted: ["已中断", "Interrupted"], idle: ["待命", "Idle"], paused: ["已暂停", "Paused"], completed: ["已完成", "Completed"],
   failed: ["失败", "Failed"], cancelled: ["已取消", "Cancelled"], unknown: ["状态未知", "Unknown"],
 };
 
@@ -24,7 +24,7 @@ function occupiesDesk(state: State) {
 
 function seatPriority({ state }: ExecutionCompanion) {
   if (occupiesDesk(state)) return 0;
-  if (state === "waiting" || state === "paused" || state === "idle") return 1;
+  if (state === "waiting" || state === "paused" || state === "interrupted" || state === "idle") return 1;
   return 2;
 }
 

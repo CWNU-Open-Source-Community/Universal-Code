@@ -208,6 +208,71 @@ describe("V2Workbench adjacent chat navigation", () => {
   });
 });
 
+it("lets the move picker recover when the first project page never loaded", async () => {
+  const user = userEvent.setup();
+  const current = { ...createdThread, execution_state: "idle", project_workspace_id: workspace.id, project_assignment_version: 1 };
+  let attempts = 0;
+  const client = { ...navigationClient(), getPage: vi.fn(async (path: string) => {
+    if (path !== "/workspaces") return { items: [current], page: { limit: 100 } };
+    if (++attempts === 1) throw new Error("Page unavailable");
+    return { items: [workspace], page: { limit: 100 } };
+  }) } as unknown as APIClient;
+  window.history.replaceState({}, "", `#/threads/${current.id}`);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <V2Workbench client={client} /></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "移动 First turn 到项目" }));
+  const dialog = within(screen.getByRole("dialog", { name: "移动到项目" }));
+  expect(dialog.getByRole("combobox")).toHaveValue(workspace.id);
+  await user.click(await dialog.findByRole("button", { name: "重试加载项目" }));
+  expect(await dialog.findByRole("option", { name: workspace.name })).toHaveProperty("selected", true);
+  expect(dialog.getByRole("button", { name: "移动" })).toBeDisabled();
+  expect(attempts).toBe(2);
+});
+
+it("pages and retries move destinations inside the sidebar picker without changing the current project", async () => {
+  const user = userEvent.setup();
+  const current = { ...createdThread, execution_state: "idle", project_workspace_id: "project-101", project_assignment_version: 4 };
+  const projects = Array.from({ length: 102 }, (_, i) => ({ ...workspace, id: `project-${i + 1}`, name: `Project ${i + 1}` }));
+  const secondPage = deferred<void>();
+  const cursors: string[] = [];
+  const client = { ...navigationClient(), baseURL: "/api/v1",
+    getPage: vi.fn(async (path: string, _params: unknown, cursor: string) => {
+      if (path !== "/workspaces") return { items: [current], page: { limit: 100 } };
+      cursors.push(cursor);
+      if (!cursor) return { items: projects.slice(0, 100), page: { limit: 100, next_cursor: "more" } };
+      if (cursors.length === 2) throw new Error("Page unavailable");
+      await secondPage.promise;
+      return { items: projects.slice(100), page: { limit: 100 } };
+    }),
+    moveThreadToProject: vi.fn(() => new Promise(() => undefined)),
+  } as unknown as APIClient;
+  window.history.replaceState({}, "", `#/threads/${current.id}`);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <V2Workbench client={client} /></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "移动 First turn 到项目" }));
+  const dialog = within(screen.getByRole("dialog", { name: "移动到项目" }));
+  const picker = dialog.getByRole("combobox", { name: "目标项目" });
+  const confirm = dialog.getByRole("button", { name: "移动" });
+  expect(picker).toHaveValue(current.project_workspace_id);
+  expect(dialog.getByRole("option", { name: /project-101/ })).toHaveProperty("selected", true);
+  expect(confirm).toBeDisabled();
+  expect(cursors).toEqual([""]);
+  await user.click(dialog.getByRole("button", { name: "加载更多项目" }));
+  await user.click(await dialog.findByRole("button", { name: "重试加载项目" }));
+  expect(dialog.getByRole("button", { name: "正在加载项目" })).toBeDisabled();
+  expect(picker).toHaveValue(current.project_workspace_id);
+  await act(async () => secondPage.resolve());
+  expect(await dialog.findByRole("option", { name: "Project 101" })).toHaveValue(current.project_workspace_id);
+  expect(dialog.getAllByRole("option")).toHaveLength(103);
+  expect(dialog.queryByRole("button", { name: "加载更多项目" })).not.toBeInTheDocument();
+  expect(cursors).toEqual(["", "more", "more"]);
+  expect(confirm).toBeDisabled();
+  await user.selectOptions(picker, "project-102");
+  expect(client.moveThreadToProject).not.toHaveBeenCalled();
+  await user.click(confirm);
+  await waitFor(() => expect(client.moveThreadToProject).toHaveBeenCalledWith(current.id, "project-102", 4, expect.any(String)));
+});
+
 it.each([false, true])("moves the text draft while retaining a late file reference: %s", async (lateUpload) => {
   const storeID = `ds1_${"d".repeat(64)}`;
   const prefix = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent("/api/v1")}:${storeID}:`;

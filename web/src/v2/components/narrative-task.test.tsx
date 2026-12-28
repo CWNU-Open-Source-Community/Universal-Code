@@ -127,6 +127,27 @@ describe("user task narrative",()=>{
     expect(screen.getAllByRole("button",{name:"Copy response"})).toHaveLength(1);
     expect(view.threadChanges).toHaveBeenCalledOnce();
   });
+  it("labels unconfirmed task completion in the existing process heading without a separate warning", () => {
+    const value = { ...task, completionUnconfirmed: true };
+    setup(entries(value));
+    const heading = screen.getByRole("button", { name: "Replied · Worked for 30m 29s · Task completion unconfirmed" });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveAttribute("aria-expanded", "false");
+    expect(heading).toHaveAttribute("title", "Task completion unconfirmed");
+    expect(screen.getByText("The page is updated and verified.")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("keeps a simple unconfirmed greeting in the normal reply and footer, without adding a process row", () => {
+    const value = { ...task, completionUnconfirmed: true, changeSourceEventID: undefined };
+    const rows = entries(value).filter((row) => row.id === "user" || row.id === value.finalMessageID);
+    if (rows[1].kind === "assistant") rows[1].text = "Hello.";
+    const view = setup(rows);
+    expect(screen.getByText("Hello.")).toBeVisible();
+    expect(view.container.querySelector(".v2-task-process-heading")).toBeNull();
+    expect(screen.getByTitle(/Task completion unconfirmed/)).toHaveTextContent("Replied");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByRole("button", {name:"Copy response"})).toHaveLength(1);
+  });
   it("keeps durable intermediate model steps compact and without footer until the whole task ends",()=>{
     const value={...task,state:"running" as const,finishedAt:undefined,finalMessageID:undefined,changeSourceEventID:undefined};
     const view=setup(entries(value));

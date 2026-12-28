@@ -250,6 +250,9 @@ export function projectThreadNarrative(
   transcript: ThreadTranscriptActivityItem[],
   live?: LiveNarrativeProjection,
   t: LocaleText = (chinese) => chinese,
+  // Export can resolve full bodies only for saved public messages. Keep
+  // activities in the projection even when a prose row is not eligible.
+  includeMessage?: (item: ThreadTranscriptActivityItem) => boolean,
 ): NarrativeEntry[] {
   const result: NarrativeEntry[] = [];
   const tasks = narrativeTaskIndex(transcript);
@@ -399,7 +402,7 @@ export function projectThreadNarrative(
     }
 
     if (item.source === "operator" || item.kind === "operator_input") {
-      if (isSyntheticOperatorInput(item)) continue;
+      if ((includeMessage && !includeMessage(item)) || isSyntheticOperatorInput(item)) continue;
       const images = validImageAttachments(item.images) ? item.images : undefined;
       const attachments = validFileAttachments(item.attachments) ? item.attachments : undefined;
       // A pure attachment has no user-authored text. Do not substitute the queue
@@ -413,7 +416,7 @@ export function projectThreadNarrative(
     }
 
     if (item.source === "model" || item.activity_type === "delivery") {
-      if (isInternalModelUpdate(item)) continue;
+      if ((includeMessage && !includeMessage(item)) || isInternalModelUpdate(item)) continue;
       const text = normalizedText(item);
       if (!text) continue;
       const branchSourceID = item.source === "model" && item.kind === "model_update" && item.durable && !item.provisional
@@ -465,6 +468,17 @@ export function projectThreadNarrative(
 
     const status = (item.status ?? item.stage ?? "").toLowerCase();
     if (item.activity_type === "approval") continue;
+    if (item.source === "harness" && item.kind === "harness_status" &&
+      item.activity_type === "checkpoint" && item.stage === "result" && item.status === "turn_limit_reached" &&
+      item.verifiable && item.durable && !item.provisional) {
+      const eventKey = `${item.run_id}:${item.sequence}:${item.id}`;
+      if (!noticeEvents.has(eventKey)) {
+        noticeEvents.add(eventKey);
+        result.push({ id: item.id, ...taskFields, kind: "notice", tone: "neutral",
+          text: t("达到轮数上限，等待继续", "Turn limit reached; waiting to continue"), createdAt: item.created_at });
+      }
+      continue;
+    }
     if (item.source === "harness" && isInternalHarnessLifecycle(item)) continue;
     const tone = noticeTone(item);
     if (item.source === "harness" && tone !== "warning") continue;

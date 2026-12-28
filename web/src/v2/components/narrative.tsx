@@ -85,18 +85,20 @@ const messageTimeFormats = Object.fromEntries((["zh-CN", "en-US"] as const).map(
   full: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "long" }),
 }]));
 
-function MessageTime({ createdAt }: { createdAt: string }) {
+function MessageTime({ createdAt, completionUnconfirmed = false }: { createdAt: string; completionUnconfirmed?: boolean }) {
   const { locale, t } = useLocale();
   if (!createdAt) return null;
   const date = new Date(createdAt);
   if (!Number.isFinite(date.getTime())) return null;
   const formats = messageTimeFormats[locale];
   const full = formats.full.format(date);
-  return <time className="v2-message-time" dateTime={date.toISOString()} title={full}
-    aria-label={t("消息时间：", "Message time: ") + full}>{formats.short.format(date)}</time>;
+  const status = completionUnconfirmed ? t("已回复", "Replied") + " · " : "";
+  const description = completionUnconfirmed ? t("任务完成未确认", "Task completion unconfirmed") + " · " : "";
+  return <time className="v2-message-time" dateTime={date.toISOString()} title={description + full}
+    aria-label={description + t("消息时间：", "Message time: ") + full}>{status}{formats.short.format(date)}</time>;
 }
 
-function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, user = false, onCompose, loadText }: {
+function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, user = false, onCompose, loadText, completionUnconfirmed }: {
   text: string;
   createdAt: string;
   branchSourceID?: string;
@@ -104,6 +106,7 @@ function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, us
   user?: boolean;
   onCompose?: (text: string) => void;
   loadText?: () => Promise<string>;
+  completionUnconfirmed?: boolean;
 }) {
   const { t } = useLocale();
   const [copied, setCopied] = useState<"idle" | "success" | "error">("idle");
@@ -194,7 +197,7 @@ function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, us
       {branching ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Split size={16} aria-hidden="true" />}
       <span className="v2-assistant-action-tooltip" aria-hidden="true">{branchLabel}</span>
     </button>
-    <MessageTime createdAt={createdAt} />
+    <MessageTime createdAt={createdAt} completionUnconfirmed={completionUnconfirmed} />
   </div>{branchError && <p className="v2-assistant-action-error" role="alert">{branchError}</p>}</>;
 }
 
@@ -332,6 +335,9 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
   }
   const open = expanded ?? !(group.task.state === "completed" && group.hasFinalReply);
   const duration = terminal ? taskDurationLabel(group.task, t) : undefined;
+  const completionUnconfirmed = group.task.state === "completed" && group.task.completionUnconfirmed === true;
+  const processTitle = (completionUnconfirmed ? t("已回复", "Replied") + " · " : "") + (duration ?? t("查看过程", "View work"));
+  const completionDetail = completionUnconfirmed ? t("任务完成未确认", "Task completion unconfirmed") : undefined;
   const firstProcess = group.entries.findIndex((entry) => entry.kind !== "user");
   const inputs = firstProcess < 0 ? group.entries : group.entries.slice(0, firstProcess);
   // Move only recorded file deliveries. Attachments and intermediate work stay in context.
@@ -356,8 +362,10 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
     {inputs.length > 0 && <ol className="v2-task-inputs">{inputs.map((entry) =>
       <NarrativeRow client={client} entry={entry} key={entry.id} threadID={threadID} {...actions} />)}</ol>}
     {terminal && hasProcess && <div className="v2-task-process-heading">
-      <button aria-expanded={open} aria-controls={contentID} onClick={() => setExpansion((current) => ({ ...current, open: !open }))} type="button">
-        {duration ?? t("查看过程", "View work")}<ChevronRight aria-hidden="true" size={14} />
+      <button aria-expanded={open} aria-controls={contentID} title={completionDetail}
+        aria-label={completionDetail ? processTitle + " · " + completionDetail : undefined}
+        onClick={() => setExpansion((current) => ({ ...current, open: !open }))} type="button">
+        {processTitle}<ChevronRight aria-hidden="true" size={14} />
       </button>
     </div>}
     <ol className="v2-task-entries" id={contentID}>{work.map((entry, index) => {
@@ -375,8 +383,8 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
     {terminal && group.lastSegment && (showActions && footerText ? <AssistantMessageActions text={footerText}
       createdAt={group.task.finishedAt ?? lastSavedReply?.createdAt ?? ""}
       branchSourceID={footerReply ? footerReply.branchSourceID : lastSavedReply?.branchSourceID}
-      onBranch={actions.onBranch} onCompose={actions.onCompose} />
-      : <div className="v2-assistant-actions"><MessageTime createdAt={group.task.finishedAt ?? ""} /></div>)}
+      onBranch={actions.onBranch} onCompose={actions.onCompose} completionUnconfirmed={completionUnconfirmed && !hasProcess} />
+      : <div className="v2-assistant-actions"><MessageTime createdAt={group.task.finishedAt ?? ""} completionUnconfirmed={completionUnconfirmed && !hasProcess} /></div>)}
   </li>;
 }, (previous, next) => previous.client === next.client && previous.threadID === next.threadID &&
   previous.locatedMessageID === next.locatedMessageID && previous.onOpenFile === next.onOpenFile &&

@@ -33,23 +33,20 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 	})); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*sessionID) != "" && strings.TrimSpace(*runID) != "" {
+	if flagWasSet(fs, "session") && flagWasSet(fs, "run") {
 		return errors.New("--session and --run cannot be used together")
+	}
+
+	if (flagWasSet(fs, "session") && strings.TrimSpace(*sessionID) == "") || (flagWasSet(fs, "run") && strings.TrimSpace(*runID) == "") {
+		return errors.New("tui requires a non-empty --session or --run identity")
+	}
+	if fs.NArg() != 0 {
+		return errors.New("usage: universal-code tui [--run <id> | --session <id>] [--workspace <name>] [--print]")
 	}
 
 	sessionManager := a.newSessionManager()
 	activeCalls := &tuiActiveCallController{supervisor: a.newAgentRunner()}
 	toolManager := a.newToolGateway().ToolRuns()
-	workspaceID := ""
-	if strings.TrimSpace(*workspaceName) != "" {
-		mgr := workspace.NewManager(a.home, a.store)
-		rec, err := mgr.Ensure(ctx, *workspaceName)
-		if err != nil {
-			return err
-		}
-		workspaceID = rec.ID
-	}
-
 	requestedSessionID := strings.TrimSpace(*sessionID)
 	requestedRunID := strings.TrimSpace(*runID)
 	if requestedRunID != "" {
@@ -66,6 +63,21 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 		sess, err := a.store.GetSession(ctx, requestedSessionID)
 		if err != nil {
 			return err
+		}
+		// Resuming an existing object is a read of its binding. Never create
+		// a workspace for an optional scope assertion or silently ignore it.
+		if flagWasSet(fs, "workspace") {
+			name := strings.TrimSpace(*workspaceName)
+			if name == "" {
+				return errors.New("tui --workspace requires a non-empty workspace name")
+			}
+			rec, err := workspace.LookupByName(ctx, a.store, name)
+			if err != nil {
+				return err
+			}
+			if rec.ID != sess.WorkspaceID {
+				return errors.New("selected TUI session does not belong to the requested workspace")
+			}
 		}
 		model, err := tui.NewModel(ctx, sess, sessionManager, toolManager, a.store)
 		if err != nil {
@@ -86,6 +98,16 @@ func (a *App) tuiCommand(ctx context.Context, args []string) error {
 			return errors.New("tui requires an interactive terminal; use --print for a snapshot")
 		}
 		return tui.Run(model)
+	}
+
+	workspaceID := ""
+	if strings.TrimSpace(*workspaceName) != "" {
+		mgr := workspace.NewManager(a.home, a.store)
+		rec, err := mgr.Ensure(ctx, *workspaceName)
+		if err != nil {
+			return err
+		}
+		workspaceID = rec.ID
 	}
 
 	if *printOnly {

@@ -118,12 +118,8 @@ func supportedExecSchemaNode(value any, root bool) bool {
 // A validation failure is a CLI delivery failure, not a rollback. The
 // completed turn and original model reply remain in the Thread.
 func checkExecOutputSchema(schema *jsonschema.Schema, result application.OneShotResult, outcome error) error {
-	if outcome != nil {
-		return outcome
-	}
-	if result.StopReason != "turn_finish" {
-		return fmt.Errorf("exec turn did not finish: stop_reason=%s turn_status=%s run_status=%s",
-			result.StopReason, result.TurnStatus, result.RunStatus)
+	if err := execTurnOutcome(result, outcome, nil); err != nil {
+		return err
 	}
 	data, err := decodeExecSchemaJSON([]byte(result.Reply))
 	message := ""

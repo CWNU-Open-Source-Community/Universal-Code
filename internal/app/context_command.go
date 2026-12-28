@@ -282,11 +282,9 @@ func (a *App) contextMemoryList(ctx context.Context, args []string, export bool)
 	filter := contextmgr.MemoryFilter{Scope: scope, ScopeID: scopeID,
 		IncludeDisabled: *all, IncludeExpired: *all, Limit: contextmgr.MaxMemoryListItems}
 	if export {
-		value, err := service.Export(ctx, filter)
-		if err != nil {
-			return err
-		}
-		return writeContextJSON(a, value)
+		// Export is a complete snapshot, not one interactive list page.
+		filter.Limit = 0
+		return service.WriteExportJSON(ctx, filter, a.out)
 	}
 	values, err := service.List(ctx, filter)
 	if err != nil {

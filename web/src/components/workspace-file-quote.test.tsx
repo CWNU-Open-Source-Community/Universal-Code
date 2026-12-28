@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import DOMPurify from "dompurify";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../api/client";
 import type { WorkspaceExplorerView } from "../api/types";
@@ -69,6 +70,18 @@ it("leaves unknown languages and oversized sources as plain text", async () => {
   const source = "const label = 'hello';";
   expect(highlightSourceLines(source, "plaintext")).toBeUndefined();
   expect(highlightSourceLines(source.padEnd(50_001), "typescript")).toBeUndefined();
+});
+
+it("renders the original source as text when the sanitizer returns no fragment", async () => {
+  // Limit the spy to DOMPurify's fragment overload; its other return types depend on the options.
+  const purifier: { sanitize(source: string, config: { RETURN_DOM_FRAGMENT: true }): DocumentFragment | null } = DOMPurify;
+  const sanitize = vi.spyOn(purifier, "sanitize").mockReturnValue(null);
+  const content = 'const label = "<b>literal</b>";\r\n';
+  const { container } = setup("added", { ...snapshot(), content });
+  await waitFor(() => expect(sanitize).toHaveBeenCalled());
+  const rows = container.querySelectorAll(".explorer-line-content");
+  expect(Array.from(rows, row => row.textContent).join("\n")).toBe(content);
+  expect(container.querySelector(".explorer-line-content b, .explorer-line-content span")).toBeNull();
 });
 
 it("keeps multiline syntax and quotes from a nested token to the next line's column zero", async () => {

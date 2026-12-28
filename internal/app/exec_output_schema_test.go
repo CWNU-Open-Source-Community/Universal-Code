@@ -90,6 +90,24 @@ func TestExecOutputSchemaValidatesBeforePublishing(t *testing.T) {
 	}
 }
 
+func TestExecOutputSchemaWithStdinContext(t *testing.T) {
+	app, provider, _ := newExecLastMessageTestApp(t)
+	const reply = `{"summary":"ok"}`
+	provider.response = execFinishResponse(reply)
+	withExecTestStdin(t, "piped-evidence-marker")
+	err := app.execCommand(t.Context(), []string{"--workspace", "exec-ws", "Summarize the input",
+		"--stdin-context", "--output-schema", schemaFixture(t, execOutputTestSchema)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := app.out.(*bytes.Buffer).String(); got != reply+"\n" {
+		t.Fatalf("validated reply = %q", got)
+	}
+	if text := provider.deliveredText(); !strings.Contains(text, "piped-evidence-marker") || strings.Contains(text, "schema-marker-local-only") {
+		t.Fatal("provider must get the piped context but not the local schema")
+	}
+}
+
 func TestExecOutputSchemaRejectsInvalidInputBeforeRun(t *testing.T) {
 	app, provider, _ := newExecLastMessageTestApp(t)
 	for _, tt := range []struct {

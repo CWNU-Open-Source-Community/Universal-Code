@@ -33,6 +33,16 @@ const scheduledJobSelect = `SELECT id, spec_json, owner_run_id,
 		WHERE consent.job_id = scheduled_jobs.id), 0)
 	FROM scheduled_jobs `
 
+// ts writes UTC RFC3339Nano, whose optional/variable-width fraction makes
+// the trailing Z sort a whole second after its fractions (and .1 after .101).
+// SQLite's date functions round to milliseconds. Compare the 19-byte second
+// prefix followed by exactly nine fraction digits, without changing stored
+// timestamps: occurrences also use the original spelling as durable identities.
+// expr must be a fixed SQL column or a bind placeholder, never user input.
+func scheduledTimeKey(expr string) string {
+	return "substr(replace(rtrim(" + expr + ", 'Z'), '.', '') || '000000000', 1, 28)"
+}
+
 type scheduledJobRecord struct {
 	Job              domain.ScheduledJob
 	LeaseOwnerSHA256 string
@@ -540,6 +550,23 @@ func (s *SQLiteStore) ClaimDueObservationScheduledJob(ctx context.Context,
 	return s.claimDueScheduledJob(ctx, ownerID, now, 1)
 }
 
+// The partial v245 indexes use the same normalized key for selection and
+// ordering. Keep the stored RFC3339Nano spelling untouched: it binds retries.
+func scheduledClaimSQL(scope int) string {
+	wakeKey := scheduledTimeKey("next_wake_at")
+	nowKey := scheduledTimeKey("?1")
+	return scheduledJobSelect + ` WHERE status='active' AND ` + wakeKey + ` <= ` + nowKey +
+		` AND (active_lease_generation=0 OR ` + scheduledTimeKey("active_lease_expires_at") + ` <= ` + nowKey +
+		`) ` + scheduledJobSelection(scope) + ` ORDER BY ` + wakeKey + `, id LIMIT 1`
+}
+
+func scheduledReconcileSQL(scope int) string {
+	expiryKey := scheduledTimeKey("active_lease_expires_at")
+	return `SELECT id FROM scheduled_jobs WHERE status='active' AND active_lease_generation>0 AND ` +
+		expiryKey + ` <= ` + scheduledTimeKey("?") + ` ` + scheduledJobSelection(scope) +
+		` ORDER BY ` + expiryKey + `, id LIMIT ?`
+}
+
 func (s *SQLiteStore) claimDueScheduledJob(ctx context.Context, ownerID string,
 	now time.Time, scope int,
 ) (domain.ScheduledJob, domain.ScheduledJobLease, bool, error) {
@@ -555,11 +582,7 @@ func (s *SQLiteStore) claimDueScheduledJob(ctx context.Context, ownerID string,
 		return domain.ScheduledJob{}, domain.ScheduledJobLease{}, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	where := `WHERE status = 'active' AND julianday(next_wake_at) <= julianday(?)
-		AND (active_lease_generation=0 OR julianday(active_lease_expires_at)<=julianday(?)) `
-	where += scheduledJobSelection(scope)
-	record, err := scanScheduledJob(tx.QueryRowContext(ctx, scheduledJobSelect+
-		where+`ORDER BY next_wake_at, id LIMIT 1`, ts(now), ts(now)))
+	record, err := scanScheduledJob(tx.QueryRowContext(ctx, scheduledClaimSQL(scope), ts(now)))
 	if errors.Is(err, sql.ErrNoRows) {
 		if err := tx.Commit(); err != nil {
 			return domain.ScheduledJob{}, domain.ScheduledJobLease{}, false, err
@@ -972,12 +995,7 @@ func (s *SQLiteStore) reconcileScheduledJobs(ctx context.Context, now time.Time,
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	query := `SELECT id FROM scheduled_jobs
-		WHERE status = 'active' AND active_lease_generation > 0
-		AND julianday(active_lease_expires_at) <= julianday(?) `
-	query += scheduledJobSelection(scope)
-	query += `ORDER BY active_lease_expires_at, id LIMIT ?`
-	rows, err := tx.QueryContext(ctx, query, ts(now), limit)
+	rows, err := tx.QueryContext(ctx, scheduledReconcileSQL(scope), ts(now), limit)
 	if err != nil {
 		return 0, err
 	}
