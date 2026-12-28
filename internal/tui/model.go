@@ -344,6 +344,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelPending = true
 			m.status = "requesting model cancellation..."
 			return m, m.cancelActiveCallCmd(m.liveGeneration, m.session.ID)
+		case "tab":
+			m.ToggleFocus()
+			return m, nil
 		}
 		if m.busy {
 			if m.focus == focusInput && msg.String() == "enter" {
@@ -373,9 +376,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "ctrl+r":
 			return m.startAction("refreshing...", m.refreshCmd("refreshed"))
-		case "tab":
-			m.ToggleFocus()
-			return m, nil
 		case "pgup":
 			m.ScrollMessages(8)
 			return m, nil

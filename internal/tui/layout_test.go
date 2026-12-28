@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
@@ -139,6 +140,36 @@ func TestSmallTerminalPickerSelectionAndDiff(t *testing.T) {
 	checkTerminalFrame(t, m.View(), 40, 12, "read-only diff", "第一行")
 	m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
 	checkTerminalFrame(t, m.View(), 40, 12, "第五行")
+}
+
+func TestSmallTerminalSwitchesPanesWhileBusy(t *testing.T) {
+	m, _ := newActiveCallTestModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 36, Height: 16})
+	m.busy = true
+	m.input.SetValue("next message")
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	checkTerminalFrame(t, m.View(), 36, 16, "Tool Runs (focused)")
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+		t.Fatal("Enter started an action on the busy activity pane")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	checkTerminalFrame(t, m.View(), 36, 16, "Messages", "next message")
+	if !m.busy || m.focus != focusInput || m.input.Value() != "next message" {
+		t.Fatal("switching panes interrupted the action or changed the draft")
+	}
+}
+
+func TestActivityPanelKeepsSelectedFindingVisible(t *testing.T) {
+	m := &Model{width: 80, height: 26, focus: focusTools, activityView: activityFindings}
+	m.runContext.Found = true
+	for i := 1; i <= 5; i++ {
+		m.runContext.FindingReports = append(m.runContext.FindingReports, domain.FindingReportSummary{
+			ID: fmt.Sprintf("report-%d", i), Status: domain.FindingReportGenerated, FindingCount: i,
+		})
+	}
+	m.selectedFinding = 4
+	panel := m.layout().activity
+	checkTerminalFrame(t, panel.render(m.renderActivity), panel.cols, panel.rows, "> generated findings=5", "report=report-5")
 }
 
 func TestSmallTerminalKeepsCallCancellationAvailable(t *testing.T) {
