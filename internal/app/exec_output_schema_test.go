@@ -108,6 +108,18 @@ func TestExecOutputSchemaWithStdinContext(t *testing.T) {
 	}
 }
 
+func TestExecOutputSchemaIntegerBounds(t *testing.T) {
+	for _, schema := range []string{
+		`{"minLength":1.0,"maxLength":1e0}`,
+		`{"minItems":10e-1,"maxItems":65536.0}`,
+		`{"minProperties":0.0,"maxProperties":6.5536e4}`,
+	} {
+		if _, err := loadExecOutputSchema(schemaFixture(t, schema), false); err != nil {
+			t.Errorf("rejected integer-valued bounds %s: %v", schema, err)
+		}
+	}
+}
+
 func TestExecOutputSchemaRejectsInvalidInputBeforeRun(t *testing.T) {
 	app, provider, _ := newExecLastMessageTestApp(t)
 	for _, tt := range []struct {
@@ -119,6 +131,11 @@ func TestExecOutputSchemaRejectsInvalidInputBeforeRun(t *testing.T) {
 		{"external reference", `{"type":"object","properties":{"item":{"$ref":"https://example.invalid/reference"}}}`, nil},
 		{"local ref is outside subset", `{"$ref":"#/properties/item","properties":{"item":{"type":"string"}}}`, nil},
 		{"unsupported format", `{"type":"string","format":"email"}`, nil},
+		{"empty enum", `{"enum":[]}`, nil},
+		{"nested empty enum", `{"properties":{"id":{"enum":[]}},"required":["id"]}`, nil},
+		{"fraction rounded to integer in float64", `{"minLength":1.00000000000000001}`, nil},
+		{"out of range exponent form", `{"maxProperties":6.5537e4}`, nil},
+		{"negative length", `{"maxLength":-1}`, nil},
 		{"oversized integer for machine bound", `{"type":"array","minItems":1e100}`, nil},
 		{"invalid JSON", `not JSON`, nil},
 		{"duplicate keyword", `{"type":"object","type":"array"}`, nil},

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -93,15 +94,19 @@ func supportedExecSchemaNode(value any, root bool) bool {
 					return false
 				}
 			case "enum":
-				if list, ok := item.([]any); !ok || len(list) > 32 {
+				// jsonschema/v5 skips the check when the enum is empty.
+				if list, ok := item.([]any); !ok || len(list) == 0 || len(list) > 32 {
 					return false
 				}
 			case "minItems", "maxItems", "minProperties", "maxProperties", "minLength", "maxLength":
-				// The compiler stores these as machine ints. Keep the
-				// supported sizes exact on every architecture.
+				// Accept integer values such as 1.0 and 1e0 without rounding
+				// fractions before the compiler converts the bound to int.
 				number, ok := item.(json.Number)
-				n, err := number.Int64()
-				if !ok || err != nil || n < 0 || n > execSchemaSize {
+				if !ok {
+					return false
+				}
+				n, valid := new(big.Rat).SetString(number.String())
+				if !valid || !n.IsInt() || n.Sign() < 0 || n.Num().Cmp(big.NewInt(execSchemaSize)) > 0 {
 					return false
 				}
 			case "type", "required", "const", "minimum", "maximum", "title", "description":

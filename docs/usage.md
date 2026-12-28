@@ -243,10 +243,11 @@ the original reply, so check the exit code before acting on any output file.
 
 Supply one UTF-8 JSON object schema up to 64 KiB. The supported **inline Draft
 2020-12 subset** is `type`, `properties`, `required`, `additionalProperties`,
-`items`, `enum` (up to 32 values), `const`, `minimum`, `maximum`,
+`items`, `enum` (1 to 32 values), `const`, `minimum`, `maximum`,
 `minLength`/`maxLength`, `minItems`/`maxItems`, `minProperties`/`maxProperties`,
 `title`, and `description`. An optional root `$schema` must be the Draft 2020-12
-identifier. Size/length keywords take integers from 0 to 65,536.
+identifier. Size and length bounds accept integer values from 0 to 65,536,
+including decimal and exponent forms such as `1.0` and `1e0`.
 Other keywords (including all references, regardless of
 destination) are rejected. The reply must also be one UTF-8 JSON value up to
 64 KiB, without Markdown fences, duplicate keys or invalid Unicode escapes.
@@ -261,6 +262,7 @@ literal (128 characters, exponent within ±1,024) bounds.
 不会输出部分回复。原回复仍保存在 Thread；自动脚本应先检查退出码再使用输出文件。
 
 支持上面列出的 **Draft 2020-12 内联子集**，不解析任何引用，也不接受未列出的关键字。
+`enum` 须包含 1 到 32 个值。长度和数量限制须为 0 到 65,536 的整数，也可写成 `1.0` 或 `1e0`。
 规则和回复均为最多 64 KiB 的单个 UTF-8 JSON；规则须为对象，回复可为任意符合规则的
 JSON 值。拒绝 Markdown 围栏、重复字段、无效 Unicode 转义，以及超过上面深度、元素
 数量或数字长度与指数边界的输入。
