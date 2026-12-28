@@ -72825,6 +72825,9 @@
             },
             "type": "array"
           },
+          "branches_unavailable_reason": {
+            "type": "string"
+          },
           "can_execute": {
             "type": "boolean"
           },

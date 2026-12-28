@@ -31,6 +31,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
 }) {
   const { t } = useLocale();
   const operations = operationLabels(t);
+  const branchListNotice = t("本地分支列表过大，暂时无法选择要切换的分支。此限制不影响文件暂存或提交。", "The local branch list is too large to select a branch for switching. This limit does not affect file staging or commits.");
   const queryClient = useQueryClient();
   const store = useV2RecoveryStore();
   const storageKey = `thread:${threadID}:git-attempt`;
@@ -92,6 +93,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
     }
     if (!fresh.can_execute) throw new Error(fresh.blocked_reason || t("当前仓库不能执行 Git 操作。", "Git operations are unavailable for this repository."));
     if (spec.paths?.some((path) => !fresh.changes.some((file) => file.path === path))) throw new Error(t("部分所选文件已不在当前列表，请核对后重新预览。", "Some selected files are no longer listed. Review and preview again."));
+    if (spec.operation === "switch_branch" && fresh.branches_unavailable_reason) throw new Error(branchListNotice);
     const value = await previewThreadGit(client, threadID, fresh.run_id, spec);
     ensureCurrent(guard);
     if (gitFormRevision(value) !== gitFormRevision(fresh)) throw new Error(t("生成预览期间仓库已变化，请刷新并重新预览。", "The repository changed during preview generation. Refresh and preview again."));
@@ -154,6 +156,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
         setPreview(null);
         throw new Error(fresh.blocked_reason || t("仓库内容、分支或目录已变化，原确认已失效。请重新预览后再确认。", "Repository content, branch or directory changed, invalidating confirmation. Preview and confirm again."));
       }
+      if (reviewed.spec.operation === "switch_branch" && fresh.branches_unavailable_reason) throw new Error(branchListNotice);
       if (reviewed.spec.paths?.some((path) => !fresh.changes.some((file) => file.path === path))) {
         throw new Error(t("部分所选文件已不在当前列表，原确认已失效。请重新选择并预览。", "Selected files are no longer listed, invalidating confirmation. Select and preview again."));
       }
@@ -174,7 +177,8 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
   const needsFiles = ["commit", "stage", "unstage"].includes(operation);
   const missingPaths = paths.filter((path) => !state.data?.changes.some((file) => file.path === path));
   const unavailableRemote = operation === "push_branch" && Boolean(selectedRemote) && !state.data?.remotes.some((item) => item.url === selectedRemote);
-  const unavailableBranch = operation === "switch_branch" && Boolean(branch) && !state.data?.branches.includes(branch);
+  const switchListUnavailable = operation === "switch_branch" && Boolean(state.data?.branches_unavailable_reason);
+  const unavailableBranch = operation === "switch_branch" && !switchListUnavailable && Boolean(branch) && !state.data?.branches.includes(branch);
   const drifted = Boolean(state.data && form.value.basis && form.value.basis !== gitFormRevision(state.data));
   const mutationBlocked = working || !client.hasControl || !state.data?.can_execute || state.isError || state.isFetching || Boolean(saved) || execute.isPending || checking;
   const shownResult = validSaved ? observe.data : result;
@@ -198,6 +202,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
           <div><dt>{t("目录身份", "Directory identity")}</dt><dd>{state.data.workspace_id}</dd></div>
           {state.data.workspace_id !== state.data.source_workspace_id && <div><dt>{t("来源项目身份", "Source project identity")}</dt><dd>{state.data.source_workspace_id}</dd></div>}
         </dl></details>
+      {state.data.branches_unavailable_reason && <p role="status">{branchListNotice}</p>}
       {state.data.truncated && <p role="status">{t("文件列表已截断，只能选择当前已显示的文件。", "The file list is truncated. Only displayed files can be selected.")}</p>}
       {!state.data.can_execute && <p role="status">{t("当前不能操作：", "Actions unavailable: ")}{state.data.blocked_reason || t("仓库或执行环境尚未就绪。", "Repository or execution environment not ready.")}</p>}
       {working && <p role="status">{t("请先停止当前任务执行，再修改 Git 状态。", "Stop task execution before changing Git state.")}</p>}</div>
@@ -228,7 +233,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
       {drifted && <p className="v2-git-form-notice" role="status">{t("仓库版本已变化，原预览确认已失效。文件选择和输入已保留，请核对当前状态后重新预览。", "Repository revision changed, invalidating the preview. File selection and input are preserved. Check current status and preview again.")}</p>}
       {!drifted && form.value.previewed && !preview && <p className="v2-git-form-notice" role="status">{t("上次操作表单已保留。请重新预览并确认当前操作。", "The previous form is preserved. Preview and confirm the current action again.")}</p>}
       <form className="v2-delivery-form" onSubmit={(event) => {
-        event.preventDefault(); if (mutationBlocked || prepare.isPending || (needsFiles && missingPaths.length) || unavailableRemote || unavailableBranch) return;
+        event.preventDefault(); if (mutationBlocked || prepare.isPending || (needsFiles && missingPaths.length) || unavailableRemote || unavailableBranch || switchListUnavailable) return;
         const spec: ThreadGitSpec = { operation,
           ...(needsFiles ? { paths } : {}), ...(operation === "commit" ? { message } : {}),
           ...(["create_branch", "switch_branch", "worktree_create"].includes(operation) ? { branch } : {}),
@@ -241,7 +246,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
           <button type="button" aria-pressed={operation === "push_branch"} disabled={operationLocked} onClick={() => chooseOperation("push_branch")}>{t("推送", "Push")}</button>
           <details className="v2-git-more-actions"><summary>{t("分支、独立目录与暂存", "Branches, worktrees and staging")}</summary>
             <SegmentedControl role="group" aria-label={t("分支与独立目录", "Branches and worktrees")}>{(["create_branch", "switch_branch", "worktree_create"] as const).map((value) =>
-              <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</SegmentedControl>
+              <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked || (value === "switch_branch" && Boolean(state.data?.branches_unavailable_reason))} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</SegmentedControl>
             <SegmentedControl role="group" aria-label={t("暂存管理", "Staging")}>{(["stage", "unstage"] as const).map((value) =>
               <button type="button" key={value} aria-pressed={operation === value} disabled={operationLocked} onClick={() => chooseOperation(value)}>{operations[value]}</button>)}</SegmentedControl>
           </details>
@@ -262,7 +267,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
         {["create_branch", "worktree_create"].includes(operation) && <label>{t("新分支名称", "New branch name")}<input required value={branch} disabled={Boolean(saved) || prepare.isPending} onChange={(event) => { changed(); setBranch(event.target.value); }} placeholder="feature/my-change" /></label>}
         {operation === "worktree_create" && <><label>{t("独立目录名称", "Worktree name")}<input required value={worktreeName} disabled={Boolean(saved) || prepare.isPending} onChange={(event) => { changed(); setWorktreeName(event.target.value); }} placeholder="my-change" /></label>
           <p>{t("新分支和工作目录基于当前提交。新任务需要单独授权。", "The new branch and worktree start at the current commit. A new task requires separate authorization.")}</p></>}
-        {operation === "switch_branch" && <label>{t("目标分支", "Target branch")}<select required value={branch} disabled={Boolean(saved) || prepare.isPending} onChange={(event) => { changed(); setBranch(event.target.value); }}>
+        {operation === "switch_branch" && <label>{t("目标分支", "Target branch")}<select required value={branch} disabled={switchListUnavailable || Boolean(saved) || prepare.isPending} onChange={(event) => { changed(); setBranch(event.target.value); }}>
           <option value="">{t("选择分支", "Choose branch")}</option>{unavailableBranch && <option value={branch} disabled>{t("原选择已不可用：", "Previous selection unavailable: ")}{branch}</option>}{state.data.branches.filter((name) => name !== state.data!.branch).map((name) => <option key={name}>{name}</option>)}</select></label>}
         {operation === "push_branch" && <><label>{t("推送目标", "Push target")}<select required value={selectedRemote} disabled={Boolean(saved) || prepare.isPending} onChange={(event) => { changed(); setRemote(event.target.value); }}>
           {unavailableRemote && <option value={selectedRemote} disabled>{t("原推送目标已不可用：", "Previous push target unavailable: ")}{selectedRemote}</option>}
@@ -273,7 +278,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
           {state.data.changes.length > 0 && <p>{t("未提交的改动不会推送。", "Uncommitted changes will not be pushed.")}</p>}</>}
         <details className="v2-git-limits"><summary>{t("项目检查与提交签名", "Project checks and commit signing")}</summary><p>{t("内置 Git 操作跳过本地 hooks，生成无签名提交。项目要求的本地检查与 GPG 或 SSH 签名需另行完成。", "Built-in Git operations skip local hooks and create unsigned commits. Run required local checks and GPG or SSH signing separately.")}</p></details>
         {(unavailableRemote || unavailableBranch) && <p role="alert">{t("原目标已不可用，请明确选择当前有效的目标后重新预览。", "The previous target is unavailable. Select a valid target and preview again.")}</p>}
-        <button type="submit" className="v2-delivery-primary" disabled={mutationBlocked || prepare.isPending || (needsFiles && (!paths.length || missingPaths.length > 0)) || unavailableRemote || unavailableBranch}>{prepare.isPending ? t("正在生成预览…", "Generating preview…") : t("预览本次操作", "Preview action")}</button>
+        <button type="submit" className="v2-delivery-primary" disabled={mutationBlocked || prepare.isPending || (needsFiles && (!paths.length || missingPaths.length > 0)) || unavailableRemote || unavailableBranch || switchListUnavailable}>{prepare.isPending ? t("正在生成预览…", "Generating preview…") : t("预览本次操作", "Preview action")}</button>
       </form>
       {prepare.isError && <ErrorState error={prepare.error} />}
       {preview && <section className="v2-git-preview" aria-label={t("Git 操作确认", "Confirm Git action")}>
@@ -294,7 +299,7 @@ export function TaskGit({ client, threadID, working, onFeedback, onAddComment, o
         {preview.diff && <ReviewDiff patch={preview.diff} source={t(`Git 预览：${preview.preview_fingerprint}\n分支：${preview.branch}\n提交：${preview.head_oid}\n目录：${preview.repository_root}`, `Git preview: ${preview.preview_fingerprint}\nBranch: ${preview.branch}\nCommit: ${preview.head_oid}\nDirectory: ${preview.repository_root}`)} onFeedback={onFeedback} onAddComment={onAddComment} />}
         {!preview.can_execute && <p role="alert">{preview.blocked_reason || t("此预览当前不能执行。", "This preview cannot currently be executed.")}</p>}
         {preview.spec.operation === "commit" && <p>{t("本次提交会跳过本地 hooks，生成无签名提交。", "This commit skips local hooks and is unsigned.")}</p>}
-        <button type="button" className="v2-delivery-primary" disabled={mutationBlocked || prepare.isPending || !store || !preview.can_execute || Boolean(state.data && gitFormRevision(preview) !== gitFormRevision(state.data))} onClick={() => void confirm()}>{checking ? t("正在重新核对仓库…", "Rechecking repository…") : execute.isPending ? t("正在执行…", "Running…") : t(`确认${operations[preview.spec.operation as Operation] ?? t("执行", "Execute")}`, `Confirm: ${operations[preview.spec.operation as Operation] ?? t("执行", "Execute")}`)}</button>
+        <button type="button" className="v2-delivery-primary" disabled={mutationBlocked || prepare.isPending || !store || !preview.can_execute || switchListUnavailable || Boolean(state.data && gitFormRevision(preview) !== gitFormRevision(state.data))} onClick={() => void confirm()}>{checking ? t("正在重新核对仓库…", "Rechecking repository…") : execute.isPending ? t("正在执行…", "Running…") : t(`确认${operations[preview.spec.operation as Operation] ?? t("执行", "Execute")}`, `Confirm: ${operations[preview.spec.operation as Operation] ?? t("执行", "Execute")}`)}</button>
       </section>}
     </>}
   </section>;

@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +40,31 @@ func threadGitApplicationFixture(t *testing.T, modes ...domain.RunExecutionPermi
 	}
 	svc := NewThreadGitService(f.state, local, remote, checkpoints, nil, f.capabilities)
 	return svc, f.state, thread.ID, f.run.ID, f.root
+}
+
+func TestThreadGitOversizedBranchMenuDoesNotBlockFileReview(t *testing.T) {
+	svc, _, threadID, runID, root := threadGitApplicationFixture(t)
+	ctx := t.Context()
+	head := runFixtureGit(t, "-C", root, "rev-parse", "HEAD")
+	// A real packed-refs fixture avoids creating thousands of files for this test.
+	var refs strings.Builder
+	for i := 0; i < 5000; i++ {
+		fmt.Fprintf(&refs, "%s refs/heads/branch-%04d-%s\n", head, i, strings.Repeat("n", 208))
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "packed-refs"), []byte(refs.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "chosen.txt"), []byte("single local change\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state, err := svc.State(ctx, threadID)
+	if err != nil || !state.CanExecute || state.BranchesUnavailableReason == "" || state.Branches == nil || len(state.Branches) != 0 || len(state.Changes) != 1 || state.Changes[0].Path != "chosen.txt" {
+		t.Fatalf("oversized branch menu hid file operations or returned partial names: %#v, %v", state, err)
+	}
+	p, err := svc.Preview(ctx, threadID, ThreadGitPreviewRequest{Version: ThreadGitProtocolVersion, RunID: runID, Spec: ThreadGitSpec{Operation: "stage", Paths: []string{"chosen.txt"}}})
+	if err != nil || !p.CanExecute || !strings.Contains(p.Diff, "single local change") || p.PreviewFingerprint == "" {
+		t.Fatalf("single-file preview failed: %#v, %v", p, err)
+	}
 }
 
 func TestThreadGitPausedSelectedCommitAndReadOnlyReplay(t *testing.T) {
