@@ -280,6 +280,21 @@ describe.each([true, false])("exact attachment selection (plain: %s)", (plain) =
   const name = "notes.md";
   const backup = "NOTES.md.bak";
 
+  it.each(["Enter", "Tab"])("rechecks the same directory on %s after a new exact match appears", async (key) => {
+    let created = false;
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
+      mode ? snapshot(path, "directory", created ? [backup, name] : [backup]) : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+    const input = enter("@src/no", plain);
+    await screen.findByRole("option", { name: backup });
+    created = true;
+    enter(plain ? `@src/${name}` : "tes.md", plain);
+    expect(screen.getByTestId("draft").textContent).toBe(`@src/${name}`);
+    fireEvent.keyDown(input, { key });
+    await waitFor(() => expect(attach).toHaveBeenCalledOnce());
+    expect(explore.mock.calls.filter((call) => !call[3]).map((call) => call[1])).toEqual([`src/${name}`]);
+  });
 
   it.each([false, true])("never implicitly attaches a neighbor for a reserved spelling (truncated: %s)", async (truncated) => {
     const reserved = ".universal-code-edit-note";
@@ -365,6 +380,7 @@ it("does not treat an arrow before any options arrive as an explicit backup choi
   const listing = snapshot("src", "directory", ["NOTES.md.bak", "notes.md"]);
   listing.entries[1] = { ...listing.entries[1], kind: "blocked", readable: false };
   await act(async () => finish(listing));
+  await screen.findByRole("option", { name: "NOTES.md.bak" });
   fireEvent.keyDown(input, { key: "Enter" });
   await screen.findByRole("alert");
   expect(attach).not.toHaveBeenCalled();
@@ -377,6 +393,57 @@ describe("path suggestions with cached metadata", () => {
   const page = (...names: string[]) => snapshot("src", "directory", names);
   const dirKey = ["workspace", "workspace", "directory", "src"];
   const exactKey = ["workspace", "workspace", "directory-entry", "src", exactName];
+
+  it.each(["removed", "failed"])("preserves the draft if rechecking an exact match finds it %s", async (outcome) => {
+    let changed = false;
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) => {
+      if (!mode) return snapshot(path, "file");
+      if (!changed) return page(backup, exactName);
+      if (outcome === "failed") throw new Error("unavailable");
+      return page(backup);
+    });
+    const attach = vi.fn();
+    render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+    const input = enter(`@src/${exactName}`, true);
+    await screen.findByRole("option", { name: exactName });
+    changed = true;
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(outcome === "failed" ? /无法列出此目录/ : /无法核实完整名称/);
+    expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+    expect(screen.getByTestId("draft").textContent).toBe(`@src/${exactName}`);
+    expect(attach).not.toHaveBeenCalled();
+  });
+
+  it("keeps Tab completion for an empty prefix on a truncated page", async () => {
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
+      mode ? { ...page(backup), truncated: true } : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+    const input = enter("@src/", true);
+    await screen.findByRole("option", { name: backup });
+    fireEvent.keyDown(input, { key: "Tab" });
+    await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: `src/${backup}` })));
+  });
+
+  it.each(["Enter", "Tab"])("ignores a directory response requested before %s", async (key) => {
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    cache.setQueryData(dirKey, page(backup));
+    const requests: ((value: WorkspaceExplorerView) => void)[] = [];
+    const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, mode?: string) =>
+      mode ? new Promise<WorkspaceExplorerView>((resolve) => requests.push(resolve)) : snapshot(path, "file"));
+    const attach = vi.fn();
+    render(<Harness plain client={clientWith(explore)} attach={attach} />, { wrapper: wrap(cache) });
+    const input = enter(`@src/${exactName}`, true);
+    await screen.findByRole("option", { name: backup });
+    expect(requests).toHaveLength(1);
+    fireEvent.keyDown(input, { key });
+    await act(async () => requests[0](page(backup)));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
+    await act(async () => requests[1](page(backup, exactName)));
+    await waitFor(() => expect(attach).toHaveBeenCalledOnce());
+    expect(explore.mock.calls.filter((call) => !call[3]).map((call) => call[1])).toEqual([`src/${exactName}`]);
+  });
 
   it.each([
     { key: "Enter", stage: "debounce" }, { key: "Tab", stage: "debounce" },
@@ -394,8 +461,10 @@ describe("path suggestions with cached metadata", () => {
     await screen.findByRole("option", { name: backup });
     if (stage === "refresh") await waitFor(() => expect(finish).toBeTypeOf("function"));
     else expect(finish).toBeUndefined();
+    const oldLookup = finish;
     fireEvent.keyDown(input, { key });
-    await waitFor(() => expect(finish).toBeTypeOf("function"));
+    if (stage === "refresh") await act(async () => oldLookup(page()));
+    await waitFor(() => expect(finish).not.toBe(oldLookup));
     expect(explore.mock.calls.every((call) => call[3] === "directory")).toBe(true);
     await act(async () => finish(page(exactName)));
     await waitFor(() => expect(attach).toHaveBeenCalledOnce());

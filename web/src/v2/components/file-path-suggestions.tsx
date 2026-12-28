@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { File, Folder, X } from "lucide-react";
 import type { APIClient } from "../../api/client";
@@ -22,29 +22,36 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const pendingKey = useRef<{ target: FilePathTarget; visible?: string } | null>(null);
+  const pendingKey = useRef<{ target: FilePathTarget; visible?: string; confirmation: number } | null>(null);
+  const pickerID = useId();
+  const [confirmation, setConfirmation] = useState(0);
+  // A confirmation must not join an older in-flight listing or exact lookup.
+  const revision = confirmation ? [pickerID, confirmation] : [];
+  const options = { staleTime: 0, retry: false, ...(confirmation ? { gcTime: 0 } : {}) };
   const active = useRef<HTMLButtonElement>(null);
   const current = useRef(target);
   current.current = target;
   // Never reuse a recent negative listing as proof on reopening the picker.
-  const directory = useQuery({ staleTime: 0, queryKey: ["workspace", workspaceID, "directory", target.parent],
-    queryFn: ({ signal }) => client.workspaceExplore(workspaceID, target.parent, signal, "directory"), retry: false });
+  const directory = useQuery<WorkspaceExplorerView>({ ...options,
+    queryKey: ["workspace", workspaceID, "directory", target.parent, ...revision],
+    placeholderData: (previous) => previous?.workspace_id === workspaceID && previous.path === target.parent ? previous : undefined,
+    queryFn: ({ signal }) => client.workspaceExplore(workspaceID, target.parent, signal, "directory") });
   const listed = directory.data?.kind === "directory" ? directory.data.entries.filter((entry) =>
     entry.readable && entry.name.toLocaleLowerCase().startsWith(target.prefix.toLocaleLowerCase())) : [];
   const name = target.prefix;
   const listedExact = directory.data?.entries.find((entry) => entry.name === name);
   const stagingName = isWorkspaceEditStagingName(name);
-  const probe = !stagingName && directory.data?.kind === "directory" && directory.data.truncated &&
-    validWorkspaceEntryName(name) && name !== "." && name !== ".." &&
-    !listedExact;
+  const canMatchExactly = validWorkspaceEntryName(name) && name !== "." && name !== "..";
+  const probe = canMatchExactly && !stagingName && !directory.isPlaceholderData &&
+    directory.data?.kind === "directory" && directory.data.truncated && !listedExact;
   const token = probe ? JSON.stringify([workspaceID, target.parent, name]) : "";
   useEffect(() => {
     if (!token) return;
     const timer = setTimeout(() => setSettled(token), 180);
     return () => clearTimeout(timer);
   }, [token]);
-  const exact = useQuery({ staleTime: 0, queryKey: ["workspace", workspaceID, "directory-entry", target.parent, name],
-    enabled: !!token && token === settled, retry: false,
+  const exact = useQuery({ ...options, queryKey: ["workspace", workspaceID, "directory-entry", target.parent, name, ...revision],
+    enabled: !!token && token === settled,
     queryFn: ({ signal }) => client.workspaceExplore(workspaceID, target.parent, signal, "directory", name) });
   // Resolve the requested spelling before filtering out non-attachable entries.
   // An unavailable exact entry is not a negative lookup for a prefix.
@@ -95,25 +102,31 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   };
   useEffect(() => {
     const pending = pendingKey.current;
-    if (!pending || waiting || directory.isPending) return;
+    if (!pending || pending.confirmation !== confirmation || waiting || directory.isPending) return;
     pendingKey.current = null;
-    if (pending.target !== target) return;
+    if (pending.target !== target || directory.isError) return;
     if (manualOnly) { chooseExplicitly(); return; }
     // Falling back is valid only for a prefix candidate the user actually saw,
     // and only after a complete, successful check ruled out an exact spelling.
-    const complete = !directory.data?.truncated || (probe && !!exact.data && !exact.data.truncated);
+    const complete = !canMatchExactly || !directory.data?.truncated || (probe && !!exact.data && !exact.data.truncated);
     const fallback = complete && entries.find((entry) => entry.path === pending.visible);
     const choice = exactEntry?.readable ? exactEntry : fallback;
     if (choice) void select(choice);
+    else if (pending.visible) chooseExplicitly();
   });
   useImperativeHandle(inputRef, () => ({ keyDown: (event) => {
     if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
     if (!["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(event.key)) return false;
-    // The actual exact name can arrive after visible, case-folded prefix matches.
-    // Never attach a neighboring file just because Enter beat the metadata reply.
-    if ((event.key === "Tab" || event.key === "Enter") &&
-      (directory.isPending || (waiting && selectedPath === undefined))) {
-      pendingKey.current = { target, visible: entries[0]?.path };
+    // Editing the prefix in a mounted picker does not refresh the parent listing.
+    // Recheck before any implicit choice, retaining only the visible fallback.
+    if ((event.key === "Tab" || event.key === "Enter") && selectedPath === undefined && !stagingName &&
+      (directory.isPending || waiting || (!manualOnly && entries.length))) {
+      if (!reading && !pendingKey.current) {
+        const visible = exactEntry?.readable ? exactEntry.path : entries[0]?.path;
+        pendingKey.current = { target, visible, confirmation: confirmation + 1 };
+        setError("");
+        setConfirmation(confirmation + 1);
+      }
       event.preventDefault(); event.stopPropagation(); return true;
     }
     pendingKey.current = null;
