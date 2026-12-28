@@ -218,9 +218,14 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   const { t } = useLocale();
   const queries = useQueryClient();
   const store = useV2RecoveryStore();
-  const storageKey = "run:" + runID + ":project-preparation";
+  const legacyKey = "run:" + runID + ":project-preparation";
+  const storageKey = legacyKey + "-serialized";
   const recordKey = useV2RecoveryRecordKey(storageKey);
-  const [saved, setSaved] = useV2PersistentState<PreparationAttempt | null>(storageKey, null);
+  const [stored, setSaved] = useV2PersistentState<PreparationAttempt | null | undefined>(storageKey, undefined);
+  // Older windows write without the lock. Only an absent slot may import their record.
+  // An explicit null means a newer window already cleared the attempt.
+  const readLegacy = () => store?.read<PreparationAttempt | null>(legacyKey, null) ?? null;
+  const saved = stored === undefined ? readLegacy() : stored;
   const attempt = validAttempt(saved, runID) ? saved : null;
   const damaged = saved !== null && !attempt;
   const memory = useRef(attempt);
@@ -286,14 +291,16 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
   useEffect(() => {
     if (preparedTarget !== undefined) onPrepared?.(preparedTarget);
   }, [terminalID, preparedTarget, onPrepared]);
-  // The existing localStorage record remains readable by earlier clients. Serialize
-  // read/compare/write across current windows using an IndexedDB transaction; its
-  // role here is the cross-window lock, not a second copy of the request.
-  async function changeAttempt(update: (current: PreparationAttempt | null) => PreparationAttempt | null | undefined) {
+  // Serialize the one-time import and subsequent updates under the same lock.
+  async function changeAttempt(update?: (current: PreparationAttempt | null) => PreparationAttempt | null | undefined) {
     const compareAndWrite = () => {
-      if (store) store.assertReadable(storageKey);
-      const current = store ? store.read<PreparationAttempt | null>(storageKey, null) : memory.current;
-      const replacement = update(current);
+      const value = store ? store.read<PreparationAttempt | null | undefined>(storageKey, undefined) : memory.current;
+      store?.assertReadable(storageKey);
+      if (!update && value !== undefined) return false;
+      const current = value === undefined ? readLegacy() : value;
+      if (value === undefined) store?.assertReadable(legacyKey);
+      if (current !== null && !validAttempt(current, runID)) throw new Error("Invalid preparation record");
+      const replacement = update ? update(current) : current;
       if (replacement === undefined) return false;
       if (store) store.write(storageKey, replacement);
       else { memory.current = replacement; setSaved(replacement); }
@@ -308,6 +315,10 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       }, (result) => result.ok ? resolve(changed) : reject(new Error(t("无法保存准备请求。", "Could not save the preparation request."))), recordKey);
     });
   }
+  useEffect(() => {
+    if (!store || stored !== undefined || !attempt) return;
+    void changeAttempt().catch(() => setLocalError(t("无法保存准备记录。", "Could not save the preparation record.")));
+  }, [recordKey, stored]);
   const sameIntent = (current: PreparationAttempt | null, expected: PreparationAttempt) => current && current.key === expected.key &&
     current.runID === expected.runID && JSON.stringify(current.body) === JSON.stringify(expected.body);
   function replaceAttempt(expected: PreparationAttempt | null, next: PreparationAttempt | null) {
@@ -356,7 +367,9 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
     onError: async (error, { input, replyID }) => {
       const code = error instanceof APIRequestError ? error.code.toUpperCase() : "";
       const status = error instanceof APIRequestError ? error.status : 0;
-      const changedPlan = status === 409 && code === "PROJECT_PREPARATION_PLAN_CHANGED";
+      // Older services used CONFLICT for several unrelated admission failures.
+      const changedPlan = status === 409 && (code === "PROJECT_PREPARATION_PLAN_CHANGED" ||
+        (code === "CONFLICT" && error.message === "项目文件已变化，请重新检测并确认依赖源"));
       const preconditionFailed = status === 412 && code === "FAILED_PRECONDITION";
       const invalidArgument = status === 400 && code === "INVALID_ARGUMENT";
       const refused = changedPlan || invalidArgument ||

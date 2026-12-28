@@ -23,6 +23,11 @@ function setup() {
 }
 beforeEach(() => localStorage.clear());
 
+function receiptKey(baseURL: string, legacy = false) {
+  const key = legacy ? "run:run-1:project-preparation" : "run:run-1:project-preparation-serialized";
+  return `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent(baseURL)}:preparation-db:${encodeURIComponent(key)}`;
+}
+
 it("explains shared pnpm installation scope while keeping tests and consent on the selected package", async () => {
   const { client, ui } = setup();
   const initial = preparationView();
@@ -61,7 +66,7 @@ it("replays recovered consent with its original source ordering", async () => {
   const original = { version: "project-preparation.v1", target: ".", expected_fingerprint: "a".repeat(64),
     allowed_sources: ["https://storage.googleapis.com", "https://proxy.golang.org"],
     confirm_execution: true, run_install_scripts: false };
-  const storageKey = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent(client.baseURL)}:preparation-db:${encodeURIComponent("run:run-1:project-preparation")}`;
+  const storageKey = receiptKey(client.baseURL, true);
   localStorage.setItem(storageKey, JSON.stringify({ version: "v2_recovery.v1", value: {
     runID: "run-1", key: "project-preparation-original", body: original,
   } }));
@@ -269,6 +274,53 @@ it("displays actionable detection failures without offering an unavailable prepa
   expect(screen.queryByRole("checkbox", { name: "允许下载：https://registry.npmjs.org" })).not.toBeInTheDocument();
 });
 
+it("isolates a pending submission and its receipt from a legacy window's late refusal and success", async () => {
+  const { client, ui } = setup();
+  let finish!: (view: ReturnType<typeof preparationView>) => void;
+  client.prepareProject.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const page = render(ui());
+  fireEvent.click(await screen.findByRole("button", { name: "准备项目" }));
+  await waitFor(() => expect(client.prepareProject).toHaveBeenCalledTimes(1));
+  const [runID, body, key] = client.prepareProject.mock.calls[0];
+  const legacyKey = receiptKey(client.baseURL, true);
+  function legacyWrite(value: unknown) {
+    const newValue = JSON.stringify({ version: "v2_recovery.v1", value });
+    localStorage.setItem(legacyKey, newValue);
+    window.dispatchEvent(new StorageEvent("storage", { key: legacyKey, storageArea: localStorage, newValue }));
+  }
+  act(() => legacyWrite(null));
+  await act(async () => finish(preparationView({ latest: preparationOperation() })));
+  await screen.findByText("项目已准备");
+  act(() => legacyWrite({ runID, body, key: "project-preparation-older", operationID: "prep-older" }));
+  expect(JSON.parse(localStorage.getItem(receiptKey(client.baseURL))!).value).toMatchObject({ key, body, operationID: "prep-1" });
+  page.unmount();
+  const reopened = setup();
+  render(reopened.ui());
+  await waitFor(() => expect(reopened.client.getProjectPreparationOperation).toHaveBeenCalledWith(runID, "prep-1", expect.any(AbortSignal)));
+  expect(reopened.client.prepareProject).not.toHaveBeenCalled();
+});
+
+it("imports a saved legacy receipt once and does not restore it after a new submission is refused", async () => {
+  const { client, ui } = setup();
+  saveActiveReceipt(client.baseURL);
+  const legacyKey = receiptKey(client.baseURL, true);
+  const legacy = localStorage.getItem(legacyKey);
+  client.getProjectPreparationOperation.mockResolvedValue(preparationOperation({ id: "prep-active", target: "web" }));
+  client.prepareProject.mockRejectedValueOnce(new APIRequestError("denied", "POLICY_DENIED", 403));
+  const page = render(ui());
+  await screen.findByText("项目已准备");
+  await waitFor(() => expect(localStorage.getItem(receiptKey(client.baseURL))).toBe(legacy));
+  fireEvent.click(screen.getByRole("button", { name: "准备项目" }));
+  await screen.findByText("denied");
+  expect(localStorage.getItem(legacyKey)).toBe(legacy);
+  expect(JSON.parse(localStorage.getItem(receiptKey(client.baseURL))!).value).toBeNull();
+  page.unmount();
+  const reopened = setup();
+  render(reopened.ui());
+  await screen.findByRole("button", { name: "准备项目" });
+  expect(reopened.client.getProjectPreparationOperation).not.toHaveBeenCalled();
+});
+
 it("retains a second window's confirmed preparation when an earlier request fails late", async () => {
   const first = setup();
   let reject!: (reason: Error) => void;
@@ -283,7 +335,7 @@ it("retains a second window's confirmed preparation when an earlier request fail
   const original = await within(b.container).findByRole("button", { name: "确认上次准备" });
   fireEvent.click(original);
   await waitFor(() => expect(second.client.prepareProject).toHaveBeenCalledWith("run-1", expect.anything(), key));
-  const storageKey = Object.keys(localStorage).find((id) => id.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  const storageKey = receiptKey(first.client.baseURL);
   await waitFor(() => expect(localStorage.getItem(storageKey)).toContain("prep-1"));
   await act(async () => reject(new APIRequestError("permission changed", "permission_denied", 403)));
   // Late rejection is about the original POST, not the more recent receipt.
@@ -304,7 +356,7 @@ it("can confirm the initial submission after a later reconciliation is rejected"
   const b = render(second.ui());
   fireEvent.click(await within(b.container).findByRole("button", { name: "确认上次准备" }));
   await waitFor(() => expect(second.client.prepareProject).toHaveBeenCalledTimes(1));
-  const storageKey = Object.keys(localStorage).find((id) => id.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  const storageKey = receiptKey(first.client.baseURL);
   await within(b.container).findByRole("alert");
   expect(JSON.parse(localStorage.getItem(storageKey)!).value.key).toBe(first.client.prepareProject.mock.calls[0][2]);
   await act(async () => finish(preparationView({ latest: preparationOperation() })));
@@ -359,6 +411,26 @@ it.each([
 });
 
 
+it("allows ending an uncertain check only for the old service's exact stale-plan conflict", async () => {
+  const { client, ui } = setup();
+  client.prepareProject.mockRejectedValueOnce(new TypeError("response lost"))
+    .mockRejectedValueOnce(new APIRequestError("preparation request key belongs to a different intent", "CONFLICT", 409))
+    .mockRejectedValueOnce(new APIRequestError("项目文件已变化，请重新检测并确认依赖源", "CONFLICT", 409));
+  render(ui());
+  fireEvent.click(await screen.findByRole("button", { name: "准备项目" }));
+  fireEvent.click(await screen.findByRole("button", { name: "确认上次准备" }));
+  await screen.findByText("preparation request key belongs to a different intent");
+  expect(screen.queryByRole("button", { name: "结束本地核对并重新检测" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "项目目录" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "确认上次准备" }));
+  fireEvent.click(await screen.findByRole("button", { name: "结束本地核对并重新检测" }));
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "项目目录" })).toBeEnabled());
+  const original = client.prepareProject.mock.calls[0];
+  expect(client.prepareProject.mock.calls).toEqual([original, original, original]);
+  expect(screen.getByLabelText("已结束的本地核对")).toHaveTextContent(original[2]);
+  expect(client.cancelProjectPreparation).not.toHaveBeenCalled();
+});
+
 it("can re-inspect when both concurrent submissions get independent permission denials", async () => {
   const a = setup();
   let reject!: (reason: Error) => void;
@@ -406,7 +478,7 @@ it.each([
     await waitFor(() => expect(second.client.getProjectPreparation).toHaveBeenCalledWith("run-1", "web", expect.anything()));
     fireEvent.click(await controls.findByRole("button", { name: "准备项目" }));
   }
-  const currentKey = Object.keys(localStorage).find((id) => id.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  const currentKey = receiptKey(first.client.baseURL);
   if (startNew) await waitFor(() => expect(JSON.parse(localStorage.getItem(currentKey)!).value.operationID).toBe("prep-new"));
   await act(async () => {
     if (outcome === "success") finish(preparationView({ latest: preparationOperation({ id: "prep-original" }) }));
@@ -508,7 +580,7 @@ it("binds a different window's unresolved request to its actual directory withou
   await right.findByRole("button", { name: "确认上次准备" });
   const original = second.client.prepareProject.mock.calls[0];
   expect(original[1].target).toBe("web");
-  const key = Object.keys(localStorage).find((item) => item.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  const key = receiptKey(first.client.baseURL);
   await act(async () => window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage, newValue: localStorage.getItem(key) })));
   await waitFor(() => expect(draft).toHaveValue("web"));
   expect(draft).toBeDisabled();
@@ -546,7 +618,7 @@ it("keeps a confirmed foreign receipt visible through active progress and restor
   await waitFor(() => expect(second.client.getProjectPreparation.mock.calls.at(-1)?.[1]).toBe("web"));
   fireEvent.click(await b.findByRole("button", { name: "准备项目" }));
   await b.findByRole("button", { name: "确认上次准备" });
-  const key = Object.keys(localStorage).find((item) => item.endsWith(encodeURIComponent("run:run-1:project-preparation")))!;
+  const key = receiptKey(first.client.baseURL);
   await act(async () => window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage, newValue: localStorage.getItem(key) })));
   const moving = preparationOperation({ target: "web", state: "downloading", can_cancel: true, job: undefined });
   first.client.prepareProject.mockResolvedValueOnce(preparationView({ target: "web", latest: moving }));
@@ -572,7 +644,7 @@ it("keeps a confirmed foreign receipt visible through active progress and restor
 function saveActiveReceipt(baseURL: string) {
   const body = { version: "project-preparation.v1", target: "web", expected_fingerprint: "a".repeat(64),
     allowed_sources: [], confirm_execution: true, run_install_scripts: false };
-  const key = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent(baseURL)}:preparation-db:${encodeURIComponent("run:run-1:project-preparation")}`;
+  const key = receiptKey(baseURL, true);
   localStorage.setItem(key, JSON.stringify({ version: "v2_recovery.v1", value: {
     runID: "run-1", key: "project-preparation-original", body, operationID: "prep-active",
   } }));
