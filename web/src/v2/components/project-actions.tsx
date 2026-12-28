@@ -58,7 +58,7 @@ function ProjectActionsForRun({ client, runID, threadID, working = false, onFeed
     void queries.invalidateQueries({ queryKey: ["run", runID, "project-actions", baseURL] });
     void queries.invalidateQueries({ queryKey: taskReviewKey(threadID) });
   }, [terminalJobID, baseURL, runID, threadID, queries]);
-  const active = Boolean(attempt && (!attempt.jobID || !result || job.isError || projectActionIsRunning(result.job.state)));
+  const active = Boolean(attempt && (!attempt.jobID || !result || projectActionIsRunning(result.job.state)));
   const execute = useMutation({ retry: false,
     mutationFn: async ({ input, observed }: { input: ProjectActionAttempt; observed: ProjectActionAttempt | null }) => {
       let saved: ProjectActionAttempt | null;

@@ -191,6 +191,23 @@ it("blocks new execution during directory detection and ignores a late response 
   expect(screen.getByRole("button", { name: "运行测试" })).toBeDisabled();
 });
 
+it.each(["failed", "running"])("uses a cached %s Job to decide the directory lock after a failed refresh", async (state) => {
+  const { client, ui } = setup();
+  const running = state === "running";
+  client.runProjectAction.mockResolvedValue({ ...result(), job: { ...result().job, state, can_stop: running, exit_code: running ? undefined : 1 } });
+  client.getProjectActionJob.mockRejectedValue(new TypeError("offline"));
+  const { rerender } = render(ui("run-1", "web"));
+  fireEvent.click(await readyTests());
+  await screen.findByRole("button", { name: "重试读取" });
+  rerender(ui("run-1", "other"));
+  const directory = screen.getByLabelText(/测试目录/);
+  expect(directory).toHaveValue(running ? "web" : "other");
+  expect(directory).toHaveProperty("disabled", running);
+  await waitFor(() => expect(screen.getByRole("button", { name: "运行测试" })).toHaveProperty("disabled", running));
+  expect(screen.getByRole("region", { name: "最近运行结果" })).toHaveTextContent("web");
+  expect(client.runProjectAction).toHaveBeenCalledTimes(1);
+});
+
 it("pins a running Job, its directory and its stop control when preparation selects another target", async () => {
   const { client, ui } = setup();
   const running = { ...result(), job: { ...result().job, state: "running", can_stop: true, exit_code: undefined } };
