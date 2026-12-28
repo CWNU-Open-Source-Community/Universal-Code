@@ -17,10 +17,15 @@ export function ProjectChecks(props: ProjectChecksProps) {
 }
 
 function ProjectChecksForRun(props: ProjectChecksProps) {
-  const [testTarget, setTestTarget] = useState("");
+  const [preparedTarget, setPreparedTarget] = useState<string>();
+  // Undefined means follow preparation; an explicitly empty value means root.
+  const [manualTarget, setManualTarget] = useState<string>();
+  const testTarget = manualTarget ?? preparedTarget ?? "";
   return <>
-    <ProjectPreparation {...props} onPrepared={setTestTarget} />
+    <ProjectPreparation {...props} onPrepared={setPreparedTarget} />
     <ProjectHooks client={props.client} threadID={props.threadID} />
-    <ProjectActions {...props} testTarget={testTarget} onTestTargetChange={setTestTarget} />
+    <ProjectActions {...props} testTarget={testTarget} onTestTargetChange={setManualTarget}
+      preparedShortcut={manualTarget !== undefined && preparedTarget !== undefined
+        ? { target: preparedTarget, select: () => setManualTarget(undefined) } : undefined} />
   </>;
 }

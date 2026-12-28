@@ -11,6 +11,12 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 )
 
+// Set only for the holder which fences an expired execution.
+type executionLeaseTakeoverKey struct{}
+
+// Only set by the explicit Thread submission facade.
+type explicitThreadRecoveryKey struct{}
+
 func withRunExecutionLease(ctx context.Context, store RunExecutionLeaseStore,
 	runID string, ownerID string, leasePolicy RunExecutionLeasePolicy,
 	operation func(context.Context, domain.RunExecutionLease) error,
@@ -34,6 +40,9 @@ func withRunExecutionLease(ctx context.Context, store RunExecutionLeaseStore,
 		})
 	if err != nil {
 		return apperror.Normalize(err)
+	}
+	if acquired.TookOver {
+		ctx = context.WithValue(ctx, executionLeaseTakeoverKey{}, true)
 	}
 	leaseCtx, cancelLease := context.WithCancel(ctx)
 	stop := make(chan struct{})

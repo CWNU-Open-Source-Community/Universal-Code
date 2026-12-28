@@ -51,6 +51,7 @@ type agentTurnContext struct {
 }
 
 type agentTurnInput struct {
+	operatorOwned       bool
 	boundaryReceipt     supervisorBoundaryReceipt
 	boundaryContext     string
 	visibleBaseInput    string
@@ -259,12 +260,23 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 		return nil, result, failure
 	}
 	visibleBaseInput := supervisorBoundaryInputDelivery(input, boundaryReceipt.Returned)
+	operatorOwned := false
 	if reader, ok := s.store.(interface {
 		PreparedSupervisorInputMessage(context.Context, domain.SupervisorCheckpoint) (session.Message, error)
 	}); ok {
 		inputMessage, inputErr := reader.PreparedSupervisorInputMessage(ctx, turn.Checkpoint)
 		if inputErr != nil {
 			return nil, result, s.recordFailure(ctx, &result, inputErr, 0)
+		}
+		if threadEndTurn && turn.Mode.Surface == domain.ExecutionSurfaceCode && inputMessage.Provenance.SourceKind == session.SourceOperatorMessage && inputMessage.Provenance.InstructionAuthorized {
+			if source, ok := s.store.(interface {
+				PreparedSupervisorOperatorEntry(context.Context, domain.SupervisorCheckpoint) (bool, error)
+			}); ok {
+				operatorOwned, inputErr = source.PreparedSupervisorOperatorEntry(ctx, turn.Checkpoint)
+				if inputErr != nil {
+					return nil, result, s.recordFailure(ctx, &result, inputErr, 0)
+				}
+			}
 		}
 		if inputMessage.Provenance.SourceKind == session.SourcePeerMessage {
 			inputMessage.Content = visibleBaseInput
@@ -424,6 +436,7 @@ func (s *AgentRunner) prepareAgentTurn(ctx context.Context, turn *domain.Supervi
 			memory:                     memory,
 		},
 		input: agentTurnInput{
+			operatorOwned:       operatorOwned,
 			boundaryReceipt:     boundaryReceipt,
 			boundaryContext:     boundaryContext,
 			visibleBaseInput:    visibleBaseInput,

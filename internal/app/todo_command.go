@@ -82,13 +82,14 @@ func (a *App) todoList(ctx context.Context, service *application.WorkItemService
 	owner := fs.String("owner", "", "exact owner filter")
 	ownerAgent := fs.String("owner-agent", "", "exact owner Agent id filter")
 	limit := fs.Int("limit", 100, "maximum rows")
+	offset := fs.Int("offset", 0, "skip this many matching rows")
 	if err := fs.Parse(reorderFlags(args, map[string]bool{
-		"status": true, "owner": true, "owner-agent": true, "limit": true,
+		"status": true, "owner": true, "owner-agent": true, "limit": true, "offset": true,
 	})); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: universal-code todo list <run-id> [--status pending,blocked] [--owner <owner>] [--limit <n>]")
+		return errors.New("usage: universal-code todo list <run-id> [--status pending,blocked] [--owner <owner>] [--limit <n>] [--offset <n>]")
 	}
 	if *limit <= 0 || *limit > 500 {
 		return errors.New("plan item list limit must be between 1 and 500")
@@ -98,7 +99,7 @@ func (a *App) todoList(ctx context.Context, service *application.WorkItemService
 		return err
 	}
 	items, err := service.List(ctx, domain.WorkItemFilter{
-		RunID: fs.Arg(0), Statuses: statuses, Owner: *owner, OwnerAgentID: *ownerAgent, Limit: *limit,
+		RunID: fs.Arg(0), Statuses: statuses, Owner: *owner, OwnerAgentID: *ownerAgent, Limit: *limit, Offset: *offset,
 	})
 	if err != nil {
 		return err

@@ -31,6 +31,30 @@ func TestGeneratedCompactionActivityDoesNotRenderAuxiliaryTextAsAReply(t *testin
 	}
 }
 
+func TestBudgetWaitProjectionRequiresTypedSupervisorCause(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, payload, status, title string
+	}{
+		{"trusted", "run_supervisor", `{"wait_cause":"turn_limit","reason":"private model text"}`, "turn_limit_reached", "达到轮数上限，等待继续"},
+		{"legacy", "run_supervisor", `{"reason":"Turn limit reached before task completion."}`, "waiting", "Run 正在等待用户或依赖"},
+		{"unknown", "run_supervisor", `{"wait_cause":"other","reason":"private reason"}`, "waiting", "Run 正在等待用户或依赖"},
+		{"other source", "model_gateway", `{"wait_cause":"turn_limit","reason":"private reason"}`, "waiting", "Run 正在等待用户或依赖"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := event(1, events.SupervisorRunWaitingEvent, tc.payload, time.Now().UTC())
+			e.Source = tc.source
+			result, err := Build("run-1", []events.Event{e}, false)
+			if err != nil || len(result.Items) != 1 {
+				t.Fatalf("wait projection=%+v err=%v", result, err)
+			}
+			got := result.Items[0]
+			if got.Status != tc.status || got.Title != tc.title || got.Detail != "" {
+				t.Fatalf("incorrect or untrusted wait projection: %+v", got)
+			}
+		})
+	}
+}
+
 func TestBuildSeparatesPublicModelUpdatesFromHarnessEvents(t *testing.T) {
 	now := time.Now().UTC()
 	source := []events.Event{

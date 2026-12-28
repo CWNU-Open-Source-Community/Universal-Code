@@ -65,16 +65,10 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 		return domain.OperatorSteeringMessage{}, "", err
 	}
 	if checkpoint.NextTurn >= budget.MaxTurns || (budget.MaxTokens > 0 && checkpoint.TotalTokens >= budget.MaxTokens) {
-		if goalContinuation {
-			return domain.OperatorSteeringMessage{}, "", nil
-		}
 		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeResourceExhausted,
 			"Run budget is exhausted before the next tool segment")
 	}
 	if budget.TimeoutSeconds > 0 && checkpoint.ExecutionMillis >= budget.TimeoutSeconds*1000 {
-		if goalContinuation {
-			return domain.OperatorSteeringMessage{}, "", nil
-		}
 		return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeDeadlineExceeded,
 			"Run execution timeout is exhausted before the next tool segment")
 	}
@@ -84,9 +78,6 @@ func prepareSupervisorToolBoundaryTx(ctx context.Context, tx *sql.Tx, run domain
 			return domain.OperatorSteeringMessage{}, "", err
 		}
 		if consumed >= budget.MaxToolCalls {
-			if goalContinuation {
-				return domain.OperatorSteeringMessage{}, "", nil
-			}
 			return domain.OperatorSteeringMessage{}, "", apperror.New(apperror.CodeResourceExhausted,
 				"Run tool-call budget is exhausted before the next tool segment")
 		}

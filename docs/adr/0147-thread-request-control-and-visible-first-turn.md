@@ -17,9 +17,10 @@ validates response shape, exact explicit choices, identity, scope and authority,
 without guessing the configured default.
 
 ThreadTurnService tracks the lifetime of its existing Execute requests. There is
-no detached execution goroutine or new durable worker. The original request owns
-the context passed to the existing lifecycle, lease, handoff, model and tool
-execution. A concurrent explicit message is persisted through ThreadService and
+no detached execution goroutine or new durable worker. In the CLI Web server
+and Desktop control plane, the host owns an ordinary Code turn's cancellation
+lifetime, independently of the request's network connection. Other execution
+surfaces keep their previous request lifetime and failure handling. A concurrent explicit message is persisted through ThreadService and
 acknowledged as pending. The current owner consumes it at a turn boundary using
 its accepted Run binding. This is next-turn queuing, not native model steering.
 
@@ -32,7 +33,7 @@ is a cancellation target, not a bearer, lease, process ID or authorization grant
 
 The authorized `/turns` handler suspends the ordinary HTTP write deadline while
 the existing request executes, then restores a 30-second response write deadline.
-The global server timeout is unchanged. Run budgets and request cancellation
+The global server timeout is unchanged. Run budgets, explicit deadlines, interrupts and host shutdown
 remain effective; a long model/tool turn or accepted follow-up must not finish
 durably and then lose its response solely because it exceeded 30 seconds.
 
@@ -49,10 +50,18 @@ durably and then lose its response solely because it exceeded 30 seconds.
   replaced with a successful Run completion.
 - Context cancellation propagates to owned model/tool operations. This contract
   does not promise rollback of completed file changes or external side effects.
-- Disconnect or application shutdown cancels the owning request; queued input
-  cancellation is persisted separately with a bounded cleanup context. A crash
-  leaves the existing handoff/steering recovery evidence. Restart never restores
-  process authority or silently launches a worker.
+- Closing the browser or losing its network connection is not an interrupt. A
+  live host continues a validated submission. Stop still targets an exact
+  execution ID; application shutdown cancels outstanding work.
+- A queued message's failure belongs to its own ID, not the prior submitter.
+  An empty or invalid model answer with a sealed failure and settled tool
+  effects may yield to the next explicit message. Cancellation and unresolved
+  outcomes do not authorize another attempt.
+- Restart never launches a worker on its own. After the lost owner's lease
+  expires, the execution view marks it interrupted. After an explicit
+  continuation commits the old selection under a fresh lease, the old receipt
+  can be marked `selection_reconciled`: its committed count refers to the
+  frozen inputs, not additional execution. Unproven operations stay unsettled.
 - A service-local idle state says nothing about an execution owned by a separate
   CLI process. Cross-process interruption remains outside this endpoint's scope.
 - Operator, model, scope, permission and tool gates remain in Go. The renderer

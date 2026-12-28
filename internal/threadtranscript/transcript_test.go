@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
 )
 
 func TestBuildAttributesDurableReplyWithLatestModelCallAttempt(t *testing.T) {
@@ -47,6 +48,34 @@ func TestBuildAttributesDurableReplyWithLatestModelCallAttempt(t *testing.T) {
 	}
 	if commentary.AttemptID != "attempt-7" {
 		t.Fatalf("commentary lost its attempt: %#v", commentary)
+	}
+}
+
+func TestBuildDoesNotConfusePageModelWithAnotherAttemptOrRun(t *testing.T) {
+	now := time.Now().UTC()
+	carry := &runactivity.ModelCallIdentity{AttemptID: "root", ModelAttempt: 1, Model: "gateway / root-model"}
+	source := []Source{
+		eventSource("r1", 1, 42, events.ModelStartedEvent,
+			`{"provider":"gateway","model":"summary-model","attempt_id":"root","model_attempt":2,"purpose":"context_compaction"}`, now),
+		eventSource("r1", 1, 43, events.ModelPublicCommentaryEvent, `{"text":"public","attempt_id":"other"}`, now),
+		eventSource("r1", 1, 44, events.ModelPublicCommentaryEvent, `{"text":"public","attempt_id":"root","model_attempt":3}`, now),
+		eventSource("r1", 1, 45, events.SessionMessageEvent, `{"role":"assistant","source_kind":"model_response","content":"reply"}`, now),
+		eventSource("r2", 2, 1, events.SessionMessageEvent, `{"role":"assistant","source_kind":"model_response","content":"unattributed"}`, now),
+	}
+	source[0].PageModelStart = carry
+	items, err := Build("thread", source)
+	if err != nil || len(items) != len(source) {
+		t.Fatalf("items=%v, err=%v", items, err)
+	}
+	if items[1].Model != "" || items[1].ModelAttempt != 0 || items[1].AttemptID != "other" ||
+		items[2].Model != "" || items[2].ModelAttempt != 3 {
+		t.Fatalf("mixed unrelated attempts: %+v", items[1:3])
+	}
+	if items[3].Model != carry.Model || items[3].AttemptID != carry.AttemptID || items[3].ModelAttempt != carry.ModelAttempt {
+		t.Fatalf("compaction replaced producing model: %+v", items[3])
+	}
+	if items[4].Model != "" || items[4].AttemptID != "" || items[4].ModelAttempt != 0 {
+		t.Fatalf("successor used predecessor model: %+v", items[4])
 	}
 }
 
@@ -461,6 +490,9 @@ func eventSource(runID string, ordinal, sequence int64, eventType, payload strin
 		Version: events.EnvelopeVersion, RunID: runID, MissionID: "mission-1",
 		Sequence: sequence, Type: eventType, Source: "test", PayloadJSON: payload,
 		CreatedAt: createdAt}
+	if eventType == events.ModelStartedEvent {
+		event.Source = "model_gateway"
+	}
 	return Source{RunID: runID, SessionID: "session-" + runID, Ordinal: ordinal,
 		RunStatus: "running", Sequence: sequence, CreatedAt: createdAt, Event: event}
 }

@@ -172,7 +172,9 @@ additionally writes the final assistant reply to a file (created or
 truncated; new files use Unix permission bits 0600, Windows stays ACL-controlled) before
 the final reply is printed, so cron jobs and CI steps get a reliable
 file sink for the reply regardless of the output format; a failed write
-fails the command. A paused turn records its committed reply at the pause
+fails the command. A failed final reply write to stdout (or stderr in stream
+mode) also exits non-zero. The turn may already be committed; check the
+reported Thread/Run rather than submitting the prompt again. A paused turn records its committed reply at the pause
 point; the file is empty only when the turn failed before committing any
 reply. Paths with surrounding whitespace are rejected. In stream mode,
 events are emitted during execution and the file is finalized before the reply on stderr.
@@ -215,6 +217,8 @@ Thread 上的后续 turn。它不放宽任何权限：pin 文本始终低于系�
 会先把最终助手回复写入文件（创建或截断；新文件的 Unix 权限位为 0600，Windows 由 ACL
 控制）再打印最终回复，cron
 作业与 CI 步骤因此获得与输出格式无关的可靠文件汇；写入失败将使命令失败。
+最终回复写入 stdout（流式模式为 stderr）失败也返回非零。任务可能已经完成，请先按报告的
+Thread/Run 查询结果，不要直接重发指令。
 turn 在暂停点的已提交回复会写入文件；仅当 turn 在提交任何回复前失败时文
 件才为空。路径首尾包含空白时会明确拒绝。stream 模式下事件在执行期间输出，
 文件会在最终回复打印到 stderr 前写入。
@@ -284,6 +288,27 @@ workspace 并固定到本次调用的消息上。存储层套用与所有上传�
 并列入 command runtime 通过固定附件目录暴露的原始文件清单。
 附件内容永不授予权威。fresh 与 `--continue` 模式均可用（continue 导入到
 Thread 的 workspace）；可与 `--stdin`、`--json` 自由组合。
+
+#### Piping logs as evidence / 将管道日志作为附件
+
+```sh
+npm test 2>&1 | universal-code exec --workspace demo --stdin-context "Summarize the first failure"
+```
+
+With `--stdin-context`, the positional text is the task. Standard input is saved as
+`stdin.txt` in the workspace, not appended to the prompt. It uses one of the four
+file attachment slots and the same bounded evidence projection as `--attach`; the
+original bytes are retained, even when the model sees only a redacted excerpt.
+Without either stdin flag, exec does not read the pipe. Use `--stdin` **alone**
+if the pipe supplies the entire prompt. Both modes accept at most 5 MiB of raw
+input, and the wait for EOF counts against `--timeout`. The usual thread message
+limits still apply to a prompt.
+
+使用 `--stdin-context` 时，位置参数是任务指令，管道内容以 `stdin.txt` 保存在工作区，
+不拼入指令。它占用四个文件附件名额中的一个，沿用 `--attach` 的有界证据摘录规则；
+模型即使只看到脱敏摘录，原始字节仍会保存。不传这两个选项就不读取管道。整条指令来自管道时，
+只用 `--stdin`，不要另传位置参数。两种模式的原始输入最多 5 MiB，等待输入结束的时间
+计入 `--timeout`；作为指令的文本还需满足普通消息限制。
 
 #### Attaching images / 附加图片
 
@@ -520,7 +545,10 @@ universal-code run events <run-id>
 # Follow durable events as headless.v1 NDJSON until the run is terminal or 10,000 events are emitted.
 universal-code run events <run-id> --follow
 # At the cap, an active run exits 8 with reason "max_events". Resume from the cursor in stream.end.
-universal-code headless events <run-id> --after-sequence <suggested_resume_after> --follow --timeout 30m
+universal-code run events <run-id> --after-sequence <suggested_resume_after> --follow --timeout 30m
+# For a bounded TSV snapshot page, set --max-events (1..10000).
+# An incomplete page exits 8 and prints the resume sequence on stderr.
+universal-code run events <run-id> --after-sequence 0 --max-events 1000
 universal-code headless events <run-id> --max-events 1000
 universal-code run start <run-id>
 # Start and follow the same stream. The start receipt and run step hint go to stderr.
@@ -1177,7 +1205,7 @@ Schema v17 serializes execution across processes with a durable Run lease. `run 
 
 Before each model call, the Supervisor passes the remaining token allowance as the request limit and applies the remaining persisted model-execution deadline. Its Context Builder considers the prepared root inbox batch, latest compacted summary, at most 20 active WorkItems, and at most 100 active Notes visible to the root Agent. It selects those structured sections under a separate 8,192-token estimate, requires every prepared inbox item to fit, keeps Work Board JSON under 16 KiB, and truncates individual Note/inbox fields. `model.started` persists only included/omitted source IDs and token estimates, never Note or inbox bodies. A model `finish` action is sent through the existing one-repair protocol when active work remains; `run finish` remains an explicit operator override. Provider-reported usage is authoritative: if one call exceeds the remaining token allowance, its full actual usage is committed and subsequent calls are blocked. `MaxToolCalls` is now enforced by the Tool Gateway with an atomic SQLite ledger; `MaxCostUSD` remains configuration-only until provider pricing metadata is available.
 
-Provider failures are normalized as `retryable`, `rate_limited`, `invalid_response`, `cancelled`, or `permanent`. RunSupervisor retries only retryable transport/capacity outcomes, with three attempts per protocol phase by default, 100 ms exponential backoff, and a 2 second local wait ceiling. A server `Retry-After` longer than that ceiling is not shortened: the turn returns a rate-limit error and keeps its pending input for a later `run step`. Invalid lifecycle JSON is not transport-retried; instead, it receives exactly one explicit repair phase with its own transport counter. Authentication/configuration failures, policy denial, and tool calls are not repaired.
+Provider failures are normalized as `retryable`, `rate_limited`, `invalid_response`, `cancelled`, or `permanent`. RunSupervisor retries only retryable transport/capacity outcomes, with three attempts per protocol phase by default, 100 ms exponential backoff, and a 2 second local wait ceiling. Only interactive Code root turns bound to the operator’s own message allow up to 15 seconds by default, shared with their remaining request/execution time. A server `Retry-After` exceeding the ceiling or remaining request time is not shortened: retry stops rather than calling too early. A product thread records the rate limit and requested wait, when supplied, so the user can continue later. Invalid lifecycle JSON is not transport-retried; instead, it receives exactly one explicit repair phase with its own transport counter. Authentication/configuration failures, policy denial, and tool calls are not repaired.
 
 Every call attempt emits `model.started` and then `model.completed` or `model.failed` in `run events`. RunSupervisor always consumes the Provider stream interface. Schema v130 normalizes OpenAI interleaved tool deltas, Anthropic content blocks, complete-item Ollama/Mock streams, and legacy `ChatChunk` providers through `llm.item_stream.v1`. It reconstructs UTF-8 split across chunks, limits the complete response to 64 KiB, requires a final chunk with valid usage, and routes mid-stream failures through the same retry and protocol-repair path. Global attempt numbers continue across protocol phases and process restart; phase-local transport numbers reset for the one repair phase.
 
@@ -1296,14 +1324,10 @@ The application service exposes in-process active-call query, bounded metadata s
 
 The `universal-code` process handles `Ctrl+C` and termination signals through its command context. An interrupted Provider call records `model.failed` with a cancelled outcome and keeps the started Supervisor checkpoint recoverable instead of abandoning an unaccounted request.
 
-Schema v79 also stops a logically live but unproductive loop. Three completed root
-turns that return the same normalized `continue` action, or six completed `continue`
-turns without selected structured-state progress, atomically pause the Run with stop
-reason `livelock_detected`. The completed Session turn remains durable and replaying
-its original Provider result does not append it twice. Inspect the Run/events, correct
-the plan, input, or structured work as needed, then use the ordinary explicit
-`run resume <run-id>` control; the first later turn starts a fresh observation window.
-No hidden retry or automatic resume occurs.
+Identical replies to separate human inputs, or a lack of visible changes, do not
+pause an interactive Code Thread. Explicit step and Run budgets still bound each
+request. Unattended runs retain their existing progress guard, and historical
+`livelock_detected` pauses remain readable and may be resumed explicitly.
 
 Workspace read/list Tools have a default 15-second execution deadline, honor caller
 cancellation, and reject special files. An exit code of 124 means the Tool deadline
@@ -1376,6 +1400,7 @@ universal-code todo create <run-id> "write tests" --depends-on <work-id> --accep
 universal-code todo list <run-id>
 universal-code todo list <run-id> --status pending,blocked --owner reviewer
 universal-code todo list <run-id> --owner-agent <agent-id>
+universal-code todo list <run-id> --status pending --limit 100 --offset 100
 universal-code todo show <work-id>
 universal-code todo update <work-id> --description "cover malformed input" --version 1
 universal-code todo update <work-id> --owner-agent <agent-id> --version 1
@@ -1388,6 +1413,8 @@ universal-code todo cancel <work-id>
 ```
 
 Plan items belong to exactly one Run. Their API/DB/Go compatibility identity remains `WorkItem`/`work_item`. `--owner` remains a free-form compatibility label; `--owner-agent` is an authoritative reference to a nonterminal Agent in that same Run, and both may coexist. Dependencies must already exist in that same Run, cannot form a cycle, and must be completed before a dependent item starts or completes. Statuses are `pending`, `in_progress`, `blocked`, `completed`, and `cancelled`; priorities are `low`, `normal`, `high`, and `critical`. Blocked items require a reason, while completed and cancelled items are terminal.
+
+For both `todo list` and `note list`, `--offset` skips matching rows *after* filtering (default 0, maximum 100000). Keep the same filters and increase the offset by the page size to see the next page. The default page size is 100, with a maximum of 500. Updating items between requests can change the ordering.
 
 Every Plan item starts at version 1. Mutation commands accept optional `--version <n>` optimistic locking; omitting it uses the version read immediately before the transaction, while an explicit stale value returns conflict exit code 4. `--acceptance` and `--depends-on` may be repeated. `--clear-acceptance` and `--clear-dependencies` replace those lists with empty values. Compatibility `WorkItem` records and `work_item.created/changed` Run events commit atomically, and terminal Runs reject later Plan mutation.
 
@@ -1402,6 +1429,7 @@ universal-code note create <run-id> "Agent memory" --content "Private context" -
 universal-code note list <run-id> --status active --category decision,summary --tag parser
 universal-code note list <run-id> --visibility root --pinned true
 universal-code note list <run-id> --owner-agent <agent-id>
+universal-code note list <run-id> --tag parser --limit 100 --offset 100
 universal-code note show <note-id>
 universal-code note update <note-id> --content "Revised decision" --version 1
 universal-code note update <note-id> --owner-agent <agent-id> --version 1
@@ -1413,6 +1441,8 @@ universal-code note restore <note-id>
 Categories are `observation`, `hypothesis`, `decision`, `summary`, and `reference`. Visibility is `run`, `root`, or `owner`; owner-visible Notes require either a compatibility owner label or a validated same-Run Agent. When only `--owner-agent` is supplied for an owner-visible Note, its Agent ID is mirrored into the legacy label for old-reader and schema compatibility. The root Supervisor receives run-visible, root-visible, legacy `owner=root`, and root-Agent-owned Notes, while owner-only Specialist Notes remain excluded. Operators can still inspect all Notes through the CLI.
 
 Each Note has normalized tags, source references, Evidence IDs, pinned state, active/archived lifecycle, and an optimistic version. `--tag`, `--source`, and `--evidence` may be repeated; update commands replace those lists or clear them explicitly. Archived Notes remain durable but cannot be edited or selected until restored. Terminal Runs reject later Note mutation.
+
+Local CLI imports (`note create/update --content-file`, `tool invoke --payload-file`, and `provider price-import --file`) open the exact supplied filename, including any whitespace the host filesystem supports. An empty argument is not a filename; an absent file is never retried under a trimmed name.
 
 `--content-file` reads valid UTF-8 through a bounded reader and rejects content over 64 KiB even if the file changes while being read. Content, titles, tags, references, Evidence IDs, event payloads, and model context pass through the redaction boundary. Note records and `note.created/changed` events commit together. Models receive selected Notes as untrusted `note_context.v1` JSON and may create a Note through the bounded RunSupervisor tool loop.
 
@@ -1981,6 +2011,8 @@ universal-code provider qualify ollama/llama3.2:3b
 universal-code provider price-list
 universal-code provider price-import --file configs/prices.example.json
 universal-code model list
+# Inspect only one registered Provider (does not query other Providers).
+universal-code model list --provider mock
 universal-code model set script mock/mock-code
 ```
 
@@ -2087,6 +2119,8 @@ universal-code tui --session <session-id>
 universal-code tui --session <session-id> --print
 ```
 
+用 `--run` 或 `--session` 恢复现有会话时，可用 `--workspace <name>` 核对归属；名称不存在或不匹配即退出，不会另建项目或打开其他项目的会话。没有指定现有会话的新建流程不变。
+
 Without `--run` or `--session`, the TUI opens a Run-first picker backed by bounded Store pages. `Tab` or `h/l` switches between the latest 50 Runs and latest 50 Sessions. Press `Enter` to open the selected item, `n` to create and open a new Session, `j/k` to move, `r` to refresh, and `q` or `Esc` to quit. `--run` and `--session` are mutually exclusive; an exact Run open rechecks that its persisted Session resolves back to the same Run projection.
 
 The chat TUI uses the same session and tool approval runtime as the CLI. Normal text sends a session message. Slash commands such as `/run echo hello`, `/model script`, and `/compact` go through the session manager. Tool approvals can be handled in the input box:
@@ -2130,6 +2164,7 @@ When a session has an attached workspace, the TUI side panel shows workspace ide
 ```powershell
 universal-code session create --workspace demo --title "Agent basics" --route learn
 universal-code session list
+universal-code session list --workspace demo --limit 20
 universal-code session send <session-id> "summarize your current capabilities"
 universal-code session send <run-session-id> "queue this exactly once" --operation-key <stable-key>
 universal-code session send <session-id> "/help"
@@ -2144,6 +2179,8 @@ universal-code session send <session-id> "/run echo hello"
 universal-code session history <session-id>
 universal-code session history <session-id> --all
 ```
+
+`session list` keeps newest-first Session order. Select a registered Workspace using `--workspace`, or use `--limit` (1–500) to cap the number of results after filtering. Without flags, it lists all Sessions as before.
 
 Thread history and its Run composer are the primary path for generic AI agent features. The `session` command is an advanced diagnostic and compatibility path for one Run-local context/authority boundary. Ordinary text in a Run-bound Session is supervised and consumes that Run's turn, token, and model-time budgets. Older Sessions created directly with `session create` have no Run and temporarily retain the legacy direct Router path for compatibility. Slash commands remain explicit command paths, but `/ls`, `/read`, `/write`, and `/run` now enter the same Go Tool Gateway used by the CLI and TUI and consume the Run tool-call budget. Workspace commands require an attached workspace; `/read` responses are bounded and redacted before persistence or model use. `/write` and `/run` normally create reviewable proposals. A matching active Run-local Session grant may apply a file edit immediately or complete Shell as a dry run; Shell is never executed on the host.
 
@@ -2215,10 +2252,11 @@ universal-code artifact list --run <run-id>
 universal-code artifact list --source <proposal-or-invocation-id> --stream stdout
 universal-code artifact show <artifact-id>
 universal-code artifact read <artifact-id> --max-bytes 65536
+universal-code artifact read <artifact-id> --raw > saved-output.txt
 universal-code artifact verify <artifact-id>
 ```
 
-`artifact list` and `artifact show` expose metadata without printing content. `artifact read` loads and verifies the stored size and SHA-256 first, then prints at most the requested UTF-8-safe byte limit; its default is 64 KiB and maximum is 4 MiB. `artifact verify` reloads the blob and reports the verified digest and size. Capture is idempotent by Run, source, and stream. Reusing a source with changed content or MIME is a conflict, and a Policy-denied proposal creates no output Artifact.
+`artifact list` and `artifact show` expose metadata without printing content. `artifact read` loads and verifies the stored size and SHA-256 first, then prints at most the requested UTF-8-safe byte limit; its default is 64 KiB and maximum is 4 MiB. Use `artifact read --raw` to save the verified stored bytes (already redacted) without added line endings, preview messages, or truncation. `--raw` cannot be combined with `--max-bytes`. Use byte-preserving stdout redirection when saving the output. `artifact verify` reloads the blob and reports the verified digest and size. Capture is idempotent by Run, source, and stream. Reusing a source with changed content or MIME is a conflict, and a Policy-denied proposal creates no output Artifact.
 
 ## Approval Ledger
 

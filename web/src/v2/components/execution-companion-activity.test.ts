@@ -90,11 +90,19 @@ describe("execution office participants", () => {
     expect(agent.state).toBe(state);
   });
 
+  it("does not call a lost owner a cancelled run after reopening a thread", () => {
+    const reopened: ThreadExecutionView = { version: "thread_execution.v1", thread_id: "thread", state: "idle",
+      queued_messages: 0, capability_grant: false, last_turn_interrupted: true };
+    expect(projectExecutionCompanions({ ...base, execution: reopened })[0].state).toBe("interrupted");
+    expect(projectExecutionCompanions({ ...base, execution: reopened,
+      detail: { ...detail, active_run: { ...run, status: "cancelled" } } })[0].state).toBe("cancelled");
+  });
+
   it("honors current stop and interrupted status, and discards reads owned by another chat", () => {
     const cancelled = { ...live, call: { ...live.call, cancel_requested: true } };
     expect(projectExecutionCompanions({ ...base, liveStatus: "live", liveSnapshot: cancelled })[0].state).toBe("stopping");
     expect(projectExecutionCompanions({ ...base, execution: { ...execution, state: "idle", last_turn_interrupted: true },
-      liveStatus: "live", liveSnapshot: cancelled })[0].state).toBe("cancelled");
+      liveStatus: "live", liveSnapshot: cancelled })[0].state).toBe("interrupted");
     expect(projectExecutionCompanions({ ...base, execution: { ...execution, thread_id: "another" } })[0].state).toBe("unknown");
     expect(projectExecutionCompanions({ ...base, threadID: "another" })).toEqual([]);
   });

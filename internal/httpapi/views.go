@@ -1258,13 +1258,14 @@ type ThreadTranscriptItemView struct {
 }
 
 type ThreadTranscriptTaskView struct {
-	ID                  string     `json:"id"`
-	InputMessageID      string     `json:"input_message_id"`
-	State               string     `json:"state"`
-	StartedAt           *time.Time `json:"started_at,omitempty"`
-	FinishedAt          *time.Time `json:"finished_at,omitempty"`
-	FinalMessageID      string     `json:"final_message_id,omitempty"`
-	ChangeSourceEventID string     `json:"change_source_event_id,omitempty"`
+	ID                    string     `json:"id"`
+	InputMessageID        string     `json:"input_message_id"`
+	State                 string     `json:"state"`
+	StartedAt             *time.Time `json:"started_at,omitempty"`
+	FinishedAt            *time.Time `json:"finished_at,omitempty"`
+	FinalMessageID        string     `json:"final_message_id,omitempty"`
+	ChangeSourceEventID   string     `json:"change_source_event_id,omitempty"`
+	CompletionUnconfirmed bool       `json:"completion_unconfirmed,omitempty"`
 }
 
 type ThreadActivitySummaryView struct {
@@ -2038,7 +2039,8 @@ func threadTranscriptItemView(value threadtranscript.Item) ThreadTranscriptItemV
 	if value.Task != nil {
 		view.Task = &ThreadTranscriptTaskView{ID: value.Task.ID, InputMessageID: value.Task.InputMessageID,
 			State: value.Task.State, StartedAt: value.Task.StartedAt, FinishedAt: value.Task.FinishedAt,
-			FinalMessageID: value.Task.FinalMessageID, ChangeSourceEventID: value.Task.ChangeSourceEventID}
+			FinalMessageID: value.Task.FinalMessageID, ChangeSourceEventID: value.Task.ChangeSourceEventID,
+			CompletionUnconfirmed: value.Task.CompletionUnconfirmed}
 	}
 	if application.SupportsThreadActivityDetail(value.ToolName) &&
 		value.DurableCallID != "" {
