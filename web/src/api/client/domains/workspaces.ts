@@ -15,6 +15,7 @@ import {
   isRecord,
   isSHA256,
   validDate,
+  validWorkspaceEntryName,
   validWorkspaceRelativePath,
 } from "../validation";
 import type { WorkspaceFileAttachment } from "../../file-attachments";
@@ -235,13 +236,14 @@ export class WorkspacesClient {
   }
 
   async workspaceExplore(workspaceID: string, path = ".",
-    signal?: AbortSignal, preview?: "static"): Promise<WorkspaceExplorerView> {
-    if (!boundedIdentity(workspaceID) || !validWorkspaceRelativePath(path)) {
+    signal?: AbortSignal, preview?: "static" | "directory", entry?: string): Promise<WorkspaceExplorerView> {
+    if (!boundedIdentity(workspaceID) || !validWorkspaceRelativePath(path) ||
+      (entry !== undefined && (preview !== "directory" || !validWorkspaceEntryName(entry) || entry === "." || entry === ".."))) {
       throw new Error("A normalized Workspace identity and Go-issued relative path are required");
     }
     return parseWorkspaceExplorer(await this.transport.get<unknown>(
-      `/workspaces/${encodeURIComponent(workspaceID)}/explore`, preview ? { path, preview } : { path }, signal,
-    ), workspaceID, path, preview);
+      `/workspaces/${encodeURIComponent(workspaceID)}/explore`, { path, ...(preview && { preview }), ...(entry && { entry }) }, signal,
+    ), workspaceID, path, preview, entry);
   }
 
   async workspaceSearch(workspaceID: string, query: string,

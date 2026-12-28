@@ -425,7 +425,7 @@ func (a *API) workspaceExplorer(request *http.Request,
 	if err != nil {
 		return nil, nil, apperror.New(apperror.CodeInvalidArgument, "workspace explorer query is invalid")
 	}
-	if err := validateSingleQueryValues(values, "path", "preview"); err != nil {
+	if err := validateSingleQueryValues(values, "path", "preview", "entry"); err != nil {
 		return nil, nil, err
 	}
 	requestedPath := values.Get("path")
@@ -434,12 +434,23 @@ func (a *API) workspaceExplorer(request *http.Request,
 			"query parameter \"path\" must appear exactly once and cannot be empty")
 	}
 	explore := workspace.Explore
+	if items, ok := values["entry"]; ok && (len(items) != 1 || items[0] == "" || values.Get("preview") != "directory") {
+		return nil, nil, apperror.New(apperror.CodeInvalidArgument, "entry requires a name and directory preview")
+	}
 	if items, ok := values["preview"]; ok {
-		if len(items) != 1 || items[0] != "static" {
-			return nil, nil, apperror.New(apperror.CodeInvalidArgument,
-				"query parameter \"preview\" must appear exactly once with value \"static\"")
+		if len(items) != 1 {
+			return nil, nil, apperror.New(apperror.CodeInvalidArgument, "preview must appear exactly once")
 		}
-		explore = workspace.ExplorePreview
+		switch items[0] {
+		case "static":
+			explore = workspace.ExplorePreview
+		case "directory":
+			explore = func(root, id, path string) (workspace.ExplorerSnapshot, error) {
+				return workspace.ExploreDirectory(root, id, path, values.Get("entry"))
+			}
+		default:
+			return nil, nil, apperror.New(apperror.CodeInvalidArgument, "unknown workspace explorer preview mode")
+		}
 	}
 	registered, err := a.store.GetWorkspaceInfo(request.Context(), workspaceID)
 	if err != nil {

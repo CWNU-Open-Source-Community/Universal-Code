@@ -871,8 +871,8 @@ export class APIClient implements ClientFeatures {
   }
 
   workspaceExplore(workspaceID: string, path = ".",
-    signal?: AbortSignal, preview?: "static"): Promise<WorkspaceExplorerView> {
-    return this.workspacesClient.workspaceExplore(workspaceID, path, signal, preview);
+    signal?: AbortSignal, preview?: "static" | "directory", entry?: string): Promise<WorkspaceExplorerView> {
+    return this.workspacesClient.workspaceExplore(workspaceID, path, signal, preview, entry);
   }
 
   workspaceSearch(workspaceID: string, query: string,

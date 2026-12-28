@@ -791,7 +791,10 @@ absolute/volume paths, links, redirects, controls, normalization aliases, and am
 names. It scans at most 400 directory entries, returns at most 200, reads at most 64 KiB
 of valid UTF-8, and caps the redacted projection at 128 KiB. The response excludes the
 host root/internal staging and carries `context_provenance.v1` with
-`instruction_authorized=false`.
+`instruction_authorized=false`. With `preview=directory`, a file is rejected without reading
+its contents. Optional `entry` in that mode matches one literal name among the same at-most-400
+scanned children before applying the 200-item display limit. No match with `truncated=true`
+does not establish that the name is absent. There is no recursive scan.
 
 D1-E2 `workspace_search.v1` searches only those bounded redacted Explorer projections.
 It accepts one normalized query of at most 128 Unicode code points and scans at most

@@ -60,16 +60,25 @@ type ExplorerSnapshot struct {
 }
 
 func Explore(root string, workspaceID string, requested string) (ExplorerSnapshot, error) {
-	return explore(root, workspaceID, requested, false)
+	return explore(root, workspaceID, requested, false, nil)
 }
 
 // ExplorePreview is for the workspace explorer's standalone HTML and SVG view.
 // Evidence, search and edit projections retain Explore's original bounds.
 func ExplorePreview(root string, workspaceID string, requested string) (ExplorerSnapshot, error) {
-	return explore(root, workspaceID, requested, true)
+	return explore(root, workspaceID, requested, true, nil)
 }
 
-func explore(root, workspaceID, requested string, preview bool) (ExplorerSnapshot, error) {
+// ExploreDirectory never reads file content. A nonempty entry filters by its
+// literal on-disk name before the display cap, within the usual scan budget.
+func ExploreDirectory(root, workspaceID, requested, entry string) (ExplorerSnapshot, error) {
+	if entry != "" && (!safeExplorerName(entry) || entry == "." || entry == "..") {
+		return ExplorerSnapshot{}, apperror.New(apperror.CodeInvalidArgument, "invalid directory entry name")
+	}
+	return explore(root, workspaceID, requested, false, &entry)
+}
+
+func explore(root, workspaceID, requested string, preview bool, entry *string) (ExplorerSnapshot, error) {
 	if workspaceID == "" || workspaceID != strings.TrimSpace(workspaceID) ||
 		strings.ContainsRune(workspaceID, 0) {
 		return ExplorerSnapshot{}, apperror.New(apperror.CodeInvalidArgument,
@@ -79,12 +88,22 @@ func explore(root, workspaceID, requested string, preview bool) (ExplorerSnapsho
 	if err != nil {
 		return ExplorerSnapshot{}, err
 	}
+	if entry != nil && relative != "." {
+		for _, part := range strings.Split(relative, "/") {
+			if !safeExplorerName(part) || strings.HasPrefix(part, ".universal-code-edit-") || redact.String(part) != part {
+				return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition, "workspace directory is unavailable")
+			}
+		}
+	}
 	target, info, err := resolveExplorerTarget(root, relative)
 	if err != nil {
 		return ExplorerSnapshot{}, err
 	}
 	if info.IsDir() {
-		return exploreDirectory(target, workspaceID, relative)
+		return exploreDirectory(target, workspaceID, relative, entry)
+	}
+	if entry != nil {
+		return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition, "workspace entry is not a directory")
 	}
 	if !info.Mode().IsRegular() {
 		return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition,
@@ -203,7 +222,7 @@ func resolveExplorerTarget(root string, relative string) (string, os.FileInfo, e
 }
 
 func exploreDirectory(target string, workspaceID string,
-	relative string,
+	relative string, exact *string,
 ) (ExplorerSnapshot, error) {
 	directory, err := os.Open(target)
 	if err != nil {
@@ -224,6 +243,9 @@ func exploreDirectory(target string, workspaceID string,
 	entries := make([]ExplorerEntry, 0, min(len(raw), MaxExplorerEntries))
 	redactionCount := 0
 	for _, entry := range raw {
+		if exact != nil && *exact != "" && entry.Name() != *exact {
+			continue
+		}
 		if strings.HasPrefix(entry.Name(), ".universal-code-edit-") {
 			continue
 		}

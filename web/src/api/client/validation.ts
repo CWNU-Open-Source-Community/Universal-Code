@@ -20,6 +20,12 @@ export function validWorkspaceEntryName(value: unknown): value is string {
     !value.includes(":") && !/\p{Cc}/u.test(value);
 }
 
+// The explorer never lists its internal edit staging entries. This is a name
+// rule, not an assertion about whether a particular entry exists.
+export function isWorkspaceEditStagingName(name: string): boolean {
+  return name.startsWith(".universal-code-edit-");
+}
+
 export function validWorkspaceDirectoryPath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 4096 &&
     !/\p{Cc}/u.test(value);
