@@ -71,6 +71,17 @@ export interface ProjectPreparationPanelProps {
   onReadOperation: () => void;
 }
 
+function OperationReadError({ uncertain, onReadOperation }: Pick<ProjectPreparationPanelProps, "uncertain" | "onReadOperation">) {
+  const { t } = useLocale();
+  return <div className="v2-preparation-recovery">
+    <p role="alert">{t("无法读取准备进度。", "Could not read preparation progress.")}</p>
+    <div className="v2-preparation-actions">
+      <button className={uncertain ? "v2-preparation-secondary" : "v2-preparation-primary"} type="button" onClick={onReadOperation}>
+        {t("重试读取进度", "Retry reading progress")}</button>
+    </div>
+  </div>;
+}
+
 /** Displays the Go-owned plan; a click passes the reviewed selections to its controller. */
 export function ProjectPreparationPanel({ view, operation, disabled = false, busy = false, uncertain = false,
   operationReadPending = false, operationReadFailed = false, blockers, emphasizePrepare = true, explicitInspection = false, inspectedTargetMismatch = false, onPrepare, onCancel, onReadOperation }: ProjectPreparationPanelProps) {
@@ -166,8 +177,7 @@ export function ProjectPreparationPanel({ view, operation, disabled = false, bus
         {terminalFailure ? t("重新准备项目", "Prepare project again") : t("准备项目", "Prepare project")}</button>
     </div>}
     {operationReadPending && <p role="status">{t("正在读取准备进度…", "Reading preparation progress…")}</p>}
-    {operationReadFailed && <div className="v2-preparation-recovery"><p role="alert">{t("无法读取准备进度。", "Could not read preparation progress.")}</p>
-      <div className="v2-preparation-actions"><button className={uncertain ? "v2-preparation-secondary" : "v2-preparation-primary"} type="button" onClick={onReadOperation}>{t("重试读取进度", "Retry reading progress")}</button></div></div>}
+    {operationReadFailed && <OperationReadError uncertain={uncertain} onReadOperation={onReadOperation} />}
     {operation && <section className="v2-preparation-progress" aria-label={t("项目准备进度", "Project preparation progress")}>
       <div className="v2-delivery-heading"><div><h3 role="status" aria-live="polite">{stateLabel(operation.state)}</h3>
         <small className="v2-preparation-operation-target">{t("准备目录：", "Preparation directory: ")}<code>{operation.target}</code></small></div>
@@ -433,6 +443,8 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       if (followingReceipt) setLeftReceipt(attempt?.key);
       setTarget(inspectedDraft);
       if (inspectedDraft === target) void plan.refetch();
+      // Mark a cached plan stale so switching the query key fetches it exactly once.
+      else void queries.invalidateQueries({ queryKey: preparationKey(client, runID, inspectedDraft), refetchType: "none" });
     }}>
       <label htmlFor={fieldID}>{t("目录", "Directory")}</label>
       <input id={fieldID} aria-label={t("项目目录", "Project directory")} value={directoryLocked ? target : draftTarget} disabled={directoryLocked}
@@ -451,6 +463,7 @@ function ProjectPreparationForRun({ client, runID, threadID, working = false, on
       {plan.isError && <ErrorState error={plan.error} />}
     </form>
     {!plan.data && blockers}
+    {!plan.data && operation.isError && <OperationReadError uncertain={uncertain} onReadOperation={() => void operation.refetch()} />}
     {(localError || prepare.isError || cancel.isError || prepare.isPending || uncertain) && <div className="v2-preparation-recovery">
       {localError && <p role="alert">{localError}</p>}
       {prepare.isError && <ErrorState error={prepare.error} />}

@@ -569,14 +569,37 @@ it("keeps a confirmed foreign receipt visible through active progress and restor
   expect(a.queryByRole("region", { name: "项目准备进度" })).not.toBeInTheDocument();
 });
 
-it("does not expose a new preparation while the confirmed operation has not yet been read", async () => {
-  const { client, ui } = setup();
+function saveActiveReceipt(baseURL: string) {
   const body = { version: "project-preparation.v1", target: "web", expected_fingerprint: "a".repeat(64),
     allowed_sources: [], confirm_execution: true, run_install_scripts: false };
-  const key = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent(client.baseURL)}:preparation-db:${encodeURIComponent("run:run-1:project-preparation")}`;
+  const key = `v2_recovery.v1:${encodeURIComponent(window.location.origin)}:${encodeURIComponent(baseURL)}:preparation-db:${encodeURIComponent("run:run-1:project-preparation")}`;
   localStorage.setItem(key, JSON.stringify({ version: "v2_recovery.v1", value: {
     runID: "run-1", key: "project-preparation-original", body, operationID: "prep-active",
   } }));
+}
+
+it.each([true, false])("retries a saved receipt without resubmitting preparation (plan available: %s)", async (hasPlan) => {
+  const { client, ui } = setup();
+  saveActiveReceipt(client.baseURL);
+  if (!hasPlan) client.getProjectPreparation.mockRejectedValue(new TypeError("detection unavailable"));
+  client.getProjectPreparationOperation.mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValue(preparationOperation({ id: "prep-active", target: "web" }));
+  render(ui());
+  if (!hasPlan) await screen.findByText("detection unavailable");
+  expect(await screen.findByText("无法读取准备进度。")).toBeVisible();
+  const directory = screen.getByRole("textbox", { name: "项目目录" });
+  expect(directory).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "重试读取进度" }));
+  await waitFor(() => expect(directory).toBeEnabled());
+  expect(screen.queryByText("无法读取准备进度。")).not.toBeInTheDocument();
+  expect(client.getProjectPreparationOperation).toHaveBeenCalledTimes(2);
+  expect(client.getProjectPreparationOperation).toHaveBeenLastCalledWith("run-1", "prep-active", expect.any(AbortSignal));
+  expect(client.prepareProject).not.toHaveBeenCalled();
+});
+
+it("does not expose a new preparation while the confirmed operation has not yet been read", async () => {
+  const { client, ui } = setup();
+  saveActiveReceipt(client.baseURL);
   let finish!: (value: ReturnType<typeof preparationOperation>) => void;
   client.getProjectPreparationOperation.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   render(ui());
@@ -618,8 +641,9 @@ it("keeps ordinary unavailable plans minimal but exposes actual inspection resul
   expect(document.querySelector(".v2-project-preparation details")).toBeNull();
 });
 
-it("does not present cached or refused data as a successful explicit inspection", async () => {
+it("rechecks a recently cached directory and hides inspection details until the new request succeeds", async () => {
   const { client, queries, ui } = setup();
+  queries.setQueryDefaults(["run", "run-1", "project-preparation"], { staleTime: 5_000 });
   const base = preparationView();
   const blocked = { ...base, available: false, backend: "", reason: "开始编码以准备所选沙箱" };
   client.getProjectPreparation.mockImplementation((runID: string, target: string) => Promise.resolve({ ...blocked, run_id: runID, target }));
@@ -640,6 +664,7 @@ it("does not present cached or refused data as a successful explicit inspection"
   client.getProjectPreparation.mockRejectedValueOnce(new APIRequestError("检测失败", "FAILED_PRECONDITION", 412));
   fireEvent.click(screen.getByRole("button", { name: "检测目录" }));
   await screen.findByText("检测失败");
+  expect(client.getProjectPreparation.mock.calls.map(([, target]) => target)).toEqual([".", "web", "."]);
   expect(screen.queryByText("web command")).not.toBeInTheDocument();
   expect(document.querySelector(".v2-preparation-inspection")).toBeNull();
   expect(client.prepareProject).not.toHaveBeenCalled();
