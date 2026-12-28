@@ -240,6 +240,11 @@ a nonmatching reply exits 4 without publishing or overwriting the file. A
 paused, failed or cancelled turn keeps its original nonzero outcome and
 does not publish partial replies in schema mode. The Thread still records
 the original reply, so check the exit code before acting on any output file.
+Use different files for `--output-schema` and `--output-last-message`.
+On an unfinished turn or a rejected reply, `--json` writes a recovery record
+to stderr before the error message if a Thread or Run ID is available.
+It contains `thread_id`, `run_id`, `status`, `turn_status` and `stop_reason`.
+Stdout stays empty.
 
 Supply one UTF-8 JSON object schema up to 64 KiB. The supported **inline Draft
 2020-12 subset** is `type`, `properties`, `required`, `additionalProperties`,
@@ -260,6 +265,9 @@ literal (128 characters, exponent within ±1,024) bounds.
 不能与 `--stream` 一起使用。规则无效时不会启动任务；回复不符合规则时退出码为 4，
 不输出该回复，也不改写目标文件。任务暂停、失败或取消时保留原有非零退出状态，
 不会输出部分回复。原回复仍保存在 Thread；自动脚本应先检查退出码再使用输出文件。
+`--output-schema` 和 `--output-last-message` 必须指向不同文件。
+任务暂停、失败或校验未通过时，如果已有 Thread 或 Run ID，`--json` 会在标准错误中
+先输出一行包含上述标识和状态的 JSON，再显示错误信息。标准输出保持为空。
 
 支持上面列出的 **Draft 2020-12 内联子集**，不解析任何引用，也不接受未列出的关键字。
 `enum` 须包含 1 到 32 个值。长度和数量限制须为 0 到 65,536 的整数，也可写成 `1.0` 或 `1e0`。

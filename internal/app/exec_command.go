@@ -120,6 +120,16 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	if *outputLastMessage != strings.TrimSpace(*outputLastMessage) {
 		return errors.New("usage: universal-code exec --output-last-message <path>; --output-last-message path cannot contain surrounding whitespace")
 	}
+	if outputSchema != nil && *outputLastMessage != "" {
+		schemaFile, schemaErr := os.Stat(outputSchemaPath)
+		outputFile, outputErr := os.Stat(*outputLastMessage)
+		if schemaErr != nil || (outputErr != nil && !errors.Is(outputErr, os.ErrNotExist)) {
+			return apperror.New(apperror.CodeInvalidArgument, "cannot compare --output-schema and --output-last-message paths")
+		}
+		if outputErr == nil && os.SameFile(schemaFile, outputFile) {
+			return apperror.New(apperror.CodeInvalidArgument, "--output-schema and --output-last-message must refer to different files")
+		}
+	}
 	prompt := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if *stdin && (*stdinContext || fs.NArg() != 0) {
 		return errors.New("usage: --stdin supplies the entire prompt; use --stdin-context with a positional prompt to attach piped data instead")
@@ -357,10 +367,27 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		}
 	}
 	result, err := oneShot.Run(ctx, request)
+	var receipt map[string]any
+	if *jsonOutput {
+		// A failed handoff can transition the Run after the result snapshot
+		// was taken. A lookup failure must not mask the original turn error.
+		if run, runErr := a.store.GetRun(ctx, result.RunID); runErr == nil {
+			result.RunStatus = string(run.Status)
+		}
+		receipt = map[string]any{"run_id": result.RunID, "thread_id": result.ThreadID,
+			"status": result.RunStatus, "stop_reason": result.StopReason, "turn_status": result.TurnStatus}
+	}
 	// Schema mode is mutually exclusive with event streaming, so nothing
 	// leaves through a CLI reply sink before this terminal check.
 	if outputSchema != nil {
 		if err := checkExecOutputSchema(outputSchema, result, err); err != nil {
+			// Keep stdout clean while letting automation locate an unfinished
+			// or rejected turn without disclosing its reply.
+			if *jsonOutput && (result.RunID != "" || result.ThreadID != "") {
+				if writeErr := json.NewEncoder(a.errOut).Encode(receipt); writeErr != nil {
+					return fmt.Errorf("%w (write exec recovery receipt: %v)", apperror.Normalize(err), writeErr)
+				}
+			}
 			return err
 		}
 	}
@@ -387,24 +414,15 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 			_, replyWriteErr = fmt.Fprintln(a.errOut, result.Reply)
 		}
 	} else if *jsonOutput {
-		// A failed handoff can transition the Run after the result snapshot
-		// was taken; report the current durable status. A lookup failure
-		// keeps the snapshot and never masks the turn error below.
-		if run, runErr := a.store.GetRun(ctx, result.RunID); runErr == nil {
-			result.RunStatus = string(run.Status)
+		receipt["reply"] = result.Reply
+		receipt["usage"] = map[string]any{
+			"input_tokens":  result.InputTokens,
+			"output_tokens": result.OutputTokens,
+			"total_tokens":  result.TotalTokens,
+			"duration_ms":   result.DurationMs,
+			"turns":         result.TurnCount,
 		}
-		encoder := json.NewEncoder(a.out)
-		replyWriteErr = encoder.Encode(map[string]any{"run_id": result.RunID,
-			"thread_id": result.ThreadID, "status": result.RunStatus,
-			"stop_reason": result.StopReason, "turn_status": result.TurnStatus,
-			"reply": result.Reply,
-			"usage": map[string]any{
-				"input_tokens":  result.InputTokens,
-				"output_tokens": result.OutputTokens,
-				"total_tokens":  result.TotalTokens,
-				"duration_ms":   result.DurationMs,
-				"turns":         result.TurnCount,
-			}})
+		replyWriteErr = json.NewEncoder(a.out).Encode(receipt)
 	} else if result.Reply != "" {
 		_, replyWriteErr = fmt.Fprintln(a.out, result.Reply)
 	}

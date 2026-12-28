@@ -72,6 +72,9 @@ func TestExecOutputSchemaValidatesBeforePublishing(t *testing.T) {
 					strings.Contains(err.Error(), "reply-data-fixture") {
 					t.Fatalf("rejected reply leaked or was written; stdout=%q file=%q err=%v", stdout, got, err)
 				}
+				if len(tt.mode) > 0 {
+					checkSchemaReceipt(t, app, runs[0].ID, true)
+				}
 				return
 			}
 			if string(got) != tt.reply {
@@ -87,6 +90,46 @@ func TestExecOutputSchemaValidatesBeforePublishing(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func checkSchemaReceipt(t *testing.T, app *App, runID string, finished bool) {
+	t.Helper()
+	var receipt map[string]any
+	if err := json.Unmarshal(app.errOut.(*bytes.Buffer).Bytes(), &receipt); err != nil {
+		t.Fatalf("missing recovery receipt: %v", err)
+	}
+	reason, _ := receipt["stop_reason"].(string)
+	if receipt["run_id"] != runID || receipt["thread_id"] == nil || receipt["thread_id"] == "" ||
+		reason == "" || (reason == "turn_finish") != finished || receipt["status"] == nil || receipt["turn_status"] == nil {
+		t.Fatalf("incorrect recovery receipt: %v", receipt)
+	}
+	if _, ok := receipt["reply"]; ok || len(receipt) != 5 {
+		t.Fatalf("unexpected recovery fields: %v", receipt)
+	}
+}
+
+func TestExecOutputSchemaRejectsOverlappingOutputBeforeRun(t *testing.T) {
+	app, provider, _ := newExecLastMessageTestApp(t)
+	provider.response = execFinishResponse(`{"summary":"result"}`)
+	schema := schemaFixture(t, execOutputTestSchema)
+	alias := filepath.Join(filepath.Dir(schema), "alias.json")
+	if err := os.Link(schema, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{schema, alias} {
+		err := app.execCommand(t.Context(), []string{"--workspace", "exec-ws", "--output-schema", schema,
+			"--output-last-message", target, "Return a summary"})
+		if apperror.ExitCode(err) != 2 || !strings.Contains(err.Error(), "--output-last-message") {
+			t.Fatalf("overlap should be rejected before execution: %v", err)
+		}
+	}
+	runs, err := app.store.ListRuns(t.Context(), domain.RunFilter{})
+	if err != nil || len(runs) != 0 || len(provider.requests) != 0 {
+		t.Fatalf("overlap started work: %d runs, %d calls, err=%v", len(runs), len(provider.requests), err)
+	}
+	if data, err := os.ReadFile(schema); err != nil || string(data) != execOutputTestSchema {
+		t.Fatalf("schema changed: %q err=%v", data, err)
 	}
 }
 
@@ -173,6 +216,11 @@ func TestExecOutputSchemaKeepsUnfinishedTurnOutcome(t *testing.T) {
 	if readErr != nil || string(content) != "previous result" || app.out.(*bytes.Buffer).Len() != 0 {
 		t.Fatalf("unfinished turn published an output: file=%q err=%v", content, readErr)
 	}
+	runs, listErr := app.store.ListRuns(t.Context(), domain.RunFilter{})
+	if listErr != nil || len(runs) != 1 {
+		t.Fatalf("expected one unfinished run: %d err=%v", len(runs), listErr)
+	}
+	checkSchemaReceipt(t, app, runs[0].ID, false)
 	if err := checkExecOutputSchema(nil, application.OneShotResult{}, context.Canceled); apperror.ExitCode(err) != 7 {
 		t.Fatalf("cancellation lost: %v", err)
 	}
