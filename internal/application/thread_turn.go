@@ -49,6 +49,8 @@ type threadEpochTransitionStore interface {
 }
 
 type ExecuteThreadTurnRequest struct {
+	promptSessionID string
+
 	// ObservedRunID pins a foreground follow-up to the Run seen at Enter.
 	// An empty value denotes a fresh explicit turn, not an in-flight follow-up.
 	ObservedRunID string
@@ -68,11 +70,12 @@ type ExecuteThreadTurnRequest struct {
 	MCPReferences []domain.MCPReference
 }
 
-// WithSubmissionObserver notifies an interactive foreground caller after its own
-// message was durably admitted but before waiting on model execution. Queued
-// messages and sealed replays instead carry their receipt in Execute's result.
-func (r ExecuteThreadTurnRequest) WithSubmissionObserver(observer func(SubmitThreadMessageResult)) ExecuteThreadTurnRequest {
-	r.onSubmitted = observer
+// WithTerminalSubmission identifies the Session that received Enter for
+// prompt hooks. It does not pin the destination Run. The observer receives
+// foreground admission before execution, while queued and replayed messages
+// return their receipt in Execute's result.
+func (r ExecuteThreadTurnRequest) WithTerminalSubmission(sessionID string, observer func(SubmitThreadMessageResult)) ExecuteThreadTurnRequest {
+	r.promptSessionID, r.onSubmitted = sessionID, observer
 	return r
 }
 

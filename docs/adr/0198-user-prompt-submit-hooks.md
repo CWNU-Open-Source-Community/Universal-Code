@@ -42,20 +42,22 @@ patching the product.
    rejects the submission cleanly with the fixed policy error and nothing is
    recorded; a failed hook under `failure_policy=deny` fails the submission
    closed the same way. Annotations stay in the result and the audit and are
-   never injected into model context. The boundary is attempt-scoped: the
-   same operation key re-fires it on every retry, matching the other
-   lifecycle events.
+   never injected into model context. A retry before admission runs the
+   boundary again. A committed submission already passed the boundary and
+   replays its receipt even if hook policy has since changed.
 3. **Go-encoded bounded payload.** Thread surfaces carry `thread_id`; Session
    surfaces carry `session_id` and `run_id`; both carry `content`. Oversized
    prompts clip on a UTF-8 boundary with a `truncated` flag, invalid UTF-8
    bytes are dropped once, and the encoding stays inside the existing 256 KiB
-   hook-input limit. The turn and CLI surfaces fire before the run binding is
-   resolved, so `run_id` is empty there; the Session surfaces resolve the
-   run's workspace through its mission, the same source the `run_started`
-   boundary uses. Tool-name filters are invalid on this event. Image-only
-   submissions skip the boundary (empty content), and MCP-only submissions
-   fire with the synthesized text while the real MCP arguments remain outside
-   the payload.
+   hook-input limit. Run-backed TUI submissions include all three IDs.
+   The Session and Run identify the source of the input, even when the
+   Thread later creates a successor. Thread submissions without a source
+   Session leave those two IDs empty. All four surfaces resolve the
+   workspace from the associated mission before invoking the hook, the
+   same source the `run_started` boundary uses. Tool-name filters are
+   invalid on this event. Image-only submissions skip the boundary (empty
+   content), and MCP-only submissions fire with the synthesized text while
+   the real MCP arguments remain outside the payload.
 4. **Same engine, same trust.** Declarative deny/annotate/record hooks and
    operator script hooks (ADR 0197) all fire; plugin manifests cannot declare
    anything beyond the declarative actions. The audit ledger records the

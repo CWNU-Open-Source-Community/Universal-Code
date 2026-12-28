@@ -16,7 +16,7 @@ import (
 // session uses the traditional Session/Run paths. A lookup failure isn't one.
 type ThreadTurnSubmitter interface {
 	ResolveThreadForSession(context.Context, string) (threadID string, found bool, err error)
-	SubmitThreadTurn(ctx context.Context, threadID, content, operationKey, observedRunID string, onAccepted func(application.SubmitThreadMessageResult)) (application.ExecuteThreadTurnResult, error)
+	SubmitThreadTurn(ctx context.Context, threadID, sessionID, content, operationKey, observedRunID string, onAccepted func(application.SubmitThreadMessageResult)) (application.ExecuteThreadTurnResult, error)
 }
 
 type threadInputState struct {
@@ -165,13 +165,14 @@ func (m *Model) executeThreadInput(input *threadInput, threadID string) tea.Cmd 
 	ctx, cancel := context.WithCancel(context.Background())
 	input.cancel = cancel
 	s, key, text, ordinal, observedRunID := m.turns.submitter, input.key, input.text, input.ordinal, input.observedRunID
+	sessionID := input.sessionID
 	// One bounded FIFO per key: even a fast failure after admission must
 	// reach the UI after the durable receipt, not race it. The executor is
 	// owned by a tea.Cmd (not a background worker) and closes on all exits.
 	events := make(chan threadReceiptMsg, 2)
 	return tea.Batch(func() tea.Msg {
 		defer close(events)
-		result, err := s.SubmitThreadTurn(ctx, threadID, text, key, observedRunID, func(r application.SubmitThreadMessageResult) {
+		result, err := s.SubmitThreadTurn(ctx, threadID, sessionID, text, key, observedRunID, func(r application.SubmitThreadMessageResult) {
 			events <- threadReceiptMsg{ordinal: ordinal, key: key, submission: r, next: events}
 		})
 		events <- threadReceiptMsg{ordinal: ordinal, key: key, submission: result.Submission, done: true, started: result.ExecutionStarted, err: err}

@@ -217,17 +217,13 @@ func (s *ThreadService) Submit(ctx context.Context,
 		return SubmitThreadMessageResult{}, apperror.New(apperror.CodeInvalidArgument, "File references require the Thread turn endpoint")
 	}
 	// The user_prompt_submit boundary fires before any persistence: a deny
-	// rejects the submission cleanly and reserves no message intent. The run
-	// and workspace bindings do not exist yet, so their identity stays empty.
+	// rejects the submission cleanly and reserves no message intent.
 	submitted, err := s.promptAlreadySubmitted(ctx, request)
 	if err != nil {
 		return SubmitThreadMessageResult{}, apperror.Normalize(err)
 	}
 	if !request.skipPromptHook && !submitted && strings.TrimSpace(request.Content) != "" {
-		if err := executeLifecycleBoundary(ctx, s.lifecycleHooks, hooks.UserPromptSubmit,
-			"", "", hooks.BuildUserPromptSubmitPayload(
-				hooks.UserPromptSubmitPayload{ThreadID: request.ThreadID,
-					Content: request.Content})); err != nil {
+		if err := s.checkPromptHook(ctx, request, ""); err != nil {
 			return SubmitThreadMessageResult{}, err
 		}
 	}
@@ -439,6 +435,14 @@ func (s *ThreadService) commitMessage(ctx context.Context, request SubmitThreadM
 			return SubmitThreadMessageResult{}, apperror.Normalize(err)
 		}
 		result.SuccessorCreated, result.PredecessorRunID = false, ""
+	} else if result.Run.ID == request.observedRunID && result.Run.Status == domain.RunRunning {
+		// The observed Run can enter an approval wait between preparation and
+		// the queue transaction. Keep the admission receipt and honor that gate.
+		current, err := s.store.GetRun(ctx, result.Run.ID)
+		if err != nil {
+			return result, apperror.Normalize(err)
+		}
+		result.Run = current
 	}
 	if err := s.projectMessageContinuation(ctx, request, &result); err != nil {
 		return SubmitThreadMessageResult{}, apperror.Normalize(err)

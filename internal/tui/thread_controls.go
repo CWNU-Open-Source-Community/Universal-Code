@@ -78,11 +78,11 @@ func (m *Model) steerCurrent() tea.Cmd {
 		m.status = "waiting for message receipt"
 		return nil
 	}
-	if t.retry.key != "" {
+	check := c.current.key != ""
+	if !check && t.retry.key != "" {
 		m.status = "next-turn receipt unconfirmed; edit the draft or use Enter to check its original submission"
 		return nil
 	}
-	check := c.current.key != ""
 	req := c.current
 	if !check {
 		text := m.input.Value()
@@ -101,9 +101,14 @@ func (m *Model) steerCurrent() tea.Cmd {
 			return nil
 		}
 		req = currentDraft{queueScope: queueScope{t.threadID, m.session.ID, info.RunID}, attempt: info.AttemptID, text: text, key: idgen.New("tui-steer")}
+		c.current, c.edited = req, false
+		m.status = "current-turn correction awaiting confirmation"
+	} else {
+		// A read-only check still belongs to the first draft, even if the
+		// operator edited the composer before that receipt arrived.
+		m.status = "checking current-turn correction receipt..."
 	}
-	c.current, c.wait, c.edited = req, true, false
-	m.status = "current-turn correction awaiting confirmation"
+	c.wait = true
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), tuiEventPollTimeout)
 		defer cancel()
@@ -134,9 +139,6 @@ func (m *Model) finishCurrent(r currentResult) tea.Cmd {
 			m.status = "current-turn correction not sent; draft retained"
 		} else {
 			m.status = "current-turn correction unconfirmed; F2 checks without resending"
-			if c.edited {
-				c.current = currentDraft{}
-			}
 		}
 		if r.err != nil {
 			m.status += ": " + singleLine(r.err.Error())
@@ -183,15 +185,18 @@ func (m *Model) loadMessageQueue() tea.Cmd {
 		m.status = "no Run-backed message queue in this Session"
 		return nil
 	}
+	if c.withdrawing != "" {
+		// The receipt updates the existing rows. Keep them across Esc/F3
+		// while a replacement list cannot be requested.
+		c.panel = true
+		return nil
+	}
 	if !c.panel {
 		c.requireSelection = false
 		c.selected = ""
 		c.rows = nil
 	}
 	c.panel = true
-	if c.withdrawing != "" {
-		return nil
-	}
 	scope := queueScope{m.turns.threadID, m.session.ID, m.runContext.Run.ID}
 	stamp := idgen.New("tui-queue")
 	c.scope, c.listStamp, c.notice = scope, stamp, "loading queue..."
@@ -459,10 +464,14 @@ func (m *Model) threadControlsHelp() string {
 	if m.width < 54 {
 		return "Ctrl+X cancel | F3 queue"
 	}
-	if !m.steerRoom() {
-		return "Ctrl+X cancel | F3 queue | Enlarge for F2 current"
+	f2 := "F2 current"
+	if m.controls.current.key != "" {
+		f2 = "F2 receipt"
 	}
-	help := "Enter next | F2 current | F3 queue | Ctrl+X cancel | Tab focus"
+	if !m.steerRoom() {
+		return "Ctrl+X cancel | F3 queue | Enlarge for " + f2
+	}
+	help := "Enter next | " + f2 + " | F3 queue | Ctrl+X cancel | Tab focus"
 	if label := m.visibleCallLabel(); label != "" {
 		help = label + " | " + help
 	}

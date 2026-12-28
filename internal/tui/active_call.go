@@ -113,6 +113,30 @@ func (m *Model) discoverActiveCallCmd(ctx context.Context, generation uint64, se
 	return m.discoverActiveCallAfterCmd(ctx, generation, sessionID, application.ActiveCallInfo{})
 }
 
+// An opened Run has no local turn owner. Sample the in-process registry on
+// open and on the normal Run poll, without waiting for a future attempt.
+// Only subscription events put a call on screen. Ctrl+X still requires paint.
+func (m *Model) observeRunActiveCall() tea.Cmd {
+	if m.activeCalls == nil || m.liveSubscription != nil || m.actionRunning() ||
+		!m.controlBarVisible() || !m.runContext.Found || m.runContext.Run.Terminal() {
+		return nil
+	}
+	info, ok := m.activeCalls.ActiveCallForSession(m.session.ID)
+	if !ok || info.SessionID != m.session.ID || info.RunID != m.runContext.Run.ID {
+		return nil
+	}
+	subscription, err := m.activeCalls.SubscribeActiveCall(info.RunID)
+	if err != nil {
+		if apperror.CodeOf(apperror.Normalize(err)) != apperror.CodeNotFound {
+			m.status = "live status error: " + err.Error()
+		}
+		return nil
+	}
+	m.liveGeneration++
+	m.cancelPending = false
+	return m.startLiveSubscription(subscription)
+}
+
 func sameActiveCallAttempt(left, right application.ActiveCallInfo) bool {
 	return left.RunID == right.RunID && left.AttemptID == right.AttemptID && left.ModelAttempt == right.ModelAttempt
 }
@@ -172,9 +196,13 @@ func (m *Model) handleActiveCallSubscribed(msg activeCallSubscribedMsg) tea.Cmd 
 		m.live = activeCallView{}
 		return nil
 	}
-	m.liveSubscription = msg.subscription
+	return m.startLiveSubscription(msg.subscription)
+}
+
+func (m *Model) startLiveSubscription(subscription ActiveCallSubscription) tea.Cmd {
+	m.liveSubscription = subscription
 	m.live = activeCallView{State: "connecting", Connected: true}
-	return waitActiveCallEventCmd(msg.generation, msg.subscription)
+	return waitActiveCallEventCmd(m.liveGeneration, subscription)
 }
 
 func (m *Model) handleActiveCallEvent(msg activeCallEventMsg) tea.Cmd {
@@ -209,6 +237,11 @@ func (m *Model) handleActiveCallEvent(msg activeCallEventMsg) tea.Cmd {
 			// Resubscribe for the next attempt, not the call just completed.
 			return m.discoverActiveCallAfterCmd(ctx, msg.generation, m.session.ID, previous)
 		}
+		return nil
+	}
+	if msg.event.Call.SessionID != m.session.ID || (m.runContext.Found && msg.event.Call.RunID != m.runContext.Run.ID) {
+		m.closeLiveSubscription()
+		m.live = activeCallView{}
 		return nil
 	}
 	if err := msg.event.Validate(); err != nil {

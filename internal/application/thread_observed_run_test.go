@@ -30,7 +30,7 @@ func (st *beforeObservedCommit) CommitThreadMessage(ctx context.Context, req dom
 }
 
 func TestObservedRunAtCommitHonorsNaturalCompletionOnly(t *testing.T) {
-	for _, state := range []domain.RunStatus{domain.RunCompleted, domain.RunCancelled, domain.RunPaused, domain.RunFailed} {
+	for _, state := range []domain.RunStatus{domain.RunCompleted, domain.RunWaitingApproval, domain.RunCancelled, domain.RunPaused, domain.RunFailed} {
 		t.Run(string(state), func(t *testing.T) {
 			provider := &lifecycleProvider{responses: []string{rootActionResponse(domain.RootActionFinish, "accepted", "complete", "")}}
 			db, _, request := threadControlFixture(t, provider)
@@ -47,6 +47,12 @@ func TestObservedRunAtCommitHonorsNaturalCompletionOnly(t *testing.T) {
 			st := &beforeObservedCommit{SQLiteStore: db, change: func() {
 				var e error
 				switch state {
+				case domain.RunWaitingApproval:
+					mission, err := db.GetMission(t.Context(), run.MissionID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, e = transitionRunForThreadTest(t.Context(), db, mission, run, state)
 				case domain.RunCompleted:
 					_, e = runs.Complete(t.Context(), run.ID)
 				case domain.RunPaused:
@@ -64,6 +70,15 @@ func TestObservedRunAtCommitHonorsNaturalCompletionOnly(t *testing.T) {
 			router.RegisterProvider(provider)
 			turns := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st), application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()))
 			result, err := turns.Execute(t.Context(), request)
+			if state == domain.RunWaitingApproval {
+				if err != nil || result.Submission.Run.ID != run.ID || result.Submission.Run.Status != state ||
+					result.Submission.Message.Status != domain.OperatorSteeringPending || result.Execution != nil ||
+					result.ExecutionStarted || result.ModelCalled || result.ToolCalled || provider.calls != 0 {
+					t.Fatalf("changed approval wait: status=%s message=%s calls=%d err=%v",
+						result.Submission.Run.Status, result.Submission.Message.Status, provider.calls, err)
+				}
+				return
+			}
 			if state == domain.RunCompleted {
 				if err != nil || result.Submission.Message.ID == "" || result.Submission.Run.ID == run.ID || result.Submission.Thread.ID != th.ID || provider.calls != 1 {
 					t.Fatalf("natural successor=%+v err=%v calls=%d", result, err, provider.calls)

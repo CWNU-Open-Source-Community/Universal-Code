@@ -39,7 +39,9 @@ func checkObservedThreadRunTx(ctx context.Context, tx *sql.Tx, thread domain.Thr
 		return deny()
 	}
 	switch run.Status {
-	case domain.RunCreated, domain.RunPreparing, domain.RunRunning:
+	case domain.RunCreated, domain.RunPreparing, domain.RunRunning, domain.RunWaitingApproval:
+		// Approval waits allow queue admission on this exact Run (ADR 0132).
+		// The Thread turn still stops before execution until approval.
 		if thread.ActiveRunID == observed {
 			return nil
 		}

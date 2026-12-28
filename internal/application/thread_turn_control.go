@@ -8,7 +8,6 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
-	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/hooks"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
@@ -136,10 +135,7 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 		return ExecuteThreadTurnResult{}, apperror.Normalize(err)
 	}
 	if request.queued == nil && !submitted && strings.TrimSpace(normalized.Content) != "" {
-		if err := executeLifecycleBoundary(ctx, s.lifecycleHooks, hooks.UserPromptSubmit,
-			"", "", hooks.BuildUserPromptSubmitPayload(
-				hooks.UserPromptSubmitPayload{ThreadID: normalized.ThreadID,
-					Content: normalized.Content})); err != nil {
+		if err := s.threads.checkPromptHook(ctx, normalized, request.promptSessionID); err != nil {
 			return ExecuteThreadTurnResult{}, err
 		}
 	}

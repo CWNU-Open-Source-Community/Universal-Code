@@ -465,6 +465,9 @@ func (p *Picker) normalizeSelection() {
 func RunPicker(picker *Picker) error {
 	output := newCallOutput()
 	picker.callPaint = output.paint
-	_, err := tea.NewProgram(picker, tea.WithAltScreen(), tea.WithOutput(output)).Run()
+	final, err := tea.NewProgram(picker, tea.WithAltScreen(), tea.WithOutput(output)).Run()
+	if model, ok := final.(*Model); ok {
+		model.closeLiveSubscription()
+	}
 	return err
 }

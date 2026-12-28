@@ -115,6 +115,54 @@ func TestCurrentCorrectionBindsVisibleAttemptAndNeverFallsBack(t *testing.T) {
 		t.Fatal("new unseen call steered")
 	}
 }
+func TestEditedCorrectionStillChecksTheOriginalReceipt(t *testing.T) {
+	h, p := newControlsModel(t)
+	h.write("original correction")
+	p.err = errors.New("receipt timeout")
+	send := h.key(tea.KeyF2, "")
+	h.write(" edited")
+	dispatch(h, send)
+	original := p.key
+	if original == "" || !strings.Contains(h.m.status, "F2 checks") || !strings.Contains(h.m.View(), "F2 receipt") {
+		t.Fatal(h.m.status)
+	}
+	h.write(" again")
+	p.err = nil
+	dispatch(h, h.key(tea.KeyF2, ""))
+	if p.key != original || p.writes != 1 || p.checks != 1 {
+		t.Fatalf("F2 submitted an edit instead of checking: writes=%d checks=%d", p.writes, p.checks)
+	}
+	p.response = row("first", 1)
+	p.response.TargetAttemptID = "attempt-A"
+	p.response.DeliveryMode = domain.OperatorSteeringCurrentTurn
+	p.checkFound = true
+	dispatch(h, h.key(tea.KeyF2, ""))
+	if p.writes != 1 || p.checks != 2 || h.m.controls.current.key != "" || h.m.input.Value() != "original correction edited again" {
+		t.Fatal("checking the original receipt changed or sent the edited draft")
+	}
+}
+
+func TestUnconfirmedCorrectionAllowsSeparateEditedEnter(t *testing.T) {
+	h, p := newControlsModel(t)
+	h.write("correction")
+	p.err = errors.New("receipt timeout")
+	dispatch(h, h.key(tea.KeyF2, ""))
+	if h.key(tea.KeyEnter, "") != nil {
+		t.Fatal("unchanged correction became a new turn")
+	}
+	h.write(" for next turn")
+	h.enter()
+	next := h.send()
+	if next.text != "correction for next turn" || next.key == p.key {
+		t.Fatal("edited next turn reused the original correction")
+	}
+	next.finish <- threadReceiptMsg{submission: threadAck("thread-A", "old", "next", domain.OperatorSteeringPending)}
+	h.step()
+	if h.m.controls.current.key != p.key || h.m.input.Value() != "" {
+		t.Fatal("next-turn receipt lost the original correction")
+	}
+}
+
 func TestCurrentCorrectionRefusalEditsAndLateScope(t *testing.T) {
 	h, p := newControlsModel(t)
 	h.write("待办")
@@ -241,6 +289,27 @@ func TestSmallThreadScreenAndLiteralInput(t *testing.T) {
 	dispatch(h, h.key(tea.KeyF3, ""))
 	if h.key(tea.KeyCtrlX, "") != nil || h.m.controls.panel {
 		t.Fatal("cancellation against hidden call")
+	}
+}
+
+func TestReopenQueueDuringWithdrawalKeepsOtherMessagesVisible(t *testing.T) {
+	h, p := newControlsModel(t)
+	a, b := row("A", 1), row("B", 2)
+	p.queue.Messages = []domain.QueuedOperatorSteeringMessage{{Message: a}, {Message: b}}
+	dispatch(h, h.key(tea.KeyF3, ""))
+	p.response = a
+	p.response.Status = domain.OperatorSteeringCancelled
+	withdraw := h.key(tea.KeyRunes, "d")
+	h.key(tea.KeyEsc, "")
+	if cmd := h.key(tea.KeyF3, ""); cmd != nil || !strings.Contains(h.m.View(), "#2 next queued") {
+		t.Fatalf("reopening lost the pending queue: %s", h.m.View())
+	}
+	dispatch(h, withdraw)
+	if got := h.m.View(); strings.Contains(got, "#1 next") || !strings.Contains(got, "#2 next queued") {
+		t.Fatal(got)
+	}
+	if h.key(tea.KeyRunes, "d") != nil || p.writes != 1 {
+		t.Fatal("a different message was implicitly selected")
 	}
 }
 

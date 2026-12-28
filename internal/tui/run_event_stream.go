@@ -112,7 +112,7 @@ func (m *Model) handleRunEventPollResult(msg runEventPollResultMsg) (tea.Model, 
 	if msg.terminal || m.runContext.Run.Terminal() {
 		return m, nil
 	}
-	return m, m.scheduleRunEventPoll(tuiEventPollInterval)
+	return m, tea.Batch(m.scheduleRunEventPoll(tuiEventPollInterval), m.observeRunActiveCall())
 }
 
 func (m *Model) matchesEventPollTick(tick runEventPollTickMsg) bool {

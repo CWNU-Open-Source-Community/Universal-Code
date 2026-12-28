@@ -46,12 +46,15 @@ func (t *tuiThreadTurns) ResolveThreadForSession(ctx context.Context, sessionID 
 	return thread.ID, true, nil
 }
 
-func (t *tuiThreadTurns) SubmitThreadTurn(ctx context.Context, threadID, content, key, observedRunID string,
+func (t *tuiThreadTurns) SubmitThreadTurn(ctx context.Context, threadID, sessionID, content, key, observedRunID string,
 	onAccepted func(application.SubmitThreadMessageResult),
 ) (application.ExecuteThreadTurnResult, error) {
+	if !domain.ValidAgentID(sessionID) {
+		return application.ExecuteThreadTurnResult{}, apperror.New(apperror.CodeInvalidArgument, "a source TUI Session is required")
+	}
 	request := application.ExecuteThreadTurnRequest{Version: domain.ThreadMessageProtocolVersion,
 		ObservedRunID: observedRunID, ThreadID: threadID, Content: content, OperationKey: key, RequestedBy: "tui_operator"}
-	result, err := t.turns.Execute(ctx, request.WithSubmissionObserver(onAccepted))
+	result, err := t.turns.Execute(ctx, request.WithTerminalSubmission(sessionID, onAccepted))
 	if err == nil || result.Submission.Message.ID != "" {
 		return result, err
 	}

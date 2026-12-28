@@ -25,18 +25,18 @@ type tuiThreadProbe struct {
 	sends      chan tuiThreadSend
 }
 type tuiThreadSend struct {
-	ctx                              context.Context
-	thread, text, key, observedRunID string
-	accepted                         func(application.SubmitThreadMessageResult)
-	finish                           chan threadReceiptMsg
+	ctx                                         context.Context
+	thread, sessionID, text, key, observedRunID string
+	accepted                                    func(application.SubmitThreadMessageResult)
+	finish                                      chan threadReceiptMsg
 }
 
 func (p *tuiThreadProbe) ResolveThreadForSession(context.Context, string) (string, bool, error) {
 	return p.thread, p.thread != "", p.failLookup
 }
-func (p *tuiThreadProbe) SubmitThreadTurn(ctx context.Context, id, text, key, observedRunID string, admit func(application.SubmitThreadMessageResult)) (application.ExecuteThreadTurnResult, error) {
+func (p *tuiThreadProbe) SubmitThreadTurn(ctx context.Context, id, sessionID, text, key, observedRunID string, admit func(application.SubmitThreadMessageResult)) (application.ExecuteThreadTurnResult, error) {
 	end := make(chan threadReceiptMsg, 1)
-	p.sends <- tuiThreadSend{ctx, id, text, key, observedRunID, admit, end}
+	p.sends <- tuiThreadSend{ctx, id, sessionID, text, key, observedRunID, admit, end}
 	select {
 	case r := <-end:
 		return application.ExecuteThreadTurnResult{Submission: r.submission, ExecutionStarted: r.started}, r.err
@@ -119,7 +119,7 @@ func TestThreadEnterQueuesOrStartsSuccessorWithoutLosingNewDraft(t *testing.T) {
 	h.enter()
 	h.step()
 	a := h.send()
-	if a.thread != "thread-A" || a.text != "first" || h.m.input.Value() != "first" {
+	if a.thread != "thread-A" || a.sessionID != "old" || a.text != "first" || h.m.input.Value() != "first" {
 		t.Fatalf("unaligned initial send %+v", a)
 	}
 	if again := h.key(tea.KeyEnter, ""); again != nil {
@@ -399,7 +399,7 @@ func TestThreadEnterPinsDurableOwnerAndUnknownRetryKeepsItsAnchor(t *testing.T) 
 	h.write("skip installation")
 	h.enter()
 	two := h.send()
-	if two.observedRunID != accepted.Run.ID || h.m.session.ID != accepted.Session.ID {
+	if two.observedRunID != accepted.Run.ID || two.sessionID != accepted.Session.ID || h.m.session.ID != accepted.Session.ID {
 		t.Fatalf("follow-up didn't use the new durable owner: %+v", two)
 	}
 	one.finish <- threadReceiptMsg{submission: accepted, err: context.Canceled}
@@ -582,6 +582,49 @@ func TestCallPaintRequiresCompletedWriteOfCurrentLabel(t *testing.T) {
 type shortCallWriter struct{}
 
 func (shortCallWriter) Write(b []byte) (int, error) { return len(b) / 2, nil }
+
+func TestReopenedRunSubscribesBeforePaintAndCancelsOnlyDisplayedCall(t *testing.T) {
+	m, fake := newActiveCallTestModel(t)
+	controller := &threadCancelProbe{fakeActiveCallController: *fake}
+	m.WithActiveCallController(controller).WithThreadTurnSubmitter(&controlsProbe{})
+	m.runStateStore = &midSnapshotTUIStore{}
+	m.runContext = runContext{Found: true, Run: domain.Run{ID: fake.info.RunID, SessionID: m.session.ID, Status: domain.RunRunning}}
+	m.callPaint = &callPaint{}
+	m.Update(tea.WindowSizeMsg{Width: 132, Height: 32})
+	batch, ok := m.Init()().(tea.BatchMsg)
+	if !ok || len(batch) != 3 {
+		t.Fatalf("expected blink, event poll and live observation on open, got %d commands", len(batch))
+	}
+	_, wait := m.Update(batch[2]())
+	if wait == nil || !m.live.Connected || m.actionRunning() {
+		t.Fatalf("reopened call not observed independently: %+v", m.live)
+	}
+	defer m.closeLiveSubscription()
+	m.Update(actionDoneMsg{sourceSession: m.session.ID, result: actionResult{session: m.session, runContext: m.runContext}})
+	if m.liveSubscription != fake.subscription || m.live.State != "streaming" {
+		t.Fatal("refresh ended observation of the running call")
+	}
+	_ = m.View()
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX}); cmd != nil {
+		t.Fatal("unpainted call was cancellable")
+	}
+	if frame := paintViewport(t, m); !strings.Contains(frame, m.visibleCallLabel()) || !m.callWasShown() {
+		t.Fatal("call identity missing from the reopened Run")
+	}
+	controller.info.AttemptID = "unseen-successor"
+	_, cancel := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if cancel == nil {
+		t.Fatal("painted call could not be cancelled")
+	}
+	m.Update(cancel())
+	if controller.request.ExpectedAttemptID != fake.info.AttemptID || controller.request.ExpectedModelAttempt != fake.info.ModelAttempt {
+		t.Fatalf("cancel rebound to successor: %+v", controller.request)
+	}
+	_, quit := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if quit == nil {
+		t.Fatal("observing another owner's call blocked exit")
+	}
+}
 
 func TestReopenedRunDoesNotCancelUnseenRegistryEntry(t *testing.T) {
 	h, _ := newControlsModel(t)

@@ -270,7 +270,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.runStateStore == nil || !m.runContext.Found || m.runContext.Run.Terminal() {
 		return textinput.Blink
 	}
-	return tea.Batch(textinput.Blink, m.scheduleRunEventPoll(tuiEventPollInterval))
+	return tea.Batch(textinput.Blink, m.scheduleRunEventPoll(tuiEventPollInterval), m.observeRunActiveCall())
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -318,7 +318,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case actionDoneMsg:
 		m.busy = false
-		if m.turns.liveKey == "" {
+		// A projection refresh does not own a reopened Run's subscription.
+		if m.turns.liveKey == "" && (m.actionCancel != nil || !m.controlBarVisible()) {
 			m.stopLiveTracking(msg.err)
 		}
 		if msg.sourceSession != "" && msg.sourceSession != m.session.ID {
@@ -361,7 +362,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.loadMessageQueue()
 			}
 		}
-		if m.focus == focusInput && msg.Type == tea.KeyEnter && m.controls.current.key != "" {
+		if m.focus == focusInput && msg.Type == tea.KeyEnter && m.controls.current.key != "" &&
+			(m.controls.wait || m.input.Value() == m.controls.current.text) {
 			m.status = "current-turn receipt pending; F2 checks the original correction"
 			return m, nil
 		}
@@ -545,9 +547,6 @@ func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
 	m.input, cmd = m.input.Update(msg)
 	if m.controls.current.key != "" && before != m.input.Value() {
 		m.controls.edited = true
-		if !m.controls.wait {
-			m.controls.current = currentDraft{}
-		}
 	}
 	if m.pendingSteeringKey != "" && before != m.input.Value() {
 		m.steeringDraftEdited = true
@@ -1152,6 +1151,8 @@ func (m *Model) applyActionResult(result actionResult) {
 	}
 	if m.session.ID != result.session.ID {
 		m.controls = threadControlsState{}
+		m.closeLiveSubscription()
+		m.live = activeCallView{}
 	}
 	m.session = result.session
 	m.messages = result.messages
@@ -1445,6 +1446,7 @@ func (m *Model) renderWorkspace(width int, height int) string {
 func Run(model *Model) error {
 	output := newCallOutput()
 	model.callPaint = output.paint
+	defer model.closeLiveSubscription()
 	_, err := tea.NewProgram(model, tea.WithAltScreen(), tea.WithOutput(output)).Run()
 	return err
 }
