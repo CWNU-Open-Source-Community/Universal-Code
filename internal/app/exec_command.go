@@ -34,6 +34,7 @@ const execUsage = `universal-code exec (--workspace <name> [--profile code|revie
 	` [--max-turns <n>] [--max-tokens <n>] [--max-tool-calls <n>] [--max-cost-usd <amount>] | --continue <thread-id>)` +
 	` ("prompt" [--stdin-context] | --stdin) [--instructions <text>] [--timeout <duration>] [--json | --stream]` +
 	` [--attach <file>]... [--image <file>]... [--output-last-message <path>]` +
+	` [--output-schema <path>]` +
 	` [--enable-permission-control [--enable-danger-full-access [--confirm-full]]]`
 
 // execCommand implements `universal-code exec`: one non-interactive prompt
@@ -58,6 +59,14 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	fs := newFlagSet("exec", a.errOut)
+	var outputSchemaPath string
+	fs.Func("output-schema", "validate the final JSON reply locally with an inline schema file (cannot be combined with --stream)", func(path string) error {
+		if path == "" {
+			return errors.New("a schema file path is required")
+		}
+		outputSchemaPath = path
+		return nil
+	})
 	workspaceName := fs.String("workspace", "", "workspace name (required for fresh runs)")
 	profile := fs.String("profile", string(domain.ProfileCode), "mission profile")
 	route := fs.String("route", "", "model route; empty selects the profile's default route")
@@ -86,7 +95,8 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	confirmFull := fs.Bool("confirm-full", false,
 		"activate the Run's existing Full preference for this process")
 	if err := fs.Parse(reorderFlags(args, map[string]bool{
-		"workspace": true, "profile": true, "route": true,
+		"output-schema": true,
+		"workspace":     true, "profile": true, "route": true,
 		"max-turns": true, "max-tokens": true, "max-tool-calls": true,
 		"max-cost-usd": true, "timeout": true, "stdin": false, "stdin-context": false, "json": false,
 		"stream":                    false,
@@ -103,8 +113,22 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 	if *streamEvents && *jsonOutput {
 		return errors.New(`usage: universal-code exec "prompt" [--json | --stream]; --stream and --json cannot be combined`)
 	}
+	outputSchema, err := loadExecOutputSchema(outputSchemaPath, *streamEvents)
+	if err != nil {
+		return err
+	}
 	if *outputLastMessage != strings.TrimSpace(*outputLastMessage) {
 		return errors.New("usage: universal-code exec --output-last-message <path>; --output-last-message path cannot contain surrounding whitespace")
+	}
+	if outputSchema != nil && *outputLastMessage != "" {
+		schemaFile, schemaErr := os.Stat(outputSchemaPath)
+		outputFile, outputErr := os.Stat(*outputLastMessage)
+		if schemaErr != nil || (outputErr != nil && !errors.Is(outputErr, os.ErrNotExist)) {
+			return apperror.New(apperror.CodeInvalidArgument, "cannot compare --output-schema and --output-last-message paths")
+		}
+		if outputErr == nil && os.SameFile(schemaFile, outputFile) {
+			return apperror.New(apperror.CodeInvalidArgument, "--output-schema and --output-last-message must refer to different files")
+		}
 	}
 	prompt := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if *stdin && (*stdinContext || fs.NArg() != 0) {
@@ -343,6 +367,30 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 		}
 	}
 	result, err := oneShot.Run(ctx, request)
+	var receipt map[string]any
+	if *jsonOutput {
+		// A failed handoff can transition the Run after the result snapshot
+		// was taken. A lookup failure must not mask the original turn error.
+		if run, runErr := a.store.GetRun(ctx, result.RunID); runErr == nil {
+			result.RunStatus = string(run.Status)
+		}
+		receipt = map[string]any{"run_id": result.RunID, "thread_id": result.ThreadID,
+			"status": result.RunStatus, "stop_reason": result.StopReason, "turn_status": result.TurnStatus}
+	}
+	// Schema mode is mutually exclusive with event streaming, so nothing
+	// leaves through a CLI reply sink before this terminal check.
+	if outputSchema != nil {
+		if err := checkExecOutputSchema(outputSchema, result, err); err != nil {
+			// Keep stdout clean while letting automation locate an unfinished
+			// or rejected turn without disclosing its reply.
+			if *jsonOutput && (result.RunID != "" || result.ThreadID != "") {
+				if writeErr := json.NewEncoder(a.errOut).Encode(receipt); writeErr != nil {
+					return fmt.Errorf("%w (write exec recovery receipt: %v)", apperror.Normalize(err), writeErr)
+				}
+			}
+			return err
+		}
+	}
 	var streamErr error
 	if streamDone != nil {
 		close(stop)
@@ -366,24 +414,15 @@ func (a *App) execCommand(ctx context.Context, args []string) error {
 			_, replyWriteErr = fmt.Fprintln(a.errOut, result.Reply)
 		}
 	} else if *jsonOutput {
-		// A failed handoff can transition the Run after the result snapshot
-		// was taken; report the current durable status. A lookup failure
-		// keeps the snapshot and never masks the turn error below.
-		if run, runErr := a.store.GetRun(ctx, result.RunID); runErr == nil {
-			result.RunStatus = string(run.Status)
+		receipt["reply"] = result.Reply
+		receipt["usage"] = map[string]any{
+			"input_tokens":  result.InputTokens,
+			"output_tokens": result.OutputTokens,
+			"total_tokens":  result.TotalTokens,
+			"duration_ms":   result.DurationMs,
+			"turns":         result.TurnCount,
 		}
-		encoder := json.NewEncoder(a.out)
-		replyWriteErr = encoder.Encode(map[string]any{"run_id": result.RunID,
-			"thread_id": result.ThreadID, "status": result.RunStatus,
-			"stop_reason": result.StopReason, "turn_status": result.TurnStatus,
-			"reply": result.Reply,
-			"usage": map[string]any{
-				"input_tokens":  result.InputTokens,
-				"output_tokens": result.OutputTokens,
-				"total_tokens":  result.TotalTokens,
-				"duration_ms":   result.DurationMs,
-				"turns":         result.TurnCount,
-			}})
+		replyWriteErr = json.NewEncoder(a.out).Encode(receipt)
 	} else if result.Reply != "" {
 		_, replyWriteErr = fmt.Fprintln(a.out, result.Reply)
 	}
