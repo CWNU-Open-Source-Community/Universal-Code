@@ -90,6 +90,54 @@ func TestModelRendersLiveCallAndCancelsWithoutQuitting(t *testing.T) {
 	}
 }
 
+func TestPendingQueueHintRecoversWhenCompletionPrecedesSubscriptionClose(t *testing.T) {
+	m, c := newActiveCallTestModel(t)
+	m.WithThreadTurnSubmitter(&controlsProbe{})
+	m.runContext = runContext{Found: true, Run: domain.Run{ID: c.info.RunID, SessionID: m.session.ID},
+		Steering: operatorSteeringContext{ShowDrainHint: true, Pending: 1}}
+	wait := m.startLiveSubscription(c.subscription)
+	c.subscription.events <- application.ActiveCallEvent{
+		Version: application.ActiveCallEnvelopeVersion, Sequence: 2, Type: application.ActiveCallCancelRequestedEvent,
+		Call: c.info, CreatedAt: time.Now().UTC(),
+	}
+	c.subscription.events <- application.ActiveCallEvent{
+		Version: application.ActiveCallEnvelopeVersion, Sequence: 3, Type: application.ActiveCallCompletedEvent,
+		Call: c.info, Outcome: llm.OutcomeSuccess, CreatedAt: time.Now().UTC(),
+	}
+	for _, state := range []string{"connecting", "streaming", "cancelling"} {
+		if m.live.State != state || !strings.Contains(m.contextFooter(), "F3 queue") {
+			t.Fatalf("unexpected live state or idle hint during %s: %+v, %q", state, m.live, m.contextFooter())
+		}
+		_, wait = m.Update(wait())
+	}
+	if m.live.State != "completed" || wait == nil {
+		t.Fatalf("completion was not received before channel close: %+v", m.live)
+	}
+	// The action settles before the last channel read. That read now belongs
+	// to the previous generation and cannot clear the connection flag.
+	m.actionCancel = func() {}
+	m.Update(actionDoneMsg{sourceSession: m.session.ID, result: actionResult{session: m.session, runContext: m.runContext}})
+	m.Update(wait())
+	if m.live.Connected || m.liveSubscription != nil || !strings.Contains(m.contextFooter(), "run steer drain "+c.info.RunID) {
+		t.Fatalf("completed call still hides the idle queue: %+v, %q", m.live, m.contextFooter())
+	}
+}
+
+func TestSessionRegistryCancelReceiptWithoutLocalLiveView(t *testing.T) {
+	m, c := newActiveCallTestModel(t)
+	m.WithThreadTurnSubmitter(&controlsProbe{})
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if cmd == nil || !m.cancelPending || m.live.Info.AttemptID != "" {
+		t.Fatal("expected an exact registry cancellation without a local live view")
+	}
+	receipt := cmd().(activeCallCancelDoneMsg)
+	m.Update(receipt)
+	if !receipt.exact || m.cancelPending || m.live.Info.AttemptID != c.info.AttemptID ||
+		m.live.State != "cancelling" || m.status != "model cancellation requested" {
+		t.Fatalf("registry cancellation receipt lost: %q, %+v", m.status, m.live)
+	}
+}
+
 func TestModelReportsDroppedLiveSubscriber(t *testing.T) {
 	model, controller := newActiveCallTestModel(t)
 	model.busy = true

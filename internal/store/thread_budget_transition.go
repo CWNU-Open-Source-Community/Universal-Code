@@ -9,6 +9,11 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 )
 
+func threadCheckpointBudgetExhausted(run domain.Run, cp domain.SupervisorCheckpoint) bool {
+	return cp.NextTurn > run.Budget.MaxTurns || (run.Budget.MaxTokens > 0 && cp.TotalTokens >= run.Budget.MaxTokens) ||
+		(run.Budget.TimeoutSeconds > 0 && cp.ExecutionMillis >= run.Budget.TimeoutSeconds*1000)
+}
+
 // AdvanceThreadRunForExhaustedBudget retires only a proven exhausted, idle
 // execution epoch. It does not refill its budget or authorize its successor.
 func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, threadID, runID, requestedBy string) (domain.Run, bool, error) {
@@ -41,7 +46,7 @@ func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, th
 	if err != nil {
 		return run, false, err
 	}
-	if !found || !(cp.NextTurn > run.Budget.MaxTurns || (run.Budget.MaxTokens > 0 && cp.TotalTokens >= run.Budget.MaxTokens) || (run.Budget.TimeoutSeconds > 0 && cp.ExecutionMillis >= run.Budget.TimeoutSeconds*1000)) {
+	if !found || !threadCheckpointBudgetExhausted(run, cp) {
 		return run, false, nil
 	}
 	if err := requireThreadLifecycleRunQuiescentTx(ctx, tx, runID, time.Now().UTC()); err != nil {

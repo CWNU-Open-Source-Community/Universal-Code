@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
@@ -149,10 +151,18 @@ func TestPickerDefaultsToBoundedRunListAndOpensExactRun(t *testing.T) {
 			t.Fatalf("Run picker snapshot missing %q:\n%s", want, snapshot)
 		}
 	}
+	controls := &controlsProbe{}
+	picker.WithThreadTurnSubmitter(controls)
+	picker.callPaint = &callPaint{}
+	picker.Update(tea.WindowSizeMsg{Width: 36, Height: 16})
 	model, err := picker.SelectedRunModel(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !model.hasTerminalSize || model.callPaint != picker.callPaint || model.turns.submitter != controls {
+		t.Fatal("Run lost the measured viewport, output writer or Thread controls")
+	}
+	checkTerminalFrame(t, model.View(), 36, 16, "F3 queue")
 	projection, found := model.CurrentRunProjection()
 	if !found || projection.RunID != run.ID || projection.SessionID != run.SessionID ||
 		model.activeCalls != controller {

@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
@@ -235,13 +237,15 @@ var _ = session.NewManager
 
 type capturingScriptExecutor struct {
 	invocations []hooks.ScriptInvocation
+	deny        func(hooks.ScriptInvocation) bool
 }
 
 func (c *capturingScriptExecutor) ExecuteScript(_ context.Context,
 	invocation hooks.ScriptInvocation,
 ) (hooks.ScriptOutput, error) {
 	c.invocations = append(c.invocations, invocation)
-	return hooks.ScriptOutput{ProtocolVersion: hooks.ProtocolVersion}, nil
+	return hooks.ScriptOutput{ProtocolVersion: hooks.ProtocolVersion,
+		Denied: c.deny != nil && c.deny(invocation)}, nil
 }
 
 func promptScriptEngine(t *testing.T, executor hooks.ScriptExecutor) *hooks.Engine {
@@ -257,6 +261,71 @@ func promptScriptEngine(t *testing.T, executor hooks.ScriptExecutor) *hooks.Engi
 		t.Fatal(err)
 	}
 	return engine
+}
+
+func TestThreadPromptHookDeniesSourceScopeBeforeReservation(t *testing.T) {
+	ctx := t.Context()
+	base := openPromptHookStore(t, "prompt-workspace.db")
+	ws := store.WorkspaceRecord{ID: "workspace-prompt", Name: "prompt", RootPath: t.TempDir()}
+	if err := base.SaveWorkspace(ctx, ws); err != nil {
+		t.Fatal(err)
+	}
+	_, run, err := application.NewRunService(base).Create(ctx, application.CreateRunRequest{
+		Goal: "test workspace policy", WorkspaceID: ws.ID, Profile: "review", Interactive: true,
+		ModelRoute: "lifecycle-test/model", Budget: domain.Budget{MaxTurns: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspaceRule := func(inv hooks.ScriptInvocation) bool { return inv.WorkspaceID == ws.ID }
+	for _, tc := range []struct {
+		name, actor string
+		deny        func(hooks.ScriptInvocation) bool
+	}{
+		{"tui-workspace", "tui_operator", workspaceRule},
+		{"cli-workspace", "cli_thread_operator", workspaceRule},
+		{"tui-run", "tui_operator", func(inv hooks.ScriptInvocation) bool { return inv.RunID == run.ID }},
+		{"tui-session", "tui_operator", func(inv hooks.ScriptInvocation) bool {
+			var payload hooks.UserPromptSubmitPayload
+			return json.Unmarshal(inv.Payload, &payload) == nil && payload.SessionID == run.SessionID
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			actor := tc.actor
+			executor := &capturingScriptExecutor{deny: tc.deny}
+			engine := promptScriptEngine(t, executor)
+			intent := domain.ThreadMessageIntentRequest{ThreadID: domain.InitialThreadID(run.ID),
+				Content: "scoped denial", OperationKey: "prompt-scope-" + tc.name, RequestedBy: actor}
+			var err error
+			var wantRun, wantSession string
+			if actor == "tui_operator" {
+				wantRun, wantSession = run.ID, run.SessionID
+				execution := application.NewRunExecutionHandoffService(base, llm.NewDefaultRouter(), policy.NewDefaultChecker())
+				turns := application.NewThreadTurnService(base, application.NewRunLifecycleControlService(base), execution).WithLifecycleHooks(engine)
+				_, err = turns.Execute(ctx, application.ExecuteThreadTurnRequest{Version: domain.ThreadMessageProtocolVersion,
+					ThreadID: intent.ThreadID, Content: intent.Content, OperationKey: intent.OperationKey, RequestedBy: actor}.WithTerminalSubmission(run.SessionID, nil))
+			} else {
+				_, err = application.NewThreadService(base).WithLifecycleHooks(engine).Submit(ctx, application.SubmitThreadMessageRequest{
+					Version: domain.ThreadMessageProtocolVersion, ThreadID: intent.ThreadID, Content: intent.Content,
+					OperationKey: intent.OperationKey, RequestedBy: actor})
+			}
+			if apperror.CodeOf(err) != apperror.CodePolicyDenied || len(executor.invocations) != 1 {
+				t.Fatalf("expected a single scoped denial, got %v and %d hook calls", err, len(executor.invocations))
+			}
+			inv := executor.invocations[0]
+			var payload hooks.UserPromptSubmitPayload
+			if err := json.Unmarshal(inv.Payload, &payload); err != nil {
+				t.Fatal(err)
+			}
+			if inv.WorkspaceID != ws.ID || inv.RunID != wantRun || payload.RunID != wantRun ||
+				payload.SessionID != wantSession || payload.ThreadID != intent.ThreadID {
+				t.Fatalf("unexpected prompt scope: workspace=%q run=%q payload=%+v", inv.WorkspaceID, inv.RunID, payload)
+			}
+			if _, found, err := base.InspectThreadMessageIntent(ctx, intent); err != nil || found {
+				t.Fatalf("denied intent persisted: found=%t err=%v", found, err)
+			}
+		})
+	}
 }
 
 func TestUserPromptSubmitPayloadCarriesSurfaceIdentity(t *testing.T) {
@@ -463,5 +532,40 @@ func TestUserPromptSubmitCommittedReplaySurvivesPolicyChange(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A denied current-turn edit is editable again, not an uncertain delivery. An
+// explicit retry after the policy changes still submits to the original target.
+func TestPinnedCurrentCorrectionPolicyDenyThenExplicitRetry(t *testing.T) {
+	ctx := t.Context()
+	db := openPromptHookStore(t, "current-policy.db")
+	run := promptHookRun(t, db, "correct the running task")
+	run, err := application.NewRunService(db).Start(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := db.AcquireRunExecutionLease(ctx, domain.AcquireRunExecutionLeaseRequest{RunID: run.ID, OwnerID: "tui-policy-test", TTL: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn, err := db.BeginSupervisorTurn(ctx, lease.Lease, "original input")
+	if err != nil {
+		t.Fatal(err)
+	}
+	audit := &promptHookAuditSink{}
+	service := application.NewSessionMessageSubmissionService(db).WithLifecycleHooks(promptHookEngine(t, audit, hooks.ActionDeny))
+	req := application.SubmitSessionMessageRequest{Version: domain.SessionMessageSubmissionProtocolVersion, SessionID: run.SessionID, OperationKey: "pinned-policy-correction", RequestedBy: "tui_operator", Content: "tests only", DeliveryMode: domain.OperatorSteeringCurrentTurn, CurrentTarget: &domain.CurrentSteeringTarget{ThreadID: domain.InitialThreadID(run.ID), RunID: run.ID, AttemptID: turn.Checkpoint.AttemptID}}
+	_, err = service.Submit(ctx, req)
+	if apperror.CodeOf(err) != apperror.CodePolicyDenied || !errors.Is(err, domain.ErrCurrentSteeringNotAccepted) {
+		t.Fatalf("wrong refusal: %v", err)
+	}
+	if _, found, err := db.InspectOperatorSteeringOperation(ctx, run.SessionID, req.OperationKey); err != nil || found {
+		t.Fatalf("rejected correction was persisted: %v %v", found, err)
+	}
+	service.WithLifecycleHooks(promptHookEngine(t, audit, hooks.ActionRecord))
+	accepted, err := service.Submit(ctx, req)
+	if err != nil || accepted.Replayed || accepted.Message.TargetAttemptID != turn.Checkpoint.AttemptID || len(audit.records) != 2 {
+		t.Fatalf("wrong explicit retry: %+v (%v), hook executions %d", accepted, err, len(audit.records))
 	}
 }

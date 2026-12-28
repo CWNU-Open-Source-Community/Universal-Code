@@ -548,6 +548,7 @@
         "thread_message_intent_request.v1",
         "thread_model_route_operation.v1",
         "thread_model_route_request.v1",
+        "thread_observed_run.v1",
         "thread_peer_operation.v1",
         "thread_peer_request.v1",
         "thread_question_reply.v1",

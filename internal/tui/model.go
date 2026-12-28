@@ -42,6 +42,8 @@ type Model struct {
 	busy               bool
 	width              int
 	height             int
+	hasTerminalSize    bool
+	callPaint          *callPaint
 	focus              focusArea
 	messageScroll      int
 	selectedTool       int
@@ -70,14 +72,21 @@ type Model struct {
 	actionCancel       context.CancelFunc
 	liveSubscription   ActiveCallSubscription
 	cancelPending      bool
+
+	controls            threadControlsState
+	turns               threadInputState
+	pendingSteeringKey  string
+	steeringDraftEdited bool
 }
 
 type actionDoneMsg struct {
-	result actionResult
-	err    error
+	sourceSession string
+	result        actionResult
+	err           error
 }
 
 type steeringQueuedMsg struct {
+	key    string
 	result domain.OperatorSteeringEnqueueResult
 	err    error
 }
@@ -190,6 +199,7 @@ type operatorSteeringContext struct {
 }
 
 type operatorSteeringMetadata struct {
+	Prepared  bool
 	ID        string
 	Sequence  int64
 	Status    domain.OperatorSteeringStatus
@@ -261,7 +271,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.runStateStore == nil || !m.runContext.Found || m.runContext.Run.Terminal() {
 		return textinput.Blink
 	}
-	return tea.Batch(textinput.Blink, m.scheduleRunEventPoll(tuiEventPollInterval))
+	return tea.Batch(textinput.Blink, m.scheduleRunEventPoll(tuiEventPollInterval), m.observeRunActiveCall())
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -278,7 +288,30 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case activeCallCancelDoneMsg:
 		m.handleActiveCallCancelDone(msg)
 		return m, nil
+	case currentResult:
+		return m, m.finishCurrent(msg)
+	case currentThreadLookup:
+		return m, m.afterCurrentThreadLookup(msg)
+	case queueListResult:
+		m.applyMessageQueue(msg)
+		return m, nil
+	case withdrawResult:
+		m.finishWithdrawal(msg)
+		return m, nil
+	case threadResolvedMsg:
+		return m, m.afterThreadLookup(msg)
+	case threadReceiptMsg:
+		return m, m.afterThreadReceipt(msg)
+	case threadSnapshotMsg:
+		return m, m.afterThreadSnapshot(msg)
 	case steeringQueuedMsg:
+		if msg.key == "" || msg.key != m.pendingSteeringKey {
+			return m, nil
+		}
+		if msg.err == nil && !m.steeringDraftEdited {
+			m.input.SetValue("")
+		}
+		m.pendingSteeringKey, m.steeringDraftEdited = "", false
 		if msg.err != nil {
 			m.status = "queue error: " + msg.err.Error()
 			return m, nil
@@ -287,8 +320,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			msg.result.Message.ID, msg.result.Message.Sequence)
 		return m, nil
 	case actionDoneMsg:
-		m.stopLiveTracking(msg.err)
 		m.busy = false
+		// A projection refresh does not own a reopened Run's subscription.
+		if m.turns.liveKey == "" && (m.actionCancel != nil || !m.controlBarVisible()) {
+			m.stopLiveTracking(msg.err)
+		}
+		if msg.sourceSession != "" && msg.sourceSession != m.session.ID {
+			return m, nil
+		}
 		if msg.err != nil {
 			m.status = "error: " + msg.err.Error()
 			return m, nil
@@ -296,9 +335,40 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyActionResult(msg.result)
 		return m, nil
 	case tea.WindowSizeMsg:
+		m.hasTerminalSize = msg.Width > 0 && msg.Height > 0
 		m.resize(msg.Width, msg.Height)
 	case tea.KeyMsg:
 		if terminalTooSmall(m.width, m.height) && msg.Type != tea.KeyCtrlC && msg.Type != tea.KeyCtrlX {
+			return m, nil
+		}
+		if m.controls.panel {
+			// The queue hides live model identity. Never cancel a hidden call.
+			if msg.Type == tea.KeyCtrlX {
+				m.controls.panel = false
+				m.controls.listStamp = ""
+				m.status = "queue closed; view the model call before cancelling"
+				return m, nil
+			}
+			if msg.Type != tea.KeyCtrlC {
+				return m, m.panelKey(msg)
+			}
+		}
+		// IME commits and bracketed paste deliver rune strings; even when a
+		// string spells "enter" or "ctrl+x" it is text, not a key event.
+		if !m.controls.panel && !m.editDetailOpen && m.focus == focusInput && msg.Type == tea.KeyRunes && !msg.Alt {
+			return m, m.updateInput(msg)
+		}
+		if !m.editDetailOpen && !msg.Alt {
+			switch msg.Type {
+			case tea.KeyF2:
+				return m, m.steerCurrent()
+			case tea.KeyF3:
+				return m, m.loadMessageQueue()
+			}
+		}
+		if m.focus == focusInput && msg.Type == tea.KeyEnter && m.controls.current.key != "" &&
+			(m.controls.wait || m.input.Value() == m.controls.current.text) {
+			m.status = "current-turn receipt pending; F2 checks the original correction"
 			return m, nil
 		}
 		if m.editDetailOpen {
@@ -328,12 +398,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "ctrl+c", "esc":
-			if m.busy {
+			if m.actionRunning() {
 				m.status = "action running; Ctrl+X cancels the model call"
 				return m, nil
 			}
 			return m, tea.Quit
 		case "ctrl+x":
+			// A refresh is busy without owning a turn. Never fall through to
+			// the legacy wait-for-next-call path in a Thread-enabled Run.
+			if m.turns.submitter != nil && (m.turns.threadID != "" || m.controlBarVisible() || len(m.turns.active) > 0 || !m.busy) {
+				return m, m.cancelVisibleThreadCall()
+			}
 			if m.activeCalls == nil {
 				m.status = "active call control unavailable"
 				return m, nil
@@ -349,14 +424,25 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ToggleFocus()
 			return m, nil
 		}
-		if m.busy {
+		if m.focus == focusInput && msg.String() == "enter" &&
+			(m.pendingSteeringKey != "" || m.turns.pending != "") {
+			m.status = "waiting for message receipt"
+			return m, nil
+		}
+		if m.focus == focusInput && msg.String() == "enter" && m.turns.submitter != nil {
+			input := m.input.Value()
+			trimmed := strings.TrimSpace(input)
+			if trimmed != "" && !strings.HasPrefix(trimmed, "/") {
+				return m, m.beginThreadInput(input)
+			}
+		}
+		if m.actionRunning() {
 			if m.focus == focusInput && msg.String() == "enter" {
 				value := m.input.Value()
-				m.input.SetValue("")
 				if strings.TrimSpace(value) == "" {
 					return m, nil
 				}
-				if strings.HasPrefix(value, "/") {
+				if strings.HasPrefix(strings.TrimSpace(value), "/") {
 					m.status = "slash commands are unavailable while an action is running"
 					return m, nil
 				}
@@ -365,10 +451,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.status = "queueing operator guidance..."
-				return m, m.enqueueSteeringCmd(value)
+				m.pendingSteeringKey = idgen.New("tui-steering")
+				m.steeringDraftEdited = false
+				return m, m.enqueueSteeringCmd(value, m.pendingSteeringKey)
 			}
 			if m.focus == focusInput {
-				m.input, cmd = m.input.Update(msg)
+				cmd = m.updateInput(msg)
 				return m, cmd
 			}
 			m.status = "busy; waiting for current action"
@@ -447,13 +535,31 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	if m.focus == focusInput {
-		m.input, cmd = m.input.Update(msg)
+		cmd = m.updateInput(msg)
 	}
 	return m, cmd
 }
 
-func (m *Model) View() string {
-	return m.Snapshot()
+// Keep edits made while the store is acknowledging an earlier draft. Even an
+// edit back to the same content belongs to the operator, not to that receipt.
+func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
+	var before string
+	if m.controls.current.key != "" || m.pendingSteeringKey != "" || m.turns.pending != "" || m.turns.retry.key != "" {
+		before = m.input.Value()
+	}
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	if m.controls.current.key != "" && before != m.input.Value() {
+		m.controls.edited = true
+	}
+	if m.pendingSteeringKey != "" && before != m.input.Value() {
+		m.steeringDraftEdited = true
+	}
+	if before != m.input.Value() && (m.turns.pending != "" || m.turns.retry.key != "") {
+		m.turns.edited = true
+		m.turns.retry = threadIntent{}
+	}
+	return cmd
 }
 
 func (m *Model) resize(width, height int) {
@@ -469,12 +575,28 @@ func (m *Model) resize(width, height int) {
 	}
 }
 
-func (m *Model) Snapshot() string {
+func (m *Model) View() string {
+	mark := ""
+	if m.callPaint != nil && m.hasTerminalSize && !m.controls.panel && !m.editDetailOpen && m.controlBarVisible() {
+		if label := m.visibleCallLabel(); label != "" {
+			mark = m.callPaint.marker(m.live.Info, label)
+		}
+	}
+	return m.render(mark)
+}
+
+func (m *Model) Snapshot() string { return m.render("") }
+
+func (m *Model) render(mark string) string {
 	if terminalTooSmall(m.width, m.height) {
-		if m.busy && m.activeCalls != nil && m.width > 0 && m.height > 0 {
+		if m.activeCalls != nil && m.width > 0 && m.height > 0 && !m.controls.panel &&
+			(m.busy && !m.controlBarVisible() || m.callWasShown()) {
 			return ansi.Truncate("Ctrl+X: cancel | resize terminal", m.width, "")
 		}
 		return resizeNotice(m.width, m.height)
+	}
+	if m.controls.panel {
+		return m.messageQueueView()
 	}
 	if m.editDetailOpen {
 		return m.renderEditDetailScreen()
@@ -486,14 +608,24 @@ func (m *Model) Snapshot() string {
 			m.runContext.Run.ID, m.runContext.Run.Status, m.runContext.Mode.Surface,
 			m.runContext.Mode.Phase, m.session.ID, m.session.Route)
 	}
+	if m.controlBarVisible() && m.visibleCallLabel() != "" {
+		headerText = m.visibleCallLabel() + " | " + headerText
+	}
 	header := bar(headerStyle, width, headerText)
+	if mark != "" {
+		header = markCallLabel(header, headerText, m.visibleCallLabel(), mark)
+	}
 	inputPrefix := "> "
 	if m.focus == focusTools {
 		inputPrefix = "  "
 	}
 	input := inputStyle.Width(width).Render(ansi.Truncate(inputPrefix+m.input.View(), width-inputStyle.GetHorizontalFrameSize(), ""))
 	status := bar(statusStyle, width, m.statusLine())
-	footer := bar(footerStyle, width, m.contextFooter())
+	help := m.contextFooter()
+	footer := bar(footerStyle, width, help)
+	if mark != "" {
+		footer = markCallLabel(footer, help, m.visibleCallLabel(), mark)
+	}
 	return lipgloss.JoinVertical(lipgloss.Left, header, m.renderBody(), input, status, footer)
 }
 
@@ -921,20 +1053,20 @@ func (m *Model) submitCmdContext(ctx context.Context, input string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.submitAction(ctx, sess, input, m.sessionManager.SendTerminalInput)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
-func (m *Model) enqueueSteeringCmd(input string) tea.Cmd {
+func (m *Model) enqueueSteeringCmd(input, key string) tea.Cmd {
 	run := m.runContext.Run
 	stateStore := m.runStateStore
 	return func() tea.Msg {
 		result, err := stateStore.EnqueueOperatorSteering(context.Background(),
 			domain.EnqueueOperatorSteeringRequest{
 				RunID: run.ID, SessionID: run.SessionID, Content: input,
-				OperationKey: idgen.New("tui-steering"), RequestedBy: "tui_operator",
+				OperationKey: key, RequestedBy: "tui_operator",
 			})
-		return steeringQueuedMsg{result: result, err: err}
+		return steeringQueuedMsg{key: key, result: result, err: err}
 	}
 }
 
@@ -942,7 +1074,7 @@ func (m *Model) refreshCmd(status string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.refreshAction(context.Background(), sess, status, "")
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -950,7 +1082,7 @@ func (m *Model) approveToolCmd(id string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.approveAction(context.Background(), sess, id)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -958,7 +1090,7 @@ func (m *Model) approveToolForSessionCmd(id string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.approveForSessionAction(context.Background(), sess, id)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -966,7 +1098,7 @@ func (m *Model) denyToolCmd(id string, reason string) tea.Cmd {
 	sess := m.session
 	return func() tea.Msg {
 		result, err := m.denyAction(context.Background(), sess, id, reason)
-		return actionDoneMsg{result: result, err: err}
+		return actionDoneMsg{sourceSession: sess.ID, result: result, err: err}
 	}
 }
 
@@ -1017,11 +1149,17 @@ func (m *Model) applyActionResult(result actionResult) {
 	if len(m.runContext.FileEdits) > 0 {
 		oldEditID = m.runContext.FileEdits[m.selectedEdit].Preview.ID
 	}
+	if m.session.ID != result.session.ID {
+		m.controls = threadControlsState{}
+		m.closeLiveSubscription()
+		m.live = activeCallView{}
+	}
 	m.session = result.session
 	m.messages = result.messages
 	m.toolRuns = result.toolRuns
 	m.workspace = result.workspace
 	m.runContext = result.runContext
+	m.turns.queued.observe(m.runContext)
 	m.status = result.status
 	target := result.selectedToolID
 	if target == "" {
@@ -1310,7 +1448,10 @@ func (m *Model) renderWorkspace(width int, height int) string {
 }
 
 func Run(model *Model) error {
-	_, err := tea.NewProgram(model, tea.WithAltScreen()).Run()
+	output := newCallOutput()
+	model.callPaint = output.paint
+	defer model.closeLiveSubscription()
+	_, err := tea.NewProgram(model, tea.WithAltScreen(), tea.WithOutput(output)).Run()
 	return err
 }
 
@@ -1391,8 +1532,8 @@ func (m *Model) statusLine() string {
 	if m.focus == focusTools {
 		focus = "activity:" + string(m.activityView)
 	}
-	parts := []string{m.status, "focus=" + focus}
-	if m.busy {
+	parts := []string{m.turns.queued.visibleStatus(m.status), "focus=" + focus}
+	if m.actionRunning() {
 		parts = append(parts, "busy")
 	}
 	if live := m.live.summary(); live != "" {
@@ -1555,7 +1696,7 @@ func loadOperatorSteeringContext(ctx context.Context, stateStore RunStateStore,
 		}
 		result.Messages[index] = operatorSteeringMetadata{
 			ID: value.ID, Sequence: value.Sequence, Status: value.Status,
-			CreatedAt: value.CreatedAt,
+			CreatedAt: value.CreatedAt, Prepared: value.Prepared,
 		}
 	}
 	return result, nil

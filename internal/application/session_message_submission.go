@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
@@ -35,12 +36,13 @@ func (s *SessionMessageSubmissionService) WithLifecycleHooks(
 }
 
 type SubmitSessionMessageRequest struct {
-	Version      string
-	SessionID    string
-	Content      string
-	OperationKey string
-	RequestedBy  string
-	DeliveryMode domain.OperatorSteeringDeliveryMode
+	CurrentTarget *domain.CurrentSteeringTarget
+	Version       string
+	SessionID     string
+	Content       string
+	OperationKey  string
+	RequestedBy   string
+	DeliveryMode  domain.OperatorSteeringDeliveryMode
 }
 
 type SubmitSessionMessageResult struct {
@@ -104,7 +106,7 @@ func (s *SessionMessageSubmissionService) Submit(ctx context.Context,
 		return SubmitSessionMessageResult{}, apperror.New(
 			apperror.CodeFailedPrecondition, "Session is not bound to a Run")
 	}
-	if run.SessionID != linkedSession.ID {
+	if run.SessionID != linkedSession.ID || (request.CurrentTarget != nil && run.ID != request.CurrentTarget.RunID) {
 		return SubmitSessionMessageResult{}, apperror.New(
 			apperror.CodeConflict, "Session and Run binding changed")
 	}
@@ -124,6 +126,11 @@ func (s *SessionMessageSubmissionService) Submit(ctx context.Context,
 			run.ID, mission.WorkspaceID, hooks.BuildUserPromptSubmitPayload(
 				hooks.UserPromptSubmitPayload{SessionID: linkedSession.ID, RunID: run.ID,
 					Content: content})); err != nil {
+			// Only an explicit denial at this pre-write boundary proves this
+			// attempt was not admitted. Availability/transport errors stay unknown.
+			if request.CurrentTarget != nil && apperror.CodeOf(err) == apperror.CodePolicyDenied {
+				return SubmitSessionMessageResult{}, apperror.Wrap(apperror.CodePolicyDenied, err.Error(), errors.Join(err, domain.ErrCurrentSteeringNotAccepted))
+			}
 			return SubmitSessionMessageResult{}, err
 		}
 	}
@@ -131,7 +138,7 @@ func (s *SessionMessageSubmissionService) Submit(ctx context.Context,
 		domain.EnqueueOperatorSteeringRequest{
 			RunID: run.ID, SessionID: linkedSession.ID, Content: content,
 			OperationKey: operationKey, RequestedBy: requestedBy,
-			DeliveryMode: request.DeliveryMode,
+			DeliveryMode: request.DeliveryMode, CurrentTarget: request.CurrentTarget,
 		})
 	if err != nil {
 		return SubmitSessionMessageResult{}, apperror.Normalize(err)

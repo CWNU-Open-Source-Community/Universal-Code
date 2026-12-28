@@ -61,7 +61,7 @@ func TestTerminalIndependentAnswersDoNotDisableUnattendedGuard(t *testing.T) {
 		path, phase string
 		guarded     bool
 	}{
-		{"enter", "deliver", false}, {"submit", "deliver", true}, {"send", "deliver", true}, {"direct", "deliver", true},
+		{"enter", "deliver", false}, {"fallback", "deliver", false}, {"submit", "deliver", true}, {"send", "deliver", true}, {"direct", "deliver", true},
 		{"enter", "plan", true}, {"enter-list", "deliver", false},
 	} {
 		t.Run(tc.path+"_"+tc.phase, func(t *testing.T) {
@@ -91,20 +91,29 @@ func TestTerminalIndependentAnswersDoNotDisableUnattendedGuard(t *testing.T) {
 				t.Fatal(err)
 			}
 			runner := application.NewAgentRunner(st, router, checker)
+			if tc.path == "fallback" {
+				model.WithThreadTurnSubmitter(&tuiThreadProbe{})
+			}
 			inputs := []string{"What is 2+2?", "What is 6-2?", "What is 8/2?"}
 			if p.lists {
 				inputs = []string{"List the project root.", "Recheck its directory entries.", "Did the directory contents change?"}
 			}
 			for _, input := range inputs {
 				switch tc.path {
-				case "enter", "enter-list":
+				case "enter", "enter-list", "fallback":
 					model.input.SetValue(input)
 					_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
 					if cmd == nil {
 						t.Fatal("Enter did not submit")
 					}
+					if tc.path == "fallback" {
+						_, cmd = model.Update(cmd())
+						if cmd == nil {
+							t.Fatal("unbound Thread lookup did not submit the original Session input")
+						}
+					}
 					done, ok := cmd().(actionDoneMsg)
-					if !ok || done.err != nil {
+					if !ok || done.err != nil || done.sourceSession != sess.ID {
 						t.Fatalf("submit = %+v", done)
 					}
 					model.Update(done)

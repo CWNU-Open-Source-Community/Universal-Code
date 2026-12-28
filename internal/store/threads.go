@@ -671,6 +671,9 @@ func (s *SQLiteStore) ensureThreadSuccessor(ctx context.Context, threadID,
 			}
 			return threadRecord, accepted, false, tx.Commit()
 		}
+		if err := checkObservedThreadRunTx(ctx, tx, threadRecord, messageIntent.ObservedRunID); err != nil {
+			return domain.Thread{}, domain.Run{}, false, err
+		}
 	}
 	if threadRecord.Status != domain.ThreadActive {
 		return domain.Thread{}, domain.Run{}, false, apperror.New(

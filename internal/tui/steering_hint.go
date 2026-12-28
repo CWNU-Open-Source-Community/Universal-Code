@@ -42,9 +42,15 @@ var shellRunID = regexp.MustCompile(`^run-[A-Za-z0-9_-]+$`)
 func (m *Model) contextFooter() string {
 	q := m.runContext.Steering
 	available := m.width - footerStyle.GetHorizontalFrameSize()
-	if m.busy || m.eventPollError || !m.runContext.Found || !q.ShowDrainHint {
+	// A local Thread turn or a live call observed on reopen can start after
+	// the last durable snapshot identified the queue as idle.
+	running := m.actionRunning() || m.live.Connected
+	if running || m.eventPollError || !m.runContext.Found || !q.ShowDrainHint {
+		if m.controlBarVisible() {
+			return m.threadControlsHelp()
+		}
 		help := footerHelp(m.width)
-		if m.busy && m.activeCalls != nil && len(help) > available {
+		if running && m.activeCalls != nil && len(help) > available {
 			return "Tab | Ctrl+X cancel"
 		}
 		return help

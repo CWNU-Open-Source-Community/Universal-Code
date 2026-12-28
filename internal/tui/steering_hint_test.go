@@ -122,3 +122,26 @@ func TestPendingTUIQueueFooterAcrossResizes(t *testing.T) {
 	m.busy = true
 	checkTerminalFrame(t, m.View(), 24, 12, "Tab", "Ctrl+X")
 }
+
+func TestPendingTUIQueueHintWithThreadControls(t *testing.T) {
+	h, _ := newControlsModel(t)
+	m := h.m
+	m.runContext.Steering = operatorSteeringContext{ShowDrainHint: true, Pending: 1}
+	h.write("next draft")
+	live := m.live
+	m.live = activeCallView{}
+	// The Thread owner can be busy before discovery sees its first call.
+	checkTerminalFrame(t, m.View(), m.width, m.height, "F2 current", "F3 queue", "next draft")
+	delete(m.turns.active, m.turns.liveKey)
+	m.turns.liveKey = ""
+
+	// A reopened Run can also have a live call without a local owner.
+	m.live = live
+	checkTerminalFrame(t, m.View(), m.width, m.height, "Ctrl+X cancel", "F3 queue")
+	m.live = activeCallView{}
+	checkTerminalFrame(t, m.View(), m.width, m.height, "1 queued; CLI: universal-code run steer drain run-old", "next draft")
+	m.Update(tea.WindowSizeMsg{Width: 24, Height: 10})
+	checkTerminalFrame(t, m.View(), 24, 10, "1 queued; use CLI")
+	m.eventPollError = true
+	checkTerminalFrame(t, m.View(), 24, 10, "Tab", "Ctrl+X", "F3 queue")
+}
