@@ -113,8 +113,7 @@ func (s *MonetaryBudgetService) SettleModelCall(ctx context.Context, runID, scop
 	if s == nil || s.store == nil {
 		return domain.MonetaryUsage{}, nil
 	}
-	if usage.Validate() != nil || (usage.InputTokens == 0 && usage.OutputTokens == 0) ||
-		(usage.TotalTokens > usage.InputTokens && usage.TotalTokens-usage.InputTokens > usage.OutputTokens) {
+	if !usage.TokensKnownForPricing() {
 		return s.SettleUnknownModelCall(ctx, runID, scope, attempt)
 	}
 	actual := int64(math.MaxInt64)

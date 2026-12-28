@@ -135,3 +135,25 @@ func TestTodoTransitionUsageUsesSubcommandNames(t *testing.T) {
 		}
 	}
 }
+
+func TestTodoCLIOptionTerminatorDoesNotBecomePartOfTitle(t *testing.T) {
+	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
+	created, stderr, code := executeTestCommand(t, "run", "create", "CLI argument boundaries", "--profile", "code")
+	runID := runIDPattern.FindString(created)
+	if code != 0 || runID == "" {
+		t.Fatalf("run create: %s %s", created, stderr)
+	}
+	// The first -- is a flag value, the second ends option parsing, and
+	// the third is literal title text. Read back the persisted item.
+	created, stderr, code = executeTestCommand(t, "todo", "create", "--description", "--", runID,
+		"--priority", "high", "--", "--priority", "--", "two  words")
+	itemID := workItemIDPattern.FindString(created)
+	if code != 0 || itemID == "" {
+		t.Fatalf("todo create: %s %s", created, stderr)
+	}
+	shown, stderr, code := executeTestCommand(t, "todo", "show", itemID)
+	if code != 0 || !strings.Contains(shown, "\ntitle: --priority -- two  words\n") ||
+		!strings.Contains(shown, "\npriority: high\n") || !strings.Contains(shown, "\ndescription: --\n") {
+		t.Fatalf("todo show: %s %s", shown, stderr)
+	}
+}

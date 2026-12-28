@@ -975,6 +975,10 @@ func applyWorkspaceReplacements(text string, replacements []toolgateway.Workspac
 					hint = suggestion
 				}
 			}
+			hint += workspacePatchBatchHint(text, replacements, i)
+			if i > 0 {
+				hint += fmt.Sprintf(" Draft matched through edit %d. Split there only if that group stands alone, then refresh the text and hash.", i)
+			}
 			return "", apperror.New(apperror.CodeConflict, fmt.Sprintf(
 				"workspace patch replacement %d of %d expected %d occurrence(s), found %d after earlier replacements. No changes were written. %s",
 				i+1, len(replacements), replacement.ExpectedOccurrences, count, hint))
@@ -982,6 +986,28 @@ func applyWorkspaceReplacements(text string, replacements []toolgateway.Workspac
 		text = strings.ReplaceAll(text, replacement.OldText, replacement.NewText)
 	}
 	return text, nil
+}
+
+// Probe independent anchors in the same draft, without running speculative
+// edits. A later replacement may legitimately depend on an earlier one.
+func workspacePatchBatchHint(draft string, edits []toolgateway.WorkspaceReplacement, failed int) string {
+	const maxScan = 8 << 20
+	budget := maxScan
+	var counts []string
+	for i := failed + 1; i < len(edits) && len(counts) < 4; i++ {
+		edit := edits[i]
+		budget -= len(draft) + len(edit.OldText)
+		if budget < 0 {
+			break
+		}
+		if n := strings.Count(draft, edit.OldText); n != edit.ExpectedOccurrences {
+			counts = append(counts, fmt.Sprintf("#%d %d/%d", i+1, n, edit.ExpectedOccurrences))
+		}
+	}
+	if len(counts) == 0 {
+		return ""
+	}
+	return " On that same draft, check independent edits (found/expected): " + strings.Join(counts, ", ") + ". Counts may change for dependent edits."
 }
 
 // Look only for redundant context in the proposed edit, never a fuzzy

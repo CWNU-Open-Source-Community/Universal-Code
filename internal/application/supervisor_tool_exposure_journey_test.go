@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,6 +47,62 @@ func assertRootToolExposure(t *testing.T, request llm.ChatRequest, root string) 
 	}
 	if !strings.Contains(exposure.Unavailable["command_runtime"], "Execution profile preview") || !strings.Contains(exposure.Unavailable["browser_actions"], "host has not connected") {
 		t.Fatalf("missing runtime refusal reasons: %v", exposure.Unavailable)
+	}
+}
+
+func TestRootBatchedRangesAndOneVersionedPatch(t *testing.T) {
+	const first, last = "const low = 1", "const high = 9"
+	const path = "limits.js"
+	middle := strings.Repeat("// leave this section alone\r\n", 2000)
+	source := first + "\r\n" + middle + last + "\r\n"
+	for _, stale := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stale=%t", stale), func(t *testing.T) {
+			checker := newE2EConcurrencyChecker(2)
+			p := &e2eScriptedProvider{}
+			h := newE2EHarness(t, domain.RunExecutionPermissionAuto, domain.Budget{MaxTurns: 4, MaxToolCalls: 4}, p, checker)
+			hash := e2eWriteFile(t, h.root, path, source)
+			patch := fmt.Sprintf(`{"version":"agent-code-tools.v1","action":"propose_patch","path":%q,"expected_sha256":%q,"replacements":[{"old_text":%q,"new_text":"const low = 2"},{"old_text":%q,"new_text":"const high = 8"}]}`, path, hash, first, last)
+			p.respond = func(_ context.Context, req llm.ChatRequest, index int) (*llm.ChatResponse, error) {
+				switch index {
+				case 0:
+					return e2eToolResponse(
+						e2eToolCall("first", "workspace_read", e2eReadPayload(path, 1, 1)),
+						e2eToolCall("last", "workspace_read", e2eReadPayload(path, 2002, 2002)),
+					), nil
+				case 1:
+					if !hasToolResult(req, first) || !hasToolResult(req, last) || !hasToolResult(req, hash) || hasToolResult(req, "leave this section alone") {
+						return nil, errors.New("missing read text or whole-file hash, or an unrequested range was sent")
+					}
+					if stale {
+						e2eWriteFile(t, h.root, path, source+"// concurrent edit\r\n")
+					}
+					return e2eToolResponse(e2eToolCall("patch", "workspace_change", patch)), nil
+				default:
+					return e2eActionResponse(domain.RootActionFinish, "Checked patch result", "done", ""), nil
+				}
+			}
+			result, err := h.turns().Execute(t.Context(), h.turnRequest("read-and-patch", "Change both limits in limits.js"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			requests := p.Requests()
+			step := result.Execution.Execution.Steps[0]
+			if len(requests) != 3 || step.ToolRounds != 2 || step.ToolCalls != 3 || checker.MaxInFlight() != 2 {
+				t.Fatalf("requests=%d rounds=%d calls=%d concurrent=%d", len(requests), step.ToolRounds, step.ToolCalls, checker.MaxInFlight())
+			}
+			if hasErrorToolResult(requests[2], string(apperror.CodeConflict)) != stale {
+				t.Fatal("unexpected conflict feedback")
+			}
+			want := "const low = 2\r\n" + middle + "const high = 8\r\n"
+			if stale {
+				want = source + "// concurrent edit\r\n"
+			}
+			got, err := os.ReadFile(filepath.Join(h.root, path))
+			if err != nil || string(got) != want {
+				t.Fatalf("expected exact file including untouched bytes and line endings, err=%v", err)
+			}
+			t.Logf("%d requests, %d bytes for the patch vs %d for a full replacement", len(requests), len(patch), len(e2eChangeReplacePayload(path, hash, want)))
+		})
 	}
 }
 

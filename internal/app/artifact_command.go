@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/artifact"
 )
 
@@ -83,12 +84,16 @@ func (a *App) artifactShow(ctx context.Context, args []string) error {
 
 func (a *App) artifactRead(ctx context.Context, args []string) error {
 	fs := newFlagSet("artifact read", a.errOut)
-	maxBytes := fs.Int("max-bytes", defaultArtifactReadBytes, "maximum content bytes to print")
-	if err := fs.Parse(reorderFlags(args, map[string]bool{"max-bytes": true})); err != nil {
+	maxBytes := fs.Int("max-bytes", defaultArtifactReadBytes, "maximum preview bytes to print")
+	raw := fs.Bool("raw", false, "write the exact verified stored bytes without preview formatting")
+	if err := fs.Parse(reorderFlags(args, map[string]bool{"max-bytes": true, "raw": false})); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: universal-code artifact read <artifact-id> [--max-bytes <n>]")
+		return errors.New("usage: universal-code artifact read <artifact-id> [--max-bytes <n> | --raw]")
+	}
+	if *raw && flagWasSet(fs, "max-bytes") {
+		return apperror.New(apperror.CodeInvalidArgument, "--raw cannot be combined with --max-bytes")
 	}
 	if *maxBytes <= 0 || *maxBytes > artifact.MaxContentBytes {
 		return fmt.Errorf("artifact read max-bytes must be between 1 and %d", artifact.MaxContentBytes)
@@ -96,6 +101,18 @@ func (a *App) artifactRead(ctx context.Context, args []string) error {
 	blob, err := a.newToolGateway().Artifacts().Get(ctx, fs.Arg(0))
 	if err != nil {
 		return err
+	}
+	if *raw {
+		// Get has already verified the stored (redacted) content and its
+		// size/digest. Do not add a display newline or truncation marker.
+		n, err := io.WriteString(a.out, blob.Content)
+		if err == nil && n != len(blob.Content) {
+			err = io.ErrShortWrite
+		}
+		if err != nil {
+			return apperror.Wrap(apperror.CodeInternal, "write exact artifact", err)
+		}
+		return nil
 	}
 	content, truncated := boundArtifactContent(blob.Content, *maxBytes)
 	if _, err := io.WriteString(a.out, content); err != nil {

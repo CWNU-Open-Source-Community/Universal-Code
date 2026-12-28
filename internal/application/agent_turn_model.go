@@ -17,6 +17,7 @@ import (
 type modelCallResult struct {
 	FailureRecorded    bool
 	FileCallTruncated  bool
+	FileInputRejected  bool
 	ToolInputProblem   string
 	Response           *llm.ChatResponse
 	Attempt            llm.ModelAttempt
@@ -28,9 +29,13 @@ type modelCallResult struct {
 
 func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.SupervisorTurn, ref llm.ModelRef,
 	request llm.ChatRequest, protocolRepair int, toolRound int, steeringSequence int64,
-	contextAudit *llm.ModelContextAudit, skillReadGuidance portableSkillReadGuidance, replanning bool,
+	contextAudit *llm.ModelContextAudit, skillReadGuidance portableSkillReadGuidance, replanning, operatorThread bool,
 ) (modelCallResult, error) {
 	policy := normalizeModelRetryPolicy(s.retryPolicy)
+	code := operatorThread && turn.Mode.Surface == domain.ExecutionSurfaceCode
+	if code && !s.customModelRetryPolicy {
+		policy.MaxDelay = 15 * time.Second
+	}
 	var nextGlobalAttempt, nextTransportAttempt int
 	var err error
 	if scoped, ok := s.store.(interface {
@@ -55,6 +60,14 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 		}, apperror.New(apperror.CodeUnavailable, "model retry limit was already exhausted for this supervisor phase")
 	}
 	result := modelCallResult{Checkpoint: turn.Checkpoint}
+	// A retry chain shares one wall-clock budget, including backoff. Only
+	// actual transport execution is persisted as model time.
+	retryCtx := ctx
+	if code {
+		var cancelRetries context.CancelFunc
+		retryCtx, cancelRetries = supervisorModelContext(ctx, turn.Run.Budget, turn.Checkpoint, 0)
+		defer cancelRetries()
+	}
 	globalAttempt := nextGlobalAttempt
 	for transportAttempt := nextTransportAttempt; transportAttempt <= policy.MaxAttempts; transportAttempt++ {
 		// Only the checkpoint and stream totals span transport attempts. A paid
@@ -62,7 +75,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 		result = modelCallResult{
 			Checkpoint: result.Checkpoint, StreamEvents: result.StreamEvents, StreamBytes: result.StreamBytes,
 		}
-		if err := ctx.Err(); err != nil {
+		if err := retryCtx.Err(); err != nil {
 			return result, apperror.Normalize(err)
 		}
 		if err := s.requireCurrentPinnedProjectInstructions(ctx, turn.Run); err != nil {
@@ -130,7 +143,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			}
 		}
 		globalAttempt++
-		lease, err := s.activeCalls.reserve(ctx, result.Checkpoint, attempt, turn.Run.SessionID)
+		lease, err := s.activeCalls.reserve(retryCtx, result.Checkpoint, attempt, turn.Run.SessionID)
 		if err != nil {
 			return result, apperror.Normalize(err)
 		}
@@ -222,10 +235,14 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 			streamed.FileCallStarted && streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0
 		if streamed.ToolCallCount == 0 && streamed.Usage != nil && streamed.Usage.OutputTokens > 0 {
 			result.ToolInputProblem = providerErr.ToolInputProblem()
+			// The terminal rejects a whole batch. In a mixed batch we cannot
+			// attribute the malformed arguments to a particular tool.
+			result.FileInputRejected = streamed.FileCallStarted && !streamed.OtherToolStarted && result.ToolInputProblem != ""
 		}
 		attempt.ErrorText = providerErr.Error()
 		attempt.RetryAfter = providerErr.RetryAfter
-		attempt.RetryPlanned = providerErr.Kind.Retryable() && transportAttempt < policy.MaxAttempts && ctx.Err() == nil &&
+		delay := policy.delay(transportAttempt, providerErr)
+		attempt.RetryPlanned = (!code || retryFitsDeadline(retryCtx, delay)) && providerErr.Kind.Retryable() && transportAttempt < policy.MaxAttempts && ctx.Err() == nil &&
 			!supervisorModelBudgetExhausted(turn.Run.Budget, result.Checkpoint, attempt.Elapsed) && policy.allowsRetryAfter(providerErr)
 		result.Attempt = attempt
 		var updated domain.SupervisorCheckpoint
@@ -252,7 +269,7 @@ func (s *AgentRunner) callModelWithRetry(ctx context.Context, turn domain.Superv
 		if !attempt.RetryPlanned {
 			return result, appErr
 		}
-		if err := waitForModelRetry(ctx, policy.delay(transportAttempt, providerErr)); err != nil {
+		if err := waitForModelRetry(retryCtx, delay); err != nil {
 			return result, apperror.Normalize(err)
 		}
 	}
@@ -348,6 +365,11 @@ func (p ModelRetryPolicy) delay(attempt int, providerErr *llm.ProviderError) tim
 		return p.MaxDelay
 	}
 	return delay
+}
+
+func retryFitsDeadline(ctx context.Context, delay time.Duration) bool {
+	deadline, ok := ctx.Deadline()
+	return !ok || delay < time.Until(deadline)
 }
 
 func (p ModelRetryPolicy) allowsRetryAfter(providerErr *llm.ProviderError) bool {
@@ -466,7 +488,7 @@ func supervisorProtocolRepairRequest(request llm.ChatRequest, reason string, cur
 		}
 	}
 	if continuationRepair {
-		repairMessage.Content = `Continuation correction 1 of 1. Your previous structured action was continue after completed tools, but supplied no next tool. Those completed tool results remain valid and must not be repeated. Use currently offered tools for the next needed action, or explicitly finish the current reply with the verified answer. Use wait when external input, permission or a dependency is actually required. This is the existing single protocol correction, not a new task, budget or permission. A malformed lifecycle reply exhausts the correction. Tool input errors are reported separately.`
+		repairMessage.Content = `Continuation correction 1 of 1. The previous reply did not explicitly finish or wait, and supplied no next tool. Any completed tool results remain valid and must not be repeated. Use currently offered tools for the next needed action, or explicitly finish the current reply with the verified answer. Use wait when external input, permission or a dependency is actually required. This is the existing single protocol correction, not a new task, budget or permission. A malformed lifecycle reply exhausts the correction. Tool input errors are reported separately.`
 		outputInstruction = `Act from the verified tool results above. If work remains and an offered tool can advance it, submit that tool now. Otherwise return one root_lifecycle.v1 JSON reply: finish with the answer (and summary), or wait with the required external input in reason. Do not return another tool-free continue outside an explicitly announced Harness scheduling boundary. Do not repeat completed tools or invent results.`
 	}
 	if textToolRepair {

@@ -32,17 +32,18 @@ type Manager struct {
 }
 
 type client struct {
-	mu          sync.Mutex
-	documentMu  sync.Mutex
-	key         string
-	descriptor  ServerDescriptor
-	workspace   workspaceBinding
-	transport   *transport
-	snapshot    CapabilitySnapshot
-	documents   map[string]documentBinding
-	diagnostics map[string]json.RawMessage
-	serverLog   *boundedBuffer
-	stopping    bool
+	mu           sync.Mutex
+	documentMu   sync.Mutex
+	documentSync documentSyncOptions
+	key          string
+	descriptor   ServerDescriptor
+	workspace    workspaceBinding
+	transport    *transport
+	snapshot     CapabilitySnapshot
+	documents    map[string]documentBinding
+	diagnostics  map[string]json.RawMessage
+	serverLog    *boundedBuffer
+	stopping     bool
 }
 
 type initializeResult struct {
@@ -537,6 +538,14 @@ func (c *client) initialize(ctx context.Context, generation string) (CapabilityS
 	if err := c.transport.request(ctx, "initialize", params, &response); err != nil {
 		return CapabilitySnapshot{}, err
 	}
+	// All positions (including change ranges) are expressed in UTF-16.
+	if raw := response.Capabilities["positionEncoding"]; len(raw) != 0 && string(raw) != "null" {
+		var encoding string
+		if json.Unmarshal(raw, &encoding) != nil || encoding != "utf-16" {
+			return CapabilitySnapshot{}, errors.New("language server selected an unsupported position encoding")
+		}
+	}
+	c.documentSync = parseDocumentSync(response.Capabilities["textDocumentSync"])
 	capabilities := parseCapabilities(response.Capabilities)
 	if !capabilities.Any() {
 		return CapabilitySnapshot{}, errors.New(
@@ -708,8 +717,10 @@ func (c *client) close(ctx context.Context) error {
 	c.mu.Lock()
 	c.stopping = true
 	documents := make([]documentBinding, 0, len(c.documents))
-	for _, document := range c.documents {
-		documents = append(documents, document)
+	if c.documentSync.OpenClose {
+		for _, document := range c.documents {
+			documents = append(documents, document)
+		}
 	}
 	c.mu.Unlock()
 	for _, document := range documents {

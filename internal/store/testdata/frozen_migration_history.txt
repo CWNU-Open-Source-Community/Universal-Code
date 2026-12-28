@@ -252,3 +252,4 @@
 242 d8f7bbffc57bacd09f391e3ad4ed050c285de678726597cdefc2a93447d23285 Universal-Code input mounts, skill receipts and model routes
 243 ebccadce4966663ddffa328d73f9ae0851afd9b589aa9f50692c3076e14510e3 Separate Specialist tool feedback from transport retries
 244 bce8c476c028a7efc1fd07b127ac6bd8d47f2d6f6f4a995105e8eb4813b228ce Apply selected Thread permissions at safe current Run boundaries
+245 3293ed89d2014b8b9a0089e3847a0fc1f31daca27fe0e3a1d8c39e89f21efb89 Index primary model starts and exact scheduled job times

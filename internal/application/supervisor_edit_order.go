@@ -12,11 +12,12 @@ import (
 )
 
 // DeepSeek compares the order of tool argument keys when matching generated
-// output. This cache lives only in one active segment. The operation ID, CAS,
-// persisted arguments, recovery and the scheduling decision stay canonical.
+// output. Preserve the order for each read in a batch as well as the edit.
+// The operation ID, CAS, persisted arguments and recovery stay canonical.
 type supervisorEditViews map[string]supervisorEditView
 
 type supervisorEditView struct {
+	name    string
 	digest  [sha256.Size]byte
 	ordered json.RawMessage
 }
@@ -26,7 +27,14 @@ func (v supervisorEditViews) remember(proposed, accepted []llm.ToolCall) {
 		return
 	}
 	for i, call := range accepted {
-		if call.Name != "workspace_change" || proposed[i].Name != call.Name || call.ID == "" || bytes.Equal(proposed[i].Arguments, call.Arguments) {
+		if proposed[i].Name != call.Name || call.ID == "" || bytes.Equal(proposed[i].Arguments, call.Arguments) {
+			continue
+		}
+		name := toolgateway.ToolName(call.Name)
+		switch name {
+		case toolgateway.WorkspaceListTool, toolgateway.WorkspaceGlobTool, toolgateway.WorkspaceGrepTool,
+			toolgateway.WorkspaceReadTool, toolgateway.WorkspaceChangeTool:
+		default:
 			continue
 		}
 		ordered := editObjectInModelOrder(proposed[i].Arguments, call.Arguments, true)
@@ -36,11 +44,11 @@ func (v supervisorEditViews) remember(proposed, accepted []llm.ToolCall) {
 		}
 		// A presentation with an implicit default must decode to precisely
 		// the same canonical operation, including every occurrence count.
-		normalized, err := toolgateway.NormalizeAgentCodePayload(toolgateway.WorkspaceChangeTool, ordered)
+		normalized, err := toolgateway.NormalizeAgentCodePayload(name, ordered)
 		if err != nil || !bytes.Equal(normalized, call.Arguments) {
 			continue
 		}
-		v[call.ID] = supervisorEditView{digest: sha256.Sum256(call.Arguments), ordered: ordered}
+		v[call.ID] = supervisorEditView{name: call.Name, digest: sha256.Sum256(call.Arguments), ordered: ordered}
 	}
 }
 
@@ -116,7 +124,7 @@ func (v supervisorEditViews) project(req llm.ChatRequest, layout modelContextLay
 		var next []llm.ToolCall
 		for j, c := range a.ToolCalls {
 			entry, ok := v[c.ID]
-			if !ok || c.Name != "workspace_change" || b.ToolResults[j].ToolCallID != c.ID || sha256.Sum256(c.Arguments) != entry.digest {
+			if !ok || c.Name != entry.name || b.ToolResults[j].ToolCallID != c.ID || sha256.Sum256(c.Arguments) != entry.digest {
 				continue
 			}
 			if next == nil {

@@ -48,8 +48,11 @@ func (v activeCallView) summary() string {
 		return "live=" + v.State
 	}
 	state := v.State
-	if v.Info.CancelRequested && state != "cancelled" && state != "failed" {
+	if v.Info.CancelRequested && !v.terminal() {
 		state = "cancelling"
+	}
+	if state == "streaming" && v.Info.StreamBytes == 0 {
+		state = "waiting-for-model"
 	}
 	return fmt.Sprintf("live=%s model=%s/%s a=%d round=%d chunks=%d bytes=%d",
 		state, truncate(v.Info.Provider, 12), truncate(v.Info.Model, 16),
@@ -182,6 +185,17 @@ func (m *Model) handleActiveCallEvent(msg activeCallEventMsg) tea.Cmd {
 		if dropped {
 			m.live.State = "disconnected"
 			m.status = "live status disconnected: slow consumer"
+		} else if m.live.terminal() && m.busy && m.activeCalls != nil && m.liveDiscoverCancel != nil {
+			if m.live.State == "failed" && m.live.Outcome.Retryable() {
+				// This attempt ended; the action owner has not settled yet.
+				m.live.State = "attempt-ended"
+			}
+			// Each transport attempt has its own subscription. Keep watching
+			// until the entire submit action ends, not just its first attempt.
+			m.liveDiscoverCancel()
+			ctx, cancel := context.WithCancel(context.Background())
+			m.liveDiscoverCancel = cancel
+			return m.discoverActiveCallCmd(ctx, msg.generation, m.session.ID)
 		} else if !m.live.terminal() {
 			m.live.State = "closed"
 		}
@@ -279,6 +293,7 @@ func (m *Model) handleActiveCallCancelDone(msg activeCallCancelDoneMsg) {
 }
 
 func (m *Model) stopLiveTracking(actionErr error) {
+	tracking := m.liveDiscoverCancel != nil
 	if m.liveDiscoverCancel != nil {
 		m.liveDiscoverCancel()
 		m.liveDiscoverCancel = nil
@@ -289,6 +304,11 @@ func (m *Model) stopLiveTracking(actionErr error) {
 	}
 	m.closeLiveSubscription()
 	m.cancelPending = false
+	if tracking && (m.live.Info.RunID == "" || (actionErr == nil && (m.live.State == "failed" || m.live.State == "cancelled" || m.live.State == "attempt-ended"))) {
+		// A whole retry can fit between polls. Never label a successful user
+		// action with a stale failure from a previous transport attempt.
+		m.live = activeCallView{}
+	}
 	if strings.TrimSpace(m.live.Info.RunID) != "" && !m.live.terminal() {
 		m.live.Connected = false
 		if actionErr == nil {

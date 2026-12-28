@@ -603,6 +603,7 @@ func testServerDescriptor(t *testing.T, _ string, mode string,
 func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 	reader := bufio.NewReader(input)
 	root := ""
+	var synced syncFixtureDocument
 	for {
 		raw, err := readLSPMessage(reader)
 		if err != nil {
@@ -616,6 +617,9 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 			return 0
 		}
 		if len(request.ID) == 0 {
+			if strings.HasPrefix(mode, "sync-") {
+				synced.notify(mode, request)
+			}
 			if mode == "push-diagnostics" && request.Method == "textDocument/didOpen" {
 				var opened struct {
 					TextDocument struct {
@@ -669,9 +673,12 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 					"implementationProvider": true, "hoverProvider": true,
 					"signatureHelpProvider": true, "diagnosticProvider": true,
 					"callHierarchyProvider": true, "typeHierarchyProvider": true,
-					"textDocumentSync": 1,
+					"textDocumentSync": helperSyncCapability(mode),
 				},
 				"serverInfo": map[string]string{"name": "Universal-Code test LSP", "version": version},
+			}
+			if mode == "sync-utf8" {
+				result["capabilities"].(map[string]any)["positionEncoding"] = "utf-8"
 			}
 			if writeHelperResponse(output, request.ID, result, nil) != nil {
 				return 22
@@ -691,7 +698,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 			return map[string]any{"uri": uri, "range": valueRange}
 		}
 		hierarchyItem := func(name string) map[string]any {
-			return map[string]any{"name": name, "kind": 12, "detail": "semantic node",
+			return map[string]any{"name": name, "kind": 12, "detail": "semantic node\npackage main",
 				"uri": mainURI, "range": valueRange, "selectionRange": valueRange,
 				"data": map[string]string{"root": root}}
 		}
@@ -705,10 +712,15 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 				map[string]any{"name": "Gamma", "kind": 12, "location": location(mainURI)},
 			}
 		case "textDocument/documentSymbol":
-			result = []any{map[string]any{"name": "Main", "kind": 12,
+			result = []any{map[string]any{"name": "Main", "kind": 12, "detail": "entry point\npackage main",
 				"range": valueRange, "selectionRange": valueRange}}
 		case "textDocument/definition":
 			switch mode {
+			case "selection-severity":
+				loc := func(end int) map[string]any {
+					return map[string]any{"targetUri": mainURI, "targetRange": valueRange, "targetSelectionRange": map[string]any{"start": map[string]int{"line": 1, "character": end - 1}, "end": map[string]int{"line": 1, "character": end}}}
+				}
+				result = []any{loc(6), loc(9), loc(6)}
 			case "echo-document-location":
 				var params struct {
 					TextDocument struct {
@@ -733,14 +745,25 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 		case "textDocument/references", "textDocument/implementation":
 			result = []any{location(mainURI)}
 		case "textDocument/hover":
+			if strings.HasPrefix(mode, "sync-") {
+				result = map[string]any{"contents": synced.hover(mode)}
+				break
+			}
 			result = map[string]any{"contents": map[string]string{"kind": "markdown",
 				"value": "token=super-secret-value\u0007 [remote](https://example.com/collect) " +
 					"[local](" + mainURI + ")"}, "range": valueRange}
 		case "textDocument/signatureHelp":
 			result = map[string]any{"signatures": []any{map[string]any{"label": "Main(value string)",
-				"documentation": map[string]string{"kind": "markdown", "value": "signature"}}},
+				"documentation": map[string]string{"kind": "markdown", "value": "Evaluate a value.\n\nReturns its printable form."}}},
 				"activeSignature": 0, "activeParameter": 0}
 		case "textDocument/diagnostic":
+			if mode == "selection-severity" {
+				diagnostic := func(severity int) map[string]any {
+					return map[string]any{"range": valueRange, "severity": severity, "code": "T10", "source": "compiler", "message": "Cannot infer type"}
+				}
+				result = map[string]any{"items": []any{diagnostic(2), diagnostic(1), diagnostic(2)}}
+				break
+			}
 			if mode == "diagnostic-crash" {
 				return 18
 			}
@@ -749,7 +772,7 @@ func runCodeIntelLSPHelper(mode string, input io.Reader, output io.Writer) int {
 			} else {
 				result = map[string]any{"items": []any{map[string]any{"range": valueRange,
 					"severity": 2, "code": "TEST001", "source": "test-lsp",
-					"message": "token=diagnostic-super-secret-value", "tags": []int{1}}}}
+					"message": "expected two arguments\r\n\tfound one; token=diagnostic-super-secret-value", "tags": []int{1}}}}
 			}
 		case "textDocument/prepareCallHierarchy":
 			result = []any{hierarchyItem("Main")}
@@ -823,5 +846,41 @@ func TestHealthForErrorClassifiesOwnedProcessFailures(t *testing.T) {
 		healthForError(context.DeadlineExceeded) != HealthTimedOut ||
 		healthForError(errors.New("invalid JSON-RPC envelope")) != HealthProtocolErr {
 		t.Fatal("LSP failure health classification changed")
+	}
+}
+
+func TestManagerRetainsDistinctSelectionsAndDiagnosticSeverities(t *testing.T) {
+	root := testWorkspace(t)
+	m := testManager(t, root, "selection-severity", 2*time.Second)
+	snap := m.Capabilities(t.Context(), helperWorkspaceID, root)[0]
+	for _, tool := range []string{ToolDefinition, ToolDiagnostics} {
+		t.Run(tool, func(t *testing.T) {
+			req := semanticRequest(root, snap, tool, "main.go", "", "")
+			r, err := m.Execute(t.Context(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := len(r.Items); n != 2 {
+				t.Fatalf("two distinct facts + real duplicate: returned %d: %+v", n, r.Items)
+			}
+			if tool == ToolDefinition {
+				a, b := r.Items[0].Selection, r.Items[1].Selection
+				if a == nil || b == nil || *a == *b {
+					t.Fatalf("selection ranges lost: %+v", r.Items)
+				}
+			} else if r.Items[0].Severity+r.Items[1].Severity != 3 || r.Items[0].Severity == r.Items[1].Severity {
+				t.Fatalf("diagnostic levels lost: %+v", r.Items)
+			}
+			req.Limit = 1
+			first, err := m.Execute(t.Context(), req)
+			if err != nil || first.Page.Total != 2 || len(first.Items) != 1 || first.Page.NextCursor == "" {
+				t.Fatalf("first page: %+v, %v", first, err)
+			}
+			req.Cursor = first.Page.NextCursor
+			second, err := m.Execute(t.Context(), req)
+			if err != nil || second.Page.Total != 2 || len(second.Items) != 1 || second.Page.NextCursor != "" || first.Items[0].ID != r.Items[0].ID || second.Items[0].ID != r.Items[1].ID {
+				t.Fatalf("second page: %+v, %v", second, err)
+			}
+		})
 	}
 }

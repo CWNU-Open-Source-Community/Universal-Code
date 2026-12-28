@@ -23,6 +23,15 @@ The Go-owned `code-intel-lsp.v1` runtime starts only explicitly reviewed local l
 
 只有 Server 在 `initialize` 中真实协商成功的 capability 才进入模型工具定义。缺少某项 capability 会让对应工具保持不可见；它不会用猜测或静态语言表补齐。
 
+### 层级图分页 / Hierarchy pagination
+
+调用/类型层级图按节点分页。`edges` 仍只含两端都在本页的有向关系；
+`page.cross_page_edges`（可省略）仅在源节点所在页返回跨页关系，
+`to` 是同一份已过滤、有限结果中另一页的节点 ID，不是额外的文件或读取权限。
+沿 `page.next_cursor` 读完后，按 ID 合并节点，并合并两处的边，即得到
+不分页时的图。若节点或它们之间的关系在读取期间变化，旧游标失效；
+请从第一页重新读取，不要混拼两个版本。
+
 ### 修改后的诊断反馈
 
 `workspace_apply` 成功结果附带 `diagnostics`：文档相对路径、已应用的
@@ -185,6 +194,9 @@ POST /api/v1/code-intel/configurations/{server_id}/test
 - Server ID、process generation 和 capability fingerprint；
 - query fingerprint、稳定分页 cursor/offset、截断和 warning。
 
+同一声明范围中不同的目标选区、相同消息但等级不同的诊断，都视为不同条目。
+完全相同的结果仍去重。结果变化后，请从第一页重新获取，不复用旧游标。
+
 编辑文件、切换 branch/commit、改变 dirty 集合、换 Workspace root、重启或崩溃恢复 Server、改变协商 capability，都会使旧证据成为 `stale`。Server 不健康或运行时不存在时为 `unavailable`；Server 返回了被丢弃的越界项、fallback diagnostics、截断页或其他 warning 时为 `partial`。只有所有绑定仍相同才是 `current`。
 
 `review@1.5.0` 和 `focused-checks@1.2.0` 会消费这些状态及 GitHub Review evidence graph，但语义 Server 结果始终只是 `semantic_language_server` 级证据，不是代码正确性证明、测试通过、审阅批准或写入授权。
@@ -197,10 +209,18 @@ POST /api/v1/code-intel/configurations/{server_id}/test
 - 单帧、结果、日志、Markdown、link、diagnostic、hierarchy、页数和请求时间都有硬上限。
 - Server 返回的每个 file URI 都重新通过 Workspace 路径策略；外部路径、链接/reparse point、大小写混淆、远程 URI 和非法转义被拒绝或降级为 partial。
 - Markdown/link、控制字符和 secret-shaped 文本会被清洗；远程 link 不进入证据。
+- 签名说明、诊断消息、符号和层次节点的详情保留换行及行内缩进。例如，多行类型错误的期望值和实际值会出现在同一条诊断中。名称、代码和元数据仍为单行，脱敏与字节上限不变。
 
 显式审查的 LSP Server 仍是本地用户权限下的真实进程。`network_access_granted=false`、去凭证环境和 `GOPROXY=off`/npm offline 是Universal-Code不授予网络意图的事实，不是 OS 防火墙或文件系统 Sandbox 的证明。不要把未知仓库提供的二进制、脚本或配置写入本配置；需要更强隔离时使用独立低权限账户、容器或其他 OS 级 Sandbox。
 
 Git 来源绑定复用仓库的 exact-root 检查；带重定向 `.git` 文件的 linked worktree 当前会明确失败关闭，而不会悄悄省略 commit/branch 证明。脏状态摘要包含有界 Git index 与脏文件内容哈希；路径被清洗、状态被截断或内容超过绑定上限时，同样拒绝生成可能误标为 current 的语义证据。
+
+### 文档同步 / Document synchronization
+
+查询文件前，客户端按 Server 的 `textDocumentSync` 同步内容。Full 发送完整文本；
+Incremental 使用上一版文档的 UTF-16 行列范围替换内容（CRLF 按一个换行计算）。
+未启用 open/close 时由 Server 从磁盘读取，不推送文档；若 Server 只接收打开事件但不接收修改，
+已打开文件的内容改变后，查询会报错，而不是把旧缓冲区的结果标为 `current`。
 
 ## 验证 / Verification
 

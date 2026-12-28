@@ -7,6 +7,7 @@ const (
 	ThreadFailurePaymentRequired        = "payment_required"
 	ThreadFailureReplayLimit            = "replay_limit"
 	ThreadFailureContextWindowExceeded  = "context_window_exceeded"
+	ThreadFailureProviderRateLimit      = "provider_rate_limit"
 	ThreadFailureOutputLimit            = "output_limit"
 	ThreadFailureFullPermissionNotReady = "full_permission_not_ready"
 )
@@ -24,5 +25,6 @@ type ThreadTurnFailure struct {
 	OutcomeMessageID   int64  `json:"outcome_message_id"`
 	ErrorCode          string `json:"error_code"`
 	FailureStage       string `json:"failure_stage,omitempty"`
+	RetryAfterMillis   int64  `json:"retry_after_millis,omitempty"`
 	EventSequence      int64  `json:"-"`
 }

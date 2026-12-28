@@ -31,6 +31,11 @@ func failedProductTurnError(failure domain.ThreadTurnFailure) error {
 	message := "This turn ended with a recorded failure. Your input and completed work are preserved; send a new message to continue this conversation"
 	if code == apperror.CodeCancelled {
 		message = "This turn was stopped. Your input and completed work are preserved; send a new message to continue this conversation"
+	} else if code == apperror.CodeResourceExhausted && failure.FailureStage == domain.ThreadFailureProviderRateLimit {
+		message = "The model provider rate-limited this request. No automatic retry is scheduled; send a message to continue later."
+		if failure.RetryAfterMillis > 0 && failure.RetryAfterMillis <= int64((time.Duration(1<<63-1))/time.Millisecond) {
+			message = "The model provider rate-limited this request and asked for a " + (time.Duration(failure.RetryAfterMillis) * time.Millisecond).String() + " wait. No automatic retry is scheduled; send a message to continue after that wait."
+		}
 	} else if code == apperror.CodeResourceExhausted && failure.FailureStage == domain.ThreadFailureOutputLimit {
 		message = "The model reached its output limit. Ask it to continue in smaller steps."
 	} else if code == apperror.CodeResourceExhausted && failure.FailureStage == domain.ThreadFailureContextWindowExceeded {

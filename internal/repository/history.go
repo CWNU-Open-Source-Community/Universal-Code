@@ -79,7 +79,7 @@ func InspectHistory(ctx context.Context, root string, workspaceID string) (Histo
 	if err := ctx.Err(); err != nil {
 		return History{}, err
 	}
-	_, repo, available, err := openExactRepository(ctx, root)
+	resolvedRoot, repo, available, err := openExactRepository(ctx, root)
 	if err != nil {
 		return History{}, err
 	}
@@ -110,6 +110,10 @@ func InspectHistory(ctx context.Context, root string, workspaceID string) (Histo
 		return History{}, apperror.New(apperror.CodeFailedPrecondition,
 			"repository history commit could not be inspected")
 	}
+	shallow, err := shallowHistoryBoundaries(ctx, resolvedRoot)
+	if err != nil {
+		return History{}, err
+	}
 	for len(base.Commits) < MaxHistoryCommits {
 		if err := ctx.Err(); err != nil {
 			return History{}, err
@@ -127,7 +131,7 @@ func InspectHistory(ctx context.Context, root string, workspaceID string) (Histo
 		if len(commit.ParentHashes) == 0 {
 			break
 		}
-		if len(base.Commits) == MaxHistoryCommits {
+		if shallow[commit.Hash] || len(base.Commits) == MaxHistoryCommits {
 			base.Truncated = true
 			break
 		}

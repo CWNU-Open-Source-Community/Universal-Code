@@ -98,6 +98,7 @@ func TestRunDetailProjectsPlanDeliveryWithoutGrantingControl(t *testing.T) {
 }
 
 type httpPlanProvider struct {
+	chatCalls int
 	responses []*llm.ChatResponse
 }
 
@@ -108,6 +109,7 @@ func (*httpPlanProvider) ListModels(context.Context) ([]llm.ModelInfo, error) {
 }
 
 func (p *httpPlanProvider) Chat(context.Context, llm.ChatRequest) (*llm.ChatResponse, error) {
+	p.chatCalls++
 	if len(p.responses) == 0 {
 		return nil, errors.New("HTTP Plan provider response queue is empty")
 	}

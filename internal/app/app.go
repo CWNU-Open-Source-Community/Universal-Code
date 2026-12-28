@@ -536,7 +536,7 @@ func (a *App) printHelp() {
 	fmt.Fprintln(a.out, "  universal-code ctf init|analyze|writeup  (analyze writes a worksheet; it does not perform analysis)")
 	fmt.Fprintln(a.out, "  universal-code learn ask")
 	fmt.Fprintln(a.out, "  universal-code provider list|test|qualify|price-import|price-list")
-	fmt.Fprintln(a.out, "  universal-code model list|set")
+	fmt.Fprintln(a.out, "  universal-code model list [--provider <id>] | model set <route> <provider/model>")
 	fmt.Fprintln(a.out, "  universal-code skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog")
 	fmt.Fprintln(a.out, "  universal-code skill catalog list|trust|revoke|pin|enable|disable|audit")
 	fmt.Fprintln(a.out, "  universal-code office install")
@@ -678,7 +678,7 @@ func (a *App) workspaceCommand(ctx context.Context, args []string) error {
 		if fs.NArg() != 1 {
 			return errors.New("usage: universal-code workspace show <name>")
 		}
-		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+		rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 		if err != nil {
 			return err
 		}
@@ -704,7 +704,7 @@ func (a *App) workspaceTree(ctx context.Context, args []string) error {
 	if fs.NArg() < 1 || fs.NArg() > 2 {
 		return errors.New("usage: universal-code workspace tree <workspace> [path] [--depth <n>]")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -740,7 +740,7 @@ func (a *App) workspaceRead(ctx context.Context, args []string) error {
 	if fs.NArg() != 2 {
 		return errors.New("usage: universal-code workspace read <workspace> <path> [--max-bytes <n>]")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -851,7 +851,7 @@ func (a *App) scriptRun(ctx context.Context, args []string) error {
 	if fs.NArg() < 1 || strings.TrimSpace(*workspaceName) == "" {
 		return errors.New("usage: universal-code script run <workspace-relative-path> --workspace <name> [--local] [args...]")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+	rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 	if err != nil {
 		return err
 	}
@@ -963,7 +963,7 @@ func (a *App) ctfAnalyze(ctx context.Context, args []string) error {
 	if fs.NArg() != 1 {
 		return errors.New("usage: universal-code ctf analyze <workspace>")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -1015,7 +1015,7 @@ func (a *App) ctfWriteup(ctx context.Context, args []string) error {
 	if fs.NArg() != 1 {
 		return errors.New("usage: universal-code ctf writeup <workspace>")
 	}
-	rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(fs.Arg(0)))
+	rec, err := workspace.LookupByName(ctx, a.store, fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -1128,10 +1128,10 @@ func (a *App) providerCommand(ctx context.Context, args []string) error {
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
-		if fs.NArg() != 0 || strings.TrimSpace(*file) == "" {
+		if fs.NArg() != 0 || *file == "" {
 			return errors.New("usage: universal-code provider price-import --file <path>")
 		}
-		raw, err := os.ReadFile(strings.TrimSpace(*file))
+		raw, err := os.ReadFile(*file)
 		if err != nil {
 			return err
 		}
@@ -1183,10 +1183,24 @@ func (a *App) modelCommand(ctx context.Context, args []string) error {
 	}
 	switch args[0] {
 	case "list":
+		fs := newFlagSet("model list", a.errOut)
+		provider := fs.String("provider", "", "list models and routes from this registered provider only")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || (flagWasSet(fs, "provider") && strings.TrimSpace(*provider) == "") {
+			return errors.New("usage: universal-code model list [--provider <id>]")
+		}
 		if err := a.ensureStore(); err != nil {
 			return err
 		}
-		models, err := a.router.ListModels(ctx)
+		var models []llm.ModelInfo
+		var err error
+		if *provider == "" {
+			models, err = a.router.ListModels(ctx)
+		} else {
+			models, err = a.router.ListProviderModels(ctx, *provider)
+		}
 		if err != nil {
 			return err
 		}
@@ -1195,8 +1209,10 @@ func (a *App) modelCommand(ctx context.Context, args []string) error {
 		}
 		routes := a.router.Routes()
 		names := make([]string, 0, len(routes))
-		for name := range routes {
-			names = append(names, name)
+		for name, ref := range routes {
+			if *provider == "" || ref.Provider == *provider {
+				names = append(names, name)
+			}
 		}
 		sort.Strings(names)
 		fmt.Fprintln(a.out, "routes:")
@@ -1300,7 +1316,12 @@ func reorderFlags(args []string, takesValue map[string]bool) []string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
-			rest = append(rest, args[i:]...)
+			// FlagSet stops at the first operand. Only give it the terminator
+			// if there is no earlier operand; otherwise it becomes user data.
+			if len(rest) == 0 {
+				flags = append(flags, "--")
+			}
+			rest = append(rest, args[i+1:]...)
 			break
 		}
 		if strings.HasPrefix(arg, "-") && len(arg) > 1 {

@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/bits"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -135,18 +137,35 @@ func (e Entry) UsageCost(u TokenUsage, toolCalls int64) (int64, error) {
 		creationCost, checkedMul(toolCalls, e.ToolCallMicros)), nil
 }
 
-// ReserveCost uses the highest configured input-category price because the
-// eventual cache hit and creation split is unknown before dispatch.
+// ReserveCost bounds independently rounded settlement categories before the
+// cache split is known. Creation is charged either in aggregate or by TTL,
+// never both.
 func (e Entry) ReserveCost(inputTokens, outputTokens, toolCalls int64) int64 {
-	inputRate := e.InputPerMillionMicros
-	for _, rate := range []*int64{e.CacheReadPerMillionMicros, e.CacheCreationPerMillionMicros,
-		e.CacheCreation5mPerMillionMicros, e.CacheCreation1hPerMillionMicros} {
-		if rate != nil {
-			inputRate = max(inputRate, *rate)
+	read := optionalPrice(e.CacheReadPerMillionMicros)
+	aggregate := roundedInputBound(inputTokens, e.InputPerMillionMicros, read, optionalPrice(e.CacheCreationPerMillionMicros))
+	withTTL := roundedInputBound(inputTokens, e.InputPerMillionMicros, read,
+		optionalPrice(e.CacheCreation5mPerMillionMicros), optionalPrice(e.CacheCreation1hPerMillionMicros))
+	return addCosts(max(aggregate, withTTL), ceilTokens(outputTokens, e.OutputPerMillionMicros),
+		checkedMul(toolCalls, e.ToolCallMicros))
+}
+
+func roundedInputBound(tokens int64, rates ...int64) int64 {
+	rate := slices.Max(rates)
+	unsplit := ceilTokens(tokens, rate)
+	if tokens <= 1 || rate%MicrosPerUSD == 0 {
+		return unsplit
+	}
+	// Rates no higher than the whole-micro part cannot round past it.
+	// Across the remaining nonempty categories, the sum of ceilings can
+	// exceed the ceiling of their sum by at most one per extra category.
+	whole := rate / MicrosPerUSD
+	var categories int64
+	for _, r := range rates {
+		if r > whole*MicrosPerUSD {
+			categories++
 		}
 	}
-	return addCosts(ceilTokens(inputTokens, inputRate), ceilTokens(outputTokens, e.OutputPerMillionMicros),
-		checkedMul(toolCalls, e.ToolCallMicros))
+	return min(addCosts(unsplit, min(tokens, categories)-1), checkedMul(tokens, whole+1))
 }
 
 func optionalPrice(price *int64) int64 {
@@ -171,11 +190,17 @@ func ceilTokens(tokens int64, perMillionMicros int64) int64 {
 	if tokens <= 0 || perMillionMicros <= 0 {
 		return 0
 	}
-	if tokens > math.MaxInt64/perMillionMicros {
+	// Divide the full product: overflow of the numerator alone does not
+	// imply the micro-USD amount is unrepresentable.
+	hi, lo := bits.Mul64(uint64(tokens), uint64(perMillionMicros))
+	if hi >= uint64(MicrosPerUSD) {
 		return math.MaxInt64
 	}
-	product := tokens * perMillionMicros
-	return product/MicrosPerUSD + boolInt(product%MicrosPerUSD != 0)
+	q, rem := bits.Div64(hi, lo, uint64(MicrosPerUSD))
+	if q >= math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(q) + boolInt(rem != 0)
 }
 
 func boolInt(value bool) int64 {

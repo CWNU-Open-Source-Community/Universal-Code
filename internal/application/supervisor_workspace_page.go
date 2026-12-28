@@ -7,10 +7,15 @@ import (
 	"strings"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 func supervisorWorkspaceReadContextResult(call domain.SupervisorToolCall) (string, error) {
+	return visibleWorkspaceReads(nil).workspaceReadContextResult(call)
+}
+
+func (reads visibleWorkspaceReads) workspaceReadContextResult(call domain.SupervisorToolCall) (string, error) {
 	page, _, ok := supervisorWorkspaceReadPage(call)
 	if !ok {
 		return call.ResultJSON, nil
@@ -19,6 +24,7 @@ func supervisorWorkspaceReadContextResult(call domain.SupervisorToolCall) (strin
 	if err := json.Unmarshal([]byte(call.ResultJSON), &envelope); err != nil {
 		return "", err
 	}
+	generation := envelope.Metadata["capability_generation"]
 	// Provenance, file hash and pagination remain in stdout. Keep the audit
 	// artifact ID, but avoid presenting unrelated execution digests next to
 	// the file content hash. Stored metadata is unchanged.
@@ -44,7 +50,12 @@ func supervisorWorkspaceReadContextResult(call domain.SupervisorToolCall) (strin
 			return "", err
 		}
 	}
-	return marshalSupervisorModelJSON(envelope)
+	full, err := marshalSupervisorModelJSON(envelope)
+	// Oversized pages become history references, so they cannot supply text.
+	if err != nil || reads == nil || len(full) > llm.MaxProviderToolResultSize {
+		return full, err
+	}
+	return reads.observe(call, envelope, page, full, generation), nil
 }
 
 // A page is a prior, untrusted observation. Keeping it does not validate the

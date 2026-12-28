@@ -295,14 +295,23 @@ func projectCommitTreeChanges(previous map[string]commitTreeEntry,
 
 func commitFileKind(mode filemode.FileMode) (string, bool) {
 	switch mode {
-	case filemode.Regular, filemode.Deprecated:
-		return "regular", true
-	case filemode.Executable:
-		return "executable", true
 	case filemode.Symlink:
 		return "symlink", true
 	case filemode.Submodule:
 		return "submodule", true
+	default:
+		return readableBlobKind(mode)
+	}
+}
+
+// readableBlobKind identifies ordinary Git file contents. go-git's IsRegular
+// excludes executables, while IsFile also includes symlinks.
+func readableBlobKind(mode filemode.FileMode) (string, bool) {
+	switch mode {
+	case filemode.Regular, filemode.Deprecated:
+		return "regular", true
+	case filemode.Executable:
+		return "executable", true
 	default:
 		return "", false
 	}

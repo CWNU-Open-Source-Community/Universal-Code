@@ -174,7 +174,7 @@ func (s *SQLiteStore) RecordSupervisorCompactionCompleted(ctx context.Context, c
 		"outcome": attempt.Outcome, "elapsed_millis": elapsedMillis, "usage": response.Usage,
 		"compaction_response": responseValue, "tool_call_count": 0,
 		"compaction_output_rejected": invalidOutput, "compaction_usage_invalid": invalidUsage,
-		"usage_unknown": (response.Usage.InputTokens == 0 && response.Usage.OutputTokens == 0 && response.Usage.TotalTokens == 0) || response.Usage.TotalTokens-response.Usage.InputTokens > response.Usage.OutputTokens}
+		"usage_unknown": supervisorModelUsageUnknown(response.Usage)}
 	addSupervisorCompactionIdentity(payload, attempt)
 	current, err := s.recordSupervisorModelTerminal(ctx, checkpoint, attempt, events.ModelCompletedEvent, payload, supervisorModelTerminalOptions{Usage: &response.Usage})
 	if err != nil {

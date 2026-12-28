@@ -14,10 +14,6 @@ func UnifiedDiff(path string, oldText string, newText string) string {
 	newLines := diffLines(newText)
 	prefix := commonPrefix(oldLines, newLines)
 	suffix := commonSuffix(oldLines[prefix:], newLines[prefix:])
-	if oldText != newText && prefix == len(oldLines) && prefix == len(newLines) {
-		prefix = 0
-		suffix = 0
-	}
 
 	contextStart := max(0, prefix-diffContextLines)
 	oldChangedEnd := len(oldLines) - suffix
@@ -33,16 +29,16 @@ func UnifiedDiff(path string, oldText string, newText string) string {
 	fmt.Fprintf(&out, "+++ b/%s\n", path)
 	fmt.Fprintf(&out, "@@ -%d,%d +%d,%d @@\n", rangeStart(contextStart, oldCount), oldCount, rangeStart(contextStart, newCount), newCount)
 	for _, line := range oldLines[contextStart:prefix] {
-		fmt.Fprintf(&out, " %s\n", line)
+		writeDiffLine(&out, ' ', line)
 	}
 	for _, line := range oldLines[prefix:oldChangedEnd] {
-		fmt.Fprintf(&out, "-%s\n", line)
+		writeDiffLine(&out, '-', line)
 	}
 	for _, line := range newLines[prefix:newChangedEnd] {
-		fmt.Fprintf(&out, "+%s\n", line)
+		writeDiffLine(&out, '+', line)
 	}
 	for i := 0; i < suffixContext; i++ {
-		fmt.Fprintf(&out, " %s\n", oldLines[oldChangedEnd+i])
+		writeDiffLine(&out, ' ', oldLines[oldChangedEnd+i])
 	}
 	return out.String()
 }
@@ -55,12 +51,20 @@ func diffLines(text string) []string {
 	if text == "" {
 		return nil
 	}
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	lines := strings.Split(text, "\n")
+	// Keep the physical terminator in each line for equality and replay.
+	lines := strings.SplitAfter(text, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
 	}
 	return lines
+}
+
+func writeDiffLine(out *strings.Builder, prefix byte, line string) {
+	out.WriteByte(prefix)
+	out.WriteString(line)
+	if !strings.HasSuffix(line, "\n") {
+		out.WriteString("\n\\ No newline at end of file\n")
+	}
 }
 
 func commonPrefix(a []string, b []string) int {

@@ -8,6 +8,41 @@ import (
 	"testing"
 )
 
+// The byte limit applies before BOM removal; a BOM is not general whitespace.
+func TestFinalizeNPMManifestBOM(t *testing.T) {
+	const manifest = `{"name":"fixture"}`
+	for _, tt := range []struct {
+		name, input string
+		valid       bool
+	}{
+		{"plain", manifest, true},
+		{"leading", "\ufeff" + manifest, true},
+		{"double", "\ufeff\ufeff" + manifest, false},
+		{"not-leading", " \ufeff" + manifest, false},
+		{"limit", "\ufeff" + manifest + strings.Repeat(" ", (1<<20)-3-len(manifest)), true},
+		{"oversize", "\ufeff" + manifest + strings.Repeat(" ", (1<<20)-2-len(manifest)), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "node_modules", "fixture")
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(dir, "package.json")
+			if err := os.WriteFile(file, []byte(tt.input), 0600); err != nil {
+				t.Fatal(err)
+			}
+			err := FinalizeNPM(t.Context(), root, ".", true)
+			if (err == nil) != tt.valid {
+				t.Fatalf("valid=%v, finalization error: %v", tt.valid, err)
+			}
+			if after, err := os.ReadFile(file); err != nil || string(after) != tt.input {
+				t.Fatalf("manifest changed: %v", err)
+			}
+		})
+	}
+}
+
 func TestFinalizeNPMArrayBins(t *testing.T) {
 	for _, guest := range []bool{false, true} {
 		t.Run(map[bool]string{false: "windows", true: "guest"}[guest], func(t *testing.T) {

@@ -150,7 +150,7 @@ func finalizeNPM(ctx context.Context, workspaceRoot, target string, guest bool, 
 			Name string          `json:"name"`
 			Bin  json.RawMessage `json:"bin"`
 		}
-		if err := json.Unmarshal(body, &manifest); err != nil {
+		if err := json.Unmarshal(projectprep.NPMJSONView(body), &manifest); err != nil {
 			return errors.New("installed npm package manifest is invalid")
 		}
 		if len(manifest.Bin) == 0 || string(manifest.Bin) == "null" {

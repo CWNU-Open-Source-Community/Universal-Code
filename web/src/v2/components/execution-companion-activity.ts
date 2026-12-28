@@ -7,7 +7,7 @@ export interface ExecutionCompanion {
   role: AgentNodeView["role"];
   family: "gpt" | "claude" | "deepseek" | "gemini" | "unknown";
   model: string;
-  state: "idle" | "working" | "waiting" | "stopping" | "completed" | "failed" | "cancelled" | "paused" | "unknown";
+  state: "idle" | "working" | "waiting" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted" | "paused" | "unknown";
 }
 
 interface CompanionInput {
@@ -62,7 +62,7 @@ function rootState(execution?: ThreadExecutionView, cancelRequested = false): Co
   switch (execution?.state) {
     case "running": return cancelRequested ? "stopping" : "working";
     case "stopping": return "stopping";
-    case "idle": return execution.last_turn_interrupted ? "cancelled" : "idle";
+    case "idle": return execution.last_turn_interrupted ? "interrupted" : "idle";
     default: return "unknown";
   }
 }

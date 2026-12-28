@@ -278,6 +278,15 @@ func exploreDirectory(target string, workspaceID string,
 func exploreFile(target string, expected os.FileInfo, workspaceID string,
 	relative string, previewRoot *rootfs.ExactRoot,
 ) (ExplorerSnapshot, error) {
+	snapshot, _, err := readExplorerFile(target, expected, workspaceID, relative, previewRoot)
+	return snapshot, err
+}
+
+// readExplorerFile returns bytes actually read, including look-ahead and bytes
+// rejected during projection. Callers may match only the redacted snapshot.
+func readExplorerFile(target string, expected os.FileInfo, workspaceID string,
+	relative string, previewRoot *rootfs.ExactRoot,
+) (ExplorerSnapshot, int64, error) {
 	readLimit, projectedLimit := MaxExplorerReadBytes, MaxExplorerProjectedBytes
 	var file *os.File
 	var err error
@@ -288,18 +297,19 @@ func exploreFile(target string, expected os.FileInfo, workspaceID string,
 		file, err = os.Open(target)
 	}
 	if err != nil {
-		return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition,
+		return ExplorerSnapshot{}, 0, apperror.New(apperror.CodeFailedPrecondition,
 			"workspace file could not be opened")
 	}
 	defer file.Close()
 	opened, err := file.Stat()
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(expected, opened) {
-		return ExplorerSnapshot{}, apperror.New(apperror.CodePolicyDenied,
+		return ExplorerSnapshot{}, 0, apperror.New(apperror.CodePolicyDenied,
 			"workspace file changed while it was being opened")
 	}
 	data, err := io.ReadAll(io.LimitReader(file, int64(readLimit)+utf8.UTFMax))
+	bytesRead := int64(len(data))
 	if err != nil {
-		return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition,
+		return ExplorerSnapshot{}, bytesRead, apperror.New(apperror.CodeFailedPrecondition,
 			"workspace file could not be read")
 	}
 	if previewRoot != nil {
@@ -308,7 +318,7 @@ func exploreFile(target string, expected os.FileInfo, workspaceID string,
 		current, err := previewRoot.Lstat(filepath.FromSlash(relative))
 		if err != nil || !current.Mode().IsRegular() || !sameReviewFile(expected, opened) ||
 			!sameReviewFile(opened, current) || int64(len(data)) != min(opened.Size(), int64(readLimit)+utf8.UTFMax) {
-			return ExplorerSnapshot{}, apperror.New(apperror.CodePolicyDenied,
+			return ExplorerSnapshot{}, bytesRead, apperror.New(apperror.CodePolicyDenied,
 				"workspace file changed while it was being read")
 		}
 	}
@@ -316,12 +326,12 @@ func exploreFile(target string, expected os.FileInfo, workspaceID string,
 	if truncated {
 		data, err = validExplorerUTF8Prefix(data, readLimit)
 		if err != nil {
-			return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition,
+			return ExplorerSnapshot{}, bytesRead, apperror.New(apperror.CodeFailedPrecondition,
 				"workspace explorer only previews UTF-8 text files")
 		}
 	}
 	if !utf8.Valid(data) {
-		return ExplorerSnapshot{}, apperror.New(apperror.CodeFailedPrecondition,
+		return ExplorerSnapshot{}, bytesRead, apperror.New(apperror.CodeFailedPrecondition,
 			"workspace explorer only previews UTF-8 text files")
 	}
 	redacted := redact.Text(string(data))
@@ -329,7 +339,7 @@ func exploreFile(target string, expected os.FileInfo, workspaceID string,
 	if len(projected) > projectedLimit {
 		projected, err = validExplorerUTF8Prefix(projected, projectedLimit)
 		if err != nil {
-			return ExplorerSnapshot{}, apperror.New(apperror.CodeInternal,
+			return ExplorerSnapshot{}, bytesRead, apperror.New(apperror.CodeInternal,
 				"workspace explorer redacted projection is invalid")
 		}
 		redacted.Text = string(projected)
@@ -343,7 +353,7 @@ func exploreFile(target string, expected os.FileInfo, workspaceID string,
 		RootPathExposed: false,
 		Provenance: explorerProvenance(session.SourceWorkspaceFile, relative,
 			redacted.Text),
-	}, nil
+	}, bytesRead, nil
 }
 
 func explorerProvenance(sourceKind string, sourceRef string,

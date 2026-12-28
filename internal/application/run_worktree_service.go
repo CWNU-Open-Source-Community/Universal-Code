@@ -1112,14 +1112,14 @@ func (s *RunWorktreeService) rewind(ctx context.Context, request DrydockRewindRe
 		// projected path/OID/mode/staged value is still exact.
 		expectedSnapshot = drydockRestoreObservedIndex(expectedSnapshot, observedSnapshot)
 	}
-	preview, previewErr := workspacecheckpoint.PreviewWorkspaceRestore(expectedSnapshot, target,
+	preview, previewErr := workspacecheckpoint.PreviewLiveWorkspaceRestore(ctx, workspace.Path, expectedSnapshot, target,
 		observedSnapshot)
 	result := DrydockRewindResult{ProtocolVersion: DrydockAPIProtocolVersion,
 		Workspace: workspace, Target: target.Checkpoint, Before: current.Checkpoint,
 		Preview: preview}
 	if !request.Confirm {
 		// Preview conflicts are data for the operator; no write has occurred.
-		return result, nil
+		return result, apperror.Normalize(previewErr)
 	}
 	if previewErr != nil || len(preview.Conflicts) != 0 {
 		if previewErr == nil {
