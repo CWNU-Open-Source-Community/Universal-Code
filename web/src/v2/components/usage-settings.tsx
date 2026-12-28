@@ -55,7 +55,7 @@ export function UsageSettings({ client, threadID = "", onOpenThread }: { client:
         <button className="v2-settings-button" type="button" disabled={!hasUsage || query.isFetching} onClick={() => {
           if (!data) return;
           try {
-            downloadTextFile(usageCsvFilename(data), "text/csv;charset=utf-8", "\uFEFF" + formatUsageCsv(data));
+            downloadTextFile(usageCsvFilename(data, scopedThreadID), "text/csv;charset=utf-8", "\uFEFF" + formatUsageCsv(data, scopedThreadID));
             setExportFailed(false);
           } catch { setExportFailed(true); }
         }}><Download aria-hidden="true" size={15} />{t("导出 CSV", "Export CSV")}</button>
