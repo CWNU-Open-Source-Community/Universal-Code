@@ -269,8 +269,10 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
           </details>
         </>}
         {tab === "checks" && selectedRun && <>
-          <ProjectChecks client={client} runID={reviewedRunID} threadID={detail.thread.id}
-            working={working} onFeedback={onRequestChange} />
+          <div className="v2-project-checks">
+            <ProjectChecks client={client} runID={reviewedRunID} threadID={detail.thread.id}
+              working={working} onFeedback={onRequestChange} />
+          </div>
           <section aria-label={t("编码环境与计划", "Coding environment and plan")}>
             <h2>{t("编码环境与计划", "Coding environment and plan")}</h2>
             {(runDetail.isLoading || readiness.isLoading) && <p role="status">{t("正在读取编码环境与计划…", "Loading coding environment and plan…")}</p>}

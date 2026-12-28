@@ -12,18 +12,19 @@ import (
 type Code string
 
 const (
-	CodeInvalidArgument    Code = "INVALID_ARGUMENT"
-	CodeNotFound           Code = "NOT_FOUND"
-	CodeConflict           Code = "CONFLICT"
-	CodeFailedPrecondition Code = "FAILED_PRECONDITION"
-	CodePolicyDenied       Code = "POLICY_DENIED"
-	CodeResourceExhausted  Code = "RESOURCE_EXHAUSTED"
-	CodeUnavailable        Code = "UNAVAILABLE"
-	CodeCancelled          Code = "CANCELLED"
-	CodeDeadlineExceeded   Code = "DEADLINE_EXCEEDED"
-	CodeDeadlock           Code = "DEADLOCK"
-	CodeLivelock           Code = "LIVELOCK"
-	CodeInternal           Code = "INTERNAL"
+	CodeInvalidArgument        Code = "INVALID_ARGUMENT"
+	CodeNotFound               Code = "NOT_FOUND"
+	CodeConflict               Code = "CONFLICT"
+	CodePreparationPlanChanged Code = "PROJECT_PREPARATION_PLAN_CHANGED"
+	CodeFailedPrecondition     Code = "FAILED_PRECONDITION"
+	CodePolicyDenied           Code = "POLICY_DENIED"
+	CodeResourceExhausted      Code = "RESOURCE_EXHAUSTED"
+	CodeUnavailable            Code = "UNAVAILABLE"
+	CodeCancelled              Code = "CANCELLED"
+	CodeDeadlineExceeded       Code = "DEADLINE_EXCEEDED"
+	CodeDeadlock               Code = "DEADLOCK"
+	CodeLivelock               Code = "LIVELOCK"
+	CodeInternal               Code = "INTERNAL"
 )
 
 type Error struct {
@@ -124,7 +125,7 @@ func ExitCode(err error) int {
 		return 2
 	case CodeNotFound:
 		return 3
-	case CodeConflict, CodeFailedPrecondition:
+	case CodeConflict, CodePreparationPlanChanged, CodeFailedPrecondition:
 		return 4
 	case CodePolicyDenied:
 		return 5
@@ -151,7 +152,7 @@ func HTTPStatus(err error) int {
 		return http.StatusBadRequest
 	case CodeNotFound:
 		return http.StatusNotFound
-	case CodeConflict:
+	case CodeConflict, CodePreparationPlanChanged:
 		return http.StatusConflict
 	case CodeFailedPrecondition:
 		return http.StatusPreconditionFailed
