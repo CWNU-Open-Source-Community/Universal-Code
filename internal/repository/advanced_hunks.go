@@ -31,7 +31,9 @@ type parsedAdvancedHunk struct {
 func (e *AdvancedExecutor) previewHunks(ctx context.Context, root string,
 	spec gitadvanced.Spec,
 ) ([]gitadvanced.Hunk, []gitadvanced.FileImpact, error) {
-	args := []string{"diff", "--no-ext-diff", "--no-renames", "--full-index",
+	// This patch is parsed and may later be applied; terminal color is not
+	// part of its bytes, even if the repository forces colored Git output.
+	args := []string{"diff", "--no-color", "--no-ext-diff", "--no-renames", "--full-index",
 		"--unified=3", "--src-prefix=a/", "--dst-prefix=b/"}
 	if spec.Operation == gitadvanced.HunkUnstage {
 		args = append(args, "--cached")

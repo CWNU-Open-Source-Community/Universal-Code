@@ -379,12 +379,14 @@ func extractMarkup(raw json.RawMessage) string {
 	return ""
 }
 
-func evidenceItemID(item EvidenceItem) string {
-	rangeValue := ""
-	if item.Range != nil {
-		rangeValue = fmt.Sprintf("%d:%d-%d:%d", item.Range.Start.Line,
-			item.Range.Start.Character, item.Range.End.Line, item.Range.End.Character)
+func evidenceRangeKey(r *Range) string {
+	if r == nil {
+		return ""
 	}
+	return fmt.Sprintf("%d:%d-%d:%d", r.Start.Line, r.Start.Character, r.End.Line, r.End.Character)
+}
+
+func evidenceItemID(item EvidenceItem) string {
 	metadataKeys := make([]string, 0, len(item.Metadata))
 	for key := range item.Metadata {
 		metadataKeys = append(metadataKeys, key)
@@ -394,9 +396,19 @@ func evidenceItemID(item EvidenceItem) string {
 	for _, key := range metadataKeys {
 		metadata = append(metadata, key, item.Metadata[key])
 	}
-	return digestStrings(item.Kind, item.Name, item.Detail, item.Path, rangeValue,
+	parts := []string{item.Kind, item.Name, item.Detail, item.Path, evidenceRangeKey(item.Range),
 		item.Relationship, item.Code, strings.Join(item.Tags, "\x00"),
-		strings.Join(metadata, "\x00"))
+		strings.Join(metadata, "\x00")}
+	// Both fields are visible facts: two targets can select different names
+	// within one declaration, and equal diagnostic messages can have different
+	// severities. Keep the existing identity for items without either field.
+	if item.Selection != nil {
+		parts = append(parts, "selection", evidenceRangeKey(item.Selection))
+	}
+	if item.Severity != 0 {
+		parts = append(parts, "severity", strconv.Itoa(item.Severity))
+	}
+	return digestStrings(parts...)
 }
 
 func deduplicateItems(values []EvidenceItem) []EvidenceItem {

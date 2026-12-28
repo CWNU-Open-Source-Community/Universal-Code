@@ -79,6 +79,9 @@ func (u Usage) Validate() error {
 	if u.InputTokens < 0 || u.OutputTokens < 0 || u.TotalTokens < 0 {
 		return errors.New("model usage counters cannot be negative")
 	}
+	if u.ZeroTokensReported && (u.InputTokens != 0 || u.OutputTokens != 0 || u.TotalTokens != 0) {
+		return errors.New("explicit zero usage contradicts token counters")
+	}
 	maxInt := int(^uint(0) >> 1)
 	if u.InputTokens > maxInt-u.OutputTokens {
 		return errors.New("model usage counters overflow")
@@ -98,4 +101,12 @@ func (u Usage) Validate() error {
 		return errors.New("model cache creation breakdown does not match total creation")
 	}
 	return nil
+}
+
+// TokensKnownForPricing distinguishes reported zero from missing legacy usage.
+// A total with no attribution cannot be priced using separate input/output
+// rates. Validated input + output cannot overflow.
+func (u Usage) TokensKnownForPricing() bool {
+	return u.Validate() == nil && u.TotalTokens <= u.InputTokens+u.OutputTokens &&
+		(u.InputTokens != 0 || u.OutputTokens != 0 || u.ZeroTokensReported)
 }

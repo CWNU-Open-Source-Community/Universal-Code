@@ -14,13 +14,16 @@ vi.mock("./permission-control", () => ({ V2PermissionControl: () => null }));
 const newest = "**完整输入**\n\n第二段：不要截断";
 const attachment = { id: "file-1", workspace_id: "ws", name: "kept.txt", sha256: "a".repeat(64), byte_size: 12,
   mime_type: "text/plain", readability: "stored_only" as const, text_bytes: 0, redacted: false };
-function setup(plainText: boolean, newestText = newest) {
+function setup(plainText: boolean, newestText = newest, failingOlderPage = false) {
   localStorage.setItem("universal-code.composer-plain-text", String(plainText));
-  const getPage = vi.fn(async () => ({ items: ["old", "new"].map((id, index) => ({
+  const getPage = vi.fn(async (_path: string, _query: unknown, cursor: string) => {
+    if (failingOlderPage && cursor) throw new Error("older page offline");
+    return { items: (failingOlderPage ? ["new"] : ["old", "new"]).map((id, index) => ({
     id, run_id: "run-1", run_ordinal: 1, sequence: index + 1, source: "operator", kind: "operator_input",
     activity_type: "message", detail: "preview", title: "User", durable: true, provisional: false,
     created_at: `2026-10-22T00:00:0${index + 1}Z`,
-  })), page: { limit: 100 }, requestID: "1" }));
+  })), page: { limit: 100, next_cursor: failingOlderPage ? "older" : "" }, requestID: "1" };
+  });
   const get = vi.fn(async (path: string) => ({ message_id: path.split("/").at(-1), content: path.endsWith("new") ? newestText : "Older input" }));
   const workspaceExplore = vi.fn(async (_workspace: string, path: string): Promise<WorkspaceExplorerView> => ({
     protocol_version: "workspace_explorer.v1", workspace_id: "ws", path, kind: path === "." ? "directory" : "file",
@@ -89,6 +92,22 @@ it.each([true, false])("recalls complete saved prompts and restores the managed 
   selection("end"); key("ArrowDown");
   await waitFor(() => expect(screen.getByTestId("draft")).toBeEmptyDOMElement());
   expect(test.getPage).toHaveBeenCalledOnce(); expect(test.get).toHaveBeenCalledTimes(2);
+  expect(test.submit).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("recalls the newest saved body without waiting for an older page in plain mode %s", async (plain) => {
+  const test = setup(plain, newest, true);
+  selection("start"); key("ArrowUp");
+  await waitFor(() => expect(screen.getByTestId("draft").textContent).toBe(newest));
+  expect(test.getPage).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/历史输入 1 \/ 1\+/)).toBeInTheDocument();
+  selection("start"); key("ArrowUp");
+  await waitFor(() => expect(screen.getByText(/历史输入未回填/)).toBeInTheDocument());
+  expect(screen.getByTestId("draft").textContent).toBe(newest);
+  selection("end"); key("ArrowDown");
+  await waitFor(() => expect(screen.getByTestId("draft")).toBeEmptyDOMElement());
+  expect(test.getPage.mock.calls.map((args) => args[2])).toEqual(["", "older"]);
+  expect(test.get).toHaveBeenCalledOnce();
   expect(test.submit).not.toHaveBeenCalled();
 });
 

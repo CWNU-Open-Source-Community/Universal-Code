@@ -3,6 +3,7 @@ package application
 import (
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
@@ -12,15 +13,16 @@ import (
 // Lives for exactly one native suffix. Rebuilding after context folding
 // starts with a fresh base. Durable results and UI details stay self-contained.
 type liveToolViews struct {
-	base *liveLayoutBase
+	base                          *liveLayoutBase
+	browserAuthority, browserBoot string
 }
 
 type liveLayoutBase struct {
-	session, url, snapshot     string
-	coverage, coverageID, text string
-	epoch                      json.Number
-	defaults                   map[string]any
-	nodes                      []any
+	session, url, snapshot             string
+	coverage, coverageID, text, textID string
+	epoch                              json.Number
+	defaults                           map[string]any
+	nodes                              []any
 }
 
 func (v *liveToolViews) observation(call domain.SupervisorToolCall, content string) string {
@@ -37,6 +39,14 @@ func (v *liveToolViews) observation(call domain.SupervisorToolCall, content stri
 	var next *liveLayoutBase
 	switch tool {
 	case toolgateway.BrowserSnapshotTool:
+		if trust, present := env.Metadata["untrusted_output"]; present && trust != "true" {
+			return content
+		}
+		boot := env.Metadata["manager_boot_id"]
+		if v.browserAuthority != call.AuthorityJSON || v.browserBoot != boot {
+			v.base = nil
+			v.browserAuthority, v.browserBoot = call.AuthorityJSON, boot
+		}
 		projected, base, ok := compactBrowserLayout(env.Stdout, v.base)
 		next = base
 		if !ok {
@@ -44,6 +54,9 @@ func (v *liveToolViews) observation(call domain.SupervisorToolCall, content stri
 		}
 		env.Stdout = projected
 		if next != nil {
+			if session, present := env.Metadata["agent_browser_session_id"]; present && session != next.session {
+				return content
+			}
 			compactBrowserMetadata(env.Metadata, next.session)
 		}
 	case toolgateway.BrowserClickTool, toolgateway.BrowserKeyTool, toolgateway.BrowserScrollTool,
@@ -79,7 +92,15 @@ func (v *liveToolViews) observation(call domain.SupervisorToolCall, content stri
 		return content
 	}
 	raw, err := marshalSupervisorModelJSON(env)
-	if err != nil || len(raw) >= len(content) {
+	if err != nil {
+		return content
+	}
+	if len(raw) >= len(content) {
+		// Even an already compact text-only result visibly supplies its
+		// complete text. Never infer a projected layout from a raw result.
+		if next != nil && len(next.nodes) == 0 {
+			v.base = next
+		}
 		return content
 	}
 	if tool == toolgateway.BrowserSnapshotTool {
@@ -112,8 +133,34 @@ func compactBrowserLayout(raw string, base *liveLayoutBase) (string, *liveLayout
 	}
 	layout, _ := snapshot["layout"].(map[string]any)
 	values, _ := layout["nodes"].([]any)
-	if len(values) == 0 || layout["node_defaults"] != nil || layout["box_format"] != nil || snapshot["text_from"] != nil || layout["coverage_from"] != nil {
+	if snapshot["layout"] != nil && layout == nil || layout["nodes"] != nil && values == nil ||
+		layout["node_defaults"] != nil || layout["box_format"] != nil || snapshot["text_from"] != nil || layout["coverage_from"] != nil {
 		return "", nil, false
+	}
+	session, _ := snapshot["session_id"].(string)
+	url, _ := snapshot["canonical_url"].(string)
+	id, _ := snapshot["snapshot_id"].(string)
+	epoch, _ := snapshot["document_epoch"].(json.Number)
+	number, err := strconv.ParseUint(epoch.String(), 10, 64)
+	complete := session != "" && url != "" && id != "" && err == nil && number > 0 &&
+		snapshot["truncated"] == false && layout["nodes_from"] == nil
+	samePage := complete && base != nil && session == base.session && url == base.url && epoch == base.epoch && id != base.snapshot
+	// Text and geometry can change independently. Refer directly to the
+	// snapshot that supplied the full text, even across layout changes.
+	text, _ := snapshot["text"].(string)
+	textID := id
+	if samePage && base.textID != "" && id != base.textID && text == base.text && len(text) > len(base.textID)+32 {
+		textID = base.textID
+		delete(snapshot, "text")
+		snapshot["text_from"] = textID
+	}
+	next := &liveLayoutBase{session: session, url: url, snapshot: id, epoch: epoch, text: text, textID: textID}
+	if len(values) == 0 {
+		if !complete {
+			return "", nil, false
+		}
+		full, err := marshalSupervisorModelJSON(snapshot)
+		return full, next, err == nil
 	}
 	nodes := make([]map[string]any, len(values))
 	for i, v := range values {
@@ -188,13 +235,7 @@ func compactBrowserLayout(raw string, base *liveLayoutBase) (string, *liveLayout
 	// Elements, names, newly issued action refs, focus, viewport and motion
 	// always travel with the latest observation. Only byte-for-byte equal
 	// page text and identical geometry can refer to a full snapshot here.
-	session, _ := snapshot["session_id"].(string)
-	url, _ := snapshot["canonical_url"].(string)
-	id, _ := snapshot["snapshot_id"].(string)
-	epoch, _ := snapshot["document_epoch"].(json.Number)
 	coverage, _ := layout["coverage"].(string)
-	text, _ := snapshot["text"].(string)
-	complete := session != "" && url != "" && id != "" && epoch != "" && epoch != "0" && snapshot["truncated"] == false && layout["nodes_from"] == nil
 	// Coverage explains how measurements are collected. Only this exact
 	// legend can outlive a navigation within one session and request.
 	// Refer directly to its full text, never to an intermediate reference.
@@ -209,7 +250,7 @@ func compactBrowserLayout(raw string, base *liveLayoutBase) (string, *liveLayout
 	if err != nil || !complete {
 		return full, nil, err == nil
 	}
-	if base != nil && session == base.session && url == base.url && epoch == base.epoch && id != base.snapshot && reflect.DeepEqual(defaults, base.defaults) {
+	if samePage && reflect.DeepEqual(defaults, base.defaults) {
 		delta := make([]any, len(values))
 		copy(delta, values)
 		same := 0
@@ -224,14 +265,13 @@ func compactBrowserLayout(raw string, base *liveLayoutBase) (string, *liveLayout
 			delete(layout, "box_format")
 			delete(layout, "node_defaults")
 			layout["nodes_from"] = map[string]string{"snapshot_id": base.snapshot, "format": "Same box_format and node_defaults. Integer = unchanged zero-based node. Act only on current elements."}
-			if len(text) > len(base.snapshot)+32 && text == base.text {
-				delete(snapshot, "text")
-				snapshot["text_from"] = base.snapshot
-			}
 			if compact, err := marshalSupervisorModelJSON(snapshot); err == nil && len(compact) < len(full) {
-				return compact, base, true
+				geometry := *base
+				geometry.text, geometry.textID = text, textID
+				return compact, &geometry, true
 			}
 		}
 	}
-	return full, &liveLayoutBase{session: session, url: url, snapshot: id, epoch: epoch, defaults: defaults, coverage: coverage, coverageID: coverageID, text: text, nodes: values}, true
+	next.defaults, next.coverage, next.coverageID, next.nodes = defaults, coverage, coverageID, values
+	return full, next, true
 }

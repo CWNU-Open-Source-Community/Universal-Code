@@ -15,6 +15,15 @@ import (
 )
 
 func TestThreadPlanHTTPConfirmAndReadOriginalRequestWithoutExecution(t *testing.T) {
+	testThreadPlanHTTPConfirmation(t, true)
+}
+
+func TestThreadPlanHTTPConfirmationProviderFailureIsNotAccepted(t *testing.T) {
+	testThreadPlanHTTPConfirmation(t, false)
+}
+
+func testThreadPlanHTTPConfirmation(t *testing.T, supplyCorrection bool) {
+	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "thread-plan-http.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -29,6 +38,11 @@ func TestThreadPlanHTTPConfirmAndReadOriginalRequestWithoutExecution(t *testing.
 		{Provider: "http-plan", Model: "model", Text: httpRootWaitResponse(t), Usage: llm.Usage{InputTokens: 2, OutputTokens: 2, TotalTokens: 4}},
 		{Provider: "http-plan", Model: "model", Text: `{"version":"root_lifecycle.v1","action":"continue","message":"Proceed within selected scope"}`, Usage: llm.Usage{InputTokens: 2, OutputTokens: 2, TotalTokens: 4}},
 	}}
+	// An explicit continue is not a completed reply. The selected delivery
+	// gets one opportunity to choose a real action; only finish ends this turn.
+	if supplyCorrection {
+		provider.responses = append(provider.responses, &llm.ChatResponse{Provider: "http-plan", Model: "model", Text: `{"version":"root_lifecycle.v1","action":"finish","message":"This reply ends the current turn only.","summary":"Current reply complete."}`, Usage: llm.Usage{InputTokens: 2, OutputTokens: 2, TotalTokens: 4}})
+	}
 	router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
 	router.RegisterProvider(provider)
 	lifecycle := application.NewRunLifecycleControlService(st)
@@ -48,8 +62,8 @@ func TestThreadPlanHTTPConfirmAndReadOriginalRequestWithoutExecution(t *testing.
 		t.Fatalf("unseen view=%+v", view)
 	}
 	after, _ := st.ListRunEvents(t.Context(), run.ID)
-	if len(after) != len(before) {
-		t.Fatal("GET wrote events")
+	if len(after) != len(before) || provider.chatCalls != 0 {
+		t.Fatalf("unseen GET changed events or called model: %d -> %d events, %d calls", len(before), len(after), provider.chatCalls)
 	}
 	if _, err := turns.Execute(t.Context(), application.ExecuteThreadTurnRequest{Version: domain.ThreadMessageProtocolVersion, ThreadID: threadID, Content: "Prepare a bounded plan", OperationKey: "thread-http-plan-first-message", RequestedBy: "http_thread_operator"}); err != nil {
 		t.Fatal(err)
@@ -61,20 +75,58 @@ func TestThreadPlanHTTPConfirmAndReadOriginalRequestWithoutExecution(t *testing.
 	body, _ := json.Marshal(ThreadPlanControlRequestView{Version: application.PlanDeliveryControlProtocolVersion, Action: "confirm", RunID: run.ID, ProposalID: proposals[0].ID, Direction: 1, ManualAcceptance: "on_demand", Content: "Confirm this plan and execute the current scope."})
 	denied := performSessionMessageRequest(t, api, http.MethodPost, path, testAccessToken, "thread-http-original-confirmation", "application/json", bytes.NewReader(body))
 	assertAPIError(t, denied, http.StatusUnauthorized, "POLICY_DENIED")
+	if provider.chatCalls != 2 {
+		t.Fatalf("control-token denial should leave only the proposal and wait calls, got %d", provider.chatCalls)
+	}
+	if _, selected, err := st.GetPlanDeliverySelectionByRun(t.Context(), run.ID); err != nil || selected {
+		t.Fatalf("denied confirmation selected a plan: selected=%t err=%v", selected, err)
+	}
 	post := performSessionMessageRequest(t, api, http.MethodPost, path, testControlToken, "thread-http-original-confirmation", "application/json", bytes.NewReader(body))
-	decodeDataStatus(t, post, http.StatusAccepted, &view)
-	if view.State != "completed" || view.TurnRequest == nil || view.TurnRequest.ThreadID != threadID || !view.ModelCalled || view.CapabilityGrant {
-		t.Fatalf("confirmed=%+v", view)
+	wantState := "failed"
+	if supplyCorrection {
+		wantState = "completed"
+		decodeDataStatus(t, post, http.StatusAccepted, &view)
+		if view.State != wantState || view.TurnRequest == nil || view.TurnRequest.ThreadID != threadID || !view.ModelCalled || !view.ExecutionStarted || view.CapabilityGrant {
+			t.Fatalf("confirmed=%+v", view)
+		}
+	} else {
+		assertAPIError(t, post, http.StatusPreconditionFailed, "FAILED_PRECONDITION")
 	}
-	before, _ = st.ListRunEvents(t.Context(), run.ID)
+	if provider.chatCalls != 4 {
+		t.Fatalf("expected proposal, wait, continue and one correction; got %d calls", provider.chatCalls)
+	}
+
+	before, err = st.ListRunEvents(t.Context(), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var observed ThreadPlanControlView
 	get = performSessionMessageRequest(t, api, http.MethodGet, path+"?action=confirm&run_id="+run.ID, testAccessToken, "thread-http-original-confirmation", "", nil)
-	decodeDataStatus(t, get, http.StatusOK, &view)
-	if view.State != "completed" || view.ModelCalled || view.ToolCalled || view.ExecutionStarted {
-		t.Fatalf("GET claims execution=%+v", view)
+	decodeDataStatus(t, get, http.StatusOK, &observed)
+	if observed.State != wantState || observed.SelectionID == "" || observed.ProposalID != proposals[0].ID || observed.TurnRequest == nil || observed.TurnRequest.MessageID == "" || !observed.TurnRequest.Settled || observed.ModelCalled || observed.ToolCalled || observed.ExecutionStarted {
+		t.Fatalf("original request receipt=%+v", observed)
 	}
-	after, _ = st.ListRunEvents(t.Context(), run.ID)
-	if len(after) != len(before) {
-		t.Fatal("original request GET mutated")
+	if (observed.TurnRequest.TurnFailure == nil) != supplyCorrection {
+		t.Fatalf("wrong failure receipt: %+v", observed.TurnRequest)
+	}
+	replay := performSessionMessageRequest(t, api, http.MethodPost, path, testControlToken, "thread-http-original-confirmation", "application/json", bytes.NewReader(body))
+	if supplyCorrection {
+		var replayed ThreadPlanControlView
+		decodeDataStatus(t, replay, http.StatusAccepted, &replayed)
+		// A POST replay returns the original execution flags. Count actual
+		// provider calls and durable events below to rule out a second execution.
+		if replayed.State != wantState || replayed.SelectionID != observed.SelectionID || replayed.TurnRequest == nil || replayed.TurnRequest.MessageID != observed.TurnRequest.MessageID || replayed.ModelCalled != view.ModelCalled || replayed.ExecutionStarted != view.ExecutionStarted || replayed.ToolCalled != view.ToolCalled {
+			t.Fatalf("replayed confirmation=%+v", replayed)
+		}
+	} else {
+		assertAPIError(t, replay, http.StatusPreconditionFailed, "FAILED_PRECONDITION")
+	}
+	after, err = st.ListRunEvents(t.Context(), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) || provider.chatCalls != 4 {
+		t.Fatalf("read or replay caused effects: %d -> %d events, %d model calls", len(before), len(after), provider.chatCalls)
 	}
 	invalid := performSessionMessageRequest(t, api, http.MethodGet, path+"?action=confirm&run_id="+run.ID+"&content=replace", testAccessToken, "thread-http-original-confirmation", "", nil)
 	assertAPIError(t, invalid, http.StatusBadRequest, "INVALID_ARGUMENT")

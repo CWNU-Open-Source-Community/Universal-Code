@@ -3851,6 +3851,25 @@ describe("APIClient", () => {
       .rejects.toThrow("Go-issued relative path");
   });
 
+  it("exact directory previews reject unrelated entries and content responses", async () => {
+    const base = { protocol_version: "workspace_explorer.v1", workspace_id: "ws", path: ".", kind: "directory",
+      entries: [{ name: "different.txt", path: "different.txt", kind: "file", size_bytes: 1, readable: true }],
+      content: "", total_bytes: 0, returned_bytes: 0, truncated: false, redaction_count: 0, root_path_exposed: false,
+      provenance: { version: "context_provenance.v1", source_kind: "workspace_listing", source_ref: ".",
+        content_sha256: "a".repeat(64), instruction_authorized: false } };
+    const envelope = (data: unknown) => new Response(JSON.stringify({ version: "api.v1", request_id: "req", data }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+    const fetchMock = vi.fn().mockResolvedValueOnce(envelope(base)).mockResolvedValueOnce(envelope({
+      ...base, kind: "file", entries: [], content: "x", returned_bytes: 1, total_bytes: 1,
+      provenance: { ...base.provenance, source_kind: "workspace_file" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new APIClient("read-secret");
+    const exact = () => client.workspaceExplore("ws", ".", undefined, "directory", "wanted.txt");
+    await expect(exact()).rejects.toThrow("renderer path authority");
+    await expect(exact()).rejects.toThrow("bounded evidence contract");
+  });
+
   it("validates repository state as a root-bound read-only projection", async () => {
     const state = { protocol_version: "repository_state.v1", workspace_id: "workspace-1",
       kind: "git", available: true, clean: false, detached: false, branch: "main",

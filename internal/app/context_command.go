@@ -102,7 +102,7 @@ func (a *App) contextInstructions(ctx context.Context, args []string) error {
 		flagWasSet(fs, "expected-live-fingerprint") {
 		return errors.New("usage: universal-code context instructions --run <run-id> --confirm --expected-fingerprint <pinned-sha256> --expected-live-fingerprint <live-sha256>; project instruction refresh requires --run <run-id>")
 	}
-	record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(workspaceValue))
+	record, err := workspace.LookupByName(ctx, a.store, workspaceValue)
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func (a *App) contextInstructionsScaffold(ctx context.Context, args []string) er
 	if workspaceValue == "" || fs.NArg() != 0 {
 		return errors.New("usage: universal-code context instructions scaffold --workspace <name> [--target <dir>] [--print] [--json]")
 	}
-	record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(workspaceValue))
+	record, err := workspace.LookupByName(ctx, a.store, workspaceValue)
 	if err != nil {
 		return err
 	}
@@ -282,11 +282,9 @@ func (a *App) contextMemoryList(ctx context.Context, args []string, export bool)
 	filter := contextmgr.MemoryFilter{Scope: scope, ScopeID: scopeID,
 		IncludeDisabled: *all, IncludeExpired: *all, Limit: contextmgr.MaxMemoryListItems}
 	if export {
-		value, err := service.Export(ctx, filter)
-		if err != nil {
-			return err
-		}
-		return writeContextJSON(a, value)
+		// Export is a complete snapshot, not one interactive list page.
+		filter.Limit = 0
+		return service.WriteExportJSON(ctx, filter, a.out)
 	}
 	values, err := service.List(ctx, filter)
 	if err != nil {
@@ -434,7 +432,7 @@ func (a *App) contextMemoryScope(ctx context.Context, scopeValue,
 	if scope != contextmgr.MemoryScopeProject || strings.TrimSpace(workspaceName) == "" {
 		return "", "", errors.New("project memory scope requires --workspace <name>")
 	}
-	record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(workspaceName))
+	record, err := workspace.LookupByName(ctx, a.store, workspaceName)
 	if err != nil {
 		return "", "", err
 	}
@@ -468,7 +466,7 @@ func (a *App) contextCompact(ctx context.Context, args []string) error {
 
 	workspaceID := ""
 	if strings.TrimSpace(*workspaceName) != "" {
-		rec, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceName))
+		rec, err := workspace.LookupByName(ctx, a.store, *workspaceName)
 		if err != nil {
 			return err
 		}

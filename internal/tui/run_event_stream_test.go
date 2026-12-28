@@ -235,7 +235,7 @@ func TestTUIEventValidationRejectsCrossScopeAndSequenceGap(t *testing.T) {
 }
 
 func TestReadOnlyActivityViewsCannotApproveTools(t *testing.T) {
-	model := &Model{activityView: activityAgents, focus: focusTools,
+	model := &Model{width: 80, height: 24, activityView: activityAgents, focus: focusTools,
 		toolRuns: []toolrun.ToolRun{{ID: "tool-one", Status: toolrun.StatusProposed}}}
 	updated, command := model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
 	model = updated.(*Model)

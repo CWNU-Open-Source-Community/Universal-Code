@@ -1029,8 +1029,8 @@ func (s *SQLiteStore) RecordSupervisorProtocolFailure(ctx context.Context, check
 	}
 	phase := domain.ProtocolRepairExhausted
 	eventType := events.ProtocolRepairFailedEvent
-	continueRound := 0
-	textToolRepair := false
+	continueRound := -1
+	codeOnlyCorrection := false
 	if requestRepair {
 		if attempt.ProtocolRepair != 0 {
 			return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "only a primary model response can request protocol repair")
@@ -1046,8 +1046,10 @@ func (s *SQLiteStore) RecordSupervisorProtocolFailure(ctx context.Context, check
 			action.Message = strings.TrimSpace(action.Message)
 			action.Summary = strings.TrimSpace(action.Summary)
 			action.Reason = strings.TrimSpace(action.Reason)
-			if round != attempt.ToolRound || len(response.ToolCalls) != 0 ||
-				decodeErr != nil || action.Validate() != nil || action.Kind != domain.RootActionContinue {
+			_, plain := domain.PlainReplyAction(response.Text)
+			codeOnlyCorrection = round == 0 || (round > 0 && plain)
+			validReply := (decodeErr == nil && action.Validate() == nil && action.Kind == domain.RootActionContinue) || (round > 0 && plain)
+			if round != attempt.ToolRound || len(response.ToolCalls) != 0 || !validReply {
 				return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "Thread continuation correction requires the original tool-free continue at its completed round")
 			}
 			continueRound = round
@@ -1056,7 +1058,7 @@ func (s *SQLiteStore) RecordSupervisorProtocolFailure(ctx context.Context, check
 			if round != attempt.ToolRound || len(response.ToolCalls) != 0 || !domain.RootActionHasTrailingToolCalls(response.Text) {
 				return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeInvalidArgument, "text tool-call correction requires original trailing call markup and no native calls")
 			}
-			continueRound, textToolRepair = round, true
+			continueRound = round
 		}
 		phase = domain.ProtocolRepairPending
 		eventType = events.ProtocolRepairRequestedEvent
@@ -1101,14 +1103,65 @@ func (s *SQLiteStore) RecordSupervisorProtocolFailure(ctx context.Context, check
 	return s.recordSupervisorModelTerminal(ctx, checkpoint, attempt, events.ModelFailedEvent, payload, supervisorModelTerminalOptions{
 		Usage: &response.Usage, RepairPhase: phase, RepairReason: reason, RepairEvent: eventType,
 		ThreadContinueRepairRound: continueRound,
-		TextToolRepair:            textToolRepair,
+		CheckThreadContinueRepair: continueRound >= 0,
+		CodeOnlyCorrection:        codeOnlyCorrection,
 		RejectedToolRequest:       rejected,
 	})
 }
 
+// Call only for the active, journal-bound interactive delivery. Peer evidence is
+// not an operator instruction even when delivered through the steering queue.
+func ordinaryCodeInputTx(ctx context.Context, tx *sql.Tx, run domain.Run, cp domain.SupervisorCheckpoint) (bool, error) {
+	mode, err := getCurrentRunModeSnapshot(ctx, tx, run.ID)
+	if err != nil || mode.Surface != domain.ExecutionSurfaceCode {
+		return false, err
+	}
+	input, err := supervisorInputMessageTx(ctx, tx, run.ID, run.SessionID, cp.AttemptID, cp.PendingInput)
+	if err != nil || input.Provenance.SourceKind != session.SourceOperatorMessage || !input.Provenance.InstructionAuthorized {
+		return false, err
+	}
+	return journaledOperatorEntryTx(ctx, tx, cp)
+}
+
+// PreparedSupervisorOperatorEntry checks the source stamped by the product
+// entry point, not the role or wording supplied to the model. Automatic jobs
+// may have valid user-role input, but are not interactive operator turns.
+func (s *SQLiteStore) PreparedSupervisorOperatorEntry(ctx context.Context, cp domain.SupervisorCheckpoint) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	return journaledOperatorEntryTx(ctx, tx, cp)
+}
+
+func journaledOperatorEntryTx(ctx context.Context, tx *sql.Tx, cp domain.SupervisorCheckpoint) (bool, error) {
+	var actor string
+	err := tx.QueryRowContext(ctx, `SELECT m.requested_by FROM operator_steering_deliveries d
+		JOIN operator_steering_messages m ON m.id=d.message_id AND m.run_id=d.run_id
+		WHERE d.run_id=? AND d.attempt_id=? AND d.turn=? AND d.status='prepared'`,
+		cp.RunID, cp.AttemptID, cp.NextTurn).Scan(&actor)
+	if errors.Is(err, sql.ErrNoRows) {
+		approval, found, lookupErr := approvalContinuationForCheckpointTx(ctx, tx, cp)
+		if lookupErr != nil || !found {
+			return false, lookupErr
+		}
+		err = tx.QueryRowContext(ctx, `SELECT requested_by FROM operator_steering_messages
+			WHERE run_id=? AND session_message_id=? AND status='committed'`, cp.RunID, approval.UserMessageID).Scan(&actor)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+	}
+	if err != nil {
+		return false, err
+	}
+	return domain.IsInteractiveThreadOperator(actor), nil
+}
+
 type supervisorModelTerminalOptions struct {
 	ThreadContinueRepairRound int
-	TextToolRepair            bool
+	CheckThreadContinueRepair bool
+	CodeOnlyCorrection        bool
 	AccountingOnly            bool
 	Usage                     *llm.Usage
 	RepairPhase               domain.ProtocolRepairPhase
@@ -1174,7 +1227,16 @@ func (s *SQLiteStore) recordSupervisorModelTerminal(ctx context.Context, checkpo
 	if err != nil {
 		return domain.SupervisorCheckpoint{}, err
 	}
-	if options.ThreadContinueRepairRound > 0 || options.TextToolRepair {
+	if options.CodeOnlyCorrection {
+		operatorInput, sourceErr := ordinaryCodeInputTx(ctx, tx, run, current)
+		if sourceErr != nil {
+			return domain.SupervisorCheckpoint{}, sourceErr
+		}
+		if !operatorInput {
+			return domain.SupervisorCheckpoint{}, apperror.New(apperror.CodeFailedPrecondition, "This continuation correction requires a Code Thread")
+		}
+	}
+	if options.CheckThreadContinueRepair {
 		if err := requireThreadContinueRepairSourceTx(ctx, tx, run, current, options.ThreadContinueRepairRound); err != nil {
 			return domain.SupervisorCheckpoint{}, err
 		}
@@ -1799,16 +1861,19 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 	if err != nil {
 		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 	}
-	progressGuard, progressGuardFound, err := getRunProgressGuardTx(ctx, tx, run.ID)
-	if err != nil {
-		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
-	}
-	livelockReplay := action.Kind == domain.RootActionContinue &&
-		current.Phase == domain.SupervisorWaiting && current.NextTurn == checkpoint.NextTurn+1 &&
-		progressGuardFound && progressGuard.Status == domain.RunProgressDetected &&
-		progressGuard.LastTurn == checkpoint.NextTurn
-	completionReplay := livelockReplay || current.Phase == supervisorPhaseForAction(action.Kind) &&
+	completionReplay := current.Phase == supervisorPhaseForAction(action.Kind) &&
 		current.NextTurn == checkpoint.NextTurn+1
+	// Before the reply-count heuristic was retired, an accepted continue
+	// could be stored as wait. Recognize only that exact historical replay;
+	// never consult a stale guard when deciding a new turn.
+	if !completionReplay && action.Kind == domain.RootActionContinue &&
+		current.Phase == domain.SupervisorWaiting && current.NextTurn == checkpoint.NextTurn+1 {
+		old, found, lookupErr := getRunProgressGuardTx(ctx, tx, run.ID)
+		if lookupErr != nil {
+			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, lookupErr
+		}
+		completionReplay = found && old.Status == domain.RunProgressDetected && old.LastTurn == checkpoint.NextTurn
+	}
 	if !completionReplay && current.Phase == domain.SupervisorTurnStarted && current.NextTurn == checkpoint.NextTurn+1 {
 		completionReplay, err = supervisorToolBoundaryReplayTx(ctx, tx, checkpoint, current)
 		if err != nil {
@@ -1937,10 +2002,21 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 		}
 	}
 	completedAt := time.Now().UTC()
-	action, err = evaluateSupervisorProgressTx(ctx, tx, run, checkpoint, action,
-		requestedAction, completedAt)
-	if err != nil {
-		return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
+	// Repetition across independent human inputs is not autonomous looping.
+	// In a Code Thread the accepted operator input, explicit budgets and
+	// delivery checkpoint already establish the current turn's boundaries.
+	skipProgressGuard := false
+	if interactiveReply {
+		skipProgressGuard, err = ordinaryCodeInputTx(ctx, tx, run, current)
+		if err != nil {
+			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
+		}
+	}
+	if !skipProgressGuard {
+		action, err = evaluateSupervisorProgressTx(ctx, tx, run, checkpoint, action, requestedAction, completedAt)
+		if err != nil {
+			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
+		}
 	}
 	retainBackgroundJobs := false
 	var awaitingChild string
@@ -2131,9 +2207,11 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 		}
 	}
 	if action.Kind == domain.RootActionWait {
-		if err := appendSupervisorEventTx(ctx, tx, run, events.SupervisorRunWaitingEvent, "run_supervisor", run.ID, map[string]any{
-			"reason": action.Reason, "next_turn": current.NextTurn,
-		}); err != nil {
+		payload := map[string]any{"reason": action.Reason, "next_turn": current.NextTurn}
+		if action.WaitCause == domain.RootWaitTurnLimit {
+			payload["wait_cause"] = action.WaitCause
+		}
+		if err := appendSupervisorEventTx(ctx, tx, run, events.SupervisorRunWaitingEvent, "run_supervisor", run.ID, payload); err != nil {
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 		}
 	}

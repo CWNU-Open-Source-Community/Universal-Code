@@ -273,3 +273,130 @@ func TestSupervisorLiveObservationOnlyReusesUnchangedPageText(t *testing.T) {
 		}
 	}
 }
+
+func TestSupervisorLiveObservationTextAndLayoutHaveIndependentSources(t *testing.T) {
+	text := strings.Repeat("Pelican & bike. ", 240)
+	changed := text + "Now paused."
+	build := func(id, body string, x float64, running int) string {
+		page := browserruntime.AgentBrowserSnapshot{
+			SessionID: "session", SnapshotID: id, CanonicalURL: "https://example.test", DocumentEpoch: 1,
+			Text: body, UntrustedEvidence: true, Elements: []browserruntime.AgentBrowserElement{{Ref: "button-" + id, Name: "Play"}},
+		}
+		if x > 0 {
+			rect := browserruntime.AgentBrowserRect{X: x, Width: 100, Height: 24}
+			n := browserruntime.AgentBrowserLayoutNode{Tag: "button", Name: "Play", Rect: rect, VisibleRect: rect}
+			page.Layout = &browserruntime.AgentBrowserLayout{
+				Nodes:      []browserruntime.AgentBrowserLayoutNode{n, n, n},
+				Animations: &browserruntime.AgentBrowserAnimationState{Running: running},
+			}
+		}
+		raw, err := marshalSupervisorModelJSON(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	var base *liveLayoutBase
+	for _, tc := range []struct {
+		id, body            string
+		x                   float64
+		running             int
+		textFrom, nodesFrom string
+	}{
+		{"first", text, 0, 0, "", ""},
+		{"layout", text, 10, 3, "first", ""},
+		{"paused", changed, 10, 0, "", "layout"},
+		{"resume", changed, 10, 3, "paused", "layout"},
+		{"moved", changed, 80, 2, "paused", ""},
+		{"plain", changed, 0, 0, "paused", ""},
+	} {
+		raw := build(tc.id, tc.body, tc.x, tc.running)
+		got, next, ok := compactBrowserLayout(raw, base)
+		var out struct {
+			Text     string                               `json:"text"`
+			TextFrom string                               `json:"text_from"`
+			Elements []browserruntime.AgentBrowserElement `json:"elements"`
+			Layout   struct {
+				NodesFrom struct {
+					ID string `json:"snapshot_id"`
+				} `json:"nodes_from"`
+				Animations *browserruntime.AgentBrowserAnimationState `json:"animations"`
+			} `json:"layout"`
+		}
+		if !ok || next == nil || json.Unmarshal([]byte(got), &out) != nil ||
+			out.TextFrom != tc.textFrom || out.Layout.NodesFrom.ID != tc.nodesFrom ||
+			tc.textFrom == "" && out.Text != tc.body || tc.textFrom != "" && out.Text != "" ||
+			len(out.Elements) != 1 || out.Elements[0].Ref != "button-"+tc.id ||
+			tc.x > 0 && (out.Layout.Animations == nil || out.Layout.Animations.Running != tc.running) {
+			t.Fatalf("stale or missing evidence in %s", tc.id)
+		}
+		if tc.id == "moved" && !strings.Contains(got, `"rect":[80,0,100,24]`) {
+			t.Fatal("new position was omitted")
+		}
+		base = next
+	}
+}
+
+func TestSupervisorLiveObservationTextOnlyReuseStaysInScope(t *testing.T) {
+	body := strings.Repeat("Page text. ", 300)
+	snapshot := browserruntime.AgentBrowserSnapshot{SessionID: "s", SnapshotID: "first", CanonicalURL: "https://example.test", DocumentEpoch: 1, Text: body, UntrustedEvidence: true}
+	render := func(views *liveToolViews, page browserruntime.AgentBrowserSnapshot, authority string, metadata map[string]string) string {
+		t.Helper()
+		raw, err := marshalSupervisorModelJSON(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		envelope := supervisorToolResultEnvelope{Version: supervisorToolResultVersion, Tool: "browser_snapshot", Status: "completed", Stdout: raw, Metadata: metadata}
+		wire, err := marshalSupervisorModelJSON(envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		call := domain.SupervisorToolCall{ToolName: envelope.Tool, Status: domain.SupervisorToolCompleted, AuthorityJSON: authority, ResultJSON: wire}
+		got := views.observation(call, wire)
+		if call.ResultJSON != wire || json.Unmarshal([]byte(got), &envelope) != nil {
+			t.Fatal("invalid live or durable result")
+		}
+		return envelope.Stdout
+	}
+	var views liveToolViews
+	first := render(&views, snapshot, "{}", nil)
+	snapshot.SnapshotID = "second"
+	second := render(&views, snapshot, "{}", nil)
+	if !strings.Contains(first, body) || strings.Contains(second, body) || !strings.Contains(second, `"text_from":"first"`) || len(second) >= len(first) {
+		t.Fatal("failed to reuse an already compact text-only snapshot")
+	}
+	t.Logf("text-only snapshot stdout: %d -> %d bytes", len(first), len(second))
+	for _, tc := range []string{"new request", "different document", "other URL", "other session", "clipped", "missing trust", "authority change", "manager restart", "metadata conflict", "changed body"} {
+		t.Run(tc, func(t *testing.T) {
+			local, p, authority := views, snapshot, "{}"
+			p.SnapshotID = "third"
+			var metadata map[string]string
+			switch tc {
+			case "new request":
+				local = liveToolViews{}
+			case "different document":
+				p.DocumentEpoch++
+			case "other URL":
+				p.CanonicalURL += "x"
+			case "other session":
+				p.SessionID = "other"
+			case "clipped":
+				p.Truncated = true
+			case "missing trust":
+				p.UntrustedEvidence = false
+			case "authority change":
+				authority = `{"permission_revision":2}`
+			case "manager restart":
+				metadata = map[string]string{"manager_boot_id": "new"}
+			case "metadata conflict":
+				metadata = map[string]string{"agent_browser_session_id": "different", "untrusted_output": "true"}
+			case "changed body":
+				p.Text += "Changed"
+			}
+			got := render(&local, p, authority, metadata)
+			if !strings.Contains(got, p.Text) || strings.Contains(got, "text_from") {
+				t.Fatal("invalid text reuse")
+			}
+		})
+	}
+}

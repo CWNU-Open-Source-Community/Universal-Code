@@ -150,3 +150,11 @@ func TestCacheSpecialistUsagePersistsAndMissingPricesRemainExplicit(t *testing.T
 		}
 	}
 }
+
+func TestReplayPreservesZeroTokenProvenance(t *testing.T) {
+	legacy, known := &llm.Usage{}, &llm.Usage{ZeroTokensReported: true}
+	if sameModelUsageDetails(legacy, known) || sameModelUsageDetails(known, legacy) ||
+		!sameModelUsageDetails(known, known) || !sameModelUsageDetails(legacy, legacy) {
+		t.Fatal("specialist/fan-out replay must retain the original usage evidence")
+	}
+}

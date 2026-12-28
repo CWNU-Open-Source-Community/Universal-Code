@@ -75,8 +75,8 @@ type Store interface {
 	ListThreadRuns(context.Context, string) ([]domain.ThreadRun, error)
 	ListThreadMessagesPage(context.Context, string, bool, int,
 		int) ([]domain.ThreadMessage, error)
-	ListThreadTranscriptSourceBefore(context.Context, string, int64, int64,
-		int) ([]threadtranscript.Source, error)
+	ListThreadTranscriptSourcePage(context.Context, string, int64, int64,
+		int) ([]threadtranscript.Source, bool, error)
 	GetThreadSupervisorToolCall(context.Context, string, string) (
 		domain.SupervisorToolCall, error)
 	GetThreadCommandRuntimeJob(context.Context, string, string) (
@@ -1835,10 +1835,11 @@ func NewServer(api *API, errorLog *log.Logger) (*Server, error) {
 		errorLog = log.New(io.Discard, "", 0)
 	}
 	requestContext, cancelRequests := context.WithCancel(context.Background())
+	base := context.WithValue(requestContext, turnHostKey{}, &turnRequestHost{ctx: requestContext})
 	return &Server{httpServer: &http.Server{
 		Handler: api.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32 * 1024,
-		ErrorLog: errorLog, BaseContext: func(net.Listener) context.Context { return requestContext },
+		ErrorLog: errorLog, BaseContext: func(net.Listener) context.Context { return base },
 	}, cancelRequests: cancelRequests}, nil
 }
 

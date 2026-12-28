@@ -237,3 +237,84 @@ func TestThreadTurnConsumesAcceptedQueueOnceAtNextBoundary(t *testing.T) {
 		t.Fatalf("accepted message retry re-executed the model: calls=%d err=%v", provider.calls, err)
 	}
 }
+
+func TestThreadQueueSealedFailureBelongsOnlyToItsOwnRequest(t *testing.T) {
+	for _, tc := range []struct {
+		name, owner, failed, next string
+		mixed, drain              bool
+	}{
+		{"interactive", "http_thread_operator", "http_thread_operator", "tui_operator", false, true},
+		{"noninteractive_owner", "cli_exec_operator", "http_thread_operator", "tui_operator", false, false},
+		{"noninteractive_failure", "http_thread_operator", "cli_exec_operator", "tui_operator", false, false},
+		{"noninteractive_next", "http_thread_operator", "http_thread_operator", "cli_exec_operator", false, false},
+		{"mixed_durable_selection", "http_thread_operator", "http_thread_operator", "tui_operator", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkThreadQueueFailureOwnership(t, tc.owner, tc.failed, tc.next, tc.mixed, tc.drain)
+		})
+	}
+}
+
+func checkThreadQueueFailureOwnership(t *testing.T, owner, failed, next string, mixed, drain bool) {
+	t.Helper()
+	provider := &gatedThreadProvider{started: make(chan struct{}), release: make(chan struct{}),
+		lifecycleProvider: lifecycleProvider{responses: []string{
+			rootActionResponse(domain.RootActionFinish, "first", "complete", ""), "",
+			rootActionResponse(domain.RootActionFinish, "third", "complete", ""),
+		}},
+	}
+	st, turns, first := threadControlFixture(t, provider)
+	first.RequestedBy = owner
+	done := make(chan error, 1)
+	go func() { _, err := turns.Execute(t.Context(), first); done <- err }()
+	awaitTurnSignal(t, provider.started)
+	second := first
+	second.RequestedBy = failed
+	second.Content, second.OperationKey = "second", "queued-failure-second"
+	b, err := turns.Execute(t.Context(), second)
+	if err != nil || b.ExecutionStarted {
+		t.Fatalf("B not queued: %v", err)
+	}
+	third := first
+	third.RequestedBy = next
+	third.Content, third.OperationKey = "third", "queued-failure-third"
+	c, err := turns.Execute(t.Context(), third)
+	if err != nil || c.ExecutionStarted {
+		t.Fatalf("C not queued: %v", err)
+	}
+	var foreignID string
+	if mixed {
+		// A separate facade can commit input without appearing in this process's queue.
+		foreign, err := application.NewThreadService(st).Submit(t.Context(), application.SubmitThreadMessageRequest{Version: first.Version, ThreadID: first.ThreadID, Content: "separate input", OperationKey: "separate-pending-input", RequestedBy: "cli_exec_operator"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		foreignID = foreign.Message.ID
+	}
+	close(provider.release)
+	if err := awaitTurnResult(t, done); err != nil {
+		t.Fatalf("B error leaked to A: %v", err)
+	}
+	if _, err := turns.Execute(t.Context(), second); err == nil {
+		t.Fatal("B lost its failure")
+	} else {
+		var failure *application.ThreadTurnFailedError
+		if !errors.As(err, &failure) || failure.Failure.MessageID != b.Submission.Message.ID {
+			t.Fatalf("B failure = %#v", err)
+		}
+	}
+	message, err := st.GetOperatorSteering(t.Context(), c.Submission.Message.ID)
+	status, calls := domain.OperatorSteeringPending, 2
+	if drain {
+		status, calls = domain.OperatorSteeringCommitted, 3
+	}
+	if err != nil || message.Status != status || provider.calls != calls {
+		t.Fatalf("C = %s, err=%v calls=%d", message.Status, err, provider.calls)
+	}
+	if foreignID != "" {
+		actual, err := st.GetOperatorSteering(t.Context(), foreignID)
+		if err != nil || actual.Status != domain.OperatorSteeringPending {
+			t.Fatalf("separate input=%+v err=%v", actual, err)
+		}
+	}
+}

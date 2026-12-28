@@ -366,6 +366,17 @@ func streamWithProvider(ctx context.Context, ref ModelRef, provider Provider, re
 	return chunks, nil
 }
 
+// ListProviderModels queries one registered provider without contacting any others.
+func (r *Router) ListProviderModels(ctx context.Context, name string) ([]ModelInfo, error) {
+	r.mu.RLock()
+	provider, ok := r.providers[name]
+	r.mu.RUnlock()
+	if !ok {
+		return nil, fmt.Errorf("unknown provider %q; use provider list to check configuration", name)
+	}
+	return provider.ListModels(ctx)
+}
+
 func (r *Router) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	r.mu.RLock()
 	providers := make(map[string]Provider, len(r.providers))

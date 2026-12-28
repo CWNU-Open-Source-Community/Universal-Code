@@ -533,8 +533,8 @@ func (s *SQLiteStore) recordSpecialistModelTerminal(ctx context.Context,
 		if (saved.Dispatch == "not_sent") != terminal.notDispatched {
 			return domain.AgentAttempt{}, apperror.New(apperror.CodeConflict, "Specialist dispatch receipt replay differs from its durable record")
 		}
-		if !sameModelCacheUsage(saved.Usage, terminal.usage) {
-			return domain.AgentAttempt{}, apperror.New(apperror.CodeConflict, "Specialist cache usage replay differs from its durable record")
+		if !sameModelUsageDetails(saved.Usage, terminal.usage) {
+			return domain.AgentAttempt{}, apperror.New(apperror.CodeConflict, "Specialist usage details replay differs from its durable record")
 		}
 		if err := requireSpecialistTerminalReplay(call, modelAttempt, terminal); err != nil {
 			return domain.AgentAttempt{}, err

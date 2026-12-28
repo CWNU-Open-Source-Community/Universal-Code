@@ -19,12 +19,19 @@ const (
 	RootActionWait     RootActionKind = "wait"
 )
 
+// RootWaitCause describes an application-owned wait boundary. It is not
+// part of the provider lifecycle JSON.
+type RootWaitCause string
+
+const RootWaitTurnLimit RootWaitCause = "turn_limit"
+
 type RootAction struct {
-	Version string         `json:"version"`
-	Kind    RootActionKind `json:"action"`
-	Message string         `json:"message"`
-	Summary string         `json:"summary,omitempty"`
-	Reason  string         `json:"reason,omitempty"`
+	Version   string         `json:"version"`
+	Kind      RootActionKind `json:"action"`
+	Message   string         `json:"message"`
+	Summary   string         `json:"summary,omitempty"`
+	Reason    string         `json:"reason,omitempty"`
+	WaitCause RootWaitCause  `json:"-"`
 }
 
 func (a RootAction) Validate() error {
@@ -75,4 +82,30 @@ func (a RootAction) Validate() error {
 		return fmt.Errorf("unsupported root action %q", a.Kind)
 	}
 	return nil
+}
+
+// PlainReplyAction accepts a bounded legacy public answer, never a protocol fragment.
+func PlainReplyAction(raw string) (RootAction, bool) {
+	if len(raw) > 64*1024 || !utf8.ValidString(raw) {
+		return RootAction{}, false
+	}
+	message := strings.TrimSpace(raw)
+	if message == "" {
+		return RootAction{}, false
+	}
+	lower := strings.ToLower(message)
+	if strings.HasPrefix(message, "{") || strings.HasPrefix(message, "[") ||
+		strings.HasPrefix(message, `"`) || strings.HasPrefix(message, "```") ||
+		strings.Contains(lower, RootLifecycleVersion) {
+		return RootAction{}, false
+	}
+	action := RootAction{
+		Version: RootLifecycleVersion,
+		Kind:    RootActionContinue,
+		Message: message,
+	}
+	if err := action.Validate(); err != nil {
+		return RootAction{}, false
+	}
+	return action, true
 }

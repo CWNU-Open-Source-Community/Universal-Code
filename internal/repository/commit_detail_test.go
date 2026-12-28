@@ -209,3 +209,27 @@ func TestProjectCommitTreeChangesCapsReturnedAndOmittedCounts(t *testing.T) {
 		t.Fatalf("redaction counter exceeded protocol bound: %#v", result)
 	}
 }
+
+func TestReadableBlobKindKeepsMetadataOnlyModesOutOfPreviews(t *testing.T) {
+	for _, tc := range []struct {
+		mode         filemode.FileMode
+		metadataKind string
+		readable     bool
+	}{
+		{filemode.Regular, "regular", true},
+		{filemode.Deprecated, "regular", true},
+		{filemode.Executable, "executable", true},
+		{filemode.Symlink, "symlink", false},
+		{filemode.Submodule, "submodule", false},
+		{filemode.Dir, "", false},
+		{filemode.Empty, "", false},
+	} {
+		kind, ok := readableBlobKind(tc.mode)
+		if ok != tc.readable || (ok && kind != tc.metadataKind) {
+			t.Errorf("readableBlobKind(%s) = %q, %t", tc.mode, kind, ok)
+		}
+		if kind, supported := commitFileKind(tc.mode); kind != tc.metadataKind || supported != (tc.metadataKind != "") {
+			t.Errorf("commitFileKind(%s) = %q, %t", tc.mode, kind, supported)
+		}
+	}
+}

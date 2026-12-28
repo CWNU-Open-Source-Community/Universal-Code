@@ -40,14 +40,53 @@ func NewManager(home string, st WorkspaceStore) *Manager {
 	return &Manager{Home: home, Store: st}
 }
 
-func (m *Manager) Init(ctx context.Context, name string) (session.WorkspaceRecord, error) {
+// LookupByName prefers the durable display name used by desktop project
+// registration and rename. Only legacy ASCII names have a slug alias:
+// transliterating a different name must never select an unrelated project.
+func LookupByName(ctx context.Context, st WorkspaceStore, name string) (session.WorkspaceRecord, error) {
+	name = strings.TrimSpace(name)
+	rec, err := st.GetWorkspaceByName(ctx, name)
+	if err == nil || !errors.Is(err, sql.ErrNoRows) {
+		return rec, err
+	}
 	slug := Slug(name)
-	if rec, err := m.Store.GetWorkspaceByName(ctx, slug); err == nil {
+	if slug == name || exactManagedName(name, slug) {
+		return session.WorkspaceRecord{}, err
+	}
+	return st.GetWorkspaceByName(ctx, slug)
+}
+
+func exactManagedName(name, slug string) bool {
+	if strings.IndexFunc(name, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
+		return true
+	}
+	// Slug returns "workspace" for a punctuation-only name. Preserve the
+	// existing real "workspace" alias but do not alias unrelated names to it.
+	return name != "" && slug == "workspace" && strings.IndexFunc(name, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0
+}
+
+func (m *Manager) Init(ctx context.Context, name string) (session.WorkspaceRecord, error) {
+	if rec, err := LookupByName(ctx, m.Store, name); err == nil {
 		return rec, nil
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return session.WorkspaceRecord{}, err
 	}
+	name = strings.TrimSpace(name)
+	slug := Slug(name)
+	recordName, id := slug, "ws-"+slug
 	root := filepath.Join(m.Home, "workspaces", slug)
+	if exactManagedName(name, slug) {
+		if !utf8.ValidString(name) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+			return session.WorkspaceRecord{}, apperror.New(apperror.CodeInvalidArgument, "Workspace name must be valid text without control characters")
+		}
+		// Keep the human name in the registry, not in a filesystem component.
+		// A separate directory namespace cannot collide with old ASCII slugs.
+		key := sha256.Sum256([]byte(name))
+		suffix := hex.EncodeToString(key[:16])
+		// The doubled separator cannot be produced by the legacy ASCII slug.
+		recordName, id = name, "ws-named--"+suffix
+		root = filepath.Join(m.Home, "workspaces", ".named", suffix)
+	}
 	for _, dir := range []string{"attachments", "scripts", "outputs", "logs", "writeups", filepath.Join("tests", "sample_input")} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			return session.WorkspaceRecord{}, err
@@ -69,8 +108,8 @@ func (m *Manager) Init(ctx context.Context, name string) (session.WorkspaceRecor
 		return session.WorkspaceRecord{}, err
 	}
 	rec := session.WorkspaceRecord{
-		ID:        "ws-" + slug,
-		Name:      slug,
+		ID:        id,
+		Name:      recordName,
 		RootPath:  root,
 		CreatedAt: time.Now().UTC(),
 	}
@@ -79,7 +118,7 @@ func (m *Manager) Init(ctx context.Context, name string) (session.WorkspaceRecor
 		return session.WorkspaceRecord{}, err
 	}
 	if !created {
-		return m.Store.GetWorkspaceByName(ctx, slug)
+		return m.Store.GetWorkspaceByName(ctx, recordName)
 	}
 	return rec, nil
 }

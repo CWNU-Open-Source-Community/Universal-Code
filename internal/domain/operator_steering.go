@@ -25,6 +25,18 @@ const (
 	MaxOperatorSteeringListLimit     = 200
 )
 
+// IsInteractiveThreadOperator identifies product entry points, not the
+// presence of a person. Headless exec, thread send and session send can be
+// driven by scripts and keep their existing unattended boundaries.
+func IsInteractiveThreadOperator(requestedBy string) bool {
+	switch requestedBy {
+	case "http_thread_operator", "http_session_operator", "tui_operator":
+		return true
+	default:
+		return false
+	}
+}
+
 type OperatorSteeringStatus string
 
 type OperatorSteeringDeliveryMode string

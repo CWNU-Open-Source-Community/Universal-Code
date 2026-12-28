@@ -260,7 +260,7 @@ func TestImageDiagnosticOmissionCopyAndBudget(t *testing.T) {
 	}
 	local := imageTestProvider(t, "ollama", "http://127.0.0.1:11434", VisionSupported)
 	_, _, estimatedBytes, err := local.(*OllamaProvider).prepareRequest(request)
-	if err != nil || ollamaUsage(0, 0, "ok", estimatedBytes).InputTokens < EstimateImageTokens(part) {
+	if err != nil || ollamaUsage(nil, nil, 2, estimatedBytes).InputTokens < EstimateImageTokens(part) {
 		t.Fatal("Ollama fallback accounting omitted image")
 	}
 }

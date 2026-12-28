@@ -172,7 +172,7 @@ func queueState(msg domain.OperatorSteeringMessage) string {
 
 // Same bounds as the compact TUI layout. A hidden action is never dispatched.
 func (m *Model) steerRoom() bool   { return m.width >= 80 && m.height >= 24 }
-func (m *Model) controlRoom() bool { return m.width >= 24 && m.height >= 10 }
+func (m *Model) controlRoom() bool { return !terminalTooSmall(m.width, m.height) }
 
 func (m *Model) loadMessageQueue() tea.Cmd {
 	c := &m.controls
@@ -461,6 +461,9 @@ func (m *Model) controlBarVisible() bool {
 	return m.controlAdapter() != nil && (m.turns.threadID != "" || m.runContext.Found)
 }
 func (m *Model) threadControlsHelp() string {
+	if m.width < 26 {
+		return "Ctrl+X | F3 queue"
+	}
 	if m.width < 54 {
 		return "Ctrl+X cancel | F3 queue"
 	}

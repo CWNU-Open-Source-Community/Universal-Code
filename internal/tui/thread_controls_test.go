@@ -263,6 +263,14 @@ func TestSmallThreadScreenAndLiteralInput(t *testing.T) {
 	if s := h.m.View(); !strings.Contains(s, "Ctrl+X") || !strings.Contains(s, "F3 queue") {
 		t.Fatal(s)
 	}
+	h.key(tea.KeyTab, "")
+	if h.m.focus != focusTools || h.key(tea.KeyEnter, "") != nil {
+		t.Fatal("busy Thread must allow Tab without submitting from the activity pane")
+	}
+	h.key(tea.KeyTab, "")
+	if h.m.focus != focusInput || h.m.input.Value() != "enterctrl+xd我是" || !h.m.actionRunning() {
+		t.Fatal("switching panes interrupted the Thread or changed the draft")
+	}
 	if h.key(tea.KeyF2, "") != nil || !strings.Contains(h.m.status, "enlarge") {
 		t.Fatal(h.m.status)
 	}

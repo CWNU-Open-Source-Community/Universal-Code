@@ -323,13 +323,33 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 	}
 
 	var executionErr error
+	explicitOwner := prepare == nil && !request.automatic && request.queued == nil && domain.IsInteractiveThreadOperator(normalized.RequestedBy)
 	if request.queued != nil {
 		result, executionErr = s.executeSubmissionMode(turnCtx, normalized, ExecuteThreadTurnResult{Submission: *request.queued}, true)
 	} else {
-		result, executionErr = s.execute(turnCtx, request)
+		executeCtx := turnCtx
+		if explicitOwner {
+			executeCtx = context.WithValue(turnCtx, explicitThreadRecoveryKey{}, true)
+		}
+		result, executionErr = s.execute(executeCtx, request)
 	}
+	// The HTTP reply belongs to the operation which acquired this owner.
+	// Later queue items report their own outcomes through their durable IDs.
+	ownerErr := executionErr
+	recoveringQueue := explicitOwner && s.sealedQueueItemFailure(turnCtx, executionErr, result.Submission.Message.ID)
+	if recoveringQueue {
+		executionErr = nil
+	}
+
 	for {
 		s.turnMu.Lock()
+		// Previous policy never advances automatic work or approval continuations
+		// through this failure. Only a later explicit accepted input may proceed.
+		if recoveringQueue && ((len(active.queue) > 0 && (active.queue[0].automatic || !domain.IsInteractiveThreadOperator(active.queue[0].request.RequestedBy))) || (len(active.queue) == 0 && len(active.approvals) > 0)) {
+			active.stopping = true
+			s.turnMu.Unlock()
+			return result, ownerErr
+		}
 		if executionErr == nil && turnCtx.Err() == nil && len(active.queue) == 0 && len(active.approvals) > 0 {
 			next := active.approvals[0]
 			active.approvals = active.approvals[1:]
@@ -338,7 +358,7 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 				s.turnMu.Lock()
 				active.stopping = true
 				s.turnMu.Unlock()
-				return result, executionErr
+				return result, ownerErr
 			}
 			continue
 		}
@@ -348,14 +368,14 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 			// transient "stopping" owner. The defer cannot remove a new owner.
 			delete(s.activeTurns, request.ThreadID)
 			s.turnMu.Unlock()
-			return result, nil
+			return result, ownerErr
 		}
-		if executionErr != nil || turnCtx.Err() != nil || len(active.queue) == 0 {
+		if executionErr != nil || turnCtx.Err() != nil || active.stopping || len(active.queue) == 0 {
 			// Accepted inputs belong to the Thread, not this request owner.
 			// Stop draining on failure/cancellation, retaining unconsumed messages.
 			active.stopping = true
 			s.turnMu.Unlock()
-			return result, executionErr
+			return result, ownerErr
 		}
 		next := active.queue[0]
 		active.queue = active.queue[1:]
@@ -372,7 +392,15 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 				next.result.Submission.Run.ID)
 		}
 		if executionErr == nil {
-			_, executionErr = s.executeSubmissionMode(turnCtx, next.request, next.result, next.automatic)
+			nextCtx := turnCtx
+			if recoveringQueue {
+				nextCtx = context.WithValue(turnCtx, interactiveQueueRecoveryKey{}, true)
+			}
+			_, executionErr = s.executeSubmissionMode(nextCtx, next.request, next.result, next.automatic)
+		}
+		if explicitOwner && !next.automatic && domain.IsInteractiveThreadOperator(next.request.RequestedBy) && s.sealedQueueItemFailure(turnCtx, executionErr, next.result.Submission.Message.ID) {
+			recoveringQueue = true
+			executionErr = nil
 		}
 		if executionErr != nil {
 			s.turnMu.Lock()
@@ -380,6 +408,21 @@ func (s *ThreadTurnService) executeWithPreparation(ctx context.Context, request 
 			s.turnMu.Unlock()
 		}
 	}
+}
+
+// Only a confirmed model-output failure can yield to the next explicit item.
+// Cancellation, permission, rate limits and uncertain side effects still stop.
+func (s *ThreadTurnService) sealedQueueItemFailure(ctx context.Context, err error, messageID string) bool {
+	var failed *ThreadTurnFailedError
+	sealed := messageID != "" && errors.As(err, &failed) && failed.Failure != nil &&
+		failed.Failure.MessageID == messageID && failed.Failure.ErrorCode == string(apperror.CodeFailedPrecondition) &&
+		(failed.Failure.FailureStage == domain.ThreadFailureEmptyModelResponse ||
+			failed.Failure.FailureStage == domain.ThreadFailureInvalidModelResponse)
+	if !sealed {
+		return false
+	}
+	mode, modeErr := s.threads.store.GetRunMode(ctx, failed.Failure.RunID)
+	return modeErr == nil && mode.RunID == failed.Failure.RunID && mode.Surface == domain.ExecutionSurfaceCode
 }
 
 func (s *ThreadTurnService) ExecutionState(ctx context.Context, threadID string) (ThreadExecutionState, error) {
@@ -408,6 +451,17 @@ func (s *ThreadTurnService) ExecutionState(ctx context.Context, threadID string)
 				}
 				state.LastTurnInterrupted = closed && failure.ErrorCode == string(apperror.CodeCancelled)
 			}
+		}
+	}
+	if state.State == "idle" && !state.LastTurnInterrupted {
+		if reader, ok := s.threads.store.(interface {
+			GetThreadExecutionFacts(context.Context, []string) (map[string]domain.ThreadExecutionFacts, error)
+		}); ok {
+			facts, err := reader.GetThreadExecutionFacts(ctx, []string{threadID})
+			if err != nil {
+				return ThreadExecutionState{}, err
+			}
+			state.LastTurnInterrupted = facts[threadID].InterruptedOwner
 		}
 	}
 	return state, nil

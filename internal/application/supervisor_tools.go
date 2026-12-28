@@ -1618,19 +1618,53 @@ func boundedSupervisorToolMessage(value string) string {
 // projection. Re-reading raw pages at a boundary can otherwise advance a saved
 // cursor past text the model never received.
 func supervisorToolContextResult(call domain.SupervisorToolCall) (string, error) {
-	content, err := supervisorProjectedToolResult(call)
+	return supervisorSizedToolResult(call, nil)
+}
+
+func supervisorSizedToolResult(call domain.SupervisorToolCall, reads visibleWorkspaceReads) (string, error) {
+	content, err := supervisorProjectedToolResult(call, reads)
 	if err != nil || len(content) <= llm.MaxProviderToolResultSize {
 		return content, err
 	}
 	return supervisorOversizedToolResult(call, content)
 }
 
-func supervisorProjectedToolResult(call domain.SupervisorToolCall) (string, error) {
+// Only the Store's canonical failure envelope is safe to carry across
+// segments. It re-encodes a redacted map, so byte equality also rejects
+// duplicate keys, alternate spellings and any extra result content.
+func supervisorMissingRecall(call domain.SupervisorToolCall) bool {
+	if !toolgateway.IsHistoryRecallTool(toolgateway.ToolName(call.ToolName)) ||
+		call.Status != domain.SupervisorToolFailed || call.ErrorCode != string(apperror.CodeNotFound) {
+		return false
+	}
+	var fields map[string]string
+	if json.Unmarshal([]byte(call.ResultJSON), &fields) != nil || len(fields) != 5 ||
+		fields["version"] != supervisorToolResultVersion || fields["tool"] != call.ToolName ||
+		fields["status"] != string(call.Status) || fields["code"] != call.ErrorCode ||
+		fields["message"] == "" || fields["message"] != boundedSupervisorToolMessage(fields["message"]) {
+		return false
+	}
+	canonical, err := json.Marshal(fields)
+	return err == nil && string(canonical) == call.ResultJSON
+}
+
+func supervisorProjectedToolResult(call domain.SupervisorToolCall, reads visibleWorkspaceReads) (string, error) {
 	switch toolgateway.ToolName(call.ToolName) {
+	case toolgateway.HistoryReadTool, toolgateway.HistorySearchTool:
+		if !supervisorMissingRecall(call) {
+			return call.ResultJSON, nil
+		}
+		// Keep the failure and recovery path without forwarding source-specific
+		// diagnostics. The sealed call retains the original result.
+		raw, err := marshalSupervisorToolResultEnvelope(supervisorToolResultEnvelope{
+			Version: supervisorToolResultVersion, Tool: call.ToolName, Status: string(call.Status), Code: call.ErrorCode,
+			Message: "This history source is unavailable in the current Thread. Search for available sources with history_search first.",
+		})
+		return string(raw), err
 	case toolgateway.WorkspaceChangeTool, toolgateway.WorkspaceApplyTool:
 		return supervisorAppliedEditContext(call)
 	case toolgateway.WorkspaceReadTool:
-		return supervisorWorkspaceReadContextResult(call)
+		return reads.workspaceReadContextResult(call)
 	case toolgateway.WorkspaceListTool, toolgateway.WorkspaceGlobTool, toolgateway.WorkspaceGrepTool:
 		return supervisorWorkspaceSearchContext(call)
 	case toolgateway.RunTestsTool:
@@ -1651,6 +1685,7 @@ func supervisorRequestWithToolRounds(request llm.ChatRequest,
 ) (llm.ChatRequest, error) {
 	messages := append([]llm.Message(nil), request.Messages...)
 	var views liveToolViews
+	reads := make(visibleWorkspaceReads)
 	for _, round := range rounds {
 		if err := round.Validate(); err != nil {
 			return llm.ChatRequest{}, err
@@ -1678,7 +1713,7 @@ func supervisorRequestWithToolRounds(request llm.ChatRequest,
 			calls = append(calls, llm.ToolCall{
 				ID: call.CallID, Name: call.ToolName, Arguments: json.RawMessage(call.PayloadJSON),
 			})
-			content, err := supervisorToolContextResult(call)
+			content, err := supervisorSizedToolResult(call, reads)
 			if err != nil {
 				return llm.ChatRequest{}, err
 			}

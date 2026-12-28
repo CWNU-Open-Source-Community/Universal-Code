@@ -55,20 +55,33 @@ describe("CommandPalette", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("does not run a command when Enter only commits an IME candidate", async () => {
-    const openFiles = vi.fn();
-    const user = userEvent.setup();
-    render(<CommandPalette commands={[
-      { id: "files", label: "Open Files", group: "Navigate", run: openFiles },
-    ]} />);
-    fireEvent.keyDown(window, { ctrlKey: true, key: "k" });
-    const input = screen.getByRole("searchbox", { name: "Find a command" });
-    await user.type(input, "files");
-    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
-    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
-    expect(openFiles).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(openFiles).toHaveBeenCalledTimes(1);
-  });
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    "leaves candidate navigation, confirmation and cancellation to the IME (%o)", async (ime) => {
+      const first = vi.fn();
+      const second = vi.fn();
+      const user = userEvent.setup();
+      render(<CommandPalette commands={[
+        { id: "open", label: "打开记录", group: "记录", run: first },
+        { id: "save", label: "保存记录", group: "记录", run: second },
+      ]} />);
+      await user.click(screen.getByRole("button", { name: "Open command palette" }));
+      const input = screen.getByRole("searchbox");
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: "记录" } });
+      for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape"]) {
+        expect(fireEvent.keyDown(input, { key, ...ime })).toBe(true);
+        expect(input).toHaveFocus();
+        expect(input).toHaveValue("记录");
+        expect(input).toHaveAttribute("aria-activedescendant", "command-open");
+      }
+      expect(first).not.toHaveBeenCalled();
+      expect(second).not.toHaveBeenCalled();
+
+      fireEvent.compositionEnd(input, { data: "记录" });
+      await user.keyboard("{ArrowDown}{Enter}");
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
 });

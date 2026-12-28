@@ -123,6 +123,17 @@ export function ScheduledTasksWorkspace({ client, initialRunID = "", initialThre
       return result;
     }
     const anchor = new Date(anchorAt), deadline = new Date(deadlineAt);
+    // datetime-local accepts wall-clock values even when the local clock
+    // skips them. Date silently moves those cases forward; do not submit
+    // a different time than the one the operator chose.
+    if (Number.isFinite(anchor.getTime()) && localDateTime(anchor) !== anchorAt) {
+      throw new Error(t(`首次运行时间在 ${timezone} 不存在，请选择另一个时间。`,
+        `The first run time does not exist in ${timezone}. Choose another time.`));
+    }
+    if (Number.isFinite(deadline.getTime()) && localDateTime(deadline) !== deadlineAt) {
+      throw new Error(t(`截止时间在 ${timezone} 不存在，请选择另一个时间。`,
+        `The deadline does not exist in ${timezone}. Choose another time.`));
+    }
     const interval = Number(intervalMinutes), rounds = Number(maxRounds);
     const elapsedSeconds = Math.floor((deadline.getTime() - Date.now()) / 1_000);
     if (!runID || !Number.isFinite(anchor.getTime()) || !Number.isFinite(deadline.getTime()) || deadline <= anchor ||

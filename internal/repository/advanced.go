@@ -222,7 +222,7 @@ func (e *AdvancedExecutor) CaptureAdvancedBinding(ctx context.Context,
 		head = strings.TrimSpace(value)
 	}
 	branch, _, _, _ := e.git(ctx, canonical, nil, "branch", "--show-current")
-	branch = strings.TrimSpace(branch)
+	branch = trimGitLineEnding(branch)
 	objectFormat, _, exit, err := e.git(ctx, canonical, nil, "rev-parse", "--show-object-format")
 	if err != nil || exit != 0 {
 		return gitadvanced.RepositoryBinding{}, errors.New("inspect Git object format")

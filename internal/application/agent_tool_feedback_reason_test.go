@@ -61,6 +61,10 @@ func TestSupervisorToolFeedbackReasonNeverQuotesInputOrDynamicKeys(t *testing.T)
 		args, want string
 	}{
 		{toolgateway.WorkspaceReadTool, `{"version":"agent-code-tools.v1","path":"private/path","start_line":"one","end_line":9}`, "start_line must be an integer"},
+		{toolgateway.WorkspaceReadTool, `{"version":"agent-code-tools.v1","path":"private/path","start_line":3,"end_line":2003}`, "separate calls in one response"},
+		{toolgateway.WorkspaceChangeTool, `{"version":"agent-code-tools.v1","action":"propose_patch","path":"private/path","expected_sha256":"missing","replacements":[{"old_text":"private-before","new_text":"private-after"}]}`, "whole-file content_sha256"},
+		{toolgateway.WorkspaceChangeTool, `{"version":"agent-code-tools.v1","action":"propose_patch","path":"private/path","expected_sha256":"missing","content":"private-body"}`, "omit content"},
+		{toolgateway.WorkspaceChangeTool, `{"version":"agent-code-tools.v1","action":"propose_patch","path":"private/path","replacements":[]}`, "1 to 64 ordered replacements"},
 		{toolgateway.WorkspaceGrepTool, `{"version":"agent-code-tools.v1","query":"private","pattern":"**","limit":1,"case_sensitive":1}`, "case_sensitive must be a boolean"},
 		{toolgateway.WorkspaceChangeTool, `{"version":"agent-code-tools.v1","action":"create","expected_sha256":"missing","path":"private/path","content":"API_TOKEN=private-credential-value"}`, "secret-like"},
 	} {

@@ -294,6 +294,9 @@ type Usage struct {
 	InputTokens  int `json:"input_tokens"`
 	OutputTokens int `json:"output_tokens"`
 	TotalTokens  int `json:"total_tokens"`
+	// ZeroTokensReported records a provider's explicit zero input AND zero
+	// output counts. Absent on older receipts and on estimated usage.
+	ZeroTokensReported bool `json:"zero_tokens_reported,omitempty"`
 	// InputTokens includes every logical input token. Cache categories are
 	// disjoint subsets, not additional tokens to add to this total.
 	CacheReadTokens       int `json:"cache_read_tokens,omitempty"`

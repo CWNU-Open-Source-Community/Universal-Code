@@ -34,7 +34,7 @@ func (a *App) skillDiscoverCommand(ctx context.Context, args []string) error {
 	if err := a.ensureStore(); err != nil {
 		return err
 	}
-	record, err := a.store.GetWorkspaceByName(ctx, workspace.Slug(*workspaceValue))
+	record, err := workspace.LookupByName(ctx, a.store, *workspaceValue)
 	if err != nil {
 		return err
 	}

@@ -489,10 +489,13 @@ func TestThreadCtrlXUsesCallLabelInTrustedViewportRows(t *testing.T) {
 		wantCancel    bool
 	}{
 		{20, 7, false},
-		{79, 32, false},
+		{23, 10, false},
+		{24, 9, false},
+		{24, 10, true},
+		{79, 32, true},
 		{80, 24, true},
 		{109, 24, true},
-		{109, 23, false},
+		{109, 23, true},
 		{110, 23, true},
 		{120, 23, true},
 		{132, 23, true},
@@ -503,13 +506,18 @@ func TestThreadCtrlXUsesCallLabelInTrustedViewportRows(t *testing.T) {
 			h.m.live.Info.AttemptID, h.m.live.Info.ModelAttempt = "attempt-B", 2
 			controller := &threadCancelProbe{}
 			h.m.activeCalls = controller
+			const draft = "current turn correction"
+			h.write(draft)
 			h.m.Update(tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			_ = h.m.Snapshot()
+			checkTerminalFrame(t, h.m.Snapshot(), tc.width, tc.height)
 			_ = h.m.View()
 			if cmd := h.key(tea.KeyCtrlX, ""); cmd != nil {
 				t.Fatal("Snapshot, unpainted View or resize authorized cancellation")
 			}
-			paintViewport(t, h.m)
+			screen := paintViewport(t, h.m)
+			if strings.Contains(screen, "Call attempt-B/2") != tc.wantCancel {
+				t.Fatalf("unexpected call label visibility in viewport: %q", screen)
+			}
 			cmd := h.key(tea.KeyCtrlX, "")
 			if (cmd != nil) != tc.wantCancel {
 				t.Fatalf("cancel offered=%t, expected=%t (status=%q)", cmd != nil, tc.wantCancel, h.m.status)
@@ -520,9 +528,14 @@ func TestThreadCtrlXUsesCallLabelInTrustedViewportRows(t *testing.T) {
 					t.Fatalf("wrong cancellation identity: %+v", controller.request)
 				}
 			}
-			if tc.height < 24 {
-				h.write("current turn correction")
-				if cmd := h.key(tea.KeyF2, ""); cmd != nil || probe.writes != 0 || h.m.input.Value() != "current turn correction" {
+			if !tc.wantCancel {
+				h.write("hidden text")
+				if h.key(tea.KeyEnter, "") != nil || h.key(tea.KeyF3, "") != nil || h.m.input.Value() != draft {
+					t.Fatal("hidden composer accepted input or dispatched an action")
+				}
+			}
+			if tc.width < 80 || tc.height < 24 {
+				if cmd := h.key(tea.KeyF2, ""); cmd != nil || probe.writes != 0 || h.m.input.Value() != draft {
 					t.Fatal("new cancellation evidence widened the F2 control")
 				}
 			}

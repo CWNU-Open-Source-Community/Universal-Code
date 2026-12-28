@@ -15,6 +15,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/redact"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runactivity"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/runmutation"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
@@ -202,11 +203,14 @@ func (s *SQLiteStore) GetThreadExecutionFacts(ctx context.Context,
 			 AND (checkpoint.phase = 'turn_failed'
 			 OR (checkpoint.phase = 'turn_started' AND NOT EXISTS
 				(SELECT 1 FROM tool_approvals approval WHERE approval.run_id = run.id AND approval.status = 'pending'))))
-		 OR EXISTS (SELECT 1 FROM run_execution_handoff_operations operation
-			WHERE operation.run_id = run.id AND NOT EXISTS
-				(SELECT 1 FROM run_execution_handoff_results result WHERE result.operation_id = operation.id))
 		 OR EXISTS (SELECT 1 FROM thread_message_intents intent
-			WHERE intent.thread_id = thread.id AND intent.message_id IS NULL AND intent.rejected = 0))
+			WHERE intent.thread_id = thread.id AND intent.message_id IS NULL AND intent.rejected = 0)),
+		EXISTS (SELECT 1 FROM run_execution_handoff_operations operation
+			WHERE operation.run_id=run.id AND NOT EXISTS
+			(SELECT 1 FROM run_execution_handoff_results result WHERE result.operation_id=operation.id)),
+		COALESCE((SELECT expires_at FROM run_execution_leases lease
+			WHERE lease.run_id=run.id AND lease.status='active'
+			 AND EXISTS (SELECT 1 FROM run_mode_snapshots mode WHERE mode.run_id=run.id AND mode.surface='code')),'')
 		FROM threads thread JOIN runs run
 		 ON run.id = COALESCE(NULLIF(thread.active_run_id, ''), thread.last_run_id)
 		WHERE thread.id IN (`+strings.Join(placeholders, ",")+`)`, args...)
@@ -217,9 +221,14 @@ func (s *SQLiteStore) GetThreadExecutionFacts(ctx context.Context,
 	for rows.Next() {
 		var id string
 		var fact domain.ThreadExecutionFacts
-		if err := rows.Scan(&id, &fact.RunID, &fact.RunStatus, &fact.PendingApproval, &fact.Unsettled); err != nil {
+		var open bool
+		var expires string
+		if err := rows.Scan(&id, &fact.RunID, &fact.RunStatus, &fact.PendingApproval, &fact.Unsettled, &open, &expires); err != nil {
 			return nil, err
 		}
+		fact.Unsettled = fact.Unsettled || open
+		expiry := parseTS(expires)
+		fact.InterruptedOwner = open && !fact.PendingApproval && fact.RunStatus == domain.RunRunning && !expiry.IsZero() && !expiry.After(time.Now().UTC())
 		if !domain.ValidRunStatus(fact.RunStatus) {
 			return nil, errors.New("Thread execution facts Run status is invalid")
 		}
@@ -403,6 +412,34 @@ func (s *SQLiteStore) listThreadRunAuditEvents(ctx context.Context,
 func (s *SQLiteStore) ListThreadTranscriptSourceBefore(ctx context.Context, threadID string,
 	beforeOrdinal, beforeSequence int64, limit int,
 ) ([]threadtranscript.Source, error) {
+	return s.listThreadTranscriptSourceBefore(ctx, threadID, beforeOrdinal, beforeSequence, limit, limit)
+}
+
+// ListThreadTranscriptSourcePage reads one extra source row for the cursor,
+// but that lookahead is not projected and must not demand model attribution.
+func (s *SQLiteStore) ListThreadTranscriptSourcePage(ctx context.Context, threadID string,
+	beforeOrdinal, beforeSequence int64, limit int,
+) ([]threadtranscript.Source, bool, error) {
+	if limit < 1 || limit >= threadtranscript.MaxSourceRecords {
+		return nil, false, fmt.Errorf("thread transcript page limit must be between 1 and %d",
+			threadtranscript.MaxSourceRecords-1)
+	}
+	items, err := s.listThreadTranscriptSourceBefore(ctx, threadID, beforeOrdinal, beforeSequence, limit+1, limit)
+	if err != nil {
+		return nil, false, err
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
+// Body lookup and search use the same visibility projection, but never display
+// model attribution. Pass modelAttributionLimit=0 to skip model history.
+func (s *SQLiteStore) listThreadTranscriptSourceBefore(ctx context.Context, threadID string,
+	beforeOrdinal, beforeSequence int64, limit, modelAttributionLimit int,
+) ([]threadtranscript.Source, error) {
 	threadID = strings.TrimSpace(threadID)
 	if threadID == "" {
 		return nil, errors.New("thread transcript requires a Thread id")
@@ -501,6 +538,11 @@ func (s *SQLiteStore) ListThreadTranscriptSourceBefore(ctx context.Context, thre
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+	if modelAttributionLimit > 0 {
+		if err := seedTranscriptModelStart(ctx, tx, items[:min(len(items), modelAttributionLimit)]); err != nil {
+			return nil, err
+		}
+	}
 	indexes := map[string]*threadTaskIndex{}
 	for position := range items {
 		index := indexes[items[position].RunID]
@@ -514,6 +556,52 @@ func (s *SQLiteStore) ListThreadTranscriptSourceBefore(ctx context.Context, thre
 		items[position].Task = index.forSource(items[position])
 	}
 	return items, nil
+}
+
+// Rows are newest first; only the oldest Run can be missing its beginning.
+// Read at most one primary start before the projected page in the same snapshot.
+// Follow projection order: a primary start inside the page supplies later
+// updates, while earlier updates may still need the historical start.
+func seedTranscriptModelStart(ctx context.Context, reader *sql.Conn, rows []threadtranscript.Source) error {
+	if len(rows) == 0 || rows[len(rows)-1].Sequence == 0 {
+		return nil
+	}
+	oldest := rows[len(rows)-1]
+	first := len(rows)
+	needsModel := false
+	for first > 0 && rows[first-1].RunID == oldest.RunID {
+		first--
+		row := rows[first]
+		if !needsModel {
+			if threadtranscript.IsPrimaryModelStart(row.Event) || threadtranscript.IsUnreadablePrimaryModelStart(row.Event) {
+				// The page's own start is authoritative, including an
+				// unreadable one. Build reports damage only if a visible
+				// update consumes it before a later valid start.
+				return nil
+			}
+			var err error
+			needsModel, err = threadtranscript.ConsumesModelStart(row)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if !needsModel {
+		return nil
+	}
+	var publicPayload string
+	err := reader.QueryRowContext(ctx, transcriptModelStartSQL, oldest.RunID, oldest.Sequence).Scan(&publicPayload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	identity := runactivity.ProjectModelCallIdentity(publicPayload)
+	for i := first; i < len(rows); i++ {
+		rows[i].PageModelStart = &identity
+	}
+	return nil
 }
 
 // EnsureThreadSuccessor returns the current live Run when one already exists,
@@ -1251,3 +1339,11 @@ func scanThread(row scanner) (domain.Thread, error) {
 	item.DeletedAt = parseNullableTS(deleted)
 	return item, item.Validate()
 }
+
+// The generic run/sequence index has the same leading keys. Some bundled
+// SQLite versions choose it before ANALYZE; pin the v245 sparse index so a
+// long branch with no starts cannot turn pagination into a backwards scan.
+const transcriptModelStartSQL = `SELECT json_object('provider',json_extract(payload_json,'$.provider'),'model',json_extract(payload_json,'$.model'),
+	'attempt_id',json_extract(payload_json,'$.attempt_id'),'model_attempt',json_extract(payload_json,'$.model_attempt'))
+	FROM run_events INDEXED BY idx_run_events_primary_model_start
+	WHERE run_id=? AND sequence<? AND ` + transcriptModelStartPredicate + ` ORDER BY sequence DESC LIMIT 1`

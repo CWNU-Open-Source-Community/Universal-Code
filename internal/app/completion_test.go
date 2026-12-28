@@ -224,6 +224,7 @@ var commandFlagScanTargets = map[string]string{
 	"mcp credential oauth-login":      "mcpOAuthCommand",
 	"mcp credential set":              "mcpCredentialCommand",
 	"mcp serve":                       "mcpServeCommand",
+	"model list":                      "modelCommand",
 	"note create":                     "noteCreate",
 	"note list":                       "noteList",
 	"note update":                     "noteUpdate",
@@ -290,6 +291,7 @@ var commandFlagScanTargets = map[string]string{
 	"script new":                      "scriptNew",
 	"script run":                      "scriptRun",
 	"session create":                  "sessionCreate",
+	"session list":                    "sessionList",
 	"session history":                 "sessionHistory",
 	"session send":                    "sessionSend",
 	"session tree":                    "sessionTree",
@@ -394,7 +396,7 @@ func TestCompleteFlagsUseTheSelectedParser(t *testing.T) {
 	t.Setenv("UNIVERSAL_CODE_HOME", t.TempDir())
 	flagLine := regexp.MustCompile(`(?m)^  -([a-z][a-z0-9-]*)\b`)
 	for _, command := range []string{
-		"exec", "run create", "thread create", "thread list", "approval grant create", "approval grant list",
+		"exec", "run create", "thread create", "thread list", "session list", "approval grant create", "approval grant list",
 		"mcp client stage", "mcp client list", "mcp credential set", "mcp credential delete",
 		"run execution-interaction set", "run execution-permission set", "run execution-profile set",
 		"run schedule list", "run schedule show", "run steer cancel", "run steer list", "run wake consume",
@@ -1119,7 +1121,7 @@ func TestCompleteRunFlagsAtTheirDispatchPaths(t *testing.T) {
 	}{
 		{[]string{"run", "delivery", "checkpoint", "work-id", "--oper"}, []string{"--operation-key", "--operator"}},
 		{[]string{"run", "delivery", "list", "run-id", "--l"}, []string{"--limit"}},
-		{[]string{"run", "events", "run-id", "--"}, []string{"--follow", "--timeout"}},
+		{[]string{"run", "events", "run-id", "--"}, []string{"--after-sequence", "--follow", "--max-events", "--timeout"}},
 		{[]string{"run", "start", "run-id", "--"}, []string{"--stream", "--timeout"}},
 	} {
 		out, err := dispatchForOutput(t, append([]string{"__complete"}, test.args...)...)

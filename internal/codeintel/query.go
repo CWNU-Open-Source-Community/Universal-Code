@@ -288,7 +288,19 @@ func (c *client) ensureDocument(ctx context.Context, path string) (documentBindi
 		return previous, nil
 	}
 	if exists {
+		if previous.URI != observed.URI {
+			return documentBinding{}, apperror.New(apperror.CodeConflict, "document URI changed since it was bound")
+		}
+		if c.documentSync.OpenClose && c.documentSync.Change == syncNone {
+			return documentBinding{}, apperror.New(apperror.CodeFailedPrecondition,
+				"opened document changed but the language server did not negotiate change notifications")
+		}
 		observed.Version = previous.Version + 1
+	}
+	text := observed.Text
+	observed.Text = ""
+	if c.documentSync.Change == syncIncremental {
+		observed.End = utf16DocumentEnd(text)
 	}
 	c.mu.Lock()
 	c.documents[path] = observed
@@ -304,10 +316,19 @@ func (c *client) ensureDocument(ctx context.Context, path string) (documentBindi
 		delete(c.diagnostics, observed.URI)
 		c.mu.Unlock()
 	}
+	if !c.documentSync.OpenClose {
+		// The server owns the disk-backed content; never send unsought buffers.
+		return observed, nil
+	}
 	if exists {
+		change := map[string]any{"text": text}
+		if c.documentSync.Change == syncIncremental {
+			// Replace the previous document, not a range in the new text.
+			change["range"] = Range{End: previous.End}
+		}
 		if err := c.transport.notify(ctx, "textDocument/didChange", map[string]any{
 			"textDocument":   map[string]any{"uri": observed.URI, "version": observed.Version},
-			"contentChanges": []map[string]string{{"text": observed.Text}},
+			"contentChanges": []map[string]any{change},
 		}); err != nil {
 			rollback()
 			return documentBinding{}, err
@@ -315,7 +336,7 @@ func (c *client) ensureDocument(ctx context.Context, path string) (documentBindi
 	} else {
 		if err := c.transport.notify(ctx, "textDocument/didOpen", map[string]any{
 			"textDocument": map[string]any{"uri": observed.URI, "languageId": languageID,
-				"version": observed.Version, "text": observed.Text},
+				"version": observed.Version, "text": text},
 		}); err != nil {
 			rollback()
 			return documentBinding{}, err
@@ -529,7 +550,13 @@ func paginateEvidence(items []EvidenceItem, edges []GraphEdge, cursor string, li
 	for index := range items {
 		ids[index] = items[index].ID
 	}
-	fingerprint := digestStrings(queryFingerprint, strings.Join(ids, "\x00"))
+	// Bind a traversal to the projected graph, not just its nodes: a server
+	// can report different relationships among unchanged symbols on a requery.
+	parts := []string{queryFingerprint, strings.Join(ids, "\x00")}
+	for _, edge := range edges {
+		parts = append(parts, edge.From, edge.To, edge.Relationship)
+	}
+	fingerprint := digestStrings(parts...)
 	offset := 0
 	if cursor != "" {
 		decoded, err := base64.RawURLEncoding.DecodeString(cursor)
@@ -554,24 +581,34 @@ func paginateEvidence(items []EvidenceItem, edges []GraphEdge, cursor string, li
 	}
 	end := min(len(items), offset+limit)
 	pageItems := append([]EvidenceItem(nil), items[offset:end]...)
-	present := make(map[string]struct{}, len(pageItems))
-	for _, item := range pageItems {
-		present[item.ID] = struct{}{}
-	}
-	pageEdges := make([]GraphEdge, 0)
-	for _, edge := range edges {
-		_, from := present[edge.From]
-		_, to := present[edge.To]
-		if from && to {
-			pageEdges = append(pageEdges, edge)
-		}
-	}
 	page := Page{Limit: limit, Returned: len(pageItems), Total: len(items),
 		Truncated: end < len(items)}
 	if end < len(items) {
 		raw, _ := json.Marshal(evidenceCursor{Version: ProtocolVersion,
 			Fingerprint: fingerprint, Offset: end})
 		page.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
+	}
+	if len(edges) == 0 {
+		return pageItems, nil, page, nil
+	}
+	// Index only the already filtered and bounded result. An ID outside this
+	// set is not a cross-page reference and must never be projected as one.
+	indices := make(map[string]int, len(items))
+	for i, id := range ids {
+		indices[id] = i
+	}
+	var pageEdges []GraphEdge
+	for _, edge := range edges {
+		from, hasFrom := indices[edge.From]
+		to, hasTo := indices[edge.To]
+		if !hasFrom || !hasTo || from < offset || from >= end {
+			continue
+		}
+		if to >= offset && to < end {
+			pageEdges = append(pageEdges, edge)
+		} else {
+			page.CrossPageEdges = append(page.CrossPageEdges, edge)
+		}
 	}
 	return pageItems, pageEdges, page, nil
 }

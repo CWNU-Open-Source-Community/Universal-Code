@@ -791,13 +791,20 @@ absolute/volume paths, links, redirects, controls, normalization aliases, and am
 names. It scans at most 400 directory entries, returns at most 200, reads at most 64 KiB
 of valid UTF-8, and caps the redacted projection at 128 KiB. The response excludes the
 host root/internal staging and carries `context_provenance.v1` with
-`instruction_authorized=false`.
+`instruction_authorized=false`. With `preview=directory`, a file is rejected without reading
+its contents. Optional `entry` in that mode matches one literal name among the same at-most-400
+scanned children before applying the 200-item display limit. No match with `truncated=true`
+does not establish that the name is absent. There is no recursive scan.
 
 D1-E2 `workspace_search.v1` searches only those bounded redacted Explorer projections.
 It accepts one normalized query of at most 128 Unicode code points and scans at most
 128 directories, 1,000 entries, 64 regular files, and 50 results. It follows no links,
 creates no persistent index, and returns only canonical relative references, bounded
-plain-text snippets, and false-authority provenance.
+plain-text snippets, and false-authority provenance. `scanned_files` counts regular-file
+read attempts (also when the content is not UTF-8); `scanned_bytes` counts bytes
+actually read, including the bounded UTF-8 look-ahead. A `truncated` response means
+coverage is partial, even if there are no matches: a skipped file or a file whose
+projection stops before the end may contain additional matches.
 
 Schema v77 D1-C1 adds the independently gated `session_evidence_attachment.v1` POST.
 The browser submits an exact projected reference/hash and an in-memory idempotency key.
@@ -929,7 +936,10 @@ Native browser `EventSource` cannot attach the current Bearer header. The React/
 registered Workspace root. The projection is capped at 50 first-parent commits, 64
 returned local branches, and 1,024 scanned branch references. It excludes author
 identity, email, commit body, remote configuration, host root, subprocess, network,
-and hook data. Redirected or linked Git metadata fails closed.
+and hook data. For a shallow clone, history includes the local boundary commit and
+sets `truncated` when older parents are outside the available history. A missing
+parent not declared as a shallow boundary remains an error. Redirected or linked
+Git metadata fails closed.
 
 `GET /api/v1/workspaces/{workspace_id}/repository-commits/{object_id}` returns
 `repository_commit_detail.v1`. `object_id` must be one exact lowercase 40-character
@@ -978,10 +988,18 @@ the export digest before creating a local download.
 `GET /api/v1/workspaces/{workspace_id}/repository-file-history?path=...` requires
 exactly one canonical relative `path`. The pure-Go projection starts at current HEAD,
 walks first-parent history, scans at most 512 commits, and returns at most 50 commits
-where that exact path changed. Each item contains only object/time, a bounded redacted
-subject, added/modified/deleted status, previous/current kind, and content/mode-change
+where that exact path changed. At a shallow boundary whose parent is not part of
+this history, it returns known changes with `truncated: true` and does not guess
+whether the file was added or modified in the boundary commit. Each item contains
+only object/time, a bounded redacted subject, added/modified/deleted status,
+previous/current kind, and content/mode-change
 flags. It returns no raw blob, patch, identity/body, remote/root, rename inference, or
 authority, and performs no checkout, ref mutation, process, network, or hook action.
+A directory at HEAD is not a file-history target. If a file path was a directory
+in an older commit, the file is absent for that interval: changing from file to
+directory records a deletion, changing back records an addition, and edits inside
+the directory do not appear as file changes. If an ancestor is an ordinary file, the nested path
+is absent at that revision, including at HEAD when inspecting a deleted file.
 
 `GET /api/v1/workspaces/{workspace_id}/repository-commit-comparison` requires exactly
 one `base_object_id` and one `head_object_id`. Both must be lowercase 40-character local
