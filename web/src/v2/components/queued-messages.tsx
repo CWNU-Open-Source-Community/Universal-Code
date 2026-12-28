@@ -36,13 +36,13 @@ export function useV2QueuedMessagesQuery(client: APIClient, binding: QueueBindin
 }
 
 type QueuePanelProps = QueueBinding & {
-  client: APIClient; running: boolean; canPromote?: boolean; messagesInTranscript?: ReadonlySet<string>;
+  client: APIClient; running: boolean; recoveryOnly?: boolean; canPromote?: boolean; messagesInTranscript?: ReadonlySet<string>;
 };
 export function V2QueuedMessages(props: QueuePanelProps) {
   // A late response belongs to the captured task and cannot replace another editor.
-  return <QueuePanel key={JSON.stringify([props.client.baseURL, props.threadID, props.runID, props.sessionID, props.workspaceID])} {...props} />;
+  return <QueuePanel key={JSON.stringify([props.client.baseURL, props.threadID, props.runID, props.sessionID, props.workspaceID, !!props.recoveryOnly])} {...props} />;
 }
-function QueuePanel({ client, running, canPromote = false, messagesInTranscript, ...binding }: QueuePanelProps) {
+function QueuePanel({ client, running, recoveryOnly = false, canPromote = false, messagesInTranscript, ...binding }: QueuePanelProps) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const store = useV2RecoveryStore();
@@ -58,7 +58,7 @@ function QueuePanel({ client, running, canPromote = false, messagesInTranscript,
   const detailsID = useId();
   const listID = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const query = useV2QueuedMessagesQuery(client, binding, running);
+  const query = useV2QueuedMessagesQuery(client, recoveryOnly ? null : binding, running);
   const bindingKey = JSON.stringify(binding);
   useEffect(() => {
     const disconnect = [threadQueueEditPrefix(binding), threadQueueOperationPrefix(binding), "queue-result:", "queue-editor-closed:"].map((prefix) => store?.subscribePrefix?.(prefix, refresh));
@@ -105,10 +105,15 @@ function QueuePanel({ client, running, canPromote = false, messagesInTranscript,
       ? t("已转为引导。", "Sent as guidance.") : t("消息已撤回。", "Message withdrawn."), true);
     await invalidate();
   };
+  // Moved-thread records are for checking the original session only, even
+  // when the destination has its own live queue and execution permissions.
+  const observeOnly = (operation: QueueOperation) => recoveryOnly || operation.workspaceID !== binding.workspaceID;
   const finishRejectedPromotion = async (operation: QueueOperation) => {
     if (!store) return;
     settleQueueOperation(store, operation, "obsolete"); refresh();
-    setNotice(t("这次引导未生效，原消息保留，可重新引导。", "The guidance was not applied. The original message is kept and can be sent as guidance again."));
+    setNotice(observeOnly(operation)
+      ? t("这次引导未生效，请在对话记录中核对原消息。", "Guidance was not applied. Check the original message in conversation history.")
+      : t("这次引导未生效，原消息保留，可重新引导。", "The guidance was not applied. The original message is kept and can be sent as guidance again."));
     await invalidate();
   };
   const observeOperation = async (operation: QueueOperation): Promise<boolean> => {
@@ -131,18 +136,22 @@ function QueuePanel({ client, running, canPromote = false, messagesInTranscript,
     const obsolete = result.message.status !== "pending" || operation.kind === "revise" && result.message.revision > operation.expectedRevision;
     if (obsolete) {
       settleQueueOperation(store, operation, "obsolete"); refresh();
-      setNotice(operation.kind === "revise" ? t("原消息版本已变化或已处理，原修改请求已失效。编辑稿已保留，请核对最新消息。", "The message changed or was processed, so the original revision request expired. Your edits are kept. Check the latest message.") : t("消息已被撤回或已交给模型，原撤回请求已失效。请查看最新队列状态。", "The message was withdrawn or delivered to the model. The original withdrawal request expired; check the latest queue."));
+      setNotice(operation.kind === "revise" ? t("原消息版本已变化或已处理，原修改请求已失效。编辑稿已保留，请核对最新消息。", "The message changed or was processed, so the original revision request expired. Your edits are kept. Check the latest message.")
+        : observeOnly(operation) ? t("原消息已处理，原撤回请求已失效。请查看对话记录。", "The original message was processed and this withdrawal expired. Check conversation history.")
+        : t("消息已被撤回或已交给模型，原撤回请求已失效。请查看最新队列状态。", "The message was withdrawn or delivered to the model. The original withdrawal request expired; check the latest queue."));
       await invalidate(); return true;
     }
     return false;
   };
   const perform = async (operation: QueueOperation, observe = false) => {
-    if (!store || busy.includes(operation.messageID)) return;
+    if (!store || busy.includes(operation.messageID) || (!observe && observeOnly(operation))) return;
     setBusy((current) => [...current, operation.messageID]); setNotice("");
     let resolved = false;
     try {
       if (observe) {
-        if (!await observeOperation(operation)) setNotice(operation.kind === "promote"
+        if (!await observeOperation(operation)) setNotice(observeOnly(operation)
+          ? t("尚未查到这次操作的最终记录。原记录已保留，可以稍后再次核对。", "No final record was found. The original request is kept; check again later.")
+          : operation.kind === "promote"
           ? t("尚未查到这次引导的最终记录。原操作已保留，可以继续核对或重试原引导。", "No final guidance record was found. The original request is kept; check again or retry it.")
           : t("尚未查到这次操作的最终记录。编辑稿已保留，可以继续核对或重试原操作。", "No final operation record was found. Your edits are kept; check again or retry the original request."));
         return;
@@ -181,7 +190,7 @@ function QueuePanel({ client, running, canPromote = false, messagesInTranscript,
       saveQueueOperation(store, operation); refresh(); void perform(operation);
     } catch (error) { setNotice(explanation(error, t)); }
   };
-  const items = query.data?.items ?? [];
+  const items = recoveryOnly ? [] : query.data?.items ?? [];
   const visibleItems = messagesInTranscript?.size
     ? items.filter((item) => !messagesInTranscript.has(item.id)) : items;
   const visiblePrepared = visibleItems.filter((item) => item.prepared).length;
@@ -207,19 +216,19 @@ function QueuePanel({ client, running, canPromote = false, messagesInTranscript,
       messageID: message.id, expectedRevision: message.revision, oldSHA256: message.content_sha256, content: "",
       expectedAttemptID: query.data!.current_attempt_id, expectedExecutionID: query.data!.execution_id });
   };
-  if (!query.isError && !visibleItems.length && !edits.length && !operations.length && !notice && !recoveryError && !details) return null;
+  if ((recoveryOnly || !query.isError) && !visibleItems.length && !edits.length && !operations.length && !notice && !recoveryError && !details) return null;
   return <section className="v2-queued-messages" aria-label={t("待处理消息", "Pending messages")}>
     <header>
       <button className="v2-queue-toggle" type="button" ref={toggleRef} aria-expanded={!collapsed} aria-controls={listID}
         title={collapsed ? t("展开待处理消息", "Expand pending messages") : t("收起待处理消息", "Collapse pending messages")} onClick={() => setCollapsed((value) => !value)}>
-        <span>{t(`待处理 ${visiblePending} 条`, `Pending ${visiblePending} messages`)}{visiblePrepared > 0 && t(` · 正在处理 ${visiblePrepared} 条`, ` · Processing ${visiblePrepared}`)}</span>
+        <span>{recoveryOnly ? t("上轮消息记录", "Previous queue records") : t(`待处理 ${visiblePending} 条`, `Pending ${visiblePending} messages`)}{visiblePrepared > 0 && t(` · 正在处理 ${visiblePrepared} 条`, ` · Processing ${visiblePrepared}`)}</span>
         {collapsed ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
       </button>
-      <button className="v2-queue-icon" type="button" aria-label={t("刷新列表", "Refresh list")} title={t("刷新列表", "Refresh list")}
-        onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw size={13} aria-hidden="true" /></button>
+      {!recoveryOnly && <button className="v2-queue-icon" type="button" aria-label={t("刷新列表", "Refresh list")} title={t("刷新列表", "Refresh list")}
+        onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw size={13} aria-hidden="true" /></button>}
     </header>
     <div className="v2-queue-content">
-    {query.isError && <p role="alert">{t("暂时无法读取完整队列。已有消息仍可在对话记录中查看。", "The full queue is unavailable. Existing messages remain in conversation history.")}{explanation(query.error, t)}</p>}
+    {!recoveryOnly && query.isError && <p role="alert">{t("暂时无法读取完整队列。已有消息仍可在对话记录中查看。", "The full queue is unavailable. Existing messages remain in conversation history.")}{explanation(query.error, t)}</p>}
     {recoveryError && <p role="alert">{recoveryError}</p>}
     {notice && <p role="status">{notice}</p>}
     <ol id={listID} hidden={collapsed}>{!collapsed && visibleItems.map((message) => <V2QueuedMessageRow key={message.id}
@@ -238,14 +247,14 @@ function QueuePanel({ client, running, canPromote = false, messagesInTranscript,
     {document && store && edits.map((edit) => <QueueEditor key={queueEditKey(edit)} edit={edit} document={document} store={store}
       focus={focusedEdit === queueEditKey(edit)}
       client={client} current={edit.runID === binding.runID && edit.sessionID === binding.sessionID ? items.find((message) => message.id === edit.message.id) : undefined} refresh={refresh}
-      previousRun={edit.runID !== binding.runID || edit.sessionID !== binding.sessionID}
-      queueKnown={query.isSuccess} locked={!!recoveryError || !query.isSuccess || operations.some((operation) => operation.messageID === edit.message.id) || busy.includes(edit.message.id)}
+      previousRun={recoveryOnly || edit.runID !== binding.runID || edit.sessionID !== binding.sessionID}
+      queueKnown={recoveryOnly || query.isSuccess} locked={!!recoveryError || (!recoveryOnly && !query.isSuccess) || operations.some((operation) => operation.messageID === edit.message.id) || busy.includes(edit.message.id)}
       submit={submit} startEdit={startEdit} />)}
     {operations.map((operation) => <div className="v2-queued-message-pending" key={operation.operationKey}>
       <p>{operation.runID !== binding.runID && t("上轮操作 ·", "Previous operation · ")}{operation.kind === "revise" ? t("修改保存结果待确认", "Saved edit awaiting confirmation") : operation.kind === "promote" ? t("引导结果待确认", "Guidance awaiting confirmation") : t("撤回结果待确认", "Withdrawal awaiting confirmation")} {t("· 消息", " · Message ")}{operation.messageID}</p>
       <button type="button" disabled={busy.includes(operation.messageID)} onClick={() => void perform(operation, true)}>{operation.kind === "revise" ? t("核对保存结果", "Check saved edit") : operation.kind === "promote" ? t("核对引导结果", "Check guidance") : t("核对撤回结果", "Check withdrawal")}</button>
-      <button type="button" disabled={busy.includes(operation.messageID) || !client.hasSessionSteeringControl}
-        onClick={() => void perform(operation)}>{operation.kind === "revise" ? t("重试原保存", "Retry original save") : operation.kind === "promote" ? t("重试原引导", "Retry original guidance") : t("继续撤回", "Continue withdrawal")}</button>
+      {!observeOnly(operation) && <button type="button" disabled={busy.includes(operation.messageID) || !client.hasSessionSteeringControl}
+        onClick={() => void perform(operation)}>{operation.kind === "revise" ? t("重试原保存", "Retry original save") : operation.kind === "promote" ? t("重试原引导", "Retry original guidance") : t("继续撤回", "Continue withdrawal")}</button>}
     </div>)}
     </div>
     {details && <V2QueueMessageDetails client={client} snapshot={details.message} detailsID={detailsID}

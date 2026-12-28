@@ -37,19 +37,21 @@ const object = (value: unknown): value is Record<string, unknown> => !!value && 
 const bindingMatches = (value: Record<string, unknown>, binding: QueueBinding) =>
   ["threadID", "runID", "sessionID", "workspaceID"].every((key) => value[key] === binding[key as keyof QueueBinding]);
 const threadBindingMatches = (value: Record<string, unknown>, binding: QueueBinding) => value.threadID === binding.threadID &&
-  value.workspaceID === binding.workspaceID && queueIdentity(value.runID) && queueIdentity(value.sessionID);
+  (value.workspaceID === "" || queueIdentity(value.workspaceID)) && queueIdentity(value.runID) && queueIdentity(value.sessionID);
 function invalid(store: V2RecoveryStore, key: string): never {
   store.reject(key); throw new Error("排队消息的本机恢复记录异常，原记录已保留；请保留当前编辑内容。");
 }
 export function readQueueEdits(store: V2RecoveryStore, binding: QueueBinding, previousRuns = false): QueueEdit[] {
   const prefix = previousRuns ? threadQueueEditPrefix(binding) : queueEditPrefix(binding);
   const entries = store.entries<unknown>(prefix); store.assertReadable(prefix);
-  return entries.map(([key, value]) => {
+  return entries.flatMap(([key, value]) => {
     if (!object(value) || value.version !== "queue_edit.v1" || !(previousRuns ? threadBindingMatches(value, binding) : bindingMatches(value, binding)) ||
-      !validQueuedMessage(value.message, binding.workspaceID)) return invalid(store, key);
+      typeof value.workspaceID !== "string" || !validQueuedMessage(value.message, value.workspaceID)) return invalid(store, key);
     const edit = value as unknown as QueueEdit;
     if (key !== queueEditKey(edit)) return invalid(store, key);
-    return edit;
+    // A move does not corrupt the old draft, but it must not expose its text
+    // or workspace attachments in the new project's editor.
+    return edit.workspaceID === binding.workspaceID ? [edit] : [];
   });
 }
 export function readQueueOperations(store: V2RecoveryStore, binding: QueueBinding, previousRuns = false): QueueOperation[] {
