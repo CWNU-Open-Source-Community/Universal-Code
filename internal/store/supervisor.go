@@ -227,6 +227,9 @@ func (s *SQLiteStore) beginSupervisorTurn(ctx context.Context, lease domain.RunE
 		return domain.SupervisorTurn{}, apperror.New(apperror.CodeDeadlineExceeded,
 			fmt.Sprintf("run %s exhausted its %s execution timeout", run.ID, time.Duration(run.Budget.TimeoutSeconds)*time.Second))
 	}
+	freshCodeInput := checkpoint.Phase == domain.SupervisorIdle && run.Config.Interactive &&
+		mode.Surface == domain.ExecutionSurfaceCode && mode.Phase == domain.ExecutionPhaseDeliver && mode.Profile == domain.ProfileCode &&
+		!requireSteering && approvalHandoffID == "" && pendingInput != ""
 	failedInput := ""
 	preferredSteeringID := ""
 	if checkpoint.Phase == domain.SupervisorTurnFailed {
@@ -320,6 +323,9 @@ func (s *SQLiteStore) beginSupervisorTurn(ctx context.Context, lease domain.RunE
 	}
 	if err := tx.Commit(); err != nil {
 		return domain.SupervisorTurn{}, err
+	}
+	if freshCodeInput && !steeringFound {
+		session.BindTerminalInputAttempt(ctx, run.SessionID, pendingInput, checkpoint.AttemptID)
 	}
 	return domain.SupervisorTurn{Run: executionRun, Mission: mission, Mode: mode,
 		Agent: agentNode, Checkpoint: checkpoint, OperatorSteering: steeringFound}, nil
@@ -2008,6 +2014,18 @@ func (s *SQLiteStore) completeSupervisorTurn(ctx context.Context, checkpoint dom
 	skipProgressGuard := false
 	if interactiveReply {
 		skipProgressGuard, err = ordinaryCodeInputTx(ctx, tx, run, current)
+		if err != nil {
+			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
+		}
+	}
+	// A completed single-step answer to a fresh Enter is independent of
+	// prior key submissions, including a successful workspace read. Leave
+	// unattended counters untouched; unresolved calls are rejected above.
+	if !interactiveReply && !allowToolBoundary && requestedAction == domain.RootActionContinue &&
+		action.Kind == domain.RootActionContinue && current.RepairPhase == domain.ProtocolRepairNone &&
+		session.IsTerminalInputAttempt(ctx, run.SessionID, current.AttemptID) {
+		err = tx.QueryRowContext(ctx, `SELECT NOT EXISTS(SELECT 1 FROM run_supervisor_tool_calls
+            WHERE run_id=? AND turn=? AND attempt_id=? AND status<>'completed')`, run.ID, current.NextTurn, current.AttemptID).Scan(&skipProgressGuard)
 		if err != nil {
 			return domain.Run{}, domain.SupervisorCheckpoint{}, emptyMessages, err
 		}

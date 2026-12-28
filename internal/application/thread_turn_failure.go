@@ -31,6 +31,18 @@ func failedProductTurnError(failure domain.ThreadTurnFailure) error {
 	message := "This turn ended with a recorded failure. Your input and completed work are preserved; send a new message to continue this conversation"
 	if code == apperror.CodeCancelled {
 		message = "This turn was stopped. Your input and completed work are preserved; send a new message to continue this conversation"
+	} else if limit := domain.ThreadBudgetLimit(failure.FailureStage); limit.Matches(string(code)) {
+		switch limit {
+		case domain.ThreadTurnBudget:
+			message = "This task reached its turn limit."
+		case domain.ThreadTokenBudget:
+			message = "This task reached its token limit."
+		case domain.ThreadToolBudget:
+			message = "This task reached its tool-call limit."
+		case domain.ThreadTimeBudget:
+			message = "This task reached its execution time limit."
+		}
+		message += " Completed work is preserved."
 	} else if code == apperror.CodeResourceExhausted && failure.FailureStage == domain.ThreadFailureProviderRateLimit {
 		message = "The model provider rate-limited this request. No automatic retry is scheduled; send a message to continue later."
 		if failure.RetryAfterMillis > 0 && failure.RetryAfterMillis <= int64((time.Duration(1<<63-1))/time.Millisecond) {

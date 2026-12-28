@@ -422,7 +422,10 @@ func (s *RunExecutionHandoffService) executeSelectionWithLease(ctx context.Conte
 	if executionErr != nil {
 		status = domain.RunExecutionHandoffFailed
 		errorCode = strings.ToLower(string(apperror.CodeOf(executionErr)))
-		if errors.Is(executionErr, errSupervisorContextWindow) {
+		var localLimit domain.ThreadBudgetLimit
+		if errors.As(executionErr, &localLimit) && localLimit.Matches(string(apperror.CodeOf(executionErr))) {
+			execution.StopReason = string(localLimit)
+		} else if errors.Is(executionErr, errSupervisorContextWindow) {
 			execution.StopReason = domain.ThreadFailureContextWindowExceeded
 		} else if errorCode == strings.ToLower(string(apperror.CodeResourceExhausted)) && llm.ProviderErrorReason(executionErr) == llm.ProviderFailureRateLimit {
 			execution.StopReason = domain.ThreadFailureProviderRateLimit

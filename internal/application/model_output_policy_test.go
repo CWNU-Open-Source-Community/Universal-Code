@@ -8,7 +8,7 @@ import (
 
 func TestSupervisorBudgetPreservesExplicitOutputLimit(t *testing.T) {
 	for _, budget := range []domain.Budget{{}, {MaxTokens: 100000}, {MaxTokens: 200}} {
-		request, err := supervisorRequestWithinBudget(llm.ChatRequest{MaxTokens: 128}, budget, domain.SupervisorCheckpoint{TotalTokens: 50})
+		request, err := supervisorRequestWithinBudget(llm.ChatRequest{MaxTokens: 128}, budget, domain.SupervisorCheckpoint{TotalTokens: 50}, false)
 		if err != nil {
 			t.Fatal(err)
 		}

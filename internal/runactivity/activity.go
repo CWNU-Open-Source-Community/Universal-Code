@@ -223,7 +223,19 @@ func projectEvent(event events.Event) (Item, bool) {
 	case events.ThreadTurnFailedEvent:
 		base.Title, base.Status = "本轮执行失败", "failed"
 		base.Detail = "本轮执行失败。输入和已完成的操作已保留，可发送新消息继续。"
-		if stringField(event.PayloadJSON, "error_code") == "UNAVAILABLE" {
+		if limit := domain.ThreadBudgetLimit(stringField(event.PayloadJSON, "failure_stage")); event.Source == "thread_turn" && limit.Matches(stringField(event.PayloadJSON, "error_code")) {
+			switch limit {
+			case domain.ThreadTurnBudget:
+				base.Title = "已达到任务轮数上限"
+			case domain.ThreadTokenBudget:
+				base.Title = "已达到任务 Token 上限"
+			case domain.ThreadToolBudget:
+				base.Title = "已达到任务工具调用次数上限"
+			case domain.ThreadTimeBudget:
+				base.Title = "已达到任务执行时限"
+			}
+			base.Detail = "已完成的操作已保留。"
+		} else if stringField(event.PayloadJSON, "error_code") == "UNAVAILABLE" {
 			base.Detail = "模型服务暂时不可用。输入和已完成的操作已保留，可发送新消息继续。"
 		} else if stringField(event.PayloadJSON, "error_code") == "CANCELLED" {
 			base.Title, base.Status = "本轮已停止", "cancelled"

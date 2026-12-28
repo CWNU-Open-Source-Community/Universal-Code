@@ -268,7 +268,9 @@ func endFailedThreadTurnTx(ctx context.Context, tx *sql.Tx, threadID, runID, han
 		return empty, false, err
 	}
 	value := domain.ThreadTurnFailure{ThreadID: threadID, RunID: runID, HandoffOperationID: handoffID, MessageID: messageID, AttemptID: checkpoint.AttemptID, Turn: checkpoint.NextTurn, UserMessageID: original.ID, OutcomeMessageID: control.ID, ErrorCode: strings.ToUpper(handoff.Result.ErrorCode)}
-	if value.ErrorCode == string(apperror.CodeResourceExhausted) {
+	if domain.ThreadBudgetLimit(handoff.Result.StopReason).Matches(value.ErrorCode) {
+		value.FailureStage = handoff.Result.StopReason
+	} else if value.ErrorCode == string(apperror.CodeResourceExhausted) {
 		switch handoff.Result.StopReason {
 		case domain.ThreadFailureProviderRateLimit:
 			value.FailureStage = handoff.Result.StopReason
