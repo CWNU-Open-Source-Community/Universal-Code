@@ -26,6 +26,7 @@ type threadInputState struct {
 	scope, threadID           string
 	pending                   string
 	retry                     threadIntent
+	rejectedCall              application.ActiveCallInfo
 	edited                    bool
 	liveKey                   string
 	queued                    queuedReceipt
@@ -43,6 +44,7 @@ type queuedReceipt struct {
 // Retrying an uncertain admission reuses the whole immutable intent.
 type threadIntent struct {
 	key, observedRunID, observedOwnerKey string
+	reopenedCall                         application.ActiveCallInfo
 }
 
 type threadInput struct {
@@ -101,9 +103,10 @@ func (m *Model) beginThreadInput(text string) tea.Cmd {
 		// On reopen only a matching live call identifies in-flight input.
 		if owner := t.active[t.liveKey]; owner != nil && owner.ownerSessionID == m.session.ID {
 			intent.observedRunID, intent.observedOwnerKey = owner.ownerRunID, owner.key
-		} else if owner == nil && m.reopenedRunCall() {
-			intent.observedRunID = m.live.Info.RunID
+		} else if owner == nil && m.reopenedRunCall() && !samePaintedCall(t.rejectedCall, m.live.Info) {
+			intent.observedRunID, intent.reopenedCall = m.live.Info.RunID, m.live.Info
 		}
+		t.rejectedCall = application.ActiveCallInfo{}
 	}
 	key := intent.key
 	t.retry, t.pending, t.edited = threadIntent{}, key, false
@@ -247,9 +250,14 @@ func (m *Model) afterThreadReceipt(msg threadReceiptMsg) tea.Cmd {
 			// A durable stopped result may arrive before the owner's final
 			// UI event. The user can explicitly continue without its stale
 			// anchor; never retire a different owner.
-			if owner := t.active[input.observedOwnerKey]; owner != nil &&
-				owner.ownerRunID == input.observedRunID && errors.Is(msg.err, domain.ErrObservedThreadRunStopped) {
-				owner.ownerRunID = ""
+			if errors.Is(msg.err, domain.ErrObservedThreadRunStopped) {
+				if owner := t.active[input.observedOwnerKey]; owner != nil && owner.ownerRunID == input.observedRunID {
+					owner.ownerRunID = ""
+				} else if input.reopenedCall.AttemptID != "" {
+					// The display may still show the rejected call. Release only
+					// that attempt for the next explicit Enter, without closing it.
+					t.rejectedCall = input.reopenedCall
+				}
 			}
 		}
 	}

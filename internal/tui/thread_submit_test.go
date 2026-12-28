@@ -330,6 +330,51 @@ func TestReopenedRunEnterPinsLiveRunBeforeLookup(t *testing.T) {
 	h.step()
 }
 
+func TestReopenedRunStoppedReceiptReleasesOnlyRejectedCall(t *testing.T) {
+	for _, change := range []string{"still displayed", "another attempt", "model retry", "local owner"} {
+		t.Run(change, func(t *testing.T) {
+			h, _ := newControlsModel(t)
+			m := h.m
+			m.turns.active, m.turns.liveKey = nil, ""
+			m.runContext.Run.Status = domain.RunRunning
+			h.write("keep this draft")
+			h.enter()
+			first := h.send()
+			// A stopped error alone does not prove durable rejection.
+			first.finish <- threadReceiptMsg{err: domain.ErrObservedThreadRunStopped}
+			h.step()
+			h.enter()
+			retry := h.send()
+			if first.observedRunID != "run-old" || retry.key != first.key || retry.observedRunID != first.observedRunID {
+				t.Fatal("unconfirmed retry changed its original intent")
+			}
+			// The live view can change before the durable refusal arrives.
+			want := "run-old"
+			switch change {
+			case "still displayed":
+				m.live.Info.StreamBytes++
+				want = ""
+			case "another attempt":
+				m.live.Info.AttemptID = "attempt-B"
+			case "model retry":
+				m.live.Info.ModelAttempt++
+			case "local owner":
+				m.turns.liveKey = "new-owner"
+				m.turns.active["new-owner"] = &threadInput{threadIntent: threadIntent{key: "new-owner"}, ownerRunID: "run-old", ownerSessionID: "old"}
+			}
+			retry.finish <- threadReceiptMsg{err: &application.ThreadMessageNotQueuedError{Cause: domain.ErrObservedThreadRunStopped}}
+			h.step()
+			h.enter()
+			next := h.send()
+			if next.observedRunID != want || next.key == retry.key || next.text != first.text {
+				t.Fatalf("after stopped receipt: observation=%q want=%q text=%q", next.observedRunID, want, next.text)
+			}
+			next.finish <- threadReceiptMsg{err: errors.New("fixture complete")}
+			h.step()
+		})
+	}
+}
+
 func TestReopenedRunEnterDoesNotFallBackWhenThreadIsMissing(t *testing.T) {
 	h, _ := newControlsModel(t)
 	h.m.turns = threadInputState{submitter: h.m.turns.submitter}

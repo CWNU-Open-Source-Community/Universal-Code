@@ -435,7 +435,7 @@ func (s *ThreadService) commitMessage(ctx context.Context, request SubmitThreadM
 			return SubmitThreadMessageResult{}, apperror.Normalize(err)
 		}
 		result.SuccessorCreated, result.PredecessorRunID = false, ""
-	} else if request.observedRunID != "" && result.Run.Status == domain.RunRunning {
+	} else if request.observedRunID != "" {
 		// The observed Run or its direct successor can enter an approval wait
 		// between preparation and commit. Keep the receipt and honor that gate.
 		current, err := s.store.GetRun(ctx, result.Run.ID)

@@ -30,8 +30,8 @@ func (st *beforeObservedCommit) CommitThreadMessage(ctx context.Context, req dom
 }
 
 func TestObservedRunQueuesOnDirectSuccessorWaitingForApproval(t *testing.T) {
-	for _, timing := range []string{"before admission", "during commit"} {
-		t.Run(timing, func(t *testing.T) {
+	for _, prepared := range []domain.RunStatus{domain.RunCreated, domain.RunPreparing, domain.RunRunning, domain.RunWaitingApproval} {
+		t.Run(string(prepared), func(t *testing.T) {
 			ctx := t.Context()
 			provider := &lifecycleProvider{}
 			db, _, request := threadControlFixture(t, provider)
@@ -54,32 +54,44 @@ func TestObservedRunQueuesOnDirectSuccessorWaitingForApproval(t *testing.T) {
 			if err != nil || next.PredecessorRunID != th.ActiveRunID {
 				t.Fatalf("direct successor: %+v err=%v", next, err)
 			}
-			run, err := runs.Start(ctx, next.Run.ID)
+			run := next.Run
+			mission, err := db.GetMission(ctx, run.MissionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch prepared {
+			case domain.RunPreparing:
+				run, err = transitionRunForThreadTest(ctx, db, mission, run, domain.RunPreparing)
+			case domain.RunRunning:
+				run, err = runs.Start(ctx, run.ID)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
 			st := &beforeObservedCommit{SQLiteStore: db, change: func() {
-				mission, err := db.GetMission(ctx, run.MissionID)
+				active, err := runs.Start(ctx, run.ID)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := transitionRunForThreadTest(ctx, db, mission, run, domain.RunWaitingApproval); err != nil {
+				if _, err := transitionRunForThreadTest(ctx, db, mission, active, domain.RunWaitingApproval); err != nil {
 					t.Fatal(err)
 				}
 			}}
-			if timing == "before admission" {
+			if prepared == domain.RunWaitingApproval {
 				st.once.Do(st.change)
 			}
 			router := llm.NewRouter(llm.ModelRef{Provider: provider.Name(), Model: "model"})
 			router.RegisterProvider(provider)
 			turns := application.NewThreadTurnService(st, application.NewRunLifecycleControlService(st), application.NewRunExecutionHandoffService(st, router, policy.NewDefaultChecker()))
 			request.ObservedRunID, request.RequestedBy = th.ActiveRunID, "tui_operator"
-			result, err := turns.Execute(ctx, request.WithTerminalSubmission(previous.SessionID, nil))
+			var receipt domain.RunStatus
+			result, err := turns.Execute(ctx, request.WithTerminalSubmission(previous.SessionID,
+				func(s application.SubmitThreadMessageResult) { receipt = s.Run.Status }))
 			s := result.Submission
-			if err != nil || s.Run.ID != run.ID || s.Run.Status != domain.RunWaitingApproval || s.Session.ID != run.SessionID ||
+			if err != nil || receipt != domain.RunWaitingApproval || s.Run.ID != run.ID || s.Run.Status != domain.RunWaitingApproval || s.Session.ID != run.SessionID ||
 				s.Message.Status != domain.OperatorSteeringPending || s.SuccessorCreated || result.Execution != nil ||
 				result.ExecutionStarted || result.ModelCalled || result.ToolCalled || provider.calls != 0 {
-				t.Fatalf("approval wait: run=%s status=%s message=%s calls=%d err=%v", s.Run.ID, s.Run.Status, s.Message.Status, provider.calls, err)
+				t.Fatalf("approval wait: run=%s receipt=%s status=%s message=%s calls=%d err=%v", s.Run.ID, receipt, s.Run.Status, s.Message.Status, provider.calls, err)
 			}
 		})
 	}
