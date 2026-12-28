@@ -123,6 +123,21 @@ func TestPendingQueueHintRecoversWhenCompletionPrecedesSubscriptionClose(t *test
 	}
 }
 
+func TestSessionRegistryCancelReceiptWithoutLocalLiveView(t *testing.T) {
+	m, c := newActiveCallTestModel(t)
+	m.WithThreadTurnSubmitter(&controlsProbe{})
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if cmd == nil || !m.cancelPending || m.live.Info.AttemptID != "" {
+		t.Fatal("expected an exact registry cancellation without a local live view")
+	}
+	receipt := cmd().(activeCallCancelDoneMsg)
+	m.Update(receipt)
+	if !receipt.exact || m.cancelPending || m.live.Info.AttemptID != c.info.AttemptID ||
+		m.live.State != "cancelling" || m.status != "model cancellation requested" {
+		t.Fatalf("registry cancellation receipt lost: %q, %+v", m.status, m.live)
+	}
+}
+
 func TestModelReportsDroppedLiveSubscriber(t *testing.T) {
 	model, controller := newActiveCallTestModel(t)
 	model.busy = true

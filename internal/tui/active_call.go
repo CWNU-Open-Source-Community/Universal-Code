@@ -10,6 +10,7 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 )
 
@@ -125,7 +126,7 @@ func (m *Model) observeRunActiveCall() tea.Cmd {
 		return nil
 	}
 	info, ok := m.activeCalls.ActiveCallForSession(m.session.ID)
-	if !ok || info.SessionID != m.session.ID || info.RunID != m.runContext.Run.ID {
+	if !ok || info.SessionID != m.session.ID || info.RunID != m.runContext.Run.ID || m.runContext.Run.SessionID != m.session.ID {
 		return nil
 	}
 	subscription, err := m.activeCalls.SubscribeActiveCall(info.RunID)
@@ -137,7 +138,18 @@ func (m *Model) observeRunActiveCall() tea.Cmd {
 	}
 	m.liveGeneration++
 	m.cancelPending = false
-	return m.startLiveSubscription(subscription)
+	wait := m.startLiveSubscription(subscription)
+	// Pin Enter even while the subscription's first snapshot is in flight.
+	// Neither F2 nor Ctrl+X can use this identity until the label is painted.
+	m.live.Info = info
+	return wait
+}
+
+func (m *Model) reopenedRunCall() bool {
+	run, info := m.runContext.Run, m.live.Info
+	return m.runContext.Found && !run.Terminal() && run.Status != domain.RunPaused &&
+		run.ID != "" && info.RunID == run.ID && run.SessionID == m.session.ID && info.SessionID == m.session.ID &&
+		m.live.Connected && (m.live.State == "connecting" || m.live.State == "streaming" || m.live.State == "cancelling")
 }
 
 func sameActiveCallAttempt(left, right application.ActiveCallInfo) bool {
@@ -329,6 +341,13 @@ func (m *Model) handleActiveCallCancelDone(msg activeCallCancelDoneMsg) {
 	}
 	if msg.err != nil {
 		m.status = "cancel failed: " + msg.err.Error()
+		return
+	}
+	if msg.exact && m.live.terminal() {
+		// The completion event won the race with its cancellation receipt.
+		if m.status == "requesting model cancellation..." || m.status == "model cancellation already pending" {
+			m.status = "model call ended"
+		}
 		return
 	}
 	if !msg.result.Found {

@@ -97,11 +97,12 @@ func (m *Model) beginThreadInput(text string) tea.Cmd {
 	intent := t.retry
 	if intent.key == "" {
 		intent.key = idgen.New("tui-message")
-		// Only a durable owner receipt identifies the Run seen by this
-		// Enter. The busy flag also covers refreshes, and the displayed
-		// projection may still belong to a predecessor.
+		// Prefer the durable owner receipt over a possibly stale projection.
+		// On reopen only a matching live call identifies in-flight input.
 		if owner := t.active[t.liveKey]; owner != nil && owner.ownerSessionID == m.session.ID {
 			intent.observedRunID, intent.observedOwnerKey = owner.ownerRunID, owner.key
+		} else if owner == nil && m.reopenedRunCall() {
+			intent.observedRunID = m.live.Info.RunID
 		}
 	}
 	key := intent.key
@@ -129,7 +130,7 @@ func (m *Model) afterThreadLookup(msg threadResolvedMsg) tea.Cmd {
 	if input == nil || input.ordinal != msg.ordinal || msg.key != t.pending || t.scope != m.session.ID {
 		return nil
 	}
-	if msg.err != nil || (msg.found && msg.threadID == "") {
+	if msg.err != nil || (msg.found && msg.threadID == "") || (!msg.found && input.observedRunID != "") {
 		delete(t.active, msg.key)
 		m.settleThreadDraft(input, false)
 		m.status = "message not submitted: could not identify this Thread"

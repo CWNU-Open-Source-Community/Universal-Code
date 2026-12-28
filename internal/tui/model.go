@@ -290,6 +290,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case currentResult:
 		return m, m.finishCurrent(msg)
+	case currentThreadLookup:
+		return m, m.afterCurrentThreadLookup(msg)
 	case queueListResult:
 		m.applyMessageQueue(msg)
 		return m, nil

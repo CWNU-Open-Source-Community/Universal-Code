@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/idgen"
 )
@@ -34,6 +35,12 @@ type currentResult struct {
 	req currentDraft
 	msg domain.OperatorSteeringMessage
 	err error
+}
+type currentThreadLookup struct {
+	key, thread string
+	generation  uint64
+	target      application.ActiveCallInfo
+	err         error
 }
 type queueListResult struct {
 	stamp string
@@ -63,6 +70,18 @@ type threadControlsState struct {
 func (m *Model) controlAdapter() threadSteeringControls {
 	c, _ := m.turns.submitter.(threadSteeringControls)
 	return c
+}
+
+func (m *Model) canSteerCurrent() bool {
+	t, info := &m.turns, m.live.Info
+	if m.live.State != "streaming" || !m.live.Connected || !m.callWasShown() || info.CancelRequested ||
+		info.SessionID != m.session.ID || info.RunID == "" || info.AttemptID == "" {
+		return false
+	}
+	if owner := t.active[t.liveKey]; owner != nil {
+		return t.threadID != "" && t.scope == m.session.ID && owner.ownerSessionID == m.session.ID && owner.ownerRunID == info.RunID
+	}
+	return (t.scope == "" || t.scope == m.session.ID) && m.reopenedRunCall()
 }
 
 func (m *Model) steerCurrent() tea.Cmd {
@@ -95,8 +114,7 @@ func (m *Model) steerCurrent() tea.Cmd {
 			return nil
 		}
 		info := m.live.Info
-		owner := t.active[t.liveKey]
-		if t.threadID == "" || t.scope != m.session.ID || owner == nil || owner.ownerSessionID != m.session.ID || owner.ownerRunID != info.RunID || m.live.State != "streaming" || !m.callWasShown() || !m.live.Connected || info.CancelRequested || info.SessionID != m.session.ID || info.RunID == "" || info.AttemptID == "" {
+		if !m.canSteerCurrent() {
 			m.status = "no visible current model turn; draft not sent"
 			return nil
 		}
@@ -109,6 +127,43 @@ func (m *Model) steerCurrent() tea.Cmd {
 		m.status = "checking current-turn correction receipt..."
 	}
 	c.wait = true
+	if req.thread == "" {
+		// A reopened Run can show a call before the first local Enter.
+		// Resolve on demand without blocking input or sending from the lookup.
+		submitter, target, generation := t.submitter, m.live.Info, m.liveGeneration
+		return func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), tuiEventPollTimeout)
+			defer cancel()
+			id, found, err := submitter.ResolveThreadForSession(ctx, req.session)
+			if !found {
+				id = ""
+			}
+			return currentThreadLookup{key: req.key, thread: id, generation: generation, target: target, err: err}
+		}
+	}
+	return currentSteeringCmd(s, req, check)
+}
+
+func (m *Model) afterCurrentThreadLookup(r currentThreadLookup) tea.Cmd {
+	c := &m.controls
+	if !c.wait || c.current.key != r.key || c.current.session != m.session.ID {
+		return nil
+	}
+	if r.err != nil || r.thread == "" || r.generation != m.liveGeneration || !samePaintedCall(m.live.Info, r.target) ||
+		!m.canSteerCurrent() || !m.steerRoom() || c.panel || m.editDetailOpen {
+		c.current, c.wait = currentDraft{}, false
+		m.status = "current turn unavailable; draft not sent"
+		if r.err != nil {
+			m.status += ": " + singleLine(r.err.Error())
+		}
+		return nil
+	}
+	m.turns.scope, m.turns.threadID = m.session.ID, r.thread
+	c.current.thread = r.thread
+	return currentSteeringCmd(m.controlAdapter(), c.current, false)
+}
+
+func currentSteeringCmd(s threadSteeringControls, req currentDraft, check bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), tuiEventPollTimeout)
 		defer cancel()

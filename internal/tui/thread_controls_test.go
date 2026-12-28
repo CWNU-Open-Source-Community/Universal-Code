@@ -115,6 +115,66 @@ func TestCurrentCorrectionBindsVisibleAttemptAndNeverFallsBack(t *testing.T) {
 		t.Fatal("new unseen call steered")
 	}
 }
+func TestReopenedRunCorrectionResolvesOnlyThePaintedCall(t *testing.T) {
+	for _, change := range []string{"none", "edit", "Session", "Run", "attempt", "model retry", "reconnect", "no Thread", "lookup failure"} {
+		t.Run(change, func(t *testing.T) {
+			h, p := newControlsModel(t)
+			m := h.m
+			m.turns = threadInputState{submitter: p}
+			m.callPaint = &callPaint{}
+			h.write("correct this call")
+			if h.key(tea.KeyF2, "") != nil {
+				t.Fatal("F2 targeted an unpainted call")
+			}
+			paintViewport(t, m)
+			if change == "no Thread" {
+				h.probe.thread = ""
+			} else if change == "lookup failure" {
+				h.probe.failLookup = errors.New("lookup unavailable")
+			}
+			lookup := h.key(tea.KeyF2, "")
+			if lookup == nil || h.key(tea.KeyF2, "") != nil || h.key(tea.KeyEnter, "") != nil {
+				t.Fatalf("missing or duplicate lookup: %q", m.status)
+			}
+			resolved := lookup()
+			wantDraft := ""
+			switch change {
+			case "edit":
+				h.write(" edited")
+				wantDraft = "correct this call edited"
+			case "Session":
+				other := m.session
+				other.ID = "other"
+				m.applyActionResult(actionResult{session: other})
+			case "Run":
+				m.runContext.Run.ID = "other"
+			case "attempt":
+				m.live.Info.AttemptID = "attempt-B"
+				paintViewport(t, m)
+			case "model retry":
+				m.live.Info.ModelAttempt++
+				paintViewport(t, m)
+			case "reconnect":
+				m.liveGeneration++
+			}
+			_, send := m.Update(resolved)
+			if change != "none" && change != "edit" {
+				if send != nil || p.writes != 0 || m.input.Value() != "correct this call" || m.turns.threadID != "" {
+					t.Fatalf("stale or missing binding sent the draft: %q", m.status)
+				}
+				return
+			}
+			p.response = row("current", 2)
+			p.response.DeliveryMode, p.response.TargetAttemptID = domain.OperatorSteeringCurrentTurn, "attempt-A"
+			dispatch(h, send)
+			if p.writes != 1 || p.scope != (queueScope{"thread-A", "old", "run-old"}) || p.attempt != "attempt-A" ||
+				p.body != "correct this call" || m.input.Value() != wantDraft {
+				t.Fatalf("wrong correction target or receipt: %+v, %q", p, m.status)
+			}
+		})
+	}
+}
+
 func TestEditedCorrectionStillChecksTheOriginalReceipt(t *testing.T) {
 	h, p := newControlsModel(t)
 	h.write("original correction")

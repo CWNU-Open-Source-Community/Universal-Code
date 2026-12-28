@@ -66,7 +66,8 @@ func checkObservedThreadRunTx(ctx context.Context, tx *sql.Tx, thread domain.Thr
 				if err != nil {
 					return err
 				}
-				if active.Status == domain.RunCreated || active.Status == domain.RunPreparing || active.Status == domain.RunRunning {
+				switch active.Status {
+				case domain.RunCreated, domain.RunPreparing, domain.RunRunning, domain.RunWaitingApproval:
 					return nil
 				}
 			}

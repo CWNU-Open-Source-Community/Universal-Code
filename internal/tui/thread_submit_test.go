@@ -301,6 +301,61 @@ func (p *threadCancelProbe) CancelActiveCall(_ context.Context, request applicat
 	return application.ActiveCallCancelResult{}, nil // displayed attempt has ended
 }
 
+func TestReopenedRunEnterPinsLiveRunBeforeLookup(t *testing.T) {
+	h, _ := newControlsModel(t)
+	m := h.m
+	m.turns = threadInputState{submitter: m.turns.submitter}
+	m.runContext.Run.Status = domain.RunRunning
+	h.write("next step")
+	lookup := h.key(tea.KeyEnter, "")
+	// The cancellation reaches the UI after Enter but before the lookup.
+	m.runContext.Run.Status = domain.RunCancelled
+	_, submit := m.Update(lookup())
+	h.launch(submit)
+	follow := h.send()
+	if follow.observedRunID != "run-old" || follow.sessionID != "old" {
+		t.Fatalf("lost observed Run during lookup: %+v", follow)
+	}
+	follow.finish <- threadReceiptMsg{err: &application.ThreadMessageNotQueuedError{Cause: domain.ErrObservedThreadRunStopped}}
+	h.step()
+	if m.input.Value() != "next step" || !strings.Contains(m.status, "not sent") {
+		t.Fatalf("stopped Run lost its draft: %q %q", m.input.Value(), m.status)
+	}
+	h.enter()
+	explicit := h.send()
+	if explicit.observedRunID != "" || explicit.key == follow.key {
+		t.Fatalf("visible cancellation did not permit a fresh explicit input: %+v", explicit)
+	}
+	explicit.finish <- threadReceiptMsg{err: errors.New("fixture complete")}
+	h.step()
+}
+
+func TestReopenedRunEnterDoesNotFallBackWhenThreadIsMissing(t *testing.T) {
+	h, _ := newControlsModel(t)
+	h.m.turns = threadInputState{submitter: h.m.turns.submitter}
+	h.probe.thread = ""
+	h.write("keep this")
+	lookup := h.key(tea.KeyEnter, "")
+	if _, next := h.m.Update(lookup()); next != nil || h.m.busy || h.m.input.Value() != "keep this" {
+		t.Fatal("reopened Run was silently redirected to ordinary Session input")
+	}
+}
+
+func TestExactCancelReceiptCannotReopenTerminalCall(t *testing.T) {
+	h, _ := newControlsModel(t)
+	m := h.m
+	m.turns.active = nil
+	m.turns.liveKey = ""
+	for _, state := range []string{"completed", "failed", "cancelled"} {
+		m.live.State, m.cancelPending, m.status = state, true, "requesting model cancellation..."
+		m.Update(activeCallCancelDoneMsg{exact: true, target: m.live.Info, generation: m.liveGeneration,
+			result: application.ActiveCallCancelResult{Found: true, Call: m.live.Info, Signaled: true}})
+		if m.live.State != state || m.cancelPending || strings.Contains(m.status, "requesting") {
+			t.Fatalf("late cancellation overwrote %s: %+v", state, m.live)
+		}
+	}
+}
+
 func TestThreadCtrlXUsesDisplayedAttemptNotNewRegistryEntry(t *testing.T) {
 	h := newThreadHarness(t)
 	h.m.WithThreadTurnSubmitter(&controlsProbe{tuiThreadProbe: h.probe})
@@ -607,6 +662,9 @@ func TestReopenedRunSubscribesBeforePaintAndCancelsOnlyDisplayedCall(t *testing.
 	batch, ok := m.Init()().(tea.BatchMsg)
 	if !ok || len(batch) != 3 {
 		t.Fatalf("expected blink, event poll and live observation on open, got %d commands", len(batch))
+	}
+	if !m.reopenedRunCall() || m.callWasShown() {
+		t.Fatal("connecting must identify the observed Run without authorizing F2 or cancellation")
 	}
 	_, wait := m.Update(batch[2]())
 	if wait == nil || !m.live.Connected || m.actionRunning() {
