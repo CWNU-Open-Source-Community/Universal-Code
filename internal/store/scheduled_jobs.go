@@ -765,8 +765,8 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 				next = candidate
 			}
 		}
-		if next.IsZero() || !next.Before(job.Spec.DeadlineAt) {
-			terminalReason = domain.ScheduledJobStopDeadline
+		if stop := scheduledJobNextWakeStop(job, next); stop != domain.ScheduledJobStopNone {
+			terminalReason = stop
 			terminalStatus = domain.ScheduledJobExhausted
 		} else {
 			job.NextWakeAt = &next
@@ -1256,9 +1256,9 @@ func skipScheduledJobOccurrenceTx(ctx context.Context, tx *sql.Tx,
 		job.StopReason = domain.ScheduledJobStopRoundBudget
 		job.NextWakeAt = nil
 		job.CompletedAt = &now
-	} else if next.IsZero() || !next.Before(job.Spec.DeadlineAt) {
+	} else if stop := scheduledJobNextWakeStop(job, next); stop != domain.ScheduledJobStopNone {
 		job.Status = domain.ScheduledJobExhausted
-		job.StopReason = domain.ScheduledJobStopDeadline
+		job.StopReason = stop
 		job.NextWakeAt = nil
 		job.CompletedAt = &now
 	} else {
@@ -1379,6 +1379,16 @@ func scheduledJobPreclaimStop(job domain.ScheduledJob,
 		return domain.ScheduledJobStopModelBudget
 	}
 	return domain.ScheduledJobStopNone
+}
+
+// Completing or skipping a periodic round must not advertise a wake that the
+// claim transaction will inevitably reject. Use the same exclusive cutoffs
+// and stop-reason precedence as admission, including the elapsed budget.
+func scheduledJobNextWakeStop(job domain.ScheduledJob, next time.Time) domain.ScheduledJobStopReason {
+	if next.IsZero() {
+		return domain.ScheduledJobStopDeadline
+	}
+	return scheduledJobPreclaimStop(job, next)
 }
 
 func validateScheduledJobCreate(job domain.ScheduledJob,

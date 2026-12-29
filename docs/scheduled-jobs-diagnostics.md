@@ -40,7 +40,10 @@ universal-code run schedule create <run-id> `
 Add `--every 15m --timezone Asia/Hong_Kong` for a periodic monitor. The elapsed interval
 is anchored in UTC; the IANA timezone is retained for display/audit. `--misfire run_once`
 catches up one overdue occurrence after restart or sleep; `--misfire skip` records and
-advances past it.
+advances past it. After a round completes or is skipped, the next periodic wake must be
+strictly before both the explicit deadline and the elapsed-time budget measured
+from creation. Otherwise the job is shown as exhausted immediately, with no
+future wake or extra claim needed to correct the projection.
 
 ```powershell
 universal-code run schedule list <run-id> --limit 50
