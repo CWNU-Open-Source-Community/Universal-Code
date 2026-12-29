@@ -115,7 +115,7 @@ type OpenAIResponsesSearchProvider struct {
 	cacheOrder    [][sha256.Size]byte
 	negative      map[[sha256.Size]byte]responsesSearchNegative
 	negativeOrder [][sha256.Size]byte
-	flights       map[[sha256.Size]byte]*responsesSearchFlight
+	flights       map[[sha256.Size]byte]chan struct{}
 	now           func() time.Time
 }
 
@@ -124,12 +124,6 @@ type responsesSearchState struct {
 	mappedModel string
 	binding     string
 	baseKey     [sha256.Size]byte
-}
-
-type responsesSearchFlight struct {
-	done chan struct{}
-	tool string
-	err  error
 }
 
 type responsesSearchNegative struct {
@@ -170,7 +164,7 @@ func NewOpenAIResponsesSearchProvider(client *SafeHTTPClient, endpoint,
 		deepSeek: deepSeekResponsesCompatibility(canonical),
 		cache:    make(map[[sha256.Size]byte]string),
 		negative: make(map[[sha256.Size]byte]responsesSearchNegative),
-		flights:  make(map[[sha256.Size]byte]*responsesSearchFlight),
+		flights:  make(map[[sha256.Size]byte]chan struct{}),
 		now:      time.Now}, nil
 }
 
@@ -324,7 +318,7 @@ func (p *OpenAIResponsesSearchProvider) Search(ctx context.Context, query string
 			return nil, attempt.err
 		}
 		p.invalidateTool(state, tool)
-		_, results, performed, probeErr := p.probe(ctx, state, authority,
+		selected, results, performed, probeErr := p.probe(ctx, state, authority,
 			query, limit, tool)
 		if probeErr != nil {
 			return nil, probeErr
@@ -332,26 +326,18 @@ func (p *OpenAIResponsesSearchProvider) Search(ctx context.Context, query string
 		if performed {
 			return results, nil
 		}
-		cached, found := p.cachedTool(state)
-		if !found {
-			return nil, nativeSearchError(NativeSearchReasonToolUnsupported)
-		}
-		final := p.execute(ctx, state, authority, query, limit, cached)
+		final := p.execute(ctx, state, authority, query, limit, selected)
 		if final.err != nil {
 			p.storeNegative(state, final.err, ctx.Err() == nil)
 		}
 		return final.results, final.err
 	}
-	_, results, performed, err := p.probe(ctx, state, authority, query, limit, "")
+	tool, results, performed, err := p.probe(ctx, state, authority, query, limit, "")
 	if err != nil {
 		return nil, err
 	}
 	if performed {
 		return results, nil
-	}
-	tool, found := p.cachedTool(state)
-	if !found {
-		return nil, nativeSearchError(NativeSearchReasonToolUnsupported)
 	}
 	attempt := p.execute(ctx, state, authority, query, limit, tool)
 	if attempt.err != nil {
@@ -431,35 +417,37 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 		}
 		candidates = candidates[:1]
 	}
-	if tool, found := p.cachedTool(state); found {
-		return tool, nil, false, nil
-	}
-	p.cacheMu.Lock()
-	if negative := p.cachedNegativeLocked(state); negative != nil {
-		p.cacheMu.Unlock()
-		return "", nil, false, negative
-	}
-	if tool, found := p.cachedToolLocked(state); found {
-		p.cacheMu.Unlock()
-		return tool, nil, false, nil
-	}
-	if flight := p.flights[state.baseKey]; flight != nil {
-		done := flight.done
-		p.cacheMu.Unlock()
-		select {
-		case <-ctx.Done():
-			return "", nil, false,
-				nativeSearchError(NativeSearchReasonTransportUnavailable)
-		case <-done:
-			if flight.err != nil {
-				return "", nil, false, flight.err
-			}
-			return flight.tool, nil, false, nil
+	// A flight serializes capability discovery, not the queries themselves.
+	// Only cached route observations (including eligible negatives) can be
+	// shared. A canceled leader or automatic no-search answer records none.
+	var done chan struct{}
+	for {
+		if ctx.Err() != nil {
+			return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
 		}
+		p.cacheMu.Lock()
+		if negative := p.cachedNegativeLocked(state); negative != nil {
+			p.cacheMu.Unlock()
+			return "", nil, false, negative
+		}
+		if tool, found := p.cachedToolLocked(state); found {
+			p.cacheMu.Unlock()
+			return tool, nil, false, nil
+		}
+		if pending := p.flights[state.baseKey]; pending != nil {
+			p.cacheMu.Unlock()
+			select {
+			case <-ctx.Done():
+				return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
+			case <-pending:
+				continue
+			}
+		}
+		done = make(chan struct{})
+		p.flights[state.baseKey] = done
+		p.cacheMu.Unlock()
+		break
 	}
-	flight := &responsesSearchFlight{done: make(chan struct{})}
-	p.flights[state.baseKey] = flight
-	p.cacheMu.Unlock()
 
 	tool := ""
 	attempt := responsesSearchAttempt{unsupported: true,
@@ -481,9 +469,7 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 	}
 	p.cacheMu.Lock()
 	delete(p.flights, state.baseKey)
-	flight.tool = tool
-	flight.err = attempt.err
-	close(flight.done)
+	close(done)
 	p.cacheMu.Unlock()
 	return tool, attempt.results, true, attempt.err
 }
