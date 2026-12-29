@@ -65,7 +65,7 @@ type RunWakeWorker struct {
 	ownerID      string
 	onError      func(error)
 	healthMu     sync.RWMutex
-	runMu        sync.Mutex
+	tickSlot     chan struct{}
 	state        RunWakeWorkerState
 	active       bool
 	started      bool
@@ -95,7 +95,7 @@ func NewRunWakeWorker(due RunWakeDueSource, consumer RunWakeIntentConsumer,
 			"Run wake worker owner identity is invalid")
 	}
 	return &RunWakeWorker{due: due, consumer: consumer, pollInterval: interval,
-		ownerID: ownerID, onError: config.OnError, state: RunWakeWorkerReady}, nil
+		ownerID: ownerID, onError: config.OnError, state: RunWakeWorkerReady, tickSlot: make(chan struct{}, 1)}, nil
 }
 
 func (w *RunWakeWorker) Run(ctx context.Context) error {
@@ -126,10 +126,16 @@ func (w *RunWakeWorker) Run(ctx context.Context) error {
 	}()
 	defer func() {
 		close(watchDone)
+		// A direct RunOnce may own the slot independently of the run-loop
+		// context. Stop admitting new work and drain that call as well.
 		w.healthMu.Lock()
-		w.active = false
+		w.state = RunWakeWorkerDraining
+		w.healthMu.Unlock()
+		w.tickSlot <- struct{}{}
+		w.healthMu.Lock()
 		w.state = RunWakeWorkerStopped
 		w.healthMu.Unlock()
+		<-w.tickSlot
 	}()
 	timer := time.NewTimer(0)
 	defer timer.Stop()
@@ -156,10 +162,21 @@ func (w *RunWakeWorker) RunOnce(ctx context.Context) (bool, error) {
 		return false, apperror.New(apperror.CodeInvalidArgument,
 			"Run wake worker context is required")
 	}
-	w.runMu.Lock()
-	defer w.runMu.Unlock()
+	select {
+	case w.tickSlot <- struct{}{}:
+		defer func() { <-w.tickSlot }()
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	// Cancellation and a released slot can be ready simultaneously.
 	if err := ctx.Err(); err != nil {
 		return false, err
+	}
+	w.healthMu.RLock()
+	stopping := w.state == RunWakeWorkerDraining || w.state == RunWakeWorkerStopped
+	w.healthMu.RUnlock()
+	if stopping {
+		return false, apperror.New(apperror.CodeFailedPrecondition, "Run wake worker is stopping or stopped")
 	}
 	due, err := w.due.Due(ctx, RunWakeWorkerConcurrency, RunWakeWorkerMaxSteps)
 	if err != nil {

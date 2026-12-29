@@ -72,7 +72,9 @@ exact-job confirmation. Restarting preserves that confirmation but still recheck
 execution permissions. The explicit `--enable-scheduled-jobs --enable-scheduled-job-worker`
 launch and operator preview retain their existing whole-job worker behavior.
 
-Closing API/Desktop drains and stops the worker. Capability output always reports
+Closing API/Desktop drains and stops the worker. A direct tick waiting behind another tick may cancel without
+claiming work. Shutdown waits for an already-admitted tick; stopped workers reject
+new ticks. The same serial admission rule applies to the Run wake worker. Capability output always reports
 `runtime_enable_supported=false`, `persistent_service=false`, and
 `authority_escalation=false`.
 

@@ -50,7 +50,7 @@ type WorkerConfig struct {
 }
 
 // Worker is process-local and serial. Cross-process exclusivity is enforced by
-// the durable claim/fencing transaction; this mutex only prevents overlapping
+// the durable claim/fencing transaction; the single admission slot prevents overlapping
 // ticks in one process.
 type Worker struct {
 	runner       DueRunner
@@ -58,7 +58,7 @@ type Worker struct {
 	pollInterval time.Duration
 	ownerID      string
 	onError      func(error)
-	runMu        sync.Mutex
+	tickSlot     chan struct{}
 	healthMu     sync.RWMutex
 	state        WorkerState
 	active       bool
@@ -92,7 +92,7 @@ func NewWorker(runner DueRunner, config WorkerConfig) (*Worker, error) {
 			"scheduled job worker owner identity is invalid")
 	}
 	return &Worker{runner: runner, clock: clock, pollInterval: interval,
-		ownerID: ownerID, onError: config.OnError, state: WorkerReady}, nil
+		ownerID: ownerID, onError: config.OnError, state: WorkerReady, tickSlot: make(chan struct{}, 1)}, nil
 }
 
 func (w *Worker) Run(ctx context.Context) error {
@@ -123,10 +123,16 @@ func (w *Worker) Run(ctx context.Context) error {
 	}()
 	defer func() {
 		close(done)
+		// A direct RunOnce may own the slot independently of the run-loop
+		// context. Stop admitting new work and drain that call as well.
 		w.healthMu.Lock()
-		w.active = false
+		w.state = WorkerDraining
+		w.healthMu.Unlock()
+		w.tickSlot <- struct{}{}
+		w.healthMu.Lock()
 		w.state = WorkerStopped
 		w.healthMu.Unlock()
+		<-w.tickSlot
 	}()
 	timer := w.clock.NewTimer(0)
 	defer timer.Stop()
@@ -149,12 +155,21 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 		return false, apperror.New(apperror.CodeFailedPrecondition,
 			"scheduled job worker is unavailable")
 	}
-	w.runMu.Lock()
-	defer w.runMu.Unlock()
+	select {
+	case w.tickSlot <- struct{}{}:
+		defer func() { <-w.tickSlot }()
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	// Cancellation and a released slot can be ready simultaneously.
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
 	w.healthMu.Lock()
+	if w.state == WorkerDraining || w.state == WorkerStopped {
+		w.healthMu.Unlock()
+		return false, apperror.New(apperror.CodeFailedPrecondition, "scheduled job worker is stopping or stopped")
+	}
 	w.active = true
 	w.healthMu.Unlock()
 	defer func() {
