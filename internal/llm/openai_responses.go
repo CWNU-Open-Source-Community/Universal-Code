@@ -290,7 +290,10 @@ func (p *OpenAIResponsesProvider) prepareRequest(request ChatRequest,
 			if !ok {
 				return "", openAIResponsesRequest{}, errors.New("ChatGPT input item is invalid")
 			}
-			if item["role"] == "system" {
+			// Only the contiguous leading policy belongs in instructions. A
+			// system observation after a tool result must keep its role and
+			// position, not rewrite the prefix ahead of the whole transcript.
+			if item["role"] == "system" && len(input) == 0 {
 				if wire.Instructions != "" {
 					wire.Instructions += "\n\n"
 				}
