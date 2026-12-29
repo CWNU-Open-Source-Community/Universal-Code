@@ -19,11 +19,16 @@ func TestResponsesSearchColdFlightFailureScope(t *testing.T) {
 		cancelLeader bool
 		cancelWaiter bool
 		rejectRoute  bool
+		rotateSecret bool
+		remapModel   bool
 	}{
 		{name: "automatic tool choice returns a plain answer"},
 		{name: "first caller canceled", cancelLeader: true},
 		{name: "waiting caller canceled", cancelWaiter: true},
 		{name: "route rejects both", rejectRoute: true},
+		{name: "credential rotates while leader returns plain answer", rotateSecret: true},
+		{name: "model changes while leader is canceled", cancelLeader: true, remapModel: true},
+		{name: "retired route rejection is not shared with new binding", rejectRoute: true, rotateSecret: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -94,6 +99,14 @@ func TestResponsesSearchColdFlightFailureScope(t *testing.T) {
 					stopWaiter()
 					synctest.Wait()
 				}
+				if tt.rotateSecret {
+					runtime.rotate("rotated-offline-fixture")
+				}
+				if tt.remapModel {
+					runtime.mu.Lock()
+					runtime.mapped = "deepseek-v4-flash"
+					runtime.mu.Unlock()
+				}
 				if tt.cancelLeader {
 					stopLeader()
 				} else {
@@ -114,6 +127,9 @@ func TestResponsesSearchColdFlightFailureScope(t *testing.T) {
 					wantA, wantB, wantRequests = "", NativeSearchReasonTransportUnavailable, 0
 				case tt.rejectRoute:
 					wantA, wantB, wantRequests = NativeSearchReasonProviderRejected, NativeSearchReasonProviderRejected, 0
+				}
+				if tt.rotateSecret || tt.remapModel {
+					wantB, wantRequests = NativeSearchReasonConfigurationChanged, 0
 				}
 				if reason(a) != wantA || reason(b) != wantB || firstRequests.Load() != 1 || secondRequests.Load() != wantRequests {
 					t.Fatalf("first=%q (requests=%d), second=%q (requests=%d); want %q/1 and %q/%d", reason(a), firstRequests.Load(), reason(b), secondRequests.Load(), wantA, wantB, wantRequests)

@@ -440,8 +440,21 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 			case <-ctx.Done():
 				return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
 			case <-pending:
-				continue
 			}
+			// The leader's observation belongs to the binding at admission.
+			// A waiting caller must not use that cache entry or issue its
+			// own query with a credential/model retired during the wait.
+			current, err := p.resolveState(ctx, authority)
+			if ctx.Err() != nil {
+				return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
+			}
+			if err != nil {
+				return "", nil, false, err
+			}
+			if current.baseKey != state.baseKey {
+				return "", nil, false, nativeSearchError(NativeSearchReasonConfigurationChanged)
+			}
+			continue
 		}
 		done = make(chan struct{})
 		p.flights[state.baseKey] = done
