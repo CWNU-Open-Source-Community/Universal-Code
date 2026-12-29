@@ -38,7 +38,9 @@ universal-code run schedule create <run-id> `
 ```
 
 Add `--every 15m --timezone Asia/Hong_Kong` for a periodic monitor. The elapsed interval
-is anchored in UTC; the IANA timezone is retained for display/audit. `--misfire run_once`
+is anchored in UTC, including after an unchanged observation. Idle backoff skips
+whole future slots rather than shifting every subsequent occurrence by the duration
+of a slow observation. A capped backoff never inserts a fractional slot; the IANA timezone is retained for display/audit. `--misfire run_once`
 catches up one overdue occurrence after restart or sleep; `--misfire skip` records and
 advances past it.
 

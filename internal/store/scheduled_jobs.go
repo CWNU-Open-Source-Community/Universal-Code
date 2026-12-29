@@ -752,18 +752,9 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 		terminalStatus = domain.ScheduledJobExhausted
 	}
 	if terminalReason == domain.ScheduledJobStopNone {
-		next, nextErr := scheduler.NextOccurrence(job.Spec.Schedule, now)
+		next, nextErr := scheduler.NextObservation(job.Spec.Schedule, now, job.ConsecutiveUnchanged)
 		if nextErr != nil {
 			return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil, nextErr
-		}
-		if !outcome.Changed {
-			idle := scheduler.IdleBackoff(
-				time.Duration(job.Spec.Schedule.IntervalSeconds)*time.Second,
-				job.ConsecutiveUnchanged)
-			candidate := now.Add(idle)
-			if candidate.After(next) {
-				next = candidate
-			}
 		}
 		if next.IsZero() || !next.Before(job.Spec.DeadlineAt) {
 			terminalReason = domain.ScheduledJobStopDeadline
