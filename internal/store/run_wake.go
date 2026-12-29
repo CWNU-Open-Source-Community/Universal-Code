@@ -395,7 +395,7 @@ func (s *SQLiteStore) ReleaseRunWakeForRetry(ctx context.Context,
 	}
 	if storedLease.IntentID != lease.IntentID || storedLease.Generation != lease.Generation ||
 		storedLease.OwnerID != lease.OwnerID || storedLease.Status != domain.RunWakeLeaseActive ||
-		storedLease.ExpiresAt != lease.ExpiresAt || now.After(storedLease.ExpiresAt) {
+		storedLease.ExpiresAt != lease.ExpiresAt || !now.Before(storedLease.ExpiresAt) {
 		return domain.RunWakeIntent{}, errors.New("run wake lease ownership is stale")
 	}
 	intent, err := getRunWakeIntentTx(ctx, tx, storedLease.IntentID)
