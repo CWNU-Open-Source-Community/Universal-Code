@@ -196,7 +196,7 @@ func endFailedThreadTurnTx(ctx context.Context, tx *sql.Tx, threadID, runID, han
 	if err := settleFileApplyBeforeBoundaryFailureTx(ctx, tx, run, checkpoint, handoff); err != nil {
 		return empty, false, err
 	}
-	if err := settleCancelledWebSearchesTx(ctx, tx, run, checkpoint, handoff); err != nil {
+	if err := settleCancelledReadsTx(ctx, tx, run, checkpoint, handoff); err != nil {
 		return empty, false, err
 	}
 	if err := requireThreadToolEffectsSettledTx(ctx, tx, runID); err != nil {

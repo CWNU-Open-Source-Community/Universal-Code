@@ -14,6 +14,7 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
@@ -473,6 +474,51 @@ func (s *crashAfterToolBoundaryStore) crashAfterCommit(ctx context.Context, runI
 		s.crashed = true
 		panic(toolBoundaryCrash{})
 	}
+}
+
+type crashAfterReadStore struct{ *crashAfterToolBoundaryStore }
+
+func (s *crashAfterReadStore) RecordSupervisorToolResult(ctx context.Context, cp domain.SupervisorCheckpoint,
+	result domain.SupervisorToolResult,
+) (domain.SupervisorToolCall, bool, error) {
+	call, replayed, err := s.SQLiteStore.RecordSupervisorToolResult(ctx, cp, result)
+	if err == nil && call.Status == domain.SupervisorToolCompleted {
+		s.crashAfterCommit(ctx, cp.RunID)
+	}
+	return call, replayed, err
+}
+
+func TestThreadRestartAfterLastToolKeepsPreparedTurn(t *testing.T) {
+	st, run, _, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 4, MaxToolCalls: 1})
+	crashing := &crashAfterReadStore{&crashAfterToolBoundaryStore{SQLiteStore: st}}
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		boundaryRead("last-read", 1),
+		textResponse(rootActionResponse(domain.RootActionFinish, "Read the original text", "done", "")),
+	}}
+	func() {
+		defer func() {
+			if caught := recover(); caught != nil {
+				if _, ok := caught.(toolBoundaryCrash); !ok {
+					panic(caught)
+				}
+			}
+		}()
+		_, err := toolBoundaryService(crashing, crashing, provider).Execute(t.Context(), input)
+		t.Fatalf("expected interruption after the last tool receipt, got %v", err)
+	}()
+	lease, found, err := st.GetRunExecutionLease(t.Context(), run.ID)
+	if err != nil || !found {
+		t.Fatalf("missing original lease: %v", err)
+	}
+	time.Sleep(time.Until(lease.ExpiresAt) + 10*time.Millisecond)
+	result, err := toolBoundaryService(st, st, provider).Execute(t.Context(), input)
+	requests := provider.Requests()
+	if err != nil || !result.Replayed || result.Submission.Run.ID != run.ID ||
+		result.Submission.Message.Status != domain.OperatorSteeringCommitted || len(requests) != 2 ||
+		!hasToolResult(requests[1], "original text") || len(requests[1].Tools) != 0 {
+		t.Fatalf("prepared turn lost its final tool result: calls=%d err=%v", len(requests), err)
+	}
+	assertOneBoundaryTranscriptInput(t, st, input.ThreadID, input.Content)
 }
 
 type publicSegmentProvider struct{ *boundaryJourneyProvider }
@@ -1053,6 +1099,67 @@ func TestThreadToolBoundaryPrivateAssistantHistoryContextPressure(t *testing.T) 
 			t.Fatalf("provider context_limit recovery failed: recovered=%t err=%v res=%#v", recovered, err, res)
 		}
 	})
+}
+
+func TestThreadToolBoundaryPreservesPendingApprovalAtBudgetLimit(t *testing.T) {
+	for _, budget := range []domain.Budget{
+		{MaxTurns: 2, MaxToolCalls: 1},
+		{MaxTurns: 1, MaxToolCalls: 2},
+		{MaxTurns: 1, MaxToolCalls: 1},
+	} {
+		t.Run(fmt.Sprintf("turns=%d/tools=%d", budget.MaxTurns, budget.MaxToolCalls), func(t *testing.T) {
+			ctx := t.Context()
+			st, run, _, input := toolBoundaryFixture(t, budget)
+			provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+				boundaryPropose("last-proposal"),
+				textResponse(rootActionResponse(domain.RootActionWait, "Await review", "", "operator review required")),
+				textResponse(rootActionResponse(domain.RootActionFinish, "Edit declined", "done", "")),
+			}}
+			turns := toolBoundaryServiceWithPolicy(st, st, provider, &fileOperationPolicy{review: true})
+			first, err := turns.Execute(ctx, input)
+			if err != nil || first.Submission.Run.Status != domain.RunPaused {
+				t.Fatalf("proposal did not pause for review: run=%s err=%v", first.Submission.Run.Status, err)
+			}
+			pending, err := st.ListApprovals(ctx, approval.ListFilter{RunID: run.ID, Status: approval.StatusPending})
+			if err != nil || len(pending) != 1 {
+				t.Fatalf("expected a pending review, got %d err=%v", len(pending), err)
+			}
+			before := input
+			before.Content, before.OperationKey = "After review, keep the original headings", "before-last-tool-decision"
+			waiting, err := turns.Execute(ctx, before)
+			if err != nil || waiting.Submission.Run.ID != run.ID || waiting.Submission.Run.Status != domain.RunPaused ||
+				waiting.Submission.Message.Status != domain.OperatorSteeringPending || waiting.Submission.Message.ID == "" ||
+				waiting.Execution != nil || len(provider.Requests()) != 2 {
+				t.Fatalf("message during review: run=%s successor=%v message=%s calls=%d err=%v",
+					waiting.Submission.Run.Status, waiting.Submission.SuccessorCreated, waiting.Submission.Message.Status, len(provider.Requests()), err)
+			}
+			retry, err := turns.Execute(ctx, before)
+			if err != nil || !retry.Replayed || retry.Submission.Run.Status != domain.RunPaused || retry.Submission.Message.ID != waiting.Submission.Message.ID ||
+				retry.Submission.Message.Status != domain.OperatorSteeringPending || retry.Execution != nil || len(provider.Requests()) != 2 {
+				t.Fatalf("retry started another turn during review: calls=%d err=%v", len(provider.Requests()), err)
+			}
+			if _, err := application.NewFileEditReviewService(st).Review(ctx, application.ReviewFileEditRequest{
+				Version: application.FileEditReviewProtocolVersion, RunID: run.ID, EditID: pending[0].ProposalID, Action: application.FileEditDeny,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			input.Content, input.OperationKey = "Continue without editing", "after-last-tool-denial"
+			result, err := turns.Execute(ctx, input)
+			if err != nil || !result.Submission.SuccessorCreated || result.Submission.PredecessorRunID != run.ID ||
+				result.Submission.Message.Status != domain.OperatorSteeringCommitted || len(provider.Requests()) != 3 {
+				t.Fatalf("reviewed proposal blocked continuation: run=%s err=%v", result.Submission.Run.ID, err)
+			}
+			retained := 0
+			for _, message := range provider.Requests()[2].Messages {
+				if message.Role == "user" && strings.Contains(message.Content, before.Content) {
+					retained++
+				}
+			}
+			if retained != 1 {
+				t.Fatalf("successor saw the queued instruction %d times", retained)
+			}
+		})
+	}
 }
 
 func TestThreadToolBoundaryPreservesSteeringAndApprovalPastFourRounds(t *testing.T) {
