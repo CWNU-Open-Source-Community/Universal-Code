@@ -370,3 +370,169 @@ it.each(["removed", "repaired", "repaired before the storage event", "temporaril
   expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
   page.queries.clear();
 });
+
+const notifyStorage = (key: string) => act(() => { window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage })); });
+
+async function mountWithPendingFile() {
+  const client = fixture(), file = fixtureFile();
+  client.uploadWorkspaceFile.mockRejectedValueOnce(new Error("response lost"));
+  const page = mount(client, true);
+  choose(file);
+  await waitFor(() => expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled());
+  const key = Object.keys(localStorage).find((key) => decodeURIComponent(key).includes("file-upload:"))!;
+  return { client, file, page, key };
+}
+
+it("never submits text alone when a valid upload receipt becomes readable during a refresh", async () => {
+  const { client, file, page, key } = await mountWithPendingFile();
+  const original = localStorage.getItem(key);
+  const message = "请连同附件一起发送";
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: message } });
+  const read = Storage.prototype.getItem;
+  let denied = false;
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, storedKey) {
+    if (storedKey === key && !denied) { denied = true; throw new DOMException("temporarily unavailable", "SecurityError"); }
+    return read.call(this, storedKey);
+  });
+  notifyStorage(key);
+  expect(denied).toBe(true);
+  expect(localStorage.getItem(key)).toBe(original);
+  await act(async () => { fireEvent.submit(screen.getByRole("form", { name: "消息编辑器" })); });
+  expect(page.submit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
+
+  const attachment = await metadata(file);
+  client.inspectWorkspaceFileUpload.mockResolvedValue({ state: "stored", attachment });
+  fireEvent.click(screen.getByRole("button", { name: "核对原上传" }));
+  await screen.findByRole("button", { name: `移除文件 ${file.name}` });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "发送消息" })); });
+  expect(page.submit).toHaveBeenCalledExactlyOnceWith(message, [], [], expect.anything(), [attachment]);
+  expect(client.inspectWorkspaceFileUpload).toHaveBeenCalledExactlyOnceWith(workspaceID, client.uploadWorkspaceFile.mock.calls[0][2]);
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+  page.queries.clear();
+});
+
+function nativeBridge() {
+  const paste = vi.fn().mockResolvedValue({ version: "desktop_clipboard_files.v1", workspace_id: workspaceID,
+    status: "empty", batch_complete: true, images: [], attachments: [], rejected: [] });
+  const inspect = vi.fn();
+  vi.stubGlobal("go", { desktop: { DesktopBridge: { Bootstrap: vi.fn(), InstallSkillPackage: vi.fn(), SelectSkillPackage: vi.fn(),
+    PreviewSkillPackage: vi.fn(), PasteClipboardFiles: paste, InspectClipboardFiles: inspect } } });
+  return { paste, inspect };
+}
+
+it.each(["DOM Files without File objects", "keyboard fallback", "paste menu"] as const)(
+  "does not start native clipboard import with a damaged file journal: %s", async (route) => {
+    const { paste } = nativeBridge();
+    const { client, page, key } = await mountWithPendingFile();
+    localStorage.setItem(key, "{"); notifyStorage(key);
+    const discard = screen.getByRole("button", { name: "丢弃文件上传记录" });
+    const pasteOnce = async () => {
+      const input = screen.getByRole("textbox");
+      if (route === "DOM Files without File objects") await act(async () => {
+        fireEvent.paste(input, { clipboardData: { files: [], items: [], types: ["Files"] } });
+      });
+      if (route === "keyboard fallback") {
+        fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      }
+      if (route === "paste menu") {
+        fireEvent.click(screen.getByRole("button", { name: "添加附件" }));
+        await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "粘贴文件" })); });
+        // A disabled menu item leaves the menu open.
+        if (screen.queryByRole("menu")) fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      }
+    };
+    await pasteOnce();
+    expect(paste).not.toHaveBeenCalled();
+    expect(Object.keys(localStorage).filter((key) => decodeURIComponent(key).includes("native-clipboard:"))).toHaveLength(0);
+    expect(localStorage.getItem(key)).toBe("{");
+    fireEvent.click(discard);
+    await pasteOnce();
+    expect(paste).toHaveBeenCalledExactlyOnceWith({ version: "desktop_clipboard_files.v1", workspace_id: workspaceID,
+      operation_key: expect.stringMatching(/^native-paste-/) });
+    expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+    page.queries.clear();
+  },
+);
+
+it("checks file admission at both ends of a deferred keyboard paste", async () => {
+  const { paste } = nativeBridge(), { key, page } = await mountWithPendingFile();
+  const original = localStorage.getItem(key)!, input = screen.getByRole("textbox");
+  const changeRecord = (bytes: string) => { localStorage.setItem(key, bytes); notifyStorage(key); };
+  const nextTask = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+  changeRecord("{");
+  fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+  changeRecord(original);
+  await nextTask();
+  expect(paste).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+  changeRecord("{");
+  await nextTask();
+  expect(paste).not.toHaveBeenCalled();
+  page.queries.clear();
+});
+
+it("keeps an existing native receipt recoverable while a damaged upload blocks new imports", async () => {
+  const { paste, inspect } = nativeBridge(), { key, file, page } = await mountWithPendingFile();
+  localStorage.setItem(key, "{"); notifyStorage(key);
+  const operationKey = "native-paste-already-stored", attachment = await metadata(file);
+  const nativeKey = key.slice(0, key.lastIndexOf(":") + 1) + encodeURIComponent(`native-clipboard:${JSON.stringify([workspaceID, ""])}:${operationKey}`);
+  localStorage.setItem(nativeKey, JSON.stringify({ version: "v2_recovery.v1", value: {
+    version: "v2_native_clipboard_recovery.v1", workspaceID, threadID: "", operationKey, createdAt: new Date(0).toISOString(),
+    result: { version: "desktop_clipboard_files.v1", workspace_id: workspaceID, status: "processed",
+      batch_complete: true, images: [], attachments: [attachment], rejected: [] },
+  } }));
+  notifyStorage(nativeKey);
+  fireEvent.click(screen.getByRole("button", { name: "加入已保存的附件" }));
+  await screen.findByRole("button", { name: `移除文件 ${file.name}` });
+  expect(localStorage.getItem(nativeKey)).toBeNull();
+  expect(localStorage.getItem(key)).toBe("{");
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
+  expect(paste).not.toHaveBeenCalled();
+  expect(inspect).not.toHaveBeenCalled();
+  page.queries.clear();
+});
+
+it("rechecks current upload bytes before sending or importing without waiting for a storage event", async () => {
+  const { paste } = nativeBridge(), { client, key, page } = await mountWithPendingFile();
+  const original = localStorage.getItem(key)!;
+  fireEvent.click(screen.getByRole("button", { name: "不加入本条消息" }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "请勿漏发" } });
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled();
+
+  localStorage.setItem(key, original); // another window has not delivered its event yet
+  await act(async () => { fireEvent.submit(screen.getByRole("form", { name: "消息编辑器" })); });
+  expect(page.submit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled();
+  localStorage.setItem(key, "{");
+  fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { files: [], items: [], types: ["Files"] } });
+  expect(paste).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "丢弃文件上传记录" })).toBeEnabled();
+  expect(localStorage.getItem(key)).toBe("{");
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+  page.queries.clear();
+});
+
+it("can retry a denied read without discarding bytes or waiting for another window", async () => {
+  const { client, key, page } = await mountWithPendingFile();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "仍待核对" } });
+  const original = localStorage.getItem(key)!, read = Storage.prototype.getItem;
+  const failure = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, name) {
+    if (name === key) throw new DOMException("temporarily unavailable", "SecurityError");
+    return read.call(this, name);
+  });
+  notifyStorage(key);
+  await act(async () => { fireEvent.submit(screen.getByRole("form", { name: "消息编辑器" })); });
+  expect(page.submit).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "丢弃文件上传记录" })).not.toBeInTheDocument();
+  failure.mockRestore();
+  fireEvent.click(screen.getByRole("button", { name: "重新读取文件上传记录" }));
+  expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
+  expect(localStorage.getItem(key)).toBe(original);
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+  page.queries.clear();
+});

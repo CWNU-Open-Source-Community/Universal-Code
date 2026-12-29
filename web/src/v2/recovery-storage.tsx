@@ -18,6 +18,10 @@ export class V2PersistenceError extends Error {
   }
 }
 
+type CheckedRecord<T> = { state: "valid"; value: T } | { state: "missing" } |
+  { state: "invalid" | "unavailable"; error: string };
+type RecoveryScan<T> = { entries: Array<[string, T]>; invalidKeys: string[]; error: string | null };
+
 export interface V2RecoveryStore {
   read<T>(key: string, fallback: T): T;
   write<T>(key: string, value: T): void;
@@ -26,7 +30,8 @@ export interface V2RecoveryStore {
   draftKeys(prefix: string): string[];
   discardDraft(key: string): void;
   invalidKeys(prefix: string): string[];
-  recheckInvalid(key: string, valid: (value: unknown) => boolean): "invalid" | "current" | "unavailable";
+  checkRecord<T>(key: string, valid: (value: unknown) => value is T): CheckedRecord<T>;
+  scanValidated<T>(prefix: string, valid: (key: string, value: unknown) => value is T): RecoveryScan<T>;
   getWarning(excludedInvalidPrefix?: string): string | null;
   assertReadable(prefix?: string): void;
   reject(key: string): void;
@@ -162,8 +167,8 @@ class RecoveryStorage implements V2RecoveryStore {
     }
   }
 
-  entries<T>(prefix: string): Array<[string, T]> {
-    const keys: string[] = [];
+  private listKeys(prefix: string): Set<string> {
+    const keys = new Set<string>();
     try {
       const storage = window.localStorage;
       let invalidKey = false;
@@ -173,7 +178,7 @@ class RecoveryStorage implements V2RecoveryStore {
         try {
           const key = decodeURIComponent(storedKey.slice(this.prefix.length));
           if (this.storageKey(key) !== storedKey) invalidKey = true;
-          else if (key.startsWith(prefix)) keys.push(key);
+          else if (key.startsWith(prefix)) keys.add(key);
         } catch { invalidKey = true; }
       }
       if (invalidKey) this.fail("entries", INVALID_RECORD);
@@ -181,8 +186,12 @@ class RecoveryStorage implements V2RecoveryStore {
     } catch {
       this.fail("entries", READ_FAILED);
     }
+    return keys;
+  }
+
+  entries<T>(prefix: string): Array<[string, T]> {
     const result: Array<[string, T]> = [];
-    for (const key of keys.sort()) {
+    for (const key of [...this.listKeys(prefix)].sort()) {
       try {
         const record = this.readRecord(key);
         if (record.found) result.push([key, record.value as T]);
@@ -205,16 +214,41 @@ class RecoveryStorage implements V2RecoveryStore {
 
   // A previous failure does not authorize deleting a receipt that another
   // window has since repaired. Keep denied access distinct from invalid bytes.
-  recheckInvalid(key: string, valid: (value: unknown) => boolean): "invalid" | "current" | "unavailable" {
+  checkRecord<T>(key: string, valid: (value: unknown) => value is T): CheckedRecord<T> {
     let record;
     try { record = this.readRecord(key); }
-    catch { return this.failures.get(`read:${key}`) === INVALID_RECORD ? "invalid" : "unavailable"; }
-    if (record.found && !valid(record.value)) {
-      this.reject(key);
-      return "invalid";
+    catch {
+      const error = this.failures.get(`read:${key}`)!;
+      return { state: error === INVALID_RECORD ? "invalid" : "unavailable", error };
     }
+    if (!record.found) { this.clearFailure(`invalid:${key}`); return { state: "missing" }; }
+    if (!valid(record.value)) { this.reject(key); return { state: "invalid", error: INVALID_RECORD }; }
     this.clearFailure(`invalid:${key}`);
-    return "current";
+    return { state: "valid", value: record.value };
+  }
+
+  // Return the evidence and its readability together. A successful retry must
+  // contribute its value, not just clear the warning for an omitted receipt.
+  scanValidated<T>(prefix: string, valid: (key: string, value: unknown) => value is T): RecoveryScan<T> {
+    const keys = this.listKeys(prefix);
+    // Recheck older failures too: another window may have removed those keys.
+    for (const operation of this.failures.keys()) {
+      if (!operation.startsWith("read:") && !operation.startsWith("invalid:")) continue;
+      const key = operation.slice(operation.indexOf(":") + 1);
+      if (key.startsWith(prefix)) keys.add(key);
+    }
+    const scan: RecoveryScan<T> = { entries: [], invalidKeys: [], error: this.failures.get("entries") ?? null };
+    for (const key of [...keys].sort()) {
+      const check = () => this.checkRecord(key, (value): value is T => valid(key, value));
+      let record = check();
+      if (record.state === "unavailable") record = check();
+      if (record.state === "valid") scan.entries.push([key, record.value]);
+      else if (record.state !== "missing") {
+        scan.error ??= record.error;
+        if (record.state === "invalid") scan.invalidKeys.push(key);
+      }
+    }
+    return scan;
   }
 
   assertReadable(prefix?: string): void {

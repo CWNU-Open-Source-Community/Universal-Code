@@ -163,35 +163,30 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
     validAttempt(value) && key === prefix + value.operationKey;
   const reload = () => {
     if (!store) return;
-    // Enumerate the entire scope before checking readability: a damaged
-    // envelope is omitted by entries(), but its valid neighbours still exist.
-    const recovered = new Map<string, UploadAttempt>();
-    for (const [key, value] of store.entries<unknown>(prefix)) {
-      if (!isCurrentAttempt(key, value)) { store.reject(key); continue; }
-      recovered.set(value.operationKey, value);
-    }
-    status.attempts = recovered;
-    // A repaired or removed key can leave behind an old business rejection.
-    // Only offer a destructive action for bytes that are still provably bad.
-    status.invalidKeys = store.invalidKeys(prefix).filter((key) =>
-      store.recheckInvalid(key, (value) => isCurrentAttempt(key, value)) === "invalid");
-    store.assertReadable(prefix);
+    const scan = store.scanValidated(prefix, isCurrentAttempt);
+    status.attempts = new Map(scan.entries.map(([, attempt]) => [attempt.operationKey, attempt]));
+    status.invalidKeys = scan.invalidKeys;
+    status.readError = scan.error ?? "";
   };
-  const changed = () => {
-    try { reload(); status.readError = ""; }
-    catch (failure) { status.readError = String(failure); }
-    refresh();
-  };
+  const recoveryState = () => ({ unreadable: Boolean(status.readError), pending: Boolean(status.readError) || status.attempts.size > 0 });
+  const changed = () => { reload(); refresh(); };
+  // Storage events arrive after a cross-window write. Recheck on the actual
+  // action too, and publish the same scan to the recovery controls.
+  const recheckRecovery = () => { changed(); return recoveryState(); };
   useEffect(() => {
     changed(); return store?.subscribePrefix?.(prefix, changed);
   }, [prefix, store]);
   const discardInvalid = (key: string) => {
-    if (!store || status.busy || !store.invalidKeys(prefix).includes(key)) return;
-    if (store.recheckInvalid(key, (value) => isCurrentAttempt(key, value)) !== "invalid") { changed(); return; }
+    if (!store || status.busy || !status.invalidKeys.includes(key)) return;
+    if (store.checkRecord(key, (value) => isCurrentAttempt(key, value)).state !== "invalid") { changed(); return; }
     try { store.remove(key); } catch (failure) { status.error = String(failure); refresh(); }
   };
   const remember = (attempt: UploadAttempt) => {
-    store?.write(prefix + attempt.operationKey, attempt); // Fail before POST if the original identity cannot be saved.
+    if (store) {
+      reload(); // Reading and hashing the file may have yielded to a different window.
+      if (status.readError) throw new Error(status.readError);
+      store.write(prefix + attempt.operationKey, attempt); // Fail before POST if the original identity cannot be saved.
+    }
     status.attempts.set(attempt.operationKey, attempt); refresh();
   };
   const forget = (operationKey: string) => {
@@ -199,11 +194,10 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
     catch (failure) { status.error = String(failure); refresh(); }
   };
   const stillPending = (attempt: UploadAttempt) => {
-    if (!store) return status.attempts.has(attempt.operationKey);
-    const saved = store.read<unknown>(prefix + attempt.operationKey, null);
-    store.assertReadable(prefix);
-    return validAttempt(saved) && saved.operationKey === attempt.operationKey &&
-      saved.sha256 === attempt.sha256 && saved.byteSize === attempt.byteSize;
+    reload();
+    if (status.readError) throw new Error(status.readError);
+    const saved = status.attempts.get(attempt.operationKey);
+    return saved !== undefined && saved.sha256 === attempt.sha256 && saved.byteSize === attempt.byteSize;
   };
   const add = async (files: File[], batchCapture?: DraftCapture): Promise<WorkspaceFileAttachment[]> => {
     const saved: WorkspaceFileAttachment[] = [];
@@ -256,8 +250,10 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
     } catch (failure) { status.error = failure instanceof Error ? failure.message : t("原上传结果尚未确认", "Original upload result unconfirmed"); }
     finally { status.busy = false; refresh(); }
   };
-  return { ...references, add, uploading: status.busy, unreadable: Boolean(status.readError), error: status.error || (status.invalidKeys.length ? "" : status.readError), pending: Boolean(status.readError) || status.attempts.size > 0,
-    notice: (status.attempts.size > 0 || status.invalidKeys.length > 0) && <div className="v2-attachment-pending" role="status">
+  return { ...references, ...recoveryState(), recheckRecovery, add, uploading: status.busy, error: status.error || (status.invalidKeys.length ? "" : status.readError),
+    notice: (status.attempts.size > 0 || status.readError !== "") && <div className="v2-attachment-pending" role="status">
+      {status.readError && !status.invalidKeys.length && <button type="button" disabled={status.busy} onClick={changed}>
+        {t("重新读取文件上传记录", "Retry reading file upload records")}</button>}
       {status.invalidKeys.map((key) => <div key={key}>
         <span>{t("文件上传记录无法读取；丢弃后将无法从该记录恢复附件。", "This file upload record is unreadable. Discarding it prevents recovery from this record.")}</span>
         <button type="button" disabled={status.busy} onClick={() => discardInvalid(key)}>{t("丢弃文件上传记录", "Discard file upload record")}</button>
