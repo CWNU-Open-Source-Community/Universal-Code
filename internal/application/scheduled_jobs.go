@@ -568,7 +568,15 @@ func (s *ScheduledJobService) runDue(ctx context.Context, ownerID string,
 			}
 			authorization = value
 		}
-		execCtx, cancel := context.WithTimeout(ctx, scheduledJobExecutionTimeout)
+		// Observation and approval checks can consume most of a lease. Give
+		// the executor only the time left at the point of dispatch, not a
+		// fresh fixed timeout or the duration at the start of this tick.
+		remaining := lease.ExpiresAt.Sub(s.clock.Now().UTC())
+		if remaining <= 0 {
+			return true, s.failClaim(ctx, lease, execution, apperror.New(
+				apperror.CodeConflict, "scheduled job lease expired before executor handoff"))
+		}
+		execCtx, cancel := context.WithTimeout(ctx, min(scheduledJobExecutionTimeout, remaining))
 		execution, err = s.executor.ExecuteScheduledJobRound(execCtx,
 			ScheduledJobExecutionRequest{
 				Job: job, Lease: lease, Authorization: authorization,

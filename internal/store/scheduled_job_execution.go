@@ -146,10 +146,7 @@ func (s *SQLiteStore) RenewScheduledJobLease(ctx context.Context, lease domain.S
 	if err != nil {
 		return false, err
 	}
-	expiry := now.Add(domain.ScheduledJobLeaseSeconds * time.Second)
-	if expiry.After(record.Job.Spec.DeadlineAt) {
-		expiry = record.Job.Spec.DeadlineAt
-	}
+	expiry := scheduledJobLeaseExpiry(record.Job, now)
 	_, err = tx.ExecContext(ctx, `UPDATE scheduled_jobs SET active_lease_expires_at=? WHERE id=? AND active_lease_generation=? AND active_fence_token_sha256=?`, ts(expiry), lease.JobID, lease.Generation, lease.FenceTokenSHA256)
 	if err != nil {
 		return false, err

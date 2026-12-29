@@ -1118,7 +1118,7 @@ func claimScheduledJobTx(ctx context.Context, tx *sql.Tx,
 	fenceToken := idgen.New("scheduled-fence")
 	fenceDigest := scheduledJobDigest(fenceToken)
 	ownerDigest := scheduledJobDigest(ownerID)
-	expiresAt := now.Add(domain.ScheduledJobLeaseSeconds * time.Second)
+	expiresAt := scheduledJobLeaseExpiry(job, now)
 	operationKey := "scheduled-round-" + scheduledJobDigest(job.ID+"\x00"+
 		occurrence.Format(time.RFC3339Nano))
 	lease := domain.ScheduledJobLease{
@@ -1207,6 +1207,7 @@ func requireScheduledJobLeaseTx(ctx context.Context, tx *sql.Tx,
 		!job.PendingOccurrenceAt.Equal(lease.OccurrenceAt) ||
 		job.ActiveLeaseGeneration != lease.Generation ||
 		job.ActiveLeaseExpiresAt == nil || !now.Before(*job.ActiveLeaseExpiresAt) ||
+		!now.Before(scheduledJobTimeHorizon(job)) ||
 		record.LeaseOwnerSHA256 != scheduledJobDigest(lease.OwnerID) ||
 		record.FenceTokenSHA256 != lease.FenceTokenSHA256 ||
 		lease.FenceTokenSHA256 != scheduledJobDigest(lease.FenceToken) {
@@ -1361,6 +1362,24 @@ func revokeScheduledJobLeaseTx(ctx context.Context, tx *sql.Tx,
 			"scheduled job active lease could not be revoked")
 	}
 	return nil
+}
+
+// No worker, including one that renews its lease, can own an occurrence past
+// either the operator deadline or the total elapsed budget since job creation.
+func scheduledJobTimeHorizon(job domain.ScheduledJob) time.Time {
+	elapsed := job.CreatedAt.Add(time.Duration(job.Spec.MaxElapsedSeconds) * time.Second)
+	if elapsed.Before(job.Spec.DeadlineAt) {
+		return elapsed
+	}
+	return job.Spec.DeadlineAt
+}
+
+func scheduledJobLeaseExpiry(job domain.ScheduledJob, now time.Time) time.Time {
+	expires := now.Add(domain.ScheduledJobLeaseSeconds * time.Second)
+	if limit := scheduledJobTimeHorizon(job); limit.Before(expires) {
+		return limit
+	}
+	return expires
 }
 
 func scheduledJobPreclaimStop(job domain.ScheduledJob,

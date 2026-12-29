@@ -16,6 +16,9 @@ backfill existing jobs or change their original specification hashes.
 - `read_only` is the default; its zero model-call budget disables model calls.
   Explicit `automatic` targets instead use the selected task's existing model/tool budget.
 - Deadline, maximum rounds, maximum elapsed time, retry attempts, and backoff are mandatory.
+  Neither an initial lease nor a renewal extends past the earlier of the job deadline
+  and its creation time plus the elapsed budget. Optional round executors receive only
+  the time left on the lease when the worker hands off.
 - The target reaching a terminal state stops the monitor by default.
 - Concurrency is fixed at one. Unchanged metadata records an `unchanged` round without a
   model or tool call.
