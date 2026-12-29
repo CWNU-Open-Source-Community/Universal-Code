@@ -86,7 +86,8 @@ vi.mock("@xterm/addon-fit", () => ({
   },
 }));
 
-vi.mock("../lib/desktop-bridge", () => ({
+vi.mock("../lib/desktop-bridge", async (original) => ({
+  desktopTerminalSessionMissing: (await original<typeof import("../lib/desktop-bridge")>()).desktopTerminalSessionMissing,
   closeDesktopUserTerminal: terminalMocks.close,
   desktopDebugTerminalAgentInputEnabled: () => terminalMocks.agentEnabled,
   desktopErrorMessage: (value: unknown) => String(value),
@@ -564,6 +565,35 @@ describe("UserTerminalPanel", () => {
     expect(terminalMocks.paste).not.toHaveBeenCalled();
   });
 
+
+  it.each(["initial attachment", "reconnect"])("retains the attached PTY on a transient %s lookup failure", async (phase) => {
+    vi.useFakeTimers();
+    const id = "keep-session";
+    const current = { ...runningClipboardSession(id), output_base_cursor: 0, output_next_cursor: 0 };
+    const onSession = vi.fn();
+    terminalMocks.get.mockResolvedValue(current);
+    terminalMocks.read.mockResolvedValue({ data_bytes: 0, data_base64: "", next_cursor: 0, dropped: false });
+    if (phase === "initial attachment") terminalMocks.get.mockRejectedValueOnce(new Error("bridge temporarily unavailable"));
+    const view = render(<UserTerminalPanel runID="run-1" sessionID={id} onSession={onSession} />);
+    await act(async () => {});
+    if (phase === "reconnect") {
+      terminalMocks.read.mockRejectedValueOnce(new Error("temporary read failure"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+      terminalMocks.get.mockRejectedValueOnce(new Error("bridge temporarily unavailable"));
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reconnect" })); });
+    }
+    expect(onSession).not.toHaveBeenCalled();
+    expect(screen.getByText("Terminal disconnected")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("bridge temporarily unavailable");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reconnect" })); });
+    expect(screen.getByText("Terminal connected")).toBeVisible();
+    expect(terminalMocks.get).toHaveBeenLastCalledWith(id);
+    expect(terminalMocks.start).not.toHaveBeenCalled();
+    expect(terminalMocks.close).not.toHaveBeenCalled();
+    expect(onSession).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
   it.each(["missing", "replaced", "unmounted"])("guards a failed reconnect lookup when the source is %s", async (change) => {
     const { view, onSession } = await renderClipboardTerminal();
     terminalMocks.read.mockRejectedValueOnce(new Error("offline"));
@@ -858,14 +888,14 @@ describe("UserTerminalPanel", () => {
     }
   });
 
-  it("reports a failed initial lookup to the latest session callback without restarting it", async () => {
+  it("reports a confirmed missing initial session to the latest callback without restarting lookup", async () => {
     let rejectLookup: (error: Error) => void = () => {};
     terminalMocks.get.mockReturnValueOnce(new Promise((_, reject) => { rejectLookup = reject; }));
     const previous = vi.fn();
     const current = vi.fn();
     const view = render(<UserTerminalPanel runID="run-1" sessionID="terminal-1" onSession={previous} />);
     view.rerender(<UserTerminalPanel runID="run-1" sessionID="terminal-1" onSession={current} />);
-    await act(async () => { rejectLookup(new Error("unavailable")); });
+    await act(async () => { rejectLookup(new Error("desktop terminal session was not found")); });
     expect(terminalMocks.get).toHaveBeenCalledExactlyOnceWith("terminal-1");
     expect(previous).not.toHaveBeenCalled();
     expect(current).toHaveBeenCalledExactlyOnceWith("", "terminal-1");
