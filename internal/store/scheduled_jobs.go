@@ -1338,7 +1338,30 @@ func revokeScheduledJobLeaseTx(ctx context.Context, tx *sql.Tx,
 	record scheduledJobRecord, at time.Time, reason string,
 ) error {
 	job := record.Job
-	if job.ActiveLeaseGeneration == 0 || job.PendingOccurrenceAt == nil {
+	if job.PendingOccurrenceAt == nil {
+		return nil
+	}
+	if job.ActiveLeaseGeneration == 0 {
+		if reason == "paused" {
+			// Keep the original error and attempt available for Resume.
+			return nil
+		}
+		// Backoff, expiry reconciliation and automatic execution yield all
+		// release the fence before the occurrence is finished. A terminal
+		// control clears PendingOccurrenceAt, so settle that exact round in
+		// the same transaction. Keep actual execution failure evidence.
+		updated, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds
+			SET status = 'failed', completed_at = ?,
+			result = CASE WHEN error_code NOT IN ('', 'lease_revoked') THEN result ELSE ? END,
+			error_code = CASE WHEN error_code NOT IN ('', 'lease_revoked') THEN error_code ELSE 'schedule_stopped' END
+			WHERE job_id = ? AND occurrence_at = ? AND status IN ('claimed', 'retry_wait')`,
+			ts(at), boundedScheduledJobText("schedule stopped: "+reason), job.ID, ts(*job.PendingOccurrenceAt))
+		if err != nil {
+			return err
+		}
+		if affected, err := updated.RowsAffected(); err != nil || affected != 1 {
+			return apperror.New(apperror.CodeConflict, "pending scheduled job round could not be stopped")
+		}
 		return nil
 	}
 	status := domain.ScheduledJobRoundRetryWait

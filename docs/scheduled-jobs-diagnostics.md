@@ -239,6 +239,11 @@ adapter is explicitly configured and independently enforces those same checks.
 
 ## Restart and failure semantics / 重启与失败语义
 
+A paused or retrying occurrence can outlive its worker lease. Cancelling the job,
+or stopping it at a hard limit, closes that original round in history even if no
+worker currently owns it. A pause alone still permits resume; a recorded execution
+error is retained when a later stop closes the round.
+
 - An active unexpired lease remains owned; another worker cannot claim it.
 - Exactly expired claims reconcile to `retry_wait` with a durable retry event.
 - Completion requires the exact occurrence, attempt, generation, owner digest, and fence.

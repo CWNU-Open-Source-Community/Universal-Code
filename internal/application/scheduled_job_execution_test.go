@@ -579,6 +579,11 @@ func TestScheduledAutomaticPauseCancelAndWorkspaceDrift(t *testing.T) {
 		t.Fatalf("workspace drift=%+v calls=%d", snapshot, turns.calls)
 	}
 	transition(domain.ScheduledJobCancel, "cancel-scheduled-auto")
+	cancelled, err := svc.Get(t.Context(), created.Job.ID, 10, 10)
+	if err != nil || len(cancelled.Rounds) != 1 || cancelled.Rounds[0].Status != domain.ScheduledJobRoundFailed ||
+		cancelled.Rounds[0].CompletedAt == nil || cancelled.Rounds[0].ErrorCode != "schedule_stopped" {
+		t.Fatalf("cancelled schedule still has a live yielded round: rounds=%+v err=%v", cancelled.Rounds, err)
+	}
 	clock.Set(now.Add(time.Minute))
 	svc.RunDueConfirmed(t.Context(), "worker", clock.Now())
 	if turns.calls != 0 {
