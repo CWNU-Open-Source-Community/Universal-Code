@@ -2160,6 +2160,10 @@ universal-code run wake consume <run-id> --max-steps 1
 
 Schema v75 `run wake consume` is the separately gated foreground consumer. It handles at most one due intent and passes `--max-steps 1..8` only to the existing durable handoff and RunSupervisor, which keep Policy, budgets, cancellation, checkpoints, model/tool ledgers, and the private execution lease authoritative. D1-J1 may automate this same path only when `api serve` or Desktop starts with `--enable-wake-worker` and a distinct control token. The worker is serial, polls within hard bounds, and always uses `max_steps=1`; no HTTP/UI route can enable it at runtime. It is not a service/startup task and has no Shell/Local/Docker dependency.
 
+A worker tick chooses the oldest eligible wake by exact UTC timestamp. Wake and execution
+leases stay live up to, but not including, their expiry. Schema v246 adds an ordered index
+for this check; it does not rewrite existing wakes, their timestamps or operation identities.
+
 ## TUI
 
 ```powershell

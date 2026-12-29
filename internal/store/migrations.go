@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const LatestSchemaVersion = 245
+const LatestSchemaVersion = 246
 
 type migration struct {
 	Version            int
