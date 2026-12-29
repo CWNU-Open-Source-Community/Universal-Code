@@ -69,7 +69,8 @@ func FetchModelCatalog(ctx context.Context, o ModelCatalogRequest) (ModelCatalog
 	for page := 0; page < 8; page++ {
 		secret, err := providerRequestCredential(ctx, o.Provider, o.APIKey, o.Runtime, o.EndpointURL)
 		if err != nil {
-			return result, NewProviderError(OutcomePermanent, o.Provider, "model catalog credential is unavailable", nil)
+			return result, credentialFailure(ctx, NewProviderError(OutcomePermanent, o.Provider,
+				"model catalog credential is unavailable", nil))
 		}
 		q := url.Values{}
 		switch {

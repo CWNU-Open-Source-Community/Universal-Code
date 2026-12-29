@@ -29,7 +29,12 @@ func (r *inferenceStopRuntime) Apply(string, http.Header, map[string]any) error 
 
 func TestProviderDispatchCredentialCancellation(t *testing.T) {
 	type mode struct{ name, entry string }
-	entries := []mode{{"chat", "Chat"}, {"chat", "StreamChat"}, {"responses", "Chat"}, {"responses", "StreamChat"}, {"anthropic", "Chat"}, {"anthropic", "StreamChat"}, {"chatgpt", "Chat"}, {"chatgpt", "StreamChat"}, {"chatgpt", "ListModels"}}
+	entries := []mode{
+		{"chat", "Chat"}, {"chat", "StreamChat"}, {"chat", "ListModels"},
+		{"responses", "Chat"}, {"responses", "StreamChat"}, {"responses", "ListModels"},
+		{"anthropic", "Chat"}, {"anthropic", "StreamChat"}, {"anthropic", "ListModels"},
+		{"chatgpt", "Chat"}, {"chatgpt", "StreamChat"}, {"chatgpt", "ListModels"},
+	}
 	for _, entry := range entries {
 		for _, phase := range []string{"already_canceled", "resolver_canceled", "resolver_deadline", "late_success", "unrelated_failure"} {
 			t.Run(entry.name+"/"+entry.entry+"/"+phase, func(t *testing.T) {
@@ -108,4 +113,54 @@ func TestProviderDispatchCredentialCancellation(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestFetchModelCatalogCredentialStop(t *testing.T) {
+	fetch := func(t *testing.T, ctx context.Context, rt HTTPProviderRuntime) error {
+		t.Helper()
+		tr := &countingKeylessTransport{}
+		_, err := FetchModelCatalog(ctx, ModelCatalogRequest{
+			Provider: "fixture", EndpointURL: "https://fixture.invalid", Transport: HarnessTransportOpenAIChatCompletions,
+			APIKey: "fixture", Runtime: rt, HTTPClient: &http.Client{Transport: tr},
+		})
+		if n := tr.calls.Load(); n != 0 {
+			t.Fatalf("catalog started %d HTTP requests", n)
+		}
+		return err
+	}
+	t.Run("already_canceled_static_key", func(t *testing.T) {
+		ctx, stop := context.WithCancel(t.Context())
+		stop()
+		err := fetch(t, ctx, nil)
+		if !errors.Is(err, context.Canceled) || ProviderErrorKind(err) != OutcomeCancelled {
+			t.Fatalf("expected caller cancellation, got %v (kind %v)", err, ProviderErrorKind(err))
+		}
+	})
+	t.Run("catalog_deadline_during_lookup", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			parent := t.Context()
+			rt := &inferenceStopRuntime{resolve: func(lookup context.Context) (string, error) {
+				// No caller timer: only the catalog's own deadline can end this lookup.
+				<-lookup.Done()
+				return "late-credential", nil
+			}}
+			err := fetch(t, parent, rt)
+			if parent.Err() != nil || !errors.Is(err, context.DeadlineExceeded) || ProviderErrorKind(err) != OutcomeCancelled {
+				t.Fatalf("expected catalog deadline with live parent, got %v (kind %v, parent %v)", err, ProviderErrorKind(err), parent.Err())
+			}
+			if rt.resolutions != 1 || rt.customizations != 0 {
+				t.Fatalf("resolve=%d customize=%d", rt.resolutions, rt.customizations)
+			}
+		})
+	})
+	t.Run("resolver_only_deadline", func(t *testing.T) {
+		rt := &inferenceStopRuntime{resolve: func(context.Context) (string, error) {
+			return "", context.DeadlineExceeded
+		}}
+		err := fetch(t, t.Context(), rt)
+		var pe *ProviderError
+		if !errors.As(err, &pe) || pe.Kind != OutcomePermanent || pe.Message != "model catalog credential is unavailable" || errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected catalog's permanent credential diagnostic, got %v", err)
+		}
+	})
 }
