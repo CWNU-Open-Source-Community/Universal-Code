@@ -212,29 +212,36 @@ func (p *AnthropicSearchProvider) CheckSearchConnection(ctx context.Context,
 		limit < 1 || limit > MaxSources {
 		return nil, nativeSearchUnsentDiagnostic("not_configured")
 	}
+	if ctx.Err() != nil {
+		return nil, nativeSearchUnsentContextDiagnostic(ctx)
+	}
 	state, err := p.resolveState(ctx, authority)
 	if err != nil {
-		return nil, nativeSearchUnsentDiagnostic("not_configured")
+		if ctx.Err() != nil {
+			return nil, nativeSearchUnsentContextDiagnostic(ctx)
+		}
+		return nil, nativeSearchUnsentStateDiagnostic(err)
 	}
 	ledger := newAnthropicSearchLedger(limit)
 	response, err := p.exchange(ctx, state, authority,
 		SearchRequest{Query: query, Limit: limit}, nil)
 	if err != nil {
-		return nil, nativeSearchDiagnostic(nativeSearchQualificationReason(err), 0)
+		return nil, anthropicExchangeDiagnostic(err)
 	}
+	status := response.httpStatus
 	if err := ledger.consume(response); err != nil {
-		return nil, nativeSearchDiagnostic(nativeSearchQualificationReason(err), http.StatusOK)
+		return nil, anthropicSearchResponseDiagnostic(err, status)
 	}
 	if response.StopReason == "pause_turn" {
-		return nil, nativeSearchDiagnostic(NativeSearchReasonResponseIncomplete, http.StatusOK)
+		return nil, nativeSearchDiagnostic(NativeSearchReasonResponseIncomplete, status)
 	}
 	results, err := ledger.finish(response.StopReason)
 	if err != nil {
-		return nil, nativeSearchDiagnostic(nativeSearchQualificationReason(err), http.StatusOK)
+		return nil, anthropicSearchResponseDiagnostic(err, status)
 	}
 	current, err := p.resolveState(ctx, authority)
 	if err != nil || current.baseKey != state.baseKey {
-		return nil, nativeSearchDiagnostic(NativeSearchReasonConfigurationChanged, http.StatusOK)
+		return nil, nativeSearchDiagnostic(NativeSearchReasonConfigurationChanged, status)
 	}
 	p.storeReady(state.baseKey)
 	return results, nil
@@ -280,8 +287,12 @@ func (p *AnthropicSearchProvider) exchange(ctx context.Context, state anthropicS
 	authority NetworkAuthority, request SearchRequest, paused []json.RawMessage,
 ) (anthropicSearchResponse, error) {
 	payload, headers, err := p.prepareRequest(state, request, paused)
+	if ctx.Err() != nil {
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{
+			reason: nativeSearchError(NativeSearchReasonTransportUnavailable), diagnostic: nativeSearchUnsentContextDiagnostic(ctx)}
+	}
 	if err != nil {
-		return anthropicSearchResponse{}, err
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{reason: err, diagnostic: nativeSearchUnsentDiagnostic("not_configured")}
 	}
 	document, err := p.client.PostJSONAuthorizedNoRedirect(ctx, p.endpoint, payload,
 		anthropicSearchResponseSize, headers, func(raw string) error {
@@ -289,8 +300,24 @@ func (p *AnthropicSearchProvider) exchange(ctx context.Context, state anthropicS
 			return authorizeErr
 		})
 	if err != nil {
-		return anthropicSearchResponse{}, nativeSearchError(NativeSearchReasonTransportUnavailable)
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{reason: nativeSearchError(NativeSearchReasonTransportUnavailable),
+			diagnostic: nativeSearchTransportDiagnostic(ctx, err)}
 	}
+	response, err := parseAnthropicSearchDocument(document)
+	if err != nil {
+		var diagnostic error
+		if document.StatusCode < http.StatusOK || document.StatusCode >= http.StatusMultipleChoices {
+			diagnostic = searchHTTPDiagnostic(document, "Provider search connection check failed")
+		} else {
+			diagnostic = anthropicSearchResponseDiagnostic(err, document.StatusCode)
+		}
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{reason: err, diagnostic: diagnostic}
+	}
+	response.httpStatus = document.StatusCode
+	return response, nil
+}
+
+func parseAnthropicSearchDocument(document HTTPDocument) (anthropicSearchResponse, error) {
 	if document.Truncated {
 		return anthropicSearchResponse{}, nativeSearchError(NativeSearchReasonResponseInvalid)
 	}
@@ -451,6 +478,7 @@ func (p *AnthropicSearchProvider) storeNegative(key [sha256.Size]byte, err error
 }
 
 type anthropicSearchResponse struct {
+	httpStatus int // local observation, not replayed to the provider
 	StopReason string
 	Content    []json.RawMessage
 	RawContent json.RawMessage
