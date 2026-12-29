@@ -2149,6 +2149,10 @@ For an opt-in local smoke: start Ollama, `ollama pull llama3.2:3b`, set `UNIVERS
 
 ## Durable Run Wake Intent
 
+Showing or cancelling the latest wake uses the order in which its schedule was
+accepted for that Run, not the spelling of its timestamp or the randomly assigned
+intent ID. Rapid replacement and wall-clock adjustments do not hide the current wake.
+
 ```powershell
 universal-code run wake schedule <run-id> --operation-key <stable-key>
 universal-code run wake show <run-id>

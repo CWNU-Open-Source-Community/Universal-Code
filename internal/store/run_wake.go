@@ -28,8 +28,13 @@ func (s *SQLiteStore) GetRunWakeOperation(ctx context.Context,
 func (s *SQLiteStore) GetLatestRunWakeIntent(ctx context.Context,
 	runID string,
 ) (domain.RunWakeIntent, bool, error) {
+	// Schedule and receipt are inserted in the same transaction. The Run's
+	// event sequence orders accepted schedules even if the wall clock repeats
+	// or goes backwards; a cancellation/replay must not reorder this history.
 	intent, err := scanRunWakeIntent(s.db.QueryRowContext(ctx, runWakeIntentSelect+`
-		WHERE run_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, runID))
+		WHERE id = (SELECT intent_id FROM run_wake_operations
+			WHERE run_id = ? AND action = 'schedule'
+			ORDER BY event_sequence DESC LIMIT 1)`, runID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.RunWakeIntent{}, false, nil
 	}
