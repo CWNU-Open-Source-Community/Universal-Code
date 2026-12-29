@@ -31,19 +31,16 @@ func NextOccurrence(schedule domain.ScheduledJobSchedule, after time.Time) (time
 	return anchor.Add(steps * interval), nil
 }
 
-// NextObservation advances unchanged periodic observations in whole schedule
-// slots. Execution latency or a delayed worker must not become a new anchor.
-// Keep the existing interval even when it exceeds the idle cap; otherwise
-// round a capped delay down to a whole interval so the cap is not exceeded.
-func NextObservation(schedule domain.ScheduledJobSchedule, finished time.Time, unchanged int) (time.Time, error) {
-	next, err := NextOccurrence(schedule, finished)
-	if err != nil || unchanged < 1 || schedule.Kind != domain.ScheduledJobPeriodic || finished.Before(schedule.AnchorAt) {
-		return next, err
+// BackoffObservation advances a canonical next periodic slot by whole
+// intervals. The first unchanged observation retains that next slot. Round
+// a capped delay down to avoid exceeding it, without reducing a configured
+// interval longer than the cap.
+func BackoffObservation(next time.Time, interval time.Duration, unchanged int) time.Time {
+	if next.IsZero() || interval < time.Second || unchanged < 2 {
+		return next
 	}
-	interval := time.Duration(schedule.IntervalSeconds) * time.Second
 	slots := IdleBackoff(interval, unchanged) / interval
-	// next already accounts for the first slot strictly after completion.
-	return next.Add((slots - 1) * interval), nil
+	return next.Add((slots - 1) * interval)
 }
 
 // MissedPeriodicOccurrence reports whether a periodic job slept through at

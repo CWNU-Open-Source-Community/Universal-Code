@@ -20,7 +20,8 @@ func TestPeriodicBackoffSlotSpacing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			schedule := domain.ScheduledJobSchedule{Kind: domain.ScheduledJobPeriodic, Timezone: "UTC", AnchorAt: anchor, IntervalSeconds: int64(tc.interval / time.Second), MisfirePolicy: domain.ScheduledJobMisfireRunOnce}
-			got, err := NextObservation(schedule, anchor.Add(tc.finish), tc.unchanged)
+			next, err := NextOccurrence(schedule, anchor.Add(tc.finish))
+			got := BackoffObservation(next, tc.interval, tc.unchanged)
 			if err != nil || !got.Equal(anchor.Add(tc.want)) {
 				t.Fatalf("next=%v err=%v want=%v", got, err, anchor.Add(tc.want))
 			}
