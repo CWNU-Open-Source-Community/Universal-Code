@@ -62,12 +62,20 @@ func FetchModelCatalog(ctx context.Context, o ModelCatalogRequest) (ModelCatalog
 	if limit <= 0 || limit > 4096 {
 		limit = 512
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	// The discovery budget bounds the whole pagination operation. Keep the
+	// caller context separate so our timeout is not exposed as their cancel.
+	lookupCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	seenModels, seenCursors := map[string]int{}, map[string]bool{}
 	cursor := ""
 	for page := 0; page < 8; page++ {
-		secret, err := providerRequestCredential(ctx, o.Provider, o.APIKey, o.Runtime, o.EndpointURL)
+		if lookupCtx.Err() != nil {
+			return result, openAITransportError(ctx, o.Provider)
+		}
+		secret, err := providerRequestCredential(lookupCtx, o.Provider, o.APIKey, o.Runtime, o.EndpointURL)
+		if lookupCtx.Err() != nil {
+			return result, openAITransportError(ctx, o.Provider)
+		}
 		if err != nil {
 			return result, NewProviderError(OutcomePermanent, o.Provider, "model catalog credential is unavailable", nil)
 		}
@@ -87,7 +95,7 @@ func FetchModelCatalog(ctx context.Context, o ModelCatalogRequest) (ModelCatalog
 			q.Set("after", cursor)
 		}
 		endpoint.RawQuery = q.Encode()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+		req, err := http.NewRequestWithContext(lookupCtx, http.MethodGet, endpoint.String(), nil)
 		if err != nil {
 			return result, NewProviderError(OutcomePermanent, o.Provider, "model catalog request is invalid", nil)
 		}
@@ -121,6 +129,9 @@ func FetchModelCatalog(ctx context.Context, o ModelCatalogRequest) (ModelCatalog
 			return result, failure
 		}
 		if readErr != nil {
+			if lookupCtx.Err() != nil {
+				return result, openAITransportError(ctx, o.Provider)
+			}
 			return result, providerHTTPReadError(ctx, o.Provider, "could not read model catalog", readErr)
 		}
 		if len(body) > 1<<20 {
