@@ -187,6 +187,11 @@ jobs resumed with exact revision CAS. **Export diagnostics** downloads the same 
 
 ## Automatic task and workflow execution / 自动执行
 
+Pausing or cancelling an automatic job interrupts local invocations admitted before the
+control transition, including an expired owner still unwinding. A delayed pause
+response does not interrupt a later resumed claim. Durable lease fencing still
+controls writes; an external executor must cooperate with context cancellation.
+
 The existing create endpoint accepts `execution_mode: "automatic"`,
 `execution_consent_version: 1`, and one `execution_target`:
 

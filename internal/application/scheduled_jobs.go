@@ -101,7 +101,7 @@ type ScheduledJobService struct {
 	workflows        scheduledJobWorkflowExecutor
 	drydocks         *RunWorktreeService
 	executionMu      sync.Mutex
-	activeExecutions map[string]context.CancelFunc
+	activeExecutions map[string]map[int64]scheduledExecutionCancel
 }
 
 type CreateScheduledJobRequest struct {
@@ -415,11 +415,7 @@ func (s *ScheduledJobService) Transition(ctx context.Context,
 	stored, replayed, err := s.store.TransitionScheduledJob(ctx, job.ID,
 		normalized.Action, normalized.ExpectedRevision, now, operation)
 	if err == nil && normalized.Action != domain.ScheduledJobResume {
-		s.executionMu.Lock()
-		if cancel := s.activeExecutions[job.ID]; cancel != nil {
-			cancel()
-		}
-		s.executionMu.Unlock()
+		s.cancelScheduledExecutionsBefore(job.ID, stored.Revision)
 	}
 	return ScheduledJobControlResult{Job: stored, Replayed: replayed},
 		apperror.Normalize(err)

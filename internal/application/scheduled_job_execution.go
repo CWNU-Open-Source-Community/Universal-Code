@@ -177,6 +177,46 @@ func (s *ScheduledJobService) validateExecutionTarget(ctx context.Context, spec 
 	return b, nil
 }
 
+// Different owners can overlap locally while an expired claim unwinds. The
+// durable generation identifies a claim, while its job revision orders a
+// delayed control response relative to a later resume/reclaim.
+type scheduledExecutionCancel struct {
+	claimRevision int64
+	cancel        context.CancelFunc
+}
+
+func (s *ScheduledJobService) trackScheduledExecution(jobID string, generation, revision int64, cancel context.CancelFunc) func() {
+	s.executionMu.Lock()
+	if s.activeExecutions == nil {
+		s.activeExecutions = make(map[string]map[int64]scheduledExecutionCancel)
+	}
+	claims := s.activeExecutions[jobID]
+	if claims == nil {
+		claims = make(map[int64]scheduledExecutionCancel)
+		s.activeExecutions[jobID] = claims
+	}
+	claims[generation] = scheduledExecutionCancel{claimRevision: revision, cancel: cancel}
+	s.executionMu.Unlock()
+	return func() {
+		s.executionMu.Lock()
+		defer s.executionMu.Unlock()
+		delete(claims, generation)
+		if len(claims) == 0 {
+			delete(s.activeExecutions, jobID)
+		}
+	}
+}
+
+func (s *ScheduledJobService) cancelScheduledExecutionsBefore(jobID string, controlRevision int64) {
+	s.executionMu.Lock()
+	defer s.executionMu.Unlock()
+	for _, claim := range s.activeExecutions[jobID] {
+		if claim.claimRevision < controlRevision {
+			claim.cancel()
+		}
+	}
+}
+
 func (s *ScheduledJobService) runExecution(ctx context.Context, job domain.ScheduledJob, lease domain.ScheduledJobLease) error {
 	st, ok := s.store.(scheduledJobExecutionStore)
 	if !ok {
@@ -189,13 +229,18 @@ func (s *ScheduledJobService) runExecution(ctx context.Context, job domain.Sched
 	}
 	runCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
-	s.executionMu.Lock()
-	if s.activeExecutions == nil {
-		s.activeExecutions = map[string]context.CancelFunc{}
+	untrack := s.trackScheduledExecution(job.ID, lease.Generation, job.Revision, cancel)
+	defer untrack()
+	// A control may already have committed before the claim returned to the
+	// service. Register first, then check the durable owner: an intervening
+	// pause/cancel either sees this handle or is visible in this snapshot.
+	current, err := s.store.GetScheduledJob(runCtx, job.ID)
+	if err != nil {
+		return err
 	}
-	s.activeExecutions[job.ID] = cancel
-	s.executionMu.Unlock()
-	defer func() { s.executionMu.Lock(); delete(s.activeExecutions, job.ID); s.executionMu.Unlock() }()
+	if current.Status != domain.ScheduledJobActive || current.ActiveLeaseGeneration != lease.Generation {
+		return apperror.New(apperror.CodeConflict, "scheduled execution no longer owns the active claim")
+	}
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
