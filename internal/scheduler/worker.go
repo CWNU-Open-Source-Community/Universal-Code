@@ -142,7 +142,7 @@ func (w *Worker) Run(ctx context.Context) error {
 			return nil
 		case <-timer.C():
 			_, err := w.RunOnce(ctx)
-			if err != nil && !errors.Is(err, context.Canceled) && w.onError != nil {
+			if err != nil && w.onError != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, ctx.Err()) {
 				w.onError(apperror.Normalize(err))
 			}
 			timer.Reset(w.pollInterval)
@@ -168,6 +168,11 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	w.healthMu.Lock()
 	if w.state == WorkerDraining || w.state == WorkerStopped {
 		w.healthMu.Unlock()
+		// The run-loop watcher can begin draining after the initial context
+		// check. Report this caller's cancellation, not a lifecycle fault.
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
 		return false, apperror.New(apperror.CodeFailedPrecondition, "scheduled job worker is stopping or stopped")
 	}
 	w.active = true

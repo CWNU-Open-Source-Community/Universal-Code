@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
@@ -46,18 +47,18 @@ func (p *admissionProbe) Consume(context.Context, application.ConsumeRunWakeRequ
 	return application.ConsumeRunWakeResult{}, nil
 }
 
-func newAdmissionWorker(t *testing.T, kind string) (tickWorker, *admissionProbe, func() (string, bool)) {
+func newAdmissionWorker(t *testing.T, kind string, onError func(error)) (tickWorker, *admissionProbe, func() (string, bool)) {
 	t.Helper()
 	p := &admissionProbe{started: make(chan struct{}), release: make(chan struct{})}
 	t.Cleanup(p.unblock)
 	if kind == "scheduled" {
-		w, err := scheduler.NewWorker(p, scheduler.WorkerConfig{})
+		w, err := scheduler.NewWorker(p, scheduler.WorkerConfig{OnError: onError})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return w, p, func() (string, bool) { h := w.Health(); return string(h.State), h.Active }
 	}
-	w, err := application.NewRunWakeWorker(p, p, application.RunWakeWorkerConfig{})
+	w, err := application.NewRunWakeWorker(p, p, application.RunWakeWorkerConfig{OnError: onError})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func expectTickResult(t *testing.T, ch <-chan error, want error) {
 func TestSerialWorkerTickAdmission(t *testing.T) {
 	for _, kind := range []string{"scheduled", "wake"} {
 		t.Run(kind, func(t *testing.T) {
-			w, p, _ := newAdmissionWorker(t, kind)
+			w, p, _ := newAdmissionWorker(t, kind, nil)
 			holder := tickResult(w, t.Context())
 			<-p.started
 			live := tickResult(w, t.Context())
@@ -112,7 +113,7 @@ func TestSerialWorkerTickAdmission(t *testing.T) {
 func TestSerialWorkerShutdownDrainsAlreadyAdmittedManualTick(t *testing.T) {
 	for _, kind := range []string{"scheduled", "wake"} {
 		t.Run(kind, func(t *testing.T) {
-			w, p, health := newAdmissionWorker(t, kind)
+			w, p, health := newAdmissionWorker(t, kind, nil)
 			holder := tickResult(w, t.Context())
 			<-p.started
 			loopCtx, cancel := context.WithCancel(t.Context())
@@ -151,5 +152,65 @@ func TestSerialWorkerShutdownDrainsAlreadyAdmittedManualTick(t *testing.T) {
 				t.Fatalf("stopped worker admitted another tick: worked=%v err=%v", worked, err)
 			}
 		})
+	}
+}
+
+// Pause just after the first admission check samples a live context. The
+// worker can then observe the real Run loop transition to draining before
+// this goroutine resumes; no internal worker state or fake health is needed.
+type sampledWorkerContext struct {
+	context.Context
+	once            sync.Once
+	sampled, resume chan struct{}
+}
+
+func (c *sampledWorkerContext) Err() error {
+	err := c.Context.Err()
+	c.once.Do(func() { close(c.sampled); <-c.resume })
+	return err
+}
+
+func TestSerialWorkerCancellationDuringShutdownAdmission(t *testing.T) {
+	for _, kind := range []string{"scheduled", "wake"} {
+		for _, caller := range []string{"Run", "RunOnce"} {
+			for _, want := range []error{context.Canceled, context.DeadlineExceeded} {
+				t.Run(kind+"/"+caller+"/"+want.Error(), func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						var logged atomic.Int32
+						w, probe, health := newAdmissionWorker(t, kind, func(error) { logged.Add(1) })
+						probe.unblock()
+						ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+						defer cancel()
+						gated := &sampledWorkerContext{Context: ctx, sampled: make(chan struct{}), resume: make(chan struct{})}
+						loop := make(chan error, 1)
+						var tick <-chan error
+						if caller == "RunOnce" {
+							tick = tickResult(w, gated)
+							<-gated.sampled
+							go func() { loop <- w.Run(ctx) }()
+						} else {
+							go func() { loop <- w.Run(gated) }()
+							<-gated.sampled
+						}
+						synctest.Wait()
+						if want == context.DeadlineExceeded {
+							time.Sleep(time.Second) // virtual time in the synctest bubble
+						} else {
+							cancel()
+						}
+						synctest.Wait()
+						state, _ := health()
+						close(gated.resume)
+						if tick != nil {
+							expectTickResult(t, tick, want)
+						}
+						expectTickResult(t, loop, nil)
+						if state != "draining" || logged.Load() != 0 || probe.calls.Load() != 0 || probe.projected.Load() != 0 {
+							t.Fatalf("state=%s errors=%d handoffs=%d projections=%d", state, logged.Load(), probe.calls.Load(), probe.projected.Load())
+						}
+					})
+				})
+			}
+		}
 	}
 }

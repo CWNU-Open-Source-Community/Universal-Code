@@ -145,7 +145,7 @@ func (w *RunWakeWorker) Run(ctx context.Context) error {
 			return nil
 		case <-timer.C:
 			_, err := w.RunOnce(ctx)
-			if err != nil && !errors.Is(err, context.Canceled) && w.onError != nil {
+			if err != nil && w.onError != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, ctx.Err()) {
 				w.onError(apperror.Normalize(err))
 			}
 			timer.Reset(w.pollInterval)
@@ -176,6 +176,11 @@ func (w *RunWakeWorker) RunOnce(ctx context.Context) (bool, error) {
 	stopping := w.state == RunWakeWorkerDraining || w.state == RunWakeWorkerStopped
 	w.healthMu.RUnlock()
 	if stopping {
+		// The run-loop watcher can begin draining after the initial context
+		// check. Report this caller's cancellation, not a lifecycle fault.
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
 		return false, apperror.New(apperror.CodeFailedPrecondition, "Run wake worker is stopping or stopped")
 	}
 	due, err := w.due.Due(ctx, RunWakeWorkerConcurrency, RunWakeWorkerMaxSteps)
