@@ -674,6 +674,15 @@ func (p *AnthropicCompatibleProvider) toRequest(model string, req ChatRequest) (
 	if len(replayCallIDs) > 0 {
 		return anthropicMessageRequest{}, errors.New("Anthropic replay has an unresolved native tool batch")
 	}
+	if n := len(out.Messages); n > 0 && out.Messages[n-1].Role == "assistant" {
+		// A final plaintext assistant prefill cannot end in whitespace on
+		// Anthropic Messages. Don't apply that rule to conversation history,
+		// leading indentation, structured content or the caller's data.
+		last := &out.Messages[n-1]
+		if text, ok := last.Content.(string); ok {
+			last.Content = strings.TrimRightFunc(text, unicode.IsSpace)
+		}
+	}
 	if len(req.Tools) > MaxProviderToolSpecs {
 		return anthropicMessageRequest{}, errors.New("tool specification count exceeds the provider limit")
 	}

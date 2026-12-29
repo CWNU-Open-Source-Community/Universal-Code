@@ -107,3 +107,47 @@ func TestToolResultLayoutUsesOriginalByteLimit(t *testing.T) {
 		})
 	}
 }
+
+// Messages is the exception for a final assistant plaintext prefill: trailing
+// whitespace is invalid on providers implementing Anthropic's prefill rules.
+// This is positional on the *encoded* messages, not on the last raw element.
+func TestAnthropicContentLayoutPreservesValidFinalPrefill(t *testing.T) {
+	const prefix = "\tThe answer begins: "
+	const partial = prefix + "value\r\n\u3000"
+	capture := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Messages []struct {
+				Role    string
+				Content string
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) == 0 || body.Messages[len(body.Messages)-1].Role != "assistant" {
+			t.Errorf("invalid prefill request: %v", err)
+			capture <- ""
+			w.WriteHeader(400)
+			return
+		}
+		capture <- body.Messages[len(body.Messages)-1].Content
+		w.WriteHeader(400)
+	}))
+	defer server.Close()
+	p := boundaryProvider(t, "anthropic", server.URL, server.Client())
+	ref := ModelRef{Provider: p.Name(), Model: "model"}
+	rt := NewRouter(ref)
+	rt.RegisterProvider(p)
+	_, err := rt.ChatModelRef(t.Context(), ref, ChatRequest{Messages: []Message{
+		{Role: "user", Content: "Continue."}, {Role: "assistant", Content: partial}, {Role: "user", Content: " \n"},
+	}})
+	if err == nil {
+		t.Fatal("fixture error omitted")
+	}
+	select {
+	case actual := <-capture:
+		if actual != prefix+"value" {
+			t.Fatalf("prefill lost leading layout or kept forbidden suffix: %q", actual)
+		}
+	default:
+		t.Fatal("prefill was not dispatched")
+	}
+}
