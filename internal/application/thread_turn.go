@@ -199,11 +199,16 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 		if err := s.advancePastFailedTurn(ctx, normalized); err != nil {
 			return ExecuteThreadTurnResult{}, err
 		}
-		if err := s.advancePastExhaustedBudget(ctx, normalized); err != nil {
-			return ExecuteThreadTurnResult{}, err
-		}
-		if err := s.advanceForPendingConfiguration(ctx, normalized); err != nil {
-			return ExecuteThreadTurnResult{}, err
+		// Only a fresh message can switch Runs for a new budget or model.
+		// A retry may still owe its original Run a handoff receipt, and a
+		// plan confirmation must stay with the selected proposal.
+		if intent.RunID == "" && normalized.plan == nil {
+			if err := s.advancePastExhaustedBudget(ctx, normalized); err != nil {
+				return ExecuteThreadTurnResult{}, err
+			}
+			if err := s.advanceForPendingConfiguration(ctx, normalized); err != nil {
+				return ExecuteThreadTurnResult{}, err
+			}
 		}
 	}
 

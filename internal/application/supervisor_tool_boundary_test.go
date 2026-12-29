@@ -475,6 +475,51 @@ func (s *crashAfterToolBoundaryStore) crashAfterCommit(ctx context.Context, runI
 	}
 }
 
+type crashAfterReadStore struct{ *crashAfterToolBoundaryStore }
+
+func (s *crashAfterReadStore) RecordSupervisorToolResult(ctx context.Context, cp domain.SupervisorCheckpoint,
+	result domain.SupervisorToolResult,
+) (domain.SupervisorToolCall, bool, error) {
+	call, replayed, err := s.SQLiteStore.RecordSupervisorToolResult(ctx, cp, result)
+	if err == nil && call.Status == domain.SupervisorToolCompleted {
+		s.crashAfterCommit(ctx, cp.RunID)
+	}
+	return call, replayed, err
+}
+
+func TestThreadRestartAfterLastToolKeepsPreparedTurn(t *testing.T) {
+	st, run, _, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 4, MaxToolCalls: 1})
+	crashing := &crashAfterReadStore{&crashAfterToolBoundaryStore{SQLiteStore: st}}
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		boundaryRead("last-read", 1),
+		textResponse(rootActionResponse(domain.RootActionFinish, "Read the original text", "done", "")),
+	}}
+	func() {
+		defer func() {
+			if caught := recover(); caught != nil {
+				if _, ok := caught.(toolBoundaryCrash); !ok {
+					panic(caught)
+				}
+			}
+		}()
+		_, err := toolBoundaryService(crashing, crashing, provider).Execute(t.Context(), input)
+		t.Fatalf("expected interruption after the last tool receipt, got %v", err)
+	}()
+	lease, found, err := st.GetRunExecutionLease(t.Context(), run.ID)
+	if err != nil || !found {
+		t.Fatalf("missing original lease: %v", err)
+	}
+	time.Sleep(time.Until(lease.ExpiresAt) + 10*time.Millisecond)
+	result, err := toolBoundaryService(st, st, provider).Execute(t.Context(), input)
+	requests := provider.Requests()
+	if err != nil || !result.Replayed || result.Submission.Run.ID != run.ID ||
+		result.Submission.Message.Status != domain.OperatorSteeringCommitted || len(requests) != 2 ||
+		!hasToolResult(requests[1], "original text") || len(requests[1].Tools) != 0 {
+		t.Fatalf("prepared turn lost its final tool result: calls=%d err=%v", len(requests), err)
+	}
+	assertOneBoundaryTranscriptInput(t, st, input.ThreadID, input.Content)
+}
+
 type publicSegmentProvider struct{ *boundaryJourneyProvider }
 
 func (*publicSegmentProvider) Name() string { return "deepseek" }

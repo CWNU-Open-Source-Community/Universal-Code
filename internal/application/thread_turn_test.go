@@ -307,7 +307,50 @@ func TestThreadTurnRequestedFinishEndsProductTurnWithoutSyntheticContinuation(t 
 	}
 }
 
+func TestThreadPlanConfirmationStaysWithLastToolProposal(t *testing.T) {
+	st, run, _, input := toolBoundaryFixture(t, domain.Budget{MaxTurns: 8, MaxToolCalls: 1})
+	provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+		toolResponse("last-proposal", "plan_delivery_propose", planDeliveryTestPayload), planWait(),
+		textResponse(rootActionResponse(domain.RootActionFinish, "Plan accepted", "done", "")),
+	}}
+	turns := newThreadPlanTurns(st, provider)
+	if _, err := turns.ControlPlan(t.Context(), application.ThreadPlanControlRequest{
+		Version: application.PlanDeliveryControlProtocolVersion, ThreadID: input.ThreadID, RunID: run.ID,
+		Action: "enter_plan", OperationKey: "plan-before-last-tool", RequestedBy: "operator",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sendThreadPlanInput(t, turns, run, "last-tool", "Propose a plan for review")
+	usage, err := st.GetToolCallUsage(t.Context(), run.ID)
+	if err != nil || usage.Consumed != 1 || usage.Remaining != 0 {
+		t.Fatalf("plan did not use the last tool call: %+v err=%v", usage, err)
+	}
+	confirmation := confirmThreadPlan(run, latestThreadPlan(t, st, run.ID), "last-proposal")
+	result, err := turns.ControlPlan(t.Context(), confirmation)
+	if err != nil || result.State != "completed" || result.RunID != run.ID {
+		t.Fatalf("confirmation lost its selected plan: state=%s run=%s err=%v", result.State, result.RunID, err)
+	}
+}
+
 func TestThreadTurnRecoversRequestedFinishAfterHandoffCompletionCrash(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		budget      domain.Budget
+		changeModel bool
+	}{
+		{"remaining budget", domain.Budget{MaxTurns: 3, MaxToolCalls: 3}, false},
+		{"last turn", domain.Budget{MaxTurns: 1, MaxToolCalls: 3}, false},
+		{"last tool", domain.Budget{MaxTurns: 3, MaxToolCalls: 1}, false},
+		{"pending model", domain.Budget{MaxTurns: 3, MaxToolCalls: 3}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testThreadTurnFinishRecovery(t, tc.budget, tc.changeModel)
+		})
+	}
+}
+
+func testThreadTurnFinishRecovery(t *testing.T, budget domain.Budget, changeModel bool) {
+	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "thread-turn-finish-recovery.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +360,7 @@ func TestThreadTurnRecoversRequestedFinishAfterHandoffCompletionCrash(t *testing
 	_, created, err := application.NewRunService(st).Create(ctx,
 		application.CreateRunRequest{Goal: "complete one tool-backed turn", Profile: "review",
 			ModelRoute: "tool-loop/model", Interactive: true,
-			Budget: domain.Budget{MaxTurns: 3, MaxToolCalls: 3}})
+			Budget: budget})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,6 +403,9 @@ func TestThreadTurnRecoversRequestedFinishAfterHandoffCompletionCrash(t *testing
 	}
 	beforeRecovery := append([]session.Message(nil), messages...)
 
+	if changeModel {
+		turns.WithModelRouteRegistry(selectThreadTurnNextModel(t, st, request.ThreadID, router, provider))
+	}
 	recovered, err := turns.Execute(ctx, request)
 	if err != nil {
 		t.Fatal(err)

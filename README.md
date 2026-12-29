@@ -54,7 +54,7 @@ Set-Location Universal-Code
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 切换外观 | **设置 → 外观** 支持跟随系统、[浅色与深色](docs/images/appearance/light-dark.png)、[雾透](docs/images/appearance/conversation-mist.png)和[速写本](docs/usage.md#外观--appearance) |
-| 跟进任务 | [使用手册](docs/usage.md) · [模型办公室预览](docs/images/execution-office.jpg) · [链接、文件与剪贴板](docs/chat-resource-interactions.md) |
+| 跟进任务 | [使用手册](docs/usage.md) · [中断后继续](docs/AGENT_LOOP.md#中断后继续) · [模型办公室预览](docs/images/execution-office.jpg) · [链接、文件与剪贴板](docs/chat-resource-interactions.md) |
 | 查代码和资料 | [代码导航与 LSP](docs/code-intelligence.md) · [网络搜索、快照与引用](docs/web-evidence.md) |
 | 接入工具 | [扩展与 MCP](docs/extensions.md) · [OpenAPI](docs/openapi.json) |
 | 参与开发 | [贡献指南](CONTRIBUTING.md) · [架构](docs/architecture.md) · [CI 与合并规则](docs/ci.md) · [首版记录](docs/releases/v1.0.0.md) |

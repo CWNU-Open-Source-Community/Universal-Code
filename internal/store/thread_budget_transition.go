@@ -46,8 +46,30 @@ func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, th
 	if err != nil {
 		return run, false, err
 	}
-	if !found || !threadCheckpointBudgetExhausted(run, cp) {
+	if !found {
 		return run, false, nil
+	}
+	var toolCalls int64
+	if !threadCheckpointBudgetExhausted(run, cp) {
+		// The last tool is charged before its turn settles. Leave an unfinished
+		// turn or approval on the original Run so it can still resume.
+		if !run.Config.Interactive || run.Budget.MaxToolCalls <= 0 ||
+			(run.Status != domain.RunRunning && run.Status != domain.RunPaused) ||
+			(cp.Phase != domain.SupervisorIdle && cp.Phase != domain.SupervisorWaiting) {
+			return run, false, nil
+		}
+		toolCalls, err = getRunToolCallCountTx(ctx, tx, runID)
+		if err != nil || toolCalls < run.Budget.MaxToolCalls {
+			return run, false, err
+		}
+		var pendingApproval bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tool_approvals
+			WHERE run_id=? AND status='pending')`, runID).Scan(&pendingApproval); err != nil || pendingApproval {
+			return run, false, err
+		}
+		if err := requireApprovalEffectsSettledTx(ctx, tx, runID); err != nil {
+			return run, false, err
+		}
 	}
 	if err := requireThreadLifecycleRunQuiescentTx(ctx, tx, runID, time.Now().UTC()); err != nil {
 		return run, false, err
@@ -62,10 +84,15 @@ func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, th
 	if err := run.Transition(domain.RunCancelled, time.Now().UTC()); err != nil {
 		return run, false, err
 	}
-	event, err := events.New(run.ID, run.MissionID, events.RunStatusChangedEvent, "thread_budget_transition", run.ID, map[string]any{
+	payload := map[string]any{
 		"from": expected, "to": run.Status, "reason": "explicit next Thread message advances the exhausted execution budget", "requested_by": requestedBy,
 		"next_turn": cp.NextTurn, "total_tokens": cp.TotalTokens, "execution_millis": cp.ExecutionMillis,
-	})
+	}
+	if toolCalls > 0 {
+		payload["tool_calls"] = toolCalls
+		payload["max_tool_calls"] = run.Budget.MaxToolCalls
+	}
+	event, err := events.New(run.ID, run.MissionID, events.RunStatusChangedEvent, "thread_budget_transition", run.ID, payload)
 	if err != nil {
 		return run, false, err
 	}
