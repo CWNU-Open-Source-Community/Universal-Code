@@ -80,7 +80,7 @@ func (p *ChatGPTProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 		return nil, openAILocalError(p.name, "ChatGPT request context is required")
 	}
 	if _, err := providerRequestCredential(ctx, p.name, "", p.runtime, p.baseURL); err != nil {
-		return nil, openAILocalError(p.name, "ChatGPT account is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "ChatGPT account is unavailable"))
 	}
 	return cloneChatGPTModels(p.models), nil
 }

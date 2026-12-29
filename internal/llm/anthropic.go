@@ -154,8 +154,8 @@ func (p *AnthropicCompatibleProvider) Chat(ctx context.Context, req ChatRequest)
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, NewProviderError(OutcomePermanent, p.name,
-			"provider credential is unavailable", nil)
+		return nil, credentialFailure(ctx, NewProviderError(OutcomePermanent, p.name,
+			"provider credential is unavailable", nil))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, body, req.ReasoningEffort)
 	if err != nil {
@@ -420,8 +420,8 @@ func (p *AnthropicCompatibleProvider) StreamChat(ctx context.Context, req ChatRe
 	body.Stream = true
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, NewProviderError(OutcomePermanent, p.name,
-			"provider credential is unavailable", nil)
+		return nil, credentialFailure(ctx, NewProviderError(OutcomePermanent, p.name,
+			"provider credential is unavailable", nil))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, body, req.ReasoningEffort)
 	if err != nil {

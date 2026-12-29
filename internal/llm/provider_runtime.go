@@ -51,6 +51,12 @@ func validateHTTPProviderRuntime(runtime HTTPProviderRuntime) error {
 func providerRequestCredential(ctx context.Context, provider string, static string,
 	runtime HTTPProviderRuntime, endpoint string,
 ) (string, error) {
+	if ctx == nil {
+		return "", errors.New("provider request context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	secret := static
 	if runtime != nil {
 		if bound, ok := runtime.(EndpointBoundHTTPProviderRuntime); ok &&
@@ -58,6 +64,11 @@ func providerRequestCredential(ctx context.Context, provider string, static stri
 			return "", errors.New("provider credential endpoint is unavailable")
 		}
 		resolved, err := runtime.ResolveCredential(ctx)
+		// A runtime can finish a refresh after the caller stopped. Do not
+		// use its result to customize or dispatch a new request.
+		if stopped := ctx.Err(); stopped != nil {
+			return "", stopped
+		}
 		if err != nil {
 			return "", errors.New("provider credential is unavailable")
 		}
@@ -79,6 +90,18 @@ func providerRequestCredential(ctx context.Context, provider string, static stri
 		return "", errors.New("provider credential is unavailable")
 	}
 	return secret, nil
+}
+
+// Distinguish the caller's cancellation from an unavailable credential or
+// a resolver's own internal deadline. Expose only the standard ctx.Err()
+// sentinel; raw resolver errors and context.Cause may contain private data.
+func credentialFailure(ctx context.Context, unavailable *ProviderError) *ProviderError {
+	if ctx != nil {
+		if stopped := providerContextError(ctx, unavailable.Provider); stopped != nil {
+			return stopped
+		}
+	}
+	return unavailable
 }
 
 func providerRequestModel(runtime HTTPProviderRuntime, model string) (string, error) {

@@ -104,7 +104,7 @@ func (p *OpenAICompatibleProvider) Chat(ctx context.Context, request ChatRequest
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, openAILocalError(p.name, "provider credential is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "provider credential is unavailable"))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
@@ -170,7 +170,7 @@ func (p *OpenAICompatibleProvider) StreamChat(ctx context.Context, request ChatR
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, openAILocalError(p.name, "provider credential is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "provider credential is unavailable"))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
