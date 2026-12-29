@@ -325,3 +325,48 @@ it("keeps a valid pending receipt visible alongside damaged records without repl
   expect(client.inspectWorkspaceFileUpload).not.toHaveBeenCalled();
   next.queries.clear();
 });
+
+it.each(["removed", "repaired", "repaired before the storage event", "temporarily unreadable"] as const)("rechecks a rejected receipt across windows: %s", async (action) => {
+  const client = fixture();
+  client.uploadWorkspaceFile.mockRejectedValueOnce(new Error("response lost"));
+  const first = mount(client, true);
+  choose(fixtureFile());
+  await waitFor(() => expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled());
+  first.unmount(); first.queries.clear();
+
+  const key = Object.keys(localStorage).find((key) => decodeURIComponent(key).includes("file-upload:"))!;
+  const original = localStorage.getItem(key)!;
+  const record = JSON.parse(original);
+  localStorage.setItem(key, JSON.stringify({ ...record, value: { ...record.value, sha256: "damaged" } }));
+  const page = mount(client, true);
+  const discard = await screen.findByRole("button", { name: "丢弃文件上传记录" });
+  const send = screen.getByRole("button", { name: "发送消息" });
+  fireEvent.change(screen.getByRole("textbox", { name: "开始新对话" }), { target: { value: "保留原始文件" } });
+  expect(send).toBeDisabled();
+  if (action === "removed") localStorage.removeItem(key);
+  else localStorage.setItem(key, original);
+  if (action === "temporarily unreadable") {
+    const read = Storage.prototype.getItem;
+    const failure = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, storedKey) {
+      if (storedKey === key) throw new DOMException("Storage is temporarily unavailable", "SecurityError");
+      return read.call(this, storedKey);
+    });
+    fireEvent.click(discard);
+    expect(screen.queryByRole("button", { name: "丢弃文件上传记录" })).not.toBeInTheDocument();
+    expect(send).toBeDisabled();
+    failure.mockRestore();
+  }
+  if (action === "repaired before the storage event") fireEvent.click(discard);
+  else act(() => { window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage })); });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "丢弃文件上传记录" })).not.toBeInTheDocument());
+  if (action === "removed") expect(send).toBeEnabled();
+  else {
+    expect(localStorage.getItem(key)).toBe(original);
+    expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled();
+    expect(send).toBeDisabled();
+  }
+  expect(page.submit).not.toHaveBeenCalled();
+  expect(client.inspectWorkspaceFileUpload).not.toHaveBeenCalled();
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+  page.queries.clear();
+});

@@ -26,6 +26,7 @@ export interface V2RecoveryStore {
   draftKeys(prefix: string): string[];
   discardDraft(key: string): void;
   invalidKeys(prefix: string): string[];
+  recheckInvalid(key: string, valid: (value: unknown) => boolean): "invalid" | "current" | "unavailable";
   getWarning(excludedInvalidPrefix?: string): string | null;
   assertReadable(prefix?: string): void;
   reject(key: string): void;
@@ -200,6 +201,20 @@ class RecoveryStorage implements V2RecoveryStore {
       if (key.startsWith(prefix)) keys.add(key);
     }
     return [...keys].sort();
+  }
+
+  // A previous failure does not authorize deleting a receipt that another
+  // window has since repaired. Keep denied access distinct from invalid bytes.
+  recheckInvalid(key: string, valid: (value: unknown) => boolean): "invalid" | "current" | "unavailable" {
+    let record;
+    try { record = this.readRecord(key); }
+    catch { return this.failures.get(`read:${key}`) === INVALID_RECORD ? "invalid" : "unavailable"; }
+    if (record.found && !valid(record.value)) {
+      this.reject(key);
+      return "invalid";
+    }
+    this.clearFailure(`invalid:${key}`);
+    return "current";
   }
 
   assertReadable(prefix?: string): void {

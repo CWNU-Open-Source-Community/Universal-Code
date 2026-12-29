@@ -146,8 +146,8 @@ interface UploadAttempt { version: "v2_file_upload.v1"; operationKey: string; na
 const validAttempt = (value: unknown): value is UploadAttempt => {
   if (!value || typeof value !== "object") return false;
   const attempt = value as UploadAttempt;
-  return attempt.version === "v2_file_upload.v1" && /^v2-file-upload-[\w-]+$/u.test(attempt.operationKey) &&
-    typeof attempt.name === "string" && attempt.name.length <= 640 && /^[a-f0-9]{64}$/u.test(attempt.sha256) &&
+  return attempt.version === "v2_file_upload.v1" && typeof attempt.operationKey === "string" && /^v2-file-upload-[\w-]+$/u.test(attempt.operationKey) &&
+    typeof attempt.name === "string" && attempt.name.length <= 640 && typeof attempt.sha256 === "string" && /^[a-f0-9]{64}$/u.test(attempt.sha256) &&
     Number.isSafeInteger(attempt.byteSize) && attempt.byteSize >= 0 && attempt.byteSize <= maximumFileBytes;
 };
 export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
@@ -159,29 +159,35 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
   const prefix = `file-upload:${JSON.stringify([workspaceID, threadID])}:`;
   const status = useMemo(() => ({ busy: false, error: "", readError: "", invalidKeys: [] as string[], attempts: new Map<string, UploadAttempt>() }), [prefix, store]);
   const [, refresh] = useReducer((count: number) => count + 1, 0);
+  const isCurrentAttempt = (key: string, value: unknown): value is UploadAttempt =>
+    validAttempt(value) && key === prefix + value.operationKey;
   const reload = () => {
     if (!store) return;
     // Enumerate the entire scope before checking readability: a damaged
     // envelope is omitted by entries(), but its valid neighbours still exist.
     const recovered = new Map<string, UploadAttempt>();
     for (const [key, value] of store.entries<unknown>(prefix)) {
-      if (!validAttempt(value) || key !== prefix + value.operationKey) { store.reject(key); continue; }
+      if (!isCurrentAttempt(key, value)) { store.reject(key); continue; }
       recovered.set(value.operationKey, value);
     }
     status.attempts = recovered;
-    status.invalidKeys = store.invalidKeys(prefix);
+    // A repaired or removed key can leave behind an old business rejection.
+    // Only offer a destructive action for bytes that are still provably bad.
+    status.invalidKeys = store.invalidKeys(prefix).filter((key) =>
+      store.recheckInvalid(key, (value) => isCurrentAttempt(key, value)) === "invalid");
     store.assertReadable(prefix);
   };
+  const changed = () => {
+    try { reload(); status.readError = ""; }
+    catch (failure) { status.readError = String(failure); }
+    refresh();
+  };
   useEffect(() => {
-    const changed = () => {
-      try { reload(); status.readError = ""; }
-      catch (failure) { status.readError = String(failure); }
-      refresh();
-    };
     changed(); return store?.subscribePrefix?.(prefix, changed);
   }, [prefix, store]);
   const discardInvalid = (key: string) => {
     if (!store || status.busy || !store.invalidKeys(prefix).includes(key)) return;
+    if (store.recheckInvalid(key, (value) => isCurrentAttempt(key, value)) !== "invalid") { changed(); return; }
     try { store.remove(key); } catch (failure) { status.error = String(failure); refresh(); }
   };
   const remember = (attempt: UploadAttempt) => {
