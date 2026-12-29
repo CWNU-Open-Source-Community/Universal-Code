@@ -853,6 +853,7 @@ type responsesStreamState struct {
 	allowReasoningContent bool
 	toolNamespace         string
 	selectedModel         string
+	upstreamModel         string
 	responseID            string
 	events                providerStreamEvents
 	items                 map[string]*responsesStreamItem
@@ -877,15 +878,29 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return nil, false, openAIProtocolError(s.provider, "returned malformed Responses stream event")
 	}
+	// A selected route may legitimately resolve to a dated upstream model.
+	// Bind following envelopes to the identity actually observed at creation,
+	// not the local alias. Some compatible progress/error envelopes omit it.
+	switch event.Type {
+	case "response.in_progress", "response.completed", "response.incomplete", "response.failed":
+		if s.started && (event.Response.Model != "" || event.Type == "response.completed") {
+			model, err := normalizeOpenAIModel(event.Response.Model)
+			if err != nil || model != s.upstreamModel {
+				return nil, false, openAIProtocolError(s.provider, "Responses stream model changed after creation")
+			}
+		}
+	}
 	switch event.Type {
 	case "response.created":
 		if s.started || event.Response.Object != "response" || event.Response.Status != "in_progress" ||
 			validateStreamIdentity(event.Response.ID, "Responses stream response") != nil {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses stream start")
 		}
-		if _, err := normalizeOpenAIModel(event.Response.Model); err != nil {
+		model, err := normalizeOpenAIModel(event.Response.Model)
+		if err != nil {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses stream model")
 		}
+		s.upstreamModel = model
 		s.started = true
 		s.responseID = event.Response.ID
 		s.events = newProviderStreamEvents(s.provider, s.selectedModel,
@@ -991,9 +1006,6 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 			event.Response.Object != "response" || event.Response.Status != "completed" ||
 			event.Response.Error != nil || len(s.items) == 0 || s.publicItems == 0 {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses completion")
-		}
-		if _, err := normalizeOpenAIModel(event.Response.Model); err != nil {
-			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses completion model")
 		}
 		for _, item := range s.items {
 			if !item.completed || item.final == nil || !item.final.completedStatus() {

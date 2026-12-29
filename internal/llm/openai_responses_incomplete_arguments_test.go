@@ -16,7 +16,7 @@ func TestResponsesIncompleteFunctionArgumentsRemainRejectedWithUsefulReason(t *t
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := responsesStreamState{
-				provider: "test", selectedModel: "model", responseID: "resp_test",
+				provider: "test", selectedModel: "model", upstreamModel: "model", responseID: "resp_test",
 				started: true, publicItems: 1,
 				items: map[string]*responsesStreamItem{},
 			}
