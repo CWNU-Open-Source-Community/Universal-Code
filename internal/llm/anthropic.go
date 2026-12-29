@@ -624,7 +624,7 @@ func (p *AnthropicCompatibleProvider) toRequest(model string, req ChatRequest) (
 	var replayCallIDs map[string]string
 	for _, msg := range req.Messages {
 		role := strings.ToLower(strings.TrimSpace(msg.Role))
-		content := strings.TrimSpace(msg.Content)
+		content := nonblankProviderText(msg.Content)
 		if msg.Replay != nil && role != "assistant" {
 			return anthropicMessageRequest{}, errors.New("Anthropic replay requires an assistant message")
 		}
@@ -763,7 +763,7 @@ func anthropicMessageContent(message Message, assistant bool) (any, error) {
 	if err := ValidateMessageImages(message); err != nil {
 		return nil, err
 	}
-	content := strings.TrimSpace(message.Content)
+	content := nonblankProviderText(message.Content)
 	if assistant && len(message.ToolResults) > 0 {
 		return nil, errors.New("assistant messages cannot contain tool results")
 	}
