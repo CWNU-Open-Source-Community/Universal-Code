@@ -115,7 +115,9 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const importStatus = useMemo(() => ({ busy: false, error: "", textNotice: "" }), [workspaceID, threadID]);
   const [, refreshImport] = useState(0);
   const addFiles = async (input: File[]) => {
-    if (attachmentsDisabled || !client.hasThreadControl || !input.length) return;
+    // Refuse the gesture now, before MIME inspection yields. Discarding a
+    // damaged receipt later must not revive a selection made while blocked.
+    if (attachmentsDisabled || !client.hasThreadControl || !input.length || attachments.unreadable) return;
     if (!workspaceID) {
       importStatus.error = t("先选择项目，再粘贴或拖入附件；本次文件尚未加入。", "Choose a project before pasting or dropping attachments. These files have not been added.");
       refreshImport((value) => value + 1); return;

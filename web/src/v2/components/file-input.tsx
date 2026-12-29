@@ -157,21 +157,33 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
   const references = useV2AttachmentReferences(workspaceID, threadID);
   const store = useV2RecoveryStore();
   const prefix = `file-upload:${JSON.stringify([workspaceID, threadID])}:`;
-  const status = useMemo(() => ({ busy: false, error: "", attempts: new Map<string, UploadAttempt>() }), [prefix, store]);
+  const status = useMemo(() => ({ busy: false, error: "", readError: "", invalidKeys: [] as string[], attempts: new Map<string, UploadAttempt>() }), [prefix, store]);
   const [, refresh] = useReducer((count: number) => count + 1, 0);
   const reload = () => {
     if (!store) return;
-    const entries = store.entries<unknown>(prefix); store.assertReadable(prefix);
-    status.attempts.clear();
-    for (const [key, value] of entries) {
-      if (!validAttempt(value) || key !== prefix + value.operationKey) { store.reject(key); throw new Error(t("原文件上传记录无法读取，已保留原记录。", "The original upload record cannot be read. The record is kept.")); }
-      status.attempts.set(value.operationKey, value);
+    // Enumerate the entire scope before checking readability: a damaged
+    // envelope is omitted by entries(), but its valid neighbours still exist.
+    const recovered = new Map<string, UploadAttempt>();
+    for (const [key, value] of store.entries<unknown>(prefix)) {
+      if (!validAttempt(value) || key !== prefix + value.operationKey) { store.reject(key); continue; }
+      recovered.set(value.operationKey, value);
     }
+    status.attempts = recovered;
+    status.invalidKeys = store.invalidKeys(prefix);
+    store.assertReadable(prefix);
   };
   useEffect(() => {
-    const changed = () => { try { reload(); } catch (failure) { status.error = String(failure); } refresh(); };
+    const changed = () => {
+      try { reload(); status.readError = ""; }
+      catch (failure) { status.readError = String(failure); }
+      refresh();
+    };
     changed(); return store?.subscribePrefix?.(prefix, changed);
   }, [prefix, store]);
+  const discardInvalid = (key: string) => {
+    if (!store || status.busy || !store.invalidKeys(prefix).includes(key)) return;
+    try { store.remove(key); } catch (failure) { status.error = String(failure); refresh(); }
+  };
   const remember = (attempt: UploadAttempt) => {
     store?.write(prefix + attempt.operationKey, attempt); // Fail before POST if the original identity cannot be saved.
     status.attempts.set(attempt.operationKey, attempt); refresh();
@@ -189,7 +201,7 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
   };
   const add = async (files: File[], batchCapture?: DraftCapture): Promise<WorkspaceFileAttachment[]> => {
     const saved: WorkspaceFileAttachment[] = [];
-    if (disabled || !workspaceID || !files.length || status.busy) return saved;
+    if (disabled || !workspaceID || !files.length || status.busy || status.readError) return saved;
     if (files.length + references.attachments.length + status.attempts.size > maximumFileAttachments) {
       status.error = t("每条消息最多添加 4 个文件；请先处理待核对的附件。", "Each message supports up to 4 files. Resolve attachments awaiting confirmation first."); refresh(); return saved;
     }
@@ -220,7 +232,7 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
     return saved;
   };
   const inspect = async (attempt: UploadAttempt) => {
-    if (status.busy || disabled) return;
+    if (status.busy || disabled || status.readError) return;
     status.busy = true; status.error = ""; refresh();
     // This is an explicit read of the original key, never an upload retry.
     try {
@@ -238,11 +250,15 @@ export function useV2FileInput({ client, workspaceID, threadID, disabled }: {
     } catch (failure) { status.error = failure instanceof Error ? failure.message : t("原上传结果尚未确认", "Original upload result unconfirmed"); }
     finally { status.busy = false; refresh(); }
   };
-  return { ...references, add, uploading: status.busy, error: status.error, pending: status.attempts.size > 0,
-    notice: status.attempts.size > 0 && <div className="v2-attachment-pending" role="status">
+  return { ...references, add, uploading: status.busy, unreadable: Boolean(status.readError), error: status.error || (status.invalidKeys.length ? "" : status.readError), pending: Boolean(status.readError) || status.attempts.size > 0,
+    notice: (status.attempts.size > 0 || status.invalidKeys.length > 0) && <div className="v2-attachment-pending" role="status">
+      {status.invalidKeys.map((key) => <div key={key}>
+        <span>{t("文件上传记录无法读取；丢弃后将无法从该记录恢复附件。", "This file upload record is unreadable. Discarding it prevents recovery from this record.")}</span>
+        <button type="button" disabled={status.busy} onClick={() => discardInvalid(key)}>{t("丢弃文件上传记录", "Discard file upload record")}</button>
+      </div>)}
       {[...status.attempts.values()].map((attempt) => <div key={attempt.operationKey}>
         <span>{attempt.name} · {status.busy ? t("正在保存或核对", "Saving or checking") : t("上传结果待核对", "Upload awaiting confirmation")}</span>
-        <button type="button" disabled={status.busy || disabled} onClick={() => void inspect(attempt)}>{t("核对原上传", "Check original upload")}</button>
+        <button type="button" disabled={status.busy || disabled || Boolean(status.readError)} onClick={() => void inspect(attempt)}>{t("核对原上传", "Check original upload")}</button>
         <button type="button" disabled={status.busy} onClick={() => forget(attempt.operationKey)}>{t("不加入本条消息", "Leave out of this message")}</button>
       </div>)}
     </div> };

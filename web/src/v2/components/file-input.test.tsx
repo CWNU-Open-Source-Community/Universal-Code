@@ -268,3 +268,60 @@ function render(ui: ReactElement, options?: RenderOptions) {
     {Wrapper ? <Wrapper>{children}</Wrapper> : children}
   </LocaleProvider> });
 }
+
+it.each(["malformed JSON", "unrecognized payload"])("blocks sending until a %s file upload record is explicitly discarded", async (damage) => {
+  const client = fixture();
+  client.uploadWorkspaceFile.mockRejectedValueOnce(new Error("response lost"));
+  const first = mount(client, true);
+  choose(fixtureFile());
+  await waitFor(() => expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled());
+  first.unmount(); first.queries.clear();
+  const key = Object.keys(localStorage).find((key) => decodeURIComponent(key).includes("file-upload:"))!;
+  const record = JSON.parse(localStorage.getItem(key)!);
+  const damaged = damage === "malformed JSON" ? "{" : JSON.stringify({ ...record, value: { ...record.value, version: "unknown" } });
+  localStorage.setItem(key, damaged);
+  const foreign = key.replace(encodeURIComponent(workspaceID), "another-workspace");
+  localStorage.setItem(foreign, damaged);
+  const reopened = mount(client, true);
+  const input = screen.getByRole("textbox", { name: "开始新对话" });
+  fireEvent.change(input, { target: { value: "保留完整附件" } });
+  const send = screen.getByRole("button", { name: "发送消息" });
+  expect(send).toBeDisabled();
+  choose(fixtureFile());
+  expect(localStorage.getItem(key)).toBe(damaged);
+  expect(client.inspectWorkspaceFileUpload).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "丢弃文件上传记录" }));
+  await waitFor(() => expect(send).toBeEnabled());
+  expect(input).toHaveValue("保留完整附件");
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(localStorage.getItem(foreign)).toBe(damaged);
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+  expect(reopened.submit).not.toHaveBeenCalled();
+  reopened.queries.clear();
+});
+
+it("keeps a valid pending receipt visible alongside damaged records without replaying their uploads", async () => {
+  const client = fixture();
+  client.uploadWorkspaceFile.mockRejectedValueOnce(new Error("lost"));
+  const first = mount(client, true);
+  choose(fixtureFile());
+  await waitFor(() => expect(screen.getByRole("button", { name: "核对原上传" })).toBeEnabled());
+  first.unmount(); first.queries.clear();
+  const key = Object.keys(localStorage).find((key) => decodeURIComponent(key).includes("file-upload:"))!;
+  const bytes = localStorage.getItem(key)!;
+  for (const suffix of ["-1", "-2"]) localStorage.setItem(key + suffix, bytes);
+  const next = mount(client, true);
+  const inspect = screen.getByRole("button", { name: "核对原上传" });
+  expect(inspect).toBeDisabled();
+  const discard = () => screen.getAllByRole("button", { name: "丢弃文件上传记录" });
+  expect(discard()).toHaveLength(2);
+  fireEvent.click(discard()[0]);
+  expect(discard()).toHaveLength(1);
+  expect(inspect).toBeDisabled();
+  fireEvent.click(discard()[0]);
+  await waitFor(() => expect(inspect).toBeEnabled());
+  expect(localStorage.getItem(key)).toBe(bytes);
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
+  expect(client.inspectWorkspaceFileUpload).not.toHaveBeenCalled();
+  next.queries.clear();
+});
