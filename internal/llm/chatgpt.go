@@ -105,7 +105,8 @@ func (p *ChatGPTProvider) Chat(ctx context.Context, request ChatRequest) (*ChatR
 	var text strings.Builder
 	var result *ChatResponse
 	for chunk := range chunks {
-		if chunk.Err != nil {
+		if chunk.Err != nil && (chunk.Usage == nil || accumulator == nil) {
+			// Transport, truncation and pre-start failures have no settlement.
 			return nil, chunk.Err
 		}
 		if accumulator == nil {
@@ -120,6 +121,16 @@ func (p *ChatGPTProvider) Chat(ctx context.Context, request ChatRequest) (*ChatR
 		chunk, _, err = accumulator.Consume(chunk)
 		if err != nil || text.Len()+len(chunk.Text) > MaxModelOutputBytes {
 			return nil, openAIProtocolError(p.name, "ChatGPT stream output is invalid")
+		}
+		if chunk.Err != nil {
+			// The stream parser has verified the counters; the accumulator
+			// has checked the response identity, sequence and failure terminal.
+			// Never promote text, items, tools or replay from the partial call.
+			if chunk.Usage.Validate() == nil && len(chunk.Events) != 0 && chunk.Events[len(chunk.Events)-1].Type == StreamResponseFailed {
+				return &ChatResponse{ResponseID: accumulator.ResponseID(), Model: model, Provider: p.name,
+					FinishReason: chunk.FinishReason, Usage: *chunk.Usage}, chunk.Err
+			}
+			return nil, chunk.Err
 		}
 		text.WriteString(chunk.Text)
 		if chunk.Done {
