@@ -78,8 +78,12 @@ export function ProjectHeader({ workspace, label, expanded, onToggle, onNewChat,
   useEffect(() => {
     if (!open) return;
     const close = (event: Event) => {
-      if (event.type === "pointerdown" && (row.current?.contains(event.target as Node) || card.current?.contains(event.target as Node))) return;
-      if (event.type === "scroll" && card.current?.contains(event.target as Node)) return;
+      const target = event.target instanceof Node ? event.target : null;
+      if (event.type === "pointerdown" && (row.current?.contains(target) || card.current?.contains(target))) return;
+      if (event.type === "scroll" && card.current?.contains(target)) return;
+      // A viewport dismissal removes the focused portal. Restore its trigger,
+      // without stealing focus for a hover-only card or outside pointer action.
+      if (event.type !== "pointerdown" && card.current?.contains(document.activeElement)) more.current?.focus({ preventScroll: true });
       setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {

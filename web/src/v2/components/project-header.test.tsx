@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
 import { LocaleProvider } from "../../lib/locale";
@@ -99,4 +99,20 @@ it("reports clipboard rejection without success and lets the user retry", async 
   await user.click(copyButton);
   expect(within(copyButton).getByRole("status")).toHaveTextContent("已复制项目目录");
   expect(writeText).toHaveBeenNthCalledWith(2, path);
+});
+
+it.each(["resize", "scroll"])("keeps internal card scrolling but restores keyboard focus after window %s", async (kind) => {
+  render(<QueryClientProvider client={new QueryClient()}><LocaleProvider>
+    <ProjectHeader workspace={workspace} label={workspace.name} expanded onToggle={vi.fn()} onEdit={vi.fn()} />
+  </LocaleProvider></QueryClientProvider>);
+  const trigger = screen.getByRole("button", { name: "页面设计 项目信息" });
+  trigger.focus();
+  await userEvent.setup().keyboard("{Enter}");
+  const card = screen.getByRole("dialog", { name: "页面设计 项目信息" });
+  expect(within(card).getByRole("button", { name: "编辑项目" })).toHaveFocus();
+  fireEvent.scroll(card);
+  expect(card).toBeVisible();
+  fireEvent(window, new Event(kind));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
 });
