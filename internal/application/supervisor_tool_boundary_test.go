@@ -1116,16 +1116,27 @@ func TestThreadToolBoundaryPreservesPendingApprovalAtBudgetLimit(t *testing.T) {
 				textResponse(rootActionResponse(domain.RootActionFinish, "Edit declined", "done", "")),
 			}}
 			turns := toolBoundaryServiceWithPolicy(st, st, provider, &fileOperationPolicy{review: true})
-			if _, err := turns.Execute(ctx, input); err != nil {
-				t.Fatal(err)
+			first, err := turns.Execute(ctx, input)
+			if err != nil || first.Submission.Run.Status != domain.RunPaused {
+				t.Fatalf("proposal did not pause for review: run=%s err=%v", first.Submission.Run.Status, err)
 			}
 			pending, err := st.ListApprovals(ctx, approval.ListFilter{RunID: run.ID, Status: approval.StatusPending})
 			if err != nil || len(pending) != 1 {
 				t.Fatalf("expected a pending review, got %d err=%v", len(pending), err)
 			}
-			current, changed, err := st.AdvanceThreadRunForExhaustedBudget(ctx, input.ThreadID, run.ID, input.RequestedBy)
-			if err != nil || changed || current.Terminal() {
-				t.Fatalf("budget transition retired the pending approval: status=%s changed=%v err=%v", current.Status, changed, err)
+			before := input
+			before.Content, before.OperationKey = "After review, keep the original headings", "before-last-tool-decision"
+			waiting, err := turns.Execute(ctx, before)
+			if err != nil || waiting.Submission.Run.ID != run.ID || waiting.Submission.Run.Status != domain.RunPaused ||
+				waiting.Submission.Message.Status != domain.OperatorSteeringPending || waiting.Submission.Message.ID == "" ||
+				waiting.Execution != nil || len(provider.Requests()) != 2 {
+				t.Fatalf("message during review: run=%s successor=%v message=%s calls=%d err=%v",
+					waiting.Submission.Run.Status, waiting.Submission.SuccessorCreated, waiting.Submission.Message.Status, len(provider.Requests()), err)
+			}
+			retry, err := turns.Execute(ctx, before)
+			if err != nil || !retry.Replayed || retry.Submission.Run.Status != domain.RunPaused || retry.Submission.Message.ID != waiting.Submission.Message.ID ||
+				retry.Submission.Message.Status != domain.OperatorSteeringPending || retry.Execution != nil || len(provider.Requests()) != 2 {
+				t.Fatalf("retry started another turn during review: calls=%d err=%v", len(provider.Requests()), err)
 			}
 			if _, err := application.NewFileEditReviewService(st).Review(ctx, application.ReviewFileEditRequest{
 				Version: application.FileEditReviewProtocolVersion, RunID: run.ID, EditID: pending[0].ProposalID, Action: application.FileEditDeny,
@@ -1137,6 +1148,15 @@ func TestThreadToolBoundaryPreservesPendingApprovalAtBudgetLimit(t *testing.T) {
 			if err != nil || !result.Submission.SuccessorCreated || result.Submission.PredecessorRunID != run.ID ||
 				result.Submission.Message.Status != domain.OperatorSteeringCommitted || len(provider.Requests()) != 3 {
 				t.Fatalf("reviewed proposal blocked continuation: run=%s err=%v", result.Submission.Run.ID, err)
+			}
+			retained := 0
+			for _, message := range provider.Requests()[2].Messages {
+				if message.Role == "user" && strings.Contains(message.Content, before.Content) {
+					retained++
+				}
+			}
+			if retained != 1 {
+				t.Fatalf("successor saw the queued instruction %d times", retained)
 			}
 		})
 	}

@@ -191,6 +191,7 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 	if replay, found, err := s.findCompletedReplay(ctx, normalized); err != nil || found {
 		return replay, err
 	}
+	var queueOnlyRunID string
 	if request.automatic {
 		if err := s.checkAutomaticTurn(ctx, normalized.ThreadID, intent.MessageID); err != nil {
 			return ExecuteThreadTurnResult{}, err
@@ -199,15 +200,17 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 		if err := s.advancePastFailedTurn(ctx, normalized); err != nil {
 			return ExecuteThreadTurnResult{}, err
 		}
-		// Only a fresh message can switch Runs for a new budget or model.
-		// A retry may still owe its original Run a handoff receipt, and a
-		// plan confirmation must stay with the selected proposal.
-		if intent.RunID == "" && normalized.plan == nil {
-			if err := s.advancePastExhaustedBudget(ctx, normalized); err != nil {
+		// A retry may still owe its original Run a handoff receipt. A plan
+		// confirmation must stay with the selected proposal.
+		if normalized.plan == nil {
+			queueOnlyRunID, err = s.prepareThreadBudget(ctx, normalized, intent.RunID)
+			if err != nil {
 				return ExecuteThreadTurnResult{}, err
 			}
-			if err := s.advanceForPendingConfiguration(ctx, normalized); err != nil {
-				return ExecuteThreadTurnResult{}, err
+			if intent.RunID == "" && queueOnlyRunID == "" {
+				if err := s.advanceForPendingConfiguration(ctx, normalized); err != nil {
+					return ExecuteThreadTurnResult{}, err
+				}
 			}
 		}
 	}
@@ -268,6 +271,11 @@ func (s *ThreadTurnService) execute(ctx context.Context,
 		active.preparingPlan = false
 	}
 	s.turnMu.Unlock()
+	// Preserve the accepted input without starting an exhausted handoff.
+	// A later explicit turn carries the queue after the approval is settled.
+	if queueOnlyRunID == submission.Run.ID && submission.Message.Status == domain.OperatorSteeringPending {
+		return s.refresh(ctx, result)
+	}
 	if submission.Replayed && submission.Message.Status != domain.OperatorSteeringPending {
 		if replay, found, err := s.findCompletedReplay(ctx, normalized); err != nil || found {
 			return replay, err
@@ -467,36 +475,35 @@ func (s *ThreadTurnService) advanceForPendingConfiguration(ctx context.Context,
 	return nil
 }
 
-func (s *ThreadTurnService) advancePastExhaustedBudget(ctx context.Context, request SubmitThreadMessageRequest) error {
+func (s *ThreadTurnService) prepareThreadBudget(ctx context.Context, request SubmitThreadMessageRequest, boundRunID string) (string, error) {
 	store, ok := s.threads.store.(interface {
-		AdvanceThreadRunForExhaustedBudget(context.Context, string, string, string) (domain.Run, bool, error)
+		PrepareThreadTurnBudget(context.Context, string, string, string, bool) (domain.Run, string, error)
 	})
 	if !ok {
-		return nil
+		return "", nil
 	}
-	thread, err := s.threads.store.GetThread(ctx, request.ThreadID)
-	if err != nil {
-		return apperror.Normalize(err)
-	}
-	if thread.ActiveRunID == "" {
-		return nil
-	}
-	retired, changed, err := store.AdvanceThreadRunForExhaustedBudget(ctx, thread.ID, thread.ActiveRunID, request.RequestedBy)
-	if err != nil {
-		return apperror.Normalize(err)
-	}
-	if changed {
-		if s.runtimeAuthority != nil {
-			s.runtimeAuthority.RevokeRun(retired.ID)
+	runID := boundRunID
+	if runID == "" {
+		thread, err := s.threads.store.GetThread(ctx, request.ThreadID)
+		if err != nil || thread.ActiveRunID == "" {
+			return "", apperror.Normalize(err)
 		}
-		if releaser, ok := s.threads.store.(threadRunRecoveryMonetaryReleaser); ok {
-			_, _ = releaser.ReleaseOpenMonetaryReservations(ctx, retired.ID)
-		}
-		if reconciler, ok := s.threads.store.(threadRunRecoveryDependencyReconciler); ok {
-			_, _ = reconciler.ReconcileDependencyEdges(ctx, retired.ID)
-		}
+		runID = thread.ActiveRunID
 	}
-	return nil
+	retired, queueOnlyRunID, err := store.PrepareThreadTurnBudget(ctx, request.ThreadID, runID, request.RequestedBy, boundRunID == "")
+	if err != nil || retired.ID == "" {
+		return queueOnlyRunID, apperror.Normalize(err)
+	}
+	if s.runtimeAuthority != nil {
+		s.runtimeAuthority.RevokeRun(retired.ID)
+	}
+	if releaser, ok := s.threads.store.(threadRunRecoveryMonetaryReleaser); ok {
+		_, _ = releaser.ReleaseOpenMonetaryReservations(ctx, retired.ID)
+	}
+	if reconciler, ok := s.threads.store.(threadRunRecoveryDependencyReconciler); ok {
+		_, _ = reconciler.ReconcileDependencyEdges(ctx, retired.ID)
+	}
+	return "", nil
 }
 
 func (s *ThreadTurnService) pendingEpochConfiguration(ctx context.Context,
