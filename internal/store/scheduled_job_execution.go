@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
@@ -190,14 +191,18 @@ func (s *SQLiteStore) YieldScheduledJobExecution(ctx context.Context, lease doma
 	if err := updateScheduledJobTx(ctx, tx, job, record.Job.Revision, record, false); err != nil {
 		return err
 	}
-	// The existing notification deduplication includes the result, so an
-	// unchanged approval wait does not produce another notification.
-	if e.State == "waiting_approval" || e.State == "blocked" {
+	// This occurrence is still pending, not completed. Notify only on a
+	// visible reason transition. The durable revision identifies this
+	// transition (so A -> B -> A is observable without repeating A -> A).
+	if (e.State == "waiting_approval" || e.State == "blocked") &&
+		job.LastResult != record.Job.LastResult &&
+		(job.Spec.Notification == domain.ScheduledJobNotifyChange || job.Spec.Notification == domain.ScheduledJobNotifyAll) {
 		run, err := getRunControlRunTx(ctx, tx, job.OwnerRunID)
 		if err != nil {
 			return err
 		}
-		if _, err := maybeRecordScheduledJobNotificationTx(ctx, tx, run, job, job.LastResult != record.Job.LastResult, false, false, now); err != nil {
+		dedup := scheduledJobDigest(job.ID + "\x00execution-wait\x00" + strconv.FormatInt(job.Revision, 10))
+		if _, err := insertScheduledJobNotificationTx(ctx, tx, run, job, "change", job.LastResult, dedup, now); err != nil {
 			return err
 		}
 	}

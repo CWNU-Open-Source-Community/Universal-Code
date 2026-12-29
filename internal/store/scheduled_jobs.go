@@ -1803,12 +1803,17 @@ func maybeRecordScheduledJobNotificationTx(ctx context.Context, tx *sql.Tx,
 	default:
 		return nil, nil
 	}
-	summary = boundedScheduledJobText(summary)
 	dedup := scheduledJobDigest(job.ID + "\x00" + kind + "\x00" +
 		fmt.Sprintf("%d", job.LastEventSequence) + "\x00" + job.LastObservationSHA256 +
 		"\x00" + job.LastErrorCode + "\x00" + string(job.StopReason))
+	return insertScheduledJobNotificationTx(ctx, tx, run, job, kind, summary, dedup, now)
+}
+
+func insertScheduledJobNotificationTx(ctx context.Context, tx *sql.Tx,
+	run domain.Run, job domain.ScheduledJob, kind, summary, dedup string, now time.Time,
+) (*domain.ScheduledJobNotification, error) {
 	value := domain.ScheduledJobNotification{ID: idgen.New("scheduled-notification"),
-		JobID: job.ID, Kind: kind, Summary: summary, CreatedAt: now}
+		JobID: job.ID, Kind: kind, Summary: boundedScheduledJobText(summary), CreatedAt: now}
 	if err := value.Validate(); err != nil {
 		return nil, err
 	}

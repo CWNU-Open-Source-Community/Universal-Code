@@ -24,6 +24,10 @@ backfill existing jobs or change their original specification hashes.
   events, terminal input, lease owners and fence tokens remain withheld; diagnostic exports
   retain their existing metadata-only contract.
 
+For an automatic occurrence waiting on approval or a blocked workspace, `on_change`
+and `all` report a changed operator-facing reason once. Polling the same wait is silent;
+it is not a completed round. `on_failure` and `silent` do not emit wait notices.
+
 ## CLI
 
 Create a one-shot read-only monitor:
