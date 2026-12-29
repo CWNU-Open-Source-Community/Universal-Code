@@ -70,6 +70,13 @@ type scheduledJobObservationStore interface {
 	ReconcileObservationScheduledJobs(context.Context, time.Time, int) (int, error)
 }
 
+// The optional model executor requires a durable accounting store. Ordinary
+// observation and the automatic thread/workflow runner do not use this path.
+type scheduledJobExecutorReceiptStore interface {
+	BeginScheduledJobExecutorHandoff(context.Context, domain.ScheduledJobLease, time.Time) error
+	RecordScheduledJobExecutorReport(context.Context, domain.ScheduledJobLease, bool, time.Time) error
+}
+
 // ScheduledJobRoundExecutor is intentionally narrower than AgentRunner. It
 // receives metadata-only observation facts and a stable operation key. The
 // coordinator validates returned model/tool facts against the persisted mode.
@@ -571,28 +578,47 @@ func (s *ScheduledJobService) runDue(ctx context.Context, ownerID string,
 		// Observation and approval checks can consume most of a lease. Give
 		// the executor only the time left at the point of dispatch, not a
 		// fresh fixed timeout or the duration at the start of this tick.
+		receipts, ok := s.store.(scheduledJobExecutorReceiptStore)
+		if !ok {
+			return true, s.failClaim(ctx, lease, execution, apperror.New(
+				apperror.CodeFailedPrecondition, "scheduled executor dispatch accounting is required"))
+		}
+		if err := receipts.BeginScheduledJobExecutorHandoff(ctx, lease, s.clock.Now().UTC()); err != nil {
+			return true, s.failClaim(ctx, lease, execution, err)
+		}
 		remaining := lease.ExpiresAt.Sub(s.clock.Now().UTC())
 		if remaining <= 0 {
-			return true, s.failClaim(ctx, lease, execution, apperror.New(
-				apperror.CodeConflict, "scheduled job lease expired before executor handoff"))
+			err = apperror.New(apperror.CodeConflict, "scheduled job lease expired before executor handoff")
+		} else {
+			execCtx, cancel := context.WithTimeout(ctx, min(scheduledJobExecutionTimeout, remaining))
+			if err = execCtx.Err(); err == nil {
+				execution, err = s.executor.ExecuteScheduledJobRound(execCtx, ScheduledJobExecutionRequest{
+					Job: job, Lease: lease, Authorization: authorization,
+					ObservationSHA256:       observation.digest,
+					EventSequence:           observation.sequence,
+					RelevantEventCount:      observation.relevant,
+					ObservationWasTruncated: observation.truncated,
+				})
+			}
+			cancel()
 		}
-		execCtx, cancel := context.WithTimeout(ctx, min(scheduledJobExecutionTimeout, remaining))
-		execution, err = s.executor.ExecuteScheduledJobRound(execCtx,
-			ScheduledJobExecutionRequest{
-				Job: job, Lease: lease, Authorization: authorization,
-				ObservationSHA256:       observation.digest,
-				EventSequence:           observation.sequence,
-				RelevantEventCount:      observation.relevant,
-				ObservationWasTruncated: observation.truncated,
-			})
-		cancel()
+		if execution.ToolCalled && !execution.ModelCalled {
+			// The executor gave incompatible facts. Do not refund its slot
+			// as a confirmed no-call, or let a worker settle this as success.
+			return true, apperror.New(apperror.CodeConflict,
+				"scheduled monitor tool fact is missing its model handoff")
+		}
+		// A provider may already have been called when its deadline fires.
+		// Persist only that fact, even if authority to settle the round is gone.
+		reportCtx, cancelReport := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		reportErr := receipts.RecordScheduledJobExecutorReport(reportCtx, lease, execution.ModelCalled, s.clock.Now().UTC())
+		cancelReport()
+		if reportErr != nil {
+			return true, apperror.Normalize(errors.Join(err, reportErr))
+		}
 		if execution.ToolCalled && job.Spec.ExecutionMode != domain.ScheduledJobApprovedRepair {
 			err = apperror.New(apperror.CodePolicyDenied,
 				"read-only scheduled monitor attempted to use a tool")
-		}
-		if execution.ToolCalled && !execution.ModelCalled {
-			err = apperror.New(apperror.CodeConflict,
-				"scheduled monitor tool fact is missing its model handoff")
 		}
 		if err != nil {
 			return true, s.failClaim(ctx, lease, execution, err)

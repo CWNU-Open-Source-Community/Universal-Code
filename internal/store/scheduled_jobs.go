@@ -692,11 +692,8 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 			apperror.New(apperror.CodePolicyDenied,
 				"read-only scheduled jobs cannot report tool execution")
 	}
-	if outcome.ModelCalled && (job.Spec.MaxModelCalls == 0 ||
-		job.ModelCalls >= job.Spec.MaxModelCalls) {
-		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil,
-			apperror.New(apperror.CodeFailedPrecondition,
-				"scheduled job model-call budget is exhausted")
+	if err := accountScheduledDispositionTx(ctx, tx, &job, lease, outcome.ModelCalled); err != nil {
+		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil, err
 	}
 	safeResult := boundedScheduledJobText(outcome.Result)
 	status := domain.ScheduledJobRoundCompleted
@@ -705,7 +702,7 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds SET
 		status = ?, event_sequence = ?, observation_sha256 = ?, changed = ?,
-		model_called = ?, tool_called = ?, result = ?, error_code = '', completed_at = ?
+		model_called = MAX(model_called, ?), tool_called = MAX(tool_called, ?), result = ?, error_code = '', completed_at = ?
 		WHERE job_id = ? AND occurrence_at = ? AND status = 'claimed'
 		AND claim_generation = ? AND fence_token_sha256 = ?`, status,
 		outcome.EventSequence, outcome.ObservationSHA256, boolInt(outcome.Changed),
@@ -720,9 +717,6 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 			apperror.New(apperror.CodeConflict, "scheduled job round changed before completion")
 	}
 	job.RoundsCompleted++
-	if outcome.ModelCalled {
-		job.ModelCalls++
-	}
 	if outcome.Changed {
 		job.ConsecutiveUnchanged = 0
 	} else {
@@ -854,14 +848,8 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 			apperror.New(apperror.CodePolicyDenied,
 				"read-only scheduled jobs cannot report tool execution")
 	}
-	if failure.ModelCalled && (job.Spec.MaxModelCalls == 0 ||
-		job.ModelCalls >= job.Spec.MaxModelCalls) {
-		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil,
-			apperror.New(apperror.CodeFailedPrecondition,
-				"scheduled job model-call budget is exhausted")
-	}
-	if failure.ModelCalled {
-		job.ModelCalls++
+	if err := accountScheduledDispositionTx(ctx, tx, &job, lease, failure.ModelCalled); err != nil {
+		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil, err
 	}
 	elapsedDeadline := job.CreatedAt.Add(
 		time.Duration(job.Spec.MaxElapsedSeconds) * time.Second)
@@ -874,7 +862,7 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 			retry = false
 		}
 	}
-	if failure.ModelCalled && job.ModelCalls >= job.Spec.MaxModelCalls {
+	if job.Spec.MaxModelCalls > 0 && job.ModelCalls >= job.Spec.MaxModelCalls {
 		retry = false
 	}
 	terminalStatus := domain.ScheduledJobFailed
@@ -887,7 +875,7 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 		case !retryAt.Before(elapsedDeadline):
 			terminalStatus = domain.ScheduledJobExhausted
 			terminalReason = domain.ScheduledJobStopElapsedBudget
-		case failure.ModelCalled && job.ModelCalls >= job.Spec.MaxModelCalls:
+		case job.Spec.MaxModelCalls > 0 && job.ModelCalls >= job.Spec.MaxModelCalls:
 			terminalStatus = domain.ScheduledJobExhausted
 			terminalReason = domain.ScheduledJobStopModelBudget
 		}
@@ -899,7 +887,7 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 		completedAt = nil
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds SET status = ?,
-		model_called = ?, tool_called = ?, result = ?, error_code = ?, completed_at = ?
+		model_called = MAX(model_called, ?), tool_called = MAX(tool_called, ?), result = ?, error_code = ?, completed_at = ?
 		WHERE job_id = ? AND occurrence_at = ?
 		AND status = 'claimed' AND claim_generation = ? AND fence_token_sha256 = ?`,
 		roundStatus, boolInt(failure.ModelCalled), boolInt(failure.ToolCalled),
@@ -1019,6 +1007,16 @@ func (s *SQLiteStore) reconcileScheduledJobs(ctx context.Context, now time.Time,
 		if record.Job.PendingOccurrenceAt == nil {
 			return 0, apperror.New(apperror.CodeConflict,
 				"expired scheduled job lease lost its occurrence binding")
+		}
+		// A hard cutoff or a consumed model budget leaves no eligible
+		// successor. Stop while the persisted fence still identifies the
+		// claimed round rather than leaving an impossible retry_wait.
+		if reason := scheduledJobPreclaimStop(record.Job, now); reason != domain.ScheduledJobStopNone {
+			if _, err := stopScheduledJobTx(ctx, tx, record, domain.ScheduledJobExhausted,
+				reason, now, "scheduled job limit reached"); err != nil {
+				return 0, err
+			}
+			continue
 		}
 		roundUpdate, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds
 			SET status = 'retry_wait' WHERE job_id = ? AND occurrence_at = ?

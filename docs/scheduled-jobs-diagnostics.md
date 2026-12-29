@@ -253,3 +253,25 @@ adapter is explicitly configured and independently enforces those same checks.
 
 The design decision and rejected alternatives are recorded in
 [ADR 0121](adr/0121-durable-scheduled-monitoring-and-structured-diagnostics.md).
+
+### Optional executor receipts at the cutoff
+
+For a non-default optional round executor, the scheduler first records a
+`scheduled_job.executor_handoff` under the live lease. This reserves one
+potential model call; it is **not** evidence of provider usage. A matching
+`scheduled_job.executor_reported` records the returned model-call fact, including
+when the executor times out after dispatch. Only a positive report increments
+`model_calls`. The occurrence's `model_called` bit stays true once any of its
+attempts reports a model call; the per-attempt event distinguishes retries.
+The pair is identified by the original occurrence and claim, not the currently
+active worker. Duplicate reports cannot charge again, and
+disagreeing reports are rejected.
+
+An outstanding handoff whose process died still holds one model-call slot.
+Without a definitive report the scheduler neither bills it as confirmed nor
+reuses that capacity on the assumption that no call happened. This is local
+executor accounting, not provider invoice reconciliation. A late report can
+update the historical call bit and count, but cannot settle a round, move an
+observation cursor, emit a notification, or restore a lease. At a hard time
+limit the reconciler closes the claimed occurrence rather than scheduling an
+impossible retry. The default zero-model-call desktop monitor is unchanged.
