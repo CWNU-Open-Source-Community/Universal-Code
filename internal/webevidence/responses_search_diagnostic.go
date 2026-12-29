@@ -96,12 +96,20 @@ func nativeSearchUnsentDiagnostic(code string) *SearchDiagnosticError {
 }
 
 func nativeSearchTransportDiagnostic(ctx context.Context, err error) *SearchDiagnosticError {
+	status := 0
+	var received *postResponseError
+	if errors.As(err, &received) {
+		status = received.observation.status
+		if status != 0 && (status < http.StatusOK || status >= http.StatusMultipleChoices) {
+			return received.observation.searchDiagnostic("Provider search connection check failed")
+		}
+	}
 	var timeout net.Error
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) ||
 		(errors.As(err, &timeout) && timeout.Timeout()) {
-		return nativeSearchDiagnostic("timeout", 0)
+		return nativeSearchDiagnostic("timeout", status)
 	}
-	return nativeSearchDiagnostic("network", 0)
+	return nativeSearchDiagnostic("network", status)
 }
 
 func nativeSearchUnsentContextDiagnostic(ctx context.Context) *SearchDiagnosticError {
