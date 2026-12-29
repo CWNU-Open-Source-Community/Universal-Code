@@ -494,6 +494,9 @@ func normalizeOpenAIUsage(wire openAIUsage) (Usage, error) {
 	if *wire.TotalTokens != usage.TotalTokens {
 		return Usage{}, errors.New("inconsistent total token count")
 	}
+	// All three counters were present and consistent. Do not let an explicit
+	// zero become indistinguishable from a missing usage receipt at settlement.
+	usage.ZeroTokensReported = usage.TotalTokens == 0
 	usage, err := applyOpenAICacheUsage(usage, wire.PromptTokensDetails)
 	if err != nil {
 		return Usage{}, err

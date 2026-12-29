@@ -661,6 +661,7 @@ func normalizeResponsesUsage(wire *openAIResponsesUsage) (Usage, error) {
 	if usage.TotalTokens != *wire.TotalTokens {
 		return Usage{}, errors.New("Responses token count is inconsistent")
 	}
+	usage.ZeroTokensReported = usage.TotalTokens == 0
 	return applyOpenAICacheUsage(usage, wire.InputTokensDetails)
 }
 
