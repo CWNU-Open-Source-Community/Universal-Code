@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -102,11 +103,27 @@ func providerRequestPayload(binding reasoningBinding, secret string, wire any, e
 	if err != nil {
 		return nil, err
 	}
-	var body map[string]any
-	decoder := json.NewDecoder(strings.NewReader(string(base)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&body); err != nil || body == nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(base, &fields); err != nil || fields == nil {
 		return nil, errors.New("provider request body is invalid")
+	}
+	body := make(map[string]any, len(fields))
+	for name, raw := range fields {
+		switch name {
+		case "messages", "input", "tools":
+			// These fields belong to the adapter. Customization only needs to
+			// detect collisions; materializing the history as maps reorders
+			// generated tool arguments and schema properties on the wire.
+			body[name] = raw
+		default:
+			var value any
+			decoder := json.NewDecoder(bytes.NewReader(raw))
+			decoder.UseNumber()
+			if err := decoder.Decode(&value); err != nil {
+				return nil, errors.New("provider request body is invalid")
+			}
+			body[name] = value
+		}
 	}
 	if runtime != nil {
 		if err := runtime.Apply(secret, nil, body); err != nil {
