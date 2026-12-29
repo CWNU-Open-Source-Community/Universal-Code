@@ -183,7 +183,11 @@ function normalizeModels(value: string): string[] {
 function knownNativeSearchUnsupported(endpoint: string, transport: ProviderDraft["transport"]): boolean {
   if (transport === "openai_responses") return false;
   try {
-    return new URL(endpoint).hostname.toLowerCase().replace(/\.$/u, "") === "api.deepseek.com";
+    const url = new URL(endpoint);
+    if (url.hostname.toLowerCase().replace(/\.$/u, "") !== "api.deepseek.com") return false;
+    return !(transport === "anthropic_messages" && url.protocol === "https:" && !url.port && !url.username &&
+      !url.password && !url.search && !url.hash && !url.href.includes("?") &&
+      ["/anthropic", "/anthropic/v1", "/anthropic/v1/messages"].includes(url.pathname.replace(/\/+$/u, "")));
   } catch {
     return false;
   }

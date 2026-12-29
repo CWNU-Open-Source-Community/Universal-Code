@@ -18,6 +18,10 @@
 
 In **Settings → Models**, select a provider and open **Search and images → Search method**. New official DeepSeek Responses connections use provider search by default. Existing connections keep their saved choice. The first search verifies support and may incur provider charges. For recent developments, the model can follow up on authors, releases or organizations to find original sources. Page updates may postdate an event. The cache hit rate below the composer measures cached model input tokens.
 
+DeepSeek 官方 Messages 连接也可显式选择“供应商内置搜索”：协议选 Anthropic Messages，地址为 `https://api.deepseek.com/anthropic`，模型使用受支持的 Flash 或 V4 Pro。只在实际查询时发送辅助模型请求；不会改用按次收费的独立 Search API。服务端搜索不另收工具调用费，但这不代表免费推理：查询、加入上下文的搜索结果和生成的输出仍按模型 token 计费。此路线不声称支持域名过滤；要求过滤时不会转为不限域搜索。
+
+Official DeepSeek Messages connections can also opt into Provider search at `https://api.deepseek.com/anthropic` with a supported Flash or V4 Pro model. Search uses an auxiliary, token-billed model turn; it does not switch to the separately billed standalone Search API. Domain-restricted requests are not sent on this route. See the [Messages server-tool contract](https://api-docs.deepseek.com/guides/anthropic_api/#server-tool-usage) and [DeepSeek billing](https://api-docs.deepseek.com/quick_start/pricing/).
+
 ### GitHub、Hacker News 与 RSS/Atom
 
 `source_search` 搜索 GitHub/Hacker News；`web_fetch` 读取 GitHub 公开 Issue/PR 正文及 issue comments（不含 PR review comments）、Hacker News 及最多四层评论，并通过显式 `connector=rss` 读取 RSS/Atom feed。RSS 是读取订阅源，不是全网搜索。来源内容进入快照与引用路径；没有登录平台或视频检索能力的承诺。

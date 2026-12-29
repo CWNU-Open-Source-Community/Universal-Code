@@ -34,6 +34,7 @@ type AnthropicSearchProvider struct {
 	providerID string
 	model      string
 	runtime    ResponsesSearchRuntime
+	deepSeek   bool
 
 	cacheMu  sync.Mutex
 	ready    map[[sha256.Size]byte]bool
@@ -69,6 +70,7 @@ func NewAnthropicSearchProvider(client *SafeHTTPClient, endpoint, providerID,
 	}
 	return &AnthropicSearchProvider{client: client, endpoint: canonical,
 		providerID: providerID, model: model, runtime: runtime,
+		deepSeek: canonical == "https://api.deepseek.com/anthropic/v1/messages",
 		ready:    make(map[[sha256.Size]byte]bool),
 		negative: make(map[[sha256.Size]byte]anthropicSearchNegative), now: time.Now}, nil
 }
@@ -264,7 +266,7 @@ func (p *AnthropicSearchProvider) search(ctx context.Context, state anthropicSea
 			}
 			return results, nil
 		}
-		if diagnostic || attempt+1 == anthropicSearchMaxRequests {
+		if diagnostic || p.deepSeek || attempt+1 == anthropicSearchMaxRequests {
 			return nil, nativeSearchError(NativeSearchReasonResponseIncomplete)
 		}
 		current, err := p.resolveState(ctx, authority)
@@ -314,6 +316,12 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	if err != nil {
 		return nil, nil, nativeSearchError(NativeSearchReasonInvalidConfiguration)
 	}
+	// This auxiliary request targets DeepSeek's supported Messages tool, not
+	// its separately billed client Search API. Never weaken a requested filter
+	// when its enforcement on this route has not been established.
+	if p.deepSeek && filter.Policy() != "" {
+		return nil, nil, nativeSearchError(NativeSearchReasonToolUnsupported)
+	}
 	tool := map[string]any{"type": anthropicSearchToolType,
 		"name": anthropicSearchToolName, "max_uses": anthropicSearchMaxUses}
 	if len(filter.AllowedDomains) > 0 {
@@ -321,7 +329,11 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	} else if len(filter.BlockedDomains) > 0 {
 		tool["blocked_domains"] = filter.BlockedDomains
 	}
-	messages := []any{map[string]any{"role": "user", "content": request.Query}}
+	prompt := request.Query
+	if p.deepSeek {
+		prompt = "Use the web search tool to look up this query:\n\n" + prompt
+	}
+	messages := []any{map[string]any{"role": "user", "content": prompt}}
 	for _, content := range paused {
 		if len(content) == 0 || !json.Valid(content) || len(content) > DefaultMaxRequest {
 			return nil, nil, nativeSearchError(NativeSearchReasonRequestSizeBudget)
@@ -330,6 +342,11 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	}
 	body := map[string]any{"model": state.mappedModel, "stream": false,
 		"max_tokens": anthropicSearchMaxTokens, "messages": messages, "tools": []any{tool}}
+	if p.deepSeek {
+		// The search turn is separate from the main model conversation. A
+		// thinking-enabled reply may exhaust the budget before calling a tool.
+		body["thinking"] = map[string]any{"type": "disabled"}
+	}
 	headers := make(http.Header)
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", "application/json")
@@ -341,7 +358,8 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 		headers.Get("x-api-key") != state.secret ||
 		headers.Get("Authorization") != "Bearer "+state.secret ||
 		headers.Get("anthropic-version") != anthropicSearchVersion ||
-		!protectedAnthropicSearchBody(body, state.mappedModel, request.Query, tool, messages) {
+		(p.deepSeek && (!reflect.DeepEqual(body["thinking"], map[string]any{"type": "disabled"}) || body["tool_choice"] != nil)) ||
+		!protectedAnthropicSearchBody(body, state.mappedModel, prompt, tool, messages) {
 		return nil, nil, nativeSearchError(NativeSearchReasonRuntimeInvalid)
 	}
 	encoded, err := json.Marshal(body)
@@ -380,6 +398,9 @@ func (p *AnthropicSearchProvider) resolveState(ctx context.Context,
 	mapped, binding := strings.TrimSpace(mapped), strings.TrimSpace(p.runtime.BindingDigest())
 	if err != nil || !validBoundedText(mapped, 512, false) || redact.String(mapped) != mapped {
 		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonModelMappingInvalid)
+	}
+	if p.deepSeek && deepSeekHostedTool(mapped) == "" {
+		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonToolUnsupported)
 	}
 	if !validResponsesRuntimeBinding(binding) {
 		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonRuntimeInvalid)
@@ -579,6 +600,7 @@ func (l *anthropicSearchLedger) consumeResult(raw json.RawMessage) error {
 		URL              string `json:"url"`
 		Title            string `json:"title"`
 		PageAge          string `json:"page_age"`
+		Snippet          string `json:"snippet"`
 		EncryptedContent string `json:"encrypted_content"`
 	}
 	if json.Unmarshal(block.Content, &items) != nil || len(items) > nativeSearchMaxNestedItems {
@@ -598,6 +620,7 @@ func (l *anthropicSearchLedger) consumeResult(raw json.RawMessage) error {
 		l.byURL[canonical] = len(l.results)
 		l.results = append(l.results, ProviderResult{URL: canonical,
 			Title:       boundedCleanText(item.Title, 1024),
+			Snippet:     boundedSnippet(item.Snippet),
 			PublishedAt: boundedCleanText(item.PageAge, 128), Rank: len(l.results) + 1})
 	}
 	l.calls[block.ToolUseID] = true
@@ -651,7 +674,9 @@ func (l *anthropicSearchLedger) finish(stopReason string) ([]ProviderResult, err
 			if citation.Title != "" {
 				l.results[index].Title = citation.Title
 			}
-			l.results[index].Snippet = citation.Text
+			if l.results[index].Snippet == "" {
+				l.results[index].Snippet = citation.Text
+			}
 		}
 	}
 	return append([]ProviderResult(nil), selectNativeSources(l.results, l.limit)...), nil

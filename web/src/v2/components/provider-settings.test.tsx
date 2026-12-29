@@ -1311,6 +1311,26 @@ describe("V2 custom Provider settings", () => {
     expect(controls.qualifyModelHarness).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["https://api.deepseek.com/anthropic", true],
+    ["https://api.deepseek.com/anthropic/v1/messages", true],
+    ["https://api.deepseek.com/v1/tools/search", false],
+    ["https://api.deepseek.com:8443/anthropic", false],
+  ])("offers the Messages search control only on supported DeepSeek routes (%s)", async (endpointURL, supported) => {
+    const controls = createClient();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2ProviderSettings client={controls.client} initialPreset={{ ...openAIPreset,
+        endpointURL: String(endpointURL), transport: "anthropic_messages", models: ["deepseek-flash"], defaultModel: "deepseek-flash" }} />
+    </QueryClientProvider>);
+    await screen.findByLabelText("API Key");
+    openTab("搜索与图片");
+    const option = screen.getByRole("option", { name: "供应商内置搜索" });
+    if (supported) expect(option).toBeEnabled(); else expect(option).toBeDisabled();
+    expect(screen.getByLabelText("搜索方式")).toHaveValue(supported ? "provider_native" : "auto");
+    expect(controls.upsertProviderDefinition).not.toHaveBeenCalled();
+    expect(controls.diagnoseProvider).not.toHaveBeenCalled();
+  });
+
   it("keeps native search for DeepSeek Responses and clears it for an unsupported transport", async () => {
     const controls = createClient();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

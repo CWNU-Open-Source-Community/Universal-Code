@@ -717,7 +717,7 @@ func protectedResponsesSearchBody(body map[string]any, model, query, tool string
 // https://api-docs.deepseek.com/guides/web_tools/
 func deepSeekHostedTool(model string) string {
 	switch model {
-	case "deepseek-v4-flash", "deepseek-flash":
+	case "deepseek-v4-flash", "deepseek-flash", "deepseek-v4-flash-vision-exp":
 		return nativeSearchDeepSeekFlash
 	case "deepseek-v4-pro":
 		return nativeSearchTool

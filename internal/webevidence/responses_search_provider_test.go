@@ -96,7 +96,7 @@ func responsesSearchTestClientForHost(t *testing.T, expectedHost string,
 
 func TestDeepSeekSearchSelectsMappedModelAndUsesOnlyHostedSources(t *testing.T) {
 	for model, tool := range map[string]string{
-		"deepseek-v4-flash": "deepseek_web_search", "deepseek-flash": "deepseek_web_search", "deepseek-v4-pro": "web_search",
+		"deepseek-v4-flash": "deepseek_web_search", "deepseek-flash": "deepseek_web_search", "deepseek-v4-flash-vision-exp": "deepseek_web_search", "deepseek-v4-pro": "web_search",
 	} {
 		t.Run(model, func(t *testing.T) {
 			const query = "latest research"
