@@ -152,6 +152,12 @@ func TestDeepSeekNativeMessagesDeclarationUsesOnlyTheDocumentedEndpoint(t *testi
 		{"https://api.deepseek.com/anthropic?q=1", true},
 		{"https://api.deepseek.com/anthropic#fragment", true},
 		{"https://name@api.deepseek.com/anthropic", true},
+		{"https://api.deepseek.com/anthropic/./v1/messages", true},
+		{"https://api.deepseek.com/other/../anthropic", true},
+		{"https://api.deepseek.com/anthropic/%2e/v1/messages", true},
+		{"https://api.deepseek.com/anthropic?", true},
+		{"https://api.deepseek.com/anthropic#", true},
+		{"https://@api.deepseek.com/anthropic", true},
 	} {
 		t.Run(tc.url, func(t *testing.T) {
 			d := validCustomDefinition(tc.url)

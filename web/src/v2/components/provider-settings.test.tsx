@@ -1316,6 +1316,13 @@ describe("V2 custom Provider settings", () => {
     ["https://api.deepseek.com/anthropic/v1/messages", true],
     ["https://api.deepseek.com/v1/tools/search", false],
     ["https://api.deepseek.com:8443/anthropic", false],
+    ["https://API.DEEPSEEK.COM.:443/anthropic/v1/", true],
+    ["https://api.deepseek.com/anthropic/./v1/messages", false],
+    ["https://api.deepseek.com/other/../anthropic", false],
+    ["https://api.deepseek.com/anthropic/%2e/v1/messages", false],
+    ["https://api.deepseek.com/anthropic?", false],
+    ["https://api.deepseek.com/anthropic#", false],
+    ["https://@api.deepseek.com/anthropic", false],
   ])("offers the Messages search control only on supported DeepSeek routes (%s)", async (endpointURL, supported) => {
     const controls = createClient();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

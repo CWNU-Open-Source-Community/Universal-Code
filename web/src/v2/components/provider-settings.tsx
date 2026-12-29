@@ -185,9 +185,12 @@ function knownNativeSearchUnsupported(endpoint: string, transport: ProviderDraft
   try {
     const url = new URL(endpoint);
     if (url.hostname.toLowerCase().replace(/\.$/u, "") !== "api.deepseek.com") return false;
-    return !(transport === "anthropic_messages" && url.protocol === "https:" && !url.port && !url.username &&
-      !url.password && !url.search && !url.hash && !url.href.includes("?") &&
-      ["/anthropic", "/anthropic/v1", "/anthropic/v1/messages"].includes(url.pathname.replace(/\/+$/u, "")));
+    // WHATWG URL resolves dot segments and drops empty credentials before we
+    // can inspect them. The form saves the original string; match its literal
+    // authority and escaped path against the same allowlist as the backend.
+    const official = /^https:\/\/api\.deepseek\.com\.?(?::443)?(\/[^?#]*)$/iu.exec(endpoint.trim());
+    return !(transport === "anthropic_messages" && official &&
+      ["/anthropic", "/anthropic/v1", "/anthropic/v1/messages"].includes(official[1].replace(/\/+$/u, "")));
   } catch {
     return false;
   }

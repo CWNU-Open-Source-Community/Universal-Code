@@ -243,10 +243,7 @@ func (r *ProviderSearchResolver) ResolveSearch(ctx context.Context,
 		}
 		return selection, nil
 	case modelregistry.ProviderSearchModeAuto:
-		if definition.NativeWebSearchCapability ==
-			modelregistry.NativeWebSearchDeclaredUnverified &&
-			nativeSearchTransportSupported(definition.Transport) &&
-			!modelregistry.ProviderNativeWebSearchKnownUnsupported(definition) {
+		if r.considerNativeForAuto(definition) {
 			// Without a configured fallback there is no backend choice for auto
 			// to make. Treat the locally validated native declaration like the
 			// exact provider_native policy and defer its bounded runtime probe to
@@ -287,6 +284,17 @@ func (r *ProviderSearchResolver) ResolveSearch(ctx context.Context,
 	default:
 		return webevidence.SearchSelection{}, errors.New("custom Provider search policy is invalid")
 	}
+}
+
+// Before the official Messages adapter was supported this route used the
+// operator's configured SearXNG. Preserve that choice: supervisor tool-list
+// construction also resolves a backend and must not start a billed model turn.
+// Explicit provider_native and auto without SearXNG remain lazy native routes.
+func (r *ProviderSearchResolver) considerNativeForAuto(definition modelregistry.ProviderDefinition) bool {
+	return definition.NativeWebSearchCapability == modelregistry.NativeWebSearchDeclaredUnverified &&
+		nativeSearchTransportSupported(definition.Transport) &&
+		!modelregistry.ProviderNativeWebSearchKnownUnsupported(definition) &&
+		!(r.searxng != nil && modelregistry.IsDeepSeekMessagesSearchRoute(definition))
 }
 
 func (r *ProviderSearchResolver) declaredNativeSelection(ctx context.Context,
@@ -373,10 +381,7 @@ func (r *ProviderSearchResolver) SearchReadiness(ctx context.Context,
 		return r.nativeReadiness(ctx, readiness, authority, definition, ref.Model)
 	case modelregistry.ProviderSearchModeAuto:
 		native := readiness
-		if definition.NativeWebSearchCapability ==
-			modelregistry.NativeWebSearchDeclaredUnverified &&
-			nativeSearchTransportSupported(definition.Transport) &&
-			!modelregistry.ProviderNativeWebSearchKnownUnsupported(definition) {
+		if r.considerNativeForAuto(definition) {
 			native = r.nativeReadiness(ctx, native, authority, definition, ref.Model)
 			if r.searxng == nil {
 				// Match ResolveSearch's existing exact declared-native choice;

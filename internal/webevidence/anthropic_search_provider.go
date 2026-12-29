@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -218,7 +219,7 @@ func (p *AnthropicSearchProvider) CheckSearchConnection(ctx context.Context,
 	if err != nil {
 		return nil, nativeSearchUnsentDiagnostic("not_configured")
 	}
-	ledger := newAnthropicSearchLedger(limit)
+	ledger := newAnthropicSearchLedger(limit, !p.deepSeek)
 	response, err := p.exchange(ctx, state, authority,
 		SearchRequest{Query: query, Limit: limit}, nil)
 	if err != nil {
@@ -245,7 +246,7 @@ func (p *AnthropicSearchProvider) CheckSearchConnection(ctx context.Context,
 func (p *AnthropicSearchProvider) search(ctx context.Context, state anthropicSearchState,
 	authority NetworkAuthority, request SearchRequest, diagnostic bool,
 ) ([]ProviderResult, error) {
-	ledger := newAnthropicSearchLedger(request.Limit)
+	ledger := newAnthropicSearchLedger(request.Limit, !p.deepSeek)
 	var messages []json.RawMessage
 	for attempt := 0; attempt < anthropicSearchMaxRequests; attempt++ {
 		response, err := p.exchange(ctx, state, authority, request, messages)
@@ -399,7 +400,7 @@ func (p *AnthropicSearchProvider) resolveState(ctx context.Context,
 	if err != nil || !validBoundedText(mapped, 512, false) || redact.String(mapped) != mapped {
 		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonModelMappingInvalid)
 	}
-	if p.deepSeek && deepSeekHostedTool(mapped) == "" {
+	if p.deepSeek && !deepSeekMessagesSearchModel(mapped) {
 		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonToolUnsupported)
 	}
 	if !validResponsesRuntimeBinding(binding) {
@@ -410,6 +411,15 @@ func (p *AnthropicSearchProvider) resolveState(ctx context.Context,
 		p.providerID, p.model, mapped, binding, string(secretDigest[:]))
 	return anthropicSearchState{secret: secret, mappedModel: mapped,
 		binding: binding, baseKey: baseKey}, nil
+}
+
+// These are the compatibility families listed in the provider's Anthropic
+// model mapping. Keep the operator's mapped name on the wire (Opus is billed
+// as Pro); the Responses adapter does not accept these Messages-only aliases.
+var deepSeekClaudeSearchAlias = regexp.MustCompile(`^claude-(opus|sonnet|haiku)(-[a-z0-9]+)*$`)
+
+func deepSeekMessagesSearchModel(model string) bool {
+	return deepSeekHostedTool(model) != "" || deepSeekClaudeSearchAlias.MatchString(model)
 }
 
 func (p *AnthropicSearchProvider) publicBinding(state anthropicSearchState) string {
@@ -508,12 +518,13 @@ func decodeAnthropicSearchResponse(raw []byte) (anthropicSearchResponse, error) 
 }
 
 type anthropicSearchLedger struct {
-	limit     int
-	calls     map[string]bool
-	results   []ProviderResult
-	byURL     map[string]int
-	citations map[string]anthropicSearchCitation
-	observed  bool
+	citationTextIsExcerpt bool
+	limit                 int
+	calls                 map[string]bool
+	results               []ProviderResult
+	byURL                 map[string]int
+	citations             map[string]anthropicSearchCitation
+	observed              bool
 }
 
 type anthropicSearchCitation struct {
@@ -521,8 +532,8 @@ type anthropicSearchCitation struct {
 	Text  string
 }
 
-func newAnthropicSearchLedger(limit int) *anthropicSearchLedger {
-	return &anthropicSearchLedger{limit: limit, calls: make(map[string]bool),
+func newAnthropicSearchLedger(limit int, citationTextIsExcerpt bool) *anthropicSearchLedger {
+	return &anthropicSearchLedger{citationTextIsExcerpt: citationTextIsExcerpt, limit: limit, calls: make(map[string]bool),
 		byURL: make(map[string]int), citations: make(map[string]anthropicSearchCitation)}
 }
 
@@ -651,8 +662,13 @@ func (l *anthropicSearchLedger) consumeText(raw json.RawMessage) error {
 		if _, exists := l.byURL[canonical]; !exists {
 			continue
 		}
-		l.citations[canonical] = anthropicSearchCitation{Title: boundedCleanText(citation.Title, 1024),
-			Text: boundedSnippet(citation.CitedText)}
+		c := anthropicSearchCitation{Title: boundedCleanText(citation.Title, 1024)}
+		// DeepSeek's cited_text is an answer prefix, not a source excerpt.
+		// Never let generated prose enter a source record via the snippet fallback.
+		if l.citationTextIsExcerpt {
+			c.Text = boundedSnippet(citation.CitedText)
+		}
+		l.citations[canonical] = c
 	}
 	return nil
 }

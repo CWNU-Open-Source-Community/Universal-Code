@@ -124,3 +124,73 @@ func TestDeepSeekMessagesSearchDoesNotFallBackOrAcceptProse(t *testing.T) {
 		})
 	}
 }
+
+// The configured SearXNG and model transports each have their own counter; no
+// live endpoint is used even when the old implementation probes the model.
+type messagesAutoFixture struct {
+	resolver                *ProviderSearchResolver
+	service                 *webevidence.Service
+	modelCalls, searchCalls int
+}
+
+func newMessagesAutoFixture(t *testing.T) *messagesAutoFixture {
+	t.Helper()
+	f := &messagesAutoFixture{}
+	d := testProviderSearchDefinition("deepseek-msgs", modelregistry.ProviderSearchModeAuto)
+	d.Transport = modelregistry.ProviderTransportAnthropicMessages
+	d.EndpointURL = "https://api.deepseek.com/anthropic"
+	d.NativeWebSearchCapability = modelregistry.NativeWebSearchDeclaredUnverified
+	d.AdvancedConfig = json.RawMessage(`{"model_mapping":{"model-a":"deepseek-flash"}}`)
+	registry, settings, credentials := testProviderSearchRegistry(t, d)
+	modelClient := providerSearchHTTPClientForHost(t, "api.deepseek.com", func(*http.Request) (*http.Response, error) {
+		f.modelCalls++
+		return &http.Response{StatusCode: http.StatusPaymentRequired, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"type":"insufficient_balance"}}`))}, nil
+	})
+	fallback, err := webevidence.NewSearXNGProvider(providerSearchHTTPClientForHost(t, "search.example.com", func(r *http.Request) (*http.Response, error) {
+		f.searchCalls++
+		if r.Method != "GET" || r.URL.Path != "/search" || r.URL.Query().Get("q") != "first user query" || r.Header.Get("x-api-key") != "" || r.Header.Get("Authorization") != "" {
+			t.Fatalf("unexpected SearXNG request: %s %s", r.Method, r.URL)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"results":[{"title":"Result","url":"https://docs.example.com/item","content":"excerpt"}]}`))}, nil
+	}), "https://search.example.com/search")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.resolver, err = NewProviderSearchResolver(registry, settings, credentials, fallback, modelClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.service = webevidence.NewService(nil, nil, nil).WithSearchProviderResolver(f.resolver)
+	return f
+}
+
+func TestDeepSeekMessagesAutoWithSearXNGColdFingerprintIsLocal(t *testing.T) {
+	f := newMessagesAutoFixture(t)
+	ctx := t.Context()
+	route := webevidence.SearchRoute{ModelRoute: "code"}
+	authority := webevidence.NetworkAuthority{Mode: "allowlist", AllowedTargets: []string{"search.example.com"}}
+	scope := webevidence.ExecutionScope{RunID: "run-msg", MissionID: "mission-msg", ModelRoute: route.ModelRoute, Authority: authority}
+	for range 2 {
+		if fp := f.service.SearchProviderFingerprintForScope(ctx, scope); len(fp) != 64 || f.modelCalls != 0 || f.searchCalls != 0 {
+			t.Fatalf("cold tool fingerprint=%q model=%d SearXNG=%d", fp, f.modelCalls, f.searchCalls)
+		}
+		if state := f.resolver.SearchReadiness(ctx, route, authority); !state.RuntimeReady || state.RequiredTarget != "search.example.com" {
+			t.Fatalf("advertised readiness=%+v", state)
+		}
+	}
+	selected, err := f.resolver.ResolveSearch(ctx, route, authority)
+	if err != nil || selected.Backend != "searxng" || selected.ProviderAuthorityIndependent || f.modelCalls != 0 || f.searchCalls != 0 {
+		t.Fatalf("selection=%+v model=%d SearXNG=%d err=%v", selected, f.modelCalls, f.searchCalls, err)
+	}
+	got, err := selected.Provider.Search(ctx, "first user query", 1, authority)
+	if err != nil || len(got) != 1 || got[0].Snippet != "excerpt" || f.searchCalls != 1 || f.modelCalls != 0 {
+		t.Fatalf("got=%+v model=%d SearXNG=%d err=%v", got, f.modelCalls, f.searchCalls, err)
+	}
+	scope.Authority = webevidence.NetworkAuthority{Mode: "disabled"}
+	if fp := f.service.SearchProviderFingerprintForScope(ctx, scope); fp != "" {
+		t.Fatalf("exposed fallback without authority: %s", fp)
+	}
+	if state := f.resolver.SearchReadiness(ctx, route, scope.Authority); state.State != ProviderSearchStateNetworkDisabled || state.RequiredTarget != "search.example.com" || f.modelCalls != 0 || f.searchCalls != 1 {
+		t.Fatalf("disabled readiness=%+v model=%d SearXNG=%d", state, f.modelCalls, f.searchCalls)
+	}
+}
