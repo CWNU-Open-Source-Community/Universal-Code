@@ -29,6 +29,11 @@ const (
 )
 
 type AnthropicSearchProvider struct {
+	// Serializes admission to an identical fixed qualification query, never
+	// HTTP or ordinary user searches. Cache entries have their own lock.
+	qualificationMu sync.Mutex
+	qualifications  map[[sha256.Size]byte]chan struct{}
+
 	client     *SafeHTTPClient
 	endpoint   string
 	providerID string
@@ -127,24 +132,61 @@ func (p *AnthropicSearchProvider) DeclaredCapabilityBinding(ctx context.Context,
 func (p *AnthropicSearchProvider) Qualify(ctx context.Context,
 	authority NetworkAuthority,
 ) (string, error) {
-	state, err := p.resolveState(ctx, authority)
-	if err != nil {
-		return "", err
-	}
-	key := anthropicSearchRequestKey(state.baseKey, SearchDomainFilter{}, nativeSearchQualificationQuery)
-	if reason := p.cachedNegative(key); reason != "" {
-		return "", nativeSearchError(reason)
-	}
-	if p.isReady(state.baseKey) {
+	request := SearchRequest{Query: nativeSearchQualificationQuery, Limit: MaxSources}
+	for {
+		state, err := p.resolveState(ctx, authority)
+		if err != nil {
+			return "", err
+		}
+		if ctx.Err() != nil {
+			return "", nativeSearchError(NativeSearchReasonTransportUnavailable)
+		}
+		if _, _, err := p.prepareRequest(state, request, nil); err != nil {
+			return "", err
+		}
+		key := anthropicSearchRequestKey(state.baseKey, SearchDomainFilter{}, request.Query)
+		p.qualificationMu.Lock()
+		if reason := p.cachedNegative(key); reason != "" {
+			p.qualificationMu.Unlock()
+			return "", nativeSearchError(reason)
+		}
+		if p.isReady(state.baseKey) {
+			p.qualificationMu.Unlock()
+			return p.publicBinding(state), nil
+		}
+		if pending := p.qualifications[key]; pending != nil {
+			p.qualificationMu.Unlock()
+			select {
+			case <-ctx.Done():
+				return "", nativeSearchError(NativeSearchReasonTransportUnavailable)
+			case <-pending:
+				// Re-resolve this caller's binding and use only the observed
+				// state; a canceled leader must not poison its waiters.
+				continue
+			}
+		}
+		done := make(chan struct{})
+		if p.qualifications == nil {
+			p.qualifications = make(map[[sha256.Size]byte]chan struct{})
+		}
+		p.qualifications[key] = done
+		p.qualificationMu.Unlock()
+
+		_, err = p.search(ctx, state, authority, request, true)
+		if err != nil {
+			p.storeNegative(key, err, ctx.Err() == nil)
+		} else {
+			p.storeReady(state.baseKey)
+		}
+		p.qualificationMu.Lock()
+		delete(p.qualifications, key)
+		close(done)
+		p.qualificationMu.Unlock()
+		if err != nil {
+			return "", err
+		}
 		return p.publicBinding(state), nil
 	}
-	if _, err := p.search(ctx, state, authority, SearchRequest{
-		Query: nativeSearchQualificationQuery, Limit: MaxSources}, true); err != nil {
-		p.storeNegative(key, err, ctx.Err() == nil)
-		return "", err
-	}
-	p.storeReady(state.baseKey)
-	return p.publicBinding(state), nil
 }
 
 func (p *AnthropicSearchProvider) QualificationSnapshot(ctx context.Context,
