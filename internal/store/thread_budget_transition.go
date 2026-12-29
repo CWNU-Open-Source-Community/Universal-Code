@@ -36,7 +36,7 @@ func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, th
 	if err != nil {
 		return domain.Run{}, false, err
 	}
-	if run.Terminal() || thread.ActiveRunID != runID {
+	if run.Terminal() || run.Status == domain.RunWaitingApproval || thread.ActiveRunID != runID {
 		return run, false, nil
 	}
 	if thread.Status != domain.ThreadActive || thread.MissionID != run.MissionID {
@@ -51,8 +51,8 @@ func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, th
 	}
 	var toolCalls int64
 	if !threadCheckpointBudgetExhausted(run, cp) {
-		// The last tool is charged before its turn settles. Leave an unfinished
-		// turn or approval on the original Run so it can still resume.
+		// The last tool is charged before its turn settles. An unfinished
+		// turn must stay on the original Run so it can still resume.
 		if !run.Config.Interactive || run.Budget.MaxToolCalls <= 0 ||
 			(run.Status != domain.RunRunning && run.Status != domain.RunPaused) ||
 			(cp.Phase != domain.SupervisorIdle && cp.Phase != domain.SupervisorWaiting) {
@@ -62,14 +62,16 @@ func (s *SQLiteStore) AdvanceThreadRunForExhaustedBudget(ctx context.Context, th
 		if err != nil || toolCalls < run.Budget.MaxToolCalls {
 			return run, false, err
 		}
-		var pendingApproval bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tool_approvals
-			WHERE run_id=? AND status='pending')`, runID).Scan(&pendingApproval); err != nil || pendingApproval {
-			return run, false, err
-		}
-		if err := requireApprovalEffectsSettledTx(ctx, tx, runID); err != nil {
-			return run, false, err
-		}
+	}
+	// A proposal can consume the last turn and tool call together. Keep its
+	// approval and any unconfirmed effects on the original Run in either case.
+	var pendingApproval bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tool_approvals
+		WHERE run_id=? AND status='pending')`, runID).Scan(&pendingApproval); err != nil || pendingApproval {
+		return run, false, err
+	}
+	if err := requireApprovalEffectsSettledTx(ctx, tx, runID); err != nil {
+		return run, false, err
 	}
 	if err := requireThreadLifecycleRunQuiescentTx(ctx, tx, runID, time.Now().UTC()); err != nil {
 		return run, false, err

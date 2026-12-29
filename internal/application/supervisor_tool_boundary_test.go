@@ -14,6 +14,7 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/approval"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
@@ -1098,6 +1099,47 @@ func TestThreadToolBoundaryPrivateAssistantHistoryContextPressure(t *testing.T) 
 			t.Fatalf("provider context_limit recovery failed: recovered=%t err=%v res=%#v", recovered, err, res)
 		}
 	})
+}
+
+func TestThreadToolBoundaryPreservesPendingApprovalAtBudgetLimit(t *testing.T) {
+	for _, budget := range []domain.Budget{
+		{MaxTurns: 2, MaxToolCalls: 1},
+		{MaxTurns: 1, MaxToolCalls: 2},
+		{MaxTurns: 1, MaxToolCalls: 1},
+	} {
+		t.Run(fmt.Sprintf("turns=%d/tools=%d", budget.MaxTurns, budget.MaxToolCalls), func(t *testing.T) {
+			ctx := t.Context()
+			st, run, _, input := toolBoundaryFixture(t, budget)
+			provider := &scriptedToolProvider{responses: []*llm.ChatResponse{
+				boundaryPropose("last-proposal"),
+				textResponse(rootActionResponse(domain.RootActionWait, "Await review", "", "operator review required")),
+				textResponse(rootActionResponse(domain.RootActionFinish, "Edit declined", "done", "")),
+			}}
+			turns := toolBoundaryServiceWithPolicy(st, st, provider, &fileOperationPolicy{review: true})
+			if _, err := turns.Execute(ctx, input); err != nil {
+				t.Fatal(err)
+			}
+			pending, err := st.ListApprovals(ctx, approval.ListFilter{RunID: run.ID, Status: approval.StatusPending})
+			if err != nil || len(pending) != 1 {
+				t.Fatalf("expected a pending review, got %d err=%v", len(pending), err)
+			}
+			current, changed, err := st.AdvanceThreadRunForExhaustedBudget(ctx, input.ThreadID, run.ID, input.RequestedBy)
+			if err != nil || changed || current.Terminal() {
+				t.Fatalf("budget transition retired the pending approval: status=%s changed=%v err=%v", current.Status, changed, err)
+			}
+			if _, err := application.NewFileEditReviewService(st).Review(ctx, application.ReviewFileEditRequest{
+				Version: application.FileEditReviewProtocolVersion, RunID: run.ID, EditID: pending[0].ProposalID, Action: application.FileEditDeny,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			input.Content, input.OperationKey = "Continue without editing", "after-last-tool-denial"
+			result, err := turns.Execute(ctx, input)
+			if err != nil || !result.Submission.SuccessorCreated || result.Submission.PredecessorRunID != run.ID ||
+				result.Submission.Message.Status != domain.OperatorSteeringCommitted || len(provider.Requests()) != 3 {
+				t.Fatalf("reviewed proposal blocked continuation: run=%s err=%v", result.Submission.Run.ID, err)
+			}
+		})
+	}
 }
 
 func TestThreadToolBoundaryPreservesSteeringAndApprovalPastFourRounds(t *testing.T) {
