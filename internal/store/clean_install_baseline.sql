@@ -14301,6 +14301,11 @@ CREATE UNIQUE INDEX idx_run_wake_intents_active_run
 CREATE INDEX idx_run_wake_intents_due
 		ON run_wake_intents(status, next_wake_at, created_at);
 -- universal-code-clean-install-object-boundary --
+CREATE INDEX idx_run_wake_intents_exact_due ON run_wake_intents(
+		substr(replace(rtrim(next_wake_at, 'Z'), '.', '') || '000000000', 1, 28),
+		substr(replace(rtrim(created_at, 'Z'), '.', '') || '000000000', 1, 28), id
+	) WHERE status IN ('queued', 'leased');
+-- universal-code-clean-install-object-boundary --
 CREATE UNIQUE INDEX idx_run_wake_leases_active_intent
 		ON run_wake_leases(intent_id) WHERE status = 'active';
 -- universal-code-clean-install-object-boundary --
