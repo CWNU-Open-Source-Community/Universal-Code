@@ -813,7 +813,7 @@ func (p *OpenAIResponsesSearchProvider) cachedNegativeLocked(state responsesSear
 		return nil
 	}
 	if !p.nowUTC().Before(entry.expiresAt) {
-		delete(p.negative, key)
+		forgetNativeObservation(p.negative, &p.negativeOrder, key)
 		return nil
 	}
 	return nativeSearchError(entry.reason)
@@ -844,23 +844,10 @@ func (p *OpenAIResponsesSearchProvider) storeNegative(state responsesSearchState
 	// A transient rejection invalidates the prior positive observation. Once
 	// the bounded TTL expires, the next call must prove capability again.
 	for _, tool := range nativeSearchToolVariants {
-		delete(p.cache, nativeSearchToolCacheKey(state.baseKey, tool))
+		forgetNativeObservation(p.cache, &p.cacheOrder, nativeSearchToolCacheKey(state.baseKey, tool))
 	}
-	filtered := p.negativeOrder[:0]
-	for _, existing := range p.negativeOrder {
-		if existing != key {
-			filtered = append(filtered, existing)
-		}
-	}
-	p.negativeOrder = filtered
-	p.negative[key] = responsesSearchNegative{reason: qualification.Reason,
-		expiresAt: p.nowUTC().Add(ttl)}
-	p.negativeOrder = append(p.negativeOrder, key)
-	for len(p.negative) > nativeSearchNegativeCacheLimit && len(p.negativeOrder) > 0 {
-		oldest := p.negativeOrder[0]
-		p.negativeOrder = p.negativeOrder[1:]
-		delete(p.negative, oldest)
-	}
+	rememberNativeObservation(p.negative, &p.negativeOrder, key, responsesSearchNegative{
+		reason: qualification.Reason, expiresAt: p.nowUTC().Add(ttl)}, nativeSearchNegativeCacheLimit)
 }
 
 func (p *OpenAIResponsesSearchProvider) nowUTC() time.Time {
@@ -907,28 +894,15 @@ func (p *OpenAIResponsesSearchProvider) storeTool(state responsesSearchState, to
 	p.cacheMu.Lock()
 	defer p.cacheMu.Unlock()
 	for _, other := range nativeSearchToolVariants {
-		delete(p.cache, nativeSearchToolCacheKey(state.baseKey, other))
+		forgetNativeObservation(p.cache, &p.cacheOrder, nativeSearchToolCacheKey(state.baseKey, other))
 	}
-	delete(p.negative, nativeSearchNegativeCacheKey(state.baseKey))
-	filtered := p.cacheOrder[:0]
-	for _, existing := range p.cacheOrder {
-		if existing != key {
-			filtered = append(filtered, existing)
-		}
-	}
-	p.cacheOrder = filtered
-	p.cache[key] = tool
-	p.cacheOrder = append(p.cacheOrder, key)
-	for len(p.cache) > nativeSearchCacheLimit && len(p.cacheOrder) > 0 {
-		oldest := p.cacheOrder[0]
-		p.cacheOrder = p.cacheOrder[1:]
-		delete(p.cache, oldest)
-	}
+	forgetNativeObservation(p.negative, &p.negativeOrder, nativeSearchNegativeCacheKey(state.baseKey))
+	rememberNativeObservation(p.cache, &p.cacheOrder, key, tool, nativeSearchCacheLimit)
 }
 
 func (p *OpenAIResponsesSearchProvider) invalidateTool(state responsesSearchState, tool string) {
 	p.cacheMu.Lock()
-	delete(p.cache, nativeSearchToolCacheKey(state.baseKey, tool))
+	forgetNativeObservation(p.cache, &p.cacheOrder, nativeSearchToolCacheKey(state.baseKey, tool))
 	p.cacheMu.Unlock()
 }
 

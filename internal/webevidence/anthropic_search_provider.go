@@ -19,13 +19,14 @@ import (
 )
 
 const (
-	anthropicSearchToolType     = "web_search_20250305"
-	anthropicSearchToolName     = "web_search"
-	anthropicSearchMaxUses      = 3
-	anthropicSearchMaxTokens    = 1024
-	anthropicSearchMaxRequests  = 3
-	anthropicSearchVersion      = "2023-06-01"
-	anthropicSearchResponseSize = 2 * 1024 * 1024
+	anthropicSearchToolType      = "web_search_20250305"
+	anthropicSearchToolName      = "web_search"
+	anthropicSearchMaxUses       = 3
+	anthropicSearchMaxTokens     = 1024
+	anthropicSearchMaxRequests   = 3
+	anthropicSearchVersion       = "2023-06-01"
+	anthropicSearchNegativeLimit = 16
+	anthropicSearchResponseSize  = 2 * 1024 * 1024
 )
 
 type AnthropicSearchProvider struct {
@@ -39,6 +40,8 @@ type AnthropicSearchProvider struct {
 	ready    map[[sha256.Size]byte]bool
 	negative map[[sha256.Size]byte]anthropicSearchNegative
 	now      func() time.Time
+
+	readyOrder, negativeOrder []nativeSearchObservationKey
 }
 
 type anthropicSearchNegative struct {
@@ -411,26 +414,20 @@ func (p *AnthropicSearchProvider) isReady(key [sha256.Size]byte) bool {
 
 func (p *AnthropicSearchProvider) storeReady(key [sha256.Size]byte) {
 	p.cacheMu.Lock()
-	p.ready[key] = true
-	delete(p.negative, anthropicSearchRequestKey(key, SearchDomainFilter{}, nativeSearchQualificationQuery))
+	rememberNativeObservation(p.ready, &p.readyOrder, key, true, nativeSearchCacheLimit)
+	forgetNativeObservation(p.negative, &p.negativeOrder, anthropicSearchRequestKey(key, SearchDomainFilter{}, nativeSearchQualificationQuery))
 	p.cacheMu.Unlock()
 }
 
 func (p *AnthropicSearchProvider) cachedNegative(key [sha256.Size]byte) string {
 	p.cacheMu.Lock()
-	if len(p.negative) >= 16 {
-		for oldest := range p.negative {
-			delete(p.negative, oldest)
-			break
-		}
-	}
 	defer p.cacheMu.Unlock()
 	negative, ok := p.negative[key]
 	if !ok {
 		return ""
 	}
 	if !p.now().Before(negative.expiresAt) {
-		delete(p.negative, key)
+		forgetNativeObservation(p.negative, &p.negativeOrder, key)
 		return ""
 	}
 	return negative.reason
@@ -440,13 +437,10 @@ func (p *AnthropicSearchProvider) storeNegative(key [sha256.Size]byte, err error
 	if !eligible {
 		return
 	}
-	reason := nativeSearchQualificationReason(err)
-	if reason == NativeSearchReasonInvalidToolInput || reason == NativeSearchReasonQueryTooLong ||
-		reason == NativeSearchReasonRequestTooLarge || reason == NativeSearchReasonRequestSizeBudget {
-		// These are request/filter specific; key already includes the filter.
-	}
+	// The digest already includes the query and normalized domain filter.
 	p.cacheMu.Lock()
-	p.negative[key] = anthropicSearchNegative{reason: reason, expiresAt: p.now().Add(15 * time.Second)}
+	rememberNativeObservation(p.negative, &p.negativeOrder, key, anthropicSearchNegative{
+		reason: nativeSearchQualificationReason(err), expiresAt: p.now().Add(15 * time.Second)}, anthropicSearchNegativeLimit)
 	p.cacheMu.Unlock()
 }
 
