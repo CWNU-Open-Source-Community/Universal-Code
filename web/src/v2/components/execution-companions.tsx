@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { saveChatPreferences, useChatPreferences } from "../chat-preferences";
 import { useLocale, type LocaleText } from "../../lib/locale";
 import type { ExecutionCompanion } from "./execution-companion-activity";
 import "./execution-companions.css";
@@ -72,16 +73,12 @@ function OfficeAgent({ companion, seat, identity, t }: {
   </figure>;
 }
 
-export function ExecutionCompanions({ companions }: { companions: readonly ExecutionCompanion[] }) {
-  const { t } = useLocale();
+function ModelOffice({ companions, t }: { companions: readonly ExecutionCompanion[]; t: LocaleText }) {
   const identities = sharedFamilyLabels(companions, t);
-  // Past runs can retain many finished specialists. Keep the current workers in sight first.
-  const ordered = companions.length > fullRoom.length
-    ? [...companions].sort((a, b) => seatPriority(a) - seatPriority(b)) : companions;
-  const inRoom = ordered.slice(0, fullRoom.length);
+  const inRoom = companions.slice(0, fullRoom.length);
   const extraRows = [];
-  for (let index = fullRoom.length; index < ordered.length; index += fullRoom.length) {
-    extraRows.push(ordered.slice(index, index + fullRoom.length));
+  for (let index = fullRoom.length; index < companions.length; index += fullRoom.length) {
+    extraRows.push(companions.slice(index, index + fullRoom.length));
   }
   const deskCount = inRoom.filter((actor) => occupiesDesk(actor.state)).length;
   const deskSeats = inRoom.length === fullRoom.length ? fullRoom : desks[deskCount];
@@ -92,7 +89,7 @@ export function ExecutionCompanions({ companions }: { companions: readonly Execu
   return <section className="v2-execution-office" aria-label={t("模型办公室", "Model office")}>
     <div className="v2-office-scroll" tabIndex={extraRows.length ? 0 : undefined}
       role={extraRows.length ? "region" : undefined}
-      aria-label={extraRows.length ? t(`办公室内共 ${ordered.length} 位代理`, `${ordered.length} agents in the office`) : undefined}>
+      aria-label={extraRows.length ? t(`办公室内共 ${companions.length} 位代理`, `${companions.length} agents in the office`) : undefined}>
       <div className="v2-office-room" data-count={inRoom.length}>
         {inRoom.map((companion) => <OfficeAgent key={companion.id} companion={companion} t={t} identity={identities.get(companion.id)}
           seat={occupiesDesk(companion.state) ? deskSeats[atDesk++] : loungeSeats[atLounge++]} />)}
@@ -102,5 +99,44 @@ export function ExecutionCompanions({ companions }: { companions: readonly Execu
         {row.map((companion) => <OfficeAgent key={companion.id} companion={companion} t={t} identity={identities.get(companion.id)} />)}
       </div>)}
     </div>
+  </section>;
+}
+
+/** A presentation preference only: the conversation owns the run scope and agent projection. */
+export function ExecutionCompanions({ companions }: { companions: readonly ExecutionCompanion[] }) {
+  const { t } = useLocale();
+  const { modelOffice } = useChatPreferences();
+  // Keep current workers in view in either presentation, including runs with many finished specialists.
+  const ordered = companions.length > fullRoom.length
+    ? [...companions].sort((a, b) => seatPriority(a) - seatPriority(b)) : companions;
+  // If browser storage is blocked, the toggle still works for the open view.
+  const [temporary, setTemporary] = useState<boolean | null>(null);
+  const showOffice = temporary ?? modelOffice;
+  const toggle = () => {
+    const next = !showOffice;
+    try {
+      saveChatPreferences({ modelOffice: next });
+      setTemporary(null);
+    } catch { setTemporary(next); }
+  };
+
+  return <section className="v2-execution-agents" aria-label={t("代理状态", "Agent status")}>
+    <div className="v2-execution-agents-heading">
+      <strong>{t("代理状态", "Agent status")} · {companions.length}</strong>
+      <button type="button" aria-pressed={showOffice} onClick={toggle}>{t("模型办公室", "Model office")}</button>
+    </div>
+    {temporary !== null && <p className="v2-execution-agents-note" role="status">
+      {t("当前视图已切换，但未能保存外观偏好。", "View switched, but the appearance preference could not be saved.")}
+    </p>}
+    {showOffice ? <ModelOffice companions={ordered} t={t} /> : companions.length ?
+      <ul className="v2-execution-agent-list" aria-label={t("代理状态列表", "Agent status list")} tabIndex={0}>
+        {ordered.map((actor) => <li key={actor.id}>
+          <span className="v2-execution-agent-identity" title={actor.id}>
+            {actor.role === "root" ? t("主代理", "Main agent") : t("子代理", "Specialist")} · {actor.id}
+          </span>
+          <span className="v2-execution-agent-model" title={actor.model}>{actor.model || t("模型未知", "Unknown model")}</span>
+          <strong>{t(...stateNames[actor.state])}</strong>
+        </li>)}
+      </ul> : <p className="v2-execution-agents-note">{t("暂无模型记录", "No models recorded")}</p>}
   </section>;
 }

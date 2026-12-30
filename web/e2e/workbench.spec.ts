@@ -916,6 +916,48 @@ async function addFileTab(page: Page) {
   await page.getByRole("menuitem", { name: "新建文件标签" }).click();
 }
 
+test("execution records default to agent status and only load the optional office on request", async ({ page }, info) => {
+  const officeImages: string[] = [];
+  page.on("request", (request) => {
+    if (/\/(?:execution-office|(?:claude|deepseek|gemini|gpt)-(?:idle|working))[^/]*\.webp$/u.test(new URL(request.url()).pathname))
+      officeImages.push(request.url());
+  });
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: "新建或切换工作区标签" }).click();
+  await page.getByRole("menuitem", { name: "执行记录", exact: true }).click();
+  const agents = page.getByRole("region", { name: "代理状态", exact: true });
+  const list = agents.getByRole("list", { name: "代理状态列表" });
+  const toggle = agents.getByRole("button", { name: "模型办公室" });
+  const office = agents.getByRole("region", { name: "模型办公室" });
+  const search = page.getByRole("textbox", { name: "在已加载记录中查找" });
+  await expect(list).toContainText("journey-model");
+  await expect(list).toContainText("主代理");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(office).toHaveCount(0);
+  await search.fill("README");
+  await expect(search).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("agent-status-default.png") });
+  expect(officeImages).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await toggle.focus();
+  await toggle.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(office.getByRole("figure", { name: /journey-model/u })).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await expect(search).toHaveValue("README");
+  await expect.poll(() => officeImages.length).toBeGreaterThan(0);
+  await expect(office.locator("figure").first()).toHaveCSS("transition-duration", "0s");
+  await page.screenshot({ path: info.outputPath("agent-status-office.png") });
+  await toggle.press("Enter");
+  await expect(office).toHaveCount(0);
+  await expect(list).toContainText("journey-model");
+  await expect(search).toHaveValue("README");
+});
+
 test("workspace tabs reveal the selection and review controls fit the narrowed dock", async ({ page }) => {
   const filename = "workspace-tab-with-a-long-descriptive-filename.ts";
   await writeFile(join(metadata().workspace, filename), "export const example = true;\n");
