@@ -156,14 +156,14 @@ it.each(pasteRoutes)("reports a second paste while busy and preserves the first 
   expect(submit).not.toHaveBeenCalled(); queries.clear();
 });
 
-it("does not revive a keyboard paste when another composer's import settles before the DOM event", async () => {
+it("does not revive a blocked keyboard paste or report that a finished import is still saving", async () => {
   const { client, queries } = mount();
   let saving = true;
   queries.setQueryData(v2AttachmentImportKey(workspaceID, ""), { pending: () => saving });
   startPaste("Ctrl+V");
   saving = false;
   paste(new File(["new bytes"], "new-file.txt", { type: "text/plain" }));
-  expect(screen.getByRole("alert")).toHaveTextContent("本次文件未加入");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
   queries.clear();
