@@ -7,9 +7,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
 import type { PublicModelStreamSnapshot, ThreadDetailView, ThreadTranscriptItemView } from "../../api/types";
+import { chatPreferencesKey } from "../chat-preferences";
 import { V2ExecutionRecords, type V2ExecutionRecordsProps } from "./execution-records";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.removeItem(chatPreferencesKey); });
 const createdAt = "2026-09-10T15:00:00Z";
 function item(id: string, overrides: Partial<ThreadTranscriptItemView> = {}): ThreadTranscriptItemView {
   return { version: "thread_transcript.v1", id, canonical_id: id, run_id: "run-1", run_ordinal: 1,
@@ -40,27 +41,66 @@ describe("V2ExecutionRecords", () => {
   it("shows the agents for the selected run even when the log is filtered", async () => {
     const get = vi.fn(async (path: string) => {
       const runID = path.split("/")[2];
-      const root = { id: runID + "-root", role: "root", status: "completed" };
-      return { run_id: runID, root_agent_id: root.id, nodes: [root] };
+      const live = runID === "run-2";
+      const root = { id: runID + "-root", role: "root", status: live ? "waiting" : "completed", updated_at: createdAt };
+      const child = { id: "active-worker", role: "specialist", status: "running", active_attempt_live: true,
+        active_attempt_id: "child-attempt", updated_at: createdAt };
+      return { run_id: runID, root_agent_id: root.id, nodes: live ? [root, child] : [root] };
     });
-    const current = { id: "run-2", status: "completed", config: { model_route: "code" } };
+    const current = { id: "run-2", status: "running", config: { model_route: "code" } };
     const older = { id: "run-1", status: "completed", config: { model_route: "code" } };
     const { props, draw } = setup([
       item("older-call", { kind: "model_call", attempt_id: "older-attempt", model_name: "gemini-2.5-pro" }),
       item("current-call", { kind: "model_call", run_id: "run-2", run_ordinal: 2, attempt_id: "current-attempt", model_name: "gpt-5" }),
+      item("specialist-call", { kind: "model_call", run_id: "run-2", run_ordinal: 2, sequence: 2, agent_id: "active-worker",
+        attempt_id: "child-attempt", model_name: "gpt-5-mini", status: "running" }),
     ], { get: get as APIClient["get"] });
-    const detail = { ...props.detail, last_run: current, runs: [{ ordinal: 1, run: older }, { ordinal: 2, run: current }] } as ThreadDetailView;
+    const detail = { ...props.detail, thread: { ...props.detail.thread, active_run_id: current.id, status: "active" },
+      active_run: current, last_run: current, runs: [{ ordinal: 1, run: older }, { ordinal: 2, run: current }] } as ThreadDetailView;
     const user = userEvent.setup();
-    const view = draw({ ...props, detail });
-    const office = () => view.container.querySelector(".v2-execution-office")!;
-    await waitFor(() => expect(office().querySelector('[data-family="gpt"]')).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "工具" }));
-    expect(screen.getByText("已加载范围内没有匹配记录。")).toBeVisible();
-    expect(office().querySelector('[data-family="gpt"]')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("执行记录范围"), "run-1");
-    await waitFor(() => expect(office().querySelector('[data-family="gemini"]')).toBeInTheDocument());
-    expect(office().querySelector('[data-family="gpt"]')).toBeNull();
-    expect(get.mock.calls.map(([url]) => url)).toEqual(["/runs/run-2/agent-graph", "/runs/run-1/agent-graph"]);
+    const currentProps: V2ExecutionRecordsProps = { ...props, detail, execution: { version: "thread_execution.v1",
+      thread_id: props.threadID, state: "running", execution_id: "current-execution", queued_messages: 0, capability_grant: false } };
+    const view = draw(currentProps);
+    const list = () => screen.getByRole("list", { name: "代理状态列表" });
+    const office = () => screen.queryByRole("region", { name: "模型办公室" });
+    const toggle = () => screen.getByRole("button", { name: "模型办公室" });
+    await waitFor(() => expect(within(list()).getByTitle("run-2-root").closest("li")).toHaveTextContent("主代理 · run-2-rootgpt-5等待中"));
+    expect(within(list()).getByTitle("active-worker").closest("li")).toHaveTextContent("子代理 · active-workergpt-5-mini工作中");
+    expect(toggle()).toHaveAttribute("aria-pressed", "false");
+    expect(office()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "工具" }));
+    expect(await screen.findByText("已加载范围内没有匹配记录。")).toBeVisible();
+    expect(list()).toHaveTextContent("gpt-5");
+    fireEvent.click(toggle());
+    expect(within(office()!).getByRole("figure", { name: /gpt-5 · 主代理 · run-2-root · 等待中/ })).toBeVisible();
+    expect(within(office()!).getByRole("figure", { name: /gpt-5-mini · 子代理 · active-worker · 工作中/ })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("执行记录范围"), { target: { value: "run-1" } });
+    await waitFor(() => expect(within(office()!).getAllByRole("figure")).toHaveLength(1));
+    expect(within(office()!).getByRole("figure", { name: /gemini-2.5-pro.*主代理.*已完成/ })).toBeVisible();
+    fireEvent.click(toggle());
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
+    expect(list()).toHaveTextContent("gemini-2.5-pro");
+    expect(list()).not.toHaveTextContent("active-worker");
+
+    const readsBeforeAppearanceChange = get.mock.calls.length;
+    toggle().focus();
+    await user.keyboard("{Enter}");
+    expect(toggle()).toHaveFocus();
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(within(office()!).getByRole("figure", { name: /gemini-2.5-pro.*主代理.*已完成/ })).toBeVisible();
+    expect(screen.queryByRole("list", { name: "代理状态列表" })).toBeNull();
+    expect(screen.getByLabelText("执行记录范围")).toHaveValue("run-1");
+    expect(screen.getByRole("button", { name: "工具" })).toHaveAttribute("aria-pressed", "true");
+    // The live run is allowed to poll; a purely historical appearance change is not a new graph read.
+    expect(get.mock.calls).toHaveLength(readsBeforeAppearanceChange);
+    expect([...new Set(get.mock.calls.map(([url]) => url))]).toEqual(["/runs/run-2/agent-graph", "/runs/run-1/agent-graph"]);
+    view.unmount();
+    draw(currentProps);
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(office()).toBeInTheDocument();
+    fireEvent.click(toggle());
+    expect(office()).toBeNull();
+    expect(list()).toHaveTextContent("gemini-2.5-pro");
   });
 
   it("keeps an old model start as a time-bound fact without presenting it as current Agent activity", async () => {
