@@ -1,85 +1,119 @@
 # Image data URL allocation experiment
 
-Scope: local image request preparation, with synthetic local pictures only. Baseline is `26d6dd53246ab3bba2a93e7d0be59d43337366bf`. The patch only changes `imageDataURL` and uses the standard Go base64 encoder. Image admission, repeated validation, byte and dimension bounds, diagnostic omission, message and image order, content format, and request layout remain unchanged.
+Scope: local image request preparation, with synthetic local pictures only. Baseline: `26d6dd53246ab3bba2a93e7d0be59d43337366bf`. The patch only changes `imageDataURL`, using the standard Go base64 encoder. Image admission, repeated validation, byte and dimension bounds, diagnostic omission, message and image order, content format, and request layout remain unchanged.
 
-The old encoder first creates the complete base64 string and then concatenates the data-URL prefix; with Go 1.26.12 this allocates roughly three copies of the encoded length. For inputs of at least 16 KiB, pre-sizing a strings.Builder and streaming to it avoids the full-size intermediates. The previous code is retained for smaller inputs because there is little to gain for tiny images.
+The old encoder creates a complete base64 string and then concatenates the data-URL prefix; with Go 1.26.12, the measured allocations are roughly three times the encoded output size. At 16 KiB and above, the candidate sizes a strings.Builder once and streams encoded bytes to it. Smaller images retain the old code path.
 
-## Reproduction: native Go benchmark and regression
+## Reproduce the native regression and offline fixture
 
-Use Go 1.26.12 and the repository's pinned dependencies. Run from an existing checkout of the candidate revision. Keep the comparison in two new detached worktrees, not in the working project.
+Use Go 1.26.12 and the repository's pinned dependencies. In a checkout of the candidate revision, prepare two independent temporary worktrees so that no existing project files are changed.
 
 ```sh
+set -e
 baseline=26d6dd53246ab3bba2a93e7d0be59d43337366bf
 candidate=$(git rev-parse HEAD)
 tmp=$(mktemp -d)
 git worktree add --detach "$tmp/base" "$baseline"
 git worktree add --detach "$tmp/candidate" "$candidate"
-cp "$tmp/candidate/internal/llm/image_dataurl_test.go" "$tmp/base/internal/llm/"
-for dir in base candidate; do
-  (
-    cd "$tmp/$dir" &&
-    GOTOOLCHAIN=local GOMAXPROCS=1 go test -mod=readonly -p=1 ./internal/llm \
-      -run '^(TestDataURLMatchesLegacyWholeBufferEncoding|TestImageNativeWirePayloadsPreserveBytesAndToolPairs|TestImageUnsupportedUnknownAndInvalidNeverCallProvider|TestImageDiagnosticOmissionCopyAndBudget)$' \
-      -count=1 &&
-    GOTOOLCHAIN=local GOMAXPROCS=1 go test -mod=readonly -p=1 ./internal/llm \
-      -run '^$' -bench '^BenchmarkImageDataURLInput$' -benchmem -benchtime=250ms -count=7
-  ) > "$tmp/$dir.log" || exit
-done
-```
 
-These regression tests use only local fixtures; the existing four-protocol network tests use localhost. The benchmark itself only encodes deterministic local byte buffers. It reports allocated bytes, not peak memory or actual provider latency.
-
-## Reproduction: final wire-body equality and request-preparation timing
-
-A snapshot of the offline request probe is available as [probe.go.txt](evidence/image-request-allocation/probe.go.txt). This is intentionally not part of the compiled repository. It runs the real Chat Completions and Responses request-preparation and payload serialization methods, with a stub runtime and no model invocation. The 20 cases are two adapters × stream on/off × five fixtures (text only, 93-byte PNG, 984,060-byte PNG, 219,165-byte JPEG and both large pictures). Using the same temporary worktrees:
-
-```sh
+testfile=internal/llm/image_dataurl_test.go
+cp "$tmp/candidate/$testfile" "$tmp/base/$testfile"
 probe="$tmp/candidate/docs/testing/evidence/image-request-allocation/probe.go.txt"
 for dir in base candidate; do
-  mkdir -p "$tmp/wire-$dir"
   cp "$probe" "$tmp/$dir/internal/llm/dot_offline_image_probe_test.go"
+  mkdir -p "$tmp/wire-$dir"
   (
-    cd "$tmp/$dir" &&
-    UC_WIRE_OUT="$tmp/wire-$dir" UC_TIME=1 GOTOOLCHAIN=local GOMAXPROCS=1 \
-      go test -mod=readonly -p=1 -v ./internal/llm -run '^TestUCProbeImage$' -count=1
-  ) > "$tmp/$dir-wire.log" || exit
+    cd "$tmp/$dir"
+    GOTOOLCHAIN=local GOMAXPROCS=1 go test -mod=readonly -p=1 \
+      -c -o "$tmp/$dir.test" ./internal/llm
+    "$tmp/$dir.test" -test.v \
+      -test.run '^(TestDataURLMatchesLegacyWholeBufferEncoding|TestImageNativeWirePayloadsPreserveBytesAndToolPairs|TestImageUnsupportedUnknownAndInvalidNeverCallProvider|TestImageDiagnosticOmissionCopyAndBudget)$'
+    env -u UC_TIME UC_WIRE_OUT="$tmp/wire-$dir" \
+      "$tmp/$dir.test" -test.run '^TestUCProbeImage$' -test.v
+  ) > "$tmp/$dir-correctness.log"
 done
 diff -r "$tmp/wire-base" "$tmp/wire-candidate"
+test "$(find "$tmp/wire-base" -type f | wc -l)" -eq 20
 ```
 
-The diff must be empty and there must be exactly 20 pairs. These files contain generated fixture images only. The elapsed time and allocation counters in the optional timing section are supplemental; alternating run order over repeated batches is important under contention.
+The [offline probe](evidence/image-request-allocation/probe.go.txt) uses the real Chat Completions and Responses request preparation and payload serialization methods, a stub runtime, and no model invocation. The 20 cases cover two adapters × stream on/off × five fixtures (text only, 93-byte PNG, 984,060-byte PNG, 219,165-byte JPEG and both large pictures). The diff must be empty. The 128 separate boundary cases cover maximum image size, all final padding states and checking that source bytes remain unchanged. The existing four-protocol image regression suite uses only localhost.
 
-## Measured results
+The measured binaries were built from the same production/test files now in this PR: SHA-256 `6567e1a5b74cacc2e18b62b40fa160c3cb9c2de19933ed3ad5a8924c4e26138c` (image.go), `6bdb8b9484ba698544031cd9dca0aefba1eec930fc168ad14b18d5b47b4f8729` (image_dataurl_test.go). Two separate fresh native compile/verify passes during development confirmed 20/20 direct full-body equality and all four regression groups.
 
-Linux/amd64, Go 1.26.12; seven interleaved helper-only batches. The standard-library implementation was chosen over manual scratch-buffer encoding for maintenance simplicity.
+## Reproduce the two measured benchmarks
 
-| Helper input size | Allocated bytes/op (baseline → candidate) | Median elapsed time |
-| --- | ---: | ---: |
-| 100 B | 448 → 448 | 0.240 → 0.252 μs |
-| 8 KiB | 36,864 → 36,864 | 10.23 → 10.97 μs |
-| 64 KiB | 270,336 → 91,296 | 78.79 → 67.18 μs |
-| 1 MiB | 4,202,496 → 1,402,016 | 1.538 → 1.029 ms |
-| 5 MiB (maximum) | 20,987,904 → 6,997,152 | 9.507 → 5.444 ms |
+Use the above binaries. On Linux select any allowed CPU for each series; this rerun used CPU 7 for the helper and CPU 8 for the full local preparation. Change the values to allowed IDs on your machine; alternatively omit taskset if affinity is unavailable. Repeated whole-process samples deliberately alternate which binary runs first. Each series has seven baseline/candidate pairs. The complete data-URL benchmark is the ordinary native Go benchmark; the full preparation probe logs **wall-clock elapsed** and allocated counters, not process CPU. Both avoid provider/network calls. In the captured rerun the two series ran concurrently on the two separate pinned CPUs; the commands below may be run sequentially. Allocations are the result of interest, not timing under shared machine contention.
 
-The benchmark did not find evidence of meaningful small-input improvement. Both tiny inputs follow the original branch; their allocations are unchanged.
+```sh
+helper_cpu=7
+request_cpu=8
+export GOMAXPROCS=1 GOMEMLIMIT=220MiB
+unset UC_WIRE_OUT UC_TIME
+mkdir -p "$tmp/helper-paired" "$tmp/final-paired"
+for n in 0 1 2 3 4 5 6; do
+  if [ $((n % 2)) -eq 0 ]; then order="base candidate"
+  else order="candidate base"
+  fi
+  for v in $order; do
+    taskset -c "$helper_cpu" "$tmp/$v.test" \
+      -test.run '^$' -test.bench '^BenchmarkImageDataURLInput$' \
+      -test.benchmem -test.benchtime=120ms -test.count=1 \
+      > "$tmp/helper-paired/$n-$v.log"
+  done
+  for v in $order; do
+    UC_TIME=1 taskset -c "$request_cpu" "$tmp/$v.test" \
+      -test.run '^TestUCProbeImage$' -test.v \
+      > "$tmp/final-paired/$n-$v.log"
+  done
+done
+```
 
-A separate same-process test alternated the old encoding and the candidate for each case, with a single CPU affinity, GOMAXPROCS=1, GOGC=100, GOMEMLIMIT=512MiB, explicit GC plus warmups per pair. It measured process CPU (user + system, not elapsed/network time) and TotalAlloc delta/call over seven pairs through the full local request preparation/serialization path. Here are the independent medians and the paired-median CPU ratio (less than 1 is faster).
+The captured [196 measurement rows](evidence/image-request-allocation/paired-measurements.csv) include eight helper and twenty full-request results per pair (four helper or ten request cases per revision). They preserve actual elapsed time and allocation measurements from the rerun, including negative controls. Each reported allocation median below is over seven rounds for its own revision. The percentage is computed from those two medians; it is not a paired time ratio. An example to summarize the archived CSV:
 
-| Adapter/fixture | CPU ms baseline → candidate | Paired CPU ratio | Allocated B/call baseline → candidate |
+```sh
+python3 - "$tmp/candidate/docs/testing/evidence/image-request-allocation/paired-measurements.csv" <<'PY'
+import csv, statistics, sys
+from collections import defaultdict
+rows = defaultdict(list)
+with open(sys.argv[1], newline="") as src:
+    for row in csv.DictReader(src):
+        key = (row["route"], row["fixture"], row["revision"])
+        rows[key].append(int(row["allocated_bytes_per_call"]))
+for (route, fixture, revision) in sorted(rows):
+    assert len(rows[(route, fixture, revision)]) == 7
+    if revision == "base":
+        base = statistics.median(rows[(route, fixture, "base")])
+        candidate = statistics.median(rows[(route, fixture, "candidate")])
+        print(route, fixture, base, candidate)
+PY
+```
+
+### Measured allocations: data URL only
+
+Linux/amd64, Go 1.26.12.
+
+| Helper input | B/op baseline | B/op candidate | Reduction |
 | --- | ---: | ---: | ---: |
-| Chat, text | 0.013 → 0.013 | 1.0859 | 7,776 → 7,776 |
-| Chat, 93 B PNG | 0.038 → 0.044 | 1.0792 | 120,497 → 120,497 |
-| Chat, 984,060 B PNG | 31.126 → 29.962 | 0.9662 | 14,289,862 → 9,674,192 |
-| Chat, 219,165 B JPEG | 25.357 → 25.180 | 0.9968 | 3,127,198 → 2,538,479 |
-| Chat, mixed large pictures | 58.599 → 55.079 | 0.9413 | 17,853,452 → 11,842,372 |
-| Responses, text | 0.013 → 0.013 | 0.9772 | 11,584 → 11,584 |
-| Responses, 93 B PNG | 0.043 → 0.041 | 1.0086 | 125,077 → 125,078 |
-| Responses, 984,060 B PNG | 23.241 → 22.215 | 0.9582 | 10,666,819 → 8,030,078 |
-| Responses, 219,165 B JPEG | 23.314 → 23.358 | 0.9939 | 2,836,974 → 2,248,262 |
-| Responses, mixed large pictures | 48.108 → 46.126 | 0.9588 | 15,324,434 → 10,241,989 |
+| 93 B | 416 | 416 | 0.0% |
+| 64 KiB | 270,336 | 91,296 | 66.2% |
+| 1 MiB | 4,202,496 | 1,402,016 | 66.6% |
+| 5 MiB | 20,987,904 | 6,997,152 | 66.7% |
 
-The mixed fixture uses 1,203,225 source image bytes. Its local preparation allocations fell by about one third, with paired CPU improvement of about 5.9% and 4.1%. JPEG timings were inconclusive. In a separate seven-round whole-binary wall-clock test, times fluctuated and some candidate runs were slower; allocation savings remained visible. No universal latency improvement is claimed.
+### Measured allocations: actual local preparation and payload serialization
 
-Correctness checks on the fixed baseline included 15,128 stand-alone encoder comparisons, 128 boundary and MIME combinations on the actual production helper including source immutability, 20/20 direct final-body byte comparisons, and the existing three native image regression groups. The evidence includes the alternative manual encoder as a control, whole-binary timings, and the same-process fixture results. This is not a claim of increased cache hit rate, model throughput, network performance, or peak RSS savings.
+The test binaries execute the benchmark fixture against the two different source revisions. B/call is computed from the delta of runtime.MemStats.TotalAlloc divided by the number of calls. For the full preparation probe, pool/GC bookkeeping can affect the allocation counters, so exact B/call varies between runs and is not an invariant.
 
-The measured final image.go and regression test match SHA-256 `6567e1a5b74cacc2e18b62b40fa160c3cb9c2de19933ed3ad5a8924c4e26138c` and `6bdb8b9484ba698544031cd9dca0aefba1eec930fc168ad14b18d5b47b4f8729`, respectively; the small original implementation/test patch was saved with SHA-256 `d538298c2cb8b9887c13f524abeba2343bfab001fa323106837ea12377d550a2`.
+| Adapter and fixture | B/call baseline | B/call candidate | Reduction |
+| --- | ---: | ---: | ---: |
+| Chat, text only | 7,779 | 7,779 | 0.0% |
+| Chat, 93 B PNG | 120,518 | 120,517 | 0.0% |
+| Chat, 984,060 B PNG | 13,795,181 | 9,344,355 | 32.3% |
+| Chat, 219,165 B JPEG | 3,127,135 | 2,538,452 | 18.8% |
+| Chat, 1,203,225 B mixed pictures | 18,731,827 | 11,842,432 | 36.8% |
+| Responses, text only | 11,585 | 11,585 | 0.0% |
+| Responses, 93 B PNG | 125,083 | 125,083 | 0.0% |
+| Responses, 984,060 B PNG | 10,996,755 | 8,030,066 | 27.0% |
+| Responses, 219,165 B JPEG | 2,836,956 | 2,248,261 | 20.8% |
+| Responses, 1,203,225 B mixed pictures | 14,581,636 | 11,356,254 | 22.1% |
+
+In this rerun, the mixed picture fixture saved roughly 37% and 22% in allocated bytes respectively. The pure helper saved about two thirds for a 1 MiB input. Text-only and tiny PNG controls are effectively unchanged. Raw elapsed timing is supplied for transparency, but individual rounds differ and some candidate runs are slower; no measured CPU or stable latency benefit is asserted. This benchmark measures allocated bytes, not peak RSS, total machine memory, model throughput, model cache hits, network time, or paid provider results.
