@@ -69,7 +69,7 @@ describe("V2ExecutionRecords", () => {
     expect(toggle()).toHaveAttribute("aria-pressed", "false");
     expect(office()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "工具" }));
-    expect(screen.getByText("已加载范围内没有匹配记录。")).toBeVisible();
+    expect(await screen.findByText("已加载范围内没有匹配记录。")).toBeVisible();
     expect(list()).toHaveTextContent("gpt-5");
     fireEvent.click(toggle());
     expect(within(office()!).getByRole("figure", { name: /gpt-5 · 主代理 · run-2-root · 等待中/ })).toBeVisible();
