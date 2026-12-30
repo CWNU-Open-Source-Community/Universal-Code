@@ -20,9 +20,9 @@ func TestSuggestCommandsRejectsShortInput(t *testing.T) {
 }
 
 func TestSuggestCommandsCapsAtThree(t *testing.T) {
-	// "to" is within two edits of ctf, todo, tool, and tui; the cap must
+	// "toe" is within two edits of note, todo, tool, and tui; the cap must
 	// keep the result at exactly three suggestions.
-	got := suggestCommands("to")
+	got := suggestCommands("toe")
 	if len(got) != 3 {
 		t.Fatalf("suggestions must cap at 3: %v", got)
 	}

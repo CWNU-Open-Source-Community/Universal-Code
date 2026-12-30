@@ -736,6 +736,11 @@ Setting `UNIVERSAL_CODE_COMPLETE_PROTOCOL=4` on that call adds a final
 `:4` to suppress filename completion or `:0` to request it. Older
 scripts receive one candidate per line and an empty result for paths.
 
+General help, top-level shell completion and typo suggestions list common
+commands. Existing compatibility commands are still accepted by exact name:
+see [Script Mode](#script-mode) and the [CTF compatibility scaffold](#ctf-compatibility-scaffold-optional-add-on).
+After you type either command name, its subcommands and flags still complete.
+
 Flag completion works after a positional argument, such as `tool invoke <tool> --pay`. Enum values also complete in the `--flag=value` form, such as `exec --profile=re`. File-valued flags use the shell’s filename completion.
 
 ### Read-only LSP code intelligence
@@ -2026,8 +2031,13 @@ See [Deliverable Multi-Agent Batches](batch-delivery.md) and
 
 ## Script Mode
 
+**Compatibility only.** `universal-code help script` describes the old commands.
+`script new` creates a fixed template without calling a model; `script run`
+records a proposal, not an execution. To work with a coding agent instead,
+use a Thread (`universal-code help thread`). The Script profile itself is unchanged.
+
 ```powershell
-universal-code script new "parse pcap http token" --workspace demo
+universal-code script new "summarize project notes" --workspace demo
 universal-code script run scripts/<script-name>.py --workspace demo
 universal-code script run scripts/<script-name>.py --workspace demo --local --flag value
 universal-code script run scripts/<script-name>.py --workspace demo --idempotency-key <stable-key>
@@ -2038,6 +2048,9 @@ universal-code script run scripts/<script-name>.py --workspace demo --idempotenc
 `--idempotency-key` is optional but recommended for retryable clients. Repeating the same key and intent returns the original Mission/Run/Session/Process without a second budget charge or duplicate events. Reusing it with changed path, arguments, backend, scope, budget, or requester returns conflict exit code 4. Only a SHA-256 digest is stored. `--local` records intent for future Sandbox work; it does not execute locally. Use the printed Process ID with `tool show`, `tool approve`, or `tool deny`; approval completes as dry-run only.
 
 ## CTF Compatibility Scaffold (Optional Add-on)
+
+`universal-code help ctf` lists the retained commands. `ctf analyze` writes
+a local Markdown worksheet; it does not call a model or perform an analysis.
 
 > The commands below are retained for compatibility with the original scaffold. They do not provide automated CTF solving, scanning, exploitation, browser attack tooling, or host execution. CTF-specific development is currently deferred; future capabilities must arrive as separately reviewed add-ons through the generic Tool, Skill, Analyzer, Sandbox, and Report interfaces described in [Product Scope](PRODUCT_SCOPE.md).
 

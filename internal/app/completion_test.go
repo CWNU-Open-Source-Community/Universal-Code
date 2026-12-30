@@ -534,7 +534,7 @@ func TestCommandSubcommandsDocumented(t *testing.T) {
 			if !strings.Contains(spec.usage, sub) {
 				t.Errorf("subcommand %q of %q is missing from commandTable usage %q", sub, spec.name, spec.usage)
 			}
-			if !usageNotInHelp[spec.name] && !strings.Contains(help, sub) {
+			if !spec.compatibilityScaffold() && !usageNotInHelp[spec.name] && !strings.Contains(help, sub) {
 				t.Errorf("subcommand %q of %q is missing from printHelp output", sub, spec.name)
 			}
 		}
@@ -701,7 +701,7 @@ func TestRunSandboxCompletionCoversDispatchVocabulary(t *testing.T) {
 // usageNotInHelp lists commands whose canonical usage line is not printed
 // by printHelp: their usage lives in the command's own error output.
 var usageNotInHelp = map[string]bool{
-	"help": true, "completion": true,
+	"completion": true,
 }
 
 func TestCommandTableUsageMatchesHelp(t *testing.T) {
@@ -709,7 +709,7 @@ func TestCommandTableUsageMatchesHelp(t *testing.T) {
 	(&App{out: &out}).printHelp()
 	help := out.String()
 	for _, spec := range commandTable {
-		if usageNotInHelp[spec.name] {
+		if spec.compatibilityScaffold() || usageNotInHelp[spec.name] {
 			continue
 		}
 		if !strings.Contains(help, spec.usage) {
@@ -718,19 +718,84 @@ func TestCommandTableUsageMatchesHelp(t *testing.T) {
 	}
 }
 
-func TestCompleteListsAllCommandsForEmptyPrefix(t *testing.T) {
+func TestCompleteListsCommonCommandsForEmptyPrefix(t *testing.T) {
 	out, err := dispatchForOutput(t, "__complete", "")
 	if err != nil {
 		t.Fatalf("dispatch __complete: %v", err)
 	}
 	got := completionCandidatesFromOutput(t, out, ":4")
-	want := commandNames()
+	want := commonCommandNames()
 	if len(got) != len(want) {
 		t.Fatalf("got %d candidates, want %d: %v", len(got), len(want), got)
 	}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("candidate %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+// Exercise user-visible discovery, not just the command registry. A poisoned
+// home makes accidental store/provider initialization fail even without data.
+func TestLegacyScaffoldCommandDiscovery(t *testing.T) {
+	t.Setenv("UNIVERSAL_CODE_HOME", "must-not-open")
+	t.Setenv(completeProtocolEnvironment, "4")
+	run := func(args ...string) string {
+		t.Helper()
+		out, stderr, code := executeTestCommand(t, args...)
+		if code != 0 || stderr != "" {
+			t.Fatalf("%v exited %d, stderr=%q", args, code, stderr)
+		}
+		return out
+	}
+	for _, args := range [][]string{nil, {"help"}, {"-h"}, {"--help"}, {"help", "--help"}} {
+		out := run(args...)
+		if strings.Contains(out, "universal-code ctf ") || strings.Contains(out, "universal-code script ") ||
+			!strings.Contains(out, "universal-code thread create") {
+			t.Errorf("%v should list the live thread command but not compatibility scaffolds", args)
+		}
+	}
+	for _, command := range []string{"ctf", "script"} {
+		for _, words := range [][]string{{}, {"help"}} {
+			args := append([]string{"__complete"}, words...)
+			names := completionCandidatesFromOutput(t, run(append(args, "")...), ":4")
+			if slices.Contains(names, command) || !slices.Contains(names, "thread") {
+				t.Errorf("%v offered incorrect top-level commands: %v", args, names)
+			}
+			if got := completionCandidatesFromOutput(t, run(append(args, command)...), ":0"); len(got) != 0 {
+				t.Errorf("%v %s must not advertise a legacy command: %v", args, command, got)
+			}
+		}
+		if slices.Contains(suggestCommands(command+"x"), command) {
+			t.Errorf("typo suggestions still promote %q", command)
+		}
+	}
+	for _, tc := range []struct {
+		command, description, usage string
+		subs                        []string
+	}{
+		{"ctf", "worksheet", "ctf init|analyze|writeup", []string{"analyze", "init", "writeup"}},
+		{"script", "dry run", "script new|run", []string{"new", "run"}},
+	} {
+		out := run("help", tc.command)
+		if !strings.Contains(out, "Compatibility only") || !strings.Contains(out, tc.description) ||
+			!strings.Contains(out, tc.usage) {
+			t.Errorf("explicit %s help must explain the legacy behavior and syntax: %q", tc.command, out)
+		}
+		got := completionCandidatesFromOutput(t, run("__complete", tc.command, ""), ":4")
+		if !slices.Equal(got, tc.subs) {
+			t.Errorf("explicit %s subcommands changed: %v", tc.command, got)
+		}
+	}
+	// The Script profile is still live; hiding the similarly named command
+	// must not hide the flag value or the legacy parser's options.
+	for _, tc := range []struct{ args, want []string }{
+		{[]string{"exec", "--profile", "scr"}, []string{"script"}},
+		{[]string{"script", "run", "--loc"}, []string{"--local"}},
+	} {
+		got := completionCandidatesFromOutput(t, run(append([]string{"__complete"}, tc.args...)...), ":4")
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%v: got %v, want %v", tc.args, got, tc.want)
 		}
 	}
 }
