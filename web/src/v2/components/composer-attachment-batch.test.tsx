@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render as renderComponent, screen, waitFor } f
 import type { APIClient } from "../../api/client";
 import type { WorkspaceFileAttachment } from "../../api/file-attachments";
 import type { WorkspaceImageAttachment } from "../../api/image-attachments";
+import { v2AttachmentImportKey } from "../attachment-keys";
 import { V2RecoveryProvider } from "../recovery-storage";
 import { V2Composer } from "./composer";
 
@@ -37,6 +38,12 @@ function mount(selectedWorkspaceID = workspaceID) {
   </V2RecoveryProvider></QueryClientProvider>);
   return { client, queries, submit };
 }
+const pasteRoutes = ["paste event", "Ctrl+V", "Cmd+V"] as const;
+function startPaste(route: typeof pasteRoutes[number]) {
+  if (route !== "paste event") fireEvent.keyDown(screen.getByRole("textbox"), {
+    key: "v", ctrlKey: route === "Ctrl+V", metaKey: route === "Cmd+V",
+  });
+}
 function paste(file: File, text = "") {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", { value: { files: [file], items: [],
@@ -51,10 +58,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it("explains an unselected project without uploading or suppressing accompanying pasted text", () => {
+it.each(pasteRoutes)("explains an unselected project without suppressing accompanying text: %s", (route) => {
   const { client, queries, submit } = mount("");
   const input = screen.getByRole("textbox", { name: "开始新对话" });
   fireEvent.change(input, { target: { value: "保留正文" } });
+  startPaste(route);
   const event = paste(new File(["requirements"], "需求.txt", { type: "text/plain" }), "伴随文本");
   expect(event.defaultPrevented).toBe(false);
   expect(screen.getByRole("alert")).toHaveTextContent("先选择项目");
@@ -125,7 +133,7 @@ it("keeps both the attachment and formatted text when pasting into the rich edit
   queries.clear();
 });
 
-it("reports a second paste while busy and preserves the first batch plus continued typing", async () => {
+it.each(pasteRoutes)("reports a second paste while busy and preserves the first batch plus continued typing: %s", async (route) => {
   const { client, queries, submit } = mount();
   const first = new File(["first file"], "第一批.txt", { type: "text/plain" });
   const second = new File(["second file"], "第二批.txt", { type: "text/plain" });
@@ -136,9 +144,9 @@ it("reports a second paste while busy and preserves the first batch plus continu
   await waitFor(() => expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "开始新对话" }), { target: { value: "上传期间继续输入" } });
-  paste(second);
-  expect(await screen.findByRole("alert")).toHaveTextContent(/附件|上传/);
-  expect(screen.getByRole("alert")).toHaveTextContent(/稍后|等待|完成|正在|处理中/);
+  startPaste(route);
+  expect(paste(second).defaultPrevented).toBe(true);
+  expect(screen.getByRole("alert")).toHaveTextContent("上一批附件仍在保存，本次文件未加入");
   expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
   await act(async () => finish(receipt));
   await screen.findByRole("button", { name: "移除文件 第一批.txt" });
@@ -146,6 +154,19 @@ it("reports a second paste while busy and preserves the first batch plus continu
   expect(screen.getByRole("textbox", { name: "开始新对话" })).toHaveValue("上传期间继续输入");
   expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1);
   expect(submit).not.toHaveBeenCalled(); queries.clear();
+});
+
+it("does not revive a keyboard paste when another composer's import settles before the DOM event", async () => {
+  const { client, queries } = mount();
+  let saving = true;
+  queries.setQueryData(v2AttachmentImportKey(workspaceID, ""), { pending: () => saving });
+  startPaste("Ctrl+V");
+  saving = false;
+  paste(new File(["new bytes"], "new-file.txt", { type: "text/plain" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("本次文件未加入");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
+  queries.clear();
 });
 
 // Retain textarea coverage through the supported plain-text editing mode.

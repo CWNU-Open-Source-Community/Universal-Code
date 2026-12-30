@@ -30,6 +30,8 @@ import { v2AttachmentImportKey } from "../attachment-keys";
 import { usePromptHistory } from "../use-prompt-history";
 
 const maximumContentBytes = 16 * 1024;
+type FileImportBlock = "unavailable" | "no-project" | "busy";
+type ImportError = { kind: "admission" | "failure"; message: string };
 
 export const v2ComposerNotSubmitted = "not_submitted" as const;
 export type V2ComposerSubmitResult = void | typeof v2ComposerNotSubmitted;
@@ -87,9 +89,11 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const captureNativeImport = () => {
     const captured = managedDraft?.document.capture(managedDraft.scope, managedDraft.state.ref);
     return (incomingImages: WorkspaceImageAttachment[], incomingFiles: WorkspaceFileAttachment[]) => {
+      let added = false;
       const merge = <T extends { id: string }>(current: T[], incoming: T[], maximum: number) => {
         const next = [...current, ...incoming.filter((item) => !current.some(({ id }) => id === item.id))];
         if (next.length > maximum) throw new Error(t("附件数量超过上限：每条消息最多 4 张图片和 4 个文件。已保存的附件会保留，请先移除多余附件再加入。", "Each message supports up to 4 images and 4 files. Saved attachments are kept; remove extras before adding more."));
+        if (next.length > current.length) added = true;
         return next;
       };
       if (captured && managedDraft) {
@@ -102,44 +106,61 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         const nextFiles = merge(attachments.attachments, incomingFiles, maximumFileAttachments);
         images.update(() => nextImages); attachments.update(() => nextFiles);
       }
+      return added;
     };
   };
   const nativeClipboard = useNativeClipboard({ workspaceID, threadID, disabled: attachmentsDisabled,
     captureImport: captureNativeImport, onImported: (incomingImages, incomingFiles) => captureNativeImport()(incomingImages, incomingFiles) });
-  const pasteGesture = useRef<{ handled: boolean; plain: boolean; blocked: boolean } | null>(null);
+  const pasteGesture = useRef<{ handled: boolean; plain: boolean; blocked: FileImportBlock | null } | null>(null);
   useEffect(() => () => { pasteGesture.current = null; }, [workspaceID, threadID]);
   const composing = useRef(false);
   const attachmentPicker = useRef<HTMLInputElement>(null);
   const addTriggerRef = useRef<HTMLButtonElement>(null);
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
   const slashStorage = useRef<Storage | undefined>(getSafeLocalStorage());
-  const importStatus = useMemo(() => ({ busy: false, error: "", textNotice: "" }), [workspaceID, threadID]);
+  const importStatus = useMemo(() => ({ busy: false, error: null as ImportError | null, textNotice: "" }), [workspaceID, threadID]);
   const [, refreshImport] = useState(0);
   // The picker, DOM files and native paste share admission. This only gates a
   // new import; inspecting or settling a previously saved receipt stays usable.
-  const importsBlocked = () => attachmentsDisabled || !client.hasThreadControl || attachments.unreadable;
   const importsBusy = () => importStatus.busy || images.uploading || attachments.uploading || nativeClipboard.busy ||
     Boolean(queryClient.getQueryData<{ pending: () => boolean }>(v2AttachmentImportKey(workspaceID, threadID))?.pending());
-  const cannotStartImport = () => importsBlocked() || !workspaceID || importsBusy();
-  const pasteNativeFiles = () => {
-    if (!cannotStartImport() && !attachments.recheckRecovery().unreadable) void nativeClipboard.onPasteFallback();
+  const importBlock = (): FileImportBlock | null => {
+    if (attachmentsDisabled || !client.hasThreadControl || attachments.unreadable) return "unavailable";
+    if (!workspaceID) return "no-project";
+    return importsBusy() ? "busy" : null;
+  };
+  const cannotStartImport = () => importBlock() !== null;
+  const admitImport = (filesKnown: boolean, keydownBlock?: FileImportBlock | null) => {
+    // Never revive a gesture that started blocked. Otherwise recheck live
+    // admission and recovery before reading bytes or calling the desktop bridge.
+    const block = keydownBlock ?? importBlock();
+    if (!block) return !attachments.recheckRecovery().unreadable;
+    // A shortcut alone can be an ordinary text paste. Only explain a rejection
+    // when the picker, drop or DOM clipboard actually identifies files.
+    if (filesKnown && block !== "unavailable") {
+      importStatus.error = { kind: "admission", message: block === "no-project"
+        ? t("先选择项目，再粘贴或拖入附件；本次文件尚未加入。", "Choose a project before pasting or dropping attachments. These files have not been added.")
+        : t("上一批附件仍在保存，本次文件未加入；请完成后再次粘贴或拖入。", "The previous attachments are still saving. These files have not been added; paste or drop them again when saving finishes.") };
+      refreshImport((value) => value + 1);
+    }
+    return false;
+  };
+  const pasteNativeFiles = (filesKnown = false, keydownBlock?: FileImportBlock | null) => {
+    if (!admitImport(filesKnown, keydownBlock)) return;
+    const rejection = importStatus.error;
+    void nativeClipboard.onPasteFallback().then((added) => {
+      // Each rejection has its own identity, even if the next one has the same
+      // text. The captured importStatus belongs to this workspace and thread.
+      if (added && rejection?.kind === "admission" && importStatus.error === rejection) {
+        importStatus.error = null; refreshImport((value) => value + 1);
+      }
+    });
   };
   const latestNativePaste = useRef(pasteNativeFiles);
   useLayoutEffect(() => { latestNativePaste.current = pasteNativeFiles; });
-  const addFiles = async (input: File[]) => {
-    // Refuse the gesture now, before MIME inspection yields. Discarding a
-    // damaged receipt later must not revive a selection made while blocked.
-    if (!input.length || importsBlocked()) return;
-    if (!workspaceID) {
-      importStatus.error = t("先选择项目，再粘贴或拖入附件；本次文件尚未加入。", "Choose a project before pasting or dropping attachments. These files have not been added.");
-      refreshImport((value) => value + 1); return;
-    }
-    if (importsBusy()) {
-      importStatus.error = t("上一批附件仍在保存，本次文件未加入；请完成后再次粘贴或拖入。", "The previous attachments are still saving. These files have not been added; paste or drop them again when saving finishes.");
-      refreshImport((value) => value + 1); return;
-    }
-    if (attachments.recheckRecovery().unreadable) return;
-    importStatus.busy = true; importStatus.error = ""; refreshImport((value) => value + 1);
+  const addFiles = async (input: File[], keydownBlock?: FileImportBlock | null) => {
+    if (!input.length || !admitImport(true, keydownBlock)) return;
+    importStatus.busy = true; importStatus.error = null; refreshImport((value) => value + 1);
     // The live getter stays accurate if the composer unmounts during an upload.
     queryClient.setQueryData(v2AttachmentImportKey(workspaceID, threadID), { pending: () => importStatus.busy });
     try {
@@ -150,7 +171,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (attachments.recheckRecovery().unreadable) return;
       await images.add(selected.filter((file) => acceptedImageTypes.includes(file.type)), captured);
       await attachments.add(selected.filter((file) => !acceptedImageTypes.includes(file.type)), captured);
-    } catch (failure) { importStatus.error = failure instanceof Error ? failure.message : t("附件未加入", "Attachments were not added"); }
+    } catch (failure) { importStatus.error = { kind: "failure", message: failure instanceof Error ? failure.message : t("附件未加入", "Attachments were not added") }; }
     finally { importStatus.busy = false; refreshImport((value) => value + 1); }
   };
   const imageCapability = useV2ImageCapability(client, threadID, pendingModelRoute, images.images.length > 0, runActive);
@@ -246,7 +267,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (currentScope.current === scope && currentContentRef.current !== original && currentContentRef.current !== "") {
         importStatus.textNotice = t("附件已保存；上传期间修改过的正文已保留。", "Attachment saved. Edits made during upload have been kept.");
       }
-    } catch (failure) { importStatus.error = failure instanceof Error ? failure.message : t("文本附件未保存", "Text attachment was not saved"); }
+    } catch (failure) { importStatus.error = { kind: "failure", message: failure instanceof Error ? failure.message : t("文本附件未保存", "Text attachment was not saved") }; }
     finally { importStatus.busy = false; refreshImport((value) => value + 1); }
   };
   const restoreTextAttachment = (file: WorkspaceFileAttachment, text: string) => {
@@ -355,7 +376,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (!event.nativeEvent.isComposing && !event.altKey &&
         ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v" || event.shiftKey && event.key === "Insert")) {
-      const blocked = cannotStartImport() || (desktopClipboardFilesAvailable() && attachments.recheckRecovery().unreadable);
+      const blocked = importBlock() ?? (desktopClipboardFilesAvailable() && attachments.recheckRecovery().unreadable ? "unavailable" : null);
       const gesture = { handled: false, blocked, plain: event.shiftKey && event.key.toLowerCase() === "v" };
       pasteGesture.current = gesture;
       // Let WebView perform its normal edit/undo first. A DOM FileList wins;
@@ -452,10 +473,10 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (pasteGesture.current) pasteGesture.current.handled = true;
       // The editor retains accompanying text and its undo entry.
       if (!event.clipboardData.getData?.("text/plain")) event.preventDefault();
-      if (!pasteGesture.current?.blocked) void addFiles(files);
+      void addFiles(files, pasteGesture.current?.blocked);
     } else if (Array.from(event.clipboardData.types ?? []).includes("Files") && desktopClipboardFilesAvailable()) {
       if (pasteGesture.current) pasteGesture.current.handled = true;
-      if (!pasteGesture.current?.blocked) pasteNativeFiles();
+      pasteNativeFiles(true, pasteGesture.current?.blocked);
     }
   }} onDropCapture={(event) => {
     const files = clipboardFiles(event.dataTransfer);
@@ -579,7 +600,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     {images.error && <p className="v2-composer-error" role="alert">{images.error}</p>}
     {attachments.notice}
     {nativeClipboard.notice}
-    {(attachments.error || importStatus.error) && <p className="v2-composer-error" role="alert">{attachments.error || importStatus.error}</p>}
+    {(attachments.error || importStatus.error?.message) && <p className="v2-composer-error" role="alert">{attachments.error || importStatus.error?.message}</p>}
     {error && !presentedSubmissionErrors.some((input) => input.threadID === threadID &&
       input.workspaceID === workspaceID && input.operationKey === error.operationKey) &&
       <p className="v2-composer-error" role="alert">{localUIMessage(error.message, t)}</p>}
