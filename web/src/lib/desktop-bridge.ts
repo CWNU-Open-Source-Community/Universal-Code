@@ -5,6 +5,7 @@ import type { PluginSkillInstallView, ProjectlessDirectory, SkillPackageInventor
 import { validImageAttachments, type WorkspaceImageAttachment } from "../api/image-attachments";
 import { validFileAttachments, type WorkspaceFileAttachment } from "../api/file-attachments";
 import { validVerificationFeatureReadiness, type VerificationFeatureReadiness } from "../api/verification-readiness";
+import { validWorkspaceID } from "./desktop-workspace-id";
 import type { SharedBrowserBridge } from "./desktop-shared-browser";
 
 export const desktopConnectionProtocol = "desktop_connection_bootstrap.v1";
@@ -1578,10 +1579,6 @@ function boundedText(value: unknown, minimum: number, maximum: number): value is
 
 function validToken(value: unknown): value is string {
   return boundedText(value, 32, 512) && !/\s/u.test(value);
-}
-
-function validWorkspaceID(value: unknown): value is string {
-  return boundedText(value, 1, 256) && !/[\s\u0000-\u001f\u007f]/u.test(value);
 }
 
 function validLauncherID(value: unknown): value is string {

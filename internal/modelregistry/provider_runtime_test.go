@@ -20,6 +20,25 @@ type capturedCustomProviderRequest struct {
 	body          map[string]any
 }
 
+// Only the DeepSeek Messages search adapter reconciles its auxiliary-turn
+// default. The shared runtime must still reject even identical existing keys.
+func TestProviderRequestRuntimeRejectsIdenticalHarnessFields(t *testing.T) {
+	for _, field := range []string{"thinking", "metadata"} {
+		t.Run(field, func(t *testing.T) {
+			definition := validCustomDefinition("http://127.0.0.1/v1/messages")
+			definition.AdvancedConfig = json.RawMessage(`{"request_body":{"` + field + `":{"type":"disabled"}}}`)
+			runtime, err := NewProviderRequestRuntime(definition, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := map[string]any{field: map[string]any{"type": "disabled"}}
+			if err := runtime.Apply("", nil, body); err == nil {
+				t.Fatalf("generic runtime accepted collision on %q", field)
+			}
+		})
+	}
+}
+
 func TestCustomProviderAdvancedConfigEntersRequestsWithDynamicCredential(t *testing.T) {
 	captured := make(chan capturedCustomProviderRequest, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter,

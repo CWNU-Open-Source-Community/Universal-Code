@@ -126,7 +126,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   };
   const latestNativePaste = useRef(pasteNativeFiles);
   useLayoutEffect(() => { latestNativePaste.current = pasteNativeFiles; });
-  const addFiles = async (input: File[]) => {
+  const addFiles = async (input: File[], blockedAtKeyDown = false) => {
     // Refuse the gesture now, before MIME inspection yields. Discarding a
     // damaged receipt later must not revive a selection made while blocked.
     if (!input.length || importsBlocked()) return;
@@ -138,7 +138,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       importStatus.error = t("上一批附件仍在保存，本次文件未加入；请完成后再次粘贴或拖入。", "The previous attachments are still saving. These files have not been added; paste or drop them again when saving finishes.");
       refreshImport((value) => value + 1); return;
     }
-    if (attachments.recheckRecovery().unreadable) return;
+    // Report current DOM rejections above, but never revive a gesture blocked at keydown.
+    if (blockedAtKeyDown || attachments.recheckRecovery().unreadable) return;
     importStatus.busy = true; importStatus.error = ""; refreshImport((value) => value + 1);
     // The live getter stays accurate if the composer unmounts during an upload.
     queryClient.setQueryData(v2AttachmentImportKey(workspaceID, threadID), { pending: () => importStatus.busy });
@@ -452,7 +453,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (pasteGesture.current) pasteGesture.current.handled = true;
       // The editor retains accompanying text and its undo entry.
       if (!event.clipboardData.getData?.("text/plain")) event.preventDefault();
-      if (!pasteGesture.current?.blocked) void addFiles(files);
+      void addFiles(files, pasteGesture.current?.blocked);
     } else if (Array.from(event.clipboardData.types ?? []).includes("Files") && desktopClipboardFilesAvailable()) {
       if (pasteGesture.current) pasteGesture.current.handled = true;
       if (!pasteGesture.current?.blocked) pasteNativeFiles();

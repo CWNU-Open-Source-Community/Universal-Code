@@ -421,6 +421,27 @@ function nativeBridge() {
   return { paste, inspect };
 }
 
+it("does not revive a DOM file gesture after discarding a damaged record; a fresh paste imports exactly once", async () => {
+  const { paste } = nativeBridge(), { client, key, page } = await mountWithPendingFile();
+  const input = screen.getByRole("textbox");
+  const file = new File(["new bytes"], "new-file.txt", { type: "text/plain" });
+  const data = { files: [file], items: [], types: ["Files"], getData: () => "" };
+  localStorage.setItem(key, "{"); notifyStorage(key);
+  fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+  fireEvent.click(screen.getByRole("button", { name: "丢弃文件上传记录" }));
+  fireEvent.paste(input, { clipboardData: data });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(1); // original upload only
+  expect(paste).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+  fireEvent.paste(input, { clipboardData: data });
+  await screen.findByRole("button", { name: "移除文件 new-file.txt" });
+  expect(client.uploadWorkspaceFile).toHaveBeenCalledTimes(2);
+  expect(paste).not.toHaveBeenCalled();
+  page.queries.clear();
+});
+
 it.each(["DOM Files without File objects", "keyboard fallback", "paste menu"] as const)(
   "does not start native clipboard import with a damaged file journal: %s", async (route) => {
     const { paste } = nativeBridge();

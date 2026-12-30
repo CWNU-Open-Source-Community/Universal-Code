@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { updateBrowserStorageRecord } from "../lib/browser-storage-record";
+import { validWorkspaceID } from "../lib/desktop-workspace-id";
 import { formatWorkspacePathLabel } from "../lib/format";
 import type { LocaleText } from "../lib/locale";
 import { useConnectionStore } from "../state/connection";
@@ -204,8 +205,10 @@ function sanitizeThreadState(raw: unknown): ThreadWorkspaceState | null {
     ? lastFileCandidate : fallbackFileTab;
   const width = typeof candidate.width === "number" && Number.isFinite(candidate.width)
     ? clampWorkspaceWidth(candidate.width) : defaultWorkspaceWidth;
-  const terminalSessionID = typeof candidate.terminalSessionID === "string" ? candidate.terminalSessionID : "";
-  const hadTerminalSession = Boolean(candidate.hadTerminalSession || terminalSessionID);
+  const savedSessionID = typeof candidate.terminalSessionID === "string" ? candidate.terminalSessionID : "";
+  // Never repair an opaque ID by trimming it: it could refer to another PTY. Keep the explicit Restart action.
+  const terminalSessionID = validWorkspaceID(savedSessionID) ? savedSessionID : "";
+  const hadTerminalSession = Boolean(candidate.hadTerminalSession || savedSessionID);
   const terminalShellName = typeof candidate.terminalShellName === "string" && candidate.terminalShellName
     ? candidate.terminalShellName : undefined;
   const notice = typeof candidate.notice === "string" && candidate.notice
