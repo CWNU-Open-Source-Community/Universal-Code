@@ -23,7 +23,9 @@ body:
     id: surface
     attributes:
       label: Relevant surface
-      description: Select every interface or subsystem the proposal is expected to affect.
+      description: |
+        Select the interfaces directly affected. A Desktop or Web feature does not need a TUI equivalent. The CLI is active; the [Bubble Tea TUI](https://github.com/CWNU-Open-Source-Community/Universal-Code/blob/main/docs/convergence/surface-inventory.md#bubble-tea-tui) is maintenance-only.
+        For an existing TUI regression, use the [bug report](https://github.com/CWNU-Open-Source-Community/Universal-Code/issues/new?template=bug_report.yml) (use the [Security page](https://github.com/CWNU-Open-Source-Community/Universal-Code/security) for sensitive reports). A new TUI workflow requires an explicit tier promotion before implementation.
       multiple: true
       options:
         - CLI

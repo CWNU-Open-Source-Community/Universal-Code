@@ -142,6 +142,14 @@ cd ..
 
 ---
 
+## 新改动应该落在哪个界面？
+
+桌面/Web 新增一个交互，不需要在 Bubble Tea TUI 实现同款，也不以 TUI 功能对齐作为桌面功能的验收条件。按使用场景选入口：图形交互优先放在线程工作台，需要命令行自动化时使用仍在活跃维护的 CLI。普通 CLI 和 `universal-code tui` 是两个不同的入口。
+
+TUI 继续支持已有的操作，例如重新打开 Run、用 F3 查看或撤回符合条件的待发消息、用 Ctrl+X 请求取消当前模型调用。修改这些共享行为时，仍要验证既有的[终端操作契约](docs/usage.md#tui)；不因 TUI 处于维护期而跳过相应回归测试。
+
+[TUI 的支持记录](docs/convergence/surface-inventory.md#bubble-tea-tui)只接受安全、兼容性、数据丢失和严重缺陷修复。若确实需要增加新的 TUI 工作流，先按同一清单的[准入要求](docs/convergence/surface-inventory.md#entry-criteria)提出升级为 `active` 的决策，而不是在桌面功能 PR 里顺带实现。
+
 ## 运行测试与质量检查
 
 在提交 Pull Request 前，请确保相关测试均能本地通过：
