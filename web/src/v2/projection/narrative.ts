@@ -436,18 +436,20 @@ export function projectThreadNarrative(
         }
       }
       const previous = result.at(-1);
+      // A group starts with its first ID; only rows with the same final/non-final
+      // status join it. Its first ID is therefore sufficient for the boundary.
       if (previous?.kind === "assistant" && !previous.provisional && !item.provisional && previous.runId === item.run_id &&
         previous.task?.id === taskFields.task?.id &&
-        Boolean(previous.task?.finalMessageID && (previous.messageIDs ?? [previous.id]).includes(previous.task.finalMessageID)) ===
+        Boolean(previous.task?.finalMessageID && previous.id === previous.task.finalMessageID) ===
           Boolean(taskFields.task?.finalMessageID && item.id === taskFields.task.finalMessageID)) {
         // A Supervisor may emit the same final answer again while closing its
         // synthetic continuation turn. Keep distinct progress updates, but do
         // not show an identical durable answer twice in the conversation.
         if (previous.text !== text) {
           previous.text = `${previous.text}\n\n${text}`;
-          previous.textMessageIDs = [...(previous.textMessageIDs ?? [previous.id]), item.id];
+          (previous.textMessageIDs ??= [previous.id]).push(item.id);
         }
-        previous.messageIDs = [...(previous.messageIDs ?? [previous.id]), item.id];
+        (previous.messageIDs ??= [previous.id]).push(item.id);
         previous.branchSourceID = branchSourceID;
         previous.changeSourceID ??= changeSourceID;
         // First-seen attribution wins for a repeated Supervisor closing reply,
