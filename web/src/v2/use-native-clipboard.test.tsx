@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import type { RenderOptions } from "@testing-library/react";
 import { LocaleProvider } from "../lib/locale";
-import { act, fireEvent, render as renderComponent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { V2RecoveryProvider } from "./recovery-storage";
 import { useNativeClipboard } from "./use-native-clipboard";
@@ -16,11 +16,14 @@ function native() {
   return { paste, inspect };
 }
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
-function Harness({ workspaceID = "workspace-a", onImported = vi.fn(), captureImport }: { workspaceID?: string; onImported?: (images: unknown[], files: unknown[]) => void; captureImport?: () => (images: unknown[], files: unknown[]) => void }) {
+type TestImport = (images: unknown[], files: unknown[]) => boolean;
+function Harness({ workspaceID = "workspace-a", onImported = vi.fn(() => true), captureImport, onSettled }: {
+  workspaceID?: string; onImported?: TestImport; captureImport?: () => TestImport; onSettled?: (added: boolean) => void;
+}) {
   const input = useNativeClipboard({ workspaceID, threadID: "thread-a", onImported, captureImport });
-  return <><button onClick={() => void input.onPasteFallback()} disabled={input.busy}>粘贴文件</button><span>{input.pending ? "存在待核对" : "没有待核对"}</span>{input.notice}</>;
+  return <><button onClick={() => void input.onPasteFallback().then(onSettled)} disabled={input.busy}>粘贴文件</button><span>{input.pending ? "存在待核对" : "没有待核对"}</span>{input.notice}</>;
 }
-const app = (workspaceID = "workspace-a", onImported = vi.fn()) => <V2RecoveryProvider client={{ baseURL: "http://native-test/api/v1" }} scopeID="clipboard-db"><Harness workspaceID={workspaceID} onImported={onImported} /></V2RecoveryProvider>;
+const app = (workspaceID = "workspace-a", onImported: TestImport = vi.fn(() => true), onSettled?: (added: boolean) => void) => <V2RecoveryProvider client={{ baseURL: "http://native-test/api/v1" }} scopeID="clipboard-db"><Harness workspaceID={workspaceID} onImported={onImported} onSettled={onSettled} /></V2RecoveryProvider>;
 const savedRecords = () => Object.keys(localStorage).filter((key) => decodeURIComponent(key).includes("native-clipboard:")).map((key) => ({ key, value: JSON.parse(localStorage.getItem(key)!).value }));
 beforeEach(() => localStorage.clear());
 afterEach(() => { delete window.go; vi.restoreAllMocks(); });
@@ -117,6 +120,141 @@ it("a late observation does not reset another window's already-added receipt mar
   expect(savedRecords()[0].value.added).toBe(true);
   expect(screen.queryByText("加入已保存的附件")).not.toBeInTheDocument();
   expect(screen.getByText("已加入找到的附件，原批次是否完整仍待确认。核对附件列表后，可点击“结束本次粘贴核对”。")).toBeInTheDocument();
+});
+
+const anotherFile = { ...file, id: "attachment-two", name: "notes.md", sha256: "c".repeat(64) };
+async function peerAddsPartial(imported = vi.fn(() => true)) {
+  const { paste, inspect } = native(), reply = deferred<unknown>(), settled = vi.fn();
+  paste.mockReturnValue(reply.promise);
+  render(app("workspace-a", imported, settled));
+  fireEvent.click(screen.getByText("粘贴文件"));
+  const peerImported = vi.fn(() => true), peer = render(app("workspace-a", peerImported));
+  fireEvent.click(await within(peer.container).findByText("加入已保存的附件"));
+  expect(peerImported).toHaveBeenCalledExactlyOnceWith([], [file]);
+  expect(savedRecords()[0].value.added).toBe(true);
+  expect(inspect).toHaveBeenCalledExactlyOnceWith(paste.mock.calls[0][0]);
+  return { paste, inspect, reply, imported, settled, peer };
+}
+
+it("a late original reply does not reapply a peer-acknowledged receipt or signal a new addition", async () => {
+  const { reply, imported, settled } = await peerAddsPartial();
+  await act(async () => reply.resolve(result()));
+  expect(imported).not.toHaveBeenCalled();
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(savedRecords()).toHaveLength(0);
+});
+
+it("keeps only the unacknowledged final files recoverable when the original draft cannot accept them", async () => {
+  const imported = vi.fn((): boolean => { throw new Error("draft is full"); });
+  const { paste, inspect, reply, settled } = await peerAddsPartial(imported);
+  await act(async () => reply.resolve(result({ attachments: [file, anotherFile] })));
+  expect(imported).toHaveBeenCalledExactlyOnceWith([], [anotherFile]);
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  const retry = vi.fn(() => true), next = render(app("workspace-a", retry));
+  fireEvent.click(await within(next.container).findByText("加入已保存的附件"));
+  expect(retry).toHaveBeenCalledExactlyOnceWith([], [anotherFile]);
+  expect(savedRecords()).toHaveLength(0);
+  expect(paste).toHaveBeenCalledTimes(1);
+  expect(inspect).toHaveBeenCalledTimes(1);
+});
+
+it("does not discard an unadded partial receipt when the late final result contradicts it", async () => {
+  const { paste } = native(), reply = deferred<unknown>(), imported = vi.fn(() => true), settled = vi.fn();
+  paste.mockReturnValue(reply.promise);
+  render(app("workspace-a", imported, settled));
+  fireEvent.click(screen.getByText("粘贴文件"));
+  const peerImported = vi.fn(() => true), peer = render(app("workspace-a", peerImported));
+  await within(peer.container).findByText("加入已保存的附件");
+  const observed = savedRecords()[0];
+  await act(async () => reply.resolve(result({ status: "empty", attachments: [] })));
+  expect(imported).not.toHaveBeenCalled();
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(savedRecords()).toEqual([observed]);
+  fireEvent.click(within(peer.container).getByText("加入已保存的附件"));
+  expect(peerImported).toHaveBeenCalledExactlyOnceWith([], [file]);
+});
+
+it("does not mark a newly observed image as added just because a peer previously added a file with the same ID", async () => {
+  const { paste, inspect, reply, imported, settled } = await peerAddsPartial();
+  const image = { id: file.id, workspace_id: "workspace-a", name: "chart.png", sha256: "d".repeat(64), byte_size: 9,
+    mime_type: "image/png", width: 1, height: 1 };
+  inspect.mockResolvedValue(result({ status: "partial", batch_complete: false, images: [image] }));
+  const peerImported = vi.fn(() => true), third = render(app("workspace-a", peerImported));
+  const page = within(third.container);
+  fireEvent.click(await page.findByText("加入已保存的附件"));
+  expect(peerImported).toHaveBeenCalledExactlyOnceWith([image], []);
+  await act(async () => reply.resolve(result({ images: [image] })));
+  expect(imported).not.toHaveBeenCalled();
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(savedRecords()).toHaveLength(0);
+  expect(paste).toHaveBeenCalledTimes(1);
+  expect(inspect).toHaveBeenCalledTimes(2);
+});
+
+it("a stale Finish button cannot discard an unseen final receipt after the original draft rejects it", async () => {
+  const original = vi.fn((): boolean => { throw new Error("draft is full"); });
+  const { reply, peer } = await peerAddsPartial(original);
+  const display = within(peer.container), finish = display.getByText("结束本次粘贴核对");
+  await act(async () => reply.resolve(result({ attachments: [file, anotherFile] })));
+  const saved = savedRecords();
+  expect(saved).toHaveLength(1);
+  fireEvent.click(finish);
+  expect(savedRecords()).toEqual(saved);
+  expect(display.getByText("加入已保存的附件")).toBeEnabled();
+  expect(display.getByText("notes.md")).toBeInTheDocument();
+  expect(display.queryByText("requirements.md")).not.toBeInTheDocument();
+});
+
+it("does not report success if the journal was dismissed while the draft callback ran", async () => {
+  native();
+  const settled = vi.fn(), imported = vi.fn(() => {
+    localStorage.removeItem(savedRecords()[0].key);
+    return true;
+  });
+  render(app("workspace-a", imported, settled));
+  await act(async () => fireEvent.click(screen.getByText("粘贴文件")));
+  expect(imported).toHaveBeenCalledExactlyOnceWith([], [file]);
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(savedRecords()).toHaveLength(0);
+});
+
+it("does not apply a receipt or repair bytes with an invalid partial acknowledgement", async () => {
+  const { reply, imported, settled } = await peerAddsPartial();
+  const entry = savedRecords()[0];
+  const damaged = JSON.stringify({ version: "v2_recovery.v1", value: { ...entry.value, addedIDs: ["file:not-in-this-receipt"] } });
+  localStorage.setItem(entry.key, damaged);
+  await act(async () => reply.resolve(result({ attachments: [file, anotherFile] })));
+  expect(imported).not.toHaveBeenCalled();
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(localStorage.getItem(entry.key)).toBe(damaged);
+});
+
+it("applies both the observed-but-unadded file and the new one when a full reply confirms both", async () => {
+  const { paste } = native(), reply = deferred<unknown>(), imported = vi.fn(() => true), settled = vi.fn();
+  paste.mockReturnValue(reply.promise);
+  render(app("workspace-a", imported, settled));
+  fireEvent.click(screen.getByText("粘贴文件"));
+  const peer = render(app());
+  await within(peer.container).findByText("加入已保存的附件");
+  await act(async () => reply.resolve(result({ attachments: [file, anotherFile] })));
+  expect(imported).toHaveBeenCalledExactlyOnceWith([], [file, anotherFile]);
+  expect(settled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(savedRecords()).toHaveLength(0);
+});
+
+it.each(["removed", "replaced"])("does not revive a %s journal entry on late completion", async (change) => {
+  const { paste } = native(), reply = deferred<unknown>(), imported = vi.fn(() => true), settled = vi.fn();
+  paste.mockReturnValue(reply.promise);
+  render(app("workspace-a", imported, settled));
+  fireEvent.click(screen.getByText("粘贴文件"));
+  const original = savedRecords()[0];
+  if (change === "removed") localStorage.removeItem(original.key);
+  else localStorage.setItem(original.key, JSON.stringify({ version: "v2_recovery.v1", value: { ...original.value, createdAt: new Date(0).toISOString() } }));
+  const before = localStorage.getItem(original.key);
+  await act(async () => reply.resolve(result()));
+  expect(settled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(imported).not.toHaveBeenCalled();
+  expect(localStorage.getItem(original.key)).toBe(before);
 });
 
 function render(ui: ReactElement, options?: RenderOptions) {

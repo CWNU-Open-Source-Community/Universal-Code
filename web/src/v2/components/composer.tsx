@@ -89,9 +89,11 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const captureNativeImport = () => {
     const captured = managedDraft?.document.capture(managedDraft.scope, managedDraft.state.ref);
     return (incomingImages: WorkspaceImageAttachment[], incomingFiles: WorkspaceFileAttachment[]) => {
+      let added = false;
       const merge = <T extends { id: string }>(current: T[], incoming: T[], maximum: number) => {
         const next = [...current, ...incoming.filter((item) => !current.some(({ id }) => id === item.id))];
         if (next.length > maximum) throw new Error(t("附件数量超过上限：每条消息最多 4 张图片和 4 个文件。已保存的附件会保留，请先移除多余附件再加入。", "Each message supports up to 4 images and 4 files. Saved attachments are kept; remove extras before adding more."));
+        if (next.length > current.length) added = true;
         return next;
       };
       if (captured && managedDraft) {
@@ -104,6 +106,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         const nextFiles = merge(attachments.attachments, incomingFiles, maximumFileAttachments);
         images.update(() => nextImages); attachments.update(() => nextFiles);
       }
+      return added;
     };
   };
   const nativeClipboard = useNativeClipboard({ workspaceID, threadID, disabled: attachmentsDisabled,

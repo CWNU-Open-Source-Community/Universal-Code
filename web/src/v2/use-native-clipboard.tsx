@@ -15,32 +15,64 @@ interface NativePasteIntent {
   result?: DesktopClipboardFilesResult;
   observation?: boolean;
   added?: boolean;
+  // Only present when a later receipt has both acknowledged and new items.
+  addedIDs?: string[];
 }
 interface NativeClipboardProps {
   workspaceID: string;
   threadID?: string;
   disabled?: boolean;
-  onImported: (images: WorkspaceImageAttachment[], attachments: WorkspaceFileAttachment[]) => void;
-  captureImport?: () => (images: WorkspaceImageAttachment[], attachments: WorkspaceFileAttachment[]) => void;
+  onImported: (images: WorkspaceImageAttachment[], attachments: WorkspaceFileAttachment[]) => boolean;
+  captureImport?: () => NativeClipboardProps["onImported"];
 }
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const identity = (value: unknown): value is string => typeof value === "string" && /^[\w.-]{1,256}$/u.test(value);
 const errorText = (error: unknown, t: LocaleText) => error instanceof Error && error.message ? error.message : t("原生粘贴结果暂时无法确认，请保留原记录。", "Native paste is unconfirmed. Keep the original record.");
+
+type Receipts = Pick<DesktopClipboardFilesResult, "images" | "attachments">;
+const receiptIDs = ({ images, attachments }: Receipts) =>
+  [...images.map(({ id }) => `image:${id}`), ...attachments.map(({ id }) => `file:${id}`)];
+const acknowledgedIDs = (intent: NativePasteIntent) => intent.added && intent.result ? intent.addedIDs ?? receiptIDs(intent.result) : [];
+function remaining(intent: NativePasteIntent): Receipts {
+  const done = new Set(acknowledgedIDs(intent));
+  return { images: intent.result?.images.filter(({ id }) => !done.has(`image:${id}`)) ?? [],
+    attachments: intent.result?.attachments.filter(({ id }) => !done.has(`file:${id}`)) ?? [] };
+}
+function containsReceipts(next: Receipts, previous: Receipts) {
+  const covers = (items: Array<{ id: string; sha256: string; byte_size: number }>, old: typeof items) =>
+    old.every((item) => items.some((candidate) => candidate.id === item.id && candidate.sha256 === item.sha256 && candidate.byte_size === item.byte_size));
+  return covers(next.images, previous.images) && covers(next.attachments, previous.attachments);
+}
+
+// Observations may arrive in either order. A reply can extend known receipts,
+// never retract them or transfer an acknowledgement to a newly discovered ID.
+function extendReceipt(current: NativePasteIntent, result: DesktopClipboardFilesResult, observation: boolean): NativePasteIntent | null {
+  if (current.result && (!current.observation || !containsReceipts(result, current.result))) return null;
+  const added = acknowledgedIDs(current);
+  return { ...current, result, observation, addedIDs: added.length > 0 && added.length < receiptIDs(result).length ? added : undefined };
+}
 
 function readIntents(store: V2RecoveryStore | null, prefix: string, workspaceID: string, threadID: string, t: LocaleText): { entries: Array<[string, NativePasteIntent]>; error: string | null } {
   if (!store) return { entries: [], error: null };
   const entries: Array<[string, NativePasteIntent]> = [];
   let invalid = false;
   for (const [key, value] of store.entries<unknown>(prefix)) {
-    let valid = record(value) && Object.keys(value).every((field) => ["version", "workspaceID", "threadID", "operationKey", "createdAt", "result", "observation", "added"].includes(field)) &&
+    let valid = record(value) && Object.keys(value).every((field) => ["version", "workspaceID", "threadID", "operationKey", "createdAt", "result", "observation", "added", "addedIDs"].includes(field)) &&
       value.version === "v2_native_clipboard_recovery.v1" && value.workspaceID === workspaceID && value.threadID === threadID &&
       identity(value.operationKey) && value.operationKey.length >= 16 && key === prefix + value.operationKey &&
       typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt)) &&
       (value.observation === undefined || typeof value.observation === "boolean") && (value.added === undefined || typeof value.added === "boolean");
+    let result: DesktopClipboardFilesResult | undefined;
     if (valid && record(value) && value.result !== undefined) {
-      try { parseDesktopClipboardFilesResult(value.result, workspaceID, value.observation === true); } catch { valid = false; }
+      try { result = parseDesktopClipboardFilesResult(value.result, workspaceID, value.observation === true); } catch { valid = false; }
     }
-    if (valid && record(value) && value.added === true && value.result === undefined) valid = false;
+    if (valid && record(value) && (value.added === true || value.addedIDs !== undefined)) {
+      const ids = result ? receiptIDs(result) : [];
+      const addedIDs = value.addedIDs;
+      valid = value.added === true && ids.length > 0 && (addedIDs === undefined || (Array.isArray(addedIDs) &&
+        addedIDs.length > 0 && addedIDs.length < ids.length && new Set(addedIDs).size === addedIDs.length &&
+        addedIDs.every((id) => typeof id === "string" && ids.includes(id))));
+    }
     if (!valid) { store.reject(key); invalid = true; } else entries.push([key, value as unknown as NativePasteIntent]);
   }
   try { store.assertReadable(prefix); } catch (error) { return { entries, error: errorText(error, t) }; }
@@ -60,9 +92,10 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
   const entryKey = state.entries.map(([key]) => key).join("|");
   useEffect(() => store?.subscribePrefix?.(scope.prefix, redraw), [store, scope]);
 
-  const stillSaved = (key: string, intent: NativePasteIntent) => {
-    const current = readIntents(store, scope.prefix, workspaceID, threadID, t);
-    return !current.error && current.entries.some(([savedKey, saved]) => savedKey === key && saved.operationKey === intent.operationKey);
+  const currentIntent = (key: string, intent: NativePasteIntent) => {
+    const latest = readIntents(store, scope.prefix, workspaceID, threadID, t);
+    return latest.error ? undefined : latest.entries.find(([savedKey, saved]) =>
+      savedKey === key && saved.operationKey === intent.operationKey && saved.createdAt === intent.createdAt)?.[1];
   };
   useEffect(() => {
     if (!store || !available || state.error) return;
@@ -70,11 +103,9 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
       if (scope.busy.has(key) || scope.observed.has(key) || (intent.result && !intent.observation)) continue;
       scope.observed.add(key); scope.busy.add(key); redraw();
       void inspectDesktopClipboardFiles(workspaceID, intent.operationKey).then((result) => {
-        const latest = readIntents(store, scope.prefix, workspaceID, threadID, t);
-        const current = !latest.error && latest.entries.find(([savedKey, saved]) => savedKey === key && saved.operationKey === intent.operationKey)?.[1];
-        // A different window may already have added the saved receipts, or the
-        // original paste may have returned while this observation was pending.
-        if (current && !(current.result && !current.observation)) store.write(key, { ...current, result, observation: true });
+        const current = currentIntent(key, intent);
+        const saved = current && extendReceipt(current, result, true);
+        if (saved) store.write(key, saved);
       }).catch((error) => { scope.error = errorText(error, t); }).finally(() => { scope.busy.delete(key); redraw(); });
     }
     // Scope objects keep late replies/errors attached to their original page.
@@ -83,15 +114,24 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
   }, [store, scope, available, entryKey]);
 
   const addSaved = (key: string, intent: NativePasteIntent, callback = onImported) => {
-    if (!store || !intent.result || intent.added) return false;
-    const latest = readIntents(store, scope.prefix, workspaceID, threadID, t);
-    const current = !latest.error && latest.entries.find(([savedKey, saved]) => savedKey === key && saved.operationKey === intent.operationKey)?.[1];
-    if (!current || current.added) return false;
-    callback(intent.result.images, intent.result.attachments);
-    const saved = { ...intent, added: true };
-    store.write(key, saved);
-    if (intent.result.batch_complete) store.remove(key);
-    return true;
+    const current = currentIntent(key, intent);
+    if (!store || !current?.result || !intent.result) return false;
+    const pending = remaining(current);
+    // A stale button must not add files that weren't shown when it was clicked.
+    if (!containsReceipts(remaining(intent), pending) || !(pending.images.length || pending.attachments.length)) return false;
+    const added = callback(pending.images, pending.attachments);
+    // Draft persistence and journal settlement are separate writes. Do not
+    // recreate a record explicitly dismissed or replaced during the callback.
+    const latest = currentIntent(key, current);
+    if (!latest?.result || !containsReceipts(latest.result, current.result)) return false;
+    const done = new Set(acknowledgedIDs(latest));
+    const applied = receiptIDs(pending).filter((id) => !done.has(id));
+    if (!applied.length) return false;
+    for (const id of applied) done.add(id);
+    const allAdded = done.size === receiptIDs(latest.result).length;
+    store.write(key, { ...latest, added: true, addedIDs: allAdded ? undefined : [...done] });
+    if (latest.result.batch_complete && allAdded) store.remove(key);
+    return added;
   };
 
   // A true result acknowledges an actual addition, not just an accepted gesture.
@@ -110,15 +150,21 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
     scope.busy.add(key); scope.observed.add(key); redraw();
     try {
       const result = await pasteDesktopClipboardFiles(workspaceID, operationKey);
-      if (!stillSaved(key, intent)) return false;
-      const saved = { ...intent, result, observation: false };
+      const current = currentIntent(key, intent);
+      if (!current || (current.result && !current.observation)) return false;
+      const saved = extendReceipt(current, result, false);
+      if (!saved) {
+        scope.error = t("本次粘贴结果与已保存的附件不一致。原记录已保留，请核对。", "This paste reply does not match the saved attachments. The original record was kept for review.");
+        return false;
+      }
       store.write(key, saved);
       if (result.status === "unsupported") {
         store.remove(key); scope.error = t("此平台没有原生文件粘贴支持，请使用选择文件。", "Native file paste is unavailable on this platform. Use Choose files.");
       } else if (result.status === "empty") { store.remove(key); }
       else {
         if (result.rejected.length) scope.error = result.rejected.map((item) => `${item.name}：${item.message}`).join("；");
-        if (result.images.length || result.attachments.length) return addSaved(key, saved, capturedOnImported);
+        const pending = remaining(saved);
+        if (pending.images.length || pending.attachments.length) return addSaved(key, saved, capturedOnImported);
         store.remove(key);
       }
     } catch (error) { scope.error = errorText(error, t); }
@@ -127,7 +173,10 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
   };
 
   const dismiss = (key: string, intent: NativePasteIntent) => {
-    if (!store || scope.busy.has(key) || !stillSaved(key, intent)) return;
+    const current = currentIntent(key, intent);
+    if (!store || scope.busy.has(key) || !current) return;
+    // Finishing an old review must not discard newer, unseen saved files.
+    if (!containsReceipts(remaining(intent), remaining(current))) { redraw(); return; }
     try { store.remove(key); scope.error = null; } catch (error) { scope.error = errorText(error, t); }
     redraw();
   };
@@ -135,19 +184,21 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
   const notice = (error || state.entries.length > 0) ? <div className="v2-composer-attachment-notice" role="status">
     {error && <p>{error}</p>}
     {state.entries.map(([key, intent]) => {
-      const result = intent.result, count = (result?.images.length ?? 0) + (result?.attachments.length ?? 0);
+      const pending = remaining(intent), canAdd = Boolean(pending.images.length || pending.attachments.length);
+      const settled = intent.added && !canAdd, result = intent.result;
+      const shown = canAdd ? pending : result;
       const busy = scope.busy.has(key);
       return <div key={key}>
-        <p>{busy ? t("正在核对本次粘贴。", "Checking this paste operation.") : intent.added ? t("已加入找到的附件，原批次是否完整仍待确认。核对附件列表后，可点击“结束本次粘贴核对”。", "Found attachments were added, but the original batch may be incomplete. Check the attachment list, then select Finish paste review.") : result?.batch_complete ?
-          t("附件已保存。点击“加入已保存的附件”放入当前消息。", "Attachments are saved. Select Add saved attachments to include them in this message.") : count ? t("已找到原请求保存的附件，原批次是否完整仍待确认。可点击“加入已保存的附件”放入当前消息。", "Saved attachments from the original request were found, but the batch may be incomplete. Select Add saved attachments to include them.") : t("原粘贴结果尚待确认，暂未找到已保存的附件。可点击“不加入本条消息”结束本次核对。", "The paste result is unconfirmed and no saved attachments were found. Select Leave out of this message to finish this review.")}</p>
-        {count > 0 && <ul>{[...result!.images, ...result!.attachments].map((item) => <li key={item.id}>{item.name || t("图片", "Image")}</li>)}</ul>}
+        <p>{busy ? t("正在核对本次粘贴。", "Checking this paste operation.") : settled ? t("已加入找到的附件，原批次是否完整仍待确认。核对附件列表后，可点击“结束本次粘贴核对”。", "Found attachments were added, but the original batch may be incomplete. Check the attachment list, then select Finish paste review.") : result?.batch_complete ?
+          t("附件已保存。点击“加入已保存的附件”放入当前消息。", "Attachments are saved. Select Add saved attachments to include them in this message.") : canAdd ? t("已找到原请求保存的附件，原批次是否完整仍待确认。可点击“加入已保存的附件”放入当前消息。", "Saved attachments from the original request were found, but the batch may be incomplete. Select Add saved attachments to include them.") : t("原粘贴结果尚待确认，暂未找到已保存的附件。可点击“不加入本条消息”结束本次核对。", "The paste result is unconfirmed and no saved attachments were found. Select Leave out of this message to finish this review.")}</p>
+        {shown && (shown.images.length > 0 || shown.attachments.length > 0) && <ul>{[...shown.images, ...shown.attachments].map((item) => <li key={`${"width" in item ? "image" : "file"}:${item.id}`}>{item.name || t("图片", "Image")}</li>)}</ul>}
         <div className="v2-composer-attachment-actions">
-          {count > 0 && !intent.added && <button type="button" className="compact-command" disabled={busy || disabled} onClick={() => {
+          {canAdd && <button type="button" className="compact-command" disabled={busy || disabled} onClick={() => {
             try { addSaved(key, intent); scope.error = null; } catch (error) { scope.error = errorText(error, t); } redraw();
           }}>{t("加入已保存的附件", "Add saved attachments")}</button>}
-          <button type="button" className="compact-command" disabled={busy} onClick={() => dismiss(key, intent)}>{intent.added ? t("结束本次粘贴核对", "Finish paste review") : t("不加入本条消息", "Leave out of this message")}</button>
+          <button type="button" className="compact-command" disabled={busy} onClick={() => dismiss(key, intent)}>{settled ? t("结束本次粘贴核对", "Finish paste review") : t("不加入本条消息", "Leave out of this message")}</button>
         </div>
-        {intent.added && <p>{t("已加入的附件仍在草稿中，可在附件卡片移除。", "Added attachments remain in the draft. Remove them from their attachment cards.")}</p>}
+        {settled && <p>{t("已加入的附件仍在草稿中，可在附件卡片移除。", "Added attachments remain in the draft. Remove them from their attachment cards.")}</p>}
       </div>;
     })}
   </div> : null;

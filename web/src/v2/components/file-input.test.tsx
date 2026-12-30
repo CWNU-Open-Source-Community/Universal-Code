@@ -4,7 +4,7 @@ import { LocaleProvider } from "../../lib/locale";
 import { File as NodeFile } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render as renderComponent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
 import { useState, type PropsWithChildren } from "react";
 import type { APIClient } from "../../api/client";
 import type { WorkspaceFileAttachment } from "../../api/file-attachments";
@@ -469,6 +469,49 @@ it("clears only the earlier rejection once a native retry has added its files", 
   expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
   expect(client.uploadWorkspaceImage).not.toHaveBeenCalled();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  page.queries.clear();
+});
+
+it.each([false, true])("never restores a peer-added, then removed, receipt on a late native reply (extra file: %s)", async (extra) => {
+  const { paste, inspect } = nativeBridge(), client = fixture(), first = mount(client, true);
+  const seen = await nativeFile("removed.txt"), fresh = await nativeFile("fresh.txt");
+  const receipt = nativeReceipt(...(extra ? [seen, fresh] : [seen]));
+  let finish!: (value: typeof receipt) => void;
+  paste.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  inspect.mockResolvedValue({ ...nativeReceipt(seen), status: "partial", batch_complete: false });
+
+  rejectNativeGesture(first.queries);
+  nativeFileGesture();
+  const peer = mount(client, true), a = within(first.container), b = within(peer.container);
+  fireEvent.click(await b.findByRole("button", { name: "加入已保存的附件" }));
+  fireEvent.click(await b.findByRole("button", { name: "移除文件 removed.txt" }));
+  expect(b.queryByRole("button", { name: "移除文件 removed.txt" })).not.toBeInTheDocument();
+  expect(a.getByRole("alert")).toHaveTextContent(busyRejection);
+
+  await act(async () => finish(receipt));
+  expect(a.queryByRole("button", { name: "移除文件 removed.txt" })).not.toBeInTheDocument();
+  expect(b.queryByRole("button", { name: "移除文件 removed.txt" })).not.toBeInTheDocument();
+  if (extra) {
+    expect(a.getByRole("button", { name: "移除文件 fresh.txt" })).toBeInTheDocument();
+    expect(a.queryByRole("alert")).not.toBeInTheDocument();
+  } else {
+    expect(a.getByRole("alert")).toHaveTextContent(busyRejection);
+  }
+  expect(paste).toHaveBeenCalledTimes(1);
+  expect(inspect).toHaveBeenCalledExactlyOnceWith(paste.mock.calls[0][0]);
+  expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
+  first.queries.clear(); peer.queries.clear();
+});
+
+it("does not clear the busy warning if every native receipt is already in the draft", async () => {
+  const { paste } = nativeBridge(), page = mount(fixture(), true);
+  paste.mockResolvedValue(nativeReceipt(await nativeFile("already-in-draft.txt")));
+  await act(async () => nativeFileGesture());
+  rejectNativeGesture(page.queries);
+  await act(async () => nativeFileGesture());
+  expect(screen.getAllByRole("button", { name: /^移除文件 /u })).toHaveLength(1);
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  expect(paste).toHaveBeenCalledTimes(2);
   page.queries.clear();
 });
 
