@@ -453,7 +453,7 @@ func (a *App) dispatch(ctx context.Context, args []string) error {
 
 func suggestCommands(input string) []string {
 	var suggestions []string
-	for _, command := range commandNames() {
+	for _, command := range commonCommandNames() {
 		if levenshtein(input, command) <= 2 && len(input) > 1 {
 			suggestions = append(suggestions, command)
 			if len(suggestions) >= 3 {
@@ -497,10 +497,10 @@ func levenshtein(a, b string) int {
 func (a *App) unknownCommandError(input string) error {
 	suggestions := suggestCommands(input)
 	if len(suggestions) > 0 {
-		return fmt.Errorf("unknown command %q; did you mean one of: %s?\nRun 'universal-code help' for the full command list.",
+		return fmt.Errorf("unknown command %q; did you mean one of: %s?\nRun 'universal-code help' for common commands.",
 			input, strings.Join(suggestions, ", "))
 	}
-	return fmt.Errorf("unknown command %q\nRun 'universal-code help' for the full command list.", input)
+	return fmt.Errorf("unknown command %q\nRun 'universal-code help' for common commands.", input)
 }
 
 func (a *App) printHelp() {
@@ -521,6 +521,7 @@ func (a *App) printHelp() {
 	fmt.Fprintf(a.out, "  UNIVERSAL_CODE_HOME (default / 默认 ~/.universal-code), SQLite: %s\n", DatabaseName)
 	fmt.Fprintln(a.out)
 	fmt.Fprintln(a.out, "Usage:")
+	fmt.Fprintln(a.out, "  universal-code help [command]  (includes compatibility-only commands by exact name)")
 	fmt.Fprintln(a.out, "  universal-code version")
 	fmt.Fprintln(a.out, "  universal-code doctor portable|snapshot|bundle|browser-readiness|browser-network-probe|browser-network-review")
 	fmt.Fprintln(a.out, "  universal-code doctor portable [--json]")
@@ -532,8 +533,6 @@ func (a *App) printHelp() {
 	fmt.Fprintln(a.out, "  universal-code doctor browser-network-review --product <edge|chrome|chromium> --reviewer <operator> --operation-key <key> (--accept|--reject)")
 	fmt.Fprintln(a.out, "  universal-code workspace init|list|show|tree|read|checkpoint")
 	fmt.Fprintln(a.out, "  universal-code workspace checkpoint capture|fork|preview|redo|rewind|timeline|undo")
-	fmt.Fprintln(a.out, "  universal-code script new|run  (new writes a local template; use thread create/run execute for agent work)")
-	fmt.Fprintln(a.out, "  universal-code ctf init|analyze|writeup  (analyze writes a worksheet; it does not perform analysis)")
 	fmt.Fprintln(a.out, "  universal-code learn ask")
 	fmt.Fprintln(a.out, "  universal-code provider list|test|qualify|price-import|price-list")
 	fmt.Fprintln(a.out, "  universal-code model list [--provider <id>] | model set <route> <provider/model>")
