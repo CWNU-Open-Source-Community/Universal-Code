@@ -12,8 +12,8 @@ import (
 // commandSpec describes one top-level command for completion and help.
 // The table is the single source of truth for command discovery:
 // unknown-command suggestions, __complete candidates, and per-command
-// help all derive from it. New dispatch cases must register here to
-// stay discoverable.
+// help all derive from it. Compatibility scaffolds still have entries for
+// explicit lookup but are not suggested as general-purpose commands.
 type commandSpec struct {
 	name        string
 	description string
@@ -31,7 +31,7 @@ var commandTable = []commandSpec{
 	{"code-intel", "Show code intelligence status and qualification", "universal-code code-intel status|qualify"},
 	{"completion", "Emit shell completion scripts for bash, zsh, or fish", "universal-code completion bash|zsh|fish"},
 	{"context", "Compact context and manage instructions and memory", "universal-code context compact|show|instructions|memory"},
-	{"ctf", "Scaffold CTF challenge workspaces, analysis worksheets, and writeups", "universal-code ctf init|analyze|writeup"},
+	{"ctf", "Compatibility only: create local scaffolds; analyze writes a worksheet, not a model analysis", "universal-code ctf init|analyze|writeup"},
 	{"debug", "Run bounded debug queries against a run", "universal-code debug query --run <run-id> [bounded filters] [--json]"},
 	{"doctor", "Diagnose installation, runtime readiness, and run health", "universal-code doctor portable|snapshot|bundle|browser-readiness|browser-network-probe|browser-network-review"},
 	{"drydock", "Manage deterministic run checkpoints, rewind, fork, and cleanup", "universal-code drydock status|create|use|checkpoint|rewind|undo|fork|deliver|cleanup|reconcile|gc"},
@@ -56,7 +56,7 @@ var commandTable = []commandSpec{
 	{"report", "Show reports, findings, and checks", "universal-code report show|finding|check"},
 	{"run", "Create, inspect, and drive execution runs", "universal-code run create|adapt-task|list|show|mode|phase|execution-profile|execution-interaction|execution-permission|browser-cdp-permission|capability-readiness|command-plan|command-execute|host-execute|project-action|command-proposal|events|usage|start|step|execute|checkpoint|graph|lease|finish|fail|pause|resume|cancel|delegations|delegation|specialist-step|plans|plan|delivery|steer|fanouts|fanout|sandbox|standard-code|wake|schedule"},
 	{"sandbox", "Validate sandbox templates and local readiness", "universal-code sandbox validate|template|local-readiness"},
-	{"script", "Create and record local script templates and runs", "universal-code script new|run"},
+	{"script", "Compatibility only: new writes a template; run records a proposal whose approval completes as a dry run, never host execution", "universal-code script new|run"},
 	{"session", "Manage run-local sessions, checkpoints, forks, and resumes", "universal-code session create|list|send|history|tree|checkpoint|fork|resume"},
 	{"skill", "Manage packaged skills, candidates, selections, and workspace discovery", "universal-code skill list|discover|show|validate|package|import|import-url|import-git|import-dir|installed|remove|candidate|candidates|select|selection|select-external|external-selection|catalog"},
 	{"thread", "Create and manage persistent task threads", "universal-code thread create|list|show|send|compact|compactions|history|rename|pin|archive|restore|delete|export"},
@@ -78,9 +78,19 @@ const (
 	completionDirectiveNoFileComp = 4
 )
 
-func commandNames() []string {
+// These whole namespaces exist for callers who explicitly request them. Do
+// not filter subcommands or flag values: for example, the live Script profile
+// and script run --local still have their original completion contracts.
+func (s commandSpec) compatibilityScaffold() bool {
+	return s.name == "ctf" || s.name == "script"
+}
+
+func commonCommandNames() []string {
 	names := make([]string, 0, len(commandTable))
 	for _, spec := range commandTable {
+		if spec.compatibilityScaffold() {
+			continue
+		}
 		names = append(names, spec.name)
 	}
 	return names
@@ -456,7 +466,7 @@ func completionCandidates(context []string, prefix string) ([]string, int) {
 	var pool []string
 	switch {
 	case len(context) == 0 || (len(context) == 1 && context[0] == "help"):
-		pool = commandNames()
+		pool = commonCommandNames()
 	case len(context) == 1:
 		if spec, ok := findCommandSpec(context[0]); ok {
 			pool = commandSubcommands[spec.name]
@@ -490,7 +500,7 @@ func (a *App) printCommandHelp(name string) error {
 	}
 	fmt.Fprintf(a.out, "%s - %s\n", spec.name, spec.description)
 	fmt.Fprintf(a.out, "usage: %s\n", spec.usage)
-	fmt.Fprintln(a.out, "Run 'universal-code help' for the full command list.")
+	fmt.Fprintln(a.out, "Run 'universal-code help' for common commands.")
 	return nil
 }
 

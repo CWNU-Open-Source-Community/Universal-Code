@@ -179,9 +179,9 @@ counted as another product Surface.
 - **Shared Go Application contract:** internal/tui consumes bounded projections and internal/app controls over the same Go stores and Application services.
 - **Authority impact:** TUI selections do not mint identity or bypass Go policy, approval, Scope, credential, or persistence validation.
 - **Core release blocker:** No
-- **Contract/test checks:** `go test ./internal/tui ./internal/app -run TUI`, `go test ./internal/app -run SurfaceContract`
+- **Contract/test checks:** `go test ./internal/tui ./internal/app -run TUI`, `go test ./internal/app -run ^TestReadSurfacesAgreeOnRunLifecycleAndPagination$`
 - **Failure/recovery evidence:** `internal/tui/model_test.go`, `internal/tui/run_event_stream_test.go`, `internal/app/surface_contract_test.go`
-- **Compatibility strategy:** Accept only security, compatibility, data-loss, and severe-defect fixes; new primary workflows target Thread workbench and CLI after an explicit promotion.
+- **Compatibility strategy:** Accept only security, compatibility, data-loss, and severe-defect fixes for existing TUI workflows. Route new primary workflows to the Thread workbench or active CLI as appropriate; adding a new TUI workflow requires an explicit promotion of the TUI to active first.
 - **Deprecation window:** Removal requires at least 90 days and two tagged prereleases after notice, plus a supported replacement.
 - **Removal/rollback plan:** Retain terminal compatibility and recovery fixtures; restore the adapter without changing Go stores, authority, or durable identities.
 - **Registered by:** docs/adr/0135-pre-1-0-product-convergence.md (initial tier `maintenance-only`)
@@ -193,7 +193,7 @@ counted as another product Surface.
 - **Shared Go Application contract:** internal/app headless commands use the same Go Application lifecycle and event projections as interactive entry points.
 - **Authority impact:** Automation input remains subject to Go-owned Scope, policy, approval, execution, and persistence checks.
 - **Core release blocker:** No
-- **Contract/test checks:** `go test ./internal/app -run Headless`, `go test ./internal/app -run SurfaceContract`
+- **Contract/test checks:** `go test ./internal/app -run Headless`, `go test ./internal/app -run ^TestReadSurfacesAgreeOnRunLifecycleAndPagination$`
 - **Failure/recovery evidence:** `internal/app/surface_contract_test.go`, `internal/app/context_continuity_command_test.go`
 - **Compatibility strategy:** Keep deterministic events and existing scripts compatible; accept only security, compatibility, data-loss, and severe-defect fixes without promotion.
 - **Deprecation window:** Removal requires at least 90 days and two tagged prereleases after notice, with replacement automation and old-client fixtures.
@@ -207,7 +207,7 @@ counted as another product Surface.
 - **Shared Go Application contract:** Legacy diagnostics are read/control projections over the shared Go Application and HTTP API contracts.
 - **Authority impact:** Run/Session routes remain diagnostics and compatibility identities; they cannot become alternate task authority or bypass Thread/Run validation.
 - **Core release blocker:** No
-- **Contract/test checks:** `go test ./internal/httpapi -run Run.*Session`, `go test ./internal/app -run SurfaceContract`
+- **Contract/test checks:** `go test ./internal/httpapi -run Run.*Session`, `go test ./internal/app -run ^TestReadSurfacesAgreeOnRunLifecycleAndPagination$`
 - **Failure/recovery evidence:** `internal/app/surface_contract_test.go`, `internal/httpapi/api_test.go`
 - **Compatibility strategy:** Retain API and diagnostic compatibility; accept only security, compatibility, data-loss, and severe-defect fixes, not new primary workflows.
 - **Deprecation window:** Published routes also follow protocol retirement rules; Surface removal still requires at least 90 days and two tagged prereleases.

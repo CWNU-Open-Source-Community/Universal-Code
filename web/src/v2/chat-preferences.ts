@@ -15,8 +15,8 @@ export const shortcutCommands = [
   { id: "modelPicker", zh: "打开模型选择器", en: "Open model picker", binding: "Mod+Shift+M" },
 ] as const;
 export type ShortcutCommand = typeof shortcutCommands[number]["id"];
-export interface ChatPreferences { send: SendPreference; shortcuts: Partial<Record<ShortcutCommand, string>> }
-const defaults: ChatPreferences = { send: "enter", shortcuts: {} };
+export interface ChatPreferences { send: SendPreference; modelOffice: boolean; shortcuts: Partial<Record<ShortcutCommand, string>> }
+const defaults: ChatPreferences = { send: "enter", modelOffice: false, shortcuts: {} };
 const read = () => { try { return localStorage.getItem(chatPreferencesKey); } catch { return null; } };
 const subscribe = (notify: () => void) => {
   const storage = (event: StorageEvent) => { if (!event.key || event.key === chatPreferencesKey) notify(); };
@@ -32,7 +32,8 @@ function parse(raw: string | null): ChatPreferences {
       const binding = value.shortcuts?.[id];
       if (binding === "" || (typeof binding === "string" && validShortcut(binding, id))) shortcuts[id] = binding;
     }
-    return { send: ["enter", "multiline", "modifier"].includes(value.send) ? value.send : "enter", shortcuts };
+    return { send: ["enter", "multiline", "modifier"].includes(value.send) ? value.send : "enter",
+      modelOffice: value.modelOffice === true, shortcuts };
   } catch { return defaults; }
 }
 export function useChatPreferences() {

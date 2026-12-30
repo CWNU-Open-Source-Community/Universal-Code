@@ -134,6 +134,7 @@ Existing Harness Core（Run、Tools、Events、Approval、Recovery）
 - 权限 popover 锚定 Composer 权限 chip；状态来自真实 Thread permission API，不能根据 Run 状态自行猜测。
 - archive/restore/delete 使用真实 Thread lifecycle API，并按 `hasThreadControl` 禁用写操作。
 - 审批期间可继续编辑聊天草稿。审批卡中的命令和文件路径可换行，决定按钮靠右。文件提案须打开对应差异后才能应用。
+- 执行记录默认用紧凑列表显示当前所选执行的代理、模型和状态。启用同一区域的「模型办公室」可切换到原有角色外观，再按一次即返回列表；此偏好保存在当前浏览器，切换不会改变执行或记录筛选。
 - 宽屏下执行记录与聊天和输入框并列。全局历史记录不继承当前任务身份。运行与会话详情始终绑定指定记录 ID。
 - 只有凭据库返回明确结果时，模型目录才标记密钥的保存状态。候选项重排时，当前聚焦的供应商保持可见。
 

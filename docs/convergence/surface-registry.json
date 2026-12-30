@@ -335,14 +335,14 @@
       "release_blocking_checks": [],
       "contract_checks": [
         "go test ./internal/tui ./internal/app -run TUI",
-        "go test ./internal/app -run SurfaceContract"
+        "go test ./internal/app -run ^TestReadSurfacesAgreeOnRunLifecycleAndPagination$"
       ],
       "recovery_evidence": [
         "internal/tui/model_test.go",
         "internal/tui/run_event_stream_test.go",
         "internal/app/surface_contract_test.go"
       ],
-      "compatibility_strategy": "Accept only security, compatibility, data-loss, and severe-defect fixes; new primary workflows target Thread workbench and CLI after an explicit promotion.",
+      "compatibility_strategy": "Accept only security, compatibility, data-loss, and severe-defect fixes for existing TUI workflows. Route new primary workflows to the Thread workbench or active CLI as appropriate; adding a new TUI workflow requires an explicit promotion of the TUI to active first.",
       "deprecation_window": "Removal requires at least 90 days and two tagged prereleases after notice, plus a supported replacement.",
       "removal_rollback_plan": "Retain terminal compatibility and recovery fixtures; restore the adapter without changing Go stores, authority, or durable identities.",
       "core_release_blocker": false,
@@ -376,7 +376,7 @@
       "release_blocking_checks": [],
       "contract_checks": [
         "go test ./internal/app -run Headless",
-        "go test ./internal/app -run SurfaceContract"
+        "go test ./internal/app -run ^TestReadSurfacesAgreeOnRunLifecycleAndPagination$"
       ],
       "recovery_evidence": [
         "internal/app/surface_contract_test.go",
@@ -416,7 +416,7 @@
       "release_blocking_checks": [],
       "contract_checks": [
         "go test ./internal/httpapi -run Run.*Session",
-        "go test ./internal/app -run SurfaceContract"
+        "go test ./internal/app -run ^TestReadSurfacesAgreeOnRunLifecycleAndPagination$"
       ],
       "recovery_evidence": [
         "internal/app/surface_contract_test.go",
