@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -670,6 +671,10 @@ func TestOpenAIResponsesSearchProviderRejectsRedirectMalformedResponseAndSecretE
 }
 
 func TestOpenAIResponsesSearchProviderSerializesConcurrentQualificationProbe(t *testing.T) {
+	synctest.Test(t, testConcurrentQualificationProbe)
+}
+
+func testConcurrentQualificationProbe(t *testing.T) {
 	runtime := newResponsesSearchRuntimeStub("concurrent-credential")
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -699,6 +704,8 @@ func TestOpenAIResponsesSearchProviderSerializesConcurrentQualificationProbe(t *
 		}()
 	}
 	<-started
+	// Keep the leader in flight until every other caller is parked behind it.
+	synctest.Wait()
 	close(release)
 	var binding string
 	for range goroutines {
@@ -706,6 +713,9 @@ func TestOpenAIResponsesSearchProviderSerializesConcurrentQualificationProbe(t *
 			t.Fatal(err)
 		}
 		current := <-bindings
+		if current == "" {
+			t.Fatal("qualification returned an empty binding")
+		}
 		if binding == "" {
 			binding = current
 		} else if current != binding {
@@ -715,13 +725,16 @@ func TestOpenAIResponsesSearchProviderSerializesConcurrentQualificationProbe(t *
 	if requests.Load() != 1 {
 		t.Fatalf("concurrent qualification sent %d requests", requests.Load())
 	}
+	// All callers resolve on entry; each waiter revalidates once before it
+	// can use the observation made by the leader.
+	const wantResolutions = goroutines + (goroutines - 1)
 	runtime.mu.Lock()
-	if runtime.resolve != goroutines || runtime.mapCall != goroutines ||
+	defer runtime.mu.Unlock()
+	if runtime.resolve != wantResolutions || runtime.mapCall != wantResolutions ||
 		runtime.applied < goroutines {
 		t.Fatalf("runtime calls resolve=%d map=%d apply=%d", runtime.resolve,
 			runtime.mapCall, runtime.applied)
 	}
-	runtime.mu.Unlock()
 }
 
 func TestOpenAIResponsesSearchProviderBoundsNegativeQualificationCache(t *testing.T) {
