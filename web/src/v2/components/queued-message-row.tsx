@@ -135,7 +135,11 @@ function QueueMessageMenu({ trigger, message, editDisabled, onClose, onEdit, onD
       // Opening after native focus/scroll can deliver an older scroll event.
       if (event.type === "scroll" && anchor?.top === positionedAnchor.current?.top &&
         anchor?.left === positionedAnchor.current?.left) return;
-      if (!ref.current?.contains(event.target as Node)) { trigger.current?.focus({ preventScroll: true }); closeRef.current(); }
+      // A viewport event targets Window, which cannot be passed to Node.contains.
+      // Only a DOM scroll from the menu itself is an internal move.
+      if (event.type === "scroll" && event.target instanceof Node && ref.current?.contains(event.target)) return;
+      if (ref.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
+      closeRef.current();
     };
     window.addEventListener("click", outside);
     window.addEventListener("resize", move);

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -19,26 +20,35 @@ import (
 )
 
 const (
-	anthropicSearchToolType     = "web_search_20250305"
-	anthropicSearchToolName     = "web_search"
-	anthropicSearchMaxUses      = 3
-	anthropicSearchMaxTokens    = 1024
-	anthropicSearchMaxRequests  = 3
-	anthropicSearchVersion      = "2023-06-01"
-	anthropicSearchResponseSize = 2 * 1024 * 1024
+	anthropicSearchToolType      = "web_search_20250305"
+	anthropicSearchToolName      = "web_search"
+	anthropicSearchMaxUses       = 3
+	anthropicSearchMaxTokens     = 1024
+	anthropicSearchMaxRequests   = 3
+	anthropicSearchVersion       = "2023-06-01"
+	anthropicSearchNegativeLimit = 16
+	anthropicSearchResponseSize  = 2 * 1024 * 1024
 )
 
 type AnthropicSearchProvider struct {
+	// Serializes admission to an identical fixed qualification query, never
+	// HTTP or ordinary user searches. Cache entries have their own lock.
+	qualificationMu sync.Mutex
+	qualifications  map[[sha256.Size]byte]chan struct{}
+
 	client     *SafeHTTPClient
 	endpoint   string
 	providerID string
 	model      string
 	runtime    ResponsesSearchRuntime
+	deepSeek   bool
 
 	cacheMu  sync.Mutex
 	ready    map[[sha256.Size]byte]bool
 	negative map[[sha256.Size]byte]anthropicSearchNegative
 	now      func() time.Time
+
+	readyOrder, negativeOrder []nativeSearchObservationKey
 }
 
 type anthropicSearchNegative struct {
@@ -69,6 +79,7 @@ func NewAnthropicSearchProvider(client *SafeHTTPClient, endpoint, providerID,
 	}
 	return &AnthropicSearchProvider{client: client, endpoint: canonical,
 		providerID: providerID, model: model, runtime: runtime,
+		deepSeek: canonical == "https://api.deepseek.com/anthropic/v1/messages",
 		ready:    make(map[[sha256.Size]byte]bool),
 		negative: make(map[[sha256.Size]byte]anthropicSearchNegative), now: time.Now}, nil
 }
@@ -127,24 +138,61 @@ func (p *AnthropicSearchProvider) DeclaredCapabilityBinding(ctx context.Context,
 func (p *AnthropicSearchProvider) Qualify(ctx context.Context,
 	authority NetworkAuthority,
 ) (string, error) {
-	state, err := p.resolveState(ctx, authority)
-	if err != nil {
-		return "", err
-	}
-	key := anthropicSearchRequestKey(state.baseKey, SearchDomainFilter{}, nativeSearchQualificationQuery)
-	if reason := p.cachedNegative(key); reason != "" {
-		return "", nativeSearchError(reason)
-	}
-	if p.isReady(state.baseKey) {
+	request := SearchRequest{Query: nativeSearchQualificationQuery, Limit: MaxSources}
+	for {
+		state, err := p.resolveState(ctx, authority)
+		if err != nil {
+			return "", err
+		}
+		if ctx.Err() != nil {
+			return "", nativeSearchError(NativeSearchReasonTransportUnavailable)
+		}
+		if _, _, err := p.prepareRequest(state, request, nil); err != nil {
+			return "", err
+		}
+		key := anthropicSearchRequestKey(state.baseKey, SearchDomainFilter{}, request.Query)
+		p.qualificationMu.Lock()
+		if reason := p.cachedNegative(key); reason != "" {
+			p.qualificationMu.Unlock()
+			return "", nativeSearchError(reason)
+		}
+		if p.isReady(state.baseKey) {
+			p.qualificationMu.Unlock()
+			return p.publicBinding(state), nil
+		}
+		if pending := p.qualifications[key]; pending != nil {
+			p.qualificationMu.Unlock()
+			select {
+			case <-ctx.Done():
+				return "", nativeSearchError(NativeSearchReasonTransportUnavailable)
+			case <-pending:
+				// Re-resolve this caller's binding and use only the observed
+				// state; a canceled leader must not poison its waiters.
+				continue
+			}
+		}
+		done := make(chan struct{})
+		if p.qualifications == nil {
+			p.qualifications = make(map[[sha256.Size]byte]chan struct{})
+		}
+		p.qualifications[key] = done
+		p.qualificationMu.Unlock()
+
+		_, err = p.search(ctx, state, authority, request, true)
+		if err != nil {
+			p.storeNegative(key, err, ctx.Err() == nil)
+		} else {
+			p.storeReady(state.baseKey)
+		}
+		p.qualificationMu.Lock()
+		delete(p.qualifications, key)
+		close(done)
+		p.qualificationMu.Unlock()
+		if err != nil {
+			return "", err
+		}
 		return p.publicBinding(state), nil
 	}
-	if _, err := p.search(ctx, state, authority, SearchRequest{
-		Query: nativeSearchQualificationQuery, Limit: MaxSources}, true); err != nil {
-		p.storeNegative(key, err, ctx.Err() == nil)
-		return "", err
-	}
-	p.storeReady(state.baseKey)
-	return p.publicBinding(state), nil
 }
 
 func (p *AnthropicSearchProvider) QualificationSnapshot(ctx context.Context,
@@ -212,29 +260,36 @@ func (p *AnthropicSearchProvider) CheckSearchConnection(ctx context.Context,
 		limit < 1 || limit > MaxSources {
 		return nil, nativeSearchUnsentDiagnostic("not_configured")
 	}
+	if ctx.Err() != nil {
+		return nil, nativeSearchUnsentContextDiagnostic(ctx)
+	}
 	state, err := p.resolveState(ctx, authority)
 	if err != nil {
-		return nil, nativeSearchUnsentDiagnostic("not_configured")
+		if ctx.Err() != nil {
+			return nil, nativeSearchUnsentContextDiagnostic(ctx)
+		}
+		return nil, nativeSearchUnsentStateDiagnostic(err)
 	}
-	ledger := newAnthropicSearchLedger(limit)
+	ledger := newAnthropicSearchLedger(limit, !p.deepSeek)
 	response, err := p.exchange(ctx, state, authority,
 		SearchRequest{Query: query, Limit: limit}, nil)
 	if err != nil {
-		return nil, nativeSearchDiagnostic(nativeSearchQualificationReason(err), 0)
+		return nil, anthropicExchangeDiagnostic(err)
 	}
+	status := response.httpStatus
 	if err := ledger.consume(response); err != nil {
-		return nil, nativeSearchDiagnostic(nativeSearchQualificationReason(err), http.StatusOK)
+		return nil, anthropicSearchResponseDiagnostic(err, status)
 	}
 	if response.StopReason == "pause_turn" {
-		return nil, nativeSearchDiagnostic(NativeSearchReasonResponseIncomplete, http.StatusOK)
+		return nil, nativeSearchDiagnostic(NativeSearchReasonResponseIncomplete, status)
 	}
 	results, err := ledger.finish(response.StopReason)
 	if err != nil {
-		return nil, nativeSearchDiagnostic(nativeSearchQualificationReason(err), http.StatusOK)
+		return nil, anthropicSearchResponseDiagnostic(err, status)
 	}
 	current, err := p.resolveState(ctx, authority)
 	if err != nil || current.baseKey != state.baseKey {
-		return nil, nativeSearchDiagnostic(NativeSearchReasonConfigurationChanged, http.StatusOK)
+		return nil, nativeSearchDiagnostic(NativeSearchReasonConfigurationChanged, status)
 	}
 	p.storeReady(state.baseKey)
 	return results, nil
@@ -243,7 +298,7 @@ func (p *AnthropicSearchProvider) CheckSearchConnection(ctx context.Context,
 func (p *AnthropicSearchProvider) search(ctx context.Context, state anthropicSearchState,
 	authority NetworkAuthority, request SearchRequest, diagnostic bool,
 ) ([]ProviderResult, error) {
-	ledger := newAnthropicSearchLedger(request.Limit)
+	ledger := newAnthropicSearchLedger(request.Limit, !p.deepSeek)
 	var messages []json.RawMessage
 	for attempt := 0; attempt < anthropicSearchMaxRequests; attempt++ {
 		response, err := p.exchange(ctx, state, authority, request, messages)
@@ -264,7 +319,7 @@ func (p *AnthropicSearchProvider) search(ctx context.Context, state anthropicSea
 			}
 			return results, nil
 		}
-		if diagnostic || attempt+1 == anthropicSearchMaxRequests {
+		if diagnostic || p.deepSeek || attempt+1 == anthropicSearchMaxRequests {
 			return nil, nativeSearchError(NativeSearchReasonResponseIncomplete)
 		}
 		current, err := p.resolveState(ctx, authority)
@@ -280,8 +335,12 @@ func (p *AnthropicSearchProvider) exchange(ctx context.Context, state anthropicS
 	authority NetworkAuthority, request SearchRequest, paused []json.RawMessage,
 ) (anthropicSearchResponse, error) {
 	payload, headers, err := p.prepareRequest(state, request, paused)
+	if ctx.Err() != nil {
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{
+			reason: nativeSearchError(NativeSearchReasonTransportUnavailable), diagnostic: nativeSearchUnsentContextDiagnostic(ctx)}
+	}
 	if err != nil {
-		return anthropicSearchResponse{}, err
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{reason: err, diagnostic: nativeSearchUnsentDiagnostic("not_configured")}
 	}
 	document, err := p.client.PostJSONAuthorizedNoRedirect(ctx, p.endpoint, payload,
 		anthropicSearchResponseSize, headers, func(raw string) error {
@@ -289,8 +348,24 @@ func (p *AnthropicSearchProvider) exchange(ctx context.Context, state anthropicS
 			return authorizeErr
 		})
 	if err != nil {
-		return anthropicSearchResponse{}, nativeSearchError(NativeSearchReasonTransportUnavailable)
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{reason: nativeSearchError(NativeSearchReasonTransportUnavailable),
+			diagnostic: nativeSearchTransportDiagnostic(ctx, err)}
 	}
+	response, err := parseAnthropicSearchDocument(document)
+	if err != nil {
+		var diagnostic error
+		if document.StatusCode < http.StatusOK || document.StatusCode >= http.StatusMultipleChoices {
+			diagnostic = searchHTTPDiagnostic(document, "Provider search connection check failed")
+		} else {
+			diagnostic = anthropicSearchResponseDiagnostic(err, document.StatusCode)
+		}
+		return anthropicSearchResponse{}, &anthropicSearchExchangeError{reason: err, diagnostic: diagnostic}
+	}
+	response.httpStatus = document.StatusCode
+	return response, nil
+}
+
+func parseAnthropicSearchDocument(document HTTPDocument) (anthropicSearchResponse, error) {
 	if document.Truncated {
 		return anthropicSearchResponse{}, nativeSearchError(NativeSearchReasonResponseInvalid)
 	}
@@ -314,6 +389,12 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	if err != nil {
 		return nil, nil, nativeSearchError(NativeSearchReasonInvalidConfiguration)
 	}
+	// This auxiliary request targets DeepSeek's supported Messages tool, not
+	// its separately billed client Search API. Never weaken a requested filter
+	// when its enforcement on this route has not been established.
+	if p.deepSeek && filter.Policy() != "" {
+		return nil, nil, nativeSearchError(NativeSearchReasonToolUnsupported)
+	}
 	tool := map[string]any{"type": anthropicSearchToolType,
 		"name": anthropicSearchToolName, "max_uses": anthropicSearchMaxUses}
 	if len(filter.AllowedDomains) > 0 {
@@ -321,7 +402,11 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	} else if len(filter.BlockedDomains) > 0 {
 		tool["blocked_domains"] = filter.BlockedDomains
 	}
-	messages := []any{map[string]any{"role": "user", "content": request.Query}}
+	prompt := request.Query
+	if p.deepSeek {
+		prompt = "Use the web search tool to look up this query:\n\n" + prompt
+	}
+	messages := []any{map[string]any{"role": "user", "content": prompt}}
 	for _, content := range paused {
 		if len(content) == 0 || !json.Valid(content) || len(content) > DefaultMaxRequest {
 			return nil, nil, nativeSearchError(NativeSearchReasonRequestSizeBudget)
@@ -330,6 +415,11 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	}
 	body := map[string]any{"model": state.mappedModel, "stream": false,
 		"max_tokens": anthropicSearchMaxTokens, "messages": messages, "tools": []any{tool}}
+	if p.deepSeek {
+		// The search turn is separate from the main model conversation. A
+		// thinking-enabled reply may exhaust the budget before calling a tool.
+		body["thinking"] = map[string]any{"type": "disabled"}
+	}
 	headers := make(http.Header)
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", "application/json")
@@ -341,7 +431,8 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 		headers.Get("x-api-key") != state.secret ||
 		headers.Get("Authorization") != "Bearer "+state.secret ||
 		headers.Get("anthropic-version") != anthropicSearchVersion ||
-		!protectedAnthropicSearchBody(body, state.mappedModel, request.Query, tool, messages) {
+		(p.deepSeek && (!reflect.DeepEqual(body["thinking"], map[string]any{"type": "disabled"}) || body["tool_choice"] != nil)) ||
+		!protectedAnthropicSearchBody(body, state.mappedModel, prompt, tool, messages) {
 		return nil, nil, nativeSearchError(NativeSearchReasonRuntimeInvalid)
 	}
 	encoded, err := json.Marshal(body)
@@ -381,6 +472,9 @@ func (p *AnthropicSearchProvider) resolveState(ctx context.Context,
 	if err != nil || !validBoundedText(mapped, 512, false) || redact.String(mapped) != mapped {
 		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonModelMappingInvalid)
 	}
+	if p.deepSeek && !deepSeekMessagesSearchModel(mapped) {
+		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonToolUnsupported)
+	}
 	if !validResponsesRuntimeBinding(binding) {
 		return anthropicSearchState{}, nativeSearchError(NativeSearchReasonRuntimeInvalid)
 	}
@@ -389,6 +483,15 @@ func (p *AnthropicSearchProvider) resolveState(ctx context.Context,
 		p.providerID, p.model, mapped, binding, string(secretDigest[:]))
 	return anthropicSearchState{secret: secret, mappedModel: mapped,
 		binding: binding, baseKey: baseKey}, nil
+}
+
+// These are the compatibility families listed in the provider's Anthropic
+// model mapping. Keep the operator's mapped name on the wire (Opus is billed
+// as Pro); the Responses adapter does not accept these Messages-only aliases.
+var deepSeekClaudeSearchAlias = regexp.MustCompile(`^claude-(opus|sonnet|haiku)(-[a-z0-9]+)*$`)
+
+func deepSeekMessagesSearchModel(model string) bool {
+	return deepSeekHostedTool(model) != "" || deepSeekClaudeSearchAlias.MatchString(model)
 }
 
 func (p *AnthropicSearchProvider) publicBinding(state anthropicSearchState) string {
@@ -411,26 +514,20 @@ func (p *AnthropicSearchProvider) isReady(key [sha256.Size]byte) bool {
 
 func (p *AnthropicSearchProvider) storeReady(key [sha256.Size]byte) {
 	p.cacheMu.Lock()
-	p.ready[key] = true
-	delete(p.negative, anthropicSearchRequestKey(key, SearchDomainFilter{}, nativeSearchQualificationQuery))
+	rememberNativeObservation(p.ready, &p.readyOrder, key, true, nativeSearchCacheLimit)
+	forgetNativeObservation(p.negative, &p.negativeOrder, anthropicSearchRequestKey(key, SearchDomainFilter{}, nativeSearchQualificationQuery))
 	p.cacheMu.Unlock()
 }
 
 func (p *AnthropicSearchProvider) cachedNegative(key [sha256.Size]byte) string {
 	p.cacheMu.Lock()
-	if len(p.negative) >= 16 {
-		for oldest := range p.negative {
-			delete(p.negative, oldest)
-			break
-		}
-	}
 	defer p.cacheMu.Unlock()
 	negative, ok := p.negative[key]
 	if !ok {
 		return ""
 	}
 	if !p.now().Before(negative.expiresAt) {
-		delete(p.negative, key)
+		forgetNativeObservation(p.negative, &p.negativeOrder, key)
 		return ""
 	}
 	return negative.reason
@@ -440,17 +537,15 @@ func (p *AnthropicSearchProvider) storeNegative(key [sha256.Size]byte, err error
 	if !eligible {
 		return
 	}
-	reason := nativeSearchQualificationReason(err)
-	if reason == NativeSearchReasonInvalidToolInput || reason == NativeSearchReasonQueryTooLong ||
-		reason == NativeSearchReasonRequestTooLarge || reason == NativeSearchReasonRequestSizeBudget {
-		// These are request/filter specific; key already includes the filter.
-	}
+	// The digest already includes the query and normalized domain filter.
 	p.cacheMu.Lock()
-	p.negative[key] = anthropicSearchNegative{reason: reason, expiresAt: p.now().Add(15 * time.Second)}
+	rememberNativeObservation(p.negative, &p.negativeOrder, key, anthropicSearchNegative{
+		reason: nativeSearchQualificationReason(err), expiresAt: p.now().Add(15 * time.Second)}, anthropicSearchNegativeLimit)
 	p.cacheMu.Unlock()
 }
 
 type anthropicSearchResponse struct {
+	httpStatus int // local observation, not replayed to the provider
 	StopReason string
 	Content    []json.RawMessage
 	RawContent json.RawMessage
@@ -487,12 +582,13 @@ func decodeAnthropicSearchResponse(raw []byte) (anthropicSearchResponse, error) 
 }
 
 type anthropicSearchLedger struct {
-	limit     int
-	calls     map[string]bool
-	results   []ProviderResult
-	byURL     map[string]int
-	citations map[string]anthropicSearchCitation
-	observed  bool
+	citationTextIsExcerpt bool
+	limit                 int
+	calls                 map[string]bool
+	results               []ProviderResult
+	byURL                 map[string]int
+	citations             map[string]anthropicSearchCitation
+	observed              bool
 }
 
 type anthropicSearchCitation struct {
@@ -500,8 +596,8 @@ type anthropicSearchCitation struct {
 	Text  string
 }
 
-func newAnthropicSearchLedger(limit int) *anthropicSearchLedger {
-	return &anthropicSearchLedger{limit: limit, calls: make(map[string]bool),
+func newAnthropicSearchLedger(limit int, citationTextIsExcerpt bool) *anthropicSearchLedger {
+	return &anthropicSearchLedger{citationTextIsExcerpt: citationTextIsExcerpt, limit: limit, calls: make(map[string]bool),
 		byURL: make(map[string]int), citations: make(map[string]anthropicSearchCitation)}
 }
 
@@ -579,6 +675,7 @@ func (l *anthropicSearchLedger) consumeResult(raw json.RawMessage) error {
 		URL              string `json:"url"`
 		Title            string `json:"title"`
 		PageAge          string `json:"page_age"`
+		Snippet          string `json:"snippet"`
 		EncryptedContent string `json:"encrypted_content"`
 	}
 	if json.Unmarshal(block.Content, &items) != nil || len(items) > nativeSearchMaxNestedItems {
@@ -598,6 +695,7 @@ func (l *anthropicSearchLedger) consumeResult(raw json.RawMessage) error {
 		l.byURL[canonical] = len(l.results)
 		l.results = append(l.results, ProviderResult{URL: canonical,
 			Title:       boundedCleanText(item.Title, 1024),
+			Snippet:     boundedSnippet(item.Snippet),
 			PublishedAt: boundedCleanText(item.PageAge, 128), Rank: len(l.results) + 1})
 	}
 	l.calls[block.ToolUseID] = true
@@ -628,8 +726,13 @@ func (l *anthropicSearchLedger) consumeText(raw json.RawMessage) error {
 		if _, exists := l.byURL[canonical]; !exists {
 			continue
 		}
-		l.citations[canonical] = anthropicSearchCitation{Title: boundedCleanText(citation.Title, 1024),
-			Text: boundedSnippet(citation.CitedText)}
+		c := anthropicSearchCitation{Title: boundedCleanText(citation.Title, 1024)}
+		// DeepSeek's cited_text is an answer prefix, not a source excerpt.
+		// Never let generated prose enter a source record via the snippet fallback.
+		if l.citationTextIsExcerpt {
+			c.Text = boundedSnippet(citation.CitedText)
+		}
+		l.citations[canonical] = c
 	}
 	return nil
 }
@@ -651,7 +754,9 @@ func (l *anthropicSearchLedger) finish(stopReason string) ([]ProviderResult, err
 			if citation.Title != "" {
 				l.results[index].Title = citation.Title
 			}
-			l.results[index].Snippet = citation.Text
+			if l.results[index].Snippet == "" {
+				l.results[index].Snippet = citation.Text
+			}
 		}
 	}
 	return append([]ProviderResult(nil), selectNativeSources(l.results, l.limit)...), nil

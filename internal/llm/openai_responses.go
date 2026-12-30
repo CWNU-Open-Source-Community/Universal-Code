@@ -91,7 +91,7 @@ func (p *OpenAIResponsesProvider) Chat(ctx context.Context,
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, openAILocalError(p.name, "provider credential is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "provider credential is unavailable"))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
@@ -137,7 +137,7 @@ func (p *OpenAIResponsesProvider) StreamChat(ctx context.Context,
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, openAILocalError(p.name, "provider credential is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "provider credential is unavailable"))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
@@ -290,7 +290,10 @@ func (p *OpenAIResponsesProvider) prepareRequest(request ChatRequest,
 			if !ok {
 				return "", openAIResponsesRequest{}, errors.New("ChatGPT input item is invalid")
 			}
-			if item["role"] == "system" {
+			// Only the contiguous leading policy belongs in instructions. A
+			// system observation after a tool result must keep its role and
+			// position, not rewrite the prefix ahead of the whole transcript.
+			if item["role"] == "system" && len(input) == 0 {
 				if wire.Instructions != "" {
 					wire.Instructions += "\n\n"
 				}
@@ -331,7 +334,7 @@ func openAIResponsesInput(message Message, replayCallIDs map[string]string) ([]a
 		return nil, err
 	}
 	role := strings.ToLower(strings.TrimSpace(message.Role))
-	content := strings.TrimSpace(message.Content)
+	content := nonblankProviderText(message.Content)
 	if content == "" && len(message.ToolCalls) == 0 && len(message.ToolResults) == 0 && len(message.Images) == 0 {
 		return nil, nil
 	}
@@ -661,6 +664,7 @@ func normalizeResponsesUsage(wire *openAIResponsesUsage) (Usage, error) {
 	if usage.TotalTokens != *wire.TotalTokens {
 		return Usage{}, errors.New("Responses token count is inconsistent")
 	}
+	usage.ZeroTokensReported = usage.TotalTokens == 0
 	return applyOpenAICacheUsage(usage, wire.InputTokensDetails)
 }
 
@@ -853,6 +857,7 @@ type responsesStreamState struct {
 	allowReasoningContent bool
 	toolNamespace         string
 	selectedModel         string
+	upstreamModel         string
 	responseID            string
 	events                providerStreamEvents
 	items                 map[string]*responsesStreamItem
@@ -877,15 +882,29 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return nil, false, openAIProtocolError(s.provider, "returned malformed Responses stream event")
 	}
+	// A selected route may legitimately resolve to a dated upstream model.
+	// Bind following envelopes to the identity actually observed at creation,
+	// not the local alias. Some compatible progress/error envelopes omit it.
+	switch event.Type {
+	case "response.in_progress", "response.completed", "response.incomplete", "response.failed":
+		if s.started && (event.Response.Model != "" || event.Type == "response.completed") {
+			model, err := normalizeOpenAIModel(event.Response.Model)
+			if err != nil || model != s.upstreamModel {
+				return nil, false, openAIProtocolError(s.provider, "Responses stream model changed after creation")
+			}
+		}
+	}
 	switch event.Type {
 	case "response.created":
 		if s.started || event.Response.Object != "response" || event.Response.Status != "in_progress" ||
 			validateStreamIdentity(event.Response.ID, "Responses stream response") != nil {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses stream start")
 		}
-		if _, err := normalizeOpenAIModel(event.Response.Model); err != nil {
+		model, err := normalizeOpenAIModel(event.Response.Model)
+		if err != nil {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses stream model")
 		}
+		s.upstreamModel = model
 		s.started = true
 		s.responseID = event.Response.ID
 		s.events = newProviderStreamEvents(s.provider, s.selectedModel,
@@ -991,9 +1010,6 @@ func (s *responsesStreamState) consume(payload []byte) (*ChatChunk, bool, error)
 			event.Response.Object != "response" || event.Response.Status != "completed" ||
 			event.Response.Error != nil || len(s.items) == 0 || s.publicItems == 0 {
 			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses completion")
-		}
-		if _, err := normalizeOpenAIModel(event.Response.Model); err != nil {
-			return nil, false, openAIProtocolError(s.provider, "returned an invalid Responses completion model")
 		}
 		for _, item := range s.items {
 			if !item.completed || item.final == nil || !item.final.completedStatus() {

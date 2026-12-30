@@ -592,7 +592,7 @@ func ollamaMessages(message Message) ([]ollamaMessage, int, error) {
 		return nil, 0, err
 	}
 	role := strings.ToLower(strings.TrimSpace(message.Role))
-	content := strings.TrimSpace(message.Content)
+	content := nonblankProviderText(message.Content)
 	if content == "" && len(message.ToolCalls) == 0 && len(message.ToolResults) == 0 && len(message.Images) == 0 {
 		return nil, 0, nil
 	}

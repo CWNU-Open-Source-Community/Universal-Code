@@ -409,6 +409,11 @@ func ParseModelRef(value string) (ModelRef, error) {
 }
 
 func redactRequest(req ChatRequest) (ChatRequest, error) {
+	// Native tool consumers replay generated arguments. Keep their wire order
+	// only if the entire validated tree passes the ordinary redaction check.
+	transport := req.Metadata["harness_transport"]
+	preserveArgumentOrder := transport == HarnessTransportAnthropicMessages ||
+		transport == HarnessTransportOpenAIResponses || transport == HarnessTransportOpenAIChatCompletions
 	req.Messages = append([]Message(nil), req.Messages...)
 	for i := range req.Messages {
 		req.Messages[i].Replay = req.Messages[i].Replay.Clone()
@@ -428,7 +433,7 @@ func redactRequest(req ChatRequest) (ChatRequest, error) {
 		for index := range calls {
 			// NormalizeToolCalls has checked UTF-8, syntax and unique member names.
 			raw := calls[index].Arguments
-			calls[index].Arguments, err = redactToolJSON(raw, req.Metadata["harness_transport"] == HarnessTransportAnthropicMessages)
+			calls[index].Arguments, err = redactToolJSON(raw, preserveArgumentOrder)
 			// HTML escaping can multiply a bounded file body past the transport
 			// limit. Use the original order only after the same redaction check.
 			// Canonical replay digests continue to use sorted, escaped JSON.
@@ -491,7 +496,7 @@ func redactToolJSON(raw json.RawMessage, preserveOrder bool) (json.RawMessage, e
 	if err != nil {
 		return nil, err
 	}
-	// Messages renders arguments in field order. Sorting a generated file
+	// Providers render or replay arguments in field order. Sorting a generated file
 	// ahead of its path loses the generated prefix on the next request.
 	// Only reuse validated bytes if redaction left the entire tree intact.
 	if preserveOrder && reflect.DeepEqual(value, safe) {

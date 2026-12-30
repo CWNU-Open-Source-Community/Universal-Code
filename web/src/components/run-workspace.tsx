@@ -63,7 +63,7 @@ import type {
   WorkItemView,
 } from "../api/types";
 import { usePagedResource } from "../hooks/use-paged-resource";
-import { useRunDetailEventRefresh } from "../hooks/use-run-detail-event-refresh";
+import { latestRunStateFrame, useRunDetailEventRefresh } from "../hooks/use-run-detail-event-refresh";
 import { useRunEventStream } from "../hooks/use-run-event-stream";
 import { usePublicModelStream } from "../hooks/use-public-model-stream";
 import { formatBytes, formatDate, formatNumber, shortID } from "../lib/format";
@@ -288,7 +288,7 @@ export function RunWorkspace({ client, runID, onOpenPlugins, onOpenRun, initialT
       `/runs/${encodeURIComponent(runID)}/activity`, { limit: 100 }, signal),
     enabled: Boolean(runID) && tab === "activity",
   });
-  const latestStreamFrame = stream.frames.at(-1);
+  const latestStreamFrame = useMemo(() => latestRunStateFrame(stream.frames, runID), [stream.frames, runID]);
   useRunDetailEventRefresh(runID, latestStreamFrame);
   const journeyHandoffQuery = useQuery({
     queryKey: ["run", runID, "code-handoff"],

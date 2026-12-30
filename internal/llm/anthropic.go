@@ -154,8 +154,8 @@ func (p *AnthropicCompatibleProvider) Chat(ctx context.Context, req ChatRequest)
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, NewProviderError(OutcomePermanent, p.name,
-			"provider credential is unavailable", nil)
+		return nil, credentialFailure(ctx, NewProviderError(OutcomePermanent, p.name,
+			"provider credential is unavailable", nil))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, body, req.ReasoningEffort)
 	if err != nil {
@@ -420,8 +420,8 @@ func (p *AnthropicCompatibleProvider) StreamChat(ctx context.Context, req ChatRe
 	body.Stream = true
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, NewProviderError(OutcomePermanent, p.name,
-			"provider credential is unavailable", nil)
+		return nil, credentialFailure(ctx, NewProviderError(OutcomePermanent, p.name,
+			"provider credential is unavailable", nil))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, body, req.ReasoningEffort)
 	if err != nil {
@@ -624,7 +624,7 @@ func (p *AnthropicCompatibleProvider) toRequest(model string, req ChatRequest) (
 	var replayCallIDs map[string]string
 	for _, msg := range req.Messages {
 		role := strings.ToLower(strings.TrimSpace(msg.Role))
-		content := strings.TrimSpace(msg.Content)
+		content := nonblankProviderText(msg.Content)
 		if msg.Replay != nil && role != "assistant" {
 			return anthropicMessageRequest{}, errors.New("Anthropic replay requires an assistant message")
 		}
@@ -673,6 +673,15 @@ func (p *AnthropicCompatibleProvider) toRequest(model string, req ChatRequest) (
 	}
 	if len(replayCallIDs) > 0 {
 		return anthropicMessageRequest{}, errors.New("Anthropic replay has an unresolved native tool batch")
+	}
+	if n := len(out.Messages); n > 0 && out.Messages[n-1].Role == "assistant" {
+		// A final plaintext assistant prefill cannot end in whitespace on
+		// Anthropic Messages. Don't apply that rule to conversation history,
+		// leading indentation, structured content or the caller's data.
+		last := &out.Messages[n-1]
+		if text, ok := last.Content.(string); ok {
+			last.Content = strings.TrimRightFunc(text, unicode.IsSpace)
+		}
 	}
 	if len(req.Tools) > MaxProviderToolSpecs {
 		return anthropicMessageRequest{}, errors.New("tool specification count exceeds the provider limit")
@@ -763,7 +772,7 @@ func anthropicMessageContent(message Message, assistant bool) (any, error) {
 	if err := ValidateMessageImages(message); err != nil {
 		return nil, err
 	}
-	content := strings.TrimSpace(message.Content)
+	content := nonblankProviderText(message.Content)
 	if assistant && len(message.ToolResults) > 0 {
 		return nil, errors.New("assistant messages cannot contain tool results")
 	}

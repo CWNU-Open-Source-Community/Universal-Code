@@ -276,14 +276,23 @@ type ToolResult struct {
 	storedHistoryDigest [32]byte
 }
 
+// nonblankProviderText retains indentation, newlines and other exact text
+// on meaningful messages. Trimming is only an emptiness predicate, not an
+// edit to code, tool output or the beginning of replayed model input.
+func nonblankProviderText(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return ""
+	}
+	return value
+}
+
 func NormalizeToolResult(result ToolResult) (ToolResult, error) {
 	result.ToolCallID = strings.TrimSpace(result.ToolCallID)
-	result.Content = strings.TrimSpace(result.Content)
 	if result.ToolCallID == "" || !utf8.ValidString(result.ToolCallID) ||
 		len([]rune(result.ToolCallID)) > MaxProviderToolIdentity || strings.ContainsRune(result.ToolCallID, 0) {
 		return ToolResult{}, errors.New("provider tool result call id must be bounded normalized UTF-8")
 	}
-	if result.Content == "" || !utf8.ValidString(result.Content) || len(result.Content) > MaxProviderToolResultSize {
+	if len(result.Content) > MaxProviderToolResultSize || !utf8.ValidString(result.Content) || nonblankProviderText(result.Content) == "" {
 		return ToolResult{}, fmt.Errorf("provider tool result content must be valid UTF-8 up to %d bytes",
 			MaxProviderToolResultSize)
 	}

@@ -115,7 +115,7 @@ type OpenAIResponsesSearchProvider struct {
 	cacheOrder    [][sha256.Size]byte
 	negative      map[[sha256.Size]byte]responsesSearchNegative
 	negativeOrder [][sha256.Size]byte
-	flights       map[[sha256.Size]byte]*responsesSearchFlight
+	flights       map[[sha256.Size]byte]chan struct{}
 	now           func() time.Time
 }
 
@@ -124,12 +124,6 @@ type responsesSearchState struct {
 	mappedModel string
 	binding     string
 	baseKey     [sha256.Size]byte
-}
-
-type responsesSearchFlight struct {
-	done chan struct{}
-	tool string
-	err  error
 }
 
 type responsesSearchNegative struct {
@@ -170,7 +164,7 @@ func NewOpenAIResponsesSearchProvider(client *SafeHTTPClient, endpoint,
 		deepSeek: deepSeekResponsesCompatibility(canonical),
 		cache:    make(map[[sha256.Size]byte]string),
 		negative: make(map[[sha256.Size]byte]responsesSearchNegative),
-		flights:  make(map[[sha256.Size]byte]*responsesSearchFlight),
+		flights:  make(map[[sha256.Size]byte]chan struct{}),
 		now:      time.Now}, nil
 }
 
@@ -324,7 +318,7 @@ func (p *OpenAIResponsesSearchProvider) Search(ctx context.Context, query string
 			return nil, attempt.err
 		}
 		p.invalidateTool(state, tool)
-		_, results, performed, probeErr := p.probe(ctx, state, authority,
+		selected, results, performed, probeErr := p.probe(ctx, state, authority,
 			query, limit, tool)
 		if probeErr != nil {
 			return nil, probeErr
@@ -332,26 +326,18 @@ func (p *OpenAIResponsesSearchProvider) Search(ctx context.Context, query string
 		if performed {
 			return results, nil
 		}
-		cached, found := p.cachedTool(state)
-		if !found {
-			return nil, nativeSearchError(NativeSearchReasonToolUnsupported)
-		}
-		final := p.execute(ctx, state, authority, query, limit, cached)
+		final := p.execute(ctx, state, authority, query, limit, selected)
 		if final.err != nil {
 			p.storeNegative(state, final.err, ctx.Err() == nil)
 		}
 		return final.results, final.err
 	}
-	_, results, performed, err := p.probe(ctx, state, authority, query, limit, "")
+	tool, results, performed, err := p.probe(ctx, state, authority, query, limit, "")
 	if err != nil {
 		return nil, err
 	}
 	if performed {
 		return results, nil
-	}
-	tool, found := p.cachedTool(state)
-	if !found {
-		return nil, nativeSearchError(NativeSearchReasonToolUnsupported)
 	}
 	attempt := p.execute(ctx, state, authority, query, limit, tool)
 	if attempt.err != nil {
@@ -431,35 +417,50 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 		}
 		candidates = candidates[:1]
 	}
-	if tool, found := p.cachedTool(state); found {
-		return tool, nil, false, nil
-	}
-	p.cacheMu.Lock()
-	if negative := p.cachedNegativeLocked(state); negative != nil {
-		p.cacheMu.Unlock()
-		return "", nil, false, negative
-	}
-	if tool, found := p.cachedToolLocked(state); found {
-		p.cacheMu.Unlock()
-		return tool, nil, false, nil
-	}
-	if flight := p.flights[state.baseKey]; flight != nil {
-		done := flight.done
-		p.cacheMu.Unlock()
-		select {
-		case <-ctx.Done():
-			return "", nil, false,
-				nativeSearchError(NativeSearchReasonTransportUnavailable)
-		case <-done:
-			if flight.err != nil {
-				return "", nil, false, flight.err
-			}
-			return flight.tool, nil, false, nil
+	// A flight serializes capability discovery, not the queries themselves.
+	// Only cached route observations (including eligible negatives) can be
+	// shared. A canceled leader or automatic no-search answer records none.
+	var done chan struct{}
+	for {
+		if ctx.Err() != nil {
+			return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
 		}
+		p.cacheMu.Lock()
+		if negative := p.cachedNegativeLocked(state); negative != nil {
+			p.cacheMu.Unlock()
+			return "", nil, false, negative
+		}
+		if tool, found := p.cachedToolLocked(state); found {
+			p.cacheMu.Unlock()
+			return tool, nil, false, nil
+		}
+		if pending := p.flights[state.baseKey]; pending != nil {
+			p.cacheMu.Unlock()
+			select {
+			case <-ctx.Done():
+				return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
+			case <-pending:
+			}
+			// The leader's observation belongs to the binding at admission.
+			// A waiting caller must not use that cache entry or issue its
+			// own query with a credential/model retired during the wait.
+			current, err := p.resolveState(ctx, authority)
+			if ctx.Err() != nil {
+				return "", nil, false, nativeSearchError(NativeSearchReasonTransportUnavailable)
+			}
+			if err != nil {
+				return "", nil, false, err
+			}
+			if current.baseKey != state.baseKey {
+				return "", nil, false, nativeSearchError(NativeSearchReasonConfigurationChanged)
+			}
+			continue
+		}
+		done = make(chan struct{})
+		p.flights[state.baseKey] = done
+		p.cacheMu.Unlock()
+		break
 	}
-	flight := &responsesSearchFlight{done: make(chan struct{})}
-	p.flights[state.baseKey] = flight
-	p.cacheMu.Unlock()
 
 	tool := ""
 	attempt := responsesSearchAttempt{unsupported: true,
@@ -481,9 +482,7 @@ func (p *OpenAIResponsesSearchProvider) probe(ctx context.Context,
 	}
 	p.cacheMu.Lock()
 	delete(p.flights, state.baseKey)
-	flight.tool = tool
-	flight.err = attempt.err
-	close(flight.done)
+	close(done)
 	p.cacheMu.Unlock()
 	return tool, attempt.results, true, attempt.err
 }
@@ -717,7 +716,7 @@ func protectedResponsesSearchBody(body map[string]any, model, query, tool string
 // https://api-docs.deepseek.com/guides/web_tools/
 func deepSeekHostedTool(model string) string {
 	switch model {
-	case "deepseek-v4-flash", "deepseek-flash":
+	case "deepseek-v4-flash", "deepseek-flash", "deepseek-v4-flash-vision-exp":
 		return nativeSearchDeepSeekFlash
 	case "deepseek-v4-pro":
 		return nativeSearchTool
@@ -813,7 +812,7 @@ func (p *OpenAIResponsesSearchProvider) cachedNegativeLocked(state responsesSear
 		return nil
 	}
 	if !p.nowUTC().Before(entry.expiresAt) {
-		delete(p.negative, key)
+		forgetNativeObservation(p.negative, &p.negativeOrder, key)
 		return nil
 	}
 	return nativeSearchError(entry.reason)
@@ -844,23 +843,10 @@ func (p *OpenAIResponsesSearchProvider) storeNegative(state responsesSearchState
 	// A transient rejection invalidates the prior positive observation. Once
 	// the bounded TTL expires, the next call must prove capability again.
 	for _, tool := range nativeSearchToolVariants {
-		delete(p.cache, nativeSearchToolCacheKey(state.baseKey, tool))
+		forgetNativeObservation(p.cache, &p.cacheOrder, nativeSearchToolCacheKey(state.baseKey, tool))
 	}
-	filtered := p.negativeOrder[:0]
-	for _, existing := range p.negativeOrder {
-		if existing != key {
-			filtered = append(filtered, existing)
-		}
-	}
-	p.negativeOrder = filtered
-	p.negative[key] = responsesSearchNegative{reason: qualification.Reason,
-		expiresAt: p.nowUTC().Add(ttl)}
-	p.negativeOrder = append(p.negativeOrder, key)
-	for len(p.negative) > nativeSearchNegativeCacheLimit && len(p.negativeOrder) > 0 {
-		oldest := p.negativeOrder[0]
-		p.negativeOrder = p.negativeOrder[1:]
-		delete(p.negative, oldest)
-	}
+	rememberNativeObservation(p.negative, &p.negativeOrder, key, responsesSearchNegative{
+		reason: qualification.Reason, expiresAt: p.nowUTC().Add(ttl)}, nativeSearchNegativeCacheLimit)
 }
 
 func (p *OpenAIResponsesSearchProvider) nowUTC() time.Time {
@@ -907,28 +893,15 @@ func (p *OpenAIResponsesSearchProvider) storeTool(state responsesSearchState, to
 	p.cacheMu.Lock()
 	defer p.cacheMu.Unlock()
 	for _, other := range nativeSearchToolVariants {
-		delete(p.cache, nativeSearchToolCacheKey(state.baseKey, other))
+		forgetNativeObservation(p.cache, &p.cacheOrder, nativeSearchToolCacheKey(state.baseKey, other))
 	}
-	delete(p.negative, nativeSearchNegativeCacheKey(state.baseKey))
-	filtered := p.cacheOrder[:0]
-	for _, existing := range p.cacheOrder {
-		if existing != key {
-			filtered = append(filtered, existing)
-		}
-	}
-	p.cacheOrder = filtered
-	p.cache[key] = tool
-	p.cacheOrder = append(p.cacheOrder, key)
-	for len(p.cache) > nativeSearchCacheLimit && len(p.cacheOrder) > 0 {
-		oldest := p.cacheOrder[0]
-		p.cacheOrder = p.cacheOrder[1:]
-		delete(p.cache, oldest)
-	}
+	forgetNativeObservation(p.negative, &p.negativeOrder, nativeSearchNegativeCacheKey(state.baseKey))
+	rememberNativeObservation(p.cache, &p.cacheOrder, key, tool, nativeSearchCacheLimit)
 }
 
 func (p *OpenAIResponsesSearchProvider) invalidateTool(state responsesSearchState, tool string) {
 	p.cacheMu.Lock()
-	delete(p.cache, nativeSearchToolCacheKey(state.baseKey, tool))
+	forgetNativeObservation(p.cache, &p.cacheOrder, nativeSearchToolCacheKey(state.baseKey, tool))
 	p.cacheMu.Unlock()
 }
 

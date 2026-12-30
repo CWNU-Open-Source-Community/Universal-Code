@@ -104,7 +104,7 @@ func (p *OpenAICompatibleProvider) Chat(ctx context.Context, request ChatRequest
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, openAILocalError(p.name, "provider credential is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "provider credential is unavailable"))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
@@ -170,7 +170,7 @@ func (p *OpenAICompatibleProvider) StreamChat(ctx context.Context, request ChatR
 	}
 	secret, err := providerRequestCredential(ctx, p.name, p.apiKey, p.runtime, p.baseURL)
 	if err != nil {
-		return nil, openAILocalError(p.name, "provider credential is unavailable")
+		return nil, credentialFailure(ctx, openAILocalError(p.name, "provider credential is unavailable"))
 	}
 	payload, err := providerRequestPayload(p.reasoningBinding(), secret, wire, request.ReasoningEffort)
 	if err != nil {
@@ -338,7 +338,7 @@ func openAIMessages(message Message) ([]openAIMessage, error) {
 		return nil, err
 	}
 	role := strings.ToLower(strings.TrimSpace(message.Role))
-	content := strings.TrimSpace(message.Content)
+	content := nonblankProviderText(message.Content)
 	if content == "" && len(message.ToolCalls) == 0 && len(message.ToolResults) == 0 && len(message.Images) == 0 {
 		return nil, nil
 	}
@@ -494,6 +494,9 @@ func normalizeOpenAIUsage(wire openAIUsage) (Usage, error) {
 	if *wire.TotalTokens != usage.TotalTokens {
 		return Usage{}, errors.New("inconsistent total token count")
 	}
+	// All three counters were present and consistent. Do not let an explicit
+	// zero become indistinguishable from a missing usage receipt at settlement.
+	usage.ZeroTokensReported = usage.TotalTokens == 0
 	usage, err := applyOpenAICacheUsage(usage, wire.PromptTokensDetails)
 	if err != nil {
 		return Usage{}, err

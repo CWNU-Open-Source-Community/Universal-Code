@@ -183,7 +183,14 @@ function normalizeModels(value: string): string[] {
 function knownNativeSearchUnsupported(endpoint: string, transport: ProviderDraft["transport"]): boolean {
   if (transport === "openai_responses") return false;
   try {
-    return new URL(endpoint).hostname.toLowerCase().replace(/\.$/u, "") === "api.deepseek.com";
+    const url = new URL(endpoint);
+    if (url.hostname.toLowerCase().replace(/\.$/u, "") !== "api.deepseek.com") return false;
+    // WHATWG URL resolves dot segments and drops empty credentials before we
+    // can inspect them. The form saves the original string; match its literal
+    // authority and escaped path against the same allowlist as the backend.
+    const official = /^https:\/\/api\.deepseek\.com\.?(?::443)?(\/[^?#]*)$/iu.exec(endpoint.trim());
+    return !(transport === "anthropic_messages" && official &&
+      ["/anthropic", "/anthropic/v1", "/anthropic/v1/messages"].includes(official[1].replace(/\/+$/u, "")));
   } catch {
     return false;
   }

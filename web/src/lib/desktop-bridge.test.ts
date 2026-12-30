@@ -134,6 +134,19 @@ describe("desktop native bridge", () => {
     expect(enabled.desktopSharedBrowserEnabled()).toBe(false);
   });
 
+
+  it("distinguishes a proven missing PTY from a disabled bridge or generic lookup failure", async () => {
+    const { desktopTerminalSessionMissing } = await import("./desktop-bridge");
+    const missing = "desktop terminal session was not found";
+    for (const value of [new Error(missing), missing, { code: "NOT_FOUND", message: missing }]) {
+      expect(desktopTerminalSessionMissing(value)).toBe(true);
+    }
+    for (const value of [new Error("connection was lost"), { code: "NOT_FOUND", message: "desktop user terminal is disabled" },
+      { code: "NOT_FOUND" }, { code: "INTERNAL", message: missing }, { cause: missing }, null]) {
+      expect(desktopTerminalSessionMissing(value)).toBe(false);
+    }
+  });
+
   it("uses only the public message from native errors", async () => {
     const { desktopErrorMessage } = await import("./desktop-bridge");
     const message = "File actions support files up to 5 MiB";

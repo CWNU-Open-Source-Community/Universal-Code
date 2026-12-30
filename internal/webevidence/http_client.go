@@ -90,17 +90,17 @@ func (c *SafeHTTPClient) postAuthorizedNoRedirect(ctx context.Context,
 		response.StatusCode < http.StatusBadRequest {
 		_ = response.Body.Close()
 		if contentType == "application/x-www-form-urlencoded" {
-			return HTTPDocument{}, errors.New("web form POST redirects are forbidden")
+			return HTTPDocument{}, postResponseFailure(response, errors.New("web form POST redirects are forbidden"))
 		}
-		return HTTPDocument{}, errors.New("credentialed web POST redirects are forbidden")
+		return HTTPDocument{}, postResponseFailure(response, errors.New("credentialed web POST redirects are forbidden"))
 	}
 	responseBody, readErr := io.ReadAll(io.LimitReader(response.Body, int64(maxBytes)+1))
 	closeErr := response.Body.Close()
 	if readErr != nil {
-		return HTTPDocument{}, fmt.Errorf("read bounded web response: %w", readErr)
+		return HTTPDocument{}, postResponseFailure(response, fmt.Errorf("read bounded web response: %w", readErr))
 	}
 	if closeErr != nil {
-		return HTTPDocument{}, fmt.Errorf("close bounded web response: %w", closeErr)
+		return HTTPDocument{}, postResponseFailure(response, fmt.Errorf("close bounded web response: %w", closeErr))
 	}
 	truncated := len(responseBody) > maxBytes
 	if truncated {

@@ -28,8 +28,13 @@ func (s *SQLiteStore) GetRunWakeOperation(ctx context.Context,
 func (s *SQLiteStore) GetLatestRunWakeIntent(ctx context.Context,
 	runID string,
 ) (domain.RunWakeIntent, bool, error) {
+	// Schedule and receipt are inserted in the same transaction. The Run's
+	// event sequence orders accepted schedules even if the wall clock repeats
+	// or goes backwards; a cancellation/replay must not reorder this history.
 	intent, err := scanRunWakeIntent(s.db.QueryRowContext(ctx, runWakeIntentSelect+`
-		WHERE run_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, runID))
+		WHERE id = (SELECT intent_id FROM run_wake_operations
+			WHERE run_id = ? AND action = 'schedule'
+			ORDER BY event_sequence DESC LIMIT 1)`, runID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.RunWakeIntent{}, false, nil
 	}
@@ -49,17 +54,41 @@ func (s *SQLiteStore) ListDueRunWakeIntents(ctx context.Context, now time.Time,
 	if now.IsZero() || limit < 1 || limit > 64 || maxSteps < 1 || maxSteps > domain.MaxRunExecutionHandoffSteps {
 		return nil, errors.New("run wake due query is invalid")
 	}
+	rows, err := s.db.QueryContext(ctx, runWakeDueQuery, ts(now), limit, maxSteps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	values := make([]domain.RunWakeIntent, 0, limit)
+	for rows.Next() {
+		value, err := scanRunWakeIntent(rows)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, rows.Err()
+}
+
+// The indexed query shape never depends on the caller or the current tick.
+var runWakeDueQuery = buildRunWakeDueSQL()
+
+func buildRunWakeDueSQL() string {
 	// The worker consumes one candidate per tick. Apply admission before LIMIT so
 	// a paused, busy, or drained Run cannot occupy that slot indefinitely. Durable
 	// handoff results and exhausted, unprepared wakes still need settlement even
 	// when their Run can no longer execute.
 	// A prepared handoff retains its original step limit. A worker with a
 	// different limit must skip it without changing that durable generation.
-	rows, err := s.db.QueryContext(ctx, runWakeIntentSelect+`
-		WHERE ((status = 'queued' AND julianday(next_wake_at) <= julianday(?1))
-			OR (status = 'leased' AND EXISTS (SELECT 1 FROM run_wake_leases lease
+	// Active leases can only have been acquired at or after their due time.
+	// Use the migration 246 partial index: SQLite can otherwise choose the old
+	// status-first, variable-width index and sort every eligible wake for LIMIT 1.
+	nowKey := sqliteTimeKey("?1")
+	return runWakeIntentSelect + ` INDEXED BY idx_run_wake_intents_exact_due
+		WHERE status IN ('queued', 'leased') AND ` + sqliteTimeKey("next_wake_at") + ` <= ` + nowKey + `
+			AND (status = 'queued' OR EXISTS (SELECT 1 FROM run_wake_leases lease
 				WHERE lease.id = run_wake_intents.active_lease_id AND lease.status = 'active'
-					AND julianday(lease.expires_at) <= julianday(?1))))
+					AND ` + sqliteTimeKey("lease.expires_at") + ` <= ` + nowKey + `))
 			AND NOT EXISTS (SELECT 1 FROM run_wake_consumptions consumption
 				WHERE consumption.intent_id = run_wake_intents.id
 					AND consumption.generation = run_wake_intents.attempt_count
@@ -72,7 +101,7 @@ func (s *SQLiteStore) ListDueRunWakeIntents(ctx context.Context, now time.Time,
 						AND run.status = 'running' AND session_record.status = 'active'
 						AND NOT EXISTS (SELECT 1 FROM run_execution_leases execution_lease
 							WHERE execution_lease.run_id = run.id AND execution_lease.status = 'active'
-								AND julianday(execution_lease.expires_at) > julianday(?1))
+								AND ` + sqliteTimeKey("execution_lease.expires_at") + ` > ` + nowKey + `)
 						AND (EXISTS (SELECT 1 FROM operator_steering_messages message
 							WHERE message.run_id = run.id AND message.session_id = run.session_id
 								AND message.status = 'pending')
@@ -89,26 +118,13 @@ func (s *SQLiteStore) ListDueRunWakeIntents(ctx context.Context, now time.Time,
 						AND consumption.generation = run_wake_intents.attempt_count
 						AND consumption.lease_id = run_wake_intents.active_lease_id
 						AND consumption.status = 'prepared')
-				OR ((attempt_count >= max_attempts OR julianday(deadline_at) <= julianday(?1))
+				OR ((attempt_count >= max_attempts OR ` + sqliteTimeKey("deadline_at") + ` <= ` + nowKey + `)
 					AND NOT EXISTS (SELECT 1 FROM run_wake_consumptions consumption
 						WHERE consumption.intent_id = run_wake_intents.id
 							AND consumption.generation = run_wake_intents.attempt_count
 							AND consumption.status = 'prepared'))
 			)
-		ORDER BY next_wake_at, created_at, id LIMIT ?2`, ts(now), limit, maxSteps)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	values := make([]domain.RunWakeIntent, 0, limit)
-	for rows.Next() {
-		value, err := scanRunWakeIntent(rows)
-		if err != nil {
-			return nil, err
-		}
-		values = append(values, value)
-	}
-	return values, rows.Err()
+		ORDER BY ` + sqliteTimeKey("next_wake_at") + `, ` + sqliteTimeKey("created_at") + `, id LIMIT ?2`
 }
 
 func (s *SQLiteStore) CreateRunWakeIntent(ctx context.Context,
@@ -314,7 +330,7 @@ func (s *SQLiteStore) AcquireRunWake(ctx context.Context, intentID string,
 					AND message.status = 'pending')
 			AND NOT EXISTS (SELECT 1 FROM run_execution_leases execution_lease
 				WHERE execution_lease.run_id = run.id AND execution_lease.status = 'active'
-					AND julianday(execution_lease.expires_at) > julianday(?))
+					AND `+sqliteTimeKey("execution_lease.expires_at")+` > `+sqliteTimeKey("?")+`)
 	)`, intent.RunID, intent.SessionID, ts(now)).Scan(&eligible)
 	if err != nil {
 		return domain.RunWakeIntent{}, domain.RunWakeLease{}, false, err
@@ -384,7 +400,7 @@ func (s *SQLiteStore) ReleaseRunWakeForRetry(ctx context.Context,
 	}
 	if storedLease.IntentID != lease.IntentID || storedLease.Generation != lease.Generation ||
 		storedLease.OwnerID != lease.OwnerID || storedLease.Status != domain.RunWakeLeaseActive ||
-		storedLease.ExpiresAt != lease.ExpiresAt || now.After(storedLease.ExpiresAt) {
+		storedLease.ExpiresAt != lease.ExpiresAt || !now.Before(storedLease.ExpiresAt) {
 		return domain.RunWakeIntent{}, errors.New("run wake lease ownership is stale")
 	}
 	intent, err := getRunWakeIntentTx(ctx, tx, storedLease.IntentID)
