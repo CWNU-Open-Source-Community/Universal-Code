@@ -60,7 +60,21 @@ func EstimateImageTokens(part ImagePart) int {
 }
 
 func imageDataURL(part ImagePart) string {
-	return "data:" + part.MediaType + ";base64," + base64.StdEncoding.EncodeToString(part.Data)
+	if len(part.Data) < 16*1024 {
+		return "data:" + part.MediaType + ";base64," + base64.StdEncoding.EncodeToString(part.Data)
+	}
+	// Callers bound the image size before conversion.
+	// Encode into one final-sized string instead of retaining complete intermediate copies.
+	var out strings.Builder
+	out.Grow(len("data:") + len(part.MediaType) + len(";base64,") + base64.StdEncoding.EncodedLen(len(part.Data)))
+	out.WriteString("data:")
+	out.WriteString(part.MediaType)
+	out.WriteString(";base64,")
+	encoder := base64.NewEncoder(base64.StdEncoding, &out)
+	// strings.Builder never returns write errors; Close only flushes padding to that builder.
+	_, _ = encoder.Write(part.Data)
+	_ = encoder.Close()
+	return out.String()
 }
 
 type VisionSupport string
