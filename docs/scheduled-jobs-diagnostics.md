@@ -16,6 +16,9 @@ backfill existing jobs or change their original specification hashes.
 - `read_only` is the default; its zero model-call budget disables model calls.
   Explicit `automatic` targets instead use the selected task's existing model/tool budget.
 - Deadline, maximum rounds, maximum elapsed time, retry attempts, and backoff are mandatory.
+  Neither an initial lease nor a renewal extends past the earlier of the job deadline
+  and its creation time plus the elapsed budget. Optional round executors receive only
+  the time left on the lease when the worker hands off.
 - The target reaching a terminal state stops the monitor by default.
 - Concurrency is fixed at one. Unchanged metadata records an `unchanged` round without a
   model or tool call.
@@ -23,6 +26,10 @@ backfill existing jobs or change their original specification hashes.
 - The schedule projection includes the operator-configured execution target. Raw observed
   events, terminal input, lease owners and fence tokens remain withheld; diagnostic exports
   retain their existing metadata-only contract.
+
+For an automatic occurrence waiting on approval or a blocked workspace, `on_change`
+and `all` report a changed operator-facing reason once. Polling the same wait is silent;
+it is not a completed round. `on_failure` and `silent` do not emit wait notices.
 
 ## CLI
 
@@ -38,9 +45,14 @@ universal-code run schedule create <run-id> `
 ```
 
 Add `--every 15m --timezone Asia/Hong_Kong` for a periodic monitor. The elapsed interval
-is anchored in UTC; the IANA timezone is retained for display/audit. `--misfire run_once`
+is anchored in UTC, including after an unchanged observation. Idle backoff skips
+whole future slots rather than shifting every subsequent occurrence by the duration
+of a slow observation. A capped backoff never inserts a fractional slot; the IANA timezone is retained for display/audit. `--misfire run_once`
 catches up one overdue occurrence after restart or sleep; `--misfire skip` records and
-advances past it.
+advances past it. After a round completes or is skipped, the next periodic wake must be
+strictly before both the explicit deadline and the elapsed-time budget measured
+from creation. Otherwise the job is shown as exhausted immediately, with no
+future wake or extra claim needed to correct the projection.
 
 ```powershell
 universal-code run schedule list <run-id> --limit 50
@@ -72,7 +84,9 @@ exact-job confirmation. Restarting preserves that confirmation but still recheck
 execution permissions. The explicit `--enable-scheduled-jobs --enable-scheduled-job-worker`
 launch and operator preview retain their existing whole-job worker behavior.
 
-Closing API/Desktop drains and stops the worker. Capability output always reports
+Closing API/Desktop drains and stops the worker. A direct tick waiting behind another tick may cancel without
+claiming work. Shutdown waits for an already-admitted tick; stopped workers reject
+new ticks. The same serial admission rule applies to the Run wake worker. Capability output always reports
 `runtime_enable_supported=false`, `persistent_service=false`, and
 `authority_escalation=false`.
 
@@ -187,6 +201,11 @@ jobs resumed with exact revision CAS. **Export diagnostics** downloads the same 
 
 ## Automatic task and workflow execution / 自动执行
 
+Pausing or cancelling an automatic job interrupts local invocations admitted before the
+control transition, including an expired owner still unwinding. A delayed pause
+response does not interrupt a later resumed claim. Durable lease fencing still
+controls writes; an external executor must cooperate with context cancellation.
+
 The existing create endpoint accepts `execution_mode: "automatic"`,
 `execution_consent_version: 1`, and one `execution_target`:
 
@@ -239,6 +258,11 @@ adapter is explicitly configured and independently enforces those same checks.
 
 ## Restart and failure semantics / 重启与失败语义
 
+A paused or retrying occurrence can outlive its worker lease. Cancelling the job,
+or stopping it at a hard limit, closes that original round in history even if no
+worker currently owns it. A pause alone still permits resume; a recorded execution
+error is retained when a later stop closes the round.
+
 - An active unexpired lease remains owned; another worker cannot claim it.
 - Exactly expired claims reconcile to `retry_wait` with a durable retry event.
 - Completion requires the exact occurrence, attempt, generation, owner digest, and fence.
@@ -250,3 +274,25 @@ adapter is explicitly configured and independently enforces those same checks.
 
 The design decision and rejected alternatives are recorded in
 [ADR 0121](adr/0121-durable-scheduled-monitoring-and-structured-diagnostics.md).
+
+### Optional executor receipts at the cutoff
+
+For a non-default optional round executor, the scheduler first records a
+`scheduled_job.executor_handoff` under the live lease. This reserves one
+potential model call; it is **not** evidence of provider usage. A matching
+`scheduled_job.executor_reported` records the returned model-call fact, including
+when the executor times out after dispatch. Only a positive report increments
+`model_calls`. The occurrence's `model_called` bit stays true once any of its
+attempts reports a model call; the per-attempt event distinguishes retries.
+The pair is identified by the original occurrence and claim, not the currently
+active worker. Duplicate reports cannot charge again, and
+disagreeing reports are rejected.
+
+An outstanding handoff whose process died still holds one model-call slot.
+Without a definitive report the scheduler neither bills it as confirmed nor
+reuses that capacity on the assumption that no call happened. This is local
+executor accounting, not provider invoice reconciliation. A late report can
+update the historical call bit and count, but cannot settle a round, move an
+observation cursor, emit a notification, or restore a lease. At a hard time
+limit the reconciler closes the claimed occurrence rather than scheduling an
+impossible retry. The default zero-model-call desktop monitor is unchanged.

@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { APIRequestError, type APIClient } from "../../api/client";
 import type { V2FileReference } from "./file-context";
-import type { PageResult, ThreadDetailView, ThreadExecutionView, ThreadTranscriptItemView, WorkspaceView } from "../../api/types";
+import type { PageResult, RunEventStreamView, ThreadDetailView, ThreadExecutionView, ThreadTranscriptItemView, WorkspaceView } from "../../api/types";
 import type { ThreadTranscriptActivityItem } from "../projection/narrative";
 import type { ThreadReview } from "../../api/task-delivery";
 import { v2QueryKeys } from "../query-keys";
@@ -18,10 +18,10 @@ import * as desktopBridge from "../../lib/desktop-bridge";
 import { V2Conversation, V2FileDrawer, V2TerminalDrawer, parseProjectFileLink } from "./conversation";
 
 const composerFiles = vi.hoisted(() => ({ current: undefined as V2FileReference[] | undefined }));
-const streams = vi.hoisted(() => ({ events: "live", model: "waiting", eventError: "", modelError: "" }));
+const streams = vi.hoisted(() => ({ events: "live", model: "waiting", eventError: "", modelError: "", frames: [] as RunEventStreamView[] }));
 
 vi.mock("../../hooks/use-run-event-stream", () => ({
-  useRunEventStream: () => ({ error: streams.eventError, frames: [], status: streams.events }),
+  useRunEventStream: () => ({ error: streams.eventError, frames: streams.frames, status: streams.events }),
 }));
 
 vi.mock("../../hooks/use-public-model-stream", () => ({
@@ -76,7 +76,7 @@ vi.mock("../../components/user-terminal-panel", () => ({
 afterEach(() => {
   cleanup();
   composerFiles.current = undefined;
-  Object.assign(streams, { events: "live", model: "waiting", eventError: "", modelError: "" });
+  Object.assign(streams, { events: "live", model: "waiting", eventError: "", modelError: "", frames: [] as RunEventStreamView[] });
 });
 
 const workspaces = [{ id: "workspace-1", name: "Workspace 1" }] as WorkspaceView[];
@@ -405,6 +405,36 @@ describe("V2Conversation", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+
+  it("refreshes a durable thread update batched behind model deltas without refetching on every token", async () => {
+    const active = { ...detail("thread-a"), active_run: { id: "run-thread-a", status: "running" } };
+    let items = [transcriptItem("initial", "Initial row", 1)];
+    const getPage = vi.fn(() => Promise.resolve(page(items)));
+    const client = baseClient({ get: vi.fn(() => Promise.resolve(active)), getPage } as Partial<APIClient>);
+    const ui = renderConversation(client);
+    await screen.findByText("Initial row");
+    const frame = (sequence: number, type: string, run = active.active_run.id): RunEventStreamView => ({
+      version: "run-events.v1", run_id: run, request_id: "stream-read", sequence, cursor: String(sequence),
+      event: { version: "v1", event_id: String(sequence), mission_id: "mission", run_id: run, sequence,
+        type, source: "fixture", payload: {}, created_at: "2026-08-12T00:00:00Z" },
+    });
+    const invalidate = vi.spyOn(ui.queryClient, "invalidateQueries");
+    const lifecycle = frame(11, "run.status_changed");
+    items = [...items, transcriptItem("durable", "Durable row after batched stream", 2)];
+    streams.frames = [lifecycle, frame(12, "model.delta")];
+    ui.rerenderThread("thread-a");
+    await screen.findByText("Durable row after batched stream");
+    const transcriptCalls = () => invalidate.mock.calls.filter(([filter]) =>
+      filter?.exact && JSON.stringify(filter.queryKey) === JSON.stringify(v2QueryKeys.transcript("thread-a"))).length;
+    expect(transcriptCalls()).toBe(1);
+    const invalidatedBefore = transcriptCalls();
+    streams.frames = [...streams.frames, frame(13, "model.delta"), frame(14, "run.status_changed", "other-run")];
+    ui.rerenderThread("thread-a");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 160)); });
+    expect(transcriptCalls()).toBe(invalidatedBefore);
+    ui.unmount(); ui.queryClient.clear();
   });
 
   it("synchronizes durable records after reconnect, model finalization and the Run becoming terminal", async () => {

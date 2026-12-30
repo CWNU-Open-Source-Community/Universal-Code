@@ -1,5 +1,5 @@
 import { actionableTurnFailure, localUIMessage } from "../../lib/local-ui-message";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, ChevronDown, LoaderCircle, Paperclip, ClipboardPaste, FolderOpen, Database, Command, Square, SquarePen } from "lucide-react";
 import { APIRequestError, type APIClient } from "../../api/client";
@@ -106,7 +106,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   };
   const nativeClipboard = useNativeClipboard({ workspaceID, threadID, disabled: attachmentsDisabled,
     captureImport: captureNativeImport, onImported: (incomingImages, incomingFiles) => captureNativeImport()(incomingImages, incomingFiles) });
-  const pasteGesture = useRef<{ handled: boolean; plain: boolean } | null>(null);
+  const pasteGesture = useRef<{ handled: boolean; plain: boolean; blocked: boolean } | null>(null);
+  useEffect(() => () => { pasteGesture.current = null; }, [workspaceID, threadID]);
   const composing = useRef(false);
   const attachmentPicker = useRef<HTMLInputElement>(null);
   const addTriggerRef = useRef<HTMLButtonElement>(null);
@@ -114,17 +115,30 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const slashStorage = useRef<Storage | undefined>(getSafeLocalStorage());
   const importStatus = useMemo(() => ({ busy: false, error: "", textNotice: "" }), [workspaceID, threadID]);
   const [, refreshImport] = useState(0);
+  // The picker, DOM files and native paste share admission. This only gates a
+  // new import; inspecting or settling a previously saved receipt stays usable.
+  const importsBlocked = () => attachmentsDisabled || !client.hasThreadControl || attachments.unreadable;
+  const importsBusy = () => importStatus.busy || images.uploading || attachments.uploading || nativeClipboard.busy ||
+    Boolean(queryClient.getQueryData<{ pending: () => boolean }>(v2AttachmentImportKey(workspaceID, threadID))?.pending());
+  const cannotStartImport = () => importsBlocked() || !workspaceID || importsBusy();
+  const pasteNativeFiles = () => {
+    if (!cannotStartImport() && !attachments.recheckRecovery().unreadable) void nativeClipboard.onPasteFallback();
+  };
+  const latestNativePaste = useRef(pasteNativeFiles);
+  useLayoutEffect(() => { latestNativePaste.current = pasteNativeFiles; });
   const addFiles = async (input: File[]) => {
-    if (attachmentsDisabled || !client.hasThreadControl || !input.length) return;
+    // Refuse the gesture now, before MIME inspection yields. Discarding a
+    // damaged receipt later must not revive a selection made while blocked.
+    if (!input.length || importsBlocked()) return;
     if (!workspaceID) {
       importStatus.error = t("先选择项目，再粘贴或拖入附件；本次文件尚未加入。", "Choose a project before pasting or dropping attachments. These files have not been added.");
       refreshImport((value) => value + 1); return;
     }
-    if (importStatus.busy || images.uploading || attachments.uploading || nativeClipboard.busy ||
-      queryClient.getQueryData<{ pending: () => boolean }>(v2AttachmentImportKey(workspaceID, threadID))?.pending()) {
+    if (importsBusy()) {
       importStatus.error = t("上一批附件仍在保存，本次文件未加入；请完成后再次粘贴或拖入。", "The previous attachments are still saving. These files have not been added; paste or drop them again when saving finishes.");
       refreshImport((value) => value + 1); return;
     }
+    if (attachments.recheckRecovery().unreadable) return;
     importStatus.busy = true; importStatus.error = ""; refreshImport((value) => value + 1);
     // The live getter stays accurate if the composer unmounts during an upload.
     queryClient.setQueryData(v2AttachmentImportKey(workspaceID, threadID), { pending: () => importStatus.busy });
@@ -133,6 +147,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       // share the original draft branch while later typing continues on it.
       const captured = managedDraft?.document.capture(managedDraft.scope, managedDraft.state.ref);
       const selected = await Promise.all(input.map(normalizeClipboardFile));
+      if (attachments.recheckRecovery().unreadable) return;
       await images.add(selected.filter((file) => acceptedImageTypes.includes(file.type)), captured);
       await attachments.add(selected.filter((file) => !acceptedImageTypes.includes(file.type)), captured);
     } catch (failure) { importStatus.error = failure instanceof Error ? failure.message : t("附件未加入", "Attachments were not added"); }
@@ -211,11 +226,10 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     managedDraft?.state.conflict || managedDraft?.state.error);
   const byteLength = new TextEncoder().encode(normalized).byteLength;
   const attachmentByteLength = new TextEncoder().encode(content).byteLength;
-  const textAttachmentDisabled = attachmentsDisabled || !client.hasThreadControl || !workspaceID || importStatus.busy || images.uploading ||
-    images.pending || attachments.uploading || attachments.pending || nativeClipboard.busy || nativeClipboard.pending ||
+  const textAttachmentDisabled = cannotStartImport() || images.pending || attachments.pending || nativeClipboard.pending ||
     Boolean(managedDraft?.state.conflict || managedDraft?.state.error);
   const convertTextToAttachment = async () => {
-    if (textAttachmentDisabled || !content) return;
+    if (textAttachmentDisabled || !content || attachments.recheckRecovery().pending) return;
     const original = content;
     importStatus.textNotice = ""; importStatus.busy = true; refreshImport((value) => value + 1);
     queryClient.setQueryData(v2AttachmentImportKey(workspaceID, threadID), { pending: () => importStatus.busy });
@@ -264,7 +278,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     event?.preventDefault();
     // A descendant portal can contain its own form (settings or file search).
     if (event && event.target !== event.currentTarget) return;
-    if (!ready) return;
+    if (!ready || attachments.recheckRecovery().pending) return;
     if (slash !== null) {
       // Enter inserts the exact or uniquely matching command instead of
       // sending a bare slash token. Without a confident target the draft is
@@ -341,13 +355,15 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (!event.nativeEvent.isComposing && !event.altKey &&
         ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v" || event.shiftKey && event.key === "Insert")) {
-      const gesture = { handled: false, plain: event.shiftKey && event.key.toLowerCase() === "v" };
+      const blocked = cannotStartImport() || (desktopClipboardFilesAvailable() && attachments.recheckRecovery().unreadable);
+      const gesture = { handled: false, blocked, plain: event.shiftKey && event.key.toLowerCase() === "v" };
       pasteGesture.current = gesture;
       // Let WebView perform its normal edit/undo first. A DOM FileList wins;
       // only a single explicit paste gesture may fall back to CF_HDROP.
       setTimeout(() => {
-        if (pasteGesture.current === gesture) pasteGesture.current = null;
-        if (!gesture.handled && !gesture.plain && desktopClipboardFilesAvailable()) void nativeClipboard.onPasteFallback();
+        if (pasteGesture.current !== gesture) return;
+        pasteGesture.current = null;
+        if (!gesture.handled && !gesture.plain && !gesture.blocked && desktopClipboardFilesAvailable()) latestNativePaste.current();
       }, 0);
     }
   };
@@ -377,7 +393,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   if (client.hasThreadControl) addActions.push({ id: "upload", label: t("添加图片或文件", "Add images or files"),
     detail: !workspaceID ? t("先选择项目，再添加附件", "Select a project before adding attachments") : undefined,
     icon: <Paperclip aria-hidden="true" size={18} />,
-    disabled: disabled || !workspaceID || importStatus.busy || images.uploading || attachments.uploading,
+    disabled: cannotStartImport(),
     onSelect: () => attachmentPicker.current?.click() });
   if (workspaceID && client.hasEvidenceAttachment) addActions.push({ id: "reference", label: t("引用项目文件", "Reference project files"),
     detail: fileReferenceUnavailableReason,
@@ -395,8 +411,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   if (client.hasThreadControl && desktopClipboardFilesAvailable()) addActions.push({ id: "paste", label: t("粘贴文件", "Paste files"),
     detail: !workspaceID ? t("先选择项目，再粘贴文件", "Select a project before pasting files") : undefined,
     icon: <ClipboardPaste aria-hidden="true" size={18} />,
-    disabled: disabled || !workspaceID || nativeClipboard.busy || nativeClipboard.pending,
-    onSelect: () => void nativeClipboard.onPasteFallback() });
+    disabled: cannotStartImport() || nativeClipboard.pending,
+    onSelect: pasteNativeFiles });
   addActions.push({ id: "editor-mode", compactOnly: true,
     label: plainText ? t("切换为 Markdown 编辑", "Switch to Markdown editing") : t("切换为纯文本编辑", "Switch to plain text editing"),
     icon: <SquarePen aria-hidden="true" size={18} />, disabled, onSelect: () => toggleEditorMode(addTriggerRef.current) });
@@ -436,10 +452,10 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (pasteGesture.current) pasteGesture.current.handled = true;
       // The editor retains accompanying text and its undo entry.
       if (!event.clipboardData.getData?.("text/plain")) event.preventDefault();
-      void addFiles(files);
+      if (!pasteGesture.current?.blocked) void addFiles(files);
     } else if (Array.from(event.clipboardData.types ?? []).includes("Files") && desktopClipboardFilesAvailable()) {
       if (pasteGesture.current) pasteGesture.current.handled = true;
-      void nativeClipboard.onPasteFallback();
+      if (!pasteGesture.current?.blocked) pasteNativeFiles();
     }
   }} onDropCapture={(event) => {
     const files = clipboardFiles(event.dataTransfer);
@@ -520,7 +536,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
             title={plainText ? t("显示格式；Ctrl+Enter 发送", "Show formatting; Ctrl+Enter to send") : t("编辑 Markdown 原文", "Edit Markdown source")}
             onClick={(event) => toggleEditorMode(event.currentTarget)}><SquarePen aria-hidden="true" size={15} /><span className="v2-composer-optional-label">{plainText ? t("纯文本", "Plain text") : "Markdown"}</span></button>
           {client.hasThreadControl &&
-            <input ref={attachmentPicker} type="file" multiple hidden disabled={attachmentsDisabled} aria-label={t("选择图片或文件", "Choose images or files")}
+            <input ref={attachmentPicker} type="file" multiple hidden disabled={cannotStartImport()} aria-label={t("选择图片或文件", "Choose images or files")}
               onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void addFiles(files); }} />}
           {!threadID && newThreadControls}
           {threadID && threadControls?.(hasUnsentDraft)}

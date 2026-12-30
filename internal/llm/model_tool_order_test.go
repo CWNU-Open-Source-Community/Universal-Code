@@ -35,13 +35,18 @@ func TestMessagesRedactionPreservesToolOrderWithoutChangingReplayDigests(t *test
 		t.Fatalf("unrelated transport changed: %v", err)
 	}
 	const secret = `{"z":[{"details":"password=example-never-send"}],"a":1}`
-	filtered, err := request(secret, HarnessTransportAnthropicMessages)
-	if err != nil || bytes.Contains(filtered, []byte("example-never-send")) || !bytes.Contains(filtered, []byte("REDACTED")) {
-		t.Fatalf("nested data escaped redaction: %v", err)
-	}
-	for _, malformed := range []string{`{"path":"secret","p\u0061th":"x"}`, `{"value":"ok"}{}`} {
-		if _, err := request(malformed, HarnessTransportAnthropicMessages); err == nil {
-			t.Fatalf("unsafe raw JSON round-tripped")
+	for _, transport := range []string{HarnessTransportAnthropicMessages, HarnessTransportOpenAIResponses, HarnessTransportOpenAIChatCompletions} {
+		if replayed, err := request(generated, transport); err != nil || string(replayed) != generated {
+			t.Fatalf("%s changed generated arguments: %s, %v", transport, replayed, err)
+		}
+		filtered, err := request(secret, transport)
+		if err != nil || bytes.Contains(filtered, []byte("example-never-send")) || !bytes.Contains(filtered, []byte("REDACTED")) {
+			t.Fatalf("%s: nested data escaped redaction: %v", transport, err)
+		}
+		for _, malformed := range []string{`{"path":"secret","p\u0061th":"x"}`, `{"value":"ok"}{}`} {
+			if _, err := request(malformed, transport); err == nil {
+				t.Fatalf("%s: unsafe raw JSON round-tripped", transport)
+			}
 		}
 	}
 }

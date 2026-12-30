@@ -1053,6 +1053,15 @@ export async function revokeDesktopDebugTerminalAgentInput(bindingID: string): P
   });
 }
 
+/** Only the GetUserTerminal missing-session response proves the PTY is gone.
+ * The same NOT_FOUND code is also returned when the desktop feature is disabled. */
+export function desktopTerminalSessionMissing(reason: unknown): boolean {
+  const missing = "desktop terminal session was not found";
+  if (typeof reason === "string") return reason === missing;
+  if (!isRecord(reason)) return false;
+  return reason.message === missing && (reason.code === undefined || reason.code === "NOT_FOUND");
+}
+
 export function desktopErrorMessage(value: unknown): string {
   if (value instanceof Error && value.message.trim()) {
     return value.message;

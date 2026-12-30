@@ -31,6 +31,18 @@ func NextOccurrence(schedule domain.ScheduledJobSchedule, after time.Time) (time
 	return anchor.Add(steps * interval), nil
 }
 
+// BackoffObservation advances a canonical next periodic slot by whole
+// intervals. The first unchanged observation retains that next slot. Round
+// a capped delay down to avoid exceeding it, without reducing a configured
+// interval longer than the cap.
+func BackoffObservation(next time.Time, interval time.Duration, unchanged int) time.Time {
+	if next.IsZero() || interval < time.Second || unchanged < 2 {
+		return next
+	}
+	slots := IdleBackoff(interval, unchanged) / interval
+	return next.Add((slots - 1) * interval)
+}
+
 // MissedPeriodicOccurrence reports whether a periodic job slept through at
 // least one complete interval after the persisted due instant. One-time jobs
 // are never silently discarded solely because the process woke late.

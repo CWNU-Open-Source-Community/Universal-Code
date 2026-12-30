@@ -65,11 +65,13 @@ func (s *SQLiteStore) PrepareRunWakeConsumption(ctx context.Context,
 	if err != nil {
 		return domain.RunWakeConsumption{}, false, err
 	}
+	// Replay above uses the durable receipt. A first preparation, unlike a replay,
+	// must precede the very instant at which another generation may take over.
 	if intent.RunID != value.RunID || intent.SessionID != value.SessionID ||
 		intent.Status != domain.RunWakeLeased || intent.AttemptCount != value.Generation ||
 		intent.ActiveLeaseID != value.LeaseID || lease.IntentID != value.IntentID ||
 		lease.Generation != value.Generation || lease.OwnerID != value.OwnerID ||
-		lease.Status != domain.RunWakeLeaseActive || value.CreatedAt.After(lease.ExpiresAt) {
+		lease.Status != domain.RunWakeLeaseActive || !value.CreatedAt.Before(lease.ExpiresAt) {
 		return domain.RunWakeConsumption{}, false,
 			errors.New("run wake consumption lease binding is stale")
 	}
@@ -292,7 +294,7 @@ func (s *SQLiteStore) FailRunWakeConsumption(ctx context.Context,
 		return domain.RunWakeConsumption{}, domain.RunWakeIntent{}, false, err
 	}
 	leaseStatus := domain.RunWakeLeaseReleased
-	if now.After(lease.ExpiresAt) {
+	if !now.Before(lease.ExpiresAt) {
 		leaseStatus = domain.RunWakeLeaseExpired
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE run_wake_leases SET status = ?, ended_at = ?

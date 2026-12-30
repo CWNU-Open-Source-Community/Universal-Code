@@ -33,16 +33,6 @@ const scheduledJobSelect = `SELECT id, spec_json, owner_run_id,
 		WHERE consent.job_id = scheduled_jobs.id), 0)
 	FROM scheduled_jobs `
 
-// ts writes UTC RFC3339Nano, whose optional/variable-width fraction makes
-// the trailing Z sort a whole second after its fractions (and .1 after .101).
-// SQLite's date functions round to milliseconds. Compare the 19-byte second
-// prefix followed by exactly nine fraction digits, without changing stored
-// timestamps: occurrences also use the original spelling as durable identities.
-// expr must be a fixed SQL column or a bind placeholder, never user input.
-func scheduledTimeKey(expr string) string {
-	return "substr(replace(rtrim(" + expr + ", 'Z'), '.', '') || '000000000', 1, 28)"
-}
-
 type scheduledJobRecord struct {
 	Job              domain.ScheduledJob
 	LeaseOwnerSHA256 string
@@ -553,17 +543,17 @@ func (s *SQLiteStore) ClaimDueObservationScheduledJob(ctx context.Context,
 // The partial v245 indexes use the same normalized key for selection and
 // ordering. Keep the stored RFC3339Nano spelling untouched: it binds retries.
 func scheduledClaimSQL(scope int) string {
-	wakeKey := scheduledTimeKey("next_wake_at")
-	nowKey := scheduledTimeKey("?1")
+	wakeKey := sqliteTimeKey("next_wake_at")
+	nowKey := sqliteTimeKey("?1")
 	return scheduledJobSelect + ` WHERE status='active' AND ` + wakeKey + ` <= ` + nowKey +
-		` AND (active_lease_generation=0 OR ` + scheduledTimeKey("active_lease_expires_at") + ` <= ` + nowKey +
+		` AND (active_lease_generation=0 OR ` + sqliteTimeKey("active_lease_expires_at") + ` <= ` + nowKey +
 		`) ` + scheduledJobSelection(scope) + ` ORDER BY ` + wakeKey + `, id LIMIT 1`
 }
 
 func scheduledReconcileSQL(scope int) string {
-	expiryKey := scheduledTimeKey("active_lease_expires_at")
+	expiryKey := sqliteTimeKey("active_lease_expires_at")
 	return `SELECT id FROM scheduled_jobs WHERE status='active' AND active_lease_generation>0 AND ` +
-		expiryKey + ` <= ` + scheduledTimeKey("?") + ` ` + scheduledJobSelection(scope) +
+		expiryKey + ` <= ` + sqliteTimeKey("?") + ` ` + scheduledJobSelection(scope) +
 		` ORDER BY ` + expiryKey + `, id LIMIT ?`
 }
 
@@ -692,11 +682,8 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 			apperror.New(apperror.CodePolicyDenied,
 				"read-only scheduled jobs cannot report tool execution")
 	}
-	if outcome.ModelCalled && (job.Spec.MaxModelCalls == 0 ||
-		job.ModelCalls >= job.Spec.MaxModelCalls) {
-		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil,
-			apperror.New(apperror.CodeFailedPrecondition,
-				"scheduled job model-call budget is exhausted")
+	if err := accountScheduledDispositionTx(ctx, tx, &job, lease, outcome.ModelCalled); err != nil {
+		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil, err
 	}
 	safeResult := boundedScheduledJobText(outcome.Result)
 	status := domain.ScheduledJobRoundCompleted
@@ -705,7 +692,7 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds SET
 		status = ?, event_sequence = ?, observation_sha256 = ?, changed = ?,
-		model_called = ?, tool_called = ?, result = ?, error_code = '', completed_at = ?
+		model_called = MAX(model_called, ?), tool_called = MAX(tool_called, ?), result = ?, error_code = '', completed_at = ?
 		WHERE job_id = ? AND occurrence_at = ? AND status = 'claimed'
 		AND claim_generation = ? AND fence_token_sha256 = ?`, status,
 		outcome.EventSequence, outcome.ObservationSHA256, boolInt(outcome.Changed),
@@ -720,9 +707,6 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 			apperror.New(apperror.CodeConflict, "scheduled job round changed before completion")
 	}
 	job.RoundsCompleted++
-	if outcome.ModelCalled {
-		job.ModelCalls++
-	}
 	if outcome.Changed {
 		job.ConsecutiveUnchanged = 0
 	} else {
@@ -757,16 +741,15 @@ func (s *SQLiteStore) CompleteScheduledJobRound(ctx context.Context,
 			return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil, nextErr
 		}
 		if !outcome.Changed {
-			idle := scheduler.IdleBackoff(
+			candidate := scheduler.BackoffObservation(next,
 				time.Duration(job.Spec.Schedule.IntervalSeconds)*time.Second,
 				job.ConsecutiveUnchanged)
-			candidate := now.Add(idle)
 			if candidate.After(next) {
 				next = candidate
 			}
 		}
-		if next.IsZero() || !next.Before(job.Spec.DeadlineAt) {
-			terminalReason = domain.ScheduledJobStopDeadline
+		if stop := scheduledJobNextWakeStop(job, next); stop != domain.ScheduledJobStopNone {
+			terminalReason = stop
 			terminalStatus = domain.ScheduledJobExhausted
 		} else {
 			job.NextWakeAt = &next
@@ -854,14 +837,8 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 			apperror.New(apperror.CodePolicyDenied,
 				"read-only scheduled jobs cannot report tool execution")
 	}
-	if failure.ModelCalled && (job.Spec.MaxModelCalls == 0 ||
-		job.ModelCalls >= job.Spec.MaxModelCalls) {
-		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil,
-			apperror.New(apperror.CodeFailedPrecondition,
-				"scheduled job model-call budget is exhausted")
-	}
-	if failure.ModelCalled {
-		job.ModelCalls++
+	if err := accountScheduledDispositionTx(ctx, tx, &job, lease, failure.ModelCalled); err != nil {
+		return domain.ScheduledJob{}, domain.ScheduledJobRound{}, nil, err
 	}
 	elapsedDeadline := job.CreatedAt.Add(
 		time.Duration(job.Spec.MaxElapsedSeconds) * time.Second)
@@ -874,7 +851,7 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 			retry = false
 		}
 	}
-	if failure.ModelCalled && job.ModelCalls >= job.Spec.MaxModelCalls {
+	if job.Spec.MaxModelCalls > 0 && job.ModelCalls >= job.Spec.MaxModelCalls {
 		retry = false
 	}
 	terminalStatus := domain.ScheduledJobFailed
@@ -887,7 +864,7 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 		case !retryAt.Before(elapsedDeadline):
 			terminalStatus = domain.ScheduledJobExhausted
 			terminalReason = domain.ScheduledJobStopElapsedBudget
-		case failure.ModelCalled && job.ModelCalls >= job.Spec.MaxModelCalls:
+		case job.Spec.MaxModelCalls > 0 && job.ModelCalls >= job.Spec.MaxModelCalls:
 			terminalStatus = domain.ScheduledJobExhausted
 			terminalReason = domain.ScheduledJobStopModelBudget
 		}
@@ -899,7 +876,7 @@ func (s *SQLiteStore) FailScheduledJobRound(ctx context.Context,
 		completedAt = nil
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds SET status = ?,
-		model_called = ?, tool_called = ?, result = ?, error_code = ?, completed_at = ?
+		model_called = MAX(model_called, ?), tool_called = MAX(tool_called, ?), result = ?, error_code = ?, completed_at = ?
 		WHERE job_id = ? AND occurrence_at = ?
 		AND status = 'claimed' AND claim_generation = ? AND fence_token_sha256 = ?`,
 		roundStatus, boolInt(failure.ModelCalled), boolInt(failure.ToolCalled),
@@ -1020,6 +997,16 @@ func (s *SQLiteStore) reconcileScheduledJobs(ctx context.Context, now time.Time,
 			return 0, apperror.New(apperror.CodeConflict,
 				"expired scheduled job lease lost its occurrence binding")
 		}
+		// A hard cutoff or a consumed model budget leaves no eligible
+		// successor. Stop while the persisted fence still identifies the
+		// claimed round rather than leaving an impossible retry_wait.
+		if reason := scheduledJobPreclaimStop(record.Job, now); reason != domain.ScheduledJobStopNone {
+			if _, err := stopScheduledJobTx(ctx, tx, record, domain.ScheduledJobExhausted,
+				reason, now, "scheduled job limit reached"); err != nil {
+				return 0, err
+			}
+			continue
+		}
 		roundUpdate, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds
 			SET status = 'retry_wait' WHERE job_id = ? AND occurrence_at = ?
 			AND status = 'claimed' AND claim_generation = ?`, id,
@@ -1118,7 +1105,7 @@ func claimScheduledJobTx(ctx context.Context, tx *sql.Tx,
 	fenceToken := idgen.New("scheduled-fence")
 	fenceDigest := scheduledJobDigest(fenceToken)
 	ownerDigest := scheduledJobDigest(ownerID)
-	expiresAt := now.Add(domain.ScheduledJobLeaseSeconds * time.Second)
+	expiresAt := scheduledJobLeaseExpiry(job, now)
 	operationKey := "scheduled-round-" + scheduledJobDigest(job.ID+"\x00"+
 		occurrence.Format(time.RFC3339Nano))
 	lease := domain.ScheduledJobLease{
@@ -1207,6 +1194,7 @@ func requireScheduledJobLeaseTx(ctx context.Context, tx *sql.Tx,
 		!job.PendingOccurrenceAt.Equal(lease.OccurrenceAt) ||
 		job.ActiveLeaseGeneration != lease.Generation ||
 		job.ActiveLeaseExpiresAt == nil || !now.Before(*job.ActiveLeaseExpiresAt) ||
+		!now.Before(scheduledJobTimeHorizon(job)) ||
 		record.LeaseOwnerSHA256 != scheduledJobDigest(lease.OwnerID) ||
 		record.FenceTokenSHA256 != lease.FenceTokenSHA256 ||
 		lease.FenceTokenSHA256 != scheduledJobDigest(lease.FenceToken) {
@@ -1256,9 +1244,9 @@ func skipScheduledJobOccurrenceTx(ctx context.Context, tx *sql.Tx,
 		job.StopReason = domain.ScheduledJobStopRoundBudget
 		job.NextWakeAt = nil
 		job.CompletedAt = &now
-	} else if next.IsZero() || !next.Before(job.Spec.DeadlineAt) {
+	} else if stop := scheduledJobNextWakeStop(job, next); stop != domain.ScheduledJobStopNone {
 		job.Status = domain.ScheduledJobExhausted
-		job.StopReason = domain.ScheduledJobStopDeadline
+		job.StopReason = stop
 		job.NextWakeAt = nil
 		job.CompletedAt = &now
 	} else {
@@ -1338,7 +1326,30 @@ func revokeScheduledJobLeaseTx(ctx context.Context, tx *sql.Tx,
 	record scheduledJobRecord, at time.Time, reason string,
 ) error {
 	job := record.Job
-	if job.ActiveLeaseGeneration == 0 || job.PendingOccurrenceAt == nil {
+	if job.PendingOccurrenceAt == nil {
+		return nil
+	}
+	if job.ActiveLeaseGeneration == 0 {
+		if reason == "paused" {
+			// Keep the original error and attempt available for Resume.
+			return nil
+		}
+		// Backoff, expiry reconciliation and automatic execution yield all
+		// release the fence before the occurrence is finished. A terminal
+		// control clears PendingOccurrenceAt, so settle that exact round in
+		// the same transaction. Keep actual execution failure evidence.
+		updated, err := tx.ExecContext(ctx, `UPDATE scheduled_job_rounds
+			SET status = 'failed', completed_at = ?,
+			result = CASE WHEN error_code NOT IN ('', 'lease_revoked') THEN result ELSE ? END,
+			error_code = CASE WHEN error_code NOT IN ('', 'lease_revoked') THEN error_code ELSE 'schedule_stopped' END
+			WHERE job_id = ? AND occurrence_at = ? AND status IN ('claimed', 'retry_wait')`,
+			ts(at), boundedScheduledJobText("schedule stopped: "+reason), job.ID, ts(*job.PendingOccurrenceAt))
+		if err != nil {
+			return err
+		}
+		if affected, err := updated.RowsAffected(); err != nil || affected != 1 {
+			return apperror.New(apperror.CodeConflict, "pending scheduled job round could not be stopped")
+		}
 		return nil
 	}
 	status := domain.ScheduledJobRoundRetryWait
@@ -1363,6 +1374,24 @@ func revokeScheduledJobLeaseTx(ctx context.Context, tx *sql.Tx,
 	return nil
 }
 
+// No worker, including one that renews its lease, can own an occurrence past
+// either the operator deadline or the total elapsed budget since job creation.
+func scheduledJobTimeHorizon(job domain.ScheduledJob) time.Time {
+	elapsed := job.CreatedAt.Add(time.Duration(job.Spec.MaxElapsedSeconds) * time.Second)
+	if elapsed.Before(job.Spec.DeadlineAt) {
+		return elapsed
+	}
+	return job.Spec.DeadlineAt
+}
+
+func scheduledJobLeaseExpiry(job domain.ScheduledJob, now time.Time) time.Time {
+	expires := now.Add(domain.ScheduledJobLeaseSeconds * time.Second)
+	if limit := scheduledJobTimeHorizon(job); limit.Before(expires) {
+		return limit
+	}
+	return expires
+}
+
 func scheduledJobPreclaimStop(job domain.ScheduledJob,
 	now time.Time,
 ) domain.ScheduledJobStopReason {
@@ -1379,6 +1408,16 @@ func scheduledJobPreclaimStop(job domain.ScheduledJob,
 		return domain.ScheduledJobStopModelBudget
 	}
 	return domain.ScheduledJobStopNone
+}
+
+// Completing or skipping a periodic round must not advertise a wake that the
+// claim transaction will inevitably reject. Use the same exclusive cutoffs
+// and stop-reason precedence as admission, including the elapsed budget.
+func scheduledJobNextWakeStop(job domain.ScheduledJob, next time.Time) domain.ScheduledJobStopReason {
+	if next.IsZero() {
+		return domain.ScheduledJobStopDeadline
+	}
+	return scheduledJobPreclaimStop(job, next)
 }
 
 func validateScheduledJobCreate(job domain.ScheduledJob,
@@ -1803,12 +1842,17 @@ func maybeRecordScheduledJobNotificationTx(ctx context.Context, tx *sql.Tx,
 	default:
 		return nil, nil
 	}
-	summary = boundedScheduledJobText(summary)
 	dedup := scheduledJobDigest(job.ID + "\x00" + kind + "\x00" +
 		fmt.Sprintf("%d", job.LastEventSequence) + "\x00" + job.LastObservationSHA256 +
 		"\x00" + job.LastErrorCode + "\x00" + string(job.StopReason))
+	return insertScheduledJobNotificationTx(ctx, tx, run, job, kind, summary, dedup, now)
+}
+
+func insertScheduledJobNotificationTx(ctx context.Context, tx *sql.Tx,
+	run domain.Run, job domain.ScheduledJob, kind, summary, dedup string, now time.Time,
+) (*domain.ScheduledJobNotification, error) {
 	value := domain.ScheduledJobNotification{ID: idgen.New("scheduled-notification"),
-		JobID: job.ID, Kind: kind, Summary: summary, CreatedAt: now}
+		JobID: job.ID, Kind: kind, Summary: boundedScheduledJobText(summary), CreatedAt: now}
 	if err := value.Validate(); err != nil {
 		return nil, err
 	}

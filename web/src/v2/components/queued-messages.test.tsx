@@ -786,3 +786,24 @@ function render(ui: ReactElement, options?: RenderOptions) {
  const Wrapper=options?.wrapper;
  return renderComponent(ui, {...options, wrapper: ({children}) => <LocaleProvider>{Wrapper ? <Wrapper>{children}</Wrapper> : children}</LocaleProvider>});
 }
+
+it.each(["resize", "scroll"])("dismisses a detached menu on a window %s without changing the pending message", async (kind) => {
+  const f = fixture(); mount(f.client); const user = userEvent.setup();
+  const trigger = await screen.findByRole("button", { name: "消息 1 的更多操作" });
+  const rect = { top: 100, left: 40, right: 68, bottom: 128, width: 28, height: 28, x: 40, y: 100, toJSON: () => ({}) };
+  const anchor = vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(rect);
+  await user.click(trigger);
+  expect(screen.getByRole("menuitem", { name: "编辑消息" })).toHaveFocus();
+  if (kind === "scroll") {
+    // A scroll that doesn't actually move the anchor is harmless.
+    fireEvent.scroll(window);
+    expect(screen.getByRole("menu")).toBeVisible();
+    anchor.mockReturnValue({ ...rect, top: 75, bottom: 103, y: 75 });
+  }
+  fireEvent(window, new Event(kind));
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  expect(f.cancelSessionSteering).not.toHaveBeenCalled();
+  expect(f.postControl).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "待处理 2 条" })).toBeEnabled();
+});

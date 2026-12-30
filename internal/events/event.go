@@ -63,6 +63,8 @@ const (
 	ScheduledJobResumedEvent                      = "scheduled_job.resumed"
 	ScheduledJobCancelledEvent                    = "scheduled_job.cancelled"
 	ScheduledJobClaimedEvent                      = "scheduled_job.claimed"
+	ScheduledJobExecutorHandoffEvent              = "scheduled_job.executor_handoff"
+	ScheduledJobExecutorReportedEvent             = "scheduled_job.executor_reported"
 	ScheduledJobRoundCompletedEvent               = "scheduled_job.round_completed"
 	ScheduledJobRoundRetriedEvent                 = "scheduled_job.round_retried"
 	ScheduledJobRoundSkippedEvent                 = "scheduled_job.round_skipped"

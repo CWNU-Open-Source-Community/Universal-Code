@@ -2076,7 +2076,7 @@ universal-code model set script mock/mock-code
 
 `provider price-import --file <path>` atomically installs one operator-authored `price_snapshot.v1` document as the active price table; `provider price-list` prints the import history newest first. Prices are operator configuration, never model output: a Provider response, README, Skill, or repository file can never reach the import surface. A same-content import replays idempotently, a new import rotates the active table, and an invalid or unknown-field document is rejected without changing state. A document whose fingerprint matches an existing snapshot but whose validity window differs is rejected; changing the validity window requires a new snapshot id. The document bounds are 64 KiB, 512 unique provider/model entries, RFC3339 validity that must cover the import time and last at most one year, and integer micro-USD prices (1 USD = 1,000,000 micros). [`configs/prices.example.json`](../configs/prices.example.json) is a documentation-only example.
 
-Model receipts normalize `input_tokens` as the complete logical input. `cache_read_tokens` and `cache_creation_tokens` are disjoint subsets: Anthropic's uncached input is combined with its cache read/creation counters once, while OpenAI's inclusive input is not increased by its cache details. `cache_usage_reported` distinguishes absent details from an explicitly reported zero; `cache_creation_breakdown_known` distinguishes an exact 5-minute/1-hour creation split from an unknown TTL. Root, Specialist, failed calls with known usage, and context-compaction receipts retain these fields in the existing event ledger. Read-only fan-out terminal receipts retain their full usage too.
+Model receipts normalize `input_tokens` as the complete logical input. `cache_read_tokens` and `cache_creation_tokens` are disjoint subsets: Anthropic's uncached input is combined with its cache read/creation counters once, while OpenAI's inclusive input is not increased by its cache details. `cache_usage_reported` distinguishes absent details from an explicitly reported zero; `cache_creation_breakdown_known` distinguishes an exact 5-minute/1-hour creation split from an unknown TTL. Root, Specialist, failed calls with known usage, and context-compaction receipts retain these fields in the existing event ledger. Read-only fan-out terminal receipts retain their full usage too. For OpenAI-compatible Chat Completions and Responses, a receipt explicitly reporting zero input, output, and total tokens is known zero usage for pricing. Missing or inconsistent counters do not establish zero cost, and an explicit zero cached-token count alone does not establish total usage.
 
 Price entries accept optional `cache_read_per_million_micros`, `cache_creation_per_million_micros`, `cache_creation_5m_per_million_micros`, and `cache_creation_1h_per_million_micros`. Zero means explicitly free; an omitted category price remains unknown. Each used token-price category rounds up to whole micro-USD at settlement. Before dispatch the reservation includes bounded headroom for those separate roundings; aggregate cache creation and TTL-based creation are alternative splits, not simultaneous charges. Exact TTL usage requires the corresponding TTL price; aggregate creation with unknown TTL requires the generic creation price. Reservation uses the highest configured input-category rate, and both live settlement and restart reconciliation use the snapshot pinned to the call. Missing cache prices retain the reservation as an estimate with `cache_price_missing` rather than releasing it as zero cost. Existing snapshots and receipts remain readable; previously omitted cache details cannot be reconstructed.
 
@@ -2149,6 +2149,10 @@ For an opt-in local smoke: start Ollama, `ollama pull llama3.2:3b`, set `UNIVERS
 
 ## Durable Run Wake Intent
 
+Showing or cancelling the latest wake uses the order in which its schedule was
+accepted for that Run, not the spelling of its timestamp or the randomly assigned
+intent ID. Rapid replacement and wall-clock adjustments do not hide the current wake.
+
 ```powershell
 universal-code run wake schedule <run-id> --operation-key <stable-key>
 universal-code run wake show <run-id>
@@ -2159,6 +2163,10 @@ universal-code run wake consume <run-id> --max-steps 1
 `run wake schedule` persists bounded retry intent with at most eight attempts, bounded delay/backoff, and a fixed deadline. Schedule and cancellation are digest-idempotent. Schema v74 also generation-fences one internal owner, but public output omits lease identity. These commands do not start a background loop, resume a Run, acquire a Run execution lease, call a model/tool, or execute a process.
 
 Schema v75 `run wake consume` is the separately gated foreground consumer. It handles at most one due intent and passes `--max-steps 1..8` only to the existing durable handoff and RunSupervisor, which keep Policy, budgets, cancellation, checkpoints, model/tool ledgers, and the private execution lease authoritative. D1-J1 may automate this same path only when `api serve` or Desktop starts with `--enable-wake-worker` and a distinct control token. The worker is serial, polls within hard bounds, and always uses `max_steps=1`; no HTTP/UI route can enable it at runtime. It is not a service/startup task and has no Shell/Local/Docker dependency.
+
+A worker tick chooses the oldest eligible wake by exact UTC timestamp. Wake and execution
+leases stay live up to, but not including, their expiry. Schema v246 adds an ordered index
+for this check; it does not rewrite existing wakes, their timestamps or operation identities.
 
 ## TUI
 

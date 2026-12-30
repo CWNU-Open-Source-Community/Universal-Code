@@ -7,6 +7,7 @@ import {
   closeDesktopUserTerminal,
   desktopDebugTerminalAgentInputEnabled,
   desktopErrorMessage,
+  desktopTerminalSessionMissing,
   desktopUserTerminalEnabled,
   getDesktopDebugTerminalAgentInput,
   getDesktopUserTerminal,
@@ -390,8 +391,10 @@ function UserTerminalSession({ runID, sessionID, onSession, onQuote, onReturnToD
     }).catch((error) => {
       if (!stale()) {
         finishReplay();
-        if (resuming) setConnection("interrupted");
-        clearUnavailableSession();
+        // A failed status read does not prove the native process is gone.
+        // Keep its ID available for an explicit reconnect on transport errors.
+        setConnection("interrupted");
+        if (desktopTerminalSessionMissing(error)) clearUnavailableSession();
         setMessage(desktopErrorMessage(error));
       }
     });

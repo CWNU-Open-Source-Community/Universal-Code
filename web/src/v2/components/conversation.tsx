@@ -7,6 +7,7 @@ import { Archive, BookOpen, ChevronDown, Ellipsis, Download, FileDiff, FolderTre
 import { APIRequestError, type APIClient } from "../../api/client";
 import { useLocale } from "../../lib/locale";
 import type { ThreadDetailView, ThreadView, WorkspaceView } from "../../api/types";
+import { latestRunStateFrame } from "../../hooks/use-run-detail-event-refresh";
 import { usePublicModelStream } from "../../hooks/use-public-model-stream";
 import { useRunEventStream } from "../../hooks/use-run-event-stream";
 import { mergePendingNarrative, prepareThreadNarrative, projectLiveThreadNarrative, type NarrativeEntry } from "../projection/narrative";
@@ -626,7 +627,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const refreshTranscript = latestTranscriptQuery.refetch;
   const liveSnapshot = publicStream.snapshot?.call.run_id === streamRunID
     ? publicStream.snapshot : null;
-  const latestFrame = eventStream.frames.at(-1);
+  const latestFrame = useMemo(() => latestRunStateFrame(eventStream.frames, streamRunID), [eventStream.frames, streamRunID]);
   const refreshTimer = useRef<number | null>(null);
   useEffect(() => {
     if (!latestFrame || latestFrame.run_id !== streamRunID ||

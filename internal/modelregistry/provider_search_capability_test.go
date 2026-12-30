@@ -135,3 +135,36 @@ func TestRegistryPreservesResponsesDeclarationWithoutGrantingRuntime(t *testing.
 		})
 	}
 }
+
+func TestDeepSeekNativeMessagesDeclarationUsesOnlyTheDocumentedEndpoint(t *testing.T) {
+	for _, tc := range []struct {
+		url         string
+		unsupported bool
+	}{
+		{"https://api.deepseek.com/anthropic", false},
+		{"https://API.DEEPSEEK.COM.:443/anthropic/v1/", false},
+		{"https://api.deepseek.com/anthropic/v1/messages", false},
+		{"https://api.deepseek.com/responses", true},
+		{"https://api.deepseek.com/v1/tools/search", true},
+		{"https://api.deepseek.com/custom/anthropic", true},
+		{"https://api.deepseek.com:8443/anthropic", true},
+		{"http://api.deepseek.com/anthropic", true},
+		{"https://api.deepseek.com/anthropic?q=1", true},
+		{"https://api.deepseek.com/anthropic#fragment", true},
+		{"https://name@api.deepseek.com/anthropic", true},
+		{"https://api.deepseek.com/anthropic/./v1/messages", true},
+		{"https://api.deepseek.com/other/../anthropic", true},
+		{"https://api.deepseek.com/anthropic/%2e/v1/messages", true},
+		{"https://api.deepseek.com/anthropic?", true},
+		{"https://api.deepseek.com/anthropic#", true},
+		{"https://@api.deepseek.com/anthropic", true},
+	} {
+		t.Run(tc.url, func(t *testing.T) {
+			d := validCustomDefinition(tc.url)
+			d.Transport = ProviderTransportAnthropicMessages
+			if got := ProviderNativeWebSearchKnownUnsupported(d); got != tc.unsupported {
+				t.Fatalf("unsupported=%t want %t", got, tc.unsupported)
+			}
+		})
+	}
+}

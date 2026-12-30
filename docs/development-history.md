@@ -314,6 +314,7 @@ The complete slice ledger remains in [PROGRESS_BOOK](PROGRESS_BOOK.md), current 
 | v243 | 专员工具请求被拒时保存未执行反馈，并将后续模型决策与网络重试分开计数 | Persist rejected specialist tool requests as feedback and count follow-up decisions separately from transport retries |
 | v244 | 空闲时或在工具轮次之间应用会话权限，保留原操作的审批边界 | Apply thread permissions while idle or between tool rounds without transferring pending approvals |
 | v245 | 为主模型启动事件、调度任务的精确唤醒时间与租约到期时间建立索引，不改写既有事件 | Index primary model starts and exact scheduled job wake and lease expiry times without rewriting historical events |
+| v246 | 为排队中或已领取的 Run 唤醒意图按精确 UTC 到期时间建立部分索引，不改写历史时间戳 | Index queued and leased Run wake intents by exact UTC due time without rewriting stored timestamps |
 
 
 </details>

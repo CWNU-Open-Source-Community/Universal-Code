@@ -21,9 +21,7 @@ func (p *OpenAIResponsesSearchProvider) CheckSearchConnection(ctx context.Contex
 		return nil, nativeSearchUnsentDiagnostic("not_configured")
 	}
 	if err := ctx.Err(); err != nil {
-		diagnostic := nativeSearchTransportDiagnostic(ctx, err)
-		diagnostic.RequestNotAttempted = true
-		return nil, diagnostic
+		return nil, nativeSearchUnsentContextDiagnostic(ctx)
 	}
 	query = boundedCleanText(query, MaxQueryRunes)
 	if query == "" || redact.String(query) != query {
@@ -31,16 +29,10 @@ func (p *OpenAIResponsesSearchProvider) CheckSearchConnection(ctx context.Contex
 	}
 	state, err := p.resolveState(ctx, authority)
 	if err != nil {
-		var failure *NativeSearchQualificationError
-		if errors.As(err, &failure) {
-			switch failure.Reason {
-			case NativeSearchReasonEndpointUnauthorized:
-				return nil, nativeSearchUnsentDiagnostic("not_authorized")
-			case NativeSearchReasonCredentialUnavailable:
-				return nil, nativeSearchUnsentDiagnostic("authentication")
-			}
+		if ctx.Err() != nil {
+			return nil, nativeSearchUnsentContextDiagnostic(ctx)
 		}
-		return nil, nativeSearchUnsentDiagnostic("not_configured")
+		return nil, nativeSearchUnsentStateDiagnostic(err)
 	}
 	tool, found := p.cachedTool(state)
 	if !found {
@@ -51,9 +43,7 @@ func (p *OpenAIResponsesSearchProvider) CheckSearchConnection(ctx context.Contex
 		return nil, nativeSearchUnsentDiagnostic("not_configured")
 	}
 	if err := ctx.Err(); err != nil {
-		diagnostic := nativeSearchTransportDiagnostic(ctx, err)
-		diagnostic.RequestNotAttempted = true
-		return nil, diagnostic
+		return nil, nativeSearchUnsentContextDiagnostic(ctx)
 	}
 	document, err := p.client.PostJSONAuthorizedNoRedirect(ctx, p.endpoint, payload,
 		nativeSearchResponseLimit, headers, func(raw string) error {
@@ -106,10 +96,37 @@ func nativeSearchUnsentDiagnostic(code string) *SearchDiagnosticError {
 }
 
 func nativeSearchTransportDiagnostic(ctx context.Context, err error) *SearchDiagnosticError {
+	status := 0
+	var received *postResponseError
+	if errors.As(err, &received) {
+		status = received.observation.status
+		if status != 0 && (status < http.StatusOK || status >= http.StatusMultipleChoices) {
+			return received.observation.searchDiagnostic("Provider search connection check failed")
+		}
+	}
 	var timeout net.Error
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) ||
 		(errors.As(err, &timeout) && timeout.Timeout()) {
-		return nativeSearchDiagnostic("timeout", 0)
+		return nativeSearchDiagnostic("timeout", status)
 	}
-	return nativeSearchDiagnostic("network", 0)
+	return nativeSearchDiagnostic("network", status)
+}
+
+func nativeSearchUnsentContextDiagnostic(ctx context.Context) *SearchDiagnosticError {
+	failure := nativeSearchTransportDiagnostic(ctx, ctx.Err())
+	failure.RequestNotAttempted = true
+	return failure
+}
+
+func nativeSearchUnsentStateDiagnostic(err error) *SearchDiagnosticError {
+	var failure *NativeSearchQualificationError
+	if errors.As(err, &failure) {
+		switch failure.Reason {
+		case NativeSearchReasonEndpointUnauthorized:
+			return nativeSearchUnsentDiagnostic("not_authorized")
+		case NativeSearchReasonCredentialUnavailable:
+			return nativeSearchUnsentDiagnostic("authentication")
+		}
+	}
+	return nativeSearchUnsentDiagnostic("not_configured")
 }
