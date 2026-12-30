@@ -38,16 +38,28 @@ function remaining(intent: NativePasteIntent): Receipts {
   return { images: intent.result?.images.filter(({ id }) => !done.has(`image:${id}`)) ?? [],
     attachments: intent.result?.attachments.filter(({ id }) => !done.has(`file:${id}`)) ?? [] };
 }
+const commonReceiptFields = ["id", "workspace_id", "sha256", "byte_size", "name", "mime_type"] as const;
 function containsReceipts(next: Receipts, previous: Receipts) {
-  const covers = (items: Array<{ id: string; sha256: string; byte_size: number }>, old: typeof items) =>
-    old.every((item) => items.some((candidate) => candidate.id === item.id && candidate.sha256 === item.sha256 && candidate.byte_size === item.byte_size));
-  return covers(next.images, previous.images) && covers(next.attachments, previous.attachments);
+  const covers = <T,>(items: T[], old: T[], fields: readonly (keyof T)[]) =>
+    old.every((item) => items.some((candidate) => fields.every((field) => candidate[field] === item[field])));
+  return covers(next.images, previous.images, [...commonReceiptFields, "width", "height"]) &&
+    covers(next.attachments, previous.attachments, [...commonReceiptFields, "readability", "text_sha256", "text_bytes", "redacted", "reason"]);
 }
 
-// Observations may arrive in either order. A reply can extend known receipts,
-// never retract them or transfer an acknowledgement to a newly discovered ID.
 function extendReceipt(current: NativePasteIntent, result: DesktopClipboardFilesResult, observation: boolean): NativePasteIntent | null {
-  if (current.result && (!current.observation || !containsReceipts(result, current.result))) return null;
+  const known = current.result;
+  if (known && !current.observation) return null;
+  if (observation && known?.status === "partial" && result.status === "partial") {
+    // InspectClipboardFiles reads one slot at a time. An omitted ID is not a
+    // retraction: retain first-seen order and add only new IDs of each kind.
+    const appendNew = <T extends { id: string }>(seen: T[], incoming: T[]) =>
+      [...seen, ...incoming.filter((item) => !seen.some(({ id }) => id === item.id))];
+    const union = { ...known, images: appendNew(known.images, result.images), attachments: appendNew(known.attachments, result.attachments) };
+    if (!containsReceipts(union, result)) return null; // Same typed ID, conflicting immutable metadata.
+    if (union.images.length === known.images.length && union.attachments.length === known.attachments.length) return null;
+    // Two individually valid observations must still fit one native batch.
+    result = parseDesktopClipboardFilesResult(union, current.workspaceID, true);
+  } else if (known && !containsReceipts(result, known)) return null; // A final reply must account for every known item.
   const added = acknowledgedIDs(current);
   return { ...current, result, observation, addedIDs: added.length > 0 && added.length < receiptIDs(result).length ? added : undefined };
 }
