@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HealthView } from "../api/types";
-import { closeDesktopUserTerminal, getDesktopUserTerminal, loadDesktopBootstrap } from "../lib/desktop-bridge";
+import { closeDesktopUserTerminal, getDesktopUserTerminal, loadDesktopBootstrap, readDesktopUserTerminal,
+  resizeDesktopUserTerminal, writeDesktopUserTerminal } from "../lib/desktop-bridge";
 import { useConnectionStore } from "../state/connection";
 import { desktopBootstrap } from "../test/desktop-bootstrap";
 import { getThreadWorkspaceState, resetWorkspaceTabsMemoryCache, setWorkspaceTerminalSession,
-  useThreadWorkspaceState, workspaceTabsStorageKey } from "../v2/workspace-tabs";
+  setWorkspaceWidth, useThreadWorkspaceState, workspaceTabsStorageKey } from "../v2/workspace-tabs";
 import { UserTerminalPanel } from "./user-terminal-panel";
 
 // jsdom has no terminal canvas. Keep the real panel, workspace store and RPC preflight.
@@ -17,6 +18,19 @@ const native = {
   StartUserTerminal: vi.fn(), GetUserTerminal: vi.fn(), CloseUserTerminal: vi.fn(),
   ReadUserTerminal: vi.fn(), ResizeUserTerminal: vi.fn(), WriteUserTerminal: vi.fn(),
 };
+
+const invalidIDs = [
+  ["embedded space", "term inal"],
+  ["padded ID", " terminal "],
+  ["control character", "term\u007final"],
+  ["leading NEXT LINE", "\u0085terminal"],
+  ["trailing NEXT LINE", "terminal\u0085"],
+  ["embedded NEXT LINE", "term\u0085inal"],
+  ["byte order mark", "\ufeffterminal"],
+  ["unpaired high surrogate", "term\ud800inal"],
+  ["unpaired low surrogate", "terminal\udfff"],
+  ["over 256 code units", "x".repeat(257)],
+] as const;
 
 function RestoredPanel() {
   const state = useThreadWorkspaceState(threadID);
@@ -56,14 +70,18 @@ describe("restoring desktop terminal identity", () => {
     delete window.go;
   });
 
-  it.each([
-    ["embedded space", "term inal"],
-    ["padded ID", " terminal "],
-    ["control character", "term\u007final"],
-    ["over 256 code units", "x".repeat(257)],
-  ])("offers an explicit restart for a saved ID with %s", async (_, id) => {
-    await expect(getDesktopUserTerminal(id)).rejects.toThrow();
-    await expect(closeDesktopUserTerminal(id)).rejects.toThrow();
+  it("rejects unusable identifiers before dispatching any session RPC", async () => {
+    for (const [kind, id] of invalidIDs) {
+      const results = await Promise.allSettled([
+        getDesktopUserTerminal(id), readDesktopUserTerminal(id, 0), writeDesktopUserTerminal(id, "x"),
+        resizeDesktopUserTerminal(id, 80, 24), closeDesktopUserTerminal(id),
+      ]);
+      for (const rpc of Object.values(native)) expect(rpc, kind).not.toHaveBeenCalled();
+      for (const result of results) expect(result.status, kind).toBe("rejected");
+    }
+  });
+
+  it.each(invalidIDs)("offers an explicit restart for a saved ID with %s", async (_, id) => {
     restore(id);
 
     const restart = await screen.findByRole("button", { name: "Restart" });
@@ -91,10 +109,21 @@ describe("restoring desktop terminal identity", () => {
     native.GetUserTerminal.mockResolvedValue(fresh);
     native.ReadUserTerminal.mockResolvedValue({ protocol_version: fresh.protocol_version, session_id: "fresh",
       base_cursor: 0, next_cursor: 0, data_base64: "", data_bytes: 0, dropped: false, state: "running" });
-    restore(" corrupt ");
+    const firstMount = restore("\u0085obsolete\u0085");
+    expect(await screen.findByRole("button", { name: "Restart" })).toBeEnabled();
+    firstMount.unmount();
+
+    // A normal workspace save must keep the history, not the invalid ID.
+    setWorkspaceWidth(threadID, 600);
+    const saved = JSON.parse(localStorage.getItem(workspaceTabsStorageKey)!);
+    expect(Object.values(saved.threads)).toEqual([expect.objectContaining({
+      terminalSessionID: "", hadTerminalSession: true, width: 600,
+    })]);
+    resetWorkspaceTabsMemoryCache();
+    render(<RestoredPanel />);
 
     const restart = await screen.findByRole("button", { name: "Restart" });
-    expect(native.StartUserTerminal).not.toHaveBeenCalled();
+    for (const rpc of Object.values(native)) expect(rpc).not.toHaveBeenCalled();
     fireEvent.click(restart);
     expect(await screen.findByText("Terminal connected")).toBeVisible();
     expect(native.StartUserTerminal).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -106,7 +135,8 @@ describe("restoring desktop terminal identity", () => {
   });
 
   it("retains a valid ID until the native lookup confirms that this terminal is missing", async () => {
-    const id = "界" + "x".repeat(255);
+    // Keep the full 256 UTF-16 code units, including a valid pair and a literal replacement character.
+    const id = "界🪐e\u0301\ufffd".padEnd(256, "x");
     native.GetUserTerminal
       .mockRejectedValueOnce(new Error("bridge offline"))
       .mockRejectedValueOnce({ code: "NOT_FOUND", message: "desktop user terminal is disabled" })
