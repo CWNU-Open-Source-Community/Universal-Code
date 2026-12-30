@@ -121,11 +121,13 @@ func myersLines(ctx context.Context, a, b []string) ([]diffLine, bool) {
 				for depth := d; depth > 0; depth-- {
 					previous := trace[depth-1]
 					k := x - y
+					// At depth-1, column (depth+k)/2 is diagonal k+1; its left neighbor is k-1.
+					col := (depth + k) / 2
 					pk := k - 1
-					if k == -depth || (k != depth && previous[offset+k-1] < previous[offset+k+1]) {
+					if k == -depth || (k != depth && previous[col-1] < previous[col]) {
 						pk = k + 1
 					}
-					px := previous[offset+pk]
+					px := previous[(depth-1+pk)/2]
 					py := px - pk
 					for x > px && y > py {
 						x--
@@ -149,7 +151,13 @@ func myersLines(ctx context.Context, a, b []string) ([]diffLine, bool) {
 				return edits, true
 			}
 		}
-		trace = append(trace, slices.Clone(v))
+		// Only -d, -d+2, ..., d can participate in backtracking.
+		// Keep the live frontier unchanged and store just those cells.
+		row := make([]int, d+1)
+		for j := range row {
+			row[j] = v[offset-d+2*j]
+		}
+		trace = append(trace, row)
 	}
 	return nil, false
 }
