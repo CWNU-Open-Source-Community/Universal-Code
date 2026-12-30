@@ -83,43 +83,47 @@ export function useNativeClipboard({ workspaceID, threadID = "", disabled = fals
   }, [store, scope, available, entryKey]);
 
   const addSaved = (key: string, intent: NativePasteIntent, callback = onImported) => {
-    if (!store || !intent.result || intent.added || !stillSaved(key, intent)) return;
-    const latest = readIntents(store, scope.prefix, workspaceID, threadID, t).entries.find(([savedKey]) => savedKey === key)?.[1];
-    if (latest?.added) return;
+    if (!store || !intent.result || intent.added) return false;
+    const latest = readIntents(store, scope.prefix, workspaceID, threadID, t);
+    const current = !latest.error && latest.entries.find(([savedKey, saved]) => savedKey === key && saved.operationKey === intent.operationKey)?.[1];
+    if (!current || current.added) return false;
     callback(intent.result.images, intent.result.attachments);
     const saved = { ...intent, added: true };
     store.write(key, saved);
     if (intent.result.batch_complete) store.remove(key);
+    return true;
   };
 
-  const onPasteFallback = async () => {
-    if (disabled || !workspaceID || !available || scope.busy.size) return;
+  // A true result acknowledges an actual addition, not just an accepted gesture.
+  const onPasteFallback = async (): Promise<boolean> => {
+    if (disabled || !workspaceID || !available || scope.busy.size) return false;
     scope.error = null;
-    if (!store) { scope.error = t("当前连接不能保存粘贴恢复记录，请使用选择文件。", "This connection cannot save paste recovery records. Use Choose files."); redraw(); return; }
+    if (!store) { scope.error = t("当前连接不能保存粘贴恢复记录，请使用选择文件。", "This connection cannot save paste recovery records. Use Choose files."); redraw(); return false; }
     const before = readIntents(store, scope.prefix, workspaceID, threadID, t);
-    if (before.error || before.entries.length) { scope.error = before.error ?? t("请先核对上一次粘贴结果，再粘贴新文件。", "Check the previous paste result before pasting more files."); redraw(); return; }
+    if (before.error || before.entries.length) { scope.error = before.error ?? t("请先核对上一次粘贴结果，再粘贴新文件。", "Check the previous paste result before pasting more files."); redraw(); return false; }
     const operationKey = `native-paste-${crypto.randomUUID()}`;
     const key = scope.prefix + operationKey;
     const intent: NativePasteIntent = { version: "v2_native_clipboard_recovery.v1", workspaceID, threadID, operationKey, createdAt: new Date().toISOString() };
     let capturedOnImported: NativeClipboardProps["onImported"];
     try { capturedOnImported = captureImport?.() ?? onImported; store.assertReadable(scope.prefix); store.write(key, intent); }
-    catch (error) { scope.error = errorText(error, t); redraw(); return; }
+    catch (error) { scope.error = errorText(error, t); redraw(); return false; }
     scope.busy.add(key); scope.observed.add(key); redraw();
     try {
       const result = await pasteDesktopClipboardFiles(workspaceID, operationKey);
-      if (!stillSaved(key, intent)) return;
+      if (!stillSaved(key, intent)) return false;
       const saved = { ...intent, result, observation: false };
       store.write(key, saved);
       if (result.status === "unsupported") {
         store.remove(key); scope.error = t("此平台没有原生文件粘贴支持，请使用选择文件。", "Native file paste is unavailable on this platform. Use Choose files.");
       } else if (result.status === "empty") { store.remove(key); }
       else {
-        if (result.images.length || result.attachments.length) addSaved(key, saved, capturedOnImported);
-        else store.remove(key);
         if (result.rejected.length) scope.error = result.rejected.map((item) => `${item.name}：${item.message}`).join("；");
+        if (result.images.length || result.attachments.length) return addSaved(key, saved, capturedOnImported);
+        store.remove(key);
       }
     } catch (error) { scope.error = errorText(error, t); }
     finally { scope.busy.delete(key); redraw(); }
+    return false;
   };
 
   const dismiss = (key: string, intent: NativePasteIntent) => {

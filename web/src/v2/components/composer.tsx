@@ -31,6 +31,7 @@ import { usePromptHistory } from "../use-prompt-history";
 
 const maximumContentBytes = 16 * 1024;
 type FileImportBlock = "unavailable" | "no-project" | "busy";
+type ImportError = { kind: "admission" | "failure"; message: string };
 
 export const v2ComposerNotSubmitted = "not_submitted" as const;
 export type V2ComposerSubmitResult = void | typeof v2ComposerNotSubmitted;
@@ -114,7 +115,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const addTriggerRef = useRef<HTMLButtonElement>(null);
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
   const slashStorage = useRef<Storage | undefined>(getSafeLocalStorage());
-  const importStatus = useMemo(() => ({ busy: false, error: "", textNotice: "" }), [workspaceID, threadID]);
+  const importStatus = useMemo(() => ({ busy: false, error: null as ImportError | null, textNotice: "" }), [workspaceID, threadID]);
   const [, refreshImport] = useState(0);
   // The picker, DOM files and native paste share admission. This only gates a
   // new import; inspecting or settling a previously saved receipt stays usable.
@@ -134,21 +135,29 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     // A shortcut alone can be an ordinary text paste. Only explain a rejection
     // when the picker, drop or DOM clipboard actually identifies files.
     if (filesKnown && block !== "unavailable") {
-      importStatus.error = block === "no-project"
+      importStatus.error = { kind: "admission", message: block === "no-project"
         ? t("先选择项目，再粘贴或拖入附件；本次文件尚未加入。", "Choose a project before pasting or dropping attachments. These files have not been added.")
-        : t("上一批附件仍在保存，本次文件未加入；请完成后再次粘贴或拖入。", "The previous attachments are still saving. These files have not been added; paste or drop them again when saving finishes.");
+        : t("上一批附件仍在保存，本次文件未加入；请完成后再次粘贴或拖入。", "The previous attachments are still saving. These files have not been added; paste or drop them again when saving finishes.") };
       refreshImport((value) => value + 1);
     }
     return false;
   };
   const pasteNativeFiles = (filesKnown = false, keydownBlock?: FileImportBlock | null) => {
-    if (admitImport(filesKnown, keydownBlock)) void nativeClipboard.onPasteFallback();
+    if (!admitImport(filesKnown, keydownBlock)) return;
+    const rejection = importStatus.error;
+    void nativeClipboard.onPasteFallback().then((added) => {
+      // Each rejection has its own identity, even if the next one has the same
+      // text. The captured importStatus belongs to this workspace and thread.
+      if (added && rejection?.kind === "admission" && importStatus.error === rejection) {
+        importStatus.error = null; refreshImport((value) => value + 1);
+      }
+    });
   };
   const latestNativePaste = useRef(pasteNativeFiles);
   useLayoutEffect(() => { latestNativePaste.current = pasteNativeFiles; });
   const addFiles = async (input: File[], keydownBlock?: FileImportBlock | null) => {
     if (!input.length || !admitImport(true, keydownBlock)) return;
-    importStatus.busy = true; importStatus.error = ""; refreshImport((value) => value + 1);
+    importStatus.busy = true; importStatus.error = null; refreshImport((value) => value + 1);
     // The live getter stays accurate if the composer unmounts during an upload.
     queryClient.setQueryData(v2AttachmentImportKey(workspaceID, threadID), { pending: () => importStatus.busy });
     try {
@@ -159,7 +168,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (attachments.recheckRecovery().unreadable) return;
       await images.add(selected.filter((file) => acceptedImageTypes.includes(file.type)), captured);
       await attachments.add(selected.filter((file) => !acceptedImageTypes.includes(file.type)), captured);
-    } catch (failure) { importStatus.error = failure instanceof Error ? failure.message : t("附件未加入", "Attachments were not added"); }
+    } catch (failure) { importStatus.error = { kind: "failure", message: failure instanceof Error ? failure.message : t("附件未加入", "Attachments were not added") }; }
     finally { importStatus.busy = false; refreshImport((value) => value + 1); }
   };
   const imageCapability = useV2ImageCapability(client, threadID, pendingModelRoute, images.images.length > 0, runActive);
@@ -255,7 +264,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       if (currentScope.current === scope && currentContentRef.current !== original && currentContentRef.current !== "") {
         importStatus.textNotice = t("附件已保存；上传期间修改过的正文已保留。", "Attachment saved. Edits made during upload have been kept.");
       }
-    } catch (failure) { importStatus.error = failure instanceof Error ? failure.message : t("文本附件未保存", "Text attachment was not saved"); }
+    } catch (failure) { importStatus.error = { kind: "failure", message: failure instanceof Error ? failure.message : t("文本附件未保存", "Text attachment was not saved") }; }
     finally { importStatus.busy = false; refreshImport((value) => value + 1); }
   };
   const restoreTextAttachment = (file: WorkspaceFileAttachment, text: string) => {
@@ -588,7 +597,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     {images.error && <p className="v2-composer-error" role="alert">{images.error}</p>}
     {attachments.notice}
     {nativeClipboard.notice}
-    {(attachments.error || importStatus.error) && <p className="v2-composer-error" role="alert">{attachments.error || importStatus.error}</p>}
+    {(attachments.error || importStatus.error?.message) && <p className="v2-composer-error" role="alert">{attachments.error || importStatus.error?.message}</p>}
     {error && !presentedSubmissionErrors.some((input) => input.threadID === threadID &&
       input.workspaceID === workspaceID && input.operationKey === error.operationKey) &&
       <p className="v2-composer-error" role="alert">{localUIMessage(error.message, t)}</p>}

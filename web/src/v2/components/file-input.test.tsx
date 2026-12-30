@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render as renderComponent, screen, waitFor } f
 import { useState, type PropsWithChildren } from "react";
 import type { APIClient } from "../../api/client";
 import type { WorkspaceFileAttachment } from "../../api/file-attachments";
-import { v2AttachmentReferenceKey } from "../attachment-keys";
+import { v2AttachmentImportKey, v2AttachmentReferenceKey } from "../attachment-keys";
 import { getV2DraftDocument, v2DraftScope } from "../draft-context";
 import { useV2RecoveryStore, V2RecoveryProvider } from "../recovery-storage";
 import { V2Composer } from "./composer";
@@ -420,6 +420,167 @@ function nativeBridge() {
     PreviewSkillPackage: vi.fn(), PasteClipboardFiles: paste, InspectClipboardFiles: inspect } } });
   return { paste, inspect };
 }
+
+const busyRejection = /上一批附件仍在保存，本次文件未加入/u;
+const nativeFilesMarker = { files: [], items: [], types: ["Files"], getData: () => "" };
+function nativeFileGesture(afterKeydown?: () => void) {
+  const input = screen.getByRole("textbox");
+  fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+  afterKeydown?.();
+  fireEvent.paste(input, { clipboardData: nativeFilesMarker });
+}
+function rejectNativeGesture(queries: QueryClient, workspace = workspaceID) {
+  // Start ready; another import becomes busy between keydown and the DOM marker.
+  let pending = false;
+  queries.setQueryData(v2AttachmentImportKey(workspace, ""), { pending: () => pending });
+  nativeFileGesture(() => { pending = true; });
+  pending = false;
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+}
+const nativeReceipt = (...attachments: WorkspaceFileAttachment[]) => ({
+  version: "desktop_clipboard_files.v1", workspace_id: workspaceID, status: "processed",
+  batch_complete: true, images: [], attachments, rejected: [],
+});
+const nativeFile = (name: string) => metadata(new File([name], name, { type: "text/plain" }));
+
+it("clears only the earlier rejection once a native retry has added its files", async () => {
+  const { paste, inspect } = nativeBridge(), client = fixture(), page = mount(client, true);
+  const first = nativeReceipt(await nativeFile("first.txt")), second = nativeReceipt(await nativeFile("second.txt"));
+  let finishFirst!: (receipt: typeof first) => void, finishRetry!: (receipt: typeof second) => void;
+  paste.mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+    .mockImplementationOnce(() => new Promise((resolve) => { finishRetry = resolve; }));
+  nativeFileGesture();
+  nativeFileGesture();
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  expect(paste).toHaveBeenCalledTimes(1);
+
+  await act(async () => finishFirst(first));
+  expect(screen.getByRole("button", { name: "移除文件 first.txt" })).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  nativeFileGesture();
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  await act(async () => finishRetry(second));
+
+  expect(screen.getAllByRole("button", { name: /^移除文件 /u })).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "移除文件 first.txt" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "移除文件 second.txt" })).toBeInTheDocument();
+  expect(paste).toHaveBeenCalledTimes(2);
+  expect(inspect).not.toHaveBeenCalled();
+  expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
+  expect(client.uploadWorkspaceImage).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  page.queries.clear();
+});
+
+it.each(["same", "other"])("does not clear a newer rejection in the %s workspace when a native retry finishes", async (scope) => {
+  const { paste } = nativeBridge(), client = fixture(), page = mount(client, true);
+  const receipt = nativeReceipt(await nativeFile("original.txt"));
+  let finish!: (value: typeof receipt) => void;
+  paste.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  rejectNativeGesture(page.queries);
+  nativeFileGesture();
+  if (scope === "other") {
+    page.changeWorkspace("workspace-other");
+    rejectNativeGesture(page.queries, "workspace-other");
+  } else nativeFileGesture(); // Identical message, but from a newer rejected gesture.
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  await act(async () => finish(receipt));
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  if (scope === "other") {
+    expect(screen.queryByRole("button", { name: "移除文件 original.txt" })).not.toBeInTheDocument();
+    page.changeWorkspace(workspaceID);
+  }
+  expect(screen.getByRole("button", { name: "移除文件 original.txt" })).toBeInTheDocument();
+  expect(paste).toHaveBeenCalledTimes(1);
+  expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
+  page.queries.clear();
+});
+
+it.each(["empty Files marker", "text-only fallback", "bridge error", "rejected file", "wrong workspace receipt"])(
+  "keeps admission feedback when a native retry adds nothing: %s", async (outcome) => {
+    const { paste } = nativeBridge(), client = fixture(), page = mount(client, true);
+    rejectNativeGesture(page.queries);
+    expect(paste).not.toHaveBeenCalled();
+    if (outcome === "bridge error") paste.mockRejectedValueOnce(new Error("Clipboard read failed"));
+    if (outcome === "wrong workspace receipt") paste.mockResolvedValueOnce({
+      ...nativeReceipt(await nativeFile("foreign.txt")), workspace_id: "workspace-other",
+    });
+    if (outcome === "rejected file") paste.mockResolvedValueOnce({ ...nativeReceipt(),
+      rejected: [{ name: "large.txt", code: "TOO_LARGE", message: "File exceeds the limit" }] });
+    if (outcome === "text-only fallback") {
+      const input = screen.getByRole("textbox");
+      fireEvent.keyDown(input, { key: "v", ctrlKey: true });
+      expect(fireEvent.paste(input, { clipboardData: { ...nativeFilesMarker, types: ["text/plain"], getData: () => "text" } })).toBe(true);
+    } else nativeFileGesture();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(paste).toHaveBeenCalledTimes(1);
+    if (outcome === "wrong workspace receipt") expect(screen.getByText(/原生粘贴结果无法可靠核对/u)).toBeInTheDocument();
+    if (outcome === "bridge error") expect(screen.getByText("Clipboard read failed")).toBeInTheDocument();
+    if (outcome === "rejected file") expect(screen.getByText("large.txt：File exceeds the limit")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+    expect(screen.queryByRole("button", { name: /^移除文件 /u })).not.toBeInTheDocument();
+    expect(client.uploadWorkspaceFile).not.toHaveBeenCalled();
+    page.queries.clear();
+  },
+);
+
+it("keeps the rejection and the saved native receipt when the draft has no room for the retry", async () => {
+  const { paste } = nativeBridge(), client = fixture(), page = mount(client, true);
+  const full = nativeReceipt(...await Promise.all(["1.txt", "2.txt", "3.txt", "4.txt"].map(nativeFile)));
+  paste.mockResolvedValueOnce(full).mockResolvedValueOnce(nativeReceipt(await nativeFile("extra.txt")));
+  await act(async () => nativeFileGesture());
+  expect(screen.getAllByRole("button", { name: /^移除文件 /u })).toHaveLength(4);
+  rejectNativeGesture(page.queries);
+  await act(async () => nativeFileGesture());
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  expect(screen.getByText(/附件数量超过上限/u)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "加入已保存的附件" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "移除文件 extra.txt" })).not.toBeInTheDocument();
+  expect(paste).toHaveBeenCalledTimes(2);
+  page.queries.clear();
+});
+
+it.each(["draft", "receipt"])("keeps the busy rejection if the native retry cannot persist its %s", async (write) => {
+  const { paste } = nativeBridge(), client = fixture(), page = mount(client, true);
+  paste.mockResolvedValueOnce(nativeReceipt(await nativeFile("retry.txt")));
+  rejectNativeGesture(page.queries);
+  const setItem = Storage.prototype.setItem;
+  let denied = false;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, bytes) {
+    if (decodeURIComponent(key).includes(write === "draft" ? "draft-document:" : "native-clipboard:")) {
+      const record = JSON.parse(bytes).value;
+      if (write === "draft" ? record?.version === "v2_draft_document.v1" :
+        record?.version === "v2_native_clipboard_recovery.v1" && record.added === true) {
+        denied = true; throw new DOMException("disk full", "QuotaExceededError");
+      }
+    }
+    setItem.call(this, key, bytes);
+  });
+  await act(async () => nativeFileGesture());
+  expect(denied).toBe(true);
+  expect(screen.getByText(busyRejection)).toBeInTheDocument();
+  expect(screen.getAllByText(/无法保存本机恢复数据/u).length).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: "加入已保存的附件" })).toBeEnabled();
+  expect(paste).toHaveBeenCalledTimes(1);
+  page.queries.clear();
+});
+
+it("does not clear feedback or overwrite a native journal damaged while the retry was in flight", async () => {
+  const { paste } = nativeBridge(), client = fixture(), page = mount(client, true);
+  const receipt = nativeReceipt(await nativeFile("unconfirmed.txt"));
+  let finish!: (value: typeof receipt) => void;
+  paste.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  rejectNativeGesture(page.queries);
+  nativeFileGesture();
+  const key = Object.keys(localStorage).find((key) => decodeURIComponent(key).includes("native-clipboard:"))!;
+  localStorage.setItem(key, "{"); notifyStorage(key);
+  await act(async () => finish(receipt));
+  expect(screen.getByRole("alert")).toHaveTextContent(busyRejection);
+  expect(localStorage.getItem(key)).toBe("{");
+  expect(screen.queryByRole("button", { name: "移除文件 unconfirmed.txt" })).not.toBeInTheDocument();
+  expect(paste).toHaveBeenCalledTimes(1);
+  page.queries.clear();
+});
 
 it("reports a keyboard paste advertising native files, but not unconfirmed text or explicit plain-text paste", async () => {
   const { paste } = nativeBridge(), client = fixture(), page = mount(client, true, "");
