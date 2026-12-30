@@ -339,9 +339,13 @@ func (s *SQLiteStore) LatestRunEventSequence(ctx context.Context,
 		return 0, err
 	}
 	var sequence int64
-	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(e.sequence), 0)
-		FROM runs r LEFT JOIN run_events e ON e.run_id = r.id
-		WHERE r.id = ? GROUP BY r.id`, runID).Scan(&sequence)
+	// Keep the Run as the outer row: a missing Run yields sql.ErrNoRows while
+	// an existing empty ledger yields zero. Seek the indexed (run_id, sequence)
+	// tail in the same statement instead of aggregating every event in the Run.
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE((
+		SELECT e.sequence FROM run_events e WHERE e.run_id = r.id
+		ORDER BY e.sequence DESC LIMIT 1), 0)
+		FROM runs r WHERE r.id = ?`, runID).Scan(&sequence)
 	if err != nil {
 		return 0, err
 	}
