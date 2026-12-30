@@ -415,11 +415,6 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 	}
 	body := map[string]any{"model": state.mappedModel, "stream": false,
 		"max_tokens": anthropicSearchMaxTokens, "messages": messages, "tools": []any{tool}}
-	if p.deepSeek {
-		// The search turn is separate from the main model conversation. A
-		// thinking-enabled reply may exhaust the budget before calling a tool.
-		body["thinking"] = map[string]any{"type": "disabled"}
-	}
 	headers := make(http.Header)
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", "application/json")
@@ -431,9 +426,19 @@ func (p *AnthropicSearchProvider) prepareRequest(state anthropicSearchState,
 		headers.Get("x-api-key") != state.secret ||
 		headers.Get("Authorization") != "Bearer "+state.secret ||
 		headers.Get("anthropic-version") != anthropicSearchVersion ||
-		(p.deepSeek && (!reflect.DeepEqual(body["thinking"], map[string]any{"type": "disabled"}) || body["tool_choice"] != nil)) ||
+		(p.deepSeek && body["tool_choice"] != nil) ||
 		!protectedAnthropicSearchBody(body, state.mappedModel, prompt, tool, messages) {
 		return nil, nil, nativeSearchError(NativeSearchReasonRuntimeInvalid)
+	}
+	if p.deepSeek {
+		// This bounded search turn requires thinking to be disabled. Apply the
+		// default after customization: the runtime rejects any prefilled key,
+		// even when the operator requested exactly the required value.
+		disabled := map[string]any{"type": "disabled"}
+		if thinking, set := body["thinking"]; set && !reflect.DeepEqual(thinking, disabled) {
+			return nil, nil, nativeSearchError(NativeSearchReasonRuntimeInvalid)
+		}
+		body["thinking"] = disabled
 	}
 	encoded, err := json.Marshal(body)
 	if err != nil || len(encoded) == 0 {
