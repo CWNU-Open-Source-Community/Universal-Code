@@ -68,20 +68,21 @@ describe("V2ExecutionRecords", () => {
     expect(within(list()).getByTitle("active-worker").closest("li")).toHaveTextContent("子代理 · active-workergpt-5-mini工作中");
     expect(toggle()).toHaveAttribute("aria-pressed", "false");
     expect(office()).toBeNull();
-    await user.click(screen.getByRole("button", { name: "工具" }));
+    fireEvent.click(screen.getByRole("button", { name: "工具" }));
     expect(screen.getByText("已加载范围内没有匹配记录。")).toBeVisible();
     expect(list()).toHaveTextContent("gpt-5");
-    await user.click(toggle());
+    fireEvent.click(toggle());
     expect(within(office()!).getByRole("figure", { name: /gpt-5 · 主代理 · run-2-root · 等待中/ })).toBeVisible();
     expect(within(office()!).getByRole("figure", { name: /gpt-5-mini · 子代理 · active-worker · 工作中/ })).toBeVisible();
-    await user.selectOptions(screen.getByLabelText("执行记录范围"), "run-1");
+    fireEvent.change(screen.getByLabelText("执行记录范围"), { target: { value: "run-1" } });
     await waitFor(() => expect(within(office()!).getAllByRole("figure")).toHaveLength(1));
     expect(within(office()!).getByRole("figure", { name: /gemini-2.5-pro.*主代理.*已完成/ })).toBeVisible();
-    await user.click(toggle());
+    fireEvent.click(toggle());
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
     expect(list()).toHaveTextContent("gemini-2.5-pro");
     expect(list()).not.toHaveTextContent("active-worker");
 
+    const readsBeforeAppearanceChange = get.mock.calls.length;
     toggle().focus();
     await user.keyboard("{Enter}");
     expect(toggle()).toHaveFocus();
@@ -90,12 +91,14 @@ describe("V2ExecutionRecords", () => {
     expect(screen.queryByRole("list", { name: "代理状态列表" })).toBeNull();
     expect(screen.getByLabelText("执行记录范围")).toHaveValue("run-1");
     expect(screen.getByRole("button", { name: "工具" })).toHaveAttribute("aria-pressed", "true");
-    expect(get.mock.calls.map(([url]) => url)).toEqual(["/runs/run-2/agent-graph", "/runs/run-1/agent-graph"]);
+    // The live run is allowed to poll; a purely historical appearance change is not a new graph read.
+    expect(get.mock.calls).toHaveLength(readsBeforeAppearanceChange);
+    expect([...new Set(get.mock.calls.map(([url]) => url))]).toEqual(["/runs/run-2/agent-graph", "/runs/run-1/agent-graph"]);
     view.unmount();
     draw(currentProps);
     expect(toggle()).toHaveAttribute("aria-pressed", "true");
     expect(office()).toBeInTheDocument();
-    await user.click(toggle());
+    fireEvent.click(toggle());
     expect(office()).toBeNull();
     expect(list()).toHaveTextContent("gemini-2.5-pro");
   });
