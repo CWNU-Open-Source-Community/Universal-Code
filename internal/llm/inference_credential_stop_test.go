@@ -145,8 +145,12 @@ func TestFetchModelCatalogCredentialStop(t *testing.T) {
 				return "late-credential", nil
 			}}
 			err := fetch(t, parent, rt)
-			if parent.Err() != nil || !errors.Is(err, context.DeadlineExceeded) || ProviderErrorKind(err) != OutcomeCancelled {
-				t.Fatalf("expected catalog deadline with live parent, got %v (kind %v, parent %v)", err, ProviderErrorKind(err), parent.Err())
+			var pe *ProviderError
+			if !errors.As(err, &pe) || pe.Kind != OutcomeRetryable || pe.Reason != ProviderFailureNetwork {
+				t.Fatalf("expected retryable network failure on catalog timeout, got kind=%s reason=%s: %v", ProviderErrorKind(err), ProviderErrorReason(err), err)
+			}
+			if parent.Err() != nil || pe.Cause != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("catalog budget expiry reported as a caller stop: parent=%v, cause=%v, err=%v", parent.Err(), pe.Cause, err)
 			}
 			if rt.resolutions != 1 || rt.customizations != 0 {
 				t.Fatalf("resolve=%d customize=%d", rt.resolutions, rt.customizations)
