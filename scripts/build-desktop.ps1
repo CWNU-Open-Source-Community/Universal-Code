@@ -86,7 +86,7 @@ if ($LASTEXITCODE -ne 0 -or $goVersion -cne $expectedGoVersion) {
 }
 
 if (-not $SkipFrontend) {
-    Push-Location (Join-Path $repositoryRoot "web")
+    Push-Location -LiteralPath (Join-Path $repositoryRoot "web")
     try {
         Invoke-Checked { npm ci } "npm ci failed"
         Invoke-Checked { npm run check:api } "frontend API contract check failed"
@@ -98,7 +98,7 @@ if (-not $SkipFrontend) {
     }
 }
 
-Push-Location $repositoryRoot
+Push-Location -LiteralPath $repositoryRoot
 try {
     Invoke-Checked {
         go test ./internal/desktop -count=1 `
