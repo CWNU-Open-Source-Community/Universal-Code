@@ -1,6 +1,7 @@
 import type { Element, Root, RootContent, Text } from "hast";
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const graphemes = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined;
 
 // Decorate the parsed Markdown, keeping its links, emphasis and copyable text.
 // At most the latest append is wrapped; history never accumulates character spans.
@@ -19,6 +20,9 @@ export function rehypeStreamReveal({ start }: { start: number }) {
         if (from === undefined || to === undefined || to <= start) return [node];
         let cut = 0;
         if (from < start) {
+          // A mixed node can start its new text inside a grapheme. Without
+          // segmentation, keep it intact and animate only entirely new nodes.
+          if (!graphemes) return [node];
           // Entities and escapes change source offsets. Do not replay older text
           // when its rendered value cannot be split at the source boundary.
           if (node.value !== source.slice(from, to)) return [node];
