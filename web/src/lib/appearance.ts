@@ -62,8 +62,20 @@ export function normalizeUniversalCodeGlassSettings(
   };
 }
 
+// The preview outlives the settings page, but must never outlive its document.
+// Only the fields edited here should win over another window's changes on retry.
+const unsavedGlass = new WeakMap<Document, {
+  preview: UniversalCodeGlassSettings;
+  changes: Partial<UniversalCodeGlassSettings>;
+}>();
+
+export function hasUnsavedGlassSettings(): boolean {
+  return typeof document !== "undefined" && unsavedGlass.has(document);
+}
+
 export function readUniversalCodeGlassSettings(): UniversalCodeGlassSettings {
-  return readStoredGlassSettings() ?? { ...defaultUniversalCodeGlassSettings };
+  const draft = typeof document !== "undefined" && unsavedGlass.get(document);
+  return draft ? { ...draft.preview } : readStoredGlassSettings() ?? { ...defaultUniversalCodeGlassSettings };
 }
 
 function readStoredGlassSettings(): UniversalCodeGlassSettings | undefined {
@@ -100,17 +112,21 @@ export function applyUniversalCodeGlassSettings(
   lastVisible: UniversalCodeGlassSettings = defaultUniversalCodeGlassSettings,
 ): UniversalCodeGlassSettings {
   const stored = readStoredGlassSettings();
-  const normalized = normalizeUniversalCodeGlassSettings({ ...(stored ?? lastVisible), ...next });
+  const draft = unsavedGlass.get(document);
+  const changes = { ...draft?.changes, ...next };
+  const normalized = normalizeUniversalCodeGlassSettings({ ...(stored ?? draft?.preview ?? lastVisible), ...changes });
   if (readAppliedTheme() === "glass") syncGlassVariables(normalized);
-  if (!stored) {
-    onSaveError?.();
-    return normalized;
+  if (stored) {
+    try {
+      window.localStorage.setItem(glassStorageKey, JSON.stringify(normalized));
+      unsavedGlass.delete(document);
+      return normalized;
+    } catch {
+      // A failed write keeps the same preview as an unavailable store.
+    }
   }
-  try {
-    window.localStorage.setItem(glassStorageKey, JSON.stringify(normalized));
-  } catch {
-    onSaveError?.();
-  }
+  unsavedGlass.set(document, { preview: normalized, changes });
+  onSaveError?.();
   return normalized;
 }
 

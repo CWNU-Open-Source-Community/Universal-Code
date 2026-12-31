@@ -72,6 +72,37 @@ it("exposes image controls only for a chosen image and resets image opacity inde
   expect(save).toHaveBeenLastCalledWith(null);
 });
 
+it("keeps an unsaved image opacity and its warning across navigation and theme changes", () => {
+  vi.spyOn(background, "useGlassBackground").mockReturnValue({ busy: false, name: "local.png" });
+  const opacity = () => screen.getByRole("slider", { name: "Image opacity" });
+  const style = document.documentElement.style;
+  const first = render(<GlassSettings />);
+  fireEvent.change(opacity(), { target: { value: "0" } });
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  fireEvent.change(opacity(), { target: { value: "100" } });
+  full.mockRestore();
+  first.unmount();
+
+  const reopened = render(<GlassSettings />);
+  expect(opacity()).toHaveValue("100");
+  expect(style.getPropertyValue("--mist-image-opacity")).toBe("1");
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
+  expect(JSON.parse(localStorage.getItem("universal-code.glass")!)).toMatchObject({ imageOpacity: 0 });
+  reopened.unmount();
+  applyUniversalCodeTheme("light");
+  expect(style.getPropertyValue("--mist-image-opacity")).toBe("");
+  applyUniversalCodeTheme("glass");
+  render(<GlassSettings />);
+  expect(style.getPropertyValue("--mist-image-opacity")).toBe("1");
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
+
+  // A different window updated an unrelated setting before our retry.
+  localStorage.setItem("universal-code.glass", JSON.stringify({ opacity: 63, imageOpacity: 0 }));
+  fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "46" } });
+  expect(JSON.parse(localStorage.getItem("universal-code.glass")!)).toMatchObject({ opacity: 63, imageOpacity: 100, depth: 46 });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 it("merges only edited fields with another window's changes, even after a failed write", () => {
   render(<GlassSettings />);
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
@@ -88,16 +119,17 @@ it("merges only edited fields with another window's changes, even after a failed
 
 it("keeps the last visible values when storage becomes unreadable and merges on recovery", () => {
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
-  render(<GlassSettings />);
+  const initial = render(<GlassSettings />);
   const slider = screen.getByRole("slider", { name: "Glass" });
-  const depth = screen.getByRole("slider", { name: "Depth" });
-  const style = screen.getByRole("combobox", { name: "Windows glass style" });
   const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
   const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
   try {
     fireEvent.change(slider, { target: { value: "64" } });
-    expect(depth).toHaveValue("82");
-    expect(style).toHaveValue("mica");
+    initial.unmount();
+    render(<GlassSettings />);
+    expect(screen.getByRole("slider", { name: "Glass" })).toHaveValue("64");
+    expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("82");
+    expect(screen.getByRole("combobox", { name: "Windows glass style" })).toHaveValue("mica");
     expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
     expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
     expect(write).not.toHaveBeenCalled();
@@ -106,7 +138,7 @@ it("keeps the last visible values when storage becomes unreadable and merges on 
     write.mockRestore();
   }
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica-alt" }));
-  fireEvent.change(depth, { target: { value: "36" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "36" } });
   expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 64, depth: 36, windowsBackdrop: "mica-alt" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

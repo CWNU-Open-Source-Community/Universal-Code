@@ -4,6 +4,7 @@ import { acceptedImageTypes } from "../../api/image-attachments";
 import {
   applyUniversalCodeGlassSettings,
   defaultUniversalCodeGlassSettings as defaults,
+  hasUnsavedGlassSettings,
   readUniversalCodeGlassSettings,
   windowsBackdrops,
   type UniversalCodeGlassSettings,
@@ -20,7 +21,7 @@ export function GlassSettings() {
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [glass, setGlass] = useState(readUniversalCodeGlassSettings);
-  const [unsaved, setUnsaved] = useState<Partial<UniversalCodeGlassSettings> | null>(null);
+  const [unsaved, setUnsaved] = useState(hasUnsavedGlassSettings);
   const image = useGlassBackground();
   const actual = useDesktopWindowMaterial();
   const browserPreview = !actual && !window.runtime?.EventsOn && !window.runtime?.EventsEmit;
@@ -32,11 +33,8 @@ export function GlassSettings() {
     "mica-alt": "Mica Alt",
   };
   const update = (patch: Partial<UniversalCodeGlassSettings>) => {
-    // The storage helper reads the latest values. Retry only our unsaved edits
-    // so changing one slider cannot undo a different window's changes.
-    const changes = { ...unsaved, ...patch };
-    setUnsaved(null);
-    setGlass(applyUniversalCodeGlassSettings(changes, () => setUnsaved(changes), glass));
+    setUnsaved(false);
+    setGlass(applyUniversalCodeGlassSettings(patch, () => setUnsaved(true), glass));
   };
 
   function controlLabel(key: "windowsBackdrop" | "opacity" | "depth" | "imageOpacity", label: string) {
