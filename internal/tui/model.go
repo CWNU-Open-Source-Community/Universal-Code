@@ -704,8 +704,13 @@ func (m *Model) ScrollMessages(delta int) {
 	if width <= 0 || height <= 1 {
 		return
 	}
-	maxScroll := max(0, len(m.messageLines(width))-(height-1))
-	m.messageScroll = min(max(0, m.messageScroll+delta), maxScroll)
+	target := max(0, m.messageScroll+delta)
+	if target > 0 {
+		visible := height - 1
+		lines := m.messageSuffix(width, visible, target)
+		target = min(target, max(0, len(lines)-visible))
+	}
+	m.messageScroll = target
 	m.status = fmt.Sprintf("message scroll: %d", m.messageScroll)
 }
 
@@ -1174,23 +1179,36 @@ func (m *Model) applyActionResult(result actionResult) {
 }
 
 func (m *Model) renderMessages(width int, height int) string {
-	messageLines := m.messageLines(width)
-	// Rewrapping on resize can reduce the number of scrollable rows.
 	visible := max(0, height-1)
+	messageLines := m.messageSuffix(width, visible, m.messageScroll)
+	// Rewrapping on resize can reduce the number of scrollable rows.
 	m.messageScroll = min(m.messageScroll, max(0, len(messageLines)-visible))
 	lines := []string{m.messageTitle()}
 	lines = append(lines, windowFromBottom(messageLines, visible, m.messageScroll)...)
 	return strings.Join(lines, "\n")
 }
 
-func (m *Model) messageLines(width int) []string {
-	var lines []string
-	for _, msg := range m.messages {
-		prefix := msg.Role + ": "
-		lines = append(lines, wrap(prefix+singleLine(msg.Content), width)...)
-	}
-	if len(lines) == 0 {
+// Wrap from the newest message until we can fill the viewport at this scroll
+// offset. Reaching the oldest message gives the exact row count for clamping.
+func (m *Model) messageSuffix(width, visible, scroll int) []string {
+	if len(m.messages) == 0 {
 		return []string{"no messages"}
+	}
+	groups := make([][]string, 0, 8)
+	rows := 0
+	for i := len(m.messages) - 1; i >= 0 && rows-visible < scroll; i-- {
+		msg := m.messages[i]
+		prefix := msg.Role + ": "
+		wrapped := wrap(prefix+singleLine(msg.Content), width)
+		groups = append(groups, wrapped)
+		rows += len(wrapped)
+	}
+	if len(groups) == 1 {
+		return groups[0]
+	}
+	lines := make([]string, 0, rows)
+	for i := len(groups) - 1; i >= 0; i-- {
+		lines = append(lines, groups[i]...)
 	}
 	return lines
 }
