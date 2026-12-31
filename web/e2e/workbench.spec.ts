@@ -545,6 +545,22 @@ test("settings search reopens tools and preserves the draft through a narrow dom
   await expect(draft).toHaveValue("等我调整好设置再发");
 });
 
+test("the production conversation and rich composer work without native Array.findLast", async ({ page }) => {
+  // WebView2 94 is supported but predates this method. Run the bootstrap
+  // from scratch in an isolated page, before either UC or Tiptap is loaded.
+  await page.addInitScript(() => { Reflect.deleteProperty(Array.prototype, "findLast"); });
+  await page.goto(origin());
+  await reconnect(page);
+  await page.getByRole("button", { name: "新对话", exact: true }).click();
+  const editor = page.getByRole("textbox", { name: "开始新对话" });
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await editor.fill("JOURNEY_EFFORT: desktop compatibility");
+  // This sentinel returns text from the local fixture without invoking tools.
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "继续对话" })).toBeVisible();
+  await expect(page.getByText(/^Received effort .* and max_tokens \d+\.$/u)).toBeVisible();
+});
+
 test("a new chat keeps both model menu levels clear of the title bar as the window shrinks", async ({ page }) => {
   await connect(page);
   const trigger = page.getByRole("button", { name: /^模型路由/ });
