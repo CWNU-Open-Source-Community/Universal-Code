@@ -79,8 +79,12 @@ type OllamaProvider struct {
 }
 
 type ollamaModelState struct {
-	digest        string
-	generation    uint64
+	digest     string
+	generation uint64
+	// Keep the latest explicit tag observation separate from the effective
+	// capability state: a successful show may replace the latter.
+	tagCapsKnown  bool
+	tagCaps       ollamaCapabilities
 	probedCaps    bool
 	known         bool
 	tools         bool
@@ -172,6 +176,11 @@ func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 			state.digest = "" // contradictory names do not bind probe metadata
 		}
 		prev := p.models[id]
+		if item.Capabilities.values != nil {
+			state.tagCapsKnown = true
+			state.tagCaps = normalizeOllamaCapabilities(item.Capabilities.values)
+			state.known, state.tools, state.vision = true, state.tagCaps.tools, state.tagCaps.vision
+		}
 		if state.digest != "" && state.digest == prev.digest {
 			// tags does not carry a context window. Only the same installed
 			// version can retain the bounded value obtained from show.
@@ -182,11 +191,12 @@ func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 				if prev.probedCaps {
 					state.known, state.vision = true, prev.vision
 				}
+			} else if state.tagCapsKnown && prev.tagCapsKnown && state.tagCaps == prev.tagCaps {
+				// The same authoritative observation does not invalidate an
+				// in-flight show. Do not carry the old probe's capability bits:
+				// this explicit tag array remains authoritative for this row.
+				state.generation = prev.generation
 			}
-		}
-		if item.Capabilities.values != nil {
-			capabilities := normalizeOllamaCapabilities(item.Capabilities.values)
-			state.known, state.tools, state.vision = true, capabilities.tools, capabilities.vision
 		}
 		next[id] = state
 		models = append(models, ModelInfo{
