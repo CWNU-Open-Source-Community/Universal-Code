@@ -365,6 +365,47 @@ it.each(["completed", "cancelled"])("updates an old Run boundary to %s from its 
   view.unmount(); fixture.queries.clear();
 });
 
+it("continues through hidden history pages when polling keeps returning the same empty head", async () => {
+  const fixture = setup(1_100);
+  fixture.hide(Array.from({ length: 1_000 }, (_, index) => index + 101));
+  const view = renderHook(() => useV2ThreadTranscript(fixture.client, "thread-a"), { wrapper: fixture.wrapper });
+  await waitFor(() => expect(view.result.current.hasNextPage).toBe(true));
+  for (let index = 0; index < 10; index++) {
+    await act(async () => { await view.result.current.fetchNextPage(); });
+    await act(async () => { await view.result.current.refetch(); });
+  }
+  expect(fixture.getPage).toHaveBeenCalledTimes(21);
+  expect(fixture.getPage.mock.calls.map((call) => call[2]).filter(Boolean)).toEqual(
+    Array.from({ length: 10 }, (_, index) => `before-${1_001 - index * 100}`));
+  await waitFor(() => expect(view.result.current.items).toHaveLength(100));
+  expect(view.result.current.hasNextPage).toBe(false);
+  view.unmount(); fixture.queries.clear();
+});
+
+it("keeps the history frontier when an unchanged empty head finishes after older records have loaded", async () => {
+  const fixture = setup(400);
+  fixture.hide(Array.from({ length: 200 }, (_, index) => index + 201));
+  const view = renderHook(() => useV2ThreadTranscript(fixture.client, "thread-a"), { wrapper: fixture.wrapper });
+  await waitFor(() => expect(view.result.current.hasNextPage).toBe(true));
+  await act(async () => { await view.result.current.fetchNextPage(); });
+  await waitFor(() => expect(view.result.current.data?.pages).toHaveLength(2));
+  expect(view.result.current.items).toHaveLength(0);
+
+  const refresh = deferred<PageResult<ThreadTranscriptItemView>>();
+  fixture.getPage.mockReturnValueOnce(refresh.promise);
+  let polling!: Promise<void>;
+  act(() => { polling = view.result.current.refetch(); });
+  await act(async () => { await view.result.current.fetchNextPage(); });
+  await waitFor(() => expect(view.result.current.items).toHaveLength(100));
+  await act(async () => { refresh.resolve(page([], "before-301")); await polling; });
+
+  await act(async () => { await view.result.current.fetchNextPage(); });
+  expect(fixture.getPage.mock.calls.map((call) => call[2])).toEqual(["", "before-301", "", "before-201", "before-101"]);
+  await waitFor(() => expect(view.result.current.items).toHaveLength(200));
+  expect(view.result.current.hasNextPage).toBe(false);
+  view.unmount(); fixture.queries.clear();
+});
+
 it("rebases ten entirely hidden source pages to the new head without scanning unloaded history or losing newly visible pages", async () => {
   const fixture = setup(2_000);
   fixture.hide(Array.from({ length: 2_000 }, (_, index) => index + 1));

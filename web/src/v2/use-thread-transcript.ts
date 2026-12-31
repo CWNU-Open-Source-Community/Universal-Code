@@ -153,9 +153,8 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
             for (const item of unlocated) covered.add(identity(item));
             break;
           }
-          // With no visible cached records there is no visible join point. Treat
-          // this as the first page and rebase empty history to its new frontier;
-          // newly visible older records remain reachable via manual pagination.
+          // With no visible join point, a single head read is enough. Older
+          // records remain reachable via manual pagination.
           if (!previous || joined && unlocated.length === 0) break;
           if (cursors.has(next)) throw new APIRequestError("工作记录分页游标未推进，已有记录已保留。", "INVALID_RESPONSE", 502);
           cursors.add(next);
@@ -190,7 +189,11 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         }
         const fresh = new Map(incoming.map((item) => [identity(item), item]));
         const first = previous?.pages[0];
-        const emptyStart: boolean = Boolean(previous && !newest && mutable.length === 0);
+        // An empty projection can still have a valid pagination cursor. Only
+        // rebase when that cursor moves, or a poll can discard history loaded
+        // before or during this request and send the reader back to page one.
+        const emptyStart: boolean = Boolean(previous && !newest && mutable.length === 0 &&
+          previous.pages.at(-1)?.page.next_cursor !== round[0].page.page.next_cursor);
         resetEmptyHistory ||= emptyStart;
         const items = mergeItems(updateItems(first?.items ?? [], fresh, removed), incoming);
         const firstPage = first && items === first.items && !emptyStart ? first : {
