@@ -266,7 +266,9 @@ export function resolveUnreadStartAnchor(
   }
   const { unreadCount, firstUnreadIndex, resolvedSeenCount, resolvedTailID } = tail;
   const firstUnread = entries[firstUnreadIndex];
-  if (!firstUnread || scroller.clientHeight <= 0) {
+  const { clientHeight, scrollHeight } = scroller;
+  // Without overflow, scrollHeight includes the empty space below the last row.
+  if (!firstUnread || clientHeight <= 0 || scrollHeight <= clientHeight) {
     return {
       shouldAnchor: false,
       anchorKey: null,
@@ -286,35 +288,31 @@ export function resolveUnreadStartAnchor(
   const firstUnreadEl = find(firstUnread.id) ?? find(`task:${firstUnread.id}`);
   const anchorEl = find(anchorEntry.id) ?? find(`task:${anchorEntry.id}`) ?? firstUnreadEl;
 
-  let firstUnreadTop = 0;
-  let anchorTop = 0;
-  let unreadHeight = 0;
+  // Each hidden step resolves to the same task, including its already-read prompt.
+  // Measure the visible range once from the collapsed heading, keeping the original jump target.
+  const heading = firstUnread.kind !== "user" && firstUnreadEl?.classList.contains("v2-task-turn")
+    ? firstUnreadEl.querySelector<HTMLElement>(".v2-task-process-heading")
+    : null;
+  const unreadStart = heading && hasMeasuredGeometry(scroller, heading) ? heading : firstUnreadEl;
 
-  if (firstUnreadEl && hasMeasuredGeometry(scroller, firstUnreadEl)) {
-    firstUnreadTop = elementScrollCoordinateTop(scroller, firstUnreadEl);
+  let firstUnreadTop: number;
+  let anchorTop: number;
+  if (unreadStart && hasMeasuredGeometry(scroller, unreadStart)) {
+    firstUnreadTop = elementScrollCoordinateTop(scroller, unreadStart);
     anchorTop = anchorEl && hasMeasuredGeometry(scroller, anchorEl)
       ? elementScrollCoordinateTop(scroller, anchorEl)
       : firstUnreadTop;
-    let measuredSum = 0;
-    for (let index = firstUnreadIndex; index < entries.length; index++) {
-      const node = find(entries[index]!.id);
-      if (node) {
-        const rect = node.getBoundingClientRect();
-        measuredSum += rect.height > 0 ? rect.height : node.offsetHeight;
-      }
-    }
-    unreadHeight = Math.max(scroller.scrollHeight - firstUnreadTop, measuredSum);
-  } else if (scroller.scrollHeight > scroller.clientHeight) {
+  } else {
     firstUnreadTop = resolvedSeenCount > 0
-      ? Math.round((resolvedSeenCount / entries.length) * scroller.scrollHeight)
+      ? Math.round((resolvedSeenCount / entries.length) * scrollHeight)
       : 0;
     anchorTop = precedingPrompt
-      ? Math.round(((firstUnreadIndex - 1) / entries.length) * scroller.scrollHeight)
+      ? Math.round(((firstUnreadIndex - 1) / entries.length) * scrollHeight)
       : firstUnreadTop;
-    unreadHeight = scroller.scrollHeight - firstUnreadTop;
   }
 
-  const shouldAnchor = unreadHeight > scroller.clientHeight * UNREAD_OVERFLOW_VIEWPORT_RATIO;
+  const unreadHeight = scrollHeight - firstUnreadTop;
+  const shouldAnchor = unreadHeight > clientHeight * UNREAD_OVERFLOW_VIEWPORT_RATIO;
   return {
     shouldAnchor,
     anchorKey: anchorEntry.id,
