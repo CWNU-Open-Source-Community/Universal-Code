@@ -778,9 +778,15 @@ test("a stopped turn checks delivery once and keeps the next draft editable", as
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   let posts = 0;
-  let inspections = 0;
+  let stopped = false;
+  let recoveryReads = 0;
+  page.on("response", response => {
+    if (response.status() === 412 && response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith("/turns")) stopped = true;
+  });
   page.on("request", request => {
-    if (new URL(request.url()).pathname.endsWith("/turn-request") && request.method() === "GET") inspections++;
+    // A held POST can legitimately be checked for early admission before the 412.
+    if (stopped && request.method() === "GET" && new URL(request.url()).pathname.endsWith("/turn-request")) recoveryReads++;
   });
   await page.route("**/api/v1/threads/*/turns", async route => {
     if (route.request().method() !== "POST") return route.continue();
@@ -815,7 +821,8 @@ test("a stopped turn checks delivery once and keeps the next draft editable", as
     await page.screenshot({ path: info.outputPath(`stopped-${width}.png`), animations: "disabled" });
   }
   expect(posts).toBe(1);
-  expect(inspections).toBe(1);
+  expect(stopped).toBe(true);
+  expect(recoveryReads).toBe(1);
 });
 
 test("transparent Mist keeps the conversation and its queue legible over a white desktop", async ({ page }, info) => {
