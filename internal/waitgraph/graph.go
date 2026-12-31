@@ -111,15 +111,15 @@ func (g *Graph) Acquire(from Node, to Node) (func(), error) {
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.pathExistsLocked(toKey, fromKey) {
-		return nil, fmt.Errorf("%w: %s/%s -> %s/%s", ErrCycle, from.Kind, from.ID, to.Kind, to.ID)
-	}
 	neighbors := g.edges[fromKey]
-	if neighbors == nil {
-		neighbors = make(map[string]int)
-		g.edges[fromKey] = neighbors
-	}
-	if neighbors[toKey] == 0 {
+	references := neighbors[toKey]
+	if references == 0 {
+		// Adding another reference cannot change reachability. For a new
+		// edge, a return path requires an active source and an outgoing
+		// edge at the target. Many waits point at a new leaf.
+		if g.nodes[fromKey] != 0 && len(g.edges[toKey]) != 0 && g.pathExistsLocked(toKey, fromKey) {
+			return nil, fmt.Errorf("%w: %s/%s -> %s/%s", ErrCycle, from.Kind, from.ID, to.Kind, to.ID)
+		}
 		newNodes := 0
 		if g.nodes[fromKey] == 0 {
 			newNodes++
@@ -128,14 +128,15 @@ func (g *Graph) Acquire(from Node, to Node) (func(), error) {
 			newNodes++
 		}
 		if g.edgeCount+1 > MaxActiveEdges || len(g.nodes)+newNodes > MaxActiveNodes {
-			if len(neighbors) == 0 {
-				delete(g.edges, fromKey)
-			}
 			return nil, ErrGraphCapacity
+		}
+		if neighbors == nil {
+			neighbors = make(map[string]int)
+			g.edges[fromKey] = neighbors
 		}
 		g.edgeCount++
 	}
-	neighbors[toKey]++
+	neighbors[toKey] = references + 1
 	g.nodes[fromKey]++
 	g.nodes[toKey]++
 
