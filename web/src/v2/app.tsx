@@ -72,13 +72,14 @@ const V2RunDetailsPage = lazy(() => import("./components/run-details-page").then
 const V2SessionDetailsPage = lazy(() => import("./components/session-details-page").then((module) => ({ default: module.V2SessionDetailsPage })));
 const V2AutomationsPage = lazy(() => import("./components/automations-page").then((module) => ({ default: module.V2AutomationsPage })));
 
-function NewConversation({ client, workspaces, workspaceID, projectID, workspaceNotice, onWorkspaceChange, onCreated,
+function NewConversation({ client, workspaces, workspaceID, projectID, localDraftID, workspaceNotice, onWorkspaceChange, onCreated,
   onTurnSuccess, onManageModels, onOpenTaskConfiguration, onOpenWebSettings, onBrowserAdoptionFailed, phase, onPhaseChange, budget, configurationValid, webAccessValid, projectSkills,
   draft: legacyDraft, onDraftChange: legacyDraftChange, creationAttemptRef, options, onOptionsChange, moreProjects, onImported }: {
   client: APIClient;
   workspaces: WorkspaceView[];
   workspaceID: string;
   projectID?: string;
+  localDraftID?: string;
   workspaceNotice?: React.ReactNode;
   onWorkspaceChange: (workspaceID: string) => void;
   onImported: (workspace: WorkspaceView, currentDraft?: string) => void;
@@ -311,7 +312,8 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
           setApprovalChoice({ workspaceID, mode: choice.mode, confirmed: choice.confirmFull });
         }} /></>}
       onWorkspaceChange={onWorkspaceChange} placeholder={t("输入任务或问题…", "Enter a task or question…")} threadID=""
-      workspaceID={workspaceID} projectID={projectID} allowProjectless={client.hasProjectlessWorkspaces} workspaces={workspaces} />
+      workspaceID={workspaceID} projectID={projectID} localDraftID={localDraftID}
+      allowProjectless={client.hasProjectlessWorkspaces} workspaces={workspaces} />
       </div>
   </section>}</V2DraftBrowserWorkspace>;
 }
@@ -450,7 +452,12 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const [storedWorkspace, setWorkspaceID] = useV2PersistentState<unknown>("workspace", "");
   const projectID = typeof storedWorkspace === "string" ? storedWorkspace : "";
   const localWorkspace = useProjectlessWorkspace(client, route.kind === "new" && !route.section && !projectID);
-  const workspaceID = projectID || (client.hasProjectlessWorkspaces ? localWorkspace.workspaceID : "");
+  const [drafts, setDrafts] = useV2Drafts();
+  // Keep rendering the unscoped draft until it has been handed to the new
+  // folder. Even one render with an empty value interrupts an active IME.
+  const [checkedLocalWorkspace, setCheckedLocalWorkspace] = useState("");
+  const migratingDraft = drafts["new:"] && localWorkspace.workspaceID !== checkedLocalWorkspace;
+  const workspaceID = projectID || (client.hasProjectlessWorkspaces && !migratingDraft ? localWorkspace.workspaceID : "");
   // The new conversation mounts this exact draft's image discard controls.
   const persistenceWarning = useV2PersistenceWarning(route.kind === "new" && !route.section && workspaceID
     ? `image-upload:${JSON.stringify([workspaceID, ""])}:` : undefined);
@@ -464,9 +471,9 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const [backgroundCreations, setBackgroundCreations] = useState<ThreadView[]>([]);
   const connectionGeneration = useConnectionStore((state) => state.connectionGeneration);
   const [browserAdoptionFailure, setBrowserAdoptionFailure] = useState<{ threadID: string; generation: number } | null>(null);
-  const [drafts, setDrafts] = useV2Drafts();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (projectID || !localWorkspace.workspaceID || !drafts["new:"]) return;
+    setCheckedLocalWorkspace(localWorkspace.workspaceID);
     const text = drafts["new:"];
     if (recovery) {
       const document = getV2DraftDocument(recovery);
@@ -895,7 +902,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
                 setHistoryReturn({ index: navigation.index, client, position: { ...position, kind, id: resourceID } }))} /></V2LazySurface>
           : newConversation || !selectedThreadID
           ? <NewConversation client={client} draft={drafts[draftKey] ?? ""} onDraftChange={updateDraft}
-            projectID={projectID}
+            projectID={projectID} localDraftID={projectID ? undefined : localWorkspace.operationID}
             workspaceNotice={!projectID && client.hasProjectlessWorkspaces && <>
               {localWorkspace.pending && <p className="v2-notice" role="status">{t("正在准备聊天工作目录…", "Preparing the chat folder…")}</p>}
               {localWorkspace.error && <div className="v2-notice" role="alert">{localWorkspace.error}

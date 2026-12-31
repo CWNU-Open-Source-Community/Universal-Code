@@ -997,6 +997,49 @@ describe("V2Workbench model navigation", () => {
 });
 
 describe("V2Workbench first turn", () => {
+  it.each([false, true])("keeps the in-progress editor and caret when a local folder arrives (plain=%s)", async (plain) => {
+    window.history.replaceState({}, "", "#/new");
+    localStorage.setItem("universal-code.composer-plain-text", String(plain));
+    useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1", app_version: "fixture",
+      schema_version: 216, data_store_id: `ds1_${"b".repeat(64)}` });
+    const allocation = deferred<{ workspace: WorkspaceView }>();
+    const client = Object.assign(navigationClient(), { baseURL: "/api/v1", hasProjectlessWorkspaces: true,
+      createProjectlessWorkspace: vi.fn(() => allocation.promise) });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    const editor = () => screen.getByRole("textbox", { name: "开始新对话" });
+    await waitFor(() => expect(client.createProjectlessWorkspace).toHaveBeenCalledOnce());
+    // jsdom has no caret geometry for ProseMirror's scroll-to-selection.
+    const range = document.createRange.bind(document);
+    vi.spyOn(document, "createRange").mockImplementation(() => Object.assign(range(), {
+      getClientRects: () => [], getBoundingClientRect: () => new DOMRect(),
+    }));
+    const input = editor();
+    act(() => input.focus());
+    if (input instanceof HTMLTextAreaElement) {
+      fireEvent.input(input, { target: { value: "abcd" } });
+      input.setSelectionRange(2, 2);
+    } else {
+      fireEvent.paste(input, { clipboardData: { getData: () => "abcd" } });
+      window.getSelection()!.collapse(input.querySelector("p")!.firstChild, 2);
+    }
+    fireEvent.compositionStart(input);
+    await act(async () => allocation.resolve({ workspace: { ...workspace, id: "local-chat" } }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
+    expect(editor()).toBe(input);
+    expect(input).toHaveFocus();
+    expect(input instanceof HTMLTextAreaElement ? input.selectionStart : window.getSelection()!.anchorOffset).toBe(2);
+    fireEvent.compositionEnd(input);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "选择工作区" }), { target: { value: workspace.id } });
+    if (plain) expect(editor()).toHaveValue("");
+    else {
+      expect(editor()).not.toBe(input);
+      fireEvent.keyDown(editor(), { key: "z", ctrlKey: true });
+      expect(editor().textContent).toBe("");
+    }
+  });
+
   it.each([false, true])("keeps the restored off-page project visible and submits to that project (local chats=%s)", async (allowLocal) => {
     window.history.replaceState({}, "", "#/new");
     const scope = `ds1_${"a".repeat(64)}`;

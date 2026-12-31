@@ -25,10 +25,10 @@ export interface MarkdownInputHandle { focus(): void; atHistoryBoundary(directio
 // The durable draft remains Markdown. The editor document and undo history are
 // local to this draft scope; merely mounting or switching views never rewrites it.
 export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, label, placeholder,
-  disabled, inputRef, filePaths, onHistoryNavigate, onHistoryCancel, sharedPlainDraft }: {
+  disabled, inputRef, filePaths, onHistoryNavigate, onHistoryCancel }: {
   value: string; onChange: (value: string) => void; onSubmit: () => void;
   plainText: boolean; scope: string; label: string; placeholder: string;
-  disabled: boolean; inputRef: Ref<MarkdownInputHandle>; sharedPlainDraft?: boolean;
+  disabled: boolean; inputRef: Ref<MarkdownInputHandle>;
   onHistoryNavigate?: (direction: HistoryDirection) => boolean;
   onHistoryCancel?: () => void;
   filePaths?: { client: APIClient; workspaceID: string;
@@ -45,12 +45,10 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
   const focusedPlain = useRef<HTMLTextAreaElement | null>(null);
   // An untouched textarea has no native history to isolate. In particular,
   // resolving the initial project must not detach an input that just mounted.
-  // A standalone composer can also carry one local draft across workspaces.
-  const undoScope = sharedPlainDraft ? null : scope;
-  const [historyOwner, setHistoryOwner] = useState<{ scope: string | null; key: number }>();
-  const plainKey = historyOwner ? historyOwner.key + Number(historyOwner.scope !== undoScope) : 0;
+  const [historyOwner, setHistoryOwner] = useState<{ scope: string; key: number }>();
+  const plainKey = historyOwner ? historyOwner.key + Number(historyOwner.scope !== scope) : 0;
   const claimHistory = () => {
-    if (historyOwner?.scope !== undoScope) setHistoryOwner({ scope: undoScope, key: plainKey });
+    if (historyOwner?.scope !== scope) setHistoryOwner({ scope, key: plainKey });
   };
   const [target, setTarget] = useState<FilePathTarget | null>(null);
   const targetRef = useRef<FilePathTarget | null>(null);
