@@ -146,7 +146,8 @@ func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	if payload.Error != "" {
 		return nil, ollamaWireError(p.name, payload.Error, http.StatusOK)
 	}
-	if len(payload.Models) == 0 || len(payload.Models) > maxOllamaModels {
+	// An empty JSON array is a valid catalog; missing or null models is not.
+	if payload.Models == nil || len(payload.Models) > maxOllamaModels {
 		return nil, ollamaProtocolError(p.name, "returned an invalid model list")
 	}
 	models := make([]ModelInfo, 0, len(payload.Models))
@@ -175,9 +176,6 @@ func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 		})
 	}
 	p.mu.Unlock()
-	if len(models) == 0 {
-		return nil, ollamaProtocolError(p.name, "returned an empty model list")
-	}
 	return models, nil
 }
 
