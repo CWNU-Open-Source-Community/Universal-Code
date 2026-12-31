@@ -2,7 +2,6 @@ package store
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -12,32 +11,10 @@ import (
 // deriving live trigger definitions from that fixed prefix avoids restoring an
 // obsolete trigger after the table rebuild. No generated baseline is an input.
 func operationApprovalPreferenceStatements(previous []migration) []string {
-	createTrigger := regexp.MustCompile(`(?is)^\s*CREATE TRIGGER\s+(?:IF NOT EXISTS\s+)?(\w+)`)
-	dropTrigger := regexp.MustCompile(`(?is)^\s*DROP TRIGGER\s+(?:IF EXISTS\s+)?(\w+)`)
-	dropTable := regexp.MustCompile(`(?is)^\s*DROP TABLE\s+(?:IF EXISTS\s+)?(\w+)`)
-	triggerTable := regexp.MustCompile(`(?i)\bON\s+(\w+)`)
-	triggers := map[string]string{}
-	for _, step := range previous {
-		for _, statement := range step.Statements {
-			if match := createTrigger.FindStringSubmatch(statement); len(match) == 2 {
-				triggers[match[1]] = statement
-			} else if match := dropTrigger.FindStringSubmatch(statement); len(match) == 2 {
-				delete(triggers, match[1])
-			} else if match := dropTable.FindStringSubmatch(statement); len(match) == 2 {
-				// SQLite drops a table's own triggers automatically. Do not
-				// resurrect one retired by an earlier table rebuild.
-				for name, definition := range triggers {
-					binding := triggerTable.FindStringSubmatch(definition)
-					if len(binding) == 2 && binding[1] == match[1] {
-						delete(triggers, name)
-					}
-				}
-			}
-		}
-	}
+	triggers := liveMigrationTriggers(previous)
 	var names []string
-	for name, statement := range triggers {
-		if strings.Contains(statement, "run_execution_permission_snapshots") || strings.Contains(statement, "thread_execution_permission_snapshots") {
+	for name, trigger := range triggers {
+		if strings.Contains(trigger.statement, "run_execution_permission_snapshots") || strings.Contains(trigger.statement, "thread_execution_permission_snapshots") {
 			names = append(names, name)
 		}
 	}
@@ -98,7 +75,7 @@ func operationApprovalPreferenceStatements(previous []migration) []string {
 		result = append(result, indexes...)
 	}
 	for _, name := range names {
-		statement := triggers[name]
+		statement := triggers[name].statement
 		for _, kind := range []string{"run", "thread"} {
 			if name != "trg_"+kind+"_execution_permission_snapshot_insert" {
 				continue
