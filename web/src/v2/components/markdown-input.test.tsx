@@ -110,6 +110,27 @@ it("undoes edits but never restores a cleared draft through Undo", async () => {
   expect(screen.getByTestId("markdown").textContent).toBe("");
 });
 
+it("isolates unfinished plain-text composition when an equally valued project draft replaces the focused editor", () => {
+  const change = vi.fn();
+  const draft = (scope: string, value = "zhong") => <MarkdownInput value={value} onChange={change} onSubmit={vi.fn()}
+    plainText scope={scope} label="Message" placeholder="" disabled={false} inputRef={null} />;
+  const view = render(draft("project-a"));
+  const previous = screen.getByRole<HTMLTextAreaElement>("textbox");
+  act(() => { previous.focus(); previous.setSelectionRange(3, 3); });
+  fireEvent.compositionStart(previous);
+  view.rerender(draft("project-b"));
+  const current = screen.getByRole<HTMLTextAreaElement>("textbox");
+  expect(current).not.toBe(previous);
+  expect(current).toHaveFocus();
+  expect(current.selectionStart).toBe(3);
+  fireEvent.change(previous, { target: { value: "中" } });
+  fireEvent.compositionEnd(previous, { data: "中" });
+  expect(change).not.toHaveBeenCalled();
+  expect(current).toHaveValue("zhong");
+  view.rerender(draft("project-b", "中文"));
+  expect(screen.getByRole("textbox")).toBe(current);
+});
+
 it("copies the selected block as Markdown, not flattened text", () => {
   render(<Harness initial={"**重要**\n\n```text\n两行\n原文\n```"} />);
   const input = screen.getByRole("textbox");
