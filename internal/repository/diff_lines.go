@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -36,31 +35,38 @@ func lineEdits(ctx context.Context, before, after string) ([]diffLine, bool) {
 		suffix++
 	}
 	x, y := a[prefix:len(a)-suffix], b[prefix:len(b)-suffix]
-	var middle []diffLine
-	if !hasCommonLine(x, y) {
-		for _, line := range x {
-			middle = append(middle, diffLine{'-', line})
-		}
-		for _, line := range y {
-			middle = append(middle, diffLine{'+', line})
-		}
-	} else {
+	var trace [][]int
+	middleLen := len(x) + len(y)
+	if len(x) != 0 && len(y) != 0 && hasCommonLine(x, y) {
 		var ok bool
-		middle, ok = myersLines(ctx, x, y)
+		trace, ok = myersLineTrace(ctx, x, y)
 		if !ok {
 			return nil, false
 		}
+		// Each of the d edits consumes one line. The remaining lines pair
+		// up, so the middle needs exactly d + (len(x)+len(y)-d)/2 slots.
+		middleLen = (middleLen + len(trace)) / 2
+	}
+	result := make([]diffLine, prefix+middleLen+suffix)
+	middle := result[prefix : prefix+middleLen]
+	if trace == nil {
+		for i, line := range x {
+			middle[i] = diffLine{'-', line}
+		}
+		for i, line := range y {
+			middle[len(x)+i] = diffLine{'+', line}
+		}
+	} else {
+		backtrackLines(middle, x, y, trace)
 	}
 	if ctx.Err() != nil {
 		return nil, false
 	}
-	result := make([]diffLine, 0, prefix+len(middle)+suffix)
-	for _, line := range a[:prefix] {
-		result = append(result, diffLine{' ', line})
+	for i, line := range a[:prefix] {
+		result[i] = diffLine{' ', line}
 	}
-	result = append(result, middle...)
-	for _, line := range a[len(a)-suffix:] {
-		result = append(result, diffLine{' ', line})
+	for i, line := range a[len(a)-suffix:] {
+		result[prefix+middleLen+i] = diffLine{' ', line}
 	}
 	return result, true
 }
@@ -89,7 +95,8 @@ func hasCommonLine(a, b []string) bool {
 	return false
 }
 
-func myersLines(ctx context.Context, a, b []string) ([]diffLine, bool) {
+// The completed trace has one row per edit, excluding the final frontier.
+func myersLineTrace(ctx context.Context, a, b []string) ([][]int, bool) {
 	limit := min(len(a)+len(b), maxDiffDistance)
 	offset := limit + 1
 	v := make([]int, 2*limit+3)
@@ -117,38 +124,7 @@ func myersLines(ctx context.Context, a, b []string) ([]diffLine, bool) {
 			}
 			v[i] = x
 			if x >= len(a) && y >= len(b) {
-				var edits []diffLine
-				for depth := d; depth > 0; depth-- {
-					previous := trace[depth-1]
-					k := x - y
-					// At depth-1, column (depth+k)/2 is diagonal k+1; its left neighbor is k-1.
-					col := (depth + k) / 2
-					pk := k - 1
-					if k == -depth || (k != depth && previous[col-1] < previous[col]) {
-						pk = k + 1
-					}
-					px := previous[(depth-1+pk)/2]
-					py := px - pk
-					for x > px && y > py {
-						x--
-						y--
-						edits = append(edits, diffLine{' ', a[x]})
-					}
-					if x == px {
-						y--
-						edits = append(edits, diffLine{'+', b[y]})
-					} else {
-						x--
-						edits = append(edits, diffLine{'-', a[x]})
-					}
-				}
-				for x > 0 && y > 0 {
-					x--
-					y--
-					edits = append(edits, diffLine{' ', a[x]})
-				}
-				slices.Reverse(edits)
-				return edits, true
+				return trace, true
 			}
 		}
 		// Only -d, -d+2, ..., d can participate in backtracking.
@@ -162,24 +138,53 @@ func myersLines(ctx context.Context, a, b []string) ([]diffLine, bool) {
 	return nil, false
 }
 
+// Backtracking visits the last edit first. Write directly into the final
+// buffer in reverse order, preserving Myers' choice between tied paths.
+func backtrackLines(edits []diffLine, a, b []string, trace [][]int) {
+	x, y, i := len(a), len(b), len(edits)
+	for depth := len(trace); depth > 0; depth-- {
+		previous := trace[depth-1]
+		k := x - y
+		// At depth-1, column (depth+k)/2 is diagonal k+1; its left neighbor is k-1.
+		col := (depth + k) / 2
+		pk := k - 1
+		if k == -depth || (k != depth && previous[col-1] < previous[col]) {
+			pk = k + 1
+		}
+		px := previous[(depth-1+pk)/2]
+		py := px - pk
+		for x > px && y > py {
+			x--
+			y--
+			i--
+			edits[i] = diffLine{' ', a[x]}
+		}
+		i--
+		if x == px {
+			y--
+			edits[i] = diffLine{'+', b[y]}
+		} else {
+			x--
+			edits[i] = diffLine{'-', a[x]}
+		}
+	}
+	for x > 0 && y > 0 {
+		x--
+		y--
+		i--
+		edits[i] = diffLine{' ', a[x]}
+	}
+}
+
 // renderLinePatch counts the whole edit script, but writes only a bounded
 // preview. Three context lines surround each independent hunk.
 func renderLinePatch(path string, edits []diffLine, limit int) (string, int, int, bool) {
 	added, deleted := 0, 0
-	oldPositions, newPositions := make([]int, len(edits)+1), make([]int, len(edits)+1)
-	oldPositions[0], newPositions[0] = 1, 1
-	for i, line := range edits {
-		oldPositions[i+1], newPositions[i+1] = oldPositions[i], newPositions[i]
-		if line.kind != '+' {
-			oldPositions[i+1]++
-		}
-		if line.kind != '-' {
-			newPositions[i+1]++
-		}
-		if line.kind == '+' {
+	for _, line := range edits {
+		switch line.kind {
+		case '+':
 			added++
-		}
-		if line.kind == '-' {
+		case '-':
 			deleted++
 		}
 	}
@@ -188,21 +193,32 @@ func renderLinePatch(path string, edits []diffLine, limit int) (string, int, int
 	}
 	var out strings.Builder
 	fmt.Fprintf(&out, "--- a/%s\n+++ b/%s\n", path, path)
+	addedBefore, deletedBefore := 0, 0
 	for i := 0; i < len(edits); {
 		if edits[i].kind == ' ' {
 			i++
 			continue
 		}
 		start, last := max(0, i-3), i
-		end := min(len(edits), last+4)
-		for j := i + 1; j < len(edits) && j <= last+7; j++ {
-			if edits[j].kind != ' ' {
-				last = j
-				end = min(len(edits), last+4)
+		hunkAdded, hunkDeleted := 0, 0
+		for j := i; j < len(edits) && j <= last+7; j++ {
+			switch edits[j].kind {
+			case ' ':
+				continue
+			case '+':
+				hunkAdded++
+			case '-':
+				hunkDeleted++
 			}
+			last = j
 		}
-		oldCount, newCount := oldPositions[end]-oldPositions[start], newPositions[end]-newPositions[start]
-		oldStart, newStart := oldPositions[start], newPositions[start]
+		end := min(len(edits), last+4)
+		// Insertions take no space in the old file, deletions none in the new.
+		// The context before a hunk contains no edits from earlier hunks.
+		oldStart, newStart := start+1-addedBefore, start+1-deletedBefore
+		oldCount, newCount := end-start-hunkAdded, end-start-hunkDeleted
+		addedBefore += hunkAdded
+		deletedBefore += hunkDeleted
 		if oldCount == 0 {
 			oldStart--
 		}
@@ -213,8 +229,11 @@ func renderLinePatch(path string, edits []diffLine, limit int) (string, int, int
 		for j := start; j < end; j++ {
 			line := edits[j]
 			out.WriteByte(line.kind)
-			out.WriteString(line.text)
-			if !strings.HasSuffix(line.text, "\n") {
+			// One byte past the limit is enough for boundPatch to detect
+			// truncation, even when a single line spans the entire file.
+			n := min(len(line.text), max(0, limit-out.Len()+1))
+			out.WriteString(line.text[:n])
+			if out.Len() <= limit && !strings.HasSuffix(line.text, "\n") {
 				out.WriteString("\n\\ No newline at end of file\n")
 			}
 			if out.Len() > limit {
