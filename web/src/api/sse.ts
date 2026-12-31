@@ -7,6 +7,7 @@ export interface SSEMessage {
 }
 
 const defaultMaxEventBytes = 2 * 1024 * 1024;
+const nonASCII = /[^\x00-\x7f]/;
 
 export async function consumeSSE(
   stream: ReadableStream<Uint8Array>,
@@ -15,7 +16,13 @@ export async function consumeSSE(
 ): Promise<void> {
   const reader = stream.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  let buffer = "";
+  const encoder = new TextEncoder();
+  // Short ASCII protocol fields need no temporary byte array. For long
+  // fields let the native encoder count directly instead of scanning twice.
+  const byteLength = (text: string) => text.length <= 256 && !nonASCII.test(text)
+    ? text.length : encoder.encode(text).byteLength;
+  const partial: string[] = [];
+  let partialBytes = 0;
   let dataLines: string[] = [];
   let event = "message";
   let id = "";
@@ -30,8 +37,21 @@ export async function consumeSSE(
     eventBytes = 0;
   };
 
-  const processLine = (rawLine: string) => {
-    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+  const processLine = (suffix: string) => {
+    let rawLine = suffix;
+    const prefixBytes = partialBytes;
+    if (partial.length) {
+      if (partial.length === 1) {
+        rawLine = partial[0]! + suffix;
+      } else {
+        partial.push(suffix);
+        rawLine = partial.join("");
+      }
+      partial.length = 0;
+      partialBytes = 0;
+    }
+    const trailingCR = rawLine.endsWith("\r");
+    const line = trailingCR ? rawLine.slice(0, -1) : rawLine;
     if (line === "") {
       dispatch();
       return;
@@ -47,7 +67,9 @@ export async function consumeSSE(
       value = value.slice(1);
     }
 
-    eventBytes += new TextEncoder().encode(line).byteLength;
+    // The decoder only returns complete code points. Count each piece once;
+    // a CR belongs to the line limit, but not to the complete event field.
+    eventBytes += prefixBytes + byteLength(suffix) - (trailingCR ? 1 : 0);
     if (eventBytes > maxEventBytes) {
       throw new StreamProtocolError("SSE event exceeded the configured client limit");
     }
@@ -66,20 +88,26 @@ export async function consumeSSE(
       if (done) {
         break;
       }
-      buffer += decoder.decode(value, { stream: true });
-      let newline = buffer.indexOf("\n");
-      while (newline >= 0) {
-        processLine(buffer.slice(0, newline));
-        buffer = buffer.slice(newline + 1);
-        newline = buffer.indexOf("\n");
+      // Search only newly decoded text. A long line may span many network
+      // reads: rescanning/re-encoding its growing prefix costs O(n²).
+      const chunk = decoder.decode(value, { stream: true });
+      let start = 0;
+      for (let newline = chunk.indexOf("\n"); newline >= 0; newline = chunk.indexOf("\n", start)) {
+        processLine(chunk.slice(start, newline));
+        start = newline + 1;
       }
-      if (new TextEncoder().encode(buffer).byteLength > maxEventBytes) {
+      if (start < chunk.length) {
+        const tail = chunk.slice(start);
+        partial.push(tail);
+        partialBytes += byteLength(tail);
+      }
+      if (partialBytes > maxEventBytes) {
         throw new StreamProtocolError("SSE line exceeded the configured client limit");
       }
     }
-    buffer += decoder.decode();
-    if (buffer !== "") {
-      processLine(buffer);
+    const tail = decoder.decode();
+    if (partial.length || tail !== "") {
+      processLine(tail);
     }
   } catch (error) {
     try {
