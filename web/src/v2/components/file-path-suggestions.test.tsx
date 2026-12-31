@@ -68,6 +68,25 @@ it.each([true, false])("browses directories and attaches the real snapshot with 
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
 
+it.each([true, false])("continues browsing a quoted directory with an @ in plain mode %s", async (plain) => {
+  const folder = "文档 @home";
+  const explore = vi.fn(async (_id: string, path: string) => {
+    if (path === ".") return snapshot(path, "directory", [folder]);
+    if (path === folder) return snapshot(path, "directory", ["notes.md"]);
+    return snapshot(path, "file");
+  });
+  const attach = vi.fn();
+  render(<Harness plain={plain} client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("查看 @", plain);
+  await screen.findByRole("option", { name: folder + "/" });
+  fireEvent.keyDown(input, { key: "Tab" });
+  await screen.findByRole("option", { name: "notes.md" });
+  expect(attach).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: folder + "/notes.md" })));
+  expect(screen.getByTestId("draft").textContent).toBe('查看 @"文档 @home/notes.md" ');
+});
+
 it("filters only the requested directory, preserves surrounding text, and exposes truncation", async () => {
   const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, _mode?: string, name?: string) =>
     name ? snapshot(path, "directory") : { ...directory(path), truncated: true });

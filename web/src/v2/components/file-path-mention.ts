@@ -8,14 +8,34 @@ export interface FilePathMention {
   prefix: string;
 }
 
+// Skip the contents of each quoted token. A space followed by @ can be
+// part of a directory name, including one inserted by completedFilePath.
+function activeMarker(before: string) {
+  const last = before.lastIndexOf("@");
+  if (last <= 0 || (!before.includes('"') && /\s/u.test(before[last - 1]))) return last;
+  const marker = /(?:^|\s)@/gu;
+  marker.lastIndex = Math.max(0, before.lastIndexOf("\n"));
+  let from = -1;
+  while (marker.test(before)) {
+    from = marker.lastIndex - 1;
+    if (before[marker.lastIndex] !== '"') continue;
+    let at = marker.lastIndex + 1;
+    while (at < before.length && before[at] !== '"' && before[at] !== "\r" && before[at] !== "\t") {
+      at += before[at] === "\\" ? 2 : 1;
+    }
+    if (at >= before.length) break;
+    marker.lastIndex = at;
+    from = -1;
+  }
+  return from;
+}
+
 // This is a path token, not a Markdown extension or an attachment parser.
 // Only an explicit selection can add a file reference to the draft.
 export function filePathMention(text: string, caret: number): FilePathMention | null {
   const before = text.slice(0, caret);
-  const matches = [...before.matchAll(/(?:^|\s)@/gu)];
-  const match = matches.at(-1);
-  if (!match) return null;
-  const from = match.index! + match[0].length - 1;
+  const from = activeMarker(before);
+  if (from < 0) return null;
   const source = before.slice(from + 1);
   let path = source;
   let to = caret;
