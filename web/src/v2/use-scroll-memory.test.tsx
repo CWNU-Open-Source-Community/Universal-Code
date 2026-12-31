@@ -147,6 +147,7 @@ function ScrollMemoryTestHarness({
 it("measures an unread range in one scan, preferring top-level entries and falling back to collapsed tasks", () => {
   const scroller = document.createElement("div");
   Object.defineProperty(scroller, "clientHeight", { value: 400 });
+  Object.defineProperty(scroller, "scrollHeight", { value: 1280 });
   const list = document.createElement("ol");
   list.className = "v2-conv-entries";
   scroller.append(list);
@@ -555,6 +556,7 @@ describe("useV2ScrollMemory", () => {
     expect(screen.getByTestId("scroll-unread-badge")).toHaveTextContent("1");
 
     // Switch back to thread-short where only a short 200px reply arrived: stays following at bottom!
+    // Browsers report the full viewport height even when the content is shorter.
     ui.rerender(
       <LocaleProvider>
         <QueryClientProvider client={queryClient}>
@@ -565,7 +567,7 @@ describe("useV2ScrollMemory", () => {
               "s-a1": { top: 80, height: 200 },
             }}
             scope="prompt-anchor-scope"
-            scrollMetrics={{ scrollHeight: 280, clientHeight: 500 }}
+            scrollMetrics={{ scrollHeight: 500, clientHeight: 500 }}
             threadID="thread-short"
           />
         </QueryClientProvider>
@@ -574,6 +576,73 @@ describe("useV2ScrollMemory", () => {
 
     expect(scroller).toHaveAttribute("data-following", "true");
     expect(screen.queryByTestId("scroll-unread-badge")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { promptHeight: 80, tailHeight: 160, shouldAnchor: false },
+    { promptHeight: 620, tailHeight: 160, shouldAnchor: false },
+    { promptHeight: 80, tailHeight: 560, shouldAnchor: false },
+    { promptHeight: 80, tailHeight: 561, shouldAnchor: true },
+  ])("measures the visible $tailHeight px reply after a read $promptHeight px prompt with collapsed work", ({
+    promptHeight, tailHeight, shouldAnchor,
+  }) => {
+    const work = [
+      { id: "step-1", kind: "assistant" },
+      { id: "step-2", kind: "activity" },
+      { id: "step-3", kind: "assistant" },
+    ];
+    const entries = [
+      { id: "old", kind: "assistant" }, { id: "prompt", kind: "user" },
+      ...work, { id: "answer", kind: "assistant" },
+    ];
+    const { container } = render(
+      <ol className="v2-conv-entries">
+        <li data-conv-entry-key="old" />
+        <li className="v2-task-turn" data-conv-entry-key="task:prompt">
+          <ol className="v2-task-inputs"><li data-conv-entry-key="prompt" /></ol>
+          <div className="v2-task-process-heading" />
+          <ol className="v2-task-entries">
+            {work.map((entry) => <li hidden key={entry.id} data-conv-entry-key={entry.id} />)}
+          </ol>
+          <ol className="v2-task-final"><li data-conv-entry-key="answer" /></ol>
+        </li>
+      </ol>,
+    );
+    const promptTop = 1000;
+    const headingTop = promptTop + promptHeight;
+    Object.defineProperties(container, {
+      clientHeight: { value: 800 },
+      scrollHeight: { value: headingTop + tailHeight },
+    });
+    const measure = (selector: string, top: number, height: number) => {
+      container.querySelector(selector)!.getBoundingClientRect = () => new DOMRect(0, top, 640, height);
+    };
+    measure(".v2-task-turn", promptTop, promptHeight + tailHeight);
+    measure(".v2-task-inputs li", promptTop, promptHeight);
+    measure(".v2-task-process-heading", headingTop, 32);
+    measure(".v2-task-final li", headingTop + 32, tailHeight - 32);
+    const result = resolveUnreadStartAnchor(container, entries, {
+      top: headingTop - 800, following: true, anchorKey: null, anchorOffset: 0,
+      seenEntryCount: 2, lastSeenTailID: "prompt", updatedAt: 1,
+    });
+    expect(result).toMatchObject({ shouldAnchor, anchorKey: "prompt", targetTop: promptTop, unreadCount: 4 });
+  });
+
+  it("keeps the proportional prompt anchor when a scrollable conversation has no row geometry yet", () => {
+    const scroller = document.createElement("div");
+    Object.defineProperties(scroller, {
+      clientHeight: { value: 800 },
+      scrollHeight: { value: 1800 },
+    });
+    const result = resolveUnreadStartAnchor(scroller, [
+      { id: "old", kind: "assistant" },
+      { id: "prompt", kind: "user" },
+      { id: "answer", kind: "assistant" },
+    ], {
+      top: 400, following: true, anchorKey: null, anchorOffset: 0,
+      seenEntryCount: 2, lastSeenTailID: "prompt", updatedAt: 1,
+    });
+    expect(result).toMatchObject({ shouldAnchor: true, anchorKey: "prompt", targetTop: 600, unreadCount: 1 });
   });
 
   it("shows localized Scroll to bottom pill immediately when !following (>48px) with zero dead zone, and surfaces intra-entry streaming growth", () => {
