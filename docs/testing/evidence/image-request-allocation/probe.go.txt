@@ -1,0 +1,105 @@
+package llm
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"math/rand"
+	"os"
+	"runtime"
+	"testing"
+	"time"
+)
+
+var probeSink []byte
+
+func imgBenchFixture(w, h int, j bool) ImagePart {
+	p := image.NewNRGBA(image.Rect(0, 0, w, h))
+	r := rand.New(rand.NewSource(619))
+	r.Read(p.Pix)
+	for i := 3; i < len(p.Pix); i += 4 {
+		p.Pix[i] = 255
+	}
+	var b bytes.Buffer
+	m := "image/png"
+	if j {
+		_ = jpeg.Encode(&b, p, &jpeg.Options{Quality: 80})
+		m = "image/jpeg"
+	} else {
+		en := png.Encoder{CompressionLevel: png.NoCompression}
+		_ = en.Encode(&b, p)
+	}
+	bs := b.Bytes()
+	v := sha256.Sum256(bs)
+	return ImagePart{MediaType: m, Data: bs, SHA256: hex.EncodeToString(v[:]), Width: w, Height: h}
+}
+func TestUCProbeImage(t *testing.T) {
+	small, large, jpg := imgBenchFixture(3, 2, false), imgBenchFixture(640, 512, false), imgBenchFixture(640, 512, true)
+	cases := []struct {
+		n     string
+		im    []ImagePart
+		loops int
+	}{{"text", nil, 150}, {"tiny", []ImagePart{small}, 80}, {"1png", []ImagePart{large}, 8}, {"1jpeg", []ImagePart{jpg}, 10}, {"2mix", []ImagePart{large, jpg}, 5}}
+	for _, p := range []string{"chat", "responses"} {
+		provider := imageTestProvider(t, p, "http://127.0.0.1", VisionSupported)
+		for _, c := range cases {
+			req := ChatRequest{Model: "image-model", Messages: []Message{{Role: "system", Content: "Match the reference."}, {Role: "user", Content: "看看图片/fixture <A> & B；", Images: c.im}}}
+			for _, stream := range []bool{false, true} {
+				makeWire := func() []byte {
+					var wire any
+					var bind reasoningBinding
+					var err error
+					if p == "chat" {
+						a := provider.(*OpenAICompatibleProvider)
+						_, wire, err = a.prepareRequest(req, stream)
+						bind = a.reasoningBinding()
+					} else {
+						a := provider.(*OpenAIResponsesProvider)
+						_, wire, err = a.prepareRequest(req, stream)
+						bind = a.reasoningBinding()
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					payload, err := providerRequestPayload(bind, "", wire, "")
+					if err != nil {
+						t.Fatal(err)
+					}
+					return payload
+				}
+				b := makeWire()
+				if dir := os.Getenv("UC_WIRE_OUT"); dir != "" {
+					if err := os.WriteFile(fmt.Sprintf("%s/%s-%s-%t.json", dir, p, c.n, stream), b, 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				sz := 0
+				for _, im := range c.im {
+					sz += len(im.Data)
+				}
+				fmt.Printf("WIRE %s %s %t %d %d %x\n", p, c.n, stream, sz, len(b), sha256.Sum256(b))
+				if os.Getenv("UC_TIME") != "1" || stream {
+					continue
+				}
+				for i := 0; i < 2; i++ {
+					probeSink = makeWire()
+				}
+				runtime.GC()
+				var a, z runtime.MemStats
+				runtime.ReadMemStats(&a)
+				start := time.Now()
+				for i := 0; i < c.loops; i++ {
+					probeSink = makeWire()
+				}
+				ns := time.Since(start).Nanoseconds()
+				runtime.ReadMemStats(&z)
+				fmt.Printf("BENCH %s %s %d %d %d\n", p, c.n, ns/int64(c.loops), (z.TotalAlloc-a.TotalAlloc)/uint64(c.loops), (z.Mallocs-a.Mallocs)/uint64(c.loops))
+				probeSink = nil
+			}
+		}
+	}
+}
