@@ -237,6 +237,25 @@ function queueSnapshot(runID = "run-thread-a", sessionID = "sess-thread-a") {
 }
 
 describe("V2Conversation", () => {
+  it("opens saved history on a desktop runtime without native findLast", async () => {
+    const native = Object.getOwnPropertyDescriptor(Array.prototype, "findLast");
+    Reflect.deleteProperty(Array.prototype, "findLast");
+    try {
+      // Component tests bypass main.tsx; initialize the same runtime first.
+      await import("../../lib/webview-runtime");
+      const message = "Saved before upgrading WebView2";
+      const client = baseClient({ hasThreadControl: false,
+        getPage: vi.fn().mockResolvedValue(page([transcriptItem("saved", message, 1)])),
+      });
+      renderConversation(client);
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(client.submitThreadTurn).not.toHaveBeenCalled();
+    } finally {
+      if (native) Object.defineProperty(Array.prototype, "findLast", native);
+      else Reflect.deleteProperty(Array.prototype, "findLast");
+    }
+  });
+
   it("opens export from the conversation menu with read access and closes it when changing chats", async () => {
     const ui = renderConversation(baseClient({ hasThreadControl: false }));
     const trigger = await screen.findByRole("button", { name: "对话操作" });
