@@ -224,7 +224,15 @@ func readSearchDirectory(path string, limit int) ([]os.DirEntry, bool, error) {
 }
 
 func searchProjectedContent(content string, lowerQuery string) (int, string, bool) {
-	for index, original := range strings.Split(content, "\n") {
+	// Lowercasing preserves the number of runes but may expand their bytes.
+	// Each matched rune must occupy at least one byte in the original line.
+	queryRunes := utf8.RuneCountInString(lowerQuery)
+	lineNumber := 0
+	for original := range strings.SplitSeq(content, "\n") {
+		lineNumber++
+		if len(original) < queryRunes {
+			continue
+		}
 		line := strings.TrimSpace(original)
 		lower := strings.ToLower(line)
 		offset := strings.Index(lower, lowerQuery)
@@ -232,13 +240,17 @@ func searchProjectedContent(content string, lowerQuery string) (int, string, boo
 			continue
 		}
 		if len(line) <= MaxSearchSnippetBytes {
-			return index + 1, line, true
+			// Don't keep the entire projection alive for a short result.
+			if len(content) > MaxSearchSnippetBytes {
+				line = strings.Clone(line)
+			}
+			return lineNumber, line, true
 		}
 		// Go's simple lowercase mapping preserves rune count, not byte length
 		// (e.g. K -> k or Ⱥ -> ⱥ). Recover both boundaries in the source.
 		start := bytesForRunes(line, utf8.RuneCountInString(lower[:offset]))
-		end := start + bytesForRunes(line[start:], utf8.RuneCountInString(lowerQuery))
-		return index + 1, searchMatchSnippet(line, start, end), true
+		end := start + bytesForRunes(line[start:], queryRunes)
+		return lineNumber, searchMatchSnippet(line, start, end), true
 	}
 	return 0, "", false
 }
@@ -285,6 +297,10 @@ func searchMatchSnippet(line string, start, end int) string {
 		for !utf8.RuneStart(line[right]) {
 			right--
 		}
+	}
+	if leftMark == "" && rightMark == "" {
+		// A match can use the full budget, leaving no marker to copy with.
+		return strings.Clone(line[left:right])
 	}
 	return leftMark + line[left:right] + rightMark
 }
