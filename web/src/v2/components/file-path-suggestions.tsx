@@ -20,8 +20,9 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
   const [selectedPath, setSelectedPath] = useState<string>();
   const [settled, setSettled] = useState("");
   const [error, setError] = useState("");
-  const [reading, setReading] = useState(false);
-  const request = useRef<AbortController | null>(null);
+  const [readingPath, setReadingPath] = useState<string>();
+  const reading = readingPath !== undefined;
+  const request = useRef<{ path: string; controller: AbortController } | null>(null);
   const pendingKey = useRef<{ target: FilePathTarget; visible?: string; confirmation: number } | null>(null);
   const pickerID = useId();
   const [confirmation, setConfirmation] = useState(0);
@@ -69,23 +70,38 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     (exactEntry ? !exactEntry.readable : probe && !!exact.data?.truncated);
   const defaultIndex = manualOnly || waiting ? -1 : exactEntry ? entries.indexOf(exactEntry) : 0;
   // An explicitly highlighted row may move or vanish on refresh.
-  const index = selectedPath === undefined ? Math.min(defaultIndex, entries.length - 1)
-    : entries.findIndex((entry) => entry.path === selectedPath);
+  const activePath = readingPath ?? selectedPath;
+  const index = activePath === undefined ? Math.min(defaultIndex, entries.length - 1)
+    : entries.findIndex((entry) => entry.path === activePath);
   const chooseExplicitly = () => setError(t("无法核实完整名称或该项不可选；请点击或用方向键选择其他条目。",
     "The exact name is unverified or unavailable. Click an entry or select it with the arrow keys."));
+  const cancelRead = () => {
+    request.current?.controller.abort();
+    request.current = null;
+  };
   useEffect(() => {
-    setSelectedPath(undefined); setError(""); setReading(false);
-    return () => { pendingKey.current = null; request.current?.abort(); request.current = null; };
+    setSelectedPath(undefined); setError(""); setReadingPath(undefined);
+    return () => { pendingKey.current = null; cancelRead(); };
   }, [target, client, workspaceID]);
   useEffect(() => { onActive(index >= 0 ? `${listID}-${index}` : undefined); }, [listID, index, entries.length, onActive]);
   useEffect(() => { active.current?.scrollIntoView?.({ block: "nearest" }); }, [index, target, entries.length]);
+  const highlight = (path: string) => {
+    // Moving away cancels the old choice before Enter, even if the read
+    // resolves between the two keystrokes.
+    if (request.current && request.current.path !== path) {
+      cancelRead();
+      setReadingPath(undefined);
+    }
+    setSelectedPath(path);
+  };
   const select = async (entry: typeof entries[number]) => {
     pendingKey.current = null;
-    if (reading) return;
-    if (entry.kind === "directory") { onSelect(target, entry.path); return; }
+    if (request.current?.path === entry.path) return;
+    cancelRead();
+    if (entry.kind === "directory") { setReadingPath(undefined); onSelect(target, entry.path); return; }
     const controller = new AbortController();
-    request.current = controller;
-    setReading(true); setError("");
+    request.current = { path: entry.path, controller };
+    setReadingPath(entry.path); setError("");
     let attaching = false;
     try {
       const file = await client.workspaceExplore(workspaceID, entry.path, controller.signal);
@@ -97,7 +113,10 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
       if (!controller.signal.aborted && current.current === target) setError(attaching && reason instanceof Error ? reason.message :
         t("文件读取失败，输入已保留。请重新选择文件。", "Unable to read the file. Your input is kept. Choose the file again."));
     } finally {
-      if (!controller.signal.aborted && current.current === target) setReading(false);
+      if (request.current?.controller === controller) {
+        request.current = null;
+        setReadingPath(undefined);
+      }
     }
   };
   useEffect(() => {
@@ -139,8 +158,8 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
     if (event.key === "Tab" && !entries.length) { onClose(); return false; }
     event.preventDefault(); event.stopPropagation();
     if (event.key === "Escape") onClose();
-    else if (event.key === "ArrowUp" && entries.length) setSelectedPath(entries[index < 0 ? entries.length - 1 : Math.max(0, index - 1)].path);
-    else if (event.key === "ArrowDown" && entries.length) setSelectedPath(entries[Math.min(entries.length - 1, index + 1)].path);
+    else if (event.key === "ArrowUp" && entries.length) highlight(entries[index < 0 ? entries.length - 1 : Math.max(0, index - 1)].path);
+    else if (event.key === "ArrowDown" && entries.length) highlight(entries[Math.min(entries.length - 1, index + 1)].path);
     else if (entries[index]) void select(entries[index]);
     return true;
   } }));
@@ -155,9 +174,9 @@ export function FilePathSuggestions({ client, workspaceID, target, listID, input
         const Icon = entry.kind === "directory" ? Folder : File;
         return <button type="button" role="option" tabIndex={-1} id={`${listID}-${item}`} key={entry.path}
           ref={index === item ? active : undefined}
-          aria-selected={index === item} aria-disabled={reading} title={entry.path}
+          aria-selected={index === item} aria-disabled={readingPath === entry.path} title={entry.path}
           onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
-          onClick={() => void select(entry)}>
+          onClick={() => { setSelectedPath(entry.path); void select(entry); }}>
           <Icon aria-hidden="true" size={15} /><span>{entry.name}{entry.kind === "directory" ? "/" : ""}</span>
           {index === item && !reading && <kbd aria-hidden="true">Tab</kbd>}
         </button>;
