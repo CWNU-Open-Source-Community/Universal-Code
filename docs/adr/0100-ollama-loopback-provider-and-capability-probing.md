@@ -32,7 +32,12 @@ Base URL 只接受 `http` scheme、loopback host（`127.0.0.0/8`、`::1`、`loca
 
 ### 2. 能力探测与失败关闭
 
-`/api/tags` 的 `capabilities` 字段存在即表示该模型已探测；缺失表示能力未知。
+`/api/tags` 的 `capabilities` 数组存在时以当前列表为准（包括空数组）。字段缺失时，
+仅当同一标签在显式 `/api/show` 探测前后对应同一完整 manifest digest，才保留探测到的
+视觉、JSON 格式和上下文长度；工具能力不会由稀疏列表从旧探测恢复。相同版本的列表没有
+上下文字段，不会抹去已探测的窗口。标签消失、版本变化或身份不明时，不沿用这些信息。
+刷新列表本身不发起新的探测。相同版本、语义相同的显式能力数组刷新不会中断进行中的探测；
+明确变化、null 或无法确认版本的观测会使此前进行的探测失效。
 `/api/show` 返回 `capabilities`（closed set：`completion|tools|vision`）与
 `model_info` 中的 `<family>.context_length`（只接受数值，取最大值并限界）。
 `SupportsTools`/`SupportsVision`/`SupportsJSONMode` 只读取进程内探测缓存；未知一律

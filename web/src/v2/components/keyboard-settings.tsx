@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { useLocale } from "../../lib/locale";
-import { eventShortcut, saveChatPreferences, shortcutBinding, shortcutCommands, shortcutLabel,
+import { eventShortcut, isAltGraphTextInput, saveChatPreferences, shortcutBinding, shortcutCommands, shortcutLabel,
   useChatPreferences, validShortcut, type ShortcutCommand } from "../chat-preferences";
 import { V2ConfirmDialog } from "./dialog";
 
@@ -52,7 +52,7 @@ export function V2KeyboardSettings() {
           readOnly={recording === "keySearch"} value={query} onChange={(event) => { setQuery(event.target.value); setError(undefined); }}
           data-shortcut-recorder={recording === "keySearch" || undefined}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
+            if (event.nativeEvent.isComposing || isAltGraphTextInput(event.nativeEvent)) return;
             if (event.key === "Escape" && (recording || query)) {
               event.preventDefault(); event.stopPropagation();
               if (!recording) setQuery("");
@@ -103,7 +103,7 @@ export function V2KeyboardSettings() {
             onClick={() => { setError(undefined); setRecording(listening ? null : command.id); }}
             onBlur={() => { if (listening) setRecording(null); }}
             onKeyDown={(event) => {
-              if (!listening) return;
+              if (!listening || isAltGraphTextInput(event.nativeEvent)) return;
               if (event.key === "Tab") { setRecording(null); setError(undefined); return; }
               event.preventDefault(); event.stopPropagation();
               if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;

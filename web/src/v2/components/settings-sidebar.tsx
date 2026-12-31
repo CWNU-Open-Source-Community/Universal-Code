@@ -94,6 +94,8 @@ export function V2SettingsSidebar({ section, onBack, onSelect }: {
             event.stopPropagation();
             setSearch("");
           } else if (event.key === "Enter" && results.length) {
+            // Some IMEs clear isComposing before the Enter that confirms a candidate.
+            if (event.keyCode === 229) return;
             event.preventDefault();
             select(results[0].items[0].id);
           }
