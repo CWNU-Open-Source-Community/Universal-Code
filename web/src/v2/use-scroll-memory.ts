@@ -120,13 +120,31 @@ export function findRawConversationEntryElement(scroller: HTMLElement, key: stri
   return null;
 }
 
-export function findConversationEntryElement(scroller: HTMLElement, key: string): HTMLElement | null {
-  const node = findRawConversationEntryElement(scroller, key);
+// Snapshot only for one measurement pass. A task may expand or replace its
+// rows between frames. As in findRawConversationEntryElement, the first
+// top-level row wins over a nested row with the same key.
+export function indexConversationEntries(scroller: HTMLElement): ReadonlyMap<string, HTMLElement> {
+  const rows = new Map<string, HTMLElement>();
+  for (const node of scroller.querySelectorAll<HTMLElement>("[data-conv-entry-key]")) {
+    const key = node.dataset.convEntryKey;
+    if (!key) continue;
+    const previous = rows.get(key);
+    if (!previous || (node.parentElement?.classList.contains("v2-conv-entries") &&
+      !previous.parentElement?.classList.contains("v2-conv-entries"))) rows.set(key, node);
+  }
+  return rows;
+}
+
+function visibleConversationEntry(node: HTMLElement | null | undefined): HTMLElement | null {
   if (!node) return null;
   if (node.closest("[hidden]")) {
     return node.closest<HTMLElement>(".v2-task-turn[data-conv-entry-key]") ?? node;
   }
   return node;
+}
+
+export function findConversationEntryElement(scroller: HTMLElement, key: string): HTMLElement | null {
+  return visibleConversationEntry(findRawConversationEntryElement(scroller, key));
 }
 
 export function computeUnreadTail(
@@ -263,11 +281,10 @@ export function resolveUnreadStartAnchor(
     : undefined;
   const anchorEntry = precedingPrompt ?? firstUnread;
 
-  const firstUnreadEl = findConversationEntryElement(scroller, firstUnread.id)
-    ?? findConversationEntryElement(scroller, `task:${firstUnread.id}`);
-  const anchorEl = findConversationEntryElement(scroller, anchorEntry.id)
-    ?? findConversationEntryElement(scroller, `task:${anchorEntry.id}`)
-    ?? firstUnreadEl;
+  const rows = indexConversationEntries(scroller);
+  const find = (id: string) => visibleConversationEntry(rows.get(id));
+  const firstUnreadEl = find(firstUnread.id) ?? find(`task:${firstUnread.id}`);
+  const anchorEl = find(anchorEntry.id) ?? find(`task:${anchorEntry.id}`) ?? firstUnreadEl;
 
   let firstUnreadTop = 0;
   let anchorTop = 0;
@@ -280,7 +297,7 @@ export function resolveUnreadStartAnchor(
       : firstUnreadTop;
     let measuredSum = 0;
     for (let index = firstUnreadIndex; index < entries.length; index++) {
-      const node = findConversationEntryElement(scroller, entries[index]!.id);
+      const node = find(entries[index]!.id);
       if (node) {
         const rect = node.getBoundingClientRect();
         measuredSum += rect.height > 0 ? rect.height : node.offsetHeight;

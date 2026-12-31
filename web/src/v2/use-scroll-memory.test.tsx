@@ -8,6 +8,7 @@ import {
   MAX_SCROLL_MEMORY_THREADS,
   readPersistedScrollMemoryMap,
   readPersistedThreadScrollMemory,
+  resolveUnreadStartAnchor,
   scrollMemoryQueryKey,
   scrollMemoryStorageKey,
   useV2ScrollMemory,
@@ -142,6 +143,37 @@ function ScrollMemoryTestHarness({
     </div>
   );
 }
+
+it("measures an unread range in one scan, preferring top-level entries and falling back to collapsed tasks", () => {
+  const scroller = document.createElement("div");
+  Object.defineProperty(scroller, "clientHeight", { value: 400 });
+  const list = document.createElement("ol");
+  list.className = "v2-conv-entries";
+  scroller.append(list);
+  const add = (parent: HTMLElement, id: string, top: number) => {
+    const row = document.createElement("li");
+    row.dataset.convEntryKey = id;
+    row.getBoundingClientRect = () => new DOMRect(0, top, 400, 40);
+    parent.append(row);
+    return row;
+  };
+  const task = add(list, "task:group", 240);
+  task.className = "v2-task-turn";
+  const entries = Array.from({ length: 12 }, (_, i) => ({ id: `entry[${i}]`, kind: "assistant" }));
+  entries.forEach((entry, i) => { add(task, entry.id, 300 + i * 40).hidden = true; });
+  const first = add(list, entries[0]!.id, 800);
+  const second = add(list, entries[0]!.id, 840);
+  const scans = vi.spyOn(scroller, "querySelectorAll");
+  const resolve = () => resolveUnreadStartAnchor(scroller, entries, {
+    top: 0, following: false, anchorKey: null, anchorOffset: 0, seenEntryCount: 0, updatedAt: 1,
+  });
+  expect(resolve()).toMatchObject({ shouldAnchor: true, targetTop: 800, unreadCount: 12 });
+  expect(scans).toHaveBeenCalledTimes(1);
+  first.remove();
+  expect(resolve().targetTop).toBe(840);
+  second.remove();
+  expect(resolve().targetTop).toBe(240);
+});
 
 describe("useV2ScrollMemory", () => {
   beforeEach(() => {
