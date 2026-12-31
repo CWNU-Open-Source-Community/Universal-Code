@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { RenderOptions } from "@testing-library/react";
 import { LocaleProvider } from "../../lib/locale";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { act, render as renderComponent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderComponent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { APIRequestError, APIClient } from "../../api/client";
@@ -282,6 +282,51 @@ function execution(threadID: string, state: "running" | "idle" = "running") {
     execution_id: state === "running" ? `execution-${threadID}` : undefined,
     state, queued_messages: 0, capability_grant: false, last_turn_interrupted: state === "idle" } as ThreadExecutionView;
 }
+
+it.each(["next execution", "idle"] as const)("preserves a newer poll result (%s) when a stop arrives late", async (phase) => {
+  vi.useFakeTimers();
+  const original = execution("thread-a");
+  const observed = phase === "idle" ? execution("thread-a", "idle")
+    : { ...original, execution_id: "execution-next" };
+  const receipt = deferred<ThreadExecutionView>();
+  const refresh = deferred<ThreadExecutionView>();
+  const threadExecution = vi.fn().mockResolvedValueOnce(observed).mockReturnValue(refresh.promise);
+  const interruptThread = vi.fn(() => receipt.promise);
+  const client = { hasThreadExecutionRead: true, hasThreadControl: true, hasRunExecution: true,
+    threadExecution, interruptThread } as unknown as APIClient;
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const key = v2QueryKeys.execution("thread-a");
+  queryClient.setQueryData(key, original);
+  const view = render(<QueryClientProvider client={queryClient}><ObservedControl client={client} /></QueryClientProvider>);
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(interruptThread).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+
+    // A regular poll observes the old execution ending before its POST returns.
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(queryClient.getQueryData(key)).toEqual(observed);
+    await act(async () => {
+      receipt.resolve({ ...original, state: "stopping" });
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    // Hold the reconciliation GET open so it cannot mask a stale cache write.
+    expect(threadExecution).toHaveBeenCalledTimes(2);
+    expect(queryClient.getQueryData(key)).toEqual(observed);
+    if (phase === "idle") expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    else expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    await act(async () => {
+      refresh.resolve(observed);
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+  } finally {
+    view.unmount();
+    queryClient.clear();
+    vi.useRealTimers();
+  }
+});
 
 it.each(["success", "failure"] as const)("keeps a delayed stop %s bound to its submitted task after navigation", async (outcome) => {
   let finish!: (value: ThreadExecutionView) => void;
