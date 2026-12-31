@@ -387,10 +387,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.scrollEditDetail(1)
 				return m, nil
 			case "pgup":
-				m.scrollEditDetail(-8)
+				m.scrollEditDetail(-m.pageRows())
 				return m, nil
 			case "pgdown":
-				m.scrollEditDetail(8)
+				m.scrollEditDetail(m.pageRows())
 				return m, nil
 			default:
 				return m, nil
@@ -466,10 +466,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+r":
 			return m.startAction("refreshing...", m.refreshCmd("refreshed"))
 		case "pgup":
-			m.ScrollMessages(8)
+			m.ScrollMessages(m.pageRows())
 			return m, nil
 		case "pgdown":
-			m.ScrollMessages(-8)
+			m.ScrollMessages(-m.pageRows())
 			return m, nil
 		case "up", "k":
 			if m.focus == focusInput && msg.String() == "k" {
@@ -697,6 +697,21 @@ func (m *Model) ToggleFocus() {
 	m.focus = focusInput
 	m.input.Focus()
 	m.status = "input focus"
+}
+
+// Retain the eight-row step on large terminals without skipping text
+// when fewer rows fit between the panel's heading and its bottom border.
+func (m *Model) pageRows() int {
+	const maxStep = 8
+	if m.editDetailOpen {
+		if len(m.runContext.FileEdits) == 0 {
+			return 0
+		}
+		_, rows := m.editDetailLayout()
+		return min(maxStep, rows)
+	}
+	_, height := m.layout().messages.inner()
+	return min(maxStep, max(0, height-1)) // message title
 }
 
 func (m *Model) ScrollMessages(delta int) {

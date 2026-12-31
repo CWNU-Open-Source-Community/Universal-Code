@@ -177,24 +177,29 @@ func (m *Model) openSelectedEditDetail() {
 	m.status = "read-only file diff"
 }
 
+func (m *Model) editDetailLayout() (panelSize, int) {
+	panel := panelSize{m.width, m.height - 3} // header, status and footer
+	_, rows := panel.inner()
+	rows -= 2 // edit details and hashes
+	if strings.TrimSpace(m.runContext.FileEdits[m.selectedEdit].Preview.Reason) != "" {
+		rows--
+	}
+	return panel, max(0, rows)
+}
+
 func (m *Model) scrollEditDetail(delta int) {
 	if len(m.runContext.FileEdits) == 0 {
 		m.editDetailScroll = 0
 		return
 	}
-	m.editDetailScroll += delta
-	if m.editDetailScroll < 0 {
-		m.editDetailScroll = 0
-	}
-	maxScroll := max(0, len(m.runContext.FileEdits[m.selectedEdit].DiffLines)-1)
-	if m.editDetailScroll > maxScroll {
-		m.editDetailScroll = maxScroll
-	}
+	_, rows := m.editDetailLayout()
+	maxScroll := max(0, len(m.runContext.FileEdits[m.selectedEdit].DiffLines)-rows)
+	m.editDetailScroll = min(max(0, m.editDetailScroll+delta), maxScroll)
 	m.status = fmt.Sprintf("diff scroll: %d", m.editDetailScroll)
 }
 
 func (m *Model) renderEditDetailScreen() string {
-	width, height := m.width, m.height
+	width := m.width
 	if len(m.runContext.FileEdits) == 0 {
 		m.editDetailOpen = false
 		return m.Snapshot()
@@ -212,9 +217,7 @@ func (m *Model) renderEditDetailScreen() string {
 	if strings.TrimSpace(preview.Reason) != "" {
 		meta = append(meta, truncate("reason="+singleLine(preview.Reason), width-4))
 	}
-	panel := panelSize{width, height - 3}
-	_, rows := panel.inner()
-	bodyHeight := rows - len(meta)
+	panel, bodyHeight := m.editDetailLayout()
 	maxStart := max(0, len(selected.DiffLines)-bodyHeight)
 	if m.editDetailScroll > maxStart {
 		m.editDetailScroll = maxStart
