@@ -171,14 +171,28 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
     });
   };
 
+  const { workspaceIndex, duplicateNames } = useMemo(() => {
+    const workspaceIndex = new Map<string, { workspace: WorkspaceView; name: string; order: number }>();
+    const names = new Set<string>();
+    const duplicateNames = new Set<string>();
+    workspaces.forEach((workspace, order) => {
+      const { id, name } = workspace;
+      // If pages overlap, keep the first details record and the last label and position.
+      workspaceIndex.set(id, { workspace: workspaceIndex.get(id)?.workspace ?? workspace, name, order });
+      if (names.has(name)) duplicateNames.add(name);
+      else names.add(name);
+    });
+    return { workspaceIndex, duplicateNames };
+  }, [workspaces]);
+
   useEffect(() => {
     if (
       activeProjectFilter !== null &&
-      (!workspaces.some(({ id }) => id === activeProjectFilter) || !pinnedProjects.has(activeProjectFilter))
+      (!workspaceIndex.has(activeProjectFilter) || !pinnedProjects.has(activeProjectFilter))
     ) {
       setActiveProjectFilter(null);
     }
-  }, [activeProjectFilter, pinnedProjects, workspaces]);
+  }, [activeProjectFilter, pinnedProjects, workspaceIndex]);
 
   const pinsQuery = useInfiniteQuery({
     queryKey: ["v2", "threads", "active", "pinned", executionFilter],
@@ -193,18 +207,18 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
     .map((thread) => [thread.id, thread])).values()], [pinsQuery.data, threads]);
   const pinnedIDs = useMemo(() => new Set(pinnedThreads.map(({ id }) => id)), [pinnedThreads]);
   const resultCount = searching ? searchResults.length : threads.filter((thread) => !thread.pinned).length + pinnedThreads.length;
-  const workspaceNames = useMemo(() => new Map(workspaces.map((workspace) =>
-    [workspace.id, workspace.name])), [workspaces]);
-  const duplicateNames = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { name } of workspaces) counts.set(name, (counts.get(name) ?? 0) + 1);
-    return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
-  }, [workspaces]);
+  const draggedThread = useMemo(() => {
+    if (!draggingThreadID) return undefined;
+    return threads.find(({ id }) => id === draggingThreadID) ?? pinnedThreads.find(({ id }) => id === draggingThreadID);
+  }, [draggingThreadID, threads, pinnedThreads]);
+  const dragSourceID = draggedThread && threadProjectID(draggedThread);
 
   const resolveWorkspaceLabel = (workspaceID: string) => {
-    const name = workspaceID ? workspaceNames.get(workspaceID) ?? t("工作区", "Workspace") : t("本地聊天", "Local chats");
+    if (!workspaceID) return t("本地聊天", "Local chats");
+    const entry = workspaceIndex.get(workspaceID);
+    const name = entry?.name ?? t("工作区", "Workspace");
     const shortID = workspaceID.length > 16 ? `…${workspaceID.slice(-6)}` : workspaceID;
-    return workspaceID && (duplicateNames.has(name) || !workspaceNames.has(workspaceID))
+    return !entry || duplicateNames.has(name)
       ? `${name} · ${shortID}`
       : name;
   };
@@ -260,25 +274,23 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
 
   const grouped = useMemo(() => {
     const result = new Map<string, ThreadView[]>();
-    for (const thread of threads) {
-      if (thread.pinned || pinnedIDs.has(thread.id)) continue;
+    for (const thread of unpinnedFilteredThreads) {
       const id = threadProjectID(thread);
-      if (activeProjectFilter !== null && !searchOpen && id !== activeProjectFilter) continue;
       const group = result.get(id);
       if (group) group.push(thread);
       else result.set(id, [thread]);
     }
-    if (onNewInProject && !executionFilter && activeProjectFilter === null) for (const workspace of workspaces) {
-      if (!result.has(workspace.id)) result.set(workspace.id, []);
+    if (onNewInProject && !executionFilter && activeProjectFilter === null) for (const id of workspaceIndex.keys()) {
+      if (!result.has(id)) result.set(id, []);
     }
     if (activeProjectFilter !== null && !searchOpen && !result.has(activeProjectFilter)) {
       result.set(activeProjectFilter, []);
     }
     if (draggingThreadID && !result.has("") && activeProjectFilter === null) result.set("", []);
-    const order = new Map(workspaces.map((workspace, index) => [workspace.id, index]));
+    const order = (id: string) => workspaceIndex.get(id)?.order ?? workspaceIndex.size;
     return [...result.entries()].sort(([a], [b]) => a === "" ? 1 : b === "" ? -1
-      : Number(pinnedProjects.has(b)) - Number(pinnedProjects.has(a)) || (order.get(a) ?? order.size) - (order.get(b) ?? order.size));
-  }, [threads, workspaces, onNewInProject, draggingThreadID, executionFilter, pinnedIDs, pinnedProjects, activeProjectFilter, searchOpen]);
+      : Number(pinnedProjects.has(b)) - Number(pinnedProjects.has(a)) || order(a) - order(b));
+  }, [unpinnedFilteredThreads, workspaceIndex, onNewInProject, draggingThreadID, executionFilter, pinnedProjects, activeProjectFilter, searchOpen]);
 
   // Collect the rows actually rendered below, including pin and collapse order.
   // Publish after commit so abandoned renders cannot change keyboard navigation.
@@ -515,9 +527,8 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
       )}
       {!showPriorityView && !searchPending && !searching && grouped.filter(([id]) => !id || projectsExpanded || searchOpen).map(([workspaceID, workspaceThreads]) => {
         const label = resolveWorkspaceLabel(workspaceID);
-        const draggedThread = [...threads, ...pinnedThreads].find((thread) => thread.id === draggingThreadID);
-        const acceptsDrop = Boolean(onMoveThread && draggedThread && !movingThreadID && threadProjectID(draggedThread) !== workspaceID);
-        const workspace = workspaces.find(({ id }) => id === workspaceID) ?? { id: workspaceID, name: label, created_at: "" };
+        const acceptsDrop = Boolean(onMoveThread && draggedThread && !movingThreadID && dragSourceID !== workspaceID);
+        const workspace = workspaceIndex.get(workspaceID)?.workspace ?? { id: workspaceID, name: label, created_at: "" };
         const expanded = !collapsedProjects.has(workspaceID);
         const summary = projectCounts.get(workspaceID);
         let emptyProjectHint = activeProjectFilter === workspaceID || !workspaceID ? t("暂无聊天", "No chats yet") : "";
