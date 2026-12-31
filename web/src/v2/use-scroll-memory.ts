@@ -734,10 +734,15 @@ export function useV2ScrollMemory({
     // Guard against transient layout clamps while restoring non-following scroll state.
     const guard = restoringRef.current;
     if (guard && guard.threadID === threadID && !guard.targetFollowing) {
-      const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight);
-      if (element.scrollTop === guard.lastProgrammaticTop || maxScroll < guard.targetTop) {
-        scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
-        setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
+      const { scrollTop, scrollHeight, clientHeight } = element;
+      const maxScroll = Math.max(0, scrollHeight - clientHeight);
+      // PageUp can scroll without a pointer gesture. At stable dimensions,
+      // moving above the clamped bottom means the reader chose a new position.
+      const movedAway = !paginating && clientHeight > 0 && size?.viewport === clientHeight &&
+        size.content === scrollHeight && scrollTop < maxScroll - 1;
+      if (scrollTop === guard.lastProgrammaticTop || (maxScroll < guard.targetTop && !movedAway)) {
+        scrollSizeRef.current = { content: scrollHeight, viewport: clientHeight };
+        setDistanceFromBottom(Math.max(0, maxScroll - scrollTop));
         return;
       }
       cancelRestoreFrames();

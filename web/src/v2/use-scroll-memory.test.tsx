@@ -305,7 +305,7 @@ describe("useV2ScrollMemory", () => {
     expect(map[`thread-${MAX_SCROLL_MEMORY_THREADS + 12}`]).toBeDefined();
   });
 
-  it("guards onScroll and ResizeObserver against transient layout clamps so following=false never flips to true", () => {
+  function mockResizeObserver() {
     const resizeCallbacks = new Set<() => void>();
     vi.stubGlobal("ResizeObserver", class {
       private trigger: () => void;
@@ -319,6 +319,39 @@ describe("useV2ScrollMemory", () => {
       }
     });
 
+    return () => resizeCallbacks.forEach((callback) => callback());
+  }
+
+  it("respects PageUp away from a clamped unread anchor when the reply grows", () => {
+    const resize = mockResizeObserver();
+    const scrollMetrics = { scrollHeight: 924, clientHeight: 400 };
+    writePersistedThreadScrollMemory("scope", "reading", {
+      top: 240, following: true, anchorKey: null, anchorOffset: 0, seenEntryCount: 1,
+      lastSeenTailID: "prompt", updatedAt: 1,
+    });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient()}>
+          <ScrollMemoryTestHarness scope="scope" threadID="reading" scrollMetrics={scrollMetrics}
+            entries={[{ id: "prompt", kind: "user" }, { id: "reply", kind: "assistant" }]}
+            entryMetrics={{ prompt: { top: 600, height: 40 }, reply: { top: 640, height: 284 } }} />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    const scroller = screen.getByTestId("scroller");
+    expect(scroller.scrollTop).toBe(524);
+    expect(screen.getByTestId("scroll-unread-badge")).toHaveTextContent("1");
+    fireEvent.keyDown(scroller, { key: "PageUp" });
+    scroller.scrollTop = 174;
+    fireEvent.scroll(scroller);
+    scrollMetrics.scrollHeight += 26;
+    act(resize);
+    expect(scroller.scrollTop).toBe(174);
+    expect(readPersistedThreadScrollMemory("scope", "reading")?.top).toBe(174);
+  });
+
+  it("guards onScroll and ResizeObserver against transient layout clamps so following=false never flips to true", () => {
+    const resize = mockResizeObserver();
     const entries: ScrollMemoryEntryLike[] = [
       { id: "u-1", kind: "user" },
       { id: "a-1", kind: "assistant" },
@@ -384,7 +417,7 @@ describe("useV2ScrollMemory", () => {
     // instead of yanking to 1700 (bottom), it restores the saved 850px reading position!
     act(() => {
       scrollMetrics.scrollHeight = 2200;
-      resizeCallbacks.forEach((cb) => cb());
+      resize();
     });
 
     expect(scroller.scrollTop).toBe(850);
