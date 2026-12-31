@@ -258,7 +258,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   client: APIClient;
   threadID: string;
   messageID?: string;
-  onExitMessage?: () => void;
+  onExitMessage?: (onAccepted: () => void) => void;
   workspaces: WorkspaceView[];
   onArchive: (thread: ThreadView) => void;
   onManageModels: () => void;
@@ -531,18 +531,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const tabbingFromMenu = useRef(false);
   const olderScrollAnchorRef = useRef<{ threadID: string; height: number; top: number; pages: number;
     row?: HTMLElement; offset?: number } | null>(null);
+  // A search window has its own page frontier, even inside the same thread.
+  useLayoutEffect(() => { olderScrollAnchorRef.current = null; }, [threadID, messageID]);
   const locatedMessageRef = useRef<{ key: string; row: HTMLElement } | null>(null);
   const reportReplyReadingRef = useRef<() => void>(() => undefined);
-  const resetScrollMemoryRef = useRef<() => void>(() => undefined);
-  const returnToLatestMessage = useCallback(() => {
-    resetScrollMemoryRef.current();
-    onExitMessage?.();
-  }, [onExitMessage]);
   const currentMessageLocation = useRef<{ threadID: string; messageID: string; exit: () => void } | null>(null);
-  useLayoutEffect(() => {
-    currentMessageLocation.current = { threadID, messageID, exit: returnToLatestMessage };
-    return () => { currentMessageLocation.current = null; };
-  }, [threadID, messageID, returnToLatestMessage]);
   const optimistic = useMemo(() => submissions.filter(({ pending }) => pending).map(({ input }) => ({
     id: input.operationKey, text: input.content, images: input.images, attachments: input.attachments, createdAt: input.createdAt,
   })), [submissions]);
@@ -737,14 +730,21 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     threadID,
     scrollRef,
     entries: visibleNarrative,
-    ready: !transcriptQuery.isLoading,
+    // An initial load error has no tail to record. Keep any pending return until retry succeeds.
+    ready: Boolean(transcriptQuery.data),
     detailReady: detailQuery.isSuccess,
     revision: `${detailQuery.data?.active_run?.status ?? ""}:${liveSnapshot?.revision ?? ""}`,
     readingHistoryWindow: Boolean(messageID),
     isPaginatingOlder,
     onAfterScrollStateChange: handleAfterScrollStateChange,
   });
-  resetScrollMemoryRef.current = scrollMemory.resetToLatest;
+  const returnToLatestMessage = useCallback(() => {
+    onExitMessage?.(scrollMemory.resetToLatest);
+  }, [onExitMessage, scrollMemory.resetToLatest]);
+  useLayoutEffect(() => {
+    currentMessageLocation.current = { threadID, messageID, exit: returnToLatestMessage };
+    return () => { currentMessageLocation.current = null; };
+  }, [threadID, messageID, returnToLatestMessage]);
 
   const observedDelivery = useRef("");
   useEffect(() => {
@@ -779,9 +779,9 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       ? element.scrollTop + anchor.row.getBoundingClientRect().top - anchor.offset
       : anchor.top + (element.scrollHeight - anchor.height);
     olderScrollAnchorRef.current = null;
-    scrollMemory.recordProgrammaticScroll(element.scrollTop, scrollMemory.followLatestRef.current);
+    if (!messageID) scrollMemory.recordProgrammaticScroll(element.scrollTop, scrollMemory.followLatestRef.current);
   }, [visibleNarrative, transcriptQuery.data?.pages.length, transcriptQuery.isLoading,
-    transcriptQuery.isFetchNextPageError, transcriptQuery.isFetchingNextPage, threadID, scrollMemory]);
+    transcriptQuery.isFetchNextPageError, transcriptQuery.isFetchingNextPage, threadID, messageID, scrollMemory]);
 
   useLayoutEffect(() => {
     const location = messageID ? `${threadID}:${messageID}` : "";
@@ -808,7 +808,6 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     setReviewFileTarget(undefined);
     setReviewToolTarget(undefined);
     setComposerFocusRequest(null);
-    olderScrollAnchorRef.current = null;
   }, [threadID]);
   const reportReplyReading = useV2ReplyReading({ threadID, request: readRequest, reading: replyReading,
     readable: readingEnabled && !messageID && !contextOpen && !modalVisible && !stageFullView,

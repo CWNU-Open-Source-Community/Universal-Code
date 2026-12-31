@@ -995,7 +995,8 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
             onReviewEntryHandled={(requestID) => setReviewEntry((current) => current?.requestID === requestID ? undefined : current)}
             draft={drafts[draftKey] ?? ""} onDraftChange={updateDraft}
             onManageModels={() => openModels(false)}
-            messageID={route.messageID} onExitMessage={() => navigate({ kind: "thread", threadID: selectedThreadID })}
+            messageID={route.messageID} onExitMessage={(onAccepted) =>
+              navigate({ kind: "thread", threadID: selectedThreadID }, false, onAccepted)}
             threadID={selectedThreadID} workspaces={workspaces} />}
       </div>
     </V2SidebarLayout>
