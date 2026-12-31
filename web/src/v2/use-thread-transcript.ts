@@ -13,6 +13,7 @@ type TranscriptHead = TranscriptData & {
   headCursor?: string;
   latestMutableIDs?: string[];
   settledRuns?: string[];
+  deferredRebase?: boolean;
 };
 type TranscriptOptions = { refetchInterval?: number | false };
 type TranscriptRefetchOptions = { refreshMutable?: boolean; throwOnError?: boolean };
@@ -73,6 +74,13 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
   const queryKey = v2QueryKeys.transcript(threadID);
   const historyKey = [...queryKey, "history"];
   const demandKey = [...queryKey, "sync-demand"];
+  const readPage = async (cursor: string, signal: AbortSignal) => {
+    const page = await client.getPage<ThreadTranscriptItemView>(
+      `/threads/${encodeURIComponent(threadID)}/transcript`, { limit: 100 }, cursor, signal);
+    // A transport may finish after unmount. Do not retry or update the other query.
+    if (signal.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+    return page;
+  };
   // This observer keeps a demand that arrives during the initial read without
   // manufacturing successful head data or changing the loading state.
   useQuery({ queryKey: demandKey, queryFn: skipToken, initialData: 0 });
@@ -90,15 +98,27 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
 
       do {
         const requested = queryClient.getQueryData<number>(demandKey) ?? 0;
-        const history: TranscriptData | undefined = resetEmptyHistory ? undefined : queryClient.getQueryData<TranscriptData>(historyKey);
+        const detail = queryClient.getQueryData<ThreadDetailView>(v2QueryKeys.thread(threadID));
+        const latestPage = await readPage("", signal);
+        // A manual page can finish while the head is in flight. Its newest
+        // visible record must participate in the normal gap and cursor checks.
+        const historyState = queryClient.getQueryState<TranscriptData>(historyKey);
+        const history = historyState?.data;
+        // Removing the history query would cancel a pending page or lose its
+        // retry cursor. Publish live updates while that page is outstanding.
+        const keepManualPage = historyState && (historyState.fetchStatus !== "idle" || historyState.status === "error");
+        const resumeRebase = previous?.deferredRebase && !keepManualPage;
         const cached: ThreadTranscriptItemView[] = mergedPages([...(previous?.pages ?? []), ...(history?.pages ?? [])])
           .filter((item) => !removed.has(identity(item)));
-        const newest: ThreadTranscriptItemView | undefined = cached.at(-1);
+        // The temporary head is newer than the gap. After the manual read
+        // succeeds, bridge all the way back to the newly loaded history.
+        const newest: ThreadTranscriptItemView | undefined = resumeRebase
+          ? mergedPages(history?.pages ?? []).filter((item) => !removed.has(identity(item))).at(-1)
+          : cached.at(-1);
         // Seeing a terminal Run in another source window does not prove that an
         // old queued/Session window has had its final read. Retire those windows
         // only after this round completes successfully.
         const finishedRuns = new Set(previous?.settledRuns);
-        const detail = queryClient.getQueryData<ThreadDetailView>(v2QueryKeys.thread(threadID));
         const newlyFinishedRuns = new Set([
           ...terminalRuns(cached),
           ...(detail ? [...(detail.runs ?? []).map((binding) => binding.run), detail.active_run, detail.last_run]
@@ -106,6 +126,16 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         ]);
         const mutable = mergeItems(cached.filter((item) => isMutable(item, finishedRuns)),
           (previous?.hiddenMutable ?? []).filter((item) => !finishedRuns.has(item.run_id)));
+        // Only rebase a moved, entirely empty frontier. A superseded head
+        // would become a false join point for history loaded during the retry.
+        const movedEmpty = previous && !newest && (resumeRebase || mutable.length === 0 &&
+          previous.pages.at(-1)?.page.next_cursor !== latestPage.page.next_cursor);
+        const deferredRebase: boolean = Boolean(keepManualPage && (previous?.deferredRebase || movedEmpty));
+        const emptyStart: boolean = Boolean(movedEmpty && !deferredRebase);
+        if (emptyStart && (queryClient.getQueryData<number>(demandKey) ?? 0) > requested) {
+          completed = requested;
+          continue;
+        }
         const mutableCursors = { ...previous?.mutableCursors };
         // Explicit history cursors already pin stable source windows. A mutable
         // record first seen in the moving head acquires a stable cursor the first
@@ -123,8 +153,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         let unlocated = mutable.filter((item) => !mutableCursors[identity(item)]);
         const covered = new Set<string>();
         while (true) {
-          const page = await client.getPage<ThreadTranscriptItemView>(
-            `/threads/${encodeURIComponent(threadID)}/transcript`, { limit: 100 }, cursor, signal);
+          const page = cursor === "" ? latestPage : await readPage(cursor, signal);
           round.push({ cursor, page });
           for (const item of page.items) {
             if (isMutable(item, finishedRuns) && cursor) mutableCursors[identity(item)] = cursor;
@@ -139,7 +168,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
           if (page.items.some((item) => newest && compare(item, newest) <= 0)) joined = true;
           const next = page.page.next_cursor;
           if (cursor === "" && previous && next === previous.headCursor) {
-            joined = true;
+            if (!resumeRebase) joined = true;
             // The moving head has exactly the same source frontier. Missing
             // unpinned projections were in that same window, even if it is empty.
             const latest = new Set(previous.latestMutableIDs);
@@ -173,8 +202,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         for (const [pinned, items] of targets) {
           let observation = round.find((entry) => entry.cursor === pinned);
           if (!observation) {
-            observation = { cursor: pinned, page: await client.getPage<ThreadTranscriptItemView>(
-              `/threads/${encodeURIComponent(threadID)}/transcript`, { limit: 100 }, pinned, signal) };
+            observation = { cursor: pinned, page: await readPage(pinned, signal) };
             round.push(observation);
           }
           for (const item of items) covered.add(identity(item));
@@ -189,12 +217,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         }
         const fresh = new Map(incoming.map((item) => [identity(item), item]));
         const first = previous?.pages[0];
-        // An empty projection can still have a valid pagination cursor. Only
-        // rebase when that cursor moves, or a poll can discard history loaded
-        // before or during this request and send the reader back to page one.
-        const emptyStart: boolean = Boolean(previous && !newest && mutable.length === 0 &&
-          previous.pages.at(-1)?.page.next_cursor !== round[0].page.page.next_cursor);
-        resetEmptyHistory ||= emptyStart;
+        resetEmptyHistory = emptyStart;
         const items = mergeItems(updateItems(first?.items ?? [], fresh, removed), incoming);
         const firstPage = first && items === first.items && !emptyStart ? first : {
           ...(emptyStart ? round[0].page : first ?? round[0].page), items,
@@ -225,6 +248,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
             ...(previous?.headCursor === round[0].page.page.next_cursor ? previous?.latestMutableIDs ?? [] : []),
           ])].filter((id) => finalMutable.some((item) => identity(item) === id)),
           settledRuns: [...finalFinishedRuns],
+          deferredRebase,
         };
         observations.push(...round);
         completed = requested;
@@ -234,7 +258,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
       } while ((queryClient.getQueryData<number>(demandKey) ?? 0) > completed);
 
       if (resetEmptyHistory) queryClient.removeQueries({ queryKey: historyKey, exact: true });
-      else queryClient.setQueryData<TranscriptData>(historyKey, (current) => {
+      else if (!result.deferredRebase) queryClient.setQueryData<TranscriptData>(historyKey, (current) => {
         if (!current) return current;
         const fresh = new Map(observations.flatMap(({ page }) => page.items).map((item) => [identity(item), item]));
         const byCursor = new Map(observations.map((entry) => [entry.cursor, entry]));
@@ -261,8 +285,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
       let requested = queryClient.getQueryData<number>(demandKey) ?? 0;
       let settled = new Set(queryClient.getQueryData<TranscriptHead>(queryKey)?.settledRuns);
       const checkedSuppressed = new Set<string>();
-      let page = await client.getPage<ThreadTranscriptItemView>(
-        `/threads/${encodeURIComponent(threadID)}/transcript`, { limit: 100 }, pageParam, signal);
+      let page = await readPage(pageParam, signal);
       while (true) {
         const current = queryClient.getQueryData<TranscriptHead>(queryKey);
         const latestDemand = queryClient.getQueryData<number>(demandKey) ?? 0;
@@ -278,8 +301,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         // An old pagination snapshot may introduce a Session identity the head
         // has never seen. Re-read only this window after an intervening terminal
         // observation, rather than trusting an unseen pre-commit projection.
-        page = await client.getPage<ThreadTranscriptItemView>(
-          `/threads/${encodeURIComponent(threadID)}/transcript`, { limit: 100 }, pageParam, signal);
+        page = await readPage(pageParam, signal);
       }
       const fresh = new Map(page.items.map((item) => [identity(item), item]));
       queryClient.setQueryData<TranscriptHead>(queryKey, (current) => {
@@ -319,7 +341,16 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
     hasNextPage,
     isFetchingNextPage: older.isFetchingNextPage,
     isFetchNextPageError: older.isError,
-    fetchNextPage: () => hasNextPage ? older.fetchNextPage({ cancelRefetch: false }) : Promise.resolve(),
+    fetchNextPage: async () => {
+      if (!hasNextPage) return;
+      const before = queryClient.getQueryData<TranscriptData>(historyKey);
+      const page = await older.fetchNextPage({ cancelRefetch: false });
+      // A cancelled fetch can resolve with the previous successful snapshot.
+      if (page.isSuccess && page.data !== before && queryClient.getQueryData<TranscriptHead>(queryKey)?.deferredRebase) {
+        await refetch({ refreshMutable: true });
+      }
+      return page;
+    },
     refetch,
   };
 }
