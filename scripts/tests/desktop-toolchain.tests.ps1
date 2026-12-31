@@ -39,3 +39,34 @@ foreach ($case in @(
     }
     Write-Output "desktop_toolchain_$($case.Version): pass"
 }
+
+# Exercise the builder's actual directory changes without invoking npm or Go.
+# A checkout name may contain spaces, Unicode and PowerShell wildcard syntax.
+$pushLocations = @($ast.FindAll({
+    param($node)
+    $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Push-Location'
+}, $true) | Sort-Object { $_.Extent.StartOffset })
+if ($pushLocations.Count -ne 2) { throw 'Expected frontend and repository build locations.' }
+& {
+    $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('uc-desktop-path-' + [guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($name in @('plain', '中文 project [v2]')) {
+            $repositoryRoot = [IO.Directory]::CreateDirectory((Join-Path $fixtureRoot $name)).FullName
+            $webRoot = [IO.Directory]::CreateDirectory((Join-Path $repositoryRoot 'web')).FullName
+            $expected = @($webRoot, $repositoryRoot)
+            for ($i = 0; $i -lt $pushLocations.Count; $i++) {
+                & ([scriptblock]::Create($pushLocations[$i].Extent.Text))
+                try {
+                    if ((Get-Location).ProviderPath -ne $expected[$i]) {
+                        throw "Desktop build entered the wrong directory for $name (step $i)."
+                    }
+                }
+                finally { Pop-Location }
+            }
+            Write-Output "desktop_build_locations_${name}: pass"
+        }
+    }
+    finally {
+        if ([IO.Directory]::Exists($fixtureRoot)) { [IO.Directory]::Delete($fixtureRoot, $true) }
+    }
+}
