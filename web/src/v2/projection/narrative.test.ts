@@ -833,3 +833,43 @@ describe("durable user-task boundaries", () => {
     expect(projectLiveThreadNarrative(ambiguous,{runId:"run-1",status:"live",snapshot:snapshot()}).at(-1)?.task).toBeUndefined();
   });
 });
+
+// Group membership must distinguish a run's exact final message ID, not its text.
+// input, branch, export, history lookup all rely on the saved IDs (including repeats).
+it("keeps final and nonfinal reply identity groups distinct across replayed final IDs", () => {
+  const task = { id: "task-boundary", input_message_id: "origin", state: "completed" as const,
+    final_message_id: "final" };
+  const transcript = [
+    ["p0", "duplicate"], ["p1", "duplicate"], ["p2", "new"],
+    ["final", "done"], ["final", "done"], ["p3", "done"], ["p4", "different"],
+  ].map(([id, detail], index) => Object.freeze(item({ id, detail, task, sequence: index + 1 })));
+  const entries = prepareThreadNarrative(transcript).entries;
+  expect(entries.map((entry) => entry.kind === "assistant" && {
+    id: entry.id, messageIDs: entry.messageIDs, textMessageIDs: entry.textMessageIDs,
+    text: entry.text, branch: entry.branchSourceID,
+  })).toEqual([
+    { id: "p0", messageIDs: ["p0", "p1", "p2"], textMessageIDs: ["p0", "p2"],
+      text: "duplicate\n\nnew", branch: "p2" },
+    { id: "final", messageIDs: ["final", "final"], textMessageIDs: ["final"],
+      text: "done", branch: "final" },
+    { id: "p3", messageIDs: ["p3", "p4"], textMessageIDs: ["p3", "p4"],
+      text: "done\n\ndifferent", branch: "p4" },
+  ]);
+  const prefix = projectThreadNarrative(transcript.slice(0, 5));
+  projectThreadNarrative(transcript);
+  expect(prefix).toEqual(entries.slice(0, 2));
+});
+
+it("retains every ID and export contributor in a long consecutive assistant group", () => {
+  const task = { id: "bulk", input_message_id: "origin", state: "completed" as const,
+    final_message_id: "closing" };
+  const ids = Array.from({ length: 1000 }, (_, n) => `p-${n}`);
+  const transcript = ids.map((id, i) => item({ id, detail: i < 2 ? "repeat" : `Step ${i}`, task,
+    sequence: i + 1 }));
+  const closing = item({ id: "closing", detail: "Complete", task, sequence: ids.length + 1 });
+  const [progress, final] = projectThreadNarrative([...transcript, closing]);
+  expect(progress).toMatchObject({ kind: "assistant", id: ids[0], branchSourceID: ids.at(-1),
+    messageIDs: ids, textMessageIDs: [ids[0], ...ids.slice(2)] });
+  expect(final).toMatchObject({ kind: "assistant", id: "closing", messageIDs: ["closing"],
+    textMessageIDs: ["closing"] });
+});
