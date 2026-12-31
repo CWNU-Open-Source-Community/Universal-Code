@@ -677,7 +677,7 @@ func (r *Registry) Snapshot() Snapshot {
 			}
 		}
 		providers[index].Models = make([]string, len(provider.Models))
-		configuredHarnesses := append([]HarnessAvailability(nil), provider.Harnesses...)
+		fallbacks := snapshotHarnessFallback{values: provider.Harnesses, remaining: len(provider.Harnesses)}
 		providers[index].Harnesses = make([]HarnessAvailability, 0, len(provider.Models))
 		for modelIndex, model := range provider.Models {
 			providers[index].Models[modelIndex] = availabilityIdentifier(model,
@@ -687,7 +687,7 @@ func (r *Registry) Snapshot() Snapshot {
 			}); err == nil {
 				providers[index].Harnesses = append(providers[index].Harnesses,
 					harnessAvailability(model, profile))
-			} else if fallback, found := harnessForModel(configuredHarnesses, model); found {
+			} else if fallback, found := fallbacks.lookup(model); found {
 				providers[index].Harnesses = append(providers[index].Harnesses, fallback)
 			}
 		}
@@ -726,6 +726,42 @@ func (r *Registry) Snapshot() Snapshot {
 	}
 	return Snapshot{ProtocolVersion: ProtocolVersion, Generation: r.generation,
 		Providers: providers, Routes: outRoutes}
+}
+
+// snapshotHarnessFallback indexes fallback metadata only after searches have
+// consumed one full slice's worth of comparisons. A sparse miss path keeps
+// linear lookup without paying for a map. The index is local to this snapshot
+// under Registry.mu and preserves the first occurrence of duplicate names.
+type snapshotHarnessFallback struct {
+	values    []HarnessAvailability
+	remaining int
+	byModel   map[string]int
+}
+
+func (f *snapshotHarnessFallback) lookup(model string) (HarnessAvailability, bool) {
+	if len(f.values) <= 8 || f.remaining > 0 {
+		for i := range f.values {
+			if f.values[i].Model == model {
+				f.remaining -= i + 1
+				return f.values[i], true
+			}
+		}
+		f.remaining -= len(f.values)
+		return HarnessAvailability{}, false
+	}
+	if f.byModel == nil {
+		f.byModel = make(map[string]int, len(f.values))
+		for i := range f.values {
+			name := f.values[i].Model
+			if _, exists := f.byModel[name]; !exists {
+				f.byModel[name] = i
+			}
+		}
+	}
+	if i, ok := f.byModel[model]; ok {
+		return f.values[i], true
+	}
+	return HarnessAvailability{}, false
 }
 
 func (r *Registry) providerModelAvailable(provider string, model string) bool {

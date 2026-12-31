@@ -32,6 +32,31 @@ func TestTaskCatalogSDKNotificationsAndStaleCalls(t *testing.T) {
 				return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "ok"}}}, nil
 			}
 			server.AddTool(&sdk.Tool{Name: "lookup", InputSchema: json.RawMessage(`{"type":"object"}`)}, handler)
+			initialAck, replacementAck := make(chan struct{}), make(chan struct{})
+			var initialSession sdk.Session
+			var initialOnce, replacementOnce sync.Once
+			var awaitingReplacement atomic.Bool
+			if version == preferredClientProtocolVersion {
+				server.AddSendingMiddleware(func(next sdk.MethodHandler) sdk.MethodHandler {
+					return func(ctx context.Context, method string, request sdk.Request) (sdk.Result, error) {
+						replacement := awaitingReplacement.Load()
+						result, err := next(ctx, method, request)
+						if err == nil && method == "notifications/subscriptions/acknowledged" {
+							if ack, ok := request.GetParams().(*sdk.SubscriptionsAcknowledgedParams); ok && ack.Notifications.ToolsListChanged {
+								session := request.GetSession()
+								initialOnce.Do(func() {
+									initialSession = session
+									close(initialAck)
+								})
+								if replacement && session != initialSession {
+									replacementOnce.Do(func() { close(replacementAck) })
+								}
+							}
+						}
+						return result, err
+					}
+				})
+			}
 			server.AddReceivingMiddleware(func(next sdk.MethodHandler) sdk.MethodHandler {
 				return func(ctx context.Context, method string, request sdk.Request) (sdk.Result, error) {
 					if method == "initialize" || method == "server/discover" {
@@ -143,6 +168,20 @@ func TestTaskCatalogSDKNotificationsAndStaleCalls(t *testing.T) {
 			if connects.Load() != baseline || renewedChecks.Load() == 0 {
 				t.Fatal("approval lease handover lost the stateful peer or its current authority check")
 			}
+			waitForAck := func(ack <-chan struct{}, phase string) {
+				t.Helper()
+				select {
+				case <-ack:
+				case <-time.After(5 * time.Second):
+					t.Fatalf("%s tools-list subscription was not acknowledged", phase)
+				}
+			}
+			// Discovery and the notification stream start independently. Observe
+			// the old listen first so its ACK cannot satisfy the replacement.
+			if version == preferredClientProtocolVersion {
+				waitForAck(initialAck, "initial")
+				awaitingReplacement.Store(true)
+			}
 			// A new runtime fence must not inherit the old peer even when both
 			// check closures still succeed (for example two live runtime instances).
 			revoked = make(chan struct{})
@@ -166,6 +205,9 @@ func TestTaskCatalogSDKNotificationsAndStaleCalls(t *testing.T) {
 				r, _ := store.GetMCPClientServer(t.Context(), d.ID)
 				t.Fatalf("catalog notification not applied: %+v", r)
 				return r
+			}
+			if version == preferredClientProtocolVersion {
+				waitForAck(replacementAck, "replacement")
 			}
 			server.AddTool(&sdk.Tool{Name: "added", InputSchema: json.RawMessage(`{"type":"object"}`)}, handler)
 			record = wait(func(r ServerRecord) bool { return len(r.Capabilities.Tools) == 2 })

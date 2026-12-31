@@ -91,37 +91,58 @@ func MatchPath(pattern, candidate string) bool {
 }
 
 func matchPath(pattern, candidate string, exclusion bool) bool {
-	patternParts := strings.Split(pattern, "/")
-	candidateParts := strings.Split(candidate, "/")
-	type state struct{ pattern, candidate int }
-	memo := make(map[state]bool)
-	seen := make(map[state]bool)
-	var match func(int, int) bool
-	match = func(patternIndex, candidateIndex int) bool {
-		current := state{patternIndex, candidateIndex}
-		if seen[current] {
-			return memo[current]
-		}
-		seen[current] = true
-		matched := false
-		switch {
-		case patternIndex == len(patternParts):
-			matched = candidateIndex == len(candidateParts)
-		case patternParts[patternIndex] == "**":
-			matched = match(patternIndex+1, candidateIndex) ||
-				(candidateIndex < len(candidateParts) && match(patternIndex, candidateIndex+1))
-		case candidateIndex < len(candidateParts):
-			patternPart, candidatePart := patternParts[patternIndex], candidateParts[candidateIndex]
-			segment, _ := path.Match(patternPart, candidatePart)
+	// A ** can absorb any number of complete segments. Once we reach a later
+	// **, any extra segments that could have been given to an earlier one
+	// can instead be given to the later one. Only the newest retry point is
+	// needed; no table of (pattern, candidate) states is required.
+	pi, ci := 0, 0
+	retryPattern, retryCandidate := -1, 0
+	for ci <= len(candidate) {
+		if pi <= len(pattern) {
+			part, nextPattern := nextPathPart(pattern, pi)
+			if part == "**" {
+				if nextPattern > len(pattern) {
+					return true // A trailing ** consumes the remaining path.
+				}
+				retryPattern, retryCandidate = nextPattern, ci
+				pi = nextPattern // First try to consume zero segments.
+				continue
+			}
+			name, nextCandidate := nextPathPart(candidate, ci)
+			matched, _ := path.Match(part, name)
 			// A migrated folder still inherits denials from its former name,
 			// including globs in pinned runs. Never alias search or allow rules.
-			if !segment && exclusion && candidatePart == ProjectConfigDirectory {
-				segment, _ = path.Match(patternPart, PreviousProjectConfigDirectory)
+			if !matched && exclusion && name == ProjectConfigDirectory {
+				matched, _ = path.Match(part, PreviousProjectConfigDirectory)
 			}
-			matched = segment && match(patternIndex+1, candidateIndex+1)
+			if matched {
+				pi, ci = nextPattern, nextCandidate
+				continue
+			}
 		}
-		memo[current] = matched
-		return matched
+		if retryPattern < 0 {
+			return false
+		}
+		_, retryCandidate = nextPathPart(candidate, retryCandidate)
+		pi, ci = retryPattern, retryCandidate
 	}
-	return match(0, 0)
+	// Only ** may match after the path is exhausted.
+	for pi <= len(pattern) {
+		part, next := nextPathPart(pattern, pi)
+		if part != "**" {
+			return false
+		}
+		pi = next
+	}
+	return true
+}
+
+// len(value)+1 marks exhaustion, keeping an empty final segment distinct
+// from the end just as strings.Split(value, "/") would.
+func nextPathPart(value string, start int) (string, int) {
+	if offset := strings.IndexByte(value[start:], '/'); offset >= 0 {
+		end := start + offset
+		return value[start:end], end + 1
+	}
+	return value[start:], len(value) + 1
 }

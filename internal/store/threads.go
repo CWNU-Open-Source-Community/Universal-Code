@@ -366,26 +366,24 @@ func (s *SQLiteStore) ListThreadEvents(ctx context.Context, threadID string,
 	return out, rows.Err()
 }
 
-func (s *SQLiteStore) listThreadRunAuditEvents(ctx context.Context,
-	threadID string, limit int,
+// listThreadExportAuditEvents samples the bounded count before reading the page,
+// preserving the export's original observation order if a writer runs between them.
+func (s *SQLiteStore) listThreadExportAuditEvents(ctx context.Context,
+	threadID string,
 ) ([]domain.ThreadRunAuditEvent, int, error) {
-	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM thread_runs binding
-		JOIN run_events event ON event.run_id = binding.run_id
-		WHERE binding.thread_id = ?`, strings.TrimSpace(threadID)).Scan(&total); err != nil {
+	var observed int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (
+		SELECT 1 FROM thread_runs binding JOIN run_events event ON event.run_id = binding.run_id
+		WHERE binding.thread_id = ? LIMIT ?
+	)`, strings.TrimSpace(threadID), maxThreadExportSection+1).Scan(&observed); err != nil {
 		return nil, 0, err
 	}
 	query := `SELECT event.event_id, event.version,
 		event.run_id, event.mission_id, event.sequence, event.type, event.source,
 		COALESCE(event.subject_id, ''), event.payload_json, event.created_at
 		FROM thread_runs binding JOIN run_events event ON event.run_id = binding.run_id
-		WHERE binding.thread_id = ? ORDER BY binding.ordinal, event.sequence`
-	args := []any{strings.TrimSpace(threadID)}
-	if limit > 0 {
-		query += ` LIMIT ?`
-		args = append(args, limit)
-	}
-	rows, err := s.db.QueryContext(ctx, query, args...)
+		WHERE binding.thread_id = ? ORDER BY binding.ordinal, event.sequence LIMIT ?`
+	rows, err := s.db.QueryContext(ctx, query, strings.TrimSpace(threadID), maxThreadExportSection)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -402,7 +400,7 @@ func (s *SQLiteStore) listThreadRunAuditEvents(ctx context.Context,
 		item.CreatedAt = parseTS(created)
 		out = append(out, item)
 	}
-	return out, total, rows.Err()
+	return out, observed, rows.Err()
 }
 
 // ListThreadTranscriptSourceBefore reads the append-only Thread ordering key in
@@ -1271,7 +1269,7 @@ func (s *SQLiteStore) ExportThread(ctx context.Context, threadID string) (domain
 	if err != nil {
 		return domain.ThreadExport{}, err
 	}
-	messageTotal, err := s.countThreadExportMessages(ctx, threadRecord.ID)
+	messagesTruncated, err := s.threadExportMessagesBeyond(ctx, threadRecord.ID, len(messages))
 	if err != nil {
 		return domain.ThreadExport{}, err
 	}
@@ -1279,12 +1277,13 @@ func (s *SQLiteStore) ExportThread(ctx context.Context, threadID string) (domain
 	if err != nil {
 		return domain.ThreadExport{}, err
 	}
-	var eventTotal int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM thread_events WHERE thread_id = ?`,
-		strings.TrimSpace(threadID)).Scan(&eventTotal); err != nil {
+	var eventsTruncated bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM thread_events WHERE thread_id = ? LIMIT 1 OFFSET ?
+	)`, strings.TrimSpace(threadID), len(events)).Scan(&eventsTruncated); err != nil {
 		return domain.ThreadExport{}, err
 	}
-	auditEvents, auditTotal, err := s.listThreadRunAuditEvents(ctx, threadRecord.ID, maxThreadExportSection)
+	auditEvents, auditObserved, err := s.listThreadExportAuditEvents(ctx, threadRecord.ID)
 	if err != nil {
 		return domain.ThreadExport{}, err
 	}
@@ -1292,8 +1291,8 @@ func (s *SQLiteStore) ExportThread(ctx context.Context, threadID string) (domain
 		ExportedAt: time.Now().UTC(), Thread: threadRecord, Mission: mission, Missions: missions,
 		Bindings: bindings, Runs: runs, Sessions: sessions, Messages: messages, Events: events,
 		AuditEvents:       auditEvents,
-		MessagesTruncated: messageTotal > len(messages), EventsTruncated: eventTotal > len(events),
-		AuditEventsTruncated: auditTotal > len(auditEvents)}, nil
+		MessagesTruncated: messagesTruncated, EventsTruncated: eventsTruncated,
+		AuditEventsTruncated: auditObserved > len(auditEvents)}, nil
 }
 
 // maxThreadExportSection bounds each bulk section of a Thread export. The
@@ -1305,20 +1304,21 @@ func (s *SQLiteStore) ExportThread(ctx context.Context, threadID string) (domain
 // matching the store's page-size convention elsewhere.
 const maxThreadExportSection = 1000
 
-// countThreadExportMessages totals the exact rows the export's message
-// section draws from — committed session messages plus pending and cancelled
-// steering rows across every bound Run — so the truncation flag reflects the
-// whole ledger even when the section itself is capped.
-func (s *SQLiteStore) countThreadExportMessages(ctx context.Context, threadID string) (int, error) {
-	var total int
-	err := s.db.QueryRowContext(ctx, `SELECT
-		(SELECT COUNT(*) FROM thread_runs binding JOIN session_messages message
-			ON message.session_id = binding.session_id WHERE binding.thread_id = ?)
-		+ (SELECT COUNT(*) FROM thread_runs binding JOIN operator_steering_messages steering
+// threadExportMessagesBeyond asks only whether the two original source sets
+// contain more rows than the visible page. UNION ALL counts their multiplicity;
+// the offset never exceeds maxThreadExportSection and reads no message bodies.
+func (s *SQLiteStore) threadExportMessagesBeyond(ctx context.Context, threadID string, visible int) (bool, error) {
+	var beyond bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM thread_runs binding JOIN session_messages message
+			ON message.session_id = binding.session_id WHERE binding.thread_id = ?
+		UNION ALL
+		SELECT 1 FROM thread_runs binding JOIN operator_steering_messages steering
 			ON steering.run_id = binding.run_id AND steering.session_id = binding.session_id
-			WHERE binding.thread_id = ? AND steering.status IN ('pending', 'cancelled'))`,
-		strings.TrimSpace(threadID), strings.TrimSpace(threadID)).Scan(&total)
-	return total, err
+			WHERE binding.thread_id = ? AND steering.status IN ('pending', 'cancelled')
+		LIMIT 1 OFFSET ?
+	)`, strings.TrimSpace(threadID), strings.TrimSpace(threadID), visible).Scan(&beyond)
+	return beyond, err
 }
 
 func scanThread(row scanner) (domain.Thread, error) {
