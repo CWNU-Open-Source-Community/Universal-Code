@@ -691,7 +691,9 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     onError: () => { void queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") }); },
   });
   const closeNavigationSidebar = () => {
-    if (window.matchMedia?.("(max-width: 720px)").matches) setSidebarVisible(false);
+    // The compact window also matches this breakpoint. It has no drawer,
+    // so navigating there must leave both desktop sidebar preferences alone.
+    if (!compact && window.matchMedia?.("(max-width: 720px)").matches) setSidebarVisible(false);
   };
   const openConversation = (threadID: string, onAccepted?: () => void) => {
     setBackgroundCreations((current) => current.filter((thread) => thread.id !== threadID));

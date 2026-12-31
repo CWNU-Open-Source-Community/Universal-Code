@@ -427,6 +427,71 @@ test("Mist docks the toolbar on either side and keeps the draft while folded", a
   await expect(sidebar).toHaveAttribute("aria-expanded", "false");
 });
 
+test("Mist preserves both desktop sidebars when navigating from the compact viewport", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  await connect(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const openFromDock = async (label: string) => {
+    await button("收起到悬浮栏").click();
+    await page.setViewportSize({ width: 84, height: 344 });
+    await button(label).click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+  };
+  await button("项目与对话").click();
+  await openFromDock("工作台设置");
+  await button("返回应用").click();
+  await expect(button("项目与对话")).toHaveAttribute("aria-expanded", "true");
+  await button("工作台设置").click();
+  await expect(button("外观")).toBeVisible();
+  await openFromDock("浏览历史记录");
+  await button("工作台设置").click();
+  await expect(button("外观")).toBeVisible();
+  await expect(button("返回应用")).toBeVisible();
+});
+
+test("Mist keeps the compact controls reachable without newer WebView layout features", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  // Exercise the shipped stylesheet. A minifier can change a supported
+  // max-width query to a range expression that WebView2 94 discards.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll(":has(", ":unavailable-has(")
+      .replaceAll("dvh", "unknown-height-unit").replace(/\(\s*width\s*([<>])/gu, "(unknown-width$1");
+    await route.fulfill({ response, body });
+  });
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^README\.md/u }).click();
+  const file = page.getByRole("tab", { name: "README.md", exact: true });
+  await expect(file).toBeVisible();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("移动悬浮栏").press("ArrowRight");
+  const workbench = page.locator(".v2-shell-body");
+  const rail = page.getByRole("navigation", { name: "悬浮工具栏" });
+  await expect.poll(async () => {
+    const box = (await workbench.boundingBox())!;
+    return (await rail.boundingBox())!.x >= box.x + box.width;
+  }).toBe(true);
+  await button("收起到悬浮栏").click();
+  // Old WebView2 does not make the folded subtree inert. The dock must
+  // also hide its own explicitly visible descendants from keyboard users.
+  await workbench.evaluate((element) => element.removeAttribute("inert"));
+  await button("工作台设置").focus();
+  await page.keyboard.press("Tab");
+  expect(await workbench.evaluate((element) => element.contains(document.activeElement))).toBe(false);
+  await page.setViewportSize({ width: 84, height: 344 });
+  for (const name of ["展开工作台", "新建对话", "浏览历史记录", "搜索全部对话", "项目与对话", "工作台设置"]) {
+    await expect(button(name)).toBeInViewport({ ratio: 1 });
+  }
+  await button("展开工作台").click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(file).toBeVisible();
+});
+
 test("Mist keeps its local image and material settings across reload without tinting other themes", async ({ page }, info) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const root = page.locator("html");

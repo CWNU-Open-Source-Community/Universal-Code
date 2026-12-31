@@ -517,17 +517,22 @@
 }
 
 .v2-shell {
+  --v2-viewport-height: 100vh;
   color: var(--v2-ink);
   accent-color: var(--v2-accent);
   display: grid;
   font-family: var(--universal-code-font-ui);
   font-size: 14px;
   grid-template-rows: var(--v2-titlebar-height) minmax(0, 1fr);
-  height: 100dvh;
+  height: var(--v2-viewport-height);
   min-height: 320px;
   overflow: hidden;
   position: relative;
   background: var(--universal-code-window);
+}
+
+@supports (height: 100dvh) {
+  .v2-shell { --v2-viewport-height: 100dvh; }
 }
 
 :where(.v2-shell) :where(button, input, select, textarea) {

@@ -8,6 +8,7 @@ import type { WorkspaceView } from "../../api/types";
 import { V2Composer, v2ComposerNotSubmitted } from "./composer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { V2RecoveryProvider } from "../recovery-storage";
+import { useV2DraftDocument, type V2ManagedDraft } from "../draft-context";
 import type { ComponentProps } from "react";
 import { fullPermissionNotReadyMessage } from "../../lib/local-ui-message";
 
@@ -28,12 +29,155 @@ function renderComposer(onSubmit: ComposerSubmit = vi.fn(async () => undefined),
 }
 
 describe("V2Composer", () => {
-  it.each([true, false])("resizes the glass editor in place without losing the draft (plain=%s)", async (plain) => {
-    const root = document.documentElement;
-    const previousTheme = root.dataset.universalCodeTheme;
-    try {
-      root.dataset.universalCodeTheme = "glass";
+  describe.each([true, false])("editor sizing (plain=%s)", (plain) => {
+    let previousTheme: string | undefined;
+    beforeEach(() => {
+      previousTheme = document.documentElement.dataset.universalCodeTheme;
+      document.documentElement.dataset.universalCodeTheme = "glass";
       localStorage.setItem("universal-code.composer-plain-text", String(plain));
+    });
+    afterEach(async () => {
+      await act(async () => {
+        if (previousTheme) document.documentElement.dataset.universalCodeTheme = previousTheme;
+        else delete document.documentElement.dataset.universalCodeTheme;
+      });
+    });
+
+    async function startManagedSubmission(mode: "glass" | "compact" = "glass") {
+      const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const scopeID = crypto.randomUUID();
+      let draft!: V2ManagedDraft;
+      let finish!: () => void;
+      let fail!: (error: Error) => void;
+      const submit = vi.fn<ComposerSubmit>(() => new Promise<void>((resolve, reject) => { finish = resolve; fail = reject; }));
+      function Harness({ workspaceID }: { workspaceID: string }) {
+        draft = useV2DraftDocument(workspaceID)!;
+        return <V2Composer client={client} onSubmit={submit} onWorkspaceChange={vi.fn()}
+          threadID="" workspaceID={workspaceID} workspaces={workspaces} />;
+      }
+      const editor = (workspaceID: string) => <QueryClientProvider client={queries}>
+        <V2RecoveryProvider client={{ baseURL: "/api/v1" }} scopeID={scopeID}>
+          <Harness workspaceID={workspaceID} />
+        </V2RecoveryProvider>
+      </QueryClientProvider>;
+      if (mode === "compact") document.documentElement.dataset.universalCodeTheme = "dark";
+      const view = render(editor("workspace-1"));
+      const write = (text: string) => act(() => draft.changeText(text));
+      const attach = () => act(() => {
+        draft.document.update(draft.scope, { attachments: [
+          { id: "file-a", workspace_id: "workspace-1", name: "notes.txt", sha256: "a".repeat(64),
+            mime_type: "text/plain", byte_size: 4, readability: "stored_only", text_bytes: 0, redacted: false },
+        ] }, draft.state.ref);
+      });
+      const user = userEvent.setup();
+      const enlarge = () => user.click(screen.getByRole("button", { name: "放大输入框" }));
+      if (mode === "compact") {
+        await user.click(screen.getByRole("button", { name: "展开消息编辑器" }));
+        attach();
+      } else {
+        write("Draft");
+        await enlarge();
+      }
+      await user.click(screen.getByRole("button", { name: "发送消息" }));
+      expect(submit).toHaveBeenCalledOnce();
+      const version = submit.mock.calls[0][3]!;
+      const input = screen.getByRole("textbox", { name: "开始新对话" });
+      return { input, frame: input.closest(".v2-file-path-input"), write, attach, enlarge,
+        expectText(text: string) {
+          if (plain) expect(input).toHaveValue(text);
+          else expect(input.textContent).toBe(text);
+        },
+        admit: () => act(() => { draft.document.settle(version.scope, version.ref); }),
+        succeed: () => act(async () => finish()),
+        reject: () => act(async () => fail(new Error("offline"))),
+        switchTo: (workspaceID: string) => view.rerender(editor(workspaceID)),
+      };
+    }
+
+    it("collapses and focuses the ordinary compact editor after a file-only draft settles", async () => {
+      const send = await startManagedSubmission("compact");
+      const form = send.input.closest("form");
+      expect(form).toHaveAttribute("data-editor-expanded", "true");
+      send.admit();
+      await send.succeed();
+      expect(form).toHaveAttribute("data-editor-expanded", "false");
+      expect(send.input).toHaveFocus();
+    });
+
+    it("does not clear a re-opened legacy workspace with an identical draft", async () => {
+      let finish!: () => void;
+      const submit = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+      const change = vi.fn();
+      const queries = new QueryClient();
+      const editor = (workspaceID: string) => <QueryClientProvider client={queries}>
+        <V2Composer client={client} onSubmit={submit} onWorkspaceChange={vi.fn()} onDraftChange={change}
+          threadID="" workspaceID={workspaceID} workspaces={workspaces} draft="Draft" />
+      </QueryClientProvider>;
+      const view = render(editor("workspace-1"));
+      await userEvent.setup().click(screen.getByRole("button", { name: "发送消息" }));
+      view.rerender(editor("workspace-2"));
+      view.rerender(editor("workspace-1"));
+      await act(async () => finish());
+      expect(change).not.toHaveBeenCalled();
+    });
+
+    it("restores the editor after success when admission already cleared the submitted version", async () => {
+      const send = await startManagedSubmission();
+      send.admit();
+      send.expectText("");
+      expect(send.frame).toHaveAttribute("data-large");
+      await send.succeed();
+      expect(send.frame).not.toHaveAttribute("data-large");
+    });
+
+    it.each(["Draft", "Another draft"])("preserves a newer draft and its editor when the original send resolves (%s)", async (text) => {
+      const send = await startManagedSubmission();
+      send.admit();
+      send.write(text);
+      const restore = screen.getByRole("button", { name: "还原输入框" });
+      act(() => restore.focus());
+      await send.succeed();
+      send.expectText(text);
+      expect(send.frame).toHaveAttribute("data-large");
+      expect(restore).toHaveFocus();
+    });
+
+    it.each([true, false])("ignores late success after switching workspaces (returned=%s)", async (returned) => {
+      const send = await startManagedSubmission();
+      send.admit();
+      send.switchTo("workspace-2");
+      if (returned) send.switchTo("workspace-1");
+      await send.enlarge();
+      await send.succeed();
+      expect(send.frame).toHaveAttribute("data-large");
+    });
+
+    it("respects an explicit resize after admission", async () => {
+      const send = await startManagedSubmission();
+      send.admit();
+      fireEvent.click(screen.getByRole("button", { name: "还原输入框" }));
+      await send.enlarge();
+      await send.succeed();
+      expect(send.frame).toHaveAttribute("data-large");
+    });
+
+    it("preserves the enlarged editor for a new file-only draft", async () => {
+      const send = await startManagedSubmission();
+      send.admit();
+      send.attach();
+      await send.succeed();
+      send.expectText("");
+      expect(send.frame).toHaveAttribute("data-large");
+    });
+
+    it("keeps the draft enlarged on failure", async () => {
+      const send = await startManagedSubmission();
+      await send.reject();
+      send.expectText("Draft");
+      expect(send.frame).toHaveAttribute("data-large");
+    });
+
+    it("resizes the glass editor in place without losing the draft", async () => {
       const onSubmit = vi.fn(async () => undefined);
       render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <V2Composer client={client} onSubmit={onSubmit} onWorkspaceChange={vi.fn()}
@@ -62,12 +206,7 @@ describe("V2Composer", () => {
       expect(onSubmit).toHaveBeenCalledWith("Draft");
       expect(frame).not.toHaveAttribute("data-large");
       expect(input).toHaveFocus();
-    } finally {
-      await act(async () => {
-        if (previousTheme) root.dataset.universalCodeTheme = previousTheme;
-        else delete root.dataset.universalCodeTheme;
-      });
-    }
+    });
   });
 
   it("keeps local-chat text editable but blocks late attachments and a second creation while the first is pending", async () => {
@@ -147,7 +286,7 @@ describe("V2Composer", () => {
     } finally { raf.mockRestore(); }
   });
 
-  it("accepts a different follow-up while pending and never clears a newer draft on completion", async () => {
+  it.each(["尚未提交的第三条草稿", "第一条"])("keeps a newer draft when two pending sends finish out of order (%s)", async (newer) => {
     let finishFirst!: () => void;
     let finishSecond!: () => void;
     const onSubmit = vi.fn().mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }))
@@ -161,10 +300,10 @@ describe("V2Composer", () => {
     expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
     fireEvent.change(input, { target: { value: "第二条" } });
     await user.click(screen.getByRole("button", { name: "发送消息" }));
-    fireEvent.change(input, { target: { value: "尚未提交的第三条草稿" } });
+    fireEvent.change(input, { target: { value: newer } });
     await act(async () => { finishSecond(); finishFirst(); });
     expect(onSubmit.mock.calls).toEqual([["第一条"], ["第二条"]]);
-    expect(input).toHaveValue("尚未提交的第三条草稿");
+    expect(input).toHaveValue(newer);
   });
 
   it("trims and submits a ready message with Enter, then clears and refocuses", async () => {

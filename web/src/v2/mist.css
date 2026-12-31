@@ -166,7 +166,7 @@
   /* Reserve the snapped edge, never a moving box. Dragging the dock does
      not continuously resize a terminal or an open editor. */
   [data-universal-code-theme="glass"] .v2-shell-body { margin-inline: 90px 0; }
-  [data-universal-code-theme="glass"] .v2-shell:has(> .v2-glass-rail[data-side="right"]) .v2-shell-body {
+  [data-universal-code-theme="glass"] .v2-glass-rail[data-side="right"] ~ .v2-shell-body {
     margin-inline: 12px 78px;
   }
   [data-universal-code-theme="glass"] .v2-shell.no-sidebar:has(.v2-new-conversation):not(:has(.v2-workbench-slot.is-open)) .v2-shell-body {
@@ -187,13 +187,19 @@
    the same inert ancestor before showing a child browser over our content. */
 .v2-shell[data-compact] {
   .v2-shell-body, .v2-sidebar-backdrop { visibility: hidden; opacity: 0; pointer-events: none; }
+  /* These panes normally override inherited visibility. Keep their controls
+     out of the tab order even on runtimes without native inert support. */
+  .v2-sidebar-slot, .v2-workbench-slot { visibility: hidden; transition: none; }
   .v2-glass-rail { display: block; }
 }
 
 /* Wails can shrink below the regular 320px web layout. Its exposed top
    strip moves the actual window. The expand button remains keyboard usable. */
 @media (max-width: 319px) {
-  :is(html, body, #root):has(.v2-shell[data-compact]) { min-width: 0; overflow: hidden; }
+  /* The oldest supported WebView2 cannot match :has(). A 320px root
+     would place the expand button outside the 84px native window. */
+  :root[data-universal-code-theme="glass"],
+  :root[data-universal-code-theme="glass"] :is(body, #root) { min-width: 0; }
   .v2-shell[data-compact] {
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);

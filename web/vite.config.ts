@@ -54,6 +54,9 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       assetsInlineLimit: 0,
+      // Keep min/max media queries usable on the desktop's WebView2 floor.
+      // The default minifier emits range syntax such as (width<=319px).
+      cssTarget: "chrome94",
       outDir: "dist",
       sourcemap: false,
     },

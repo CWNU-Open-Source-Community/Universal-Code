@@ -170,7 +170,10 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     return version?.scope.key === managedDraft.scope.key && version.ref.branchID === managedDraft.state.ref?.branchID &&
       version.ref.seq === managedDraft.state.ref.seq;
   });
+  // Retyping the same text still creates a new draft.
+  const editRevision = useRef(0);
   const setContent = (next: string, expected?: string) => {
+    editRevision.current++;
     if (managedDraft) managedDraft.changeText(next, expected);
     else if (onDraftChange) onDraftChange(next, expected);
     else setLocalContent((current) => expected === undefined || current === expected ? next : current);
@@ -196,6 +199,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const scope = JSON.stringify([workspaceID, threadID]);
   const currentScope = useRef(scope);
   currentScope.current = scope;
+  // Returning to the same workspace starts a new editing session.
+  useLayoutEffect(() => { editRevision.current++; }, [scope, managedDraft?.document]);
   const [error, setError] = useState<{
     message: string; reason: unknown; inputFingerprint: string; operationKey?: string;
   } | null>(null);
@@ -226,7 +231,11 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const [editorExpanded, setEditorExpanded] = useState(false);
   const glass = useUniversalCodeTheme() === "glass";
   const [largeEditor, setLargeEditor] = useState(false);
-  useEffect(() => setLargeEditor(false), [scope, glass]);
+  const resizeRevision = useRef(0);
+  useLayoutEffect(() => {
+    resizeRevision.current++;
+    setLargeEditor(false);
+  }, [scope, glass, managedDraft?.document]);
   const resizeLabel = largeEditor ? t("还原输入框", "Restore editor size") : t("放大输入框", "Enlarge editor");
   const hasUnsentDraft = !pendingDraft && Boolean(normalized || references.files.length || mcp.references.length || images.images.length || images.uploading || images.pending || attachments.attachments.length || attachments.uploading || attachments.pending || nativeClipboard.pending || nativeClipboard.busy || importStatus.busy ||
     managedDraft?.state.conflict || managedDraft?.state.error);
@@ -314,10 +323,13 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     refreshPending((value) => value + 1);
     setError(null);
     const submittedContent = content;
+    const submittedEdit = ++editRevision.current;
+    const submittedSize = resizeRevision.current;
     try {
       let result: V2ComposerSubmitResult;
-      if (managedDraft) {
-        const version = requireV2DraftVersion(managedDraft, { text: content, files: submittedFiles, images: submittedImages, attachments: submittedAttachments, mcpReferences: submittedMCP });
+      const version = managedDraft && requireV2DraftVersion(managedDraft, { text: content, files: submittedFiles,
+        images: submittedImages, attachments: submittedAttachments, mcpReferences: submittedMCP });
+      if (version) {
         result = submittedMCP.length ? await onSubmit(normalized, submittedFiles, submittedImages, version, submittedAttachments, submittedMCP)
           : await onSubmit(normalized, submittedFiles, submittedImages, version, submittedAttachments);
       }
@@ -327,15 +339,28 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       else if (submittedFiles.length) result = await onSubmit(normalized, submittedFiles);
       else result = await onSubmit(normalized);
       if (result === v2ComposerNotSubmitted) return;
+      const sameDraft = currentScope.current === scope && editRevision.current === submittedEdit;
       if (!managedDraft) {
         references.update((current) => current.filter(({ id }) => !submittedFiles.some((file) => file.id === id)));
         images.update((current) => current.filter(({ id }) => !submittedImages.some((image) => image.id === id)));
         attachments.update((current) => current.filter(({ id }) => !submittedAttachments.some((file) => file.id === id)));
         mcp.update((current) => current.filter(({ id }) => !submittedMCP.some((item) => item.id === id)));
-        setContent("", submittedContent);
+        if (sameDraft) setContent("", submittedContent);
       }
-      if (currentScope.current === scope && currentContentRef.current === submittedContent) {
-        setEditorExpanded(false); setLargeEditor(false); inputRef.current?.focus();
+      if (!sameDraft || resizeRevision.current !== submittedSize) return;
+      const sameText = currentContentRef.current === submittedContent;
+      if (managedDraft && version) {
+        // Admission may already have consumed this version while the POST
+        // was pending. A later draft can have exactly the same text.
+        const { ref, snapshot, conflict, error } = managedDraft.document.read(version.scope);
+        if (conflict || error) return;
+        const sameVersion = ref?.branchID === version.ref.branchID && ref.seq === version.ref.seq;
+        if (!sameVersion && (snapshot.text || snapshot.files.length || snapshot.images.length ||
+          snapshot.attachments?.length || snapshot.mcpReferences?.length)) return;
+      } else if (!sameText) return;
+      setLargeEditor(false);
+      if (sameText) {
+        setEditorExpanded(false); inputRef.current?.focus();
       }
     } catch (failure) {
       const reason = failure instanceof V2SubmissionError ? failure.reason : failure;
@@ -557,7 +582,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
               runActive={runActive} threadID={threadID} />}
           {glass && <button className="v2-composer-icon v2-composer-resize" type="button" disabled={disabled}
             aria-label={resizeLabel} title={resizeLabel}
-            onClick={() => { setLargeEditor((large) => !large); inputRef.current?.focus(); }}>
+            onClick={() => { resizeRevision.current++; setLargeEditor((large) => !large); inputRef.current?.focus(); }}>
             {largeEditor ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}
           </button>}
           {showStop ? <button className="v2-send-button" type="button" disabled={stopState === "stopping"} onClick={onStop}
