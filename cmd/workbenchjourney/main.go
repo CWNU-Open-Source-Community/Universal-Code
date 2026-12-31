@@ -308,6 +308,11 @@ func nextResponse(request modelRequest) (contentBlock, error) {
 		}
 		return text(map[string]string{"version": "model_harness_probe.v1", "status": "ok", "nonce": nonce[1]})
 	}
+	// Rich-text input serializes punctuation as Markdown. This ordinary text
+	// fixture avoids escaped sentinels and returns a deterministic reply only.
+	if strings.Contains(history, "Please confirm that the desktop compatibility check works") {
+		return rootReply("The desktop compatibility check completed.")
+	}
 	if strings.Contains(history, "JOURNEY_EFFORT:") {
 		return rootReply(fmt.Sprintf("Received effort %q and max_tokens %d.", request.OutputConfig.Effort, request.MaxTokens))
 	}

@@ -548,17 +548,44 @@ test("settings search reopens tools and preserves the draft through a narrow dom
 test("the production conversation and rich composer work without native Array.findLast", async ({ page }) => {
   // WebView2 94 is supported but predates this method. Run the bootstrap
   // from scratch in an isolated page, before either UC or Tiptap is loaded.
-  await page.addInitScript(() => { Reflect.deleteProperty(Array.prototype, "findLast"); });
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Array.prototype, "findLast");
+    Object.defineProperty(window, "__journeyFindLastMissing", {
+      value: typeof Array.prototype.findLast === "undefined",
+    });
+  });
+  const checkBootstrap = async () => expect(await page.evaluate(() => {
+    return Object.getOwnPropertyDescriptor(window, "__journeyFindLastMissing")?.value === true &&
+      typeof Array.prototype.findLast === "function";
+  })).toBe(true);
   await page.goto(origin());
   await reconnect(page);
+  await checkBootstrap();
   await page.getByRole("button", { name: "新对话", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "开始新对话" });
   await expect(editor).toHaveAttribute("contenteditable", "true");
-  await editor.fill("JOURNEY_EFFORT: desktop compatibility");
-  // This sentinel returns text from the local fixture without invoking tools.
+  // Plain words survive rich-text Markdown serialization unchanged. The
+  // local fixture returns a deterministic reply without invoking tools.
+  const prompt = "Please confirm that the desktop compatibility check works";
+  const response = "The desktop compatibility check completed.";
+  await editor.fill(prompt);
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "继续对话" })).toBeVisible();
-  await expect(page.getByText(/^Received effort .* and max_tokens \d+\.$/u)).toBeVisible();
+  const continuation = page.getByRole("textbox", { name: "继续对话" });
+  await expect(continuation).toHaveAttribute("contenteditable", "true");
+  const narrative = page.locator(".v2-narrative");
+  await expect(narrative.getByText(prompt, { exact: true })).toBeVisible();
+  await expect(narrative.getByText(response, { exact: true })).toBeVisible();
+  const conversation = page.url();
+  expect(conversation).toMatch(/#\/threads\//u);
+  // A full reload repeats the missing-feature bootstrap and reads history
+  // from storage rather than relying on the first rendered response.
+  await page.reload();
+  await reconnect(page);
+  await checkBootstrap();
+  await expect(page).toHaveURL(conversation);
+  await expect(continuation).toHaveAttribute("contenteditable", "true");
+  await expect(narrative.getByText(prompt, { exact: true })).toBeVisible();
+  await expect(narrative.getByText(response, { exact: true })).toBeVisible();
 });
 
 test("a new chat keeps both model menu levels clear of the title bar as the window shrinks", async ({ page }) => {
