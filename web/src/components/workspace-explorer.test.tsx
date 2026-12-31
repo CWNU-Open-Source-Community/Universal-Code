@@ -277,6 +277,34 @@ describe("WorkspaceExplorer", () => {
     expect(view.container.querySelector(".is-highlighted")).not.toBeInTheDocument();
   });
 
+  it("positions a search result loaded in a hidden tab only on its first return", async () => {
+    const client = searchableClient();
+    let finish!: (file: ReturnType<typeof fileSnapshot>) => void;
+    client.workspaceExplore.mockResolvedValueOnce(directorySnapshot())
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const user = userEvent.setup();
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tab = (active: boolean) => <QueryClientProvider client={queries}>
+      <div hidden={!active}><WorkspaceExplorer active={active} client={client} workspaceID="workspace-1" /></div>
+    </QueryClientProvider>;
+    const view = render(tab(true));
+    await searchFor(user, "automated");
+    await user.click(await screen.findByRole("button", { name: /README.md.*line 2/ }));
+    view.rerender(tab(false));
+    finish(fileSnapshot());
+    expect(await screen.findByText("Positioned at line 2")).not.toBeVisible();
+    const scroll = vi.fn();
+    Object.defineProperty(view.container.querySelector('[data-line="2"]')!, "scrollIntoView", { value: scroll });
+    view.rerender(tab(true));
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "center", behavior: "smooth" });
+
+    // A later tab switch must preserve the reader's own scroll position.
+    view.rerender(tab(false));
+    view.rerender(tab(true));
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(client.workspaceExplore).toHaveBeenCalledTimes(2);
+  });
+
   it("scrolls back to the matching line when the same result is selected again", async () => {
     const client = searchableClient();
     const user = userEvent.setup();

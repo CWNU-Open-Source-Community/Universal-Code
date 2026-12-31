@@ -40,6 +40,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const { path, line: highlightLine } = location;
   const format = onSelectReference ? undefined : staticPreviewFormat(path);
   const highlightedLineRef = useRef<HTMLDivElement>(null);
+  const pendingLineScroll = useRef(false);
   const explorerRef = useRef<HTMLElement>(null);
   const [searchInput, setSearchInput] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState<{ workspaceID: string; runID: string; text: string } | null>(null);
@@ -81,11 +82,17 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     ...(format && { staleTime: 0, refetchOnWindowFocus: false }),
   });
   useEffect(() => {
-    if (highlightLine && highlightedLineRef.current) {
-      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      highlightedLineRef.current.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "instant" : "smooth" });
-    }
+    // Only a new location or file snapshot requests positioning. Returning
+    // to a tab after a manual scroll must leave the reader where it was.
+    pendingLineScroll.current = location.line !== undefined;
   }, [location, query.data]);
+  useEffect(() => {
+    const target = highlightedLineRef.current;
+    if (!active || !pendingLineScroll.current || !target) return;
+    pendingLineScroll.current = false;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    target.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "instant" : "smooth" });
+  }, [active, location, query.data]);
   const search = useQuery({
     queryKey: ["workspace", workspaceID, "search", searchQuery],
     queryFn: ({ signal }) => client.workspaceSearch(workspaceID, searchQuery, signal),
