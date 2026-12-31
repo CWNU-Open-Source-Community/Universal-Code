@@ -1,0 +1,127 @@
+/* Percentages refer to the available travel, so the dock stays put at a
+   window edge even while a split view opens or the desktop is resized. */
+.v2-glass-rail {
+  position: absolute;
+  inset: calc(var(--v2-titlebar-height) + 12px) 16px 12px;
+  pointer-events: none;
+  z-index: 65;
+}
+
+.v2-glass-rail-nav {
+  --rail-key: clamp(24px, (100dvh - var(--v2-titlebar-height) - 84px) / 5, 42px);
+  --v2-segment-active: #f9faff;
+  --v2-segment-ink: #111729;
+  --v2-segment-shadow: 0 2px 6px rgb(5 13 34 / 12%);
+  position: absolute;
+  left: calc(100% * var(--rail-x));
+  top: calc(100% * var(--rail-y));
+  transform: translate(calc(-100% * var(--rail-x)), calc(-100% * var(--rail-y)));
+  transition: left 210ms var(--v2-pane-ease), top 210ms var(--v2-pane-ease), transform 210ms var(--v2-pane-ease);
+  width: 60px;
+  padding: 8px;
+  background: var(--mist-panel);
+  border: 1px solid var(--mist-rim);
+  border-radius: 24px;
+  box-shadow: var(--mist-shadow);
+  backdrop-filter: var(--mist-filter);
+  color: var(--v2-ink);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.v2-glass-rail-keys {
+  display: grid;
+  gap: 6px;
+}
+
+.v2-glass-rail-keys > button {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  position: relative;
+  height: var(--rail-key);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.v2-glass-rail-keys > button,
+.v2-glass-rail-keys > .uc-selection { border-radius: 15px; }
+.v2-glass-rail-keys > button[aria-pressed="false"]:hover { background: var(--v2-control-hover); }
+.v2-glass-rail-keys > button[aria-pressed="true"] {
+  color: var(--v2-segment-ink);
+  background: var(--v2-segment-active);
+}
+
+/* Keep the selected glyph legible while the shared indicator springs past it. */
+.v2-glass-rail-keys[data-stretching] > button svg { color: white; mix-blend-mode: difference; }
+.v2-glass-rail-keys > button:active svg { transform: scale(.92); }
+
+.v2-glass-rail-keys > .v2-glass-rail-grip {
+  height: 24px;
+  margin-block: -6px;
+  border-radius: 8px;
+  cursor: grab;
+}
+.v2-shell[data-compact] .v2-glass-rail-nav { cursor: auto; }
+.v2-glass-rail-divider {
+  display: grid;
+  place-items: center;
+  height: 12px;
+}
+.v2-glass-rail-divider::before,
+.v2-glass-rail-grip::before {
+  content: "";
+  width: 25px;
+  height: 1px;
+  background: currentColor;
+  opacity: .3;
+  transition: opacity 130ms, transform 130ms;
+}
+.v2-glass-rail-grip:is(:hover, :focus-visible)::before { opacity: .75; transform: scale(1.18, 2); }
+.v2-glass-rail-nav[data-dragging],
+.v2-glass-rail-nav[data-dragging] button { transition: none; cursor: grabbing; }
+
+.v2-glass-rail-keys button[aria-pressed]::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: calc(100% + 18px);
+  padding: 6px 10px;
+  white-space: nowrap;
+  border-radius: 10px;
+  background: var(--mist-popover);
+  border: 1px solid var(--mist-rim);
+  box-shadow: var(--mist-shadow);
+  color: var(--v2-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms;
+}
+.v2-glass-rail[data-side="right"] button[aria-pressed]::after { left: auto; right: calc(100% + 18px); }
+.v2-glass-rail-nav:not([data-dragging]) button[aria-pressed]:hover::after { opacity: 1; transition-delay: 350ms; }
+.v2-glass-rail-nav:not([data-dragging]) button[aria-pressed]:focus-visible::after { opacity: 1; transition-delay: 0ms; }
+
+@media (max-width: 720px) {
+  .v2-glass-rail { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-glass-rail-nav, .v2-glass-rail-keys button::after, .v2-glass-rail-grip::before { transition: none; }
+  .v2-glass-rail-keys > button:active svg { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .v2-glass-rail-nav, .v2-glass-rail-keys button[aria-pressed]::after {
+    background: var(--universal-code-surface-solid);
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .v2-glass-rail-nav { background: Canvas; backdrop-filter: none; }
+  .v2-glass-rail-divider::before, .v2-glass-rail-grip::before { background: ButtonText; opacity: 1; }
+  .v2-glass-rail-keys > button[aria-pressed="true"] { border: 2px solid Highlight; }
+}

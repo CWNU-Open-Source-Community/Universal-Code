@@ -41,6 +41,8 @@ Set-Location Universal-Code
 
 ## Your first conversation
 
+The desktop app opens in [Mist](docs/images/appearance/mist-workbench.webp) if you have no saved theme. Select **Projects and chats** on the floating toolbar or use the top-left button to open the sidebar.
+
 1. Select **Connect models** in the sidebar. For OpenAI, Claude, DeepSeek or Kimi, enter your API key and model name, then select **Save and check**. You can also use **Continue with ChatGPT** to sign in through your browser or connect to a local Ollama server.
 2. Select **New conversation**, then **Connect project**. Choose a local repository and check the selected project and model. Start with **Request approval**.
 3. Try a read-only task. Use the paths and line numbers in the response to check the answer against the source.
@@ -53,7 +55,7 @@ Open **Execution records** to inspect tool calls, approvals and errors. After an
 
 | Goal | Where to start |
 | --- | --- |
-| Change the theme | **Settings → Appearance** offers System, [Light and Dark](docs/images/appearance/light-dark.png), [Mist](docs/images/appearance/conversation-mist.png) and [Sketchbook](docs/usage.md#外观--appearance) |
+| Change the theme | **Settings → Appearance** offers System, [Light and Dark](docs/images/appearance/light-dark.png), [Mist](docs/images/appearance/mist-workbench.webp) and [Sketchbook](docs/usage.md#外观--appearance) |
 | Follow a task | [Usage guide](docs/usage.md) · [Model Office preview](docs/images/execution-office.jpg) · [Links, files and clipboard](docs/chat-resource-interactions.md) |
 | Research code and sources | [Code navigation and LSP](docs/code-intelligence.md) · [Web search, snapshots and citations](docs/web-evidence.md) |
 | Connect tools | [Extensions and MCP](docs/extensions.md) · [OpenAPI](docs/openapi.json) |

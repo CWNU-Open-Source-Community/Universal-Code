@@ -24,10 +24,10 @@ export interface MarkdownInputHandle { focus(): void; atHistoryBoundary(directio
 
 // The durable draft remains Markdown. The editor document and undo history are
 // local to this draft scope; merely mounting or switching views never rewrites it.
-export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, label, placeholder,
+export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, label, placeholder, large = false,
   disabled, inputRef, filePaths, onHistoryNavigate, onHistoryCancel }: {
   value: string; onChange: (value: string) => void; onSubmit: () => void;
-  plainText: boolean; scope: string; label: string; placeholder: string;
+  plainText: boolean; scope: string; label: string; placeholder: string; large?: boolean;
   disabled: boolean; inputRef: Ref<MarkdownInputHandle>;
   onHistoryNavigate?: (direction: HistoryDirection) => boolean;
   onHistoryCancel?: () => void;
@@ -236,8 +236,13 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
       }
     }
     if (textarea.current) {
-      textarea.current.style.height = "0px";
-      textarea.current.style.height = `${Math.min(240, Math.max(38, textarea.current.scrollHeight))}px`;
+      // The enlarged editor has a fixed reading area. Measure the draft
+      // again on restore rather than keeping the larger scrollHeight.
+      if (large) textarea.current.style.removeProperty("height");
+      else {
+        textarea.current.style.height = "0px";
+        textarea.current.style.height = `${Math.min(240, Math.max(38, textarea.current.scrollHeight))}px`;
+      }
       if (restoreFocus.current) { textarea.current.focus(); restoreFocus.current = false; }
       const pending = pendingCaret.current;
       if (pending?.value === value) {
@@ -246,7 +251,7 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
         if (pending.directory) readPlainPaths(textarea.current);
       }
     }
-  }, [value, disabled, label, placeholder, plainText, scope]);
+  }, [value, disabled, label, placeholder, plainText, scope, large]);
 
   useLayoutEffect(() => {
     const input = textarea.current ?? editor.current?.view.dom;
@@ -259,7 +264,7 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
     }
   }, [target, activeOption, listID, plainText]);
 
-  return <div className="v2-file-path-input">{plainText ? <textarea aria-label={label} disabled={disabled} ref={textarea} rows={1}
+  return <div className="v2-file-path-input" data-large={large || undefined}>{plainText ? <textarea aria-label={label} disabled={disabled} ref={textarea} rows={1}
     placeholder={placeholder} value={value} onChange={(event) => { onChange(event.target.value); readPlainPaths(event.currentTarget); }}
     onSelect={(event) => readPlainPaths(event.currentTarget)} onBlur={dismissPaths}
     onCompositionStart={() => { composing.current = true; latest.current.onHistoryCancel?.(); closePaths(); }}

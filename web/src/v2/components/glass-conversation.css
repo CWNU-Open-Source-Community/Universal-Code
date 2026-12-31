@@ -1,0 +1,224 @@
+/* Keep the upper part of the scene clear on a fresh draft. The auto margin
+   shrinks before the content, so notices and tall drafts can still scroll. */
+[data-universal-code-theme="glass"] {
+  .v2-new-conversation {
+    --v2-composer-width: 46.5rem;
+    padding-block: 18px clamp(24px, 18dvh - 52px, 160px);
+  }
+  .v2-new-conversation-body {
+    flex: none;
+    justify-content: center;
+    margin-bottom: clamp(8px, 3dvh - 6px, 22px);
+  }
+  .v2-new-copy {
+    grid-template-columns: auto minmax(0, max-content);
+    justify-content: center;
+    gap: 10px clamp(9px, 1.5cqw, 16px);
+    text-align: center;
+    font-size: clamp(23px, 3.4cqw, 39px);
+  }
+  .v2-new-copy > svg {
+    width: 1.1em;
+    height: 1.1em;
+    stroke-width: 1.25;
+    fill: currentColor;
+    color: var(--v2-accent);
+  }
+  .v2-new-copy h1 { font-size: inherit; font-weight: 550; letter-spacing: .02em; }
+  .v2-new-copy h1:lang(en) { letter-spacing: -.025em; }
+  .v2-new-copy p { max-width: none; font-size: 14px; }
+  .v2-new-conversation > .v2-composer-dock { margin-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .v2-new-conversation .v2-composer-project {
+    justify-content: center;
+    width: min(100%, var(--v2-composer-width));
+    margin: clamp(9px, 2dvh, 18px) auto 0;
+    padding: 0;
+    gap: 4px 12px;
+    color: var(--v2-ink);
+  }
+  .v2-composer-project .v2-new-tools { display: contents; }
+  .v2-composer-project .v2-workspace-start { margin: 0; }
+  .v2-composer-project :is(.v2-composer-chip, .v2-draft-browser-trigger, select) {
+    min-height: 34px;
+    border-radius: 12px;
+    font-size: 13px;
+    color: inherit;
+  }
+  .v2-composer-project :is(button, select):hover:not(:disabled) { background: var(--v2-control-hover); }
+  .v2-new-conversation :is(.v2-composer-caption, .v2-composer-error, .v2-notice, .v2-draft-conflict) {
+    background: var(--mist-popover);
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+
+  /* Leave the menus outside the blur layer. Filtering the editor directly
+     would make it the containing block for its own popovers. */
+  .v2-composer-surface {
+    isolation: isolate;
+    border: 1px solid var(--mist-rim);
+    border-radius: 21px;
+    corner-shape: round;
+    backdrop-filter: none;
+    background: var(--dsh-glass-card-raised);
+    box-shadow: var(--dsh-glass-edge);
+  }
+  .v2-new-conversation .v2-composer-surface {
+    min-height: 122px;
+    border-radius: 27px;
+    background: transparent;
+    box-shadow: var(--mist-shadow);
+  }
+  .v2-new-conversation .v2-composer-surface::before,
+  .v2-conversation .v2-conversation-main-column::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--mist-panel);
+    backdrop-filter: var(--mist-filter);
+  }
+  .v2-new-conversation .v2-file-path-input :is(textarea, .v2-markdown-input) {
+    min-height: max(60px, 1.5em + 24px);
+    padding: 18px 21px 6px;
+  }
+  .v2-file-path-input[data-large] {
+    height: min(44dvh, 440px);
+    min-height: 50px;
+  }
+  .v2-file-path-input[data-large] :is(textarea, .v2-markdown-input-host, .v2-markdown-input) {
+    height: 100%;
+    max-height: none;
+  }
+  /* Share the available height with approvals, the queue and the transcript.
+     Only the enlarged editor shrinks when the footer needs more space. */
+  .v2-conversation .v2-composer-dock:has(.v2-file-path-input[data-large]) {
+    max-height: calc(100% - var(--v2-toolbar-height) - clamp(32px, 30dvh - 88px, 92px));
+    &, .v2-queue-composer-stack, .v2-shared-composer, .v2-composer {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .v2-shared-composer { flex-shrink: 1; }
+    .v2-composer { width: 100%; }
+    .v2-composer-footer { flex-shrink: 0; }
+  }
+  .v2-composer-dock:has(.v2-context-pin-card) .v2-composer[data-empty="true"][data-editor-expanded="false"] .v2-composer-resize {
+    display: none;
+  }
+  .v2-new-conversation .v2-composer-footer { padding: 6px 16px 15px; }
+  .v2-composer-footer :is(.v2-composer-add-trigger, .v2-composer-resize) {
+    flex: none;
+    border-radius: 50%;
+    color: var(--v2-ink);
+  }
+  .v2-composer-footer .v2-composer-add-trigger { background: var(--v2-control-hover); }
+  .v2-composer-footer .v2-composer-resize:hover:not(:disabled) { background: var(--v2-control-hover); }
+  .v2-composer-footer :is(.v2-model-route-trigger, .v2-composer-mode-toggle, .v2-phase-toggle, .v2-plan-trigger, .v2-composer-chip) {
+    border-radius: 999px;
+  }
+  .v2-composer-footer .v2-send-button { height: 32px; width: 32px; }
+  .v2-new-conversation .v2-send-button { height: 38px; width: 38px; }
+  .v2-composer-tools > :is([role="alert"], [role="status"]) {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    margin: 0;
+  }
+
+  /* Use one stationary blurred pane behind the scrolling transcript and
+     its footer. Don't affect the workspace's geometry or its resize handle. */
+  .v2-conversation .v2-conversation-main-column {
+    position: relative;
+    isolation: isolate;
+    border-radius: 24px;
+    box-shadow: var(--mist-shadow);
+  }
+  .v2-conversation .v2-conversation-main-column::before { border: 1px solid var(--mist-rim); }
+  .v2-conversation-header { min-height: 52px; border-color: var(--v2-border); }
+  .v2-conversation .v2-narrative { gap: 23px; }
+  .v2-conversation .v2-assistant-turn { line-height: max(1.56em, var(--universal-code-prose-leading)); }
+  .v2-user-bubble {
+    background: var(--dsh-glass-bubble);
+    border-color: var(--dsh-glass-rim);
+    border-radius: 19px 19px 5px 19px;
+  }
+  .v2-markdown-code-block { border-radius: 14px; }
+  .v2-markdown-code-block pre { padding: 12px; }
+  .v2-queued-messages { backdrop-filter: none; }
+  .v2-queue-composer-stack > .v2-queued-messages:has(~ .v2-shared-composer:not([hidden])) {
+    border-radius: 18px;
+    margin-bottom: 5px;
+    padding-bottom: 4px;
+  }
+
+  @container composer (width > 520px) {
+    .v2-new-conversation .v2-composer-tools { gap: 6px; }
+    .v2-new-conversation .v2-composer-add-trigger { height: 35px; width: 35px; }
+    .v2-new-conversation .v2-composer-mode-toggle { background: var(--v2-control-hover); }
+  }
+  @container composer (max-width: 520px) {
+    .v2-new-conversation .v2-composer-surface { min-height: 100px; border-radius: 22px; }
+    .v2-new-conversation .v2-file-path-input :is(textarea, .v2-markdown-input) {
+      padding: 14px 15px 5px;
+      min-height: max(48px, 1.5em + 19px);
+    }
+    .v2-new-conversation .v2-composer-footer { padding: 4px 9px 10px; }
+    .v2-new-conversation .v2-send-button { height: 32px; width: 32px; }
+  }
+  @container conversation (max-width: 520px) {
+    .v2-new-conversation-body { --v2-chat-gutter: 12px; }
+    .v2-new-conversation .v2-composer-project { column-gap: 4px; }
+    .v2-conversation .v2-conversation-header { min-height: 44px; }
+    .v2-conversation .v2-narrative { gap: 16px; }
+  }
+  @container conversation (max-width: 389px) {
+    .v2-new-copy h1:lang(en) { max-width: 16ch; }
+  }
+  @media (max-height: 530px) {
+    .v2-composer-dock:has(.v2-file-path-input[data-large]) .v2-queue-content { max-height: 13dvh; }
+    .v2-new-conversation { padding-block: 8px 12px; }
+    .v2-new-copy { font-size: 21px; }
+    .v2-new-conversation .v2-composer-project { margin-top: 4px; }
+    .v2-new-conversation .v2-composer-surface { min-height: 0; }
+    .v2-new-conversation .v2-file-path-input :is(textarea, .v2-markdown-input) { min-height: 45px; padding-block: 11px 4px; }
+    .v2-new-conversation .v2-composer-footer { padding-block: 3px 8px; }
+  }
+}
+
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  [data-universal-code-theme="glass"] {
+    /* Native desktops and personal images can be entirely white. */
+    &:is(:not([data-mist-artwork]), [data-mist-image]) {
+      .v2-new-copy, .v2-new-conversation .v2-composer-project {
+        flex: 0 1 auto;
+        width: fit-content;
+        max-width: 100%;
+        padding: 4px;
+        border-radius: 20px;
+        background: var(--mist-panel);
+        backdrop-filter: var(--mist-filter);
+      }
+      .v2-new-copy { padding: 9px 16px; }
+    }
+    .v2-new-copy, .v2-composer-project :is(button, select) {
+      text-shadow: 0 1px 4px rgb(8 13 32 / 90%), 0 3px 18px rgb(8 13 32 / 65%);
+    }
+    .v2-new-copy > svg { filter: drop-shadow(0 2px 10px rgb(156 189 255 / 50%)); }
+    .v2-new-conversation .v2-composer-surface::before {
+      background-image: linear-gradient(150deg, rgb(195 212 255 / 8%), transparent 72%);
+    }
+    .v2-composer-footer .v2-send-button:enabled { box-shadow: 0 2px 10px var(--universal-code-primary-shadow); }
+    .v2-composer-footer .v2-send-button:disabled {
+      background: color-mix(in srgb, var(--universal-code-primary-bg) 65%, transparent);
+      color: var(--universal-code-primary-fg);
+    }
+    .v2-composer-surface:focus-within {
+      border-color: var(--universal-code-focus);
+      box-shadow: var(--mist-shadow), 0 0 0 3px var(--v2-control-hover);
+    }
+    .v2-composer-surface:has(:is(textarea, .v2-markdown-input):focus-visible) { outline-offset: -1px; }
+  }
+}

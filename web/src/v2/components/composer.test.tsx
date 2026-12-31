@@ -28,6 +28,48 @@ function renderComposer(onSubmit: ComposerSubmit = vi.fn(async () => undefined),
 }
 
 describe("V2Composer", () => {
+  it.each([true, false])("resizes the glass editor in place without losing the draft (plain=%s)", async (plain) => {
+    const root = document.documentElement;
+    const previousTheme = root.dataset.universalCodeTheme;
+    try {
+      root.dataset.universalCodeTheme = "glass";
+      localStorage.setItem("universal-code.composer-plain-text", String(plain));
+      const onSubmit = vi.fn(async () => undefined);
+      render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <V2Composer client={client} onSubmit={onSubmit} onWorkspaceChange={vi.fn()}
+          threadID="" workspaceID="workspace-1" workspaces={workspaces} draft="Draft" />
+      </QueryClientProvider>);
+      const user = userEvent.setup();
+      const input = screen.getByRole("textbox", { name: "开始新对话" });
+      const frame = input.closest(".v2-file-path-input");
+      await user.click(screen.getByRole("button", { name: "放大输入框" }));
+      expect(frame).toHaveAttribute("data-large", "true");
+      expect(input).toHaveFocus();
+      if (plain) expect(input.style.height).toBe("");
+      const restore = screen.getByRole("button", { name: "还原输入框" });
+      act(() => restore.focus());
+      await user.keyboard("{Enter}");
+      expect(frame).not.toHaveAttribute("data-large");
+      expect(screen.getByRole("textbox", { name: "开始新对话" })).toBe(input);
+      expect(input).toHaveFocus();
+      if (plain) {
+        expect(input).toHaveValue("Draft");
+        expect(input.style.height).not.toBe("");
+      } else expect(input).toHaveTextContent("Draft");
+      expect(onSubmit).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "放大输入框" }));
+      await user.click(screen.getByRole("button", { name: "发送消息" }));
+      expect(onSubmit).toHaveBeenCalledWith("Draft");
+      expect(frame).not.toHaveAttribute("data-large");
+      expect(input).toHaveFocus();
+    } finally {
+      await act(async () => {
+        if (previousTheme) root.dataset.universalCodeTheme = previousTheme;
+        else delete root.dataset.universalCodeTheme;
+      });
+    }
+  });
+
   it("keeps local-chat text editable but blocks late attachments and a second creation while the first is pending", async () => {
     localStorage.setItem("universal-code.composer-plain-text", "true");
     let finish!: () => void;

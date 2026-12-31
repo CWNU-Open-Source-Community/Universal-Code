@@ -35,34 +35,37 @@ Open **Settings → Appearance** to choose a theme. Your choice is saved on the 
 | 系统 / System | 随设备的浅色或深色设置即时切换，包括已打开的代码编辑器。Follows device appearance changes, including open code editors. |
 | 浅色 / Light | 明亮的中性白色界面。A bright, neutral white interface. |
 | 深色 / Dark | 深灰界面与玻璃材质。Dark gray surfaces with glass materials. |
-| 雾透 / Mist | 灰蓝透色与轻盈磨砂，可调模糊度、磨砂度、背景亮度和光斑。Muted blue-gray frosted surfaces with adjustable blur, opacity, brightness, and ambient glow. |
+| 雾透 / Mist | 可移动悬浮栏、分层玻璃和可替换的星夜壁纸。A movable toolbar, frosted panels and a night sky wallpaper you can replace. |
 | 速写本 / Sketchbook | 白底、手绘墨线和黑底白字的主按钮。代码差异和警告保留颜色。Black ink on white, with hand-drawn outlines and dark primary buttons. Diffs and warnings keep their colors. |
 
 ![外观设置中的五个主题选项](images/appearance/theme-options.png)
 
-系统选项的预览左右分色，其他预览展示对应主题的侧栏、对话与输入框。手动指定主题后，
-设备设置的变化不会覆盖该选择。雾透的「还原默认值」恢复标准云母参数。
-System uses a split preview. The other previews show their sidebar, conversation, and composer.
-An explicit theme stays selected when the device appearance changes. Mist’s **Reset to defaults**
-restores the standard Mica settings.
+桌面端未保存主题时使用[雾透](MIST_GLASS.md)，浏览器默认跟随系统。手动选择后，重启仍会沿用。
+拖动悬浮栏可吸附在左侧或右侧，点击中间的横线可换边。按 Tab 聚焦横线后，用方向键移动或按 Home 复位。
+点击右上角「收起到悬浮栏」保留草稿，按 Esc 展开。右上角图片按钮可调整玻璃和深度，或更换壁纸。
 
-查看[浅色原图](images/appearance/conversation-light.png)、[深色原图](images/appearance/conversation-dark.png)
-和[雾透原图](images/appearance/conversation-mist.png)。截图于 2026-10-19 在 Windows / Edge
-中从生产构建拍摄，窗口为 1440 × 900；项目、回复和用量属于离线演示数据。
-README 的分割图由同一对话的浅色与深色原图组合。
-Screenshots were captured from a production build in Edge on Windows at 1440 × 900 on
-2026-10-19. Project content, replies, and usage are offline demonstration data. The README
-combines the Light and Dark captures of the same conversation.
+The desktop app defaults to Mist and the browser follows the system until you choose a theme.
+Drag the toolbar to either side, or click its divider to switch sides. Focus the divider and use
+the arrow keys to move it or Home to reset. **Collapse to floating toolbar** keeps your draft.
+Press Esc to expand. The image button opens the wallpaper, glass and depth controls.
+
+![雾透工作台 / Mist workbench](images/appearance/mist-workbench.webp)
+
+[浅色](images/appearance/conversation-light.png)和[深色](images/appearance/conversation-dark.png)截图来自 Windows / Edge。
+雾透和主题选项截图来自 Linux / Chromium 的生产构建，使用离线演示数据。桌面透视效果以 Windows 实机为准。
+
+The Light and Dark captures use Edge on Windows. The Mist and theme picker captures use
+an offline production build in Chromium on Linux. Native window transparency depends on Windows.
 
 ![速写本的新对话界面 / New chat in Sketchbook](images/appearance/sketchbook.png)
 
-速写本与主题选项截图来自 2026-12-13 的 Windows / Chrome 生产构建，使用离线示例项目。
-The Sketchbook and theme picker screenshots use a local demo project in a production build on Windows and Chrome, captured on 2026-12-13.
+速写本截图来自 2026-12-13 的 Windows / Chrome 生产构建，使用离线示例项目。
+The Sketchbook screenshot uses a local demo project in a production build on Windows and Chrome, captured on 2026-12-13.
 
 ### 窄窗口 / Narrow windows
 
-桌面窗口最小尺寸为 **480 × 600 逻辑像素**；系统显示缩放会影响截图中的实际像素数。
-The desktop window has a minimum size of **480 × 600 logical pixels**; display scaling changes the physical pixel count.
+桌面工作台展开时的最小尺寸为 **480 × 600 逻辑像素**。支持窗口调整的客户端可收起为 84 × 344 的悬浮栏。
+The expanded desktop window has a minimum size of **480 × 600 logical pixels**. Supported desktop clients can fold into an 84 × 344 toolbar.
 
 两侧面板按窗口宽度依次收起：左侧栏展开时，文件或终端面板在 ≤960px 收起；
 左侧栏在 ≤720px 收起。左侧栏已隐藏时，右侧面板的阈值为 ≤720px。
@@ -83,10 +86,10 @@ Statistics stay on one line; click activity or usage to see generation speed, ca
 
 | 深色 / Dark | 雾透 / Mist |
 | --- | --- |
-| ![480px 深色对话](images/appearance/narrow-dark.png) | ![480px 雾透对话](images/appearance/narrow-mist.png) |
+| ![480px 深色对话](images/appearance/narrow-dark.png) | ![480px 雾透新对话](images/appearance/mist-narrow.webp) |
 
-以上为 480 × 844 的 Windows / Edge 生产构建截图，使用本地离线演示数据。
-These 480 × 844 captures use the production build in Edge on Windows with local demo data.
+以上为 480 × 844 的生产构建截图，使用本地离线演示数据。
+Both 480 × 844 captures use production builds with local demo data.
 
 ## Portable Build Diagnostics
 

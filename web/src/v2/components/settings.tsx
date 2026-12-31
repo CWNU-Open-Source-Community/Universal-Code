@@ -154,6 +154,14 @@ function SketchbookPreview() {
 }
 
 function ThemePreviewWindow({ theme }: { theme: UniversalCodeTheme }) {
+  if (theme === "glass") return <svg className="v2-theme-window" data-universal-code-theme={theme} viewBox="0 0 120 80" fill="none">
+    <rect className="v2-theme-sidebar" x="5" y="21" width="10" height="38" rx="4" />
+    <path className="v2-theme-line" d="M9 27h2M9 33h2M9 39h2M9 47h2M9 53h2" />
+    <path className="v2-theme-line" d="M46 44h28" />
+    <rect className="v2-theme-input" x="26" y="50" width="68" height="18" rx="5" />
+    <path className="v2-theme-line is-muted" d="M32 56h20M32 63h4M40 63h10" />
+    <circle className="v2-theme-mark" cx="88" cy="62" r="2.5" />
+  </svg>;
   return <svg className="v2-theme-window" data-universal-code-theme={theme} viewBox="0 0 120 80" fill="none">
     <rect className="v2-theme-canvas" width="120" height="80" rx="9" />
     <rect className="v2-theme-sidebar" x="5" y="5" width="27" height="70" rx="5" />

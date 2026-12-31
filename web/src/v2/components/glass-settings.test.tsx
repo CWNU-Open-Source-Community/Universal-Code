@@ -42,6 +42,32 @@ it("reports the effective native material without overwriting the user's prefere
   expect(screen.queryByText(/System glass is unavailable/)).not.toBeInTheDocument();
 });
 
+it("preserves the artwork switch across material changes, local images and theme switches", async () => {
+  const user = userEvent.setup();
+  const snapshot = vi.spyOn(background, "useGlassBackground").mockReturnValue({ busy: false });
+  const view = render(<GlassSettings />);
+  const artwork = screen.getByRole("switch", { name: "Night sky wallpaper" });
+  const root = document.documentElement;
+  expect(artwork).toBeChecked();
+  expect(root).toHaveAttribute("data-mist-artwork");
+  await user.click(screen.getByRole("button", { name: "Transparent" }));
+  expect(artwork).toBeDisabled();
+  expect(root).not.toHaveAttribute("data-mist-artwork");
+  await user.click(screen.getByRole("button", { name: "System" }));
+  expect(root).toHaveAttribute("data-mist-artwork");
+  await user.click(artwork);
+  expect(root).not.toHaveAttribute("data-mist-artwork");
+  snapshot.mockReturnValue({ busy: false, name: "backdrop.webp" });
+  view.rerender(<GlassSettings />);
+  expect(artwork).toBeDisabled();
+  expect(artwork).not.toBeChecked();
+  view.unmount();
+  applyUniversalCodeTheme("light");
+  applyUniversalCodeTheme("glass");
+  expect(readUniversalCodeGlassSettings().artwork).toBe(false);
+  expect(root).not.toHaveAttribute("data-mist-artwork");
+});
+
 it("exposes image controls only for a chosen image and resets image opacity independently", async () => {
   const user = userEvent.setup();
   const save = vi.spyOn(background, "saveGlassBackground").mockResolvedValue(undefined);

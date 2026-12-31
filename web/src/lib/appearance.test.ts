@@ -31,6 +31,23 @@ describe("Universal-Code appearance", () => {
     vi.unstubAllGlobals();
   });
 
+  it("starts a fresh desktop in Mist without overriding an explicit choice or the browser default", () => {
+    expect(readUniversalCodeThemePreference()).toBe("system");
+    vi.stubGlobal("go", { desktop: { DesktopBridge: {
+      Bootstrap: vi.fn(), InstallSkillPackage: vi.fn(), SelectSkillPackage: vi.fn(), PreviewSkillPackage: vi.fn(),
+    } } });
+    initializeUniversalCodeAppearance();
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("glass");
+    expect(document.documentElement).toHaveAttribute("data-mist-artwork");
+    expect(localStorage.getItem("universal-code.theme")).toBeNull();
+    for (const theme of ["system", "light", "sketchbook", "dark"]) {
+      localStorage.setItem("universal-code.theme", theme);
+      initializeUniversalCodeAppearance();
+      expect(readUniversalCodeThemePreference()).toBe(theme);
+      expect(document.documentElement).not.toHaveAttribute("data-mist-artwork");
+    }
+  });
+
   it("follows system changes, restores the preference, and stops following after a manual choice", async () => {
     const media = Object.assign(new EventTarget(), { matches: true });
     vi.stubGlobal("matchMedia", vi.fn(() => media));

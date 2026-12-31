@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { desktopBridgeAvailable } from "./desktop-bridge";
 import { setDesktopWindowMaterial, setDesktopWindowTheme } from "./desktop-window";
 import { setGlassBackgroundActive } from "./glass-background";
 import { applyTypography, readTypography } from "./typography";
@@ -17,6 +18,7 @@ export type WindowsBackdrop = typeof windowsBackdrops[number];
 
 export interface UniversalCodeGlassSettings {
   systemGlass: boolean;
+  artwork: boolean;
   windowsBackdrop: WindowsBackdrop;
   opacity: number;
   depth: number;
@@ -30,6 +32,7 @@ let stopWatchingSystemTheme: (() => void) | undefined;
 
 export const defaultUniversalCodeGlassSettings: Readonly<UniversalCodeGlassSettings> = Object.freeze({
   systemGlass: true,
+  artwork: true,
   windowsBackdrop: "accent",
   opacity: 20,
   depth: 11,
@@ -54,6 +57,7 @@ export function normalizeUniversalCodeGlassSettings(
   const defaults = defaultUniversalCodeGlassSettings;
   return {
     systemGlass: typeof input?.systemGlass === "boolean" ? input.systemGlass : defaults.systemGlass,
+    artwork: typeof input?.artwork === "boolean" ? input.artwork : defaults.artwork,
     windowsBackdrop: windowsBackdrops.find((mode) => mode === input?.windowsBackdrop) ?? defaults.windowsBackdrop,
     // Legacy frost controlled light panels. It cannot determine the whole window's tint.
     opacity: percentage(input?.opacity, defaults.opacity),
@@ -88,6 +92,9 @@ function syncGlassVariables(settings: UniversalCodeGlassSettings): void {
   const root = document.documentElement;
   const mode = settings.systemGlass ? settings.windowsBackdrop : "transparent";
   root.dataset.universalCodeGlassMode = mode;
+  // Native transparency and a user-selected image each take precedence over
+  // the built-in scene. Neither changes the saved scene preference.
+  root.toggleAttribute("data-mist-artwork", settings.artwork && settings.systemGlass);
   setDesktopWindowMaterial(mode);
   root.style.setProperty("--mist-opacity", String(settings.opacity / 100));
   root.style.setProperty("--mist-depth", String(settings.depth / 100));
@@ -201,6 +208,7 @@ export function readUniversalCodeThemePreference(): UniversalCodeThemePreference
   try {
     const stored = window.localStorage.getItem(themeStorageKey);
     if (stored === "system" || isUniversalCodeTheme(stored)) return stored;
+    if (stored === null && desktopBridgeAvailable()) return "glass";
   } catch {
     // Fall through to the system preference.
   }
@@ -242,6 +250,7 @@ export function applyUniversalCodeTheme(theme: UniversalCodeThemePreference, per
       syncGlassVariables(readUniversalCodeGlassSettings());
     } else if (root.dataset.universalCodeGlassMode) {
       delete root.dataset.universalCodeGlassMode;
+      root.removeAttribute("data-mist-artwork");
       root.style.removeProperty("--mist-opacity");
       root.style.removeProperty("--mist-depth");
       root.style.removeProperty("--mist-image-opacity");

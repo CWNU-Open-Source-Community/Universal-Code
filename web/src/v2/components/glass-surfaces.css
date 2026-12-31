@@ -1,0 +1,161 @@
+/* Portals live under body, outside the workbench. Scope the material to the
+   theme so switching themes also restyles an already open menu or dialog. */
+:root[data-universal-code-theme="glass"] {
+  --mist-inset: clamp(6px, 1.4vmin, 16px);
+  --mist-corner: clamp(16px, 3.5vmin, 24px);
+
+  /* Frost the scroll viewport once. Long settings and history lists should
+     not create a backdrop layer as tall as the entire document. */
+  :is(.v2-page-scroll, .v2-resource-page) {
+    max-height: calc(100% - 2 * var(--mist-inset));
+    width: calc(100% - 2 * var(--mist-inset));
+    margin: var(--mist-inset) auto;
+    border: 1px solid var(--mist-rim);
+    border-radius: var(--mist-corner);
+    background: var(--mist-panel);
+    backdrop-filter: var(--mist-filter);
+    box-shadow: var(--mist-shadow);
+  }
+
+  .v2-page-scroll {
+    height: auto;
+    max-width: calc(var(--v2-content-width) + 8rem);
+    scroll-padding-block: 20px;
+  }
+  .v2-history-page { max-width: var(--v2-content-width); }
+  .v2-page-column { padding-block: clamp(20px, 4cqi, 36px) 40px; }
+  .v2-resource-page { overflow: hidden; }
+
+  /* Keep group labels and form rows on the same plane. Only the selected
+     destination and items that open a collection get a raised edge. */
+  :is(.v2-settings-nav, .v2-settings-archive) button[aria-current="page"] {
+    color: var(--v2-selection-ink);
+    background: var(--v2-selection);
+    box-shadow: inset 0 0 0 1px var(--mist-rim);
+  }
+  :is(.v2-history-collections, .v2-record-list:not(:empty)) {
+    border: 1px solid var(--v2-border);
+    border-radius: var(--universal-code-radius-panel);
+    background: var(--v2-control);
+    padding: 4px;
+  }
+  .v2-history-collections button > svg:first-child { color: var(--v2-accent); }
+  .v2-shortcut-search { flex-wrap: wrap; }
+  .v2-shortcut-search label { flex-basis: 13rem; }
+  .v2-shortcut-search button { margin-inline-start: auto; }
+
+  /* Keep the illustration sharp outside the panel. A second full-screen
+     backdrop filter would also prevent the inner glass sampling the page. */
+  :is(
+    .v2-overlay, .v2-detail-backdrop, .v2-drawer-backdrop, .v2-change-overlay,
+    .v2-queue-details-overlay, .v2-context-overlay, .v2-plan-overlay, .v2-preview-overlay,
+    .desktop-dialog-backdrop, .command-palette-backdrop
+  ) {
+    background: rgb(5 9 21 / 40%);
+    backdrop-filter: none;
+  }
+  :is(.v2-high-risk-overlay, .v2-image-overlay) {
+    background: rgb(5 9 21 / 60%);
+    backdrop-filter: none;
+  }
+
+  :is(
+    .v2-dialog, .v2-settings-dialog, .v2-high-risk-dialog, .v2-image-dialog,
+    .v2-queue-details-dialog, .v2-change-dialog, .v2-thread-plan,
+    .desktop-dialog, .command-palette,
+    .v2-detail-drawer, .v2-workspace-dock, .v2-thread-context, :where(.v2-preview-overlay) > .v2-app-preview,
+    .v2-project-card, .v2-thread-menu, .v2-sidebar-customize-popover, .v2-pinned-projects-menu,
+    .v2-resource-menu, .v2-link-preview, .v2-workspace-add-menu, .v2-queue-menu, .v2-approval-menu,
+    .v2-composer-add-menu, .v2-prompt-command-menu, .v2-file-path-suggestions,
+    .v2-model-route-popover, .v2-permission-popover, .v2-network-popover, .v2-run-network-popover,
+    .composer-popover, .context-meter-popover, .v2-toast
+  ) {
+    background: var(--mist-popover);
+    backdrop-filter: var(--mist-filter);
+    border-color: var(--mist-rim);
+    box-shadow: var(--mist-shadow);
+    border-radius: var(--universal-code-radius-panel);
+  }
+  :is(
+    .v2-dialog, .v2-settings-dialog, .v2-high-risk-dialog, .v2-image-dialog,
+    .v2-queue-details-dialog, .v2-change-dialog, .v2-thread-plan,
+    .desktop-dialog, .command-palette
+  ) { border-radius: var(--mist-corner); }
+  :is(.v2-dialog, .v2-settings-dialog, .v2-page-column) :is(input, textarea)::placeholder {
+    color: var(--v2-muted);
+    opacity: .9;
+  }
+  :is(.v2-thread-project-dialog, .v2-text-attachment-dialog) {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .v2-thread-project-dialog-body label { min-width: 0; }
+  :is(.v2-thread-menu, .v2-workspace-add-menu) {
+    max-height: min(60dvh, 28rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Inset only modal drawers. Docked panes share their left boundary with a
+     resize handle and may contain a native child view with fixed bounds. */
+  :is(.v2-detail-backdrop, .v2-drawer-backdrop, .v2-context-overlay, .v2-preview-overlay) {
+    padding: var(--mist-inset);
+  }
+  :is(.v2-detail-backdrop, .v2-drawer-backdrop, .v2-context-overlay, .v2-preview-overlay)
+    > :is(.v2-detail-drawer, .v2-workspace-dock, .v2-thread-context, .v2-app-preview) {
+    height: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--mist-rim);
+    border-radius: var(--mist-corner);
+  }
+  :is(.v2-detail-drawer, .v2-workspace-dock).is-docked {
+    isolation: isolate;
+    border-color: transparent;
+    border-radius: var(--mist-corner);
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  :is(.v2-detail-drawer, .v2-workspace-dock).is-docked::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: 0;
+    border: 1px solid var(--mist-rim);
+    border-radius: inherit;
+    background: var(--mist-panel);
+    backdrop-filter: var(--mist-filter);
+    box-shadow: var(--mist-shadow);
+  }
+  .v2-workspace-dock.is-docked:not(.is-full-view)::before {
+    left: var(--v2-workspace-resize-width);
+  }
+  .v2-workspace-tabbar {
+    background: var(--v2-control);
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
+  :is(.v2-workspace-dock-body, .v2-file-drawer-body, .v2-terminal-drawer-body) {
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+  /* Opaque sticky bars separate action labels from text passing beneath. */
+  :is(.v2-thread-context, .v2-app-preview, .v2-file-picker) > header,
+  .v2-model-editor .v2-provider-actions {
+    background: var(--universal-code-surface-solid);
+    backdrop-filter: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.v2-page-scroll, .v2-resource-page, .v2-workspace-add-menu) {
+      animation: universal-code-surface-appear var(--universal-code-motion-disclosure) var(--universal-code-ease-out);
+    }
+    .v2-detail-backdrop > .v2-workspace-dock,
+    .v2-preview-overlay > .v2-app-preview {
+      animation: v2-drawer-appear 230ms var(--universal-code-ease-out);
+    }
+  }
+}

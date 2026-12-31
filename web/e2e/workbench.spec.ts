@@ -31,7 +31,8 @@ async function record(timings: Timing[], info: TestInfo) {
 async function connect(page: Page) {
   await page.goto(origin());
   await reconnect(page);
-  await page.getByRole("button", { name: "新对话", exact: true }).click();
+  const dock = page.getByRole("button", { name: "新建对话", exact: true });
+  await dock.or(page.getByRole("button", { name: "新对话", exact: true })).first().click();
   await expect(page.getByRole("textbox", { name: "开始新对话" })).toBeVisible();
   // These command journeys use exact plain-text sentinels for their offline
   // provider. Exercise the supported source mode; rich editing has its own tests.
@@ -368,6 +369,64 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await expect(draft).toHaveValue("保留这段草稿");
 });
 
+test("Mist docks the toolbar on either side and keeps the draft while folded", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  await connect(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const rail = page.getByRole("navigation", { name: "悬浮工具栏" });
+  const draft = page.getByRole("textbox", { name: "开始新对话" });
+  const search = page.getByRole("searchbox", { name: "搜索对话" });
+  const sidebar = button("项目与对话");
+  await expect(sidebar).toHaveAttribute("aria-expanded", "false");
+  await draft.fill("保留未发送的任务");
+  const url = page.url();
+  const start = (await button("浏览历史记录").boundingBox())!;
+  await page.mouse.move(start.x + 10, start.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(1240, 350, { steps: 6 });
+  await page.mouse.up();
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await rail.boundingBox())!.x).toBeGreaterThan(1100);
+  await expect(page).toHaveURL(url);
+  await expect(draft).toHaveValue("保留未发送的任务");
+  await button("收起到悬浮栏").click();
+  await expect(page.locator(".v2-shell-body")).toHaveAttribute("inert", "");
+  await page.setViewportSize({ width: 84, height: 344 });
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await expect(button("展开工作台")).toBeInViewport({ ratio: 1 });
+  await expect(button("移动悬浮栏")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("mist-floating.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(draft).toHaveValue("保留未发送的任务");
+  await button("收起到悬浮栏").click();
+  await button("搜索全部对话").click();
+  await expect(search).toBeFocused();
+  await sidebar.click();
+  await expect(search).toBeHidden();
+  await expect(sidebar).toHaveAttribute("aria-expanded", "true");
+  await expect(draft).toHaveValue("保留未发送的任务");
+  await page.reload();
+  await reconnect(page);
+  await expect.poll(async () => (await rail.boundingBox())?.x).toBeGreaterThan(1100);
+  await button("移动悬浮栏").press("Home");
+  await expect.poll(async () => (await rail.boundingBox())!.x).toBeLessThan(30);
+  await page.setViewportSize({ width: 720, height: 900 });
+  await expect(rail).toHaveCount(0);
+  await expect(button("显示侧栏")).toBeVisible();
+  await page.setViewportSize({ width: 721, height: 900 });
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await sidebar.click();
+  await sidebar.click();
+  await button("背景与外观").click();
+  await button("浅色").click();
+  await expect(button("常规")).toBeVisible();
+  await button("雾透").click();
+  await button("返回应用").click();
+  await expect(sidebar).toHaveAttribute("aria-expanded", "false");
+});
+
 test("Mist keeps its local image and material settings across reload without tinting other themes", async ({ page }, info) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const root = page.locator("html");
@@ -393,8 +452,7 @@ test("Mist keeps its local image and material settings across reload without tin
   }
   await page.screenshot({ path: info.outputPath("mist-appearance.png"), animations: "disabled" });
 
-  // The depth control affects the fine strokes and controls only. A second
-  // opaque layer here would hide the desktop even with opacity near zero.
+  // Panel depth must not change the opacity of the entire window.
   const shell = page.locator(".v2-shell");
   await slider("深度").press("Home");
   await expect(slider("深度")).toHaveValue("0");
@@ -403,7 +461,12 @@ test("Mist keeps its local image and material settings across reload without tin
   await expect(slider("深度")).toHaveValue("100");
   await expect(panel).not.toHaveCSS("border-top-color", low);
   await expect(shell).toHaveCSS("background-color", "rgba(48, 52, 56, 0.2)");
+  const artwork = panel.getByRole("switch", { name: "星夜壁纸" });
+  await expect(artwork).toBeChecked();
+  await expect.poll(image).toContain("mist-night");
+  await artwork.click();
   await expect.poll(image).toBe("none");
+  await artwork.click();
   expect(await shell.evaluate(el => getComputedStyle(el, "::after").content)).toBe("none");
   await slider("玻璃").press("Home");
   await expect(shell).toHaveCSS("background-color", "rgba(48, 52, 56, 0)");
@@ -411,9 +474,12 @@ test("Mist keeps its local image and material settings across reload without tin
 
   await style.selectOption("mica-alt");
   await button("透明").click();
+  await expect(artwork).toBeDisabled();
+  await expect.poll(image).toBe("none");
   await expect(style).toBeDisabled();
   await expect(root).toHaveAttribute("data-universal-code-glass-mode", "transparent");
   await panel.getByRole("button", { name: "系统", exact: true }).click();
+  await expect.poll(image).toContain("mist-night");
   await expect(style).toHaveValue("mica-alt");
   await slider("玻璃").press("ArrowRight");
   await expect(slider("玻璃")).toHaveValue("21");
@@ -451,7 +517,7 @@ test("Mist keeps its local image and material settings across reload without tin
   await expect(style).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("mist-narrow.png"), animations: "disabled" });
   await button("移除图片").click();
-  await expect.poll(image).toBe("none");
+  await expect.poll(image).toContain("mist-night");
   await expect(slider("图片不透明度")).toBeHidden();
   await button("重置玻璃").click();
   await button("重置深度").click();
@@ -461,8 +527,10 @@ test("Mist keeps its local image and material settings across reload without tin
   await expect(slider("深度")).toHaveValue("11");
   await page.setViewportSize({ width: 1280, height: 800 });
   await button("返回应用").click();
-  await button("新对话").click();
+  await button("新建对话").click();
   await expect(page.locator(".v2-composer-surface")).toHaveCSS("backdrop-filter", "none");
+  await expect.poll(() => page.locator(".v2-composer-surface").evaluate(el =>
+    getComputedStyle(el, "::before").backdropFilter)).toContain("blur(");
   await page.screenshot({ path: info.outputPath("mist-composer.png"), animations: "disabled" });
   await button("接入项目").click();
   const dialog = page.getByRole("dialog", { name: "创建项目" });
