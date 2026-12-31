@@ -401,11 +401,7 @@ func Build(threadID string, source []Source) ([]Item, error) {
 }
 
 func projectOperatorMessage(source Source) Item {
-	detail := strings.TrimSpace(redact.String(source.OperatorContent))
-	if utf8.RuneCountInString(detail) > runactivity.MaxDetailRunes {
-		runes := []rune(detail)
-		detail = string(runes[:runactivity.MaxDetailRunes-1]) + "…"
-	}
+	detail := runactivity.ClipDetail(redact.String(source.OperatorContent))
 	title := "用户消息已排队"
 	stage := StageStarted
 	instructionAuthorized := true

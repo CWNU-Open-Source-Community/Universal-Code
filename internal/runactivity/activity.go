@@ -1113,11 +1113,13 @@ func cleanLabel(value string) string {
 }
 
 func cleanDetail(value string) string {
-	value = strings.TrimSpace(redact.String(value))
+	value = redact.String(value)
 	if value == "" || !utf8.ValidString(value) {
 		return ""
 	}
-	value = strings.Map(func(current rune) rune {
+	// Each control is replaced by exactly one rune, so clipping first
+	// avoids transforming text that cannot appear in the activity.
+	return strings.Map(func(current rune) rune {
 		if current == '\n' || current == '\t' {
 			return current
 		}
@@ -1125,12 +1127,33 @@ func cleanDetail(value string) string {
 			return '�'
 		}
 		return current
-	}, value)
-	runes := []rune(value)
-	if len(runes) > MaxDetailRunes {
-		runes = append(runes[:MaxDetailRunes-1], '…')
+	}, ClipDetail(value))
+}
+
+// ClipDetail trims an already redacted message and includes the ellipsis in
+// the display budget. An exact fit retains its last rune.
+func ClipDetail(value string) string {
+	detail := strings.TrimSpace(value)
+	if len(detail) > MaxDetailRunes {
+		count, last := 0, 0
+		for offset := range detail {
+			if count == MaxDetailRunes {
+				prefix := detail[:last]
+				// Queued messages historically replace invalid bytes only on truncation.
+				if !utf8.ValidString(prefix) {
+					prefix = string([]rune(prefix))
+				}
+				return prefix + "…"
+			}
+			count++
+			last = offset
+		}
 	}
-	return strings.TrimSpace(string(runes))
+	// Whitespace can surround a short message in a much larger buffer.
+	if len(value) > MaxDetailRunes*utf8.UTFMax {
+		return strings.Clone(detail)
+	}
+	return detail
 }
 
 func cleanStatus(value string) string {
