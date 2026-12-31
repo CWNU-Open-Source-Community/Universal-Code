@@ -504,6 +504,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         }} type="button">{t("编写下一条", "Write next message")}</button>
       </div>}
       <MarkdownInput label={threadID ? t("继续对话", "Continue conversation") : t("开始新对话", "Start a new conversation")} disabled={disabled}
+        sharedPlainDraft={!managedDraft && draft === undefined}
         onChange={(next) => { promptHistory.cancel(); setContent(next); setError(null); }} onSubmit={() => void submit()}
         onHistoryNavigate={promptHistory.navigate} onHistoryCancel={promptHistory.cancel}
         filePaths={workspaceID && client.hasEvidenceAttachment && !attachmentsDisabled && !fileReferenceUnavailableReason &&
