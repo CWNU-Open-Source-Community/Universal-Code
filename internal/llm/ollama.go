@@ -73,11 +73,19 @@ type OllamaProvider struct {
 	client               *http.Client
 	defaultStreamTimeout bool
 
-	mu     sync.RWMutex
-	models map[string]ollamaModelState
+	mu                sync.RWMutex
+	models            map[string]ollamaModelState
+	catalogGeneration uint64
 }
 
 type ollamaModelState struct {
+	digest     string
+	generation uint64
+	// Keep the latest explicit tag observation separate from the effective
+	// capability state: a successful show may replace the latter.
+	tagCapsKnown  bool
+	tagCaps       ollamaCapabilities
+	probedCaps    bool
 	known         bool
 	tools         bool
 	vision        bool
@@ -110,8 +118,8 @@ func NewOllamaProvider(config OllamaConfig) (*OllamaProvider, error) {
 func (p *OllamaProvider) Name() string { return p.name }
 
 // ListModels reads the daemon tag list. The per-model capabilities field marks
-// a model as probed: models whose capabilities are absent stay unknown and
-// therefore report no capability until ProbeModel observes /api/show.
+// a model as probed. A sparse tag row may keep non-tool metadata from an
+// explicit probe only for the same name and complete manifest digest.
 func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.endpoint("/api/tags"), nil)
 	if err != nil {
@@ -134,9 +142,10 @@ func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	}
 	var payload struct {
 		Models []struct {
-			Name         string    "json:\"name\""
-			Model        string    "json:\"model\""
-			Capabilities *[]string "json:\"capabilities\""
+			Name         string                "json:\"name\""
+			Model        string                "json:\"model\""
+			Digest       json.RawMessage       "json:\"digest\""
+			Capabilities ollamaTagCapabilities "json:\"capabilities\""
 		} "json:\"models\""
 		Error string "json:\"error\""
 	}
@@ -151,32 +160,87 @@ func (p *OllamaProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 		return nil, ollamaProtocolError(p.name, "returned an invalid model list")
 	}
 	models := make([]ModelInfo, 0, len(payload.Models))
-	seen := make(map[string]struct{}, len(payload.Models))
+	next := make(map[string]ollamaModelState, len(payload.Models))
 	p.mu.Lock()
+	generation := p.catalogGeneration + 1
 	for _, item := range payload.Models {
 		id, err := normalizeOllamaModel(item.Name)
 		if err != nil {
 			p.mu.Unlock()
 			return nil, ollamaProtocolError(p.name, "returned an invalid model identifier")
 		}
-		if _, exists := seen[id]; exists {
+		if _, exists := next[id]; exists {
 			continue
 		}
-		seen[id] = struct{}{}
-		state := ollamaModelState{known: item.Capabilities != nil}
-		if item.Capabilities != nil {
-			capabilities := normalizeOllamaCapabilities(*item.Capabilities)
-			state.tools = capabilities.tools
-			state.vision = capabilities.vision
+		state := ollamaModelState{digest: ollamaManifestDigest(item.Digest), generation: generation}
+		if item.Model != "" && item.Model != id {
+			state.digest = "" // contradictory names do not bind probe metadata
 		}
-		p.models[id] = state
+		prev := p.models[id]
+		if item.Capabilities.values != nil {
+			state.tagCapsKnown = true
+			state.tagCaps = normalizeOllamaCapabilities(item.Capabilities.values)
+			state.known, state.tools, state.vision = true, state.tagCaps.tools, state.tagCaps.vision
+		}
+		if state.digest != "" && state.digest == prev.digest {
+			// tags does not carry a context window. Only the same installed
+			// version can retain the bounded value obtained from show.
+			state.contextLength = prev.contextLength
+			if !item.Capabilities.present {
+				state.generation = prev.generation
+				state.probedCaps = prev.probedCaps
+				if prev.probedCaps {
+					state.known, state.vision = true, prev.vision
+				}
+			} else if state.tagCapsKnown && prev.tagCapsKnown && state.tagCaps == prev.tagCaps {
+				// The same authoritative observation does not invalidate an
+				// in-flight show. Do not carry the old probe's capability bits:
+				// this explicit tag array remains authoritative for this row.
+				state.generation = prev.generation
+			}
+		}
+		next[id] = state
 		models = append(models, ModelInfo{
 			ID: id, DisplayName: id, Provider: p.name,
 			Capabilities: ollamaModelCapabilityList(state),
 		})
 	}
+	// Publish only a complete valid snapshot; forgotten tags cannot donate
+	// probe metadata to a later installation bearing the same name.
+	p.models, p.catalogGeneration = next, generation
 	p.mu.Unlock()
 	return models, nil
+}
+
+// A missing capabilities field differs from an explicitly null field: the
+// latter must retain the original fail-closed behavior, not replay a probe.
+type ollamaTagCapabilities struct {
+	present bool
+	values  []string
+}
+
+func (c *ollamaTagCapabilities) UnmarshalJSON(raw []byte) error {
+	c.present = true
+	return json.Unmarshal(raw, &c.values)
+}
+
+// Treat the manifest ID as an opaque version, not as something to verify.
+// Unknown shapes remain listable but are not a basis for carrying state.
+func ollamaManifestDigest(raw json.RawMessage) string {
+	var value string
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	value = strings.TrimPrefix(value, "sha256:")
+	if len(value) != 64 {
+		return ""
+	}
+	for _, c := range value {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return ""
+		}
+	}
+	return value
 }
 
 // ProbeModel observes /api/show for one exact model and records the daemon's
@@ -187,6 +251,12 @@ func (p *OllamaProvider) ProbeModel(ctx context.Context, model string) (OllamaMo
 	if err != nil {
 		return OllamaModelProbe{}, ollamaLocalError(p.name, "could not normalize the probed model")
 	}
+	// show is addressed by a mutable tag and does not return its manifest ID.
+	// Discard a response that crosses an observed replacement of that tag.
+	p.mu.RLock()
+	start := p.models[model].generation
+	catalogAtStart := p.catalogGeneration
+	p.mu.RUnlock()
 	body, err := json.Marshal(map[string]any{"model": model, "verbose": false})
 	if err != nil {
 		return OllamaModelProbe{}, ollamaLocalError(p.name, "could not encode the probe request")
@@ -229,10 +299,15 @@ func (p *OllamaProvider) ProbeModel(ctx context.Context, model string) (OllamaMo
 		ContextLength: contextLength,
 	}
 	p.mu.Lock()
-	p.models[model] = ollamaModelState{
-		known: true, tools: capabilities.tools, vision: capabilities.vision,
-		contextLength: contextLength,
+	state := p.models[model]
+	if state.generation != start || (start == 0 && p.catalogGeneration != catalogAtStart) {
+		p.mu.Unlock()
+		return OllamaModelProbe{}, ollamaLocalError(p.name, "model catalog changed during probe")
 	}
+	state.probedCaps = payload.Capabilities != nil
+	state.known, state.tools, state.vision = true, capabilities.tools, capabilities.vision
+	state.contextLength = contextLength
+	p.models[model] = state
 	p.mu.Unlock()
 	return probe, nil
 }
