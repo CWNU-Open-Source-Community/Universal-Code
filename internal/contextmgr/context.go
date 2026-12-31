@@ -337,46 +337,39 @@ func EstimateMessageTokens(role, content string) int {
 	return saturatingTokenAdd(4+EstimateTokens(role), EstimateTokens(content))
 }
 
+// EstimateTokens charges each ASCII run the greater of its field count or its
+// rounded-up byte length divided by four. Non-ASCII bytes are deliberately
+// charged individually, including malformed UTF-8, to keep the estimate
+// conservative when the model tokenizer is unknown.
 func EstimateTokens(value string) int {
-	if value == "" {
-		return 0
-	}
-	// ASCII prose is usually close to four characters per token. Unknown model
-	// tokenizers are much less predictable for CJK, emoji, and other Unicode,
-	// so count each non-ASCII UTF-8 byte as one token. This intentionally
-	// overestimates some models instead of allowing multilingual prompts to
-	// overflow a provider context window.
 	tokens := 0
-	for len(value) > 0 {
-		asciiEnd := 0
-		for asciiEnd < len(value) && value[asciiEnd] < utf8.RuneSelf {
-			asciiEnd++
+	for i := 0; i < len(value); {
+		start := i
+		words := 0
+		inWord := false
+		for i < len(value) && value[i] < utf8.RuneSelf {
+			b := value[i]
+			// The ASCII subset of unicode.IsSpace, used by strings.Fields.
+			isWord := b != ' ' && (b < '\t' || b > '\r')
+			if isWord && !inWord {
+				words++
+			}
+			inWord = isWord
+			i++
 		}
-		if asciiEnd > 0 {
-			tokens = saturatingTokenAdd(tokens, estimateASCIITokens(value[:asciiEnd]))
-			value = value[asciiEnd:]
-			continue
+		if n := i - start; n != 0 {
+			tokens += max(words, (n+3)/4)
 		}
-		_, size := utf8.DecodeRuneInString(value)
-		if size <= 0 {
-			size = 1
-		}
-		tokens = saturatingTokenAdd(tokens, size)
-		value = value[size:]
-	}
-	return tokens
-}
 
-func estimateASCIITokens(value string) int {
-	if value == "" {
-		return 0
+		start = i
+		for i < len(value) && value[i] >= utf8.RuneSelf {
+			i++
+		}
+		tokens += i - start
 	}
-	words := len(strings.Fields(value))
-	byChars := (len(value) + 3) / 4
-	if words > byChars {
-		return words
-	}
-	return byChars
+	// No intermediate sum can exceed len(value): the charge for each run
+	// is at most the number of bytes we have already consumed.
+	return tokens
 }
 
 func saturatingTokenAdd(current int, addition int) int {
