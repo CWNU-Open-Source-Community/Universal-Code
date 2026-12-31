@@ -1,5 +1,6 @@
 import type { APIClient } from "../api/client";
 import type { ThreadSavedMessageView, ThreadTranscriptItemView } from "../api/types";
+import { throwIfAborted } from "../lib/abort";
 import type { LocaleText } from "../lib/locale";
 import { projectThreadNarrative, type NarrativeEntry } from "./projection/narrative";
 
@@ -20,10 +21,11 @@ export async function readThreadExport(client: Pick<APIClient, "get" | "getPage"
   const cursors = new Set<string>();
   let cursor = "";
   do {
-    signal.throwIfAborted();
+    throwIfAborted(signal);
     if (cursors.has(cursor)) throw new Error(t("聊天历史分页重复，请重新导出。", "Conversation history repeated a page. Try exporting again."));
     cursors.add(cursor);
     const page = await client.getPage<ThreadTranscriptItemView>(`${path}/transcript`, { limit: 100 }, cursor, signal);
+    throwIfAborted(signal);
     if (page.page.truncated) throw new Error(t("聊天历史未完整读取，请重新导出。", "Conversation history could not be read in full. Try exporting again."));
     for (const item of page.items) {
       if (item.durable && !item.provisional && !items.has(item.id)) items.set(item.id, item);
@@ -40,16 +42,17 @@ export async function readThreadExport(client: Pick<APIClient, "get" | "getPage"
   const messages = ordered.filter((item) => visible.has(item.id));
   const savedBodies = new Map<string, string>();
   for (let offset = 0; offset < messages.length; offset += 4) {
-    signal.throwIfAborted();
+    throwIfAborted(signal);
     await Promise.all(messages.slice(offset, offset + 4).map(async (item) => {
       const saved = await client.get<ThreadSavedMessageView>(`${path}/messages/${encodeURIComponent(item.id)}`, {}, signal);
+      throwIfAborted(signal);
       if (saved.message_id !== item.id || typeof saved.content !== "string") {
         throw new Error(t("完整消息身份不匹配，请重新导出。", "A saved message did not match the conversation. Try exporting again."));
       }
       savedBodies.set(item.id, saved.content);
     }));
   }
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   const savedText = (id: string) => {
     const text = savedBodies.get(id);
     if (text === undefined) throw new Error(t("完整消息身份不匹配，请重新导出。", "A saved message did not match the conversation. Try exporting again."));

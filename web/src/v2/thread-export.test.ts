@@ -209,6 +209,36 @@ it.each(["repeated", "truncated"])("rejects %s pagination instead of exporting a
   expect(get).not.toHaveBeenCalled();
 });
 
+it("exports or cancels on WebView2 without AbortSignal.throwIfAborted", async () => {
+  const controller = new AbortController();
+  Object.defineProperties(controller.signal, { throwIfAborted: { value: undefined }, reason: { value: undefined } });
+  const getPage = vi.fn(async () => page([item("one", 1)]));
+  const get = vi.fn(async () => ({ message_id: "one", content: "Body" }));
+  const read = () => readThreadExport(clientOf(getPage, get), "thread-1", controller.signal, t);
+  expect((await read())[0].text).toBe("Body");
+  get.mockImplementationOnce(async () => {
+    controller.abort();
+    return { message_id: "one", content: "Late body" };
+  });
+  await expect(read()).rejects.toMatchObject({ name: "AbortError" });
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+it.each(["page", "body"])("preserves the cancellation reason over a late invalid %s", async (step) => {
+  const controller = new AbortController();
+  const reason = new Error("Stopped export");
+  const getPage = vi.fn(async () => {
+    if (step === "page") controller.abort(reason);
+    return { ...page([item("one", 1)]), page: { limit: 100, truncated: step === "page" } };
+  });
+  const get = vi.fn(async () => {
+    controller.abort(reason);
+    return { message_id: "other", content: "Mismatched" };
+  });
+  await expect(readThreadExport(clientOf(getPage, get), "t", controller.signal, t)).rejects.toBe(reason);
+  expect(get).toHaveBeenCalledTimes(step === "page" ? 0 : 1);
+});
+
 it("rejects a mismatched saved body and respects cancellation", async () => {
   const getPage = vi.fn(async () => page([item("first", 1)]));
   const get = vi.fn(async () => ({ message_id: "another", content: "wrong conversation" }));

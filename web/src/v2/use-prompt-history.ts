@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { APIClient } from "../api/client";
 import type { ThreadSavedMessageView, ThreadTranscriptItemView } from "../api/types";
+import { throwIfAborted } from "../lib/abort";
 import { localUIMessage } from "../lib/local-ui-message";
 import { useLocale, type LocaleText } from "../lib/locale";
 import { projectThreadNarrative } from "./projection/narrative";
@@ -25,12 +26,12 @@ export function newPromptHistoryIndex(): PromptHistoryIndex {
 export async function readPromptHistoryThrough(client: Pick<APIClient, "getPage">, threadID: string,
   signal: AbortSignal, t: LocaleText, index: PromptHistoryIndex, target: number): Promise<string | undefined> {
   while (index.ids.length <= target) {
-    signal.throwIfAborted();
+    throwIfAborted(signal);
     if (index.end === "complete") return undefined;
     if (index.end === "truncated") throw new Error(t("已达到历史读取上限，无法读取更早的输入。", "Earlier prompts are beyond the history reading limit."));
     const cursor = index.cursor;
     const page = await client.getPage<ThreadTranscriptItemView>(`/threads/${encodeURIComponent(threadID)}/transcript`, { limit: 100 }, cursor, signal);
-    signal.throwIfAborted();
+    throwIfAborted(signal);
     const next = page.page.next_cursor ?? "";
     // Keep this cursor retryable when a transient response would loop. Do
     // not commit IDs or advance the frontier until the page is consistent.
@@ -100,10 +101,17 @@ export function usePromptHistory({ client, threadID, scope, value, blocked, appl
       owner.current = session;
     }
     const target = session.index + (direction === "older" ? 1 : -1);
-    if (direction === "newer" && (target < 0 || session.loading)) {
+    if (direction === "newer" && target < 0) {
       apply(session.original, session.expected); cancel(); return true;
     }
-    if (session.loading) return true;
+    if (session.loading) {
+      if (direction === "older") return true;
+      // Step back from the last displayed prompt. Share the confirmed pages
+      // and bodies, but isolate the pending request's cleanup from this step.
+      session.abort.abort();
+      session = { ...session, abort: new AbortController() };
+      owner.current = session;
+    }
     session.loading = true;
     setNotice({ owner, text: t("正在读取历史输入…", "Reading prompt history…") });
     const current = session;
@@ -119,6 +127,7 @@ export function usePromptHistory({ client, threadID, scope, value, blocked, appl
       let text = current.bodies.get(id);
       if (text === undefined) {
         const saved = await client.get<ThreadSavedMessageView>(`/threads/${encodeURIComponent(threadID)}/messages/${encodeURIComponent(id)}`, {}, current.abort.signal);
+        throwIfAborted(current.abort.signal);
         if (saved.message_id !== id || typeof saved.content !== "string" || !saved.content.trim()) {
           throw new Error(t("历史输入原文不可用，请重试。", "The original prompt is unavailable. Try again."));
         }

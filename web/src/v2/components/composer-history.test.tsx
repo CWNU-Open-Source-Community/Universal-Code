@@ -95,6 +95,33 @@ it.each([true, false])("recalls complete saved prompts and restores the managed 
   expect(test.submit).not.toHaveBeenCalled();
 });
 
+it.each([true, false])("steps back one prompt during a pending older page in plain mode %s", async (plain) => {
+  const { get, getPage } = setup(plain);
+  const loadPage = getPage.getMockImplementation()!;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  getPage.mockImplementationOnce(async (...args) => {
+    const first = await loadPage(...args);
+    return { ...first, page: { ...first.page, next_cursor: "older" } };
+  }).mockImplementationOnce(async () => {
+    await pending;
+    return { items: [], page: { limit: 100, next_cursor: "" }, requestID: "2" };
+  });
+  selection("start"); key("ArrowUp");
+  await waitFor(() => expect(screen.getByTestId("draft").textContent).toBe(newest));
+  selection("start"); key("ArrowUp");
+  await waitFor(() => expect(screen.getByTestId("draft").textContent).toBe("Older input"));
+  selection("start"); key("ArrowUp");
+  expect(getPage).toHaveBeenCalledTimes(2);
+  selection("end"); key("ArrowDown");
+  expect(screen.getByTestId("draft").textContent).toBe(newest);
+  await act(async () => { release(); });
+  expect(screen.getByText(/历史输入 1 \/ 2\+/)).toBeInTheDocument();
+  expect(get).toHaveBeenCalledTimes(2);
+  selection("end"); key("ArrowDown");
+  expect(screen.getByTestId("draft")).toBeEmptyDOMElement();
+});
+
 it.each([true, false])("recalls the newest saved body without waiting for an older page in plain mode %s", async (plain) => {
   const test = setup(plain, newest, true);
   selection("start"); key("ArrowUp");
