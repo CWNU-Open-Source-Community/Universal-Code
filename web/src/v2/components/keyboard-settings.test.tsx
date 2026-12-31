@@ -233,3 +233,72 @@ it("does not trap Tab during recording and leaves custom shortcuts intact when c
   expect(record).toHaveTextContent("Ctrl+K");
   expect(screen.queryByRole("button", { name: "Reset all shortcuts" })).toBeNull();
 });
+
+function layoutKey(key: string, altGraph: boolean, overrides: KeyboardEventInit = {}) {
+  return new KeyboardEvent("keydown", {
+    key, code: "KeyQ", ctrlKey: true, altKey: true, modifierAltGraph: altGraph,
+    bubbles: true, cancelable: true, ...overrides,
+  });
+}
+
+it.each(["@", "ḍ̇", "Dead"])("leaves AltGraph text (%s) to the focused editor, not its physical-key shortcut", (key) => {
+  saveChatPreferences({ shortcuts: { search: "Mod+Alt+Q" } });
+  const search = vi.fn();
+  render(<Commands search={search} />);
+  const input = screen.getByRole("searchbox", { name: "Search shortcuts" });
+  input.focus();
+  const text = layoutKey(key, true);
+  expect(text.getModifierState("AltGraph")).toBe(true);
+  fireEvent(input, text);
+  expect(text.defaultPrevented).toBe(false);
+  expect(search).not.toHaveBeenCalled();
+  const shortcut = layoutKey("q", false);
+  fireEvent(input, shortcut);
+  expect(shortcut.defaultPrevented).toBe(true);
+  expect(search).toHaveBeenCalledOnce();
+});
+
+it("does not save AltGraph text as a binding or discard the next ordinary Ctrl+Alt chord", () => {
+  render(<Commands search={vi.fn()} />);
+  const button = screen.getByRole("button", { name: "Change shortcut for Search chats" });
+  fireEvent.click(button);
+  const text = layoutKey("@", true);
+  fireEvent(button, text);
+  expect(text.defaultPrevented).toBe(false);
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(localStorage.getItem(chatPreferencesKey)).toBeNull();
+  fireEvent(button, layoutKey("q", false));
+  expect(button).toHaveTextContent("Ctrl+Alt+Q");
+  expect(localStorage.getItem(chatPreferencesKey)).toContain('"search":"Mod+Alt+Q"');
+});
+
+it("keeps shortcut search listening through AltGraph text and still allows Tab to leave", () => {
+  render(<Commands search={vi.fn()} />);
+  const button = screen.getByRole("button", { name: "Record keys" });
+  const input = screen.getByRole("searchbox", { name: "Search shortcuts" });
+  fireEvent.click(button);
+  const text = layoutKey("@", true);
+  fireEvent(input, text);
+  expect(text.defaultPrevented).toBe(false);
+  expect(input).toHaveAttribute("readonly");
+  expect(input).toHaveValue("");
+  const tab = layoutKey("Tab", true, { code: "Tab" });
+  fireEvent(input, tab);
+  expect(tab.defaultPrevented).toBe(false);
+  expect(input).not.toHaveAttribute("readonly");
+  fireEvent.click(button);
+  fireEvent(input, layoutKey("q", false));
+  expect(input).toHaveValue("Ctrl+Alt+Q");
+  expect(input).not.toHaveAttribute("readonly");
+  expect(localStorage.getItem(chatPreferencesKey)).toBeNull();
+});
+
+it("keeps intentional Meta+Alt shortcuts distinct from AltGraph alone", () => {
+  saveChatPreferences({ shortcuts: { search: "Mod+Alt+Q" } });
+  const search = vi.fn();
+  render(<Commands search={search} />);
+  const chord = layoutKey("q", true, { ctrlKey: false, metaKey: true });
+  fireEvent(window, chord);
+  expect(search).toHaveBeenCalledOnce();
+  expect(chord.defaultPrevented).toBe(true);
+});
