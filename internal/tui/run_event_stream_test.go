@@ -80,6 +80,87 @@ func TestModelPollsDurableRunEventsAndStopsAtTerminalState(t *testing.T) {
 	}
 }
 
+func TestRunEventRefreshKeepsActivitySelectionsByIdentity(t *testing.T) {
+	view := runContext{
+		Found: true, Run: domain.Run{ID: "run", Status: domain.RunRunning},
+		WorkItems: []domain.WorkItem{{ID: "a", Title: "same"}, {ID: "b", Title: "same"}},
+		Notes:     []domain.Note{{ID: "a", Title: "same", Content: "first"}, {ID: "b", Title: "same", Content: "second"}},
+		ToolRounds: []domain.SupervisorToolRound{
+			{Turn: 2, AttemptID: "retry", Round: 1}, {Turn: 2, AttemptID: "original", Round: 1},
+		},
+	}
+	m := &Model{width: 80, height: 24, focus: focusTools, runContext: view, runStateStore: &midSnapshotTUIStore{}}
+	for _, tab := range []activityView{activityWork, activityRounds, activityNotes} {
+		m.setActivityView(tab)
+		m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	refresh := func() {
+		tick := runEventPollTickMsg{runID: view.Run.ID, afterSequence: view.EventSequence}
+		view.EventSequence++
+		m.Update(runEventPollResultMsg{tick: tick, changed: true, result: actionResult{runContext: view}})
+	}
+	view.WorkItems = append([]domain.WorkItem{{ID: "urgent", Priority: domain.WorkItemPriorityCritical}}, view.WorkItems...)
+	view.Notes = append([]domain.Note{{ID: "pinned", Pinned: true}}, view.Notes...)
+	view.ToolRounds = append([]domain.SupervisorToolRound{{Turn: 3, AttemptID: "new", Round: 1}}, view.ToolRounds...)
+	refresh()
+	if m.selectedWorkItem != 2 || m.selectedNote != 2 || m.selectedRound != 2 {
+		t.Fatalf("selection moved after insertion: work=%d note=%d round=%d", m.selectedWorkItem, m.selectedNote, m.selectedRound)
+	}
+	if body := m.renderNotes(40, 5); !strings.Contains(body, "second") || m.noteScroll != 2 || m.status != "selected b" {
+		t.Fatalf("note detail and notice disagree: %q, %q", body, m.status)
+	}
+
+	// Losing a row at the page boundary should clamp the selection and its notice together.
+	view.Notes = view.Notes[:2]
+	refresh()
+	if m.selectedNote != 1 || m.noteScroll != 1 || m.status != "selected a" {
+		t.Fatalf("lost note: index=%d scroll=%d status=%q", m.selectedNote, m.noteScroll, m.status)
+	}
+	m.status = "message queued at sequence 7"
+	view.Notes = nil
+	refresh()
+	if m.selectedNote != 0 || m.noteScroll != 0 || m.status != "message queued at sequence 7" {
+		t.Fatalf("empty notes changed an unrelated receipt: index=%d scroll=%d status=%q", m.selectedNote, m.noteScroll, m.status)
+	}
+}
+
+func TestRunActivityRefreshDistinguishesSelectedAndDefaultFirstRows(t *testing.T) {
+	view := runContext{
+		Found: true, Run: domain.Run{ID: "run"},
+		WorkItems:  []domain.WorkItem{{ID: "original"}},
+		Notes:      []domain.Note{{ID: "original"}, {ID: "other"}},
+		ToolRounds: []domain.SupervisorToolRound{{Turn: 1, AttemptID: "initial", Round: 1}},
+	}
+	m := &Model{runContext: view}
+	m.setActivityView(activityNotes)
+	m.SelectNextActivityItem()
+	m.SelectPreviousActivityItem()
+	m.setActivityView(activityWork)
+
+	view.WorkItems = append([]domain.WorkItem{{ID: "new"}}, view.WorkItems...)
+	view.Notes = append([]domain.Note{{ID: "new"}}, view.Notes...)
+	view.ToolRounds = append([]domain.SupervisorToolRound{{Turn: 2, AttemptID: "later", Round: 1}}, view.ToolRounds...)
+	m.applyActionResult(actionResult{runContext: view})
+	if m.selectedWorkItem != 1 || m.selectedNote != 1 || m.selectedRound != 0 {
+		t.Fatalf("current work=%d, explicitly selected note=%d, untouched round=%d", m.selectedWorkItem, m.selectedNote, m.selectedRound)
+	}
+}
+
+func TestRunActivitySelectionsDoNotFollowASuccessorRun(t *testing.T) {
+	view := runContext{
+		Found: true, Run: domain.Run{ID: "old"},
+		WorkItems:  []domain.WorkItem{{ID: "a"}, {ID: "b"}},
+		Notes:      []domain.Note{{ID: "a"}, {ID: "b"}},
+		ToolRounds: []domain.SupervisorToolRound{{Turn: 2, Round: 1}, {Turn: 1, Round: 1}},
+	}
+	m := &Model{runContext: view, selectedWorkItem: 1, workItemScroll: 1, selectedNote: 1, noteScroll: 1, selectedRound: 1, roundScroll: 1}
+	view.Run.ID = "new"
+	m.applyActionResult(actionResult{runContext: view})
+	if m.selectedWorkItem != 0 || m.workItemScroll != 0 || m.selectedNote != 0 || m.noteScroll != 0 || m.selectedRound != 0 || m.roundScroll != 0 {
+		t.Fatal("the successor Run inherited a selection or scroll offset")
+	}
+}
+
 func hasTUIEventType(values []events.Event, eventType string) bool {
 	for _, value := range values {
 		if value.Type == eventType {

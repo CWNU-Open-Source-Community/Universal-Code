@@ -105,9 +105,8 @@ func (m *Model) handleRunEventPollResult(msg runEventPollResultMsg) (tea.Model, 
 	}
 	m.eventPollError = false
 	if msg.changed {
-		status := m.status
+		msg.result.status = m.status
 		m.applyActionResult(msg.result)
-		m.status = status
 	}
 	if msg.terminal || m.runContext.Run.Terminal() {
 		return m, nil
