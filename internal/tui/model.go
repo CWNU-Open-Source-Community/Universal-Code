@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -2032,10 +2034,52 @@ func (m *Model) selectedEditStatus() string {
 
 func wrap(value string, width int) []string {
 	value = strings.TrimSpace(value)
-	if width <= 0 || ansi.StringWidth(value) <= width {
+	if width <= 0 || messageLineEnd(value, width) == len(value) {
 		return []string{value}
 	}
-	return strings.Split(ansi.Wrap(value, width, ""), "\n")
+	// Keep the soft breaks, but split any oversized rows before panel
+	// truncation. ansi.Wrap can leave a list hyphen past the last cell.
+	wrapped := ansi.Wrap(value, width, "")
+	capacity := strings.Count(wrapped, "\n") + 1
+	if capacity == 1 { // A continuous rule of hyphens can fill many rows.
+		capacity = 1 + (len(wrapped)-1)/width
+	}
+	lines := make([]string, 0, capacity)
+	for row := range strings.SplitSeq(wrapped, "\n") {
+		// The soft wrapper can move a keycap emoji's combining mark
+		// to the next row. Reflow that boundary as a whole grapheme.
+		if r, _ := utf8.DecodeRuneInString(row); len(lines) > 0 && unicode.IsMark(r) {
+			row = lines[len(lines)-1] + row
+			lines = lines[:len(lines)-1]
+		}
+		for len(row) > width {
+			end := messageLineEnd(row, width)
+			if end == len(row) {
+				break
+			}
+			lines = append(lines, row[:end])
+			row = row[end:]
+		}
+		lines = append(lines, row)
+	}
+	return lines
+}
+
+// messageLineEnd returns a byte boundary between whole graphemes. For
+// plain message text, remaining bytes bound the remaining display cells.
+func messageLineEnd(row string, width int) int {
+	for i := 0; len(row)-i > width; {
+		glyph, n := ansi.FirstGraphemeCluster(row[i:], ansi.GraphemeWidth)
+		if n > width {
+			if i == 0 { // A single wide glyph is indivisible.
+				return len(glyph)
+			}
+			return i
+		}
+		width -= n
+		i += len(glyph)
+	}
+	return len(row)
 }
 
 func windowFromBottom(lines []string, maxLines int, scroll int) []string {
