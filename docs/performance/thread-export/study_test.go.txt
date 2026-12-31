@@ -1,0 +1,285 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"fmt"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+)
+
+func (s *SQLiteStore) legacyStudyListThreadRunAuditEvents(ctx context.Context,
+	threadID string, limit int,
+) ([]domain.ThreadRunAuditEvent, int, error) {
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM thread_runs binding
+		JOIN run_events event ON event.run_id = binding.run_id
+		WHERE binding.thread_id = ?`, strings.TrimSpace(threadID)).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	query := `SELECT event.event_id, event.version,
+		event.run_id, event.mission_id, event.sequence, event.type, event.source,
+		COALESCE(event.subject_id, ''), event.payload_json, event.created_at
+		FROM thread_runs binding JOIN run_events event ON event.run_id = binding.run_id
+		WHERE binding.thread_id = ? ORDER BY binding.ordinal, event.sequence`
+	args := []any{strings.TrimSpace(threadID)}
+	if limit > 0 {
+		query += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	var out []domain.ThreadRunAuditEvent
+	for rows.Next() {
+		var item domain.ThreadRunAuditEvent
+		var created string
+		if err := rows.Scan(&item.EventID, &item.Version, &item.RunID, &item.MissionID,
+			&item.Sequence, &item.Type, &item.Source, &item.SubjectID,
+			&item.PayloadJSON, &created); err != nil {
+			return nil, 0, err
+		}
+		item.CreatedAt = parseTS(created)
+		out = append(out, item)
+	}
+	return out, total, rows.Err()
+}
+
+func (s *SQLiteStore) legacyStudyExportThread(ctx context.Context, threadID string) (domain.ThreadExport, error) {
+	threadRecord, err := s.GetThread(ctx, threadID)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	mission, err := s.GetMission(ctx, threadRecord.MissionID)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	bindings, err := s.ListThreadRuns(ctx, threadRecord.ID)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	missions := []domain.Mission{}
+	seenMissions := map[string]bool{}
+	runs := make([]domain.Run, 0, len(bindings))
+	sessions := make([]domain.ThreadSession, 0, len(bindings))
+	for _, binding := range bindings {
+		run, err := s.GetRun(ctx, binding.RunID)
+		if err != nil {
+			return domain.ThreadExport{}, err
+		}
+		runs = append(runs, run)
+		if !seenMissions[run.MissionID] {
+			historical, err := s.GetMission(ctx, run.MissionID)
+			if err != nil {
+				return domain.ThreadExport{}, err
+			}
+			missions = append(missions, historical)
+			seenMissions[run.MissionID] = true
+		}
+		linkedSession, err := s.GetSession(ctx, binding.SessionID)
+		if err != nil {
+			return domain.ThreadExport{}, err
+		}
+		sessions = append(sessions, domain.ThreadSession{ID: linkedSession.ID,
+			WorkspaceID: linkedSession.WorkspaceID, Title: linkedSession.Title,
+			Route: linkedSession.Route, Status: linkedSession.Status,
+			CreatedAt: linkedSession.CreatedAt, UpdatedAt: linkedSession.UpdatedAt})
+	}
+	messages, err := s.ListThreadMessagesPage(ctx, threadRecord.ID, true, 0, maxThreadExportSection)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	messageTotal, err := s.legacyStudyCountMessages(ctx, threadRecord.ID)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	events, err := s.ListThreadEvents(ctx, threadRecord.ID, maxThreadExportSection)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	var eventTotal int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM thread_events WHERE thread_id = ?`,
+		strings.TrimSpace(threadID)).Scan(&eventTotal); err != nil {
+		return domain.ThreadExport{}, err
+	}
+	auditEvents, auditTotal, err := s.legacyStudyListThreadRunAuditEvents(ctx, threadRecord.ID, maxThreadExportSection)
+	if err != nil {
+		return domain.ThreadExport{}, err
+	}
+	return domain.ThreadExport{ProtocolVersion: domain.ThreadExportProtocolVersion,
+		ExportedAt: time.Now().UTC(), Thread: threadRecord, Mission: mission, Missions: missions,
+		Bindings: bindings, Runs: runs, Sessions: sessions, Messages: messages, Events: events,
+		AuditEvents:       auditEvents,
+		MessagesTruncated: messageTotal > len(messages), EventsTruncated: eventTotal > len(events),
+		AuditEventsTruncated: auditTotal > len(auditEvents)}, nil
+}
+
+func (s *SQLiteStore) legacyStudyCountMessages(ctx context.Context, threadID string) (int, error) {
+	var total int
+	err := s.db.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM thread_runs binding JOIN session_messages message
+			ON message.session_id = binding.session_id WHERE binding.thread_id = ?)
+		+ (SELECT COUNT(*) FROM thread_runs binding JOIN operator_steering_messages steering
+			ON steering.run_id = binding.run_id AND steering.session_id = binding.session_id
+			WHERE binding.thread_id = ? AND steering.status IN ('pending', 'cancelled'))`,
+		strings.TrimSpace(threadID), strings.TrimSpace(threadID)).Scan(&total)
+	return total, err
+}
+
+func TestStudyBoundedExportObserverMixedSources(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec(`CREATE TABLE thread_runs(thread_id text, run_id text, session_id text, ordinal integer);
+ CREATE TABLE session_messages(id integer primary key, session_id text, compacted integer);
+ CREATE TABLE operator_steering_messages(run_id text, session_id text, status text);
+ INSERT INTO thread_runs VALUES('a','r1','s1',1),('a','r2','s2',2),('b','r3','s3',1);
+ WITH RECURSIVE x(v) AS (VALUES(1) UNION ALL SELECT v+1 FROM x WHERE v<998) INSERT INTO session_messages SELECT v, CASE v % 2 WHEN 0 THEN 's1' ELSE 's2' END,v%3=1 FROM x;
+ INSERT INTO session_messages(session_id,compacted) VALUES('s3',0);
+ INSERT INTO operator_steering_messages VALUES ('r2','s2','pending'),('r1','s1','cancelled'),('r1','s1','committed'),('r2','s1','pending'),('r3','s3','pending');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &SQLiteStore{db: db}
+	for _, th := range []string{"a", " b ", "missing"} {
+		total, err := s.legacyStudyCountMessages(t.Context(), th)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for shown := 0; shown <= maxThreadExportSection; shown++ {
+			b, e := s.threadExportMessagesBeyond(t.Context(), th, shown)
+			if e != nil || b != (total > shown) {
+				t.Fatalf("%q shown %d total %d => %v %v", th, shown, total, b, e)
+			}
+		}
+	}
+	if _, err := db.Exec("INSERT INTO operator_steering_messages VALUES('r1','s1','pending')"); err != nil {
+		t.Fatal(err)
+	}
+	yes, err := s.threadExportMessagesBeyond(t.Context(), "a", 1000)
+	if err != nil || !yes {
+		t.Fatalf("crossed exact boundary: %t %v", yes, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.threadExportMessagesBeyond(ctx, "a", 0); err == nil {
+		t.Fatal("missing cancellation")
+	}
+}
+func TestStudyThreadExportPair(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "measure.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	ctx := t.Context()
+	w := WorkspaceRecord{ID: "study-w", Name: "example", RootPath: t.TempDir(), CreatedAt: time.Now().UTC()}
+	if err = s.SaveWorkspace(ctx, w); err != nil {
+		t.Fatal(err)
+	}
+	init, err := application.NewControlledRunCreationService(s).Create(ctx, application.ControlledRunCreationRequest{Version: domain.RunCreationProtocolVersion, Goal: "ordinary export benchmark", WorkspaceID: w.ID, OperationKey: "thread-export-local-study-01", RequestedBy: "http_thread_operator"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := application.NewRunService(s)
+	if _, err = svc.Start(ctx, init.Run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.Fail(ctx, init.Run.ID, "fixture"); err != nil {
+		t.Fatal(err)
+	}
+	th := domain.InitialThreadID(init.Run.ID)
+	b, err := s.ListThreadRuns(ctx, th)
+	if err != nil || len(b) != 1 {
+		t.Fatal(err, b)
+	}
+	stamp := ts(time.Now().UTC())
+	var initial int
+	if err = s.db.QueryRow("SELECT COALESCE(MAX(sequence),0) FROM run_events WHERE run_id=?", init.Run.ID).Scan(&initial); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 64; i++ {
+		c := fmt.Sprintf("example %03d", i)
+		if _, e := tx.Exec(`INSERT INTO session_messages(session_id,role,content,token_estimate,compacted,created_at,provenance_version,source_kind,source_ref,content_sha256,instruction_authorized)
+ VALUES(?, 'user', ?, 3, 0, ?, ?, 'operator_message', '', ?, 1)`, b[0].SessionID, c, stamp, session.ContextProvenanceVersion, fmt.Sprintf("%x", sha256.Sum256([]byte(c)))); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := tx.Exec("INSERT INTO thread_events(thread_id,run_id,type,source,payload_json,created_at) VALUES(?,?,'fixture','test','{}',?)", th, init.Run.ID, stamp); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	current := initial
+	for _, n := range []int{32, 1000, 1001, 10000, 100000} {
+		if n > current {
+			_, err = s.db.Exec(`WITH RECURSIVE src(seq) AS (VALUES(?) UNION ALL SELECT seq+1 FROM src WHERE seq<?)
+    INSERT INTO run_events(event_id,version,run_id,mission_id,sequence,type,source,subject_id,payload_json,created_at)
+    SELECT printf('local-export-%09d',seq),'v1',?,?,seq,'fixture','test','','{}',? FROM src`, current+1, n, init.Run.ID, init.Run.MissionID, stamp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			current = n
+		}
+		read := []func(context.Context, string) (domain.ThreadExport, error){s.legacyStudyExportThread, s.ExportThread}
+		a, err := read[0](ctx, th)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := read[1](ctx, th)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.ExportedAt = time.Time{}
+		g.ExportedAt = time.Time{}
+		if !reflect.DeepEqual(a, g) {
+			t.Fatalf("difference in full export at %d", n)
+		}
+		if len(g.AuditEvents) != min(n, maxThreadExportSection) || g.AuditEventsTruncated != (n > maxThreadExportSection) {
+			t.Fatalf("wrong cutoff at %d: %d, %v", n, len(g.AuditEvents), g.AuditEventsTruncated)
+		}
+		var samples [2][]float64
+		ratios := []float64{}
+		wins := 0
+		for i := 0; i < 9; i++ {
+			var batch [2]float64
+			for _, k := range []int{i % 2, 1 - i%2} {
+				start := time.Now()
+				for range 2 {
+					v, e := read[k](ctx, th)
+					if e != nil || len(v.Runs) != 1 {
+						t.Fatal(e)
+					}
+				}
+				batch[k] = float64(time.Since(start).Nanoseconds()) / 2e6
+				samples[k] = append(samples[k], batch[k])
+			}
+			if batch[1] < batch[0] {
+				wins++
+			}
+			ratios = append(ratios, batch[1]/batch[0])
+		}
+		sort.Float64s(samples[0])
+		sort.Float64s(samples[1])
+		sort.Float64s(ratios)
+		t.Logf("audit=%d shown=%d/%d/%d exact=%t median time ms old=%.4f new=%.4f ratio=%.4f wins=%d/9", n, len(g.Messages), len(g.Events), len(g.AuditEvents), true, samples[0][4], samples[1][4], ratios[4], wins)
+	}
+}
