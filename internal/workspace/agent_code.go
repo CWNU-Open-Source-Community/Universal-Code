@@ -267,32 +267,29 @@ func AgentCodeReadFile(root, workspaceID, requested string, startLine, endLine i
 		return AgentCodeRead{}, apperror.New(apperror.CodeFailedPrecondition,
 			"workspace read supports UTF-8 text files only")
 	}
-	normalizedText := strings.ReplaceAll(string(textData), "\r\n", "\n")
-	lines := strings.Split(normalizedText, "\n")
-	if len(lines) > 0 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	totalLines := len(lines)
-	if totalLines == 0 {
-		totalLines = 1
-		lines = []string{""}
-	}
+	totalLines, newline := agentLineCountAndStyle(textData)
 	if startLine > totalLines {
 		return AgentCodeRead{}, apperror.New(apperror.CodeFailedPrecondition,
 			"workspace read start line exceeds the current file")
 	}
-	from := min(startLine, totalLines+1) - 1
-	to := min(endLine, totalLines)
-	selected := ""
-	if from < to {
-		selected = strings.Join(lines[from:to], "\n")
+	// Include the last delimiter so CRLF pairs stay together. Removing just
+	// one normalized LF preserves blank lines inside the requested range.
+	from := agentLineOffset(textData, startLine-1)
+	to := len(textData)
+	if endLine < totalLines {
+		to = from + agentLineOffset(textData[from:], endLine-startLine+1)
 	}
+	selected := string(textData[from:to])
+	if newline == "crlf" || newline == "mixed" {
+		selected = strings.ReplaceAll(selected, "\r\n", "\n")
+	}
+	selected = strings.TrimSuffix(selected, "\n")
 	redacted := redact.Text(selected)
 	sum := sha256.Sum256(data)
 	return AgentCodeRead{ProtocolVersion: AgentCodeToolsProtocolVersion,
 		WorkspaceID: workspaceID, RootFingerprint: workspace.fingerprint,
 		Path: relative, Content: redacted.Text, ContentSHA256: hex.EncodeToString(sum[:]),
-		Encoding: encoding, Newline: agentNewlineStyle(textData), StartLine: startLine,
+		Encoding: encoding, Newline: newline, StartLine: startLine,
 		EndLine: min(endLine, totalLines), TotalLines: totalLines, TotalBytes: info.Size(),
 		RedactionCount: len(redacted.Findings), Truncated: startLine > 1 || endLine < totalLines}, nil
 }
@@ -1063,17 +1060,37 @@ func agentLooksBinary(data []byte) bool {
 	return controls*100 > len(data)*2
 }
 
-func agentNewlineStyle(data []byte) string {
-	crlf := bytes.Count(data, []byte("\r\n"))
-	lf := bytes.Count(data, []byte("\n")) - crlf
-	switch {
-	case crlf > 0 && lf > 0:
-		return "mixed"
-	case crlf > 0:
-		return "crlf"
-	case lf > 0:
-		return "lf"
-	default:
-		return "none"
+func agentLineCountAndStyle(data []byte) (int, string) {
+	feeds := bytes.Count(data, []byte("\n"))
+	if feeds == 0 {
+		return 1, "none"
 	}
+	total := feeds
+	if data[len(data)-1] != '\n' {
+		total++
+	}
+	switch bytes.Count(data, []byte("\r\n")) {
+	case 0:
+		return total, "lf"
+	case feeds:
+		return total, "crlf"
+	default:
+		return total, "mixed"
+	}
+}
+
+// The validated range guarantees that data contains at least skip line feeds.
+func agentLineOffset(data []byte, skip int) int {
+	offset := 0
+	// No block can contain more line feeds than bytes. While more are
+	// needed, count a whole block without searching for individual lines.
+	const blockSize = 4096
+	for skip > blockSize {
+		skip -= bytes.Count(data[offset:offset+blockSize], []byte("\n"))
+		offset += blockSize
+	}
+	for range skip {
+		offset += bytes.IndexByte(data[offset:], '\n') + 1
+	}
+	return offset
 }
