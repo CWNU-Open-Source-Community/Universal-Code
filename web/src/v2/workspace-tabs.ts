@@ -391,9 +391,17 @@ function withWorkspaceWrite(threadID: string, action: (
 
 type WorkspaceUpdate = (current: ThreadWorkspaceState) => ThreadWorkspaceState;
 
-function writeThreadWorkspaceState(threadID: string, updater: WorkspaceUpdate) {
-  withWorkspaceWrite(threadID, (key, persistent, threads, readable) =>
-    buildWorkspaceUpdate(threadID, key, persistent, threads, readable, updater));
+function writeThreadWorkspaceState(threadID: string, updater: WorkspaceUpdate, onPublished?: () => void) {
+  withWorkspaceWrite(threadID, (key, persistent, threads, readable) => {
+    const mutation = buildWorkspaceUpdate(threadID, key, persistent, threads, readable, updater);
+    if (!mutation || !onPublished) return mutation;
+    return { record: mutation.record, finish: (committed) => {
+      mutation.finish(committed);
+      // A failed commit also publishes the in-memory fallback. Notify its
+      // origin before the changed event causes subscribers to render.
+      try { onPublished(); } catch { /* An observer must not interrupt publication. */ }
+    } };
+  });
 }
 
 function buildWorkspaceUpdate(
@@ -689,10 +697,19 @@ export function openWorkspaceFile(
   });
 }
 
+export type WorkspacePathChange = (path: string) => void | { whenPublished: (notify: (path: string) => void) => void };
+
 export function updateWorkspaceFileTabPath(threadID: string, tabID: string, nextPath: string, expectedScope?: string) {
-  if (expectedScope !== undefined && workspaceScopeKey(threadID) !== expectedScope) return;
+  const normalized = normalizeFilePath(nextPath);
+  let published = false;
+  let observer: ((path: string) => void) | undefined;
+  // In-memory tabs can publish synchronously. IndexedDB writes are queued.
+  const change = { whenPublished(notify: (path: string) => void) {
+    if (published) notify(normalized);
+    else observer = notify;
+  } };
+  if (expectedScope !== undefined && workspaceScopeKey(threadID) !== expectedScope) return change;
   writeThreadWorkspaceState(threadID, (state) => {
-    const normalized = normalizeFilePath(nextPath);
     let changed = false;
     const tabs = state.tabs.map((tab) => {
       if (tab.id !== tabID || tab.kind !== "file") return tab;
@@ -702,7 +719,11 @@ export function updateWorkspaceFileTabPath(threadID: string, tabID: string, next
       return { ...rest, path: normalized };
     });
     return changed ? { ...state, tabs, lastFileTabID: tabID } : state;
+  }, () => {
+    published = true;
+    observer?.(normalized);
   });
+  return change;
 }
 
 function ensureSingletonTab(

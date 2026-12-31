@@ -59,6 +59,20 @@ describe("workspace-tabs store", () => {
   beforeEach(() => useConnectionStore.setState({ health: { data_store_id: "store-one" } as HealthView }));
   afterEach(() => useConnectionStore.setState({ health: null }));
 
+  it("notifies only published file path writes and continues after a broken observer", () => {
+    addWorkspaceFileTab("thread");
+    const release = delayNextTransaction();
+    const published = vi.fn().mockImplementationOnce(() => { throw new Error("observer failed"); });
+    const update = (path: string) => updateWorkspaceFileTabPath("thread", "file:1", path).whenPublished(published);
+    update("./first.md");
+    update("first.md");
+    update("second.md");
+    expect(published).not.toHaveBeenCalled();
+    release();
+    expect(published.mock.calls).toEqual([["first.md"], ["second.md"]]);
+    expect(getThreadWorkspaceState("thread").tabs).toMatchObject([{ path: "second.md" }]);
+  });
+
   it("isolates the same Thread ID across data stores and API connections", () => {
     openWorkspaceFile("shared-id", { path: "old-server.txt" }, "old-run");
     useConnectionStore.setState({ health: { data_store_id: "store-two" } as HealthView });

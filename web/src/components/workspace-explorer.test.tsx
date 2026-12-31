@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../api/client";
+import type { HealthView } from "../api/types";
+import { updateBrowserStorageRecord } from "../lib/browser-storage-record";
+import { useConnectionStore } from "../state/connection";
+import { addWorkspaceFileTab, openWorkspaceFile, updateWorkspaceFileTabPath, useThreadWorkspaceState } from "../v2/workspace-tabs";
 import { FileEditDraftProvider, useFileEditLeaveEntry } from "./file-edit-drafts";
 import { WorkspaceExplorer } from "./workspace-explorer";
 
@@ -330,6 +334,102 @@ describe("WorkspaceExplorer", () => {
     expect(await screen.findByText("Positioned at line 2")).toBeInTheDocument();
     expect(client.workspaceExplore).toHaveBeenLastCalledWith("workspace-1", "notes.txt", expect.any(AbortSignal));
   });
+});
+
+describe("workspace tab path publication", () => {
+  beforeEach(() => {
+    useConnectionStore.setState({ health: { data_store_id: "store-one" } as HealthView });
+    addWorkspaceFileTab("thread");
+  });
+  afterEach(() => {
+    cleanup();
+    useConnectionStore.setState({ health: null });
+  });
+
+  function FileTab({ client, workspaceID }: { client: APIClient; workspaceID: string }) {
+    const state = useThreadWorkspaceState("thread");
+    const tab = state.tabs.find(({ id }) => id === state.activeTabID);
+    if (tab?.kind !== "file") throw new Error("Expected file tab");
+    return <WorkspaceExplorer client={client} workspaceID={workspaceID} initialPath={tab.path} initialLine={tab.line}
+      onPathChange={(path) => updateWorkspaceFileTabPath("thread", tab.id, path)} />;
+  }
+
+  async function delayedSearch(writes: number) {
+    const client = searchableClient();
+    client.workspaceSearch.mockResolvedValue({ results: [
+      ...searchSnapshot(2, "README.md").results, ...searchSnapshot(1, "notes.txt").results,
+    ], truncated: false });
+    const user = userEvent.setup();
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (workspaceID = "workspace-1", key = "first") => <QueryClientProvider client={queries}>
+      <FileTab client={client} workspaceID={workspaceID} key={key} />
+    </QueryClientProvider>;
+    const { rerender } = render(view());
+    await searchFor(user, "automated");
+    const input = await screen.findByRole("searchbox");
+    await user.clear(input);
+    await user.type(input, "next query");
+    const transact = vi.mocked(updateBrowserStorageRecord);
+    const run = transact.getMockImplementation()!;
+    const deferred: ((fail: boolean) => void)[] = [];
+    for (let i = 0; i < writes; i++) transact.mockImplementationOnce((...args) => {
+      deferred.push((fail) => fail ? args[2]({ ok: false }) : run(...args));
+    });
+    const release = (fail = false) => {
+      expect(deferred).toHaveLength(1);
+      deferred.shift()!(fail);
+    };
+    const select = async (line: 1 | 2) => {
+      await user.click(screen.getByRole("button", { name: line === 2 ? /README.md.*line 2/ : /notes.txt.*line 1/ }));
+      await screen.findByText(`Positioned at line ${line}`);
+    };
+    return { client, user, release, select, view, rerender };
+  }
+
+  it.each([false, true])("keeps the latest hit through earlier writes (first write fails: %s)", async (fail) => {
+    const { client, release, select } = await delayedSearch(2);
+    await select(2);
+    await select(1);
+    for (const failed of [fail, false]) {
+      act(() => release(failed));
+      expect(screen.getByRole("searchbox")).toHaveValue("next query");
+      expect(screen.getByText("Positioned at line 1")).toBeVisible();
+      expect(screen.getByRole("region", { name: "Workspace search results" })).toBeVisible();
+    }
+    expect(client.workspaceExplore.mock.calls.map(([, path]) => path)).toEqual([".", "README.md", "notes.txt"]);
+    expect(client.workspaceSearch).toHaveBeenCalledOnce();
+  });
+
+  it("accepts an external path and citation after batched A → A → B → A updates", async () => {
+    const { client, release, select } = await delayedSearch(4);
+    await select(2);
+    await select(2);
+    await select(1);
+    await select(2);
+    act(() => { release(); release(); release(); release(); });
+    expect(screen.getByRole("searchbox")).toHaveValue("next query");
+    expect(screen.getByText("Positioned at line 2")).toBeVisible();
+    expect(client.workspaceExplore.mock.calls.map(([, path]) => path)).toEqual([".", "README.md", "notes.txt", "README.md"]);
+    act(() => { updateWorkspaceFileTabPath("thread", "file:1", "notes.txt"); });
+    expect(await screen.findByRole("searchbox")).toHaveValue("");
+    expect(screen.queryByRole("region", { name: "Workspace search results" })).toBeNull();
+    expect(screen.queryByText(/Positioned at line/)).toBeNull();
+    act(() => openWorkspaceFile("thread", { path: "notes.txt", line: 2 }));
+    expect(await screen.findByText("Positioned at line 2")).toBeVisible();
+  });
+
+  it.each([["workspace-2", "first"], ["workspace-1", "remounted"]])(
+    "does not suppress a path delivered to a different explorer (%s, %s)", async (workspaceID, key) => {
+      const { client, user, release, select, view, rerender } = await delayedSearch(1);
+      await select(2);
+      rerender(view(workspaceID, key));
+      await searchFor(user, "another query");
+      act(() => release());
+      await waitFor(() => expect(client.workspaceExplore).toHaveBeenLastCalledWith(workspaceID, "README.md", expect.any(AbortSignal)));
+      expect(await screen.findByRole("searchbox")).toHaveValue("");
+      expect(screen.queryByText(/Positioned at line/)).toBeNull();
+    },
+  );
 });
 
 function MirroredExplorer({ client, initialPath, initialLine }: {

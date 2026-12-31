@@ -12,6 +12,7 @@ import { FileProposalEditor } from "./file-proposal-editor";
 import { useFileEditLeave } from "./file-edit-drafts";
 import { SafeMarkdown } from "./safe-markdown";
 import { staticPreviewFormat, type FileViewRequest } from "../v2/application-preview-request";
+import type { WorkspacePathChange } from "../v2/workspace-tabs";
 import { StaticPreview } from "../v2/components/static-preview";
 import { SegmentedControl } from "./segmented-control";
 import "./workspace-explorer.css";
@@ -27,7 +28,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   previewDelivery?: string;
   fileView?: FileViewRequest;
   onSelectReference?: (file: WorkspaceExplorerView) => void;
-  onPathChange?: (path: string) => void;
+  onPathChange?: WorkspacePathChange;
   onQuote?: (content: string) => WorkspaceQuoteResult;
   onReturnToDraft?: () => void;
 }) {
@@ -46,19 +47,19 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   // an effect alone would briefly start the previous search in the new workspace.
   const searchQuery = submittedSearch?.workspaceID === workspaceID && submittedSearch.runID === runID ? submittedSearch.text : "";
   const operationKeys = useRef(new Map<string, string>());
-  const reportedNavigation = useRef<{ workspaceID: string; runID: string; path: string } | undefined>(undefined);
+  const reportedNavigation = useRef<{ workspaceID: string; runID: string; path?: string }>({ workspaceID, runID });
   useEffect(() => {
     const reported = reportedNavigation.current;
-    // Parents can mirror onPathChange while clearing the previous citation line.
-    // That acknowledgment must not replace the line selected by a search result.
-    const isNavigationEcho = reported?.workspaceID === workspaceID && reported.runID === runID &&
-      reported.path === initialPath && initialLine === undefined;
-    reportedNavigation.current = undefined;
-    if (!isNavigationEcho) {
-      setLocation({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" });
-      setSearchInput("");
-      setSubmittedSearch(null);
+    if (reported.workspaceID === workspaceID && reported.runID === runID &&
+      reported.path === initialPath && initialLine === undefined) {
+      reported.path = undefined;
+      return;
     }
+    // An external navigation ends the previous explorer's acknowledgments.
+    reportedNavigation.current = { workspaceID, runID };
+    setLocation({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" });
+    setSearchInput("");
+    setSubmittedSearch(null);
     operationKeys.current.clear();
     proposalSource.reset();
   }, [workspaceID, runID, initialPath, initialLine]);
@@ -66,7 +67,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     // A second click on an already-open file changes only the view. Preserve
     // its search, scroll and edit state across unrelated conversation updates.
     if (requestedView && lastView.current !== requestedView) {
-      setLocation((current) => ({ ...current, view: requestedView.view }));
+      setLocation((current) => current.path === requestedView.path ? { ...current, view: requestedView.view } : current);
     }
     lastView.current = requestedView;
   }, [requestedView]);
@@ -118,10 +119,15 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const lines = useMemo(() => source?.split("\n") ?? [], [source]);
   const navigate = (nextPath: string, nextLine?: number) => leave(() => {
     proposalSource.reset();
+    if (nextPath !== path) operationKeys.current.clear();
     setLocation({ path: nextPath, line: nextLine, view: "auto" });
-    reportedNavigation.current = onPathChange && (nextPath !== initialPath || initialLine !== undefined)
-      ? { workspaceID, runID, path: nextPath } : undefined;
-    onPathChange?.(nextPath);
+    if (!onPathChange) return;
+    const reported = reportedNavigation.current;
+    const change = onPathChange(nextPath);
+    // Mark the path actually published, not the latest click. Several writes
+    // may still be waiting when the user has already selected a later hit.
+    if (change) change.whenPublished((path) => { reported.path = path; });
+    else reported.path = nextPath !== initialPath || initialLine !== undefined ? nextPath : undefined;
   });
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
