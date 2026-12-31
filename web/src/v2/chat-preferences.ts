@@ -58,7 +58,14 @@ export function shortcutBinding(preferences: ChatPreferences, id: ShortcutComman
 export function shortcutLabel(binding: string) {
   return binding.replace("Mod", /Mac|iPhone|iPad/u.test(navigator.platform) ? "⌘" : "Ctrl");
 }
-export function eventShortcut(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): string {
+// AltGr may also set Ctrl and Alt. Prefer the reported glyph (or its dead key)
+// over a physical-key binding, without treating every Ctrl+Alt as text.
+export function isAltGraphTextInput(event: Pick<KeyboardEvent, "key" | "metaKey" | "getModifierState">) {
+  return !event.metaKey && event.getModifierState("AltGraph") &&
+    (event.key === "Dead" || /^[^\p{Cc}]\p{M}*$/u.test(event.key));
+}
+export function eventShortcut(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "getModifierState">): string {
+  if (isAltGraphTextInput(event)) return "";
   if ((!event.ctrlKey && !event.metaKey) || (event.ctrlKey && event.metaKey)) return "";
   const key = /^Key[A-Z]$/u.test(event.code) ? event.code.slice(3)
     : /^Digit\d$/u.test(event.code) ? event.code.slice(5)
