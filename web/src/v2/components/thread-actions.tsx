@@ -20,18 +20,31 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const restoreAfterRename = useRef(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const mutation = useMutation({
     mutationFn: (change: { title: string } | { pinned: boolean }) => "title" in change
       ? client!.renameThread(thread.id, change.title) : client!.pinThread(thread.id, change.pinned),
-    onSuccess: () => {
+    onSuccess: (_, change) => {
       setRenaming(false);
-      trigger.current?.focus();
+      if ("pinned" in change) trigger.current?.focus();
       void queryClient.invalidateQueries({ queryKey: ["v2", "threads"] });
       void queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(thread.id) });
     },
   });
+  useLayoutEffect(() => {
+    if (renaming) { restoreAfterRename.current = true; return; }
+    // The dialog can release the page before the save re-enables its opener.
+    if (!restoreAfterRename.current || mutation.isPending) return;
+    restoreAfterRename.current = false;
+    const opener = trigger.current;
+    if (!opener || (document.activeElement !== document.body && document.activeElement !== opener)) return;
+    const target = opener.closest("#v2-sidebar-panel[inert]")
+      ? document.querySelector<HTMLButtonElement>('.v2-titlebar button[aria-controls="v2-sidebar-panel"]')
+      : opener;
+    if (target !== document.activeElement) target?.focus({ preventScroll: true });
+  }, [renaming, mutation.isPending]);
   useLayoutEffect(() => {
     if (!open || !trigger.current || !menu.current) return;
     const bounds = trigger.current.getBoundingClientRect();
@@ -43,8 +56,11 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   useEffect(() => {
     if (!open) return;
     const outside = (event: Event) => {
-      if (event.type === "pointerdown" && (trigger.current?.contains(event.target as Node) || menu.current?.contains(event.target as Node))) return;
-      if (event.type === "scroll" && menu.current?.contains(event.target as Node)) return;
+      const target = event.target instanceof Node ? event.target : null;
+      if (event.type === "pointerdown" && (trigger.current?.contains(target) || menu.current?.contains(target))) return;
+      if (event.type === "scroll" && menu.current?.contains(target)) return;
+      // Keep keyboard navigation in the sidebar when its portal disappears.
+      if (event.type !== "pointerdown" && menu.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
       setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
@@ -87,7 +103,7 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
     </div>, document.body)}
     {mutation.isError && !renaming && <p className="v2-chat-action-error" role="alert">{mutation.error.message}</p>}
     {renaming && <ThreadRenameDialog thread={thread} pending={mutation.isPending} error={mutation.isError ? mutation.error.message : ""}
-      onSave={(title) => mutation.mutate({ title })} onClose={() => { setRenaming(false); mutation.reset(); trigger.current?.focus(); }} />}
+      onSave={(title) => mutation.mutate({ title })} onClose={() => { setRenaming(false); mutation.reset(); }} />}
   </>;
 }
 

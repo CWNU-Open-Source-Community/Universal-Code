@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -433,6 +433,26 @@ describe("V2Sidebar smart priority view, project pinning, and customization", ()
     const pins = within(await screen.findByRole("region", { name: "置顶聊天" }));
     expect(await pins.findByRole("button", { name: chat.title })).toBeVisible();
     expect(project.queryByText("暂无聊天")).not.toBeInTheDocument();
+  });
+
+  it("returns focus after resizing the sidebar settings but allows outside pointer presses", async () => {
+    renderSidebar({ threads: [] });
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "自定义边栏" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const panel = screen.getByRole("dialog", { name: "自定义边栏" });
+    await user.tab();
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.resize(window);
+    expect(panel).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "自定义边栏" })).toHaveFocus();
+    const focus = vi.spyOn(trigger, "focus");
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "自定义边栏" })).not.toBeInTheDocument();
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it("customizes density, subtitle/badge visibility, idle auto-collapse, group visibility, and idle limit with persistence", async () => {

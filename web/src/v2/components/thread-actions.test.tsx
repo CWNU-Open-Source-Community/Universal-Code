@@ -34,6 +34,32 @@ it.each([false, true])("allows read-only connections to mark a chat read=%s with
   expect(trigger).toHaveFocus();
 });
 
+it.each(["resize", "scroll"])("returns focus to the chat options without moving the list on %s", async (kind) => {
+  show({});
+  const trigger = screen.getByRole("button", { name: "Review result chat options" });
+  trigger.focus();
+  await userEvent.setup().keyboard("{Enter}");
+  const menu = screen.getByRole("menu");
+  fireEvent.scroll(menu);
+  expect(screen.getByRole("menuitem", { name: "Pin chat" })).toHaveFocus();
+  const focus = vi.spyOn(trigger, "focus");
+  if (kind === "resize") fireEvent.resize(window);
+  else fireEvent.scroll(document);
+  expect(menu).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+it("does not return focus to chat options on an outside pointer press", async () => {
+  show({});
+  const trigger = screen.getByRole("button", { name: "Review result chat options" });
+  await userEvent.setup().click(trigger);
+  const focus = vi.spyOn(trigger, "focus");
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(focus).not.toHaveBeenCalled();
+});
+
 it("pins the exact chat and refreshes pinned history and current details", async () => {
   const user = userEvent.setup();
   const pinThread = vi.fn().mockResolvedValue({ ...thread, pinned: true });
@@ -62,6 +88,32 @@ it("keeps a failed rename editable and saves a corrected title", async () => {
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(renameThread).toHaveBeenLastCalledWith(thread.id, "Finished review");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Review result chat options" })).toHaveFocus());
+});
+
+it.each(["save", "cancel"])("returns to the sidebar button when the panel closed during a rename (%s)", async (action) => {
+  const user = userEvent.setup();
+  const renameThread = vi.fn().mockResolvedValue({ ...thread, title: "New title" });
+  const client = { hasControl: true, renameThread } as unknown as APIClient;
+  render(<QueryClientProvider client={new QueryClient()}><LocaleProvider>
+    <header className="v2-titlebar"><button aria-controls="v2-sidebar-panel">Show sidebar</button></header>
+    <div id="v2-sidebar-panel"><ThreadActions thread={thread} client={client} onArchive={vi.fn()} /></div>
+  </LocaleProvider></QueryClientProvider>);
+  const toggle = screen.getByRole("button", { name: "Show sidebar" });
+  await user.click(screen.getByRole("button", { name: "Review result chat options" }));
+  await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+  document.getElementById("v2-sidebar-panel")!.setAttribute("inert", "");
+  if (action === "save") {
+    const input = screen.getByRole("textbox", { name: "Chat name" });
+    await user.clear(input);
+    await user.type(input, "New title{Enter}");
+    expect(renameThread).toHaveBeenCalledWith(thread.id, "New title");
+  } else {
+    await user.keyboard("{Escape}");
+    expect(renameThread).not.toHaveBeenCalled();
+  }
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(toggle).toHaveFocus();
 });
 
 it.each([{ isComposing: true }, { keyCode: 229 }])(
