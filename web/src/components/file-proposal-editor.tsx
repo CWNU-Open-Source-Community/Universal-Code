@@ -10,6 +10,7 @@ import { languageForPath } from "../lib/file-language";
 import { ErrorState } from "./common";
 import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
 import { FileProposalDiff } from "./file-proposal-diff";
+import { hasLongProposalLine, keepProposalCaretVisible } from "./file-proposal-lines";
 import { SegmentedControl } from "./segmented-control";
 import "./file-proposal.css";
 
@@ -125,8 +126,10 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
         <Editor height="100%" language={language} onChange={(value) => {
           recovery.change(value ?? ""); mutation.reset(); setVersionError("");
         }}
+        onMount={keepProposalCaretVisible}
         options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
-          readOnly: mutation.isPending, renderWhitespace: "selection", scrollBeyondLastLine: false, tabSize: 2, wordWrap: "off" }}
+          readOnly: mutation.isPending, renderWhitespace: "selection", scrollBeyondLastLine: false, tabSize: 2,
+          wordWrap: hasLongProposalLine(draft) ? "on" : "off" }}
         path={`proposal://${runID}/${activeSource.content_sha256}/${modelID}/${activeSource.path}`}
         theme={monacoTheme} value={draft} /> :
         <FileProposalDiff language={language} modified={draft} original={activeSource.content}

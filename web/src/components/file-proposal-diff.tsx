@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { DiffEditor, type DiffEditorProps, type MonacoDiffEditor } from "@monaco-editor/react";
+import { hasLongProposalLine, keepOriginalWrapped } from "./file-proposal-lines";
 
 type ProposalDiffProps = Pick<DiffEditorProps, "language" | "original" | "modified" | "options" | "theme">;
 
@@ -17,6 +18,12 @@ export function FileProposalDiff({ language, original, modified, options, theme 
     models.modified.dispose();
   }, []);
 
+  const diffWordWrap = hasLongProposalLine(original) || hasLongProposalLine(modified)
+    ? "on" : options?.diffWordWrap ?? "inherit";
   return <DiffEditor height="100%" language={language} original={original} modified={modified}
-    options={options} theme={theme} onMount={(editor) => { editorRef.current = editor; }} />;
+    options={{ ...options, diffWordWrap }}
+    theme={theme} onMount={(editor, monaco) => {
+      editorRef.current = editor;
+      if (diffWordWrap === "on") keepOriginalWrapped(editor, monaco);
+    }} />;
 }

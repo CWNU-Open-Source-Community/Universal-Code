@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import type { DiffEditorProps, EditorProps } from "@monaco-editor/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../api/client";
 import type { FileEditProposalSourceView } from "../api/types";
@@ -7,11 +8,13 @@ import { FileProposalEditor } from "./file-proposal-editor";
 import { applyUniversalCodeTheme } from "../lib/appearance";
 
 vi.mock("@monaco-editor/react", () => ({
-  default: ({ value, onChange, theme }: { value: string; onChange: (value: string) => void; theme: string }) =>
-    <textarea aria-label="Monaco proposal editor" data-theme={theme} onChange={(event) => onChange(event.target.value)}
-      value={value} />,
-  DiffEditor: ({ original, modified, theme }: { original: string; modified: string; theme: string }) =>
-    <pre aria-label="Monaco diff preview" data-theme={theme}>{original}{modified}</pre>,
+  default: ({ value, onChange, theme, language, options }: Pick<EditorProps, "value" | "theme" | "language" | "options"> &
+    { onChange: (value: string) => void }) =>
+    <textarea aria-label="Monaco proposal editor" data-theme={theme} data-language={language} data-wrap={options?.wordWrap}
+      onChange={(event) => onChange(event.target.value)} value={value} />,
+  DiffEditor: ({ original, modified, theme, language, options }: DiffEditorProps) =>
+    <pre aria-label="Monaco diff preview" data-theme={theme} data-language={language} data-wrap={options?.diffWordWrap}>
+      {original}{modified}</pre>,
 }));
 
 vi.mock("../lib/monaco-local", () => ({ configureLocalMonaco: vi.fn() }));
@@ -23,6 +26,26 @@ describe("FileProposalEditor", () => {
     content_sha256: "a".repeat(64), source_handle: "B".repeat(43),
     expires_at: "2099-07-18T00:05:00Z", editable: true, file_write: false,
   };
+
+  it.each([false, true])("wraps only long lines and includes both sides of the diff (long source %s)", async (longSource) => {
+    const line = "x".repeat(10_000);
+    const plain = `${line}\r\n${line}`;
+    const long = `${plain}界`;
+    render(<QueryClientProvider client={new QueryClient()}>
+      <FileProposalEditor client={{} as APIClient} onClose={vi.fn()} runID="run-1"
+        source={{ ...source, content: longSource ? long : plain }} />
+    </QueryClientProvider>);
+    const editor = await screen.findByLabelText("Monaco proposal editor");
+    expect(editor).toHaveAttribute("data-wrap", longSource ? "on" : "off");
+    fireEvent.change(editor, { target: { value: longSource ? plain : long } });
+    expect(screen.getByLabelText("Monaco proposal editor")).toBe(editor);
+    expect(editor).toHaveAttribute("data-wrap", longSource ? "off" : "on");
+    expect(editor).toHaveAttribute("data-language", "markdown");
+    fireEvent.click(screen.getByRole("button", { name: "Diff" }));
+    const preview = screen.getByLabelText("Monaco diff preview");
+    expect(preview).toHaveAttribute("data-wrap", "on");
+    expect(preview).toHaveAttribute("data-language", "markdown");
+  });
 
   it("keeps the draft, selection and preview in place when switching to Sketchbook", async () => {
     const user = userEvent.setup();
@@ -45,6 +68,7 @@ describe("FileProposalEditor", () => {
 
     await user.click(screen.getByRole("button", { name: "Diff" }));
     const preview = screen.getByLabelText("Monaco diff preview");
+    expect(preview).toHaveAttribute("data-wrap", "inherit");
     expect(preview).toHaveAttribute("data-theme", "vs");
     preview.scrollTop = 44;
     await act(async () => { applyUniversalCodeTheme("dark", false); });
