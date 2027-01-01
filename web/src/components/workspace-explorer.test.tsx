@@ -2,11 +2,41 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { APIClient } from "../api/client";
 import { FileEditDraftProvider, useFileEditLeaveEntry } from "./file-edit-drafts";
 import { WorkspaceExplorer } from "./workspace-explorer";
 
 describe("WorkspaceExplorer", () => {
+  it("keeps blank lines, numbering and the highlighted row beyond the Firefox grid limit", () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const content = "x\n".repeat(9999) + "\n目标 🚀\n";
+    const bytes = new TextEncoder().encode(content).length;
+    const path = "many.txt";
+    queries.setQueryData(["workspace", "workspace-1", "explore", path], {
+      ...fileSnapshot(), path, content, returned_bytes: bytes, total_bytes: bytes,
+    });
+    // Inspect the rendered groups without allocating 30,000 jsdom nodes.
+    const html = renderToStaticMarkup(<QueryClientProvider client={queries}>
+      <WorkspaceExplorer client={{} as APIClient} workspaceID="workspace-1" initialPath={path} initialLine={10001} />
+    </QueryClientProvider>);
+
+    const groups = html.split('class="explorer-source-grid"').slice(1);
+    expect(groups.length).toBeGreaterThan(1);
+    let total = 0;
+    for (const group of groups) {
+      const rows = group.match(/data-line="\d+"/g)?.length ?? 0;
+      expect(rows).toBeLessThan(10_000);
+      expect(group.match(/repeat\((\d+), auto\)/)?.[1]).toBe(String(rows));
+      expect(group.match(/\bexplorer-line-number\b/g)).toHaveLength(rows);
+      total += rows;
+    }
+    expect(total).toBe(10002);
+    expect(html.match(/class="explorer-line-number is-highlighted">(\d+)/)?.[1]).toBe("10001");
+    expect(html.match(/class="explorer-file-line is-highlighted" data-line="(\d+)"/)?.[1]).toBe("10001");
+    expect(html.match(/<br\s*\/>/g)).toHaveLength(2);
+  });
+
   it("navigates only through Go-issued relative entries and labels content as evidence", async () => {
     const workspaceExplore = vi.fn()
       .mockResolvedValueOnce(directorySnapshot())

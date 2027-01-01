@@ -128,8 +128,8 @@
   overflow: auto;
 }
 .v2-file-drawer-body .monaco-proposal-surface { overflow: hidden; }
-/* Keep the grid out of flex sizing. One gutter shares the source rows, including
-   blank and wrapped lines, without a sticky layout constraint per line. */
+/* Each gutter shares its source rows, including blank and wrapped lines. */
+.explorer-source-body.is-grouped,
 .explorer-source-grid {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -143,11 +143,22 @@
   user-select: none;
 }
 .explorer-source-grid .explorer-file-line { grid-column: 2; padding-inline-start: 0; }
+.v2-file-drawer-body .explorer-source-body.is-grouped,
 .v2-file-drawer-body .explorer-source-grid {
   width: max-content;
   min-width: 100%;
   grid-template-columns: max-content minmax(max-content, 1fr);
   tab-size: 4;
+}
+/* Share the widest number and source line across all groups. */
+.explorer-source-body.is-grouped > .explorer-source-grid {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  width: auto;
+}
+@supports not (grid-template-columns: subgrid) {
+  /* Older WebViews need room for six digits plus the gutter padding and border. */
+  .explorer-source-body.is-grouped .explorer-line-number { min-width: calc(6ch + 21px); }
 }
 .v2-file-drawer-body .explorer-line-numbers {
   position: sticky;
