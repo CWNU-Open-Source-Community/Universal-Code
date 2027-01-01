@@ -203,10 +203,25 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
     enabled: Boolean(client) && !searchOpen && visible,
     refetchInterval: (query) => visible && !searchOpen && (query.state.data?.pages.length ?? 1) === 1 ? 15_000 : false,
   });
-  const pinnedThreads = useMemo(() => [...new Map((pinsQuery.data?.pages.flatMap(({ items }) => items.filter((thread) => thread.pinned)) ?? threads.filter((thread) => thread.pinned))
-    .map((thread) => [thread.id, thread])).values()], [pinsQuery.data, threads]);
+  const pinnedThreads = useMemo(() => {
+    // Preserve pin page order even when the loaded pages overlap.
+    const pins = new Map<string, ThreadView>();
+    for (const page of pinsQuery.data?.pages ?? []) {
+      for (const thread of page.items) {
+        if (thread.pinned && thread.version >= (pins.get(thread.id)?.version ?? 0)) pins.set(thread.id, thread);
+      }
+    }
+    // Each pin or unpin advances the version. Keep pin page membership
+    // on ties, but never let an older page undo a newer explicit unpin.
+    for (const thread of threads) {
+      const pin = pins.get(thread.id);
+      if (pin && pin.version >= thread.version) continue;
+      if (thread.pinned) pins.set(thread.id, thread);
+      else if (pin) pins.delete(thread.id);
+    }
+    return [...pins.values()];
+  }, [threads, pinsQuery.data]);
   const pinnedIDs = useMemo(() => new Set(pinnedThreads.map(({ id }) => id)), [pinnedThreads]);
-  const resultCount = searching ? searchResults.length : threads.filter((thread) => !thread.pinned).length + pinnedThreads.length;
   const draggedThread = useMemo(() => {
     if (!draggingThreadID) return undefined;
     return threads.find(({ id }) => id === draggingThreadID) ?? pinnedThreads.find(({ id }) => id === draggingThreadID);
@@ -229,6 +244,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
     for (const thread of threads) if (!map.has(thread.id)) map.set(thread.id, thread);
     return [...map.values()];
   }, [pinnedThreads, threads]);
+  const resultCount = searching ? searchResults.length : allKnownThreads.length;
 
   const projectCounts = useMemo(() => {
     const counts = new Map<string, ProjectSummaryCounts>();
