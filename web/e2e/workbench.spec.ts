@@ -1400,6 +1400,45 @@ test("manual file draft survives file switches, panel close and a browser reload
   } finally { await record(timings, info); }
 });
 
+test("a proposal keeps the caret and edit visible past Monaco's long line limit", async ({ page }) => {
+  await writeFile(join(metadata().workspace, "long-line.txt"), "x".repeat(10_000) + "源");
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^long-line\.txt/u }).click();
+  await page.getByRole("button", { name: "编辑提案", exact: true }).click();
+  const editor = page.getByRole("region", { name: "编辑 long-line.txt 的提案" });
+  await editor.getByRole("textbox", { name: "Editor content", exact: true }).focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(editor.locator(".view-lines")).toContainText("源");
+  await page.keyboard.press("Backspace");
+  await expect(editor.locator(".view-lines")).not.toContainText("源");
+  await page.keyboard.insertText("界");
+  await expect(editor.getByText("草稿已保存在本机")).toBeVisible();
+  await expect(editor.locator(".view-lines")).toContainText("界");
+  await expect(editor.locator(".cursors-layer .cursor").first()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor.locator(".view-lines")).not.toContainText("界");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(editor.locator(".view-lines")).toContainText("界");
+  await editor.getByRole("button", { name: "差异", exact: true }).click();
+  const diff = editor.locator(".monaco-diff-editor");
+  await expect(diff.locator(".line-insert").first()).toBeAttached();
+  await diff.getByRole("textbox").last().focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(diff.locator(".view-line").filter({ hasText: "界" }).first()).toBeInViewport();
+  await page.getByRole("button", { name: "进入完整视图" }).click();
+  await expect(diff.getByRole("textbox")).toHaveCount(2);
+  // The original textbox exists while only its gutter is visible. Wait
+  // for Monaco to lay out the text before navigating to the last column.
+  await expect(diff.locator(".original-in-monaco-diff-editor .view-lines")).toBeInViewport();
+  await diff.getByRole("textbox").first().focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(diff.locator(".view-line").filter({ hasText: "源" }).first()).toBeInViewport();
+  await expect(diff.locator(".mtkoverflow")).toHaveCount(0);
+});
+
 test("thread records return through one browser Back step per page", async ({ page }, info) => {
   await connect(page);
   await importProject(page);
