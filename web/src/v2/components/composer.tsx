@@ -21,7 +21,7 @@ import { desktopClipboardFilesAvailable } from "../../lib/desktop-bridge";
 import { useNativeClipboard } from "../use-native-clipboard";
 import { useV2ImageInput, V2ImagePreview } from "./image-input";
 import { useV2ImageCapability } from "../use-image-capability";
-import { requireV2DraftVersion, useV2DraftDocument } from "../draft-context";
+import { matchesPendingDraft, requireV2DraftVersion, useV2DraftDocument } from "../draft-context";
 import type { V2DraftVersion } from "../draft-version";
 import { maximumMCPReferences, mcpReferenceIdentities, type MCPDraftReference } from "../../api/mcp-references";
 import { V2MCPReferenceChips, V2MCPReferencePicker, useV2MCPReferences } from "./mcp-reference-picker";
@@ -162,12 +162,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const content = managedDraft?.state.snapshot.text ?? draft ?? localContent;
   // A pending bubble already shows the submitted text. Keep its saved version
   // intact for recovery, and let the next edit start from an empty editor.
-  const pendingDraft = pendingSubmissions.some(({ input }) => {
-    if (input.workspaceID !== workspaceID || (input.draft ?? input.content) !== content) return false;
-    if (!managedDraft) return !input.memoryDraft?.edited;
-    const version = input.draftVersion;
-    return version?.scope.key === managedDraft.scope.key && version.ref.branchID === managedDraft.state.ref?.branchID &&
-      version.ref.seq === managedDraft.state.ref.seq;
+  const pendingDraft = pendingSubmissions.some((submission) => {
+    return matchesPendingDraft(submission, workspaceID, content, managedDraft);
   });
   const setContent = (next: string, expected?: string) => {
     if (managedDraft) managedDraft.changeText(next, expected);

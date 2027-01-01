@@ -29,6 +29,17 @@ it("appends against the latest draft, retaining whitespace, attachments and a di
   expect(reloaded.read(other).snapshot.text).toBe("Other task");
 });
 
+it("keeps attachments and consecutive comments when the previous text belongs to a pending version", () => {
+  const { store, document, draft } = setup();
+  const version = { scope, ref: draft.state.ref! };
+  const pending = [{ pending: true, input: { workspaceID: scope.workspaceID, content: original.text.trim(),
+    draft: original.text, draftVersion: version } }];
+  expect(appendReviewComment(draft, "First", pending)).toBe("added");
+  expect(appendReviewComment(draft, "Second", pending)).toBe("added");
+  document.settle(scope, version.ref);
+  expect(new DraftDocument(store).read(scope).snapshot).toEqual({ ...original, text: "First\n\nSecond" });
+});
+
 it("blocks an append when another window has left conflicting versions", () => {
   const { store, document, draft } = setup();
   const other = new DraftDocument(store);
