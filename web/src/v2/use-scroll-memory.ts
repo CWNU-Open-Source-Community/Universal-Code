@@ -356,6 +356,49 @@ function preserveReadingOnReflow(element: HTMLElement, position: ReadingPosition
   return true;
 }
 
+// The shell and dock are the two panes which change this reader's width.
+// Rounded clientWidth can plateau for multiple frames during their CSS easing.
+function observeReadingPaneMotion(scroller: HTMLElement, settled: () => void) {
+  const grid = scroller.closest(".v2-sidebar-layout");
+  const stage = scroller.closest(".v2-conversation-stage");
+  const root = grid ?? stage;
+  const slot = () => stage?.querySelector(":scope > .v2-workbench-slot");
+  const sizeProperty = (target: EventTarget | null) => {
+    if (grid && target === grid) return "grid-template-columns";
+    if (stage && target instanceof Element && target.parentElement === stage && target.matches(".v2-workbench-slot")) return "flex-basis";
+    return null;
+  };
+  const active = new WeakSet<Element>();
+  const isMoving = (pane: Element | null | undefined, property: string) => !!pane &&
+    (active.has(pane) || pane.getAttribute("data-resizing") === "true" ||
+     pane.getAnimations?.().some(animation => "transitionProperty" in animation && animation.transitionProperty === property &&
+       (animation.pending || animation.playState === "running" || animation.playState === "paused")));
+  const onTransition = (event: Event) => {
+    const transition = event as TransitionEvent;
+    if (!(event.target instanceof Element) || transition.propertyName !== sizeProperty(event.target) || transition.pseudoElement) return;
+    if (event.type === "transitionrun") active.add(event.target);
+    else {
+      active.delete(event.target);
+      settled(); // The last rounded width need not trigger another ResizeObserver.
+    }
+  };
+  const events = ["transitionrun", "transitionend", "transitioncancel"] as const;
+  for (const type of events) root?.addEventListener(type, onTransition);
+  // A splitter drag disables CSS transitions. Its owner marks the lifetime
+  // explicitly, including releases with no final change in width.
+  const drag = root && typeof MutationObserver !== "undefined" ? new MutationObserver(records => {
+    if (records.some(record => sizeProperty(record.target))) settled();
+  }) : null;
+  if (root) drag?.observe(root, { attributes: true, attributeFilter: ["data-resizing"], subtree: true });
+  return {
+    moving: () => isMoving(grid, "grid-template-columns") || isMoving(slot(), "flex-basis"),
+    disconnect: () => {
+      for (const type of events) root?.removeEventListener(type, onTransition);
+      drag?.disconnect();
+    },
+  };
+}
+
 export interface UseV2ScrollMemoryOptions {
   threadID: string;
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -738,19 +781,50 @@ export function useV2ScrollMemory({
       if (!position || typeof requestAnimationFrame !== "function") return;
       const { clientWidth: width, scrollHeight: height, clientHeight: viewport } = element;
       if (!width || !viewport || (width === position.width && height === position.contentHeight)) return;
-      const stillReadable = () => element.scrollTop === position.top && height - viewport > position.top &&
+      const stillReadable = () => element.scrollTop === position.top && height - viewport >= position.top &&
         (position.heldTop === undefined || position.heldTop === position.top);
-      if (!stillReadable()) return;
-      // A resize does not have to move the reader. Adopt that layout only if
-      // it is still readable on the next frame, not midway through an animation.
+      if (!stillReadable() || panes.moving()) return;
+      // Coalesce ordinary synchronous layout changes. The transition signal,
+      // not the number of elapsed frames, excludes the panes' in-between sizes.
       sizeFrame = requestAnimationFrame(() => {
         sizeFrame = undefined;
         if (readingPositionRef.current !== position || isPaginatingOlder?.() ||
             element.clientWidth !== width || element.scrollHeight !== height ||
-            element.clientHeight !== viewport || !stillReadable()) return;
+            element.clientHeight !== viewport || !stillReadable() || panes.moving()) return;
         position.width = width;
         position.contentHeight = height;
+        // A delayed scroll notification at this same offset is not a choice
+        // to follow, even if a resize placed the reader at the exact end.
+        if (height - viewport - position.top <= SCROLL_FOLLOW_THRESHOLD_PX) position.heldTop = position.top;
       });
+    };
+    const sampleAfterMotion = () => {
+      cancelSizeSample();
+      if (readingThreadRef.current === threadID && !followLatestRef.current && !readingHistoryWindow &&
+          !restoringRef.current && !isPaginatingOlder?.()) confirmReadableSize(readingPositionRef.current);
+    };
+    const panes = observeReadingPaneMotion(element, sampleAfterMotion);
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY >= 0 || event.ctrlKey || event.defaultPrevented || followLatestRef.current ||
+          readingThreadRef.current !== threadID || readingHistoryWindow || restoringRef.current || isPaginatingOlder?.()) return;
+      const position = readingPositionRef.current;
+      if (!position || !element.clientWidth) return;
+      const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
+      const distance = maxTop - element.scrollTop;
+      if (maxTop >= (position.heldTop ?? position.top) || distance < 0 || distance > SCROLL_FOLLOW_THRESHOLD_PX) return;
+      // A wheel over an independently scrolling code block is not evidence
+      // of an upward gesture on this viewport. Only inspect the local path.
+      for (const node of event.composedPath()) {
+        if (node === element) break;
+        if (!(node instanceof HTMLElement)) continue;
+        const { overflowY, overscrollBehaviorY } = getComputedStyle(node);
+        if ((overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") &&
+            (node.scrollTop > 0 || overscrollBehaviorY === "contain" || overscrollBehaviorY === "none")) return;
+      }
+      // The compositor can expose the new offset before the passive listener.
+      // Record the observed clipping bound, not a guessed previous offset.
+      // The next scroll reads the actual top; no wheel delta is converted to pixels.
+      position.heldTop = maxTop;
     };
     const observer = new ResizeObserver(() => {
       cancelSizeSample();
@@ -781,8 +855,11 @@ export function useV2ScrollMemory({
     });
     observer.observe(element);
     observer.observe(content);
+    element.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       observer.disconnect();
+      element.removeEventListener("wheel", onWheel);
+      panes.disconnect();
       cancelSizeSample();
     };
   }, [detailReady, isPaginatingOlder, readingHistoryWindow, scrollRef, threadID]);

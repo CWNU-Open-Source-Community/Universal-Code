@@ -858,22 +858,28 @@ describe("useV2ScrollMemory", () => {
     const metrics = { scrollHeight: 2200, clientHeight: 500, clientWidth: 600 };
     render(<LocaleProvider>
       <QueryClientProvider client={new QueryClient()}>
-        <ScrollMemoryTestHarness entries={[{ id: "entry", kind: "assistant" }]} scope="geometry" threadID="thread"
-          scrollMetrics={metrics} />
+        <div className="v2-shell-body v2-sidebar-layout">
+          <div className="v2-conversation-stage">
+            <ScrollMemoryTestHarness entries={[{ id: "entry", kind: "assistant" }]} scope="geometry" threadID="thread"
+              scrollMetrics={metrics} />
+            <div className="v2-workbench-slot" />
+          </div>
+        </div>
       </QueryClientProvider>
     </LocaleProvider>);
     const scroller = screen.getByTestId("scroller");
     const scroll = (top: number) => { scroller.scrollTop = top; fireEvent.scroll(scroller); };
-    const resize = (width: number, height: number, order?: EventOrder) => {
+    const resize = (width: number, height: number, order?: EventOrder, beforeNotifications?: () => void) => {
       metrics.clientWidth = width;
       metrics.scrollHeight = height;
       scroller.scrollTop = scroller.scrollTop; // Apply the browser's new maximum before either notification.
+      beforeNotifications?.();
       if (order === "scroll first") fireEvent.scroll(scroller);
       act(() => notify());
       if (order === "resize first") fireEvent.scroll(scroller);
     };
     scroll(1250);
-    return { scroller, scroll, resize };
+    return { scroller, scroll, resize, metrics };
   }
 
   describe.each(orders)("reflow notifications: %s", order => {
@@ -897,6 +903,191 @@ describe("useV2ScrollMemory", () => {
       resize(600, 2350); // Content growth alone need not emit a scroll event.
       expect(scroller.scrollTop).toBe(1850);
       expect(scroller).toHaveAttribute("data-following", "true");
+    });
+
+    it.each([0, 1, 3, 48, 49].flatMap(delta => ["before", "after"].map(phase => [delta, phase] as const)))(
+      "separates %ipx when a wheel arrives %s compositor motion but before either notification", (delta, phase) => {
+        const { scroller, scroll, resize } = reflowFixture();
+        resize(950, 1200, order, () => {
+          // The browser has already clamped 1250 to 700. Its queued scroll/RO
+          // notifications need not arrive before this wheel default action.
+          if (delta) {
+            const wheel = () => fireEvent.wheel(scroller.firstElementChild!, { deltaY: -1, deltaMode: delta === 48 ? 1 : 0 });
+            if (phase === "before") wheel();
+            scroller.scrollTop -= delta;
+            if (phase === "after") wheel();
+          }
+        });
+        const chosen = delta ? 700 - delta : 1250;
+        expect(scroller).toHaveAttribute("data-following", "false");
+        expect(readPersistedThreadScrollMemory("geometry", "thread")).toMatchObject({ top: chosen, following: false });
+        resize(600, 2200, order);
+        expect(scroller.scrollTop).toBe(chosen);
+        scroll(1700);
+        expect(scroller).toHaveAttribute("data-following", "true");
+      },
+    );
+
+    it("does not turn a wheel without outer movement into a new position", () => {
+      const { scroller, resize } = reflowFixture();
+      resize(950, 1200, order, () => {
+        fireEvent.wheel(scroller, { deltaY: -9, ctrlKey: true });
+        fireEvent.wheel(scroller, { deltaX: 80, deltaY: 0 });
+        fireEvent.wheel(scroller, { deltaY: -3 }); // The scroller did not move.
+      });
+      resize(600, 2200, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
+    });
+
+    it("does not claim an inner scroller's wheel or a zoom as outer reading intent", () => {
+      const trial = (kind: "none" | "inner" | "zoom") => {
+        const { scroller, resize } = reflowFixture();
+        const child = document.createElement("div");
+        child.style.overflowY = "auto";
+        child.scrollTop = 20;
+        scroller.firstElementChild!.appendChild(child);
+        resize(950, 1200, order, () => {
+          scroller.scrollTop = 697;
+          if (kind !== "none") fireEvent.wheel(kind === "inner" ? child : scroller, { deltaY: -1, ctrlKey: kind === "zoom" });
+        });
+        const outcome = [scroller.scrollTop, scroller.getAttribute("data-following")];
+        cleanup();
+        window.localStorage.clear();
+        return outcome;
+      };
+      const withoutOuterGesture = trial("none");
+      expect(trial("inner")).toEqual(withoutOuterGesture);
+      expect(trial("zoom")).toEqual(withoutOuterGesture);
+    });
+
+    it.each([0, 1])("adopts a readable steady layout with %ipx below the original offset", async margin => {
+      const { scroller, resize } = reflowFixture();
+      resize(600, 1750 + margin, order);
+      await act(async () => {
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      });
+      fireEvent.scroll(scroller); // A delayed notification at the very same offset is not an explicit jump.
+      expect(scroller).toHaveAttribute("data-following", "false");
+      resize(950, 1200, order);
+      resize(600, 1750 + margin, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
+    });
+
+    it.each([
+      [".v2-sidebar-layout", "grid-template-columns", "transitionend"],
+      [".v2-sidebar-layout", "grid-template-columns", "transitioncancel"],
+      [".v2-workbench-slot", "flex-basis", "transitionend"],
+    ] as const)(
+      "ignores rounded 120Hz plateaus for %s / %s and samples on %s", (selector, property, endEvent) => {
+        // Drive frames explicitly: the shell's real easing gives equal integer
+        // widths on adjacent frames at 120 Hz, before the transition finishes.
+        const callbacks = new Map<number, FrameRequestCallback>();
+        let id = 0, now = 0;
+        vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+          callbacks.set(++id, callback);
+          return id;
+        });
+        vi.stubGlobal("cancelAnimationFrame", (key: number) => callbacks.delete(key));
+        const frame = () => act(() => {
+          now += 1000 / 120;
+          const batch = [...callbacks];
+          callbacks.clear();
+          for (const [, callback] of batch) callback(now);
+        });
+        const { scroller, resize, metrics } = reflowFixture();
+        const layoutFrame = (width: number, height: number) => {
+          const changed = width !== metrics.clientWidth || height !== metrics.scrollHeight;
+          metrics.clientWidth = width;
+          metrics.scrollHeight = height;
+          scroller.scrollTop = scroller.scrollTop;
+          frame(); // An earlier observer's frame callback sees the current layout.
+          if (changed) resize(width, height, order); // Rounded plateaus do not generate another RO.
+        };
+        const pane = document.querySelector(selector)!;
+        const transition = (type: string) => {
+          const event = new Event(type, { bubbles: true });
+          Object.defineProperty(event, "propertyName", { value: property });
+          fireEvent(pane, event);
+        };
+        transition("transitionrun");
+        for (const width of [845, 847, 848, 848, 849]) {
+          layoutFrame(width, width === 848 ? 1850 : 1900);
+        }
+        layoutFrame(850, 1200);
+        transition(endEvent);
+        frame();
+        expect(scroller.scrollTop).toBe(700);
+
+        transition("transitionrun");
+        resize(848, 1850, order);
+        frame();
+        expect(scroller.scrollTop).toBe(700); // No premature jump to 1250.
+        resize(600, 2200, order);
+        transition(endEvent);
+        frame();
+        expect(scroller.scrollTop).toBe(1250);
+
+        // Stop the next transition without another resize. Its final width/
+        // height must become the reference for the next temporary clamp.
+        transition("transitionrun");
+        resize(700, 2050, order);
+        frame();
+        transition(endEvent);
+        frame();
+        resize(950, 1200, order);
+        resize(700, 2050, order);
+        expect(scroller.scrollTop).toBe(1250);
+        expect(scroller).toHaveAttribute("data-following", "false");
+      },
+    );
+
+    it("recognizes an already-running grid transition but ignores an unrelated opacity animation", async () => {
+      const { scroller, resize } = reflowFixture();
+      const pane = scroller.closest(".v2-sidebar-layout")!;
+      let property = "grid-template-columns";
+      Object.defineProperty(pane, "getAnimations", { value: () => [{ transitionProperty: property, playState: "running" }] });
+      const settle = async () => { await act(async () => {
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      }); };
+      resize(848, 1850, order);
+      await settle(); // No transitionrun event: it may predate the observer.
+      resize(850, 1200, order);
+      resize(848, 1850, order);
+      expect(scroller.scrollTop).toBe(700);
+      resize(600, 2200, order);
+      property = "opacity";
+      resize(700, 2050, order);
+      await settle();
+      resize(950, 1200, order);
+      resize(700, 2050, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
+    });
+
+    it.each([".v2-sidebar-layout", ".v2-workbench-slot"])("waits for the real %s splitter release even without another resize", async selector => {
+      const { scroller, resize } = reflowFixture();
+      const pane = document.querySelector(selector)!;
+      const settle = async () => { await act(async () => {
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      }); };
+      pane.setAttribute("data-resizing", "true");
+      resize(848, 1850, order);
+      await settle();
+      resize(850, 1200, order);
+      resize(848, 1850, order);
+      expect(scroller.scrollTop).toBe(700);
+      resize(600, 2200, order);
+      expect(scroller.scrollTop).toBe(1250);
+      resize(700, 2050, order);
+      await settle();
+      pane.removeAttribute("data-resizing");
+      await settle();
+      resize(950, 1200, order);
+      resize(700, 2050, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
     });
 
     it("can scroll down in small steps and resume following at the end", () => {
