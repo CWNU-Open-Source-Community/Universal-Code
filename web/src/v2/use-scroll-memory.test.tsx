@@ -24,7 +24,7 @@ interface TestHarnessProps {
   isPaginatingOlder?: () => boolean;
   onController?: (controller: ReturnType<typeof useV2ScrollMemory>) => void;
   entryMetrics?: Record<string, { top: number; height: number }>;
-  scrollMetrics: { scrollHeight: number; clientHeight: number };
+  scrollMetrics: { scrollHeight: number; clientHeight: number; clientWidth?: number };
 }
 
 function ScrollMemoryTestHarness({
@@ -70,6 +70,10 @@ function ScrollMemoryTestHarness({
             clientHeight: {
               configurable: true,
               get: () => scrollMetrics.clientHeight,
+            },
+            clientWidth: {
+              configurable: true,
+              get: () => scrollMetrics.clientWidth ?? 600,
             },
             scrollTop: {
               configurable: true,
@@ -701,4 +705,90 @@ describe("useV2ScrollMemory", () => {
     );
     expect(screen.getByTestId("scroll-unread-badge")).toHaveTextContent("2");
   });
+
+  it.each(["scroll first", "resize first", "animated resize", "delayed layout", "restored", "manual scroll", "jump to latest"])(
+    "keeps a reader off the live tail when widening clamps the transcript (%s)", async (action) => {
+      let resize!: () => void;
+      vi.stubGlobal("ResizeObserver", class {
+        constructor(callback: () => void) { resize = callback; }
+        observe() {}
+        disconnect() {}
+      });
+      const metrics = { scrollHeight: 2200, clientHeight: 500, clientWidth: 600 };
+      const entries = [{ id: "answer", kind: "assistant" }];
+      const entryMetrics = { answer: { top: 1000, height: 1000 } };
+      const client = new QueryClient();
+      if (action === "restored") {
+        writePersistedThreadScrollMemory("reflow", "thread", {
+          top: 1250, following: false, anchorKey: "answer", anchorOffset: 0, seenEntryCount: 1, updatedAt: Date.now(),
+        });
+      }
+      let controller!: ReturnType<typeof useV2ScrollMemory>;
+      render(<LocaleProvider>
+        <QueryClientProvider client={client}>
+          <ScrollMemoryTestHarness entries={entries} scope="reflow" threadID="thread"
+            entryMetrics={entryMetrics} scrollMetrics={metrics} onController={current => { controller = current; }} />
+        </QueryClientProvider>
+      </LocaleProvider>);
+      const scroller = screen.getByTestId("scroller");
+      if (action === "restored") {
+        // The anchor moves as the content above it finishes loading.
+        expect(scroller.scrollTop).toBe(1000);
+        entryMetrics.answer.top = 1250;
+        await act(async () => {
+          await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        });
+      } else {
+        scroller.scrollTop = 1250;
+        fireEvent.scroll(scroller);
+      }
+      expect(scroller.scrollTop).toBe(1250);
+
+      // Closing a sidebar rewraps a long answer. The browser clamps to
+      // the shorter document's end and dispatches a real scroll event.
+      metrics.clientWidth = 850;
+      metrics.scrollHeight = 1200;
+      scroller.scrollTop = 700;
+      if (action === "resize first") act(() => resize());
+      fireEvent.scroll(scroller);
+      act(() => resize());
+      expect(controller.following).toBe(false);
+      expect(readPersistedThreadScrollMemory("reflow", "thread")).toMatchObject({ top: 1250, following: false });
+
+      if (action === "animated resize") {
+        // The composer can shrink a frame after the sidebar animation.
+        metrics.clientHeight += 20;
+        scroller.scrollTop = 680;
+        act(() => resize());
+        fireEvent.scroll(scroller);
+        expect(controller.following).toBe(false);
+      }
+
+      // A new chunk while the panel is hidden should not pull the reader down.
+      metrics.scrollHeight += 250;
+      act(() => resize());
+      metrics.clientWidth--;
+      act(() => resize());
+      expect(scroller.scrollTop).toBe(action === "animated resize" ? 680 : 700);
+      if (action === "manual scroll") {
+        scroller.scrollTop = 480;
+        fireEvent.scroll(scroller);
+      } else if (action === "jump to latest") {
+        act(() => controller.jumpToBottom());
+      }
+      metrics.clientWidth = 600;
+      if (action === "delayed layout") {
+        // The original width can return a frame before the text rewraps.
+        act(() => resize());
+        fireEvent.scroll(scroller);
+        expect(controller.following).toBe(false);
+        expect(scroller.scrollTop).toBe(700);
+      }
+      metrics.scrollHeight = 2450;
+      act(() => resize());
+      fireEvent.scroll(scroller);
+      expect(scroller.scrollTop).toBe(action === "manual scroll" ? 480 : action === "jump to latest" ? 1950 : 1250);
+      expect(controller.following).toBe(action === "jump to latest");
+    },
+  );
 });

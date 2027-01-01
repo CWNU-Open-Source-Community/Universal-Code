@@ -317,6 +317,38 @@ interface RestoreGuardState {
   lastProgrammaticTop: number;
 }
 
+interface ReadingPosition {
+  top: number;
+  width: number;
+  clampedTop?: number;
+}
+
+function readingPosition(element: HTMLElement, top = element.scrollTop): ReadingPosition {
+  return { top, width: element.clientWidth };
+}
+
+// Widening a long reply can put the old reading position past the new
+// end. Both scroll and ResizeObserver can be the first to see that clamp.
+function preserveReadingOnReflow(element: HTMLElement, position: ReadingPosition | null): boolean {
+  if (!position) return false;
+  const { scrollTop, clientWidth } = element;
+  if (!clientWidth || !position.width) return false;
+  const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
+  if ((clientWidth > position.width || position.clampedTop !== undefined) &&
+      scrollTop < (position.clampedTop ?? position.top) && maxTop - scrollTop <= 1) {
+    position.clampedTop = scrollTop;
+    return true;
+  }
+  if (position.clampedTop !== scrollTop) return false;
+  // Keep the width at which the user was reading. A partial resize or a
+  // new streamed chunk in the wider pane shouldn't advance the reader.
+  if (clientWidth <= position.width && maxTop >= position.top) {
+    element.scrollTop = position.top;
+    position.clampedTop = undefined;
+  }
+  return true;
+}
+
 export interface UseV2ScrollMemoryOptions {
   threadID: string;
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -385,6 +417,7 @@ export function useV2ScrollMemory({
   const lastSeenTailIDRef = useRef<string | null>(null);
   const seenContentHeightRef = useRef(0);
   const scrollSizeRef = useRef<{ content: number; viewport: number } | null>(null);
+  const readingPositionRef = useRef<ReadingPosition | null>(null);
   const restoringRef = useRef<RestoreGuardState | null>(null);
   const rafRef = useRef<number | null>(null);
   const entriesRef = useRef(entries);
@@ -394,6 +427,10 @@ export function useV2ScrollMemory({
   const [unreadCount, setUnreadCount] = useState(0);
   const [hasContentGrowth, setHasContentGrowth] = useState(false);
   const [distanceFromBottom, setDistanceFromBottom] = useState(0);
+
+  useLayoutEffect(() => {
+    readingPositionRef.current = null;
+  }, [threadID, resolvedScope, readingHistoryWindow]);
 
   const cancelRestoreFrames = useCallback(() => {
     if (rafRef.current !== null && typeof cancelAnimationFrame === "function") {
@@ -453,6 +490,7 @@ export function useV2ScrollMemory({
       ? element.scrollHeight
       : resolveAnchorScrollTop(element, guard.anchorKey, guard.anchorOffset, guard.targetTop);
     element.scrollTop = desiredTop;
+    readingPositionRef.current = null;
     const state: RestoreGuardState = {
       ...guard,
       targetTop: desiredTop,
@@ -482,6 +520,7 @@ export function useV2ScrollMemory({
           // Release only when content height can actually accommodate targetTop;
           // if async content is still expanding, ResizeObserver finishes the restore.
           if (maxScroll >= current.targetTop) {
+            readingPositionRef.current = readingPosition(scroller);
             restoringRef.current = null;
           }
         } else {
@@ -694,12 +733,14 @@ export function useV2ScrollMemory({
         scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
         setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
         if (Math.max(0, element.scrollHeight - element.clientHeight) >= resolved) {
+          readingPositionRef.current = readingPosition(element);
           restoringRef.current = null;
         }
         return;
       }
-      if (followLatestRef.current && !isPaginatingOlder?.() && !readingHistoryWindow) {
-        element.scrollTop = element.scrollHeight;
+      if (!isPaginatingOlder?.() && !readingHistoryWindow) {
+        if (followLatestRef.current) element.scrollTop = element.scrollHeight;
+        else preserveReadingOnReflow(element, readingPositionRef.current);
       }
       scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
       setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
@@ -735,8 +776,15 @@ export function useV2ScrollMemory({
     }
 
     scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
+    if (!followLatestRef.current && !paginating && !readingHistoryWindow &&
+        preserveReadingOnReflow(element, readingPositionRef.current)) {
+      setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
+      return;
+    }
     const dist = Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop);
     const nextFollowing = dist <= SCROLL_FOLLOW_THRESHOLD_PX;
+    readingPositionRef.current = nextFollowing || paginating || readingHistoryWindow
+      ? null : readingPosition(element);
     followLatestRef.current = nextFollowing;
     setFollowing(nextFollowing);
     setDistanceFromBottom(dist);
@@ -771,6 +819,7 @@ export function useV2ScrollMemory({
   const jumpToBottom = useCallback(() => {
     cancelRestoreFrames();
     restoringRef.current = null;
+    readingPositionRef.current = null;
     followLatestRef.current = true;
     const latestEntries = entriesRef.current;
     seenEntryCountRef.current = latestEntries.length;
@@ -808,6 +857,7 @@ export function useV2ScrollMemory({
     followLatestRef.current = nextFollowing;
     setFollowing(nextFollowing);
     const element = scrollRef.current;
+    readingPositionRef.current = !nextFollowing && element ? readingPosition(element, scrollTop) : null;
     const dist = element ? Math.max(0, element.scrollHeight - element.clientHeight - scrollTop) : 0;
     setDistanceFromBottom(dist);
     const latestEntries = entriesRef.current;
