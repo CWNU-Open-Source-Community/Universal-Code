@@ -8,7 +8,7 @@ import { useLocale } from "../lib/locale";
 import { useUniversalCodeTheme } from "../lib/appearance";
 import { languageForPath } from "../lib/file-language";
 import { ErrorState } from "./common";
-import { useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
+import { type FileEditReceipt, useFileEditDraft, useFileEditLeave, useFileEditLeaveEntry } from "./file-edit-drafts";
 import { FileProposalDiff } from "./file-proposal-diff";
 import { SegmentedControl } from "./segmented-control";
 import "./file-proposal.css";
@@ -55,28 +55,34 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
       Math.min(remaining, 2_147_483_647));
     return () => window.clearTimeout(timer);
   }, [activeSource.expires_at]);
+  const [receipt, setReceipt] = useState<FileEditReceipt>();
   const mutation = useMutation({
-    mutationFn: (submission: ReturnType<typeof recovery.captureSubmission>) => client.createFileEditProposal(runID, {
-      version: "file_edit_proposal.v1",
-      source_handle: activeSource.source_handle,
-      proposed_text: submission.text,
-    }),
-    onSuccess: (_, submission) => {
-      recovery.submitted(submission.ref);
+    mutationFn: async (submission: ReturnType<typeof recovery.captureSubmission>) => {
+      const proposal = await client.createFileEditProposal(runID, {
+        version: "file_edit_proposal.v1",
+        source_handle: activeSource.source_handle,
+        proposed_text: submission.text,
+      });
+      return { ...submission, id: proposal.edit.id };
+    },
+    onSuccess: (saved) => {
+      setReceipt(saved);
+      recovery.submitted(saved.ref);
       void queryClient.invalidateQueries({ queryKey: ["run", runID, "file-edits"] });
       void queryClient.invalidateQueries({ queryKey: ["run", runID, "file-edit-change-set"] });
       void queryClient.invalidateQueries({ queryKey: ["run", runID, "approvals"] });
     },
   });
-  const draft = recovery.draft?.text ?? (mutation.isSuccess ? mutation.variables.text : activeSource.content);
-  const proposalCreated = mutation.isSuccess && (!recovery.draft ||
-    recovery.ref?.branchID === mutation.variables.ref?.branchID && recovery.ref?.seq === mutation.variables.ref?.seq);
+  const resetSubmission = () => { mutation.reset(); setReceipt(undefined); };
+  const draft = recovery.draft?.text ?? receipt?.text ?? activeSource.content;
+  const proposalCreated = receipt && (!recovery.draft ||
+    recovery.ref?.branchID === receipt.ref?.branchID && recovery.ref?.seq === receipt.ref?.seq);
   const refresh = useMutation({
     mutationFn: () => client.reissueFileEditProposalSource(runID, activeSource.path,
       activeSource.content_sha256),
     onSuccess: (renewed) => {
       setActiveSource(renewed);
-      mutation.reset();
+      resetSubmission();
     },
   });
   const bytes = new TextEncoder().encode(draft).length;
@@ -86,10 +92,12 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
   const language = languageForPath(activeSource.path);
   const theme = useUniversalCodeTheme();
   const monacoTheme = theme === "dark" || theme === "glass" ? "vs-dark" : "vs";
-  useFileEditLeaveEntry({ path: activeSource.path, dirty: Boolean(recovery.draft),
+  useFileEditLeaveEntry({ draftID: recovery.draftID, path: activeSource.path, dirty: Boolean(recovery.draft),
     busy: mutation.isPending, canSave: !invalid,
-    save: () => mutation.mutateAsync(recovery.captureSubmission(draft)), keep: recovery.keep,
-    discard: () => { recovery.discard(); mutation.reset(); },
+    save: () => mutation.mutateAsync(recovery.captureSubmission(draft)),
+    updateReceipt: (saved) => { mutation.reset(); setReceipt(saved); },
+    keep: recovery.keep,
+    discard: () => { recovery.discard(); resetSubmission(); },
   });
 
   return <section className="file-proposal-editor" aria-label={t(`编辑 ${activeSource.path} 的提案`, `Edit proposal for ${activeSource.path}`)}>
@@ -122,7 +130,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
       </div>}
       {editorState === "ready" && (mode === "edit" ?
         <Editor height="100%" language={language} onChange={(value) => {
-          recovery.change(value ?? ""); mutation.reset(); setVersionError("");
+          recovery.change(value ?? ""); resetSubmission(); setVersionError("");
         }}
         options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
           readOnly: mutation.isPending, renderWhitespace: "selection", scrollBeyondLastLine: false, tabSize: 2, wordWrap: "off" }}
@@ -147,7 +155,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
               : <RefreshCw aria-hidden="true" size={14} />}
             {t("刷新来源", "Refresh source")}
           </button>}
-        {proposalCreated ? <span className="proposal-created-status" role="status" title={mutation.data.edit.id}>
+        {proposalCreated ? <span className="proposal-created-status" role="status" title={receipt.id}>
           <Check aria-hidden="true" size={14} />{t("等待审阅", "Pending review")}
         </span> : <button className="compact-command file-proposal-submit" disabled={invalid || mutation.isPending}
           onClick={() => mutation.mutate(recovery.captureSubmission(draft))} type="button">
@@ -166,7 +174,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
         <pre>{version.draft.text}</pre>
         <button disabled={mutation.isPending} onClick={() => {
           try {
-            recovery.resolve(recovery.headToken, version.ref); mutation.reset(); setVersionError("");
+            recovery.resolve(recovery.headToken, version.ref); resetSubmission(); setVersionError("");
           } catch (error) { setVersionError(error instanceof Error ? error.message : String(error)); }
         }} type="button">{t(`选用版本 ${index + 1}`, `Use version ${index + 1}`)}</button>
       </div>)}
