@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, Mail, MailOpen, MoreHorizontal, Pencil, Pin, PinOff, X } from "lucide-react";
@@ -9,10 +9,11 @@ import { useLocale } from "../../lib/locale";
 import { v2QueryKeys } from "../query-keys";
 import "./chat-sidebar.css";
 
-export function ThreadActions({ thread, client, onArchive, unread = false, onReadStateChange }: {
+export function ThreadActions({ thread, client, onArchive, unread = false, onReadStateChange, movingOptionsFocus }: {
   thread: ThreadView; client?: APIClient; onArchive: (thread: ThreadView) => void;
   unread?: boolean;
   onReadStateChange?: (threadID: string, read: boolean) => void;
+  movingOptionsFocus?: RefObject<string | null>;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -28,11 +29,33 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
       ? client!.renameThread(thread.id, change.title) : client!.pinThread(thread.id, change.pinned),
     onSuccess: (_, change) => {
       setRenaming(false);
-      if ("pinned" in change) trigger.current?.focus();
-      void queryClient.invalidateQueries({ queryKey: ["v2", "threads"] });
+      const refresh = queryClient.invalidateQueries({ queryKey: ["v2", "threads"] });
       void queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(thread.id) });
+      // Keep the old row unavailable until its pin state has been refreshed.
+      if ("pinned" in change) return refresh;
     },
   });
+  const pinning = mutation.isPending && "pinned" in mutation.variables;
+  useLayoutEffect(() => {
+    const opener = trigger.current;
+    if (!opener || !movingOptionsFocus) return;
+    // Pinning moves a row between two independently refreshed lists. Keep
+    // focus on their scroll area until the same chat reappears in view.
+    if (movingOptionsFocus.current === thread.id) {
+      movingOptionsFocus.current = null;
+      const list = opener.closest<HTMLElement>(".v2-thread-scroll");
+      if (list && document.activeElement === list) {
+        const bounds = list.getBoundingClientRect();
+        const rect = opener.getBoundingClientRect();
+        if (rect.top >= bounds.top && rect.bottom <= bounds.bottom) opener.focus({ preventScroll: true });
+      }
+    }
+    return () => {
+      if (document.activeElement !== opener) return;
+      movingOptionsFocus.current = thread.id;
+      opener.closest<HTMLElement>(".v2-thread-scroll")?.focus({ preventScroll: true });
+    };
+  }, [movingOptionsFocus, thread.id]);
   useLayoutEffect(() => {
     if (renaming) { restoreAfterRename.current = true; return; }
     // The dialog can release the page before the save re-enables its opener.
@@ -74,7 +97,8 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   }, [open]);
   return <>
     <button className="v2-thread-more" ref={trigger} type="button" aria-label={t(`${thread.title} 聊天选项`, `${thread.title} chat options`)}
-      aria-haspopup="menu" aria-expanded={open} disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(!open); }}>
+      aria-haspopup="menu" aria-expanded={open} disabled={mutation.isPending && !pinning} aria-disabled={pinning || undefined}
+      onClick={() => { if (mutation.isPending) return; mutation.reset(); setOpen(!open); }}>
       <MoreHorizontal aria-hidden="true" size={16} /></button>
     {open && createPortal(<div className="v2-thread-menu v2-chat-actions" ref={menu} role="menu" aria-label={t("聊天选项", "Chat options")} style={position}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}

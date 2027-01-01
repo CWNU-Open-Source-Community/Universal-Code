@@ -64,12 +64,40 @@ it("pins the exact chat and refreshes pinned history and current details", async
   const user = userEvent.setup();
   const pinThread = vi.fn().mockResolvedValue({ ...thread, pinned: true });
   const invalidate = show({ pinThread });
-  await user.click(screen.getByRole("button", { name: "Review result chat options" }));
+  let finish!: () => void;
+  invalidate.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+  const trigger = screen.getByRole("button", { name: "Review result chat options" });
+  await user.click(trigger);
   expect(screen.getByRole("menuitem", { name: "Pin chat" })).toHaveFocus();
   await user.click(screen.getByRole("menuitem", { name: "Pin chat" }));
   await waitFor(() => expect(pinThread).toHaveBeenCalledWith(thread.id, true));
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["v2", "threads"] }));
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["v2", "thread", thread.id] });
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  finish();
+  await waitFor(() => expect(trigger).not.toHaveAttribute("aria-disabled"));
+  expect(trigger).toHaveFocus();
+});
+
+it("keeps the chat options focused but unavailable during pinning and lets the user retry a failure", async () => {
+  const user = userEvent.setup();
+  let fail!: (error: Error) => void;
+  const pinThread = vi.fn(() => new Promise<ThreadView>((_, reject) => { fail = reject; }));
+  show({ pinThread });
+  const trigger = screen.getByRole("button", { name: "Review result chat options" });
+  trigger.focus();
+  await user.keyboard("{Enter}{Enter}");
+  await waitFor(() => expect(trigger).toHaveAttribute("aria-disabled", "true"));
+  expect(trigger).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(pinThread).toHaveBeenCalledTimes(1);
+  fail(new Error("Pin failed"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Pin failed");
+  expect(trigger).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("menuitem", { name: "Pin chat" })).toHaveFocus();
 });
 
 it("keeps a failed rename editable and saves a corrected title", async () => {

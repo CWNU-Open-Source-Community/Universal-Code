@@ -1,5 +1,5 @@
 import { SegmentedControl } from "../../components/segmented-control";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Box, CalendarClock, Check, ChevronDown, CircleAlert, Clock3, Cpu, FolderInput, MessagesSquare, MoreHorizontal, Pin, RefreshCw,
   PlugZap, Search, Settings, SquarePen, X } from "lucide-react";
@@ -285,6 +285,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
   const visibleChatOrder: string[] = [];
   useLayoutEffect(() => { onVisibleChatOrder?.(searchOpen ? [] : visibleChatOrder); });
 
+  const movingOptionsFocus = useRef<string | null>(null);
   const renderThread = (thread: ThreadView) => {
     visibleChatOrder.push(thread.id);
     const goal = thread.title.length >= 32 ? queryClient.getQueryData<ThreadDetailView>(v2QueryKeys.thread(thread.id))?.mission?.goal : undefined;
@@ -361,7 +362,8 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
           : canMove ? t("移动到项目", "Move to a project")
           : t("当前任务暂不可移动，请等待执行或待处理消息结束", "Wait for execution and pending messages to finish before moving")}
         onClick={() => setProjectCandidate(thread)} type="button"><FolderInput aria-hidden="true" size={15} /></button>}
-      <ThreadActions thread={thread} client={client} onArchive={onArchive} unread={unread} onReadStateChange={onReadStateChange} />
+      <ThreadActions thread={thread} client={client} onArchive={onArchive} unread={unread} onReadStateChange={onReadStateChange}
+        movingOptionsFocus={movingOptionsFocus} />
     </div>;
   };
 
@@ -409,7 +411,9 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
       <label className="v2-search-archived"><input type="checkbox" checked={includeArchived}
         onChange={(event) => onIncludeArchivedChange?.(event.target.checked)} />{t("包含已归档对话", "Include archived conversations")}</label></>}
     {searchTooLong && <p className="v2-history-scope" id="v2-thread-search-error" role="alert">{t("搜索最多支持 256 个字符，请缩短搜索词。", "Searches support up to 256 characters. Shorten your search.")}</p>}
-    <div aria-busy={!searchTooLong && (searchPending || loading || refreshing || loadingMore)} className="v2-thread-scroll">
+    <div aria-busy={!searchTooLong && (searchPending || loading || refreshing || loadingMore)} className="v2-thread-scroll"
+      tabIndex={-1} role="group" aria-label={t("对话列表", "Conversation list")}
+      onBlur={(event) => { if (event.target === event.currentTarget) movingOptionsFocus.current = null; }}>
       <p className={!searchTooLong && (searching && resultCount > 0 || loading || loadFailed || truncated) ? "v2-history-scope" : "v2-thread-state-description"} role="status" aria-label={t("对话列表状态", "Conversation list status")} aria-live="polite" aria-atomic="true">
         {searchTooLong ? "" : searchPending ? t("正在准备搜索…", "Preparing search…") : loading ? (searching ? t("正在搜索对话…", "Searching conversations…") : t("正在加载对话…", "Loading conversations…"))
           : loadFailed ? (loadMoreFailed ? t("更多记录读取失败", "Could not load more records") : t("对话列表读取失败，当前执行状态未知。", "The conversation list could not be read. Execution status is unknown."))
