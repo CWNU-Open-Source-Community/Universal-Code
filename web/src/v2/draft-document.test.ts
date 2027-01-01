@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { cleanup, renderHook } from "@testing-library/react";
-import { DraftDocument, type DraftSnapshot, type DraftScope } from "./draft-document";
+import { DraftDocument, pendingDraftScope, type DraftSnapshot, type DraftScope } from "./draft-document";
 import { V2RecoveryProvider, useV2RecoveryStore, type V2RecoveryStore } from "./recovery-storage";
 
 const scope: DraftScope = { key: "thread:thread-one", workspaceID: "workspace-one" };
@@ -42,6 +42,39 @@ describe("independent single-writer draft branches", () => {
       snapshot("窗口 A", [file("file-a")], [image("image-a")]), snapshot("窗口 B", [file("file-b")], [image("image-b")]),
     ]);
     expect(rawBranches()).toHaveLength(2);
+  });
+
+  it.each(["", "same"])("deduplicates early %j edits and cannot restore them over a later edit", (other) => {
+    const { first, second } = documents();
+    const operation = "local-chat-operation";
+    const early = pendingDraftScope(operation);
+    first.update(early, { text: "same" }, null);
+    second.update(early, { text: other }, null);
+    const moved = first.adoptPendingText(operation, "folder")!;
+    expect(moved.heads).toHaveLength(1);
+    expect(moved.snapshot).toEqual({ text: "same", images: [], files: [] });
+    const folder = { key: "new:folder", workspaceID: "folder" };
+    first.update(folder, { text: "latest" });
+    second.adoptPendingText(operation, "folder");
+    const restored = new DraftDocument(store()).read(folder);
+    expect(restored.heads).toHaveLength(1);
+    expect(restored.snapshot.text).toBe("latest");
+  });
+
+  it("can recover both early edits after storage rejects a folder write", () => {
+    const { first, second } = documents();
+    const operation = "local-chat-operation";
+    const early = pendingDraftScope(operation);
+    first.update(early, { text: "A" }, null);
+    second.update(early, { text: "B" }, null);
+    const fail = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("quota", "QuotaExceededError"); });
+    expect(first.adoptPendingText(operation, "folder")!.persisted).toBe(false);
+    fail.mockRestore();
+    expect(new DraftDocument(store()).read(early).heads).toHaveLength(2);
+    const retried = new DraftDocument(store()).adoptPendingText(operation, "folder")!;
+    expect(retried.persisted).toBe(true);
+    expect(retried.heads.map((head) => head.snapshot.text).sort()).toEqual(["A", "B"]);
+    expect(new DraftDocument(store()).read(early).heads).toHaveLength(0);
   });
 
   it("writes one key per editing epoch and keeps all original legacy keys unchanged", () => {

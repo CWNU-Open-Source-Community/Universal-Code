@@ -76,7 +76,9 @@ const mergeClocks = (...clocks: Readonly<Record<string, number>>[]): Record<stri
   }
   return result;
 };
+export const pendingDraftScope = (operationID: string): DraftScope => ({ key: `projectless:${operationID}`, workspaceID: "" });
 const validScope = (scope: DraftScope) => object(scope) && typeof scope.key === "string" && (
+  scope.workspaceID === "" && /^projectless:[\w-]{16,128}$/u.test(scope.key) ||
   id(scope.workspaceID) && (/^thread:[\w.-]{1,256}$/u.test(scope.key) || scope.key === `new:${scope.workspaceID}`) ||
   id(scope.workspaceID) && validFileEditScope(scope.key) ||
   (scope.workspaceID === "" || id(scope.workspaceID)) && /^queue-edit:[\w.-]{1,256}:[\w.-]{1,256}:[\w.-]{1,256}:[\w.-]{1,256}:\d{1,16}$/u.test(scope.key));
@@ -222,6 +224,10 @@ export class DraftDocument {
     if (branch.ownerID !== this.ownerID || !validBranch(branch, session.scope)) throw new Error(INVALID);
     session.records.set(branch.branchID, clone(branch));
     this.remember(session, branch);
+    this.persist(session, branch);
+  }
+
+  private persist(session: Session, branch: Branch): void {
     session.unsaved.set(branch.branchID, WRITE_FAILED);
     try {
       if (!this.store) throw new Error(MEMORY_ONLY);
@@ -259,6 +265,40 @@ export class DraftDocument {
   updateCaptured(capture: DraftCapture, change: DraftUpdate): DraftState {
     const session = this.session(capture.scope);
     return this.applyCapture(capture, change, session.epoch?.branchID === capture.branchID);
+  }
+
+  // Move, never re-author, early edits. Their branch IDs and causal clocks
+  // make a second window receiving the same folder unable to replay a choice.
+  adoptPendingText(operationID: string, workspaceID: string): DraftState | null {
+    const source = this.session(pendingDraftScope(operationID));
+    this.load(source);
+    if (!source.records.size || !this.store) return null;
+    const target = this.session({ key: `new:${workspaceID}`, workspaceID });
+    this.load(target);
+    if (source.error || target.error) return this.state(source.error ? source : target);
+    for (const branch of this.headBranches(source)) {
+      const { text } = branch.snapshot;
+      const previous = target.records.get(branch.branchID);
+      if (!text || previous && previous.seq >= branch.seq) continue;
+      const key = prefix(source.scope) + branch.branchID;
+      if (!source.unsaved.has(branch.branchID) && !this.store.read(key, null)) continue;
+      const snapshot = { ...empty(), text };
+      if (this.headBranches(target).some((head) => draftSnapshotFingerprint(head.snapshot) === draftSnapshotFingerprint(snapshot))) continue;
+      const moved = { ...branch, scope: target.scope, snapshot };
+      target.records.set(moved.branchID, moved);
+      this.remember(target, moved);
+      this.persist(target, moved);
+    }
+    if (this.headBranches(target).some((head) => sameRef(branchRef(head), source.selected))) target.selected = source.selected;
+    const state = this.state(target);
+    if (state.persisted) {
+      for (const branch of source.records.values()) {
+        const key = prefix(source.scope) + branch.branchID;
+        if (this.store.read<Branch | null>(key, null)?.seq !== branch.seq) continue;
+        try { this.store.remove(key); } catch { /* Keep the saved copy for the next cleanup attempt. */ }
+      }
+    }
+    return state;
   }
 
   resolve(scope: DraftScope, expectedHeadToken: string, selectedRef: DraftRef): DraftState {

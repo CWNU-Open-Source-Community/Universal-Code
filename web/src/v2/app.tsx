@@ -49,7 +49,7 @@ import { V2PhasePicker, type V2WorkPhase } from "./components/phase-picker";
 import { useV2DraftTaskConfiguration } from "./draft-task-configuration";
 import { submitSkillChoice, type ProjectSkillChoice } from "../api/project-skills";
 import { useV2WebAccessDefaults } from "./web-access-defaults";
-import { useProjectlessWorkspace } from "./projectless-workspace";
+import { readProjectlessSlot, useProjectlessWorkspace } from "./projectless-workspace";
 import { threadProjectID } from "./components/thread-project-dialog";
 import { useChatShortcuts } from "./chat-preferences";
 import { V2DraftBrowserWorkspace } from "./components/draft-browser-workspace";
@@ -472,8 +472,12 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
       const document = getV2DraftDocument(recovery);
       const scope = v2DraftScope(localWorkspace.workspaceID);
       const target = readV2Draft(document, recovery, scope);
-      if (target.ref || target.snapshot.text || target.error || target.conflict) return;
-      const copied = document.update(scope, { text }, null);
+      if (target.error || (!target.ref && target.snapshot.text)) return;
+      const slot = readProjectlessSlot(recovery);
+      const adopted = slot?.workspace?.id === scope.workspaceID && document.adoptPendingText(slot.operationID, scope.workspaceID);
+      // A legacy unscoped string has no branch proving it was transferred.
+      if (!adopted && (target.ref || target.conflict)) return;
+      const copied = adopted || document.update(scope, { text }, null);
       if (!copied.persisted || copied.error) return;
     }
     setDrafts((current) => ({ ...current,

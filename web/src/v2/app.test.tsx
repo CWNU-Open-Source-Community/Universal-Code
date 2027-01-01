@@ -1031,6 +1031,54 @@ describe("V2Workbench first turn", () => {
       expect.objectContaining({ workspace_id: workspace.id, goal: "Use the restored project" }), expect.any(String)));
   });
 
+  it.each([false, true])("keeps both early drafts when the second window learns about the local folder after the first write (refresh %s)", async (refresh) => {
+    window.history.replaceState({}, "", "#/new");
+    useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1",
+      app_version: "fixture", schema_version: 216, data_store_id: `ds1_${"a".repeat(64)}` });
+    const open = () => {
+      const pending = deferred<{ workspace: WorkspaceView }>();
+      const client = Object.assign(navigationClient(), { baseURL: "/api/v1", hasProjectlessWorkspaces: true,
+        createProjectlessWorkspace: vi.fn(() => pending.promise), availableModelRoutes: readyModelCatalog() });
+      const view = render(<QueryClientProvider client={new QueryClient()}>
+        <V2Workbench client={client} /></QueryClientProvider>);
+      return { ...view, ...within(view.container), pending, client };
+    };
+    let first = open();
+    await waitFor(() => expect(first.client.createProjectlessWorkspace).toHaveBeenCalled());
+    let second = open();
+    await waitFor(() => expect(second.client.createProjectlessWorkspace).toHaveBeenCalled());
+    const editor = { name: "开始新对话" };
+    fireEvent.change(first.getByRole("textbox", editor), { target: { value: "first early draft" } });
+    fireEvent.change(second.getByRole("textbox", editor), { target: { value: "second early draft" } });
+    if (refresh) {
+      first.unmount();
+      second.unmount();
+      first = open();
+      second = open();
+    }
+    await act(async () => first.pending.resolve({ workspace: { ...workspace, id: "local-chat" } }));
+    const key = Object.keys(localStorage).find((entry) => entry.endsWith(":projectless-draft-workspace"));
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key })));
+    expect(second.getByRole("region", { name: "草稿版本核对" })).toBeVisible();
+    first.unmount();
+    second.unmount();
+
+    const reopened = open();
+    const conflict = within(reopened.getByRole("region", { name: "草稿版本核对" }));
+    fireEvent.click(conflict.getByRole("button", { name: "查看版本" }));
+    expect(conflict.getAllByRole("radio")).toHaveLength(2);
+    expect(conflict.getByText("first early draft")).toBeVisible();
+    const selected = conflict.getByText("second early draft").closest("article")!;
+    fireEvent.click(within(selected).getByRole("radio"));
+    fireEvent.click(conflict.getByRole("button", { name: "确认选用此版本" }));
+    reopened.unmount();
+
+    const restored = open();
+    expect(restored.getByRole("textbox", editor)).toHaveValue("second early draft");
+    expect(restored.queryByRole("region", { name: "草稿版本核对" })).toBeNull();
+    for (const view of [first, second, reopened, restored]) expectNoNavigationWrites(view.client);
+  });
+
   it("refreshes an expired effort before sending the first message and keeps the draft", async () => {
     window.history.replaceState({}, "", "#/new");
     const catalog = selectableModelCatalog("deepseek", "deepseek-flash");
