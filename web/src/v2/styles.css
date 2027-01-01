@@ -617,6 +617,8 @@
 }
 .v2-shell.no-sidebar .v2-shell-body { grid-template-columns: minmax(0, 0px) minmax(min(100%, 320px), 1fr); }
 .v2-sidebar-slot { display: flex; min-width: 0; overflow: hidden; visibility: visible; transition: visibility var(--v2-pane-duration); }
+/* Delay hiding only on close. The opening drawer can slide while accepting keyboard focus. */
+.v2-shell.has-sidebar .v2-sidebar-slot { transition-property: transform; }
 .v2-sidebar-slot > .v2-sidebar { flex: 1; min-width: var(--v2-sidebar-width); box-sizing: border-box; transform: translateX(0); transition: transform var(--v2-pane-duration) var(--v2-pane-ease); }
 .v2-product-surface { grid-column: 2; }
 .v2-shell.no-sidebar .v2-sidebar-slot { visibility: hidden; pointer-events: none; }

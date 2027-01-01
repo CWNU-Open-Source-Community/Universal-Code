@@ -492,9 +492,15 @@ test("Mist preserves both desktop sidebars when navigating from the compact view
   await openFromDock("搜索全部对话", 480);
   const search = page.getByRole("searchbox", { name: "搜索对话" });
   await expect(search).toBeFocused();
+  await search.fill("折纸流程");
+  await search.press("End");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Shift+ArrowLeft");
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(button("项目与对话")).toHaveAttribute("aria-expanded", "true");
   await expect(search).toBeFocused();
+  await page.keyboard.insertText("步骤");
+  await expect(search).toHaveValue("折纸步骤");
 });
 
 test("Mist keeps the compact controls reachable without newer WebView layout features", async ({ page }) => {
@@ -535,9 +541,20 @@ test("Mist keeps the compact controls reachable without newer WebView layout fea
   await button("工作台设置").focus();
   await page.keyboard.press("Tab");
   expect(await workbench.evaluate((element) => element.contains(document.activeElement))).toBe(false);
-  await page.setViewportSize({ width: 84, height: 344 });
-  for (const name of ["展开工作台", "新建对话", "浏览历史记录", "搜索全部对话", "项目与对话", "工作台设置"]) {
-    await expect(button(name)).toBeInViewport({ ratio: 1 });
+  // The native window stays 84 × 344 logical pixels. Page zoom changes
+  // its CSS viewport, and an overflowing titlebar can cover the first key.
+  for (const [width, height] of [[84, 344], [336, 1376], [56, 229], [17, 69], [42, 172]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["展开工作台", "新建对话", "浏览历史记录", "搜索全部对话", "项目与对话", "工作台设置"]) {
+      await expect(button(name)).toBeInViewport({ ratio: 1 });
+      const { hit, size } = await button(name).evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const center = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return { hit: el.contains(center), size: Math.min(rect.width, rect.height) };
+      });
+      expect(hit, name).toBe(true);
+      expect(size * 84 / width, name).toBeGreaterThanOrEqual(29);
+    }
   }
   await button("展开工作台").click();
   await page.setViewportSize({ width: 1280, height: 900 });

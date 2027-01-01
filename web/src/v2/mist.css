@@ -206,14 +206,17 @@
   .v2-glass-rail { display: block; }
 }
 
-/* Wails can shrink below the regular 320px web layout. Its exposed top
-   strip moves the actual window. The expand button remains keyboard usable. */
-@media (max-width: 319px) {
+/* At 25% to 500% page zoom the 84 × 344 native window has a CSS
+   viewport between 336 × 1376 and 16 × 68. Keep the controls aligned
+   to the window, including the drag target beside the expand button. */
+@media (max-width: 319px), (max-width: 344px) and (max-aspect-ratio: 1/3) {
   /* The oldest supported WebView2 cannot match :has(). A 320px root
      would place the expand button outside the 84px native window. */
   :root[data-universal-code-theme="glass"],
   :root[data-universal-code-theme="glass"] :is(body, #root) { min-width: 0; }
   .v2-shell[data-compact] {
+    --dock-unit: min(100vw / 84, 100vh / 344);
+    --v2-titlebar-height: calc(48 * var(--dock-unit));
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
     background: transparent;
@@ -221,40 +224,62 @@
     &::after {
       content: "";
       position: absolute;
-      inset: 6px max(4px, 50% - 34px);
-      border: 1px solid var(--mist-rim);
-      border-radius: 28px;
+      inset: calc(6 * var(--dock-unit)) calc(50% - 34 * var(--dock-unit));
+      border: var(--dock-unit) solid var(--mist-rim);
+      border-radius: calc(28 * var(--dock-unit));
       background: var(--mist-panel);
       backdrop-filter: var(--mist-filter);
       box-shadow: var(--mist-shadow);
       pointer-events: none;
       z-index: -1;
     }
-    .v2-titlebar { width: 60px; margin-inline: auto; padding: 13px 0 0; gap: 0; }
+    .v2-titlebar {
+      width: calc(60 * var(--dock-unit));
+      margin-inline: auto;
+      padding: calc(13 * var(--dock-unit)) 0 0;
+      gap: 0;
+    }
     .v2-titlebar-navigation, .v2-glass-rail-nav {
       background: transparent;
-      border-color: transparent;
+      border: 0;
       box-shadow: none;
       backdrop-filter: none;
     }
-    .v2-titlebar-drag-region { min-width: 0; cursor: move; }
+    .v2-titlebar-navigation { flex-basis: 60%; padding: 0; justify-content: center; }
+    .v2-titlebar-navigation button { width: calc(30 * var(--dock-unit)); height: calc(30 * var(--dock-unit)); }
+    .v2-titlebar-drag-region { min-width: 0; display: grid; place-items: center; cursor: move; }
     .v2-titlebar-drag-region::before {
       content: "";
-      display: block;
-      margin: 15px auto;
-      width: 14px;
-      height: 5px;
-      border-block: 1px solid var(--v2-muted);
+      width: calc(14 * var(--dock-unit));
+      height: calc(5 * var(--dock-unit));
+      border-block: var(--dock-unit) solid var(--v2-muted);
     }
     .v2-glass-rail { inset: var(--v2-titlebar-height) 0 0; }
     .v2-glass-rail-nav {
+      --rail-key: calc(42 * var(--dock-unit));
+      width: calc(60 * var(--dock-unit));
+      padding: calc(9 * var(--dock-unit));
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
       transition: none;
       cursor: auto;
     }
+    .v2-glass-rail-keys { gap: calc(6 * var(--dock-unit)); grid-template-columns: minmax(0, 1fr); }
+    .v2-glass-rail-keys > :is(button, .uc-selection) { border-radius: calc(15 * var(--dock-unit)); }
+    @media (forced-colors: active) {
+      .v2-glass-rail-keys button[aria-pressed="true"] { border-width: calc(2 * var(--dock-unit)); }
+    }
     .v2-glass-rail-keys button[aria-pressed]::after { display: none; }
+    .v2-glass-rail-divider { height: calc(12 * var(--dock-unit)); }
+    .v2-glass-rail-divider::before { width: calc(25 * var(--dock-unit)); height: var(--dock-unit); }
+    .v2-titlebar button svg { --dock-icon: clamp(calc(16 * var(--dock-unit)), 16px, 70%); }
+    .v2-glass-rail-keys button svg { --dock-icon: clamp(calc(20 * var(--dock-unit)), 20px, 70%); }
+    :is(.v2-titlebar, .v2-glass-rail-keys) button svg { width: var(--dock-icon); height: var(--dock-icon); }
+    :is(.v2-titlebar, .v2-glass-rail-keys) button:focus-visible {
+      outline-width: calc(2 * var(--dock-unit));
+      outline-offset: calc(2 * var(--dock-unit));
+    }
   }
 }
 

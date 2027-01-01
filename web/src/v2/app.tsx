@@ -405,8 +405,8 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   // the project list over a previously clear workspace when we return.
   const [settingsSidebarVisible, setSettingsSidebarVisible] = useState(true);
   const [narrowSidebarVisible, setNarrowSidebarVisible] = useState(false);
-  const sidebarVisible = !compact && (narrowLayout ? narrowSidebarVisible
-    : surface === "settings" ? settingsSidebarVisible : desktopSidebarVisible ?? !glass);
+  const wideSidebarVisible = surface === "settings" ? settingsSidebarVisible : desktopSidebarVisible ?? !glass;
+  const sidebarVisible = !compact && (narrowLayout ? narrowSidebarVisible : wideSidebarVisible);
   const sidebarOverlayOpen = sidebarVisible && narrowLayout;
   const sidebarSlot = useRef<HTMLDivElement>(null);
   const sidebarToggle = useRef<HTMLButtonElement>(null);
@@ -430,7 +430,10 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     const media = window.matchMedia?.("(max-width: 720px)");
     if (!media) return;
     const onChange = (event: MediaQueryListEvent) => {
-      if (sidebarSlot.current?.contains(document.activeElement)) sidebarToggle.current?.focus();
+      // A visible drawer may become a visible pane with the same focused control.
+      if ((event.matches || !wideSidebarVisible) && sidebarSlot.current?.contains(document.activeElement)) {
+        sidebarToggle.current?.focus();
+      }
       setNarrowLayout(event.matches);
       setNarrowSidebarVisible(false);
     };
@@ -440,21 +443,22 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     }
     media.addListener?.(onChange);
     return () => media.removeListener?.(onChange);
-  }, []);
+  }, [wideSidebarVisible]);
   const [searchOpen, setSearchOpen] = useState(false);
   const visibleChatOrder = useRef<readonly string[]>([]);
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
-  useEffect(() => {
-    if (!searchFocusRequest || !searchOpen || !sidebarVisible) return;
-    // The drawer's visibility transition starts after the DOM commit.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        const input = sidebarSlot.current?.querySelector<HTMLInputElement>(".v2-sidebar-search input");
-        input?.focus(); input?.select();
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [searchFocusRequest, searchOpen, sidebarVisible, narrowLayout]);
+  const focusedSearchRequest = useRef(0);
+  useLayoutEffect(() => {
+    // Each explicit search command selects the query once, even if the
+    // compact window subsequently changes between drawer and pane layouts.
+    if (focusedSearchRequest.current === searchFocusRequest || !searchOpen || !sidebarVisible) return;
+    const input = sidebarSlot.current?.querySelector<HTMLInputElement>(".v2-sidebar-search input");
+    if (!input) return;
+    input.focus();
+    if (document.activeElement !== input) return;
+    input.select();
+    focusedSearchRequest.current = searchFocusRequest;
+  }, [searchFocusRequest, searchOpen, sidebarVisible, surface, narrowLayout]);
   const [threadSearch, setThreadSearch] = useState("");
   const [appliedThreadSearch, setAppliedThreadSearch] = useState("");
   const [includeArchivedSearch, setIncludeArchivedSearch] = useState(false);
