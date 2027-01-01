@@ -1,7 +1,8 @@
-import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { APIRequestError, type APIClient } from "../api/client";
 import { v2QueryKeys } from "./query-keys";
+import { setPendingInputEvidence } from "./use-pending-inputs";
 import { v2FileReferenceKey, type V2FileReference } from "./components/file-context";
 import { useV2RecoveryStore } from "./recovery-storage";
 import { recoveryTurnKey, remainingRecoveryAttachments, settleRecoveryTurn, validRecoveryTurn } from "./recovery-session";
@@ -104,7 +105,7 @@ export function removeV2Submission(client: ReturnType<typeof useQueryClient>, in
 // exact draft version once the server confirms admission by operation key.
 // Keep the request journal until the POST settles, including after a restart.
 function observeDraftAdmission(client: APIClient, input: V2TurnInput,
-  store: ReturnType<typeof useV2RecoveryStore>) {
+  store: ReturnType<typeof useV2RecoveryStore>, queries: QueryClient) {
   const version = input.draftVersion;
   if (!store || !version || !client.inspectThreadTurnRequest) return;
   const controller = new AbortController();
@@ -113,6 +114,9 @@ function observeDraftAdmission(client: APIClient, input: V2TurnInput,
     try {
       const result = await inspectV2TurnRequest(client, { threadID: input.threadID, operationKey: input.operationKey, signal });
       if (signal.aborted || result.workspace_id !== input.workspaceID) return;
+      if (result.message_id && result.run_id) {
+        setPendingInputEvidence(queries, input, { runID: result.run_id, messageID: result.message_id });
+      }
       if (result.message_id && (result.message_status === "pending" || result.message_status === "committed") &&
           (result.state === "received" || result.state === "completed" || result.state === "failed")) {
         getV2DraftDocument(store).settle(version.scope, version.ref);
@@ -194,6 +198,9 @@ export function useV2ThreadTurn(client: APIClient) {
         queryClient.setQueryData<WorkspaceFileAttachment[]>(v2AttachmentReferenceKey(input.workspaceID, input.threadID),
           (current) => current && remainingRecoveryAttachments(current, input.attachments));
       }
+      if (data?.run_id && data.steering?.id) {
+        setPendingInputEvidence(queryClient, input, { runID: data.run_id, messageID: data.steering.id });
+      }
       // A terminal server rejection cannot later enqueue this intent. Only an
       // explicit correction chain may replace it; transport failures stay unknown.
       const cache = queryClient.getMutationCache();
@@ -216,6 +223,9 @@ export function useV2ThreadTurn(client: APIClient) {
       }
     },
     onError: (error, input) => {
+      if (error instanceof APIRequestError && error.turnFailure?.thread_id === input.threadID) {
+        setPendingInputEvidence(queryClient, input, { runID: error.turnFailure.run_id, messageID: error.turnFailure.message_id });
+      }
       if (v2TurnOutcomeKnown(error)) {
         try { settleRecoveryTurn(recovery, input, v2TurnFailed(error)); } catch { /* Original identity stays recoverable. */ }
         if (v2TurnFailed(error) && !input.draftVersion) {
@@ -245,6 +255,7 @@ export function useV2ThreadTurn(client: APIClient) {
           if (completed.state.variables === input) cache.remove(completed);
         }
       }
+      setPendingInputEvidence(queryClient, input);
     },
   });
   // Only the mounted editor observes early admission. A remount uses the
@@ -255,14 +266,14 @@ export function useV2ThreadTurn(client: APIClient) {
   const admission = turn.context?.admission.signal;
   useEffect(() => {
     if (!pending || pending.deliveryMode === "steer" || !admission || admission.aborted) return;
-    const stop = observeDraftAdmission(client, pending, recovery);
+    const stop = observeDraftAdmission(client, pending, recovery, queryClient);
     if (!stop) return;
     admission.addEventListener("abort", stop, { once: true });
     return () => {
       admission.removeEventListener("abort", stop);
       stop();
     };
-  }, [admission, client, pending, recovery]);
+  }, [admission, client, pending, queryClient, recovery]);
   return turn;
 }
 
