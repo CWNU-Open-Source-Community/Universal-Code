@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -2074,14 +2075,39 @@ func defaultText(value string, fallback string) string {
 }
 
 func countDirEntries(path string) (int, bool, error) {
-	entries, err := os.ReadDir(path)
+	count, err := countWorkspaceNames(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return 0, false, nil
 		}
 		return 0, true, err
 	}
-	return len(entries), true, nil
+	return count, true, nil
+}
+
+func countWorkspaceNames(path string) (int, error) {
+	// A workspace refresh only needs a total. Keep ReadDir's native error
+	// for non-directories, without opening them as ordinary files.
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		entries, err := os.ReadDir(path)
+		return len(entries), err
+	}
+	dir, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer dir.Close()
+	count := 0
+	for {
+		names, err := dir.Readdirnames(256)
+		count += len(names)
+		if err == io.EOF {
+			return count, nil
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
 }
 
 func statusForInput(input string) string {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -288,6 +289,63 @@ func TestModelRendersWorkspaceContext(t *testing.T) {
 		if !strings.Contains(snapshot, want) {
 			t.Fatalf("snapshot missing %q:\n%s", want, snapshot)
 		}
+	}
+}
+
+func TestWorkspaceEntryCounts(t *testing.T) {
+	root := t.TempDir()
+	check := func(want int) {
+		t.Helper()
+		if count, exists, err := countDirEntries(root); err != nil || !exists || count != want {
+			t.Fatalf("want %d entries, got %d, exists=%t, err=%v", want, count, exists, err)
+		}
+	}
+	check(0)
+	if count, exists, err := countDirEntries(filepath.Join(root, "absent")); err != nil || exists || count != 0 {
+		t.Fatalf("missing directory: %d, %t, %v", count, exists, err)
+	}
+	nested := filepath.Join(root, "子目录")
+	if err := os.Mkdir(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nested, "not-counted"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 512; i++ {
+		if err := os.WriteFile(filepath.Join(root, strconv.Itoa(i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		switch i + 1 {
+		case 255, 256, 257, 511, 512, 513:
+			check(i + 1)
+		}
+	}
+	file := filepath.Join(root, "1")
+	_, want := os.ReadDir(file)
+	if want == nil {
+		t.Fatal("regular file unexpectedly opened as a directory")
+	}
+	if count, exists, err := countDirEntries(file); count != 0 || !exists || err == nil || err.Error() != want.Error() {
+		t.Fatalf("not a directory: %d, %t, %v, want %v", count, exists, err, want)
+	}
+}
+
+func BenchmarkWorkspaceEntryCounts(b *testing.B) {
+	for _, n := range []int{0, 12, 1000, 10000} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			root := b.TempDir()
+			for i := range n {
+				if err := os.WriteFile(filepath.Join(root, strconv.Itoa(i)), nil, 0o600); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if count, exists, err := countDirEntries(root); err != nil || !exists || count != n {
+					b.Fatalf("got %d, %t, %v", count, exists, err)
+				}
+			}
+		})
 	}
 }
 
