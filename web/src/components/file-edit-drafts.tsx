@@ -73,6 +73,9 @@ export function useFileEditDraft(runID: string, source: FileEditProposalSourceVi
     return result;
   };
   const text = draft?.text ?? source.content;
+  // Monaco can emit enough changes before React renders again to evict the
+  // original version. Chain only this handler's own writes, preserving other windows' edits.
+  let inputRef = ref;
   return {
     draft, ref, text, persisted: state.persisted && !error, error, versions, conflict: versions.length > 1,
     headToken: state.headToken,
@@ -80,7 +83,8 @@ export function useFileEditDraft(runID: string, source: FileEditProposalSourceVi
     changedBase: Boolean(draft && draft.baseSHA256 !== source.content_sha256),
     change: (text: string) => {
       const base = draft ?? { version: 1 as const, base: source.content, baseSHA256: source.content_sha256, text };
-      save(text === base.base && base.baseSHA256 === source.content_sha256 ? null : { ...base, text });
+      const next = text === base.base && base.baseSHA256 === source.content_sha256 ? null : { ...base, text };
+      inputRef = document.update(scope, snapshot(next), inputRef).ref;
     },
     rebase: () => save(text === source.content ? null : {
       version: 1, base: source.content, baseSHA256: source.content_sha256, text,
@@ -111,6 +115,7 @@ export type FileEditLeaveEntry = {
 type LeaveRequest = (proceed: () => void, cancel?: () => void) => void;
 type LeaveContext = {
   register: (id: string, entry: RefObject<FileEditLeaveEntry>) => () => void;
+  notify: (entry: RefObject<FileEditLeaveEntry>) => void;
   request: LeaveRequest;
 };
 const LeaveContext = createContext<LeaveContext | null>(null);
@@ -131,6 +136,10 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
     entries.current.set(id, entry);
     return () => { entries.current.delete(id); };
   }, []);
+  // A source can finish refreshing while the leave dialog is already open.
+  const notify = useCallback<LeaveContext["notify"]>((entry) => {
+    setPending((current) => current?.entries.includes(entry) ? { ...current } : current);
+  }, []);
   const request = useCallback<LeaveRequest>((proceed, cancel) => {
     if (proceeding.current) { proceed(); return; }
     const dirty = [...entries.current.values()].filter(({ current }) => current.dirty || current.busy);
@@ -138,7 +147,7 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
     setError("");
     setPending({ entries: dirty, proceed, cancel });
   }, []);
-  const context = useMemo(() => ({ register, request }), [register, request]);
+  const context = useMemo(() => ({ register, notify, request }), [register, notify, request]);
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if ([...entries.current.values()].some(({ current }) => current.dirty || current.busy)) {
@@ -191,4 +200,5 @@ export function useFileEditLeaveEntry(entry: FileEditLeaveEntry) {
   const ref = useRef(entry);
   ref.current = entry;
   useEffect(() => context?.register(id, ref), [context, id]);
+  useEffect(() => context?.notify(ref), [context, entry.canSave, entry.dirty]);
 }

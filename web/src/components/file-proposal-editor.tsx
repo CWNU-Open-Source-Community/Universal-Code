@@ -80,7 +80,8 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
     },
   });
   const bytes = new TextEncoder().encode(draft).length;
-  const invalid = editorState !== "ready" || bytes > 256 * 1024 ||
+  // A source refresh replaces the handle and resets the previous submission result.
+  const invalid = refresh.isPending || editorState !== "ready" || bytes > 256 * 1024 ||
     draft === activeSource.content || expired || recovery.changedBase || recovery.conflict;
   const language = languageForPath(activeSource.path);
   const theme = useUniversalCodeTheme();
@@ -140,7 +141,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
       {recovery.persisted && recovery.draft && <span role="status">{t("草稿已保存在本机", "Draft saved locally")}</span>}
       <div className="file-proposal-actions">
         {!proposalCreated && (expired || mutation.isError) &&
-          <button className="compact-command" disabled={refresh.isPending}
+          <button className="compact-command" disabled={refresh.isPending || mutation.isPending}
             onClick={() => refresh.mutate()} type="button">
             {refresh.isPending ? <LoaderCircle aria-hidden="true" className="spin" size={14} />
               : <RefreshCw aria-hidden="true" size={14} />}
