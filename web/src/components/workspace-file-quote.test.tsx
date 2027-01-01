@@ -176,6 +176,31 @@ it("does not quote a selection consisting only of empty lines and adjacent bound
   expect(quote).not.toHaveBeenCalled();
 });
 
+it("excludes just the CRLF separators from either edge of a source selection", async () => {
+  const content = "left\r\n\r\n\r\nright\r\n \r\nx\ry\r\nend\r";
+  const { container, quote } = setup("added", { ...snapshot("plain.txt"), content });
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  select(container, 1, 4, 4, 0);
+  expect(button).toBeDisabled();
+  select(container, 2, 0, 3, 1);
+  expect(button).toBeDisabled();
+  select(container, 1, 4, 4, 1);
+  expect(screen.getByText("Preview lines 4–4")).toBeVisible();
+  select(container, 1, 1, 3, 1);
+  expect(screen.getByText("Preview lines 1–1")).toBeVisible();
+
+  // Spaces and standalone carriage returns are source text.
+  select(container, 5, 0, 5, 1);
+  expect(screen.getByText("Preview lines 5–5")).toBeVisible();
+  select(container, 6, 1, 6, 2);
+  expect(screen.getByText("Preview lines 6–6")).toBeVisible();
+  select(container, 7, 3, 7, 4);
+  expect(screen.getByText("Preview lines 7–7")).toBeVisible();
+  select(container, 1, 2, 4, 1);
+  fireEvent.click(button);
+  expect(quote.mock.calls[0][0]).toContain("left\r\n\r\n\r\nright");
+});
+
 it.each(["file", "run", "snapshot"] as const)("discards the old range when the %s identity changes, even if the displayed text is identical", async (change) => {
   const { container, component, client, queryClient, rerender, quote } = setup();
   await screen.findByRole("button", { name: "Quote selected lines" });

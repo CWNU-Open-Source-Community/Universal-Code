@@ -17,8 +17,8 @@ function selectedLines(root: HTMLElement | null): SelectedLines | null {
   // A drag through text usually includes characters at both ends. Resolve just
   // those two lines, even when each endpoint is inside a syntax token.
   const { startContainer, startOffset, endContainer, endOffset } = range;
-  if (startContainer instanceof Text && startOffset < startContainer.length &&
-      endContainer instanceof Text && endOffset > 0) {
+  if (startContainer instanceof Text && startOffset < startContainer.length && startContainer.data[startOffset] !== "\r" &&
+      endContainer instanceof Text && endOffset > 0 && endContainer.data[endOffset - 1] !== "\r") {
     const first = startContainer.parentElement?.closest(".explorer-line-content")?.parentElement?.dataset.line;
     const last = endContainer.parentElement?.closest(".explorer-line-content")?.parentElement?.dataset.line;
     if (first && last) return { first: Number(first), last: Number(last) };
@@ -39,6 +39,12 @@ function selectedLines(root: HTMLElement | null): SelectedLines | null {
     content.selectNodeContents(line);
     if (line.contains(startContainer)) content.setStart(startContainer, startOffset);
     if (line.contains(endContainer)) content.setEnd(endContainer, endOffset);
+    const text = content.toString();
+    if (text !== "\r" || number === lines.length) return text.length > 0;
+    // Splitting on LF leaves the CR in the source DOM. Ignore it only
+    // at the end of a non-final row. A standalone CR is still content.
+    content.collapse(false);
+    content.setEnd(line, line.childNodes.length);
     return content.toString().length > 0;
   };
   let first = lineNumber(startContainer) ?? 1;
