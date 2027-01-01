@@ -82,11 +82,25 @@ func truncateStreamingSecret(value string) string {
 }
 
 func withholdPreviewTail(value string, count int) string {
-	runes := []rune(value)
-	if count <= 0 || len(runes) <= count {
+	if count <= 0 || len(value) <= count {
 		return ""
 	}
-	return strings.TrimSpace(string(runes[:len(runes)-count]))
+	// Streaming previews repeatedly trim a fixed number of code points
+	// from a growing string. Locate the cut without copying the full text.
+	end := len(value)
+	for range count {
+		_, size := utf8.DecodeLastRuneInString(value[:end])
+		end -= size
+		if end == 0 {
+			return ""
+		}
+	}
+	prefix := strings.TrimSpace(value[:end])
+	if !utf8.ValidString(prefix) {
+		// Preserve the previous replacement of each malformed byte.
+		return string([]rune(prefix))
+	}
+	return prefix
 }
 
 // extractRootMessagePreview only recognizes string fields in the root lifecycle
@@ -216,24 +230,34 @@ func parseJSONStringPrefix(value string, position int) (string, int, bool, error
 	}
 	var decoded strings.Builder
 	for position++; position < len(value); {
-		current := value[position]
-		if current == '"' {
-			return decoded.String(), position + 1, true, nil
-		}
-		if current < 0x20 {
-			return "", position, false, errors.New("root lifecycle string contains a control character")
-		}
-		if current != '\\' {
+		// Copy each validated span in one write. A partial multi-byte rune
+		// belongs to the next update, just like an unfinished escape.
+		start := position
+		for position < len(value) && value[position] != '"' && value[position] != '\\' {
+			current := value[position]
+			if current < 0x20 {
+				return "", position, false, errors.New("root lifecycle string contains a control character")
+			}
+			if current < utf8.RuneSelf {
+				position++
+				continue
+			}
 			r, size := utf8.DecodeRuneInString(value[position:])
 			if r == utf8.RuneError && size == 1 {
 				if !utf8.FullRuneInString(value[position:]) {
+					decoded.WriteString(value[start:position])
 					return decoded.String(), len(value), false, nil
 				}
 				return "", position, false, errors.New("root lifecycle string is not valid UTF-8")
 			}
-			decoded.WriteRune(r)
 			position += size
-			continue
+		}
+		decoded.WriteString(value[start:position])
+		if position == len(value) {
+			break
+		}
+		if value[position] == '"' {
+			return decoded.String(), position + 1, true, nil
 		}
 
 		position++

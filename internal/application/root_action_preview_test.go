@@ -58,3 +58,76 @@ func TestParseRootActionRejectsDuplicateFields(t *testing.T) {
 		t.Fatalf("duplicate root action field was not rejected: %v", err)
 	}
 }
+
+func TestWithholdPreviewTailMatchesRuneBoundaries(t *testing.T) {
+	for _, text := range []string{
+		"", "  readable text\t ", "  甲🌍e\u0301乙\u3000", "a\xff\xfeb\xe2\x82", "字\x80\x80尾",
+		"\tvisible\u3000" + strings.Repeat("🌍", rootPreviewTailRunes),
+		strings.Repeat("甲🌍a", rootPreviewTailRunes),
+	} {
+		runes := []rune(text)
+		for count := -1; count <= len(runes)+1; count++ {
+			want := ""
+			if count > 0 && count < len(runes) {
+				want = strings.TrimSpace(string(runes[:len(runes)-count]))
+			}
+			if got := withholdPreviewTail(text, count); got != want {
+				t.Fatalf("withhold %d from %q: got %q, want %q", count, text, got, want)
+			}
+		}
+	}
+}
+
+func BenchmarkWithholdPreviewTail(b *testing.B) {
+	for _, text := range []struct{ name, unit string }{{"ASCII", "a"}, {"Mixed", "a甲🌍"}} {
+		b.Run(text.name, func(b *testing.B) {
+			value := strings.Repeat(text.unit, 8192/len(text.unit))
+			b.ReportAllocs()
+			for b.Loop() {
+				withholdPreviewTail(value, rootPreviewTailRunes)
+			}
+		})
+	}
+}
+
+func TestPreviewStringAcrossPartialRunesAndEscapes(t *testing.T) {
+	raw, want := `"prefix`, "prefix"
+	for _, part := range []struct{ encoded, decoded string }{
+		{"字", "字"}, {`\n`, "\n"}, {"🌍", "🌍"}, {`\uD83D\uDE80`, "🚀"},
+		{"x", "x"}, {`\"`, `"`}, {`\\`, `\`}, {"é", "é"},
+	} {
+		for i := range len(part.encoded) {
+			got, _, complete, err := parseJSONStringPrefix(raw+part.encoded[:i], 0)
+			if err != nil || complete || got != want {
+				t.Fatalf("partial %q at %d: got %q, complete=%t, err=%v", part.encoded, i, got, complete, err)
+			}
+		}
+		raw += part.encoded
+		want += part.decoded
+	}
+	got, next, complete, err := parseJSONStringPrefix(raw+`",`, 0)
+	if err != nil || !complete || next != len(raw)+1 || got != want {
+		t.Fatalf("complete: got %q at %d, complete=%t, err=%v", got, next, complete, err)
+	}
+}
+
+func BenchmarkRootMessagePreviewUpdates(b *testing.B) {
+	const prefix = `{"version":"root_lifecycle.v1","action":"continue","message":"`
+	for _, tc := range []struct{ name, unit string }{{"ASCII", "A short preview "}, {"Mixed", "文A🌍"}} {
+		raw := prefix + strings.Repeat(tc.unit, 8192/len(tc.unit))
+		checker := policy.NewDefaultChecker()
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				preview := newRootMessagePreviewer(checker)
+				var text string
+				for end := len(prefix) + 64; end <= len(raw); end += 64 {
+					text, _, _ = preview.Update(raw[:end])
+				}
+				if text == "" {
+					b.Fatal("expected a non-empty preview")
+				}
+			}
+		})
+	}
+}
