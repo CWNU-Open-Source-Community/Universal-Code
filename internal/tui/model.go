@@ -2036,36 +2036,6 @@ func windowTop(lines []string, maxLines int) []string {
 	return lines[:maxLines]
 }
 
-func truncate(value string, width int) string {
-	value = terminalSafeText(value)
-	if width <= 0 || ansi.StringWidth(value) <= width {
-		return value
-	}
-	if width <= 3 {
-		return ansi.Truncate(value, width, "")
-	}
-	return ansi.Truncate(value, width, "...")
-}
-
-func singleLine(value string) string {
-	return strings.Join(strings.Fields(terminalSafeText(value)), " ")
-}
-
-func terminalSafeText(value string) string {
-	var out strings.Builder
-	for _, char := range value {
-		switch {
-		case char == '\n' || char == '\r' || char == '\t':
-			out.WriteByte(' ')
-		case char < 0x20 || char == 0x7f:
-			fmt.Fprintf(&out, "\\u%04X", char)
-		default:
-			out.WriteRune(char)
-		}
-	}
-	return out.String()
-}
-
 func defaultText(value string, fallback string) string {
 	if strings.TrimSpace(value) == "" {
 		return fallback
