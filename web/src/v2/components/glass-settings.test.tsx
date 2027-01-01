@@ -61,6 +61,8 @@ it("exposes image controls only for a chosen image and resets image opacity inde
 
   snapshot.mockReturnValue({ busy: false, name: "desktop.png" });
   view.rerender(<GlassSettings />);
+  fireEvent.change(picker, { target: { files: [] } });
+  expect(save).toHaveBeenCalledOnce();
   const opacity = screen.getByRole("slider", { name: "Image opacity" });
   expect(opacity).toHaveValue("28");
   fireEvent.change(opacity, { target: { value: "100" } });

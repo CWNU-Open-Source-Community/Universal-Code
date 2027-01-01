@@ -86,16 +86,48 @@ it("restores a local file and releases each prior URL when replacing, leaving or
   await act(async () => setGlassBackgroundActive(true));
   expect(result.current.name).toBe("second.png");
   expect(document.documentElement).toHaveAttribute("data-mist-image");
+  const replaced = storage.version;
   await act(() => saveGlassBackground(null));
   expect(document.documentElement).not.toHaveAttribute("data-mist-image");
   expect(revoke).toHaveBeenCalledTimes(3);
   expect(close).toHaveBeenCalledTimes(3);
   expect(imageStyle()).toBe("none");
   expect(storage.value).toBeUndefined();
+  expect(storage.version).toBeTruthy();
+  expect(storage.version).not.toBe(replaced);
   expect(result.current.name).toBeUndefined();
 });
 
+it("does not undo another window's removal while the first selection is decoding", async () => {
+  const { result, storage, decode, close } = await setup();
+  decode.mockImplementationOnce(async () => {
+    // Another window selected and removed a file. Both snapshots have no image.
+    storage.version = "other-removal";
+    return { width: 32, height: 32, close };
+  });
+  await act(() => saveGlassBackground(imageFile("late.png")));
+  expect(storage.value).toBeUndefined();
+  expect(storage.version).toBe("other-removal");
+  expect(result.current).toMatchObject({ busy: false, error: "changed" });
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(result.current.error).toBe("changed");
+
+  await act(() => saveGlassBackground(imageFile("retry.png")));
+  expect(result.current.name).toBe("retry.png");
+  await act(() => saveGlassBackground(null));
+  expect(storage.value).toBeUndefined();
+  expect(storage.version).toBeTruthy();
+  expect(storage.version).not.toBe("other-removal");
+  act(() => setGlassBackgroundActive(false));
+  await act(async () => setGlassBackgroundActive(true));
+  expect(result.current).toEqual({ busy: false });
+  expect(imageStyle()).toBe("none");
+});
+
 it("keeps the previous image on bad content, oversized dimensions, and transaction failures", async () => {
+  const postMessage = vi.fn();
+  vi.stubGlobal("BroadcastChannel", class { postMessage = postMessage; close = vi.fn(); });
   const previous = imageFile("valid.png");
   const { result, storage, decode, close, revoke } = await setup(previous);
   const invalid = new File(["<svg/>"], "unsupported.svg", { type: "image/svg+xml" });
@@ -120,6 +152,8 @@ it("keeps the previous image on bad content, oversized dimensions, and transacti
   await act(() => saveGlassBackground(null));
   expect(result.current.error).toBe("storage");
   expect(storage.value).toBe(previous);
+  expect(storage.version).toBeUndefined();
+  expect(postMessage).not.toHaveBeenCalled();
   expect(imageStyle()).toBe('url("blob:valid.png")');
   expect(revoke).not.toHaveBeenCalled();
 });
@@ -139,7 +173,8 @@ it.each(["remove", "replace"])("does not %s a newer file committed in another wi
   expect(revoke).toHaveBeenCalledTimes(1);
   await act(() => saveGlassBackground(null));
   expect(storage.value).toBeUndefined();
-  expect(storage.version).toBeUndefined();
+  expect(storage.version).toBeTruthy();
+  expect(storage.version).not.toBe("another-window");
   expect(result.current.error).toBeUndefined();
 });
 
@@ -180,6 +215,20 @@ it("restores the same version on focus after an interrupted read on return to Mi
   expect(result.current.error).toBeUndefined();
   expect(result.current.name).toBe("saved.png");
   expect(imageStyle()).toBe('url("blob:saved.png")');
+});
+
+it("notices a legacy window writing only the file after a removal", async () => {
+  const { result, storage } = await setup(imageFile("original.png"));
+  await act(() => saveGlassBackground(null));
+  storage.value = imageFile("legacy.png");
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(result.current.name).toBe("legacy.png");
+  expect(imageStyle()).toBe('url("blob:legacy.png")');
+  storage.value = undefined;
+  await act(() => saveGlassBackground(imageFile("stale.png")));
+  expect(result.current.error).toBe("changed");
+  expect(storage.value).toBeUndefined();
+  expect(imageStyle()).toBe("none");
 });
 
 it("clears a failed read on refresh but retains a failed write and the unchanged preview", async () => {

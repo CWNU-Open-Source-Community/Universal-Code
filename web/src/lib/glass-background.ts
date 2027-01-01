@@ -14,7 +14,7 @@ let state: GlassBackground = { busy: false };
 let active = false;
 let imageURL: string | undefined;
 let imageVersion: string | undefined;
-// null means no completed preview. undefined is a confirmed empty record.
+// null means no completed preview. undefined is an empty store with no version.
 let previewVersion: string | null | undefined = null;
 let channel: BroadcastChannel | undefined;
 let revision = 0;
@@ -40,6 +40,12 @@ interface BackgroundRecord {
   conflict?: boolean;
 }
 
+// Older builds add or remove the file without changing the version key.
+function backgroundVersion(id: unknown, hasFile: boolean): string | undefined {
+  if (typeof id === "string") return hasFile ? id : "empty:" + id;
+  return hasFile ? "" : undefined;
+}
+
 // Keep the original File key readable by older builds. Check the separate
 // version and write both keys in one transaction, even for identical filenames.
 function backgroundRecord(next?: File | null, expected?: string): Promise<BackgroundRecord> {
@@ -62,23 +68,19 @@ function backgroundRecord(next?: File | null, expected?: string): Promise<Backgr
         const version = store.get("version");
         let result: BackgroundRecord;
         version.onsuccess = () => {
-          // Unversioned files predate multi-window synchronization.
-          const current = typeof version.result === "string" ? version.result : file.result === undefined ? undefined : "";
+          const current = backgroundVersion(version.result, file.result !== undefined);
           if (next === undefined || expected !== current) {
             result = { file: file.result, version: current, conflict: next !== undefined };
             return;
           }
           try {
-            if (next === null) {
-              store.delete("background");
-              store.delete("version");
-              result = {};
-            } else {
-              const id = crypto.randomUUID();
-              store.put(next, "background");
-              store.put(id, "version");
-              result = { file: next, version: id };
-            }
+            // A selection started before another window added and removed a
+            // file must distinguish that removal from the original empty store.
+            const id = crypto.randomUUID();
+            if (next === null) store.delete("background");
+            else store.put(next, "background");
+            store.put(id, "version");
+            result = { file: next ?? undefined, version: backgroundVersion(id, next !== null) };
           } catch { transaction.abort(); }
         };
         transaction.onabort = () => reject(transaction.error);
