@@ -175,6 +175,61 @@ it("excludes an end boundary at the next line's column zero and rejects selectio
   expect(button).toBeDisabled();
 });
 
+it("resolves column-zero element boundaries without testing each source row for intersection", async () => {
+  const lines = Array.from({ length: 180 }, (_, i) => "row " + (i + 1));
+  lines[81] = lines[84] = "";
+  const { container, quote } = setup("added", { ...snapshot("wide.txt"), content: lines.join("\n") });
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  const rows = container.querySelectorAll(".explorer-line-content");
+  const intersections = vi.spyOn(Range.prototype, "intersectsNode");
+  try {
+    act(() => {
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(rows[85], 0, rows[80], rows[80].childNodes.length);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(screen.getByText("Preview lines 83–84")).toBeVisible();
+    expect(intersections.mock.calls.length).toBeLessThan(30);
+    fireEvent.click(button);
+    expect(quote.mock.calls[0][0]).toContain("row 83\nrow 84");
+  } finally {
+    intersections.mockRestore();
+  }
+});
+
+it("does not quote a selection consisting only of empty lines and adjacent boundaries", async () => {
+  const { container, quote } = setup("added", snapshot("plain.txt"));
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  select(container, 2, firstText(container, 2).textContent!.length, 4, 0);
+  expect(button).toBeDisabled();
+  expect(quote).not.toHaveBeenCalled();
+});
+
+it("excludes just the CRLF separators from either edge of a source selection", async () => {
+  const content = "left\r\n\r\n\r\nright\r\n \r\nx\ry\r\nend\r";
+  const { container, quote } = setup("added", { ...snapshot("plain.txt"), content });
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  select(container, 1, 4, 4, 0);
+  expect(button).toBeDisabled();
+  select(container, 2, 0, 3, 1);
+  expect(button).toBeDisabled();
+  select(container, 1, 4, 4, 1);
+  expect(screen.getByText("Preview lines 4–4")).toBeVisible();
+  select(container, 1, 1, 3, 1);
+  expect(screen.getByText("Preview lines 1–1")).toBeVisible();
+
+  // Spaces and standalone carriage returns are source text.
+  select(container, 5, 0, 5, 1);
+  expect(screen.getByText("Preview lines 5–5")).toBeVisible();
+  select(container, 6, 1, 6, 2);
+  expect(screen.getByText("Preview lines 6–6")).toBeVisible();
+  select(container, 7, 3, 7, 4);
+  expect(screen.getByText("Preview lines 7–7")).toBeVisible();
+  select(container, 1, 2, 4, 1);
+  fireEvent.click(button);
+  expect(quote.mock.calls[0][0]).toContain("left\r\n\r\n\r\nright");
+});
+
 it.each(["file", "run", "snapshot"] as const)("discards the old range when the %s identity changes, even if the displayed text is identical", async (change) => {
   const { container, component, client, queryClient, rerender, quote } = setup();
   await screen.findByRole("button", { name: "Quote selected lines" });
