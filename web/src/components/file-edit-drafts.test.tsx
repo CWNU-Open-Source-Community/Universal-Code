@@ -367,6 +367,54 @@ it("guards hash links and browser Back while preserving their history entries", 
   expect(screen.getByLabelText("File editor")).toHaveValue("keep across history");
 });
 
+async function backFromDirtyEditor(client: APIClient) {
+  window.history.replaceState({ v2NavigationIndex: 0 }, "", "#/history");
+  window.history.pushState({ v2NavigationIndex: 1 }, "", "#/threads/editing");
+  render(providers(client, <EditorHarness client={client} />));
+  fireEvent.change(await screen.findByLabelText("File editor"), { target: { value: "unsent edits" } });
+  window.history.back();
+  await screen.findByRole("dialog");
+  expect(window.location.hash).toBe("#/history");
+}
+
+it("withdraws the leave prompt when Forward undoes Back and guards the next Back normally", async () => {
+  const client = fakeClient(); const user = userEvent.setup();
+  await backFromDirtyEditor(client);
+  window.history.forward();
+  await waitFor(() => expect(window.location.hash).toBe("#/threads/editing"));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Route")).toHaveTextContent("thread");
+  expect(screen.getByLabelText("File editor")).toHaveValue("unsent edits");
+  expect(client.createFileEditProposal).not.toHaveBeenCalled();
+
+  window.history.back();
+  await user.click(await screen.findByText("Continue editing"));
+  await waitFor(() => expect(window.location.hash).toBe("#/threads/editing"));
+  expect(screen.getByLabelText("File editor")).toHaveValue("unsent edits");
+  window.history.back();
+  await user.click(await screen.findByText("Keep draft"));
+  await waitFor(() => expect(screen.getByLabelText("Route")).toHaveTextContent("history"));
+  expect(window.location.hash).toBe("#/history");
+});
+
+it("does not resume a withdrawn Back when saving a proposal finishes later", async () => {
+  const client = fakeClient(); const user = userEvent.setup();
+  const submit = vi.mocked(client.createFileEditProposal);
+  const create = submit.getMockImplementation()!;
+  let finish!: () => void;
+  const gate = new Promise<void>((resolve) => { finish = resolve; });
+  submit.mockImplementationOnce(async (...args) => { await gate; return create(...args); });
+  await backFromDirtyEditor(client);
+  await user.click(screen.getByText("Save as proposal"));
+  await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+  window.history.forward();
+  await waitFor(() => expect(window.location.hash).toBe("#/threads/editing"));
+  await act(async () => { finish(); });
+  await screen.findByText("Pending review");
+  expect(screen.getByLabelText("Route")).toHaveTextContent("thread");
+  expect(window.location.hash).toBe("#/threads/editing");
+});
+
 it("discards only after an explicit choice and restores the original on reopen", async () => {
   const client = fakeClient(); const user = userEvent.setup();
   render(providers(client, <EditorHarness client={client} />));
