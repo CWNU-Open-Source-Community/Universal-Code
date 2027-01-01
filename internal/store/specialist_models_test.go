@@ -567,8 +567,16 @@ func TestSchemaV28PreservesV27SpecialistModelLedger(t *testing.T) {
 	st := openCurrentTestDatabase(t, filepath.Join(t.TempDir(), "seed.db"))
 
 	ctx := context.Background()
-	fixture := prepareSpecialistAttemptFixture(t, ctx, st,
+	fixture := prepareSpecialistAttemptFixtureWithoutLease(t, ctx, st,
 		"Specialist protocol repair migration", 2, 64)
+	// The same attempt must remain live while we build and upgrade the v27 database.
+	acquired, err := st.AcquireRunExecutionLease(ctx, domain.AcquireRunExecutionLeaseRequest{
+		RunID: fixture.Run.ID, OwnerID: "store-test-worker", TTL: 10 * time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.Lease = acquired.Lease
 	attempt, _, err := st.BeginSpecialistAttempt(ctx,
 		newAttemptStart(fixture, idgen.New("attempt")), "repair-migration-start-0001")
 	if err != nil {
@@ -595,6 +603,9 @@ func TestSchemaV28PreservesV27SpecialistModelLedger(t *testing.T) {
 	defer st.Close()
 	if version, err := st.SchemaVersion(ctx); err != nil || version != LatestSchemaVersion {
 		t.Fatalf("v27 database did not upgrade: version=%d err=%v", version, err)
+	}
+	if lease, ok, err := st.GetRunExecutionLease(ctx, fixture.Run.ID); err != nil || !ok || lease != fixture.Lease {
+		t.Fatalf("v27 run lease was not preserved: found=%t err=%v", ok, err)
 	}
 	var protocolRepair int
 	if err := st.db.QueryRowContext(ctx, `SELECT protocol_repair FROM specialist_model_calls
