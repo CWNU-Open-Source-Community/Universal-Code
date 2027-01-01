@@ -294,7 +294,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
           </SegmentedControl>}
           {sourceInfo}
           {onQuote && <WorkspaceFileQuote key={JSON.stringify([workspaceID, runID, snapshot.path, snapshot.provenance.content_sha256])}
-            rootRef={explorerRef} snapshot={snapshot} runID={runID} disabled={query.isFetching}
+            rootRef={explorerRef} snapshot={snapshot} lineCount={lines.length} runID={runID} disabled={query.isFetching}
             onQuote={onQuote} onReturnToDraft={onReturnToDraft} />}
           {partial && <span>{t(`已显示 ${formatBytes(snapshot.returned_bytes)}`, `${formatBytes(snapshot.returned_bytes)} shown`)} · {totalSize}</span>}
         </div>
