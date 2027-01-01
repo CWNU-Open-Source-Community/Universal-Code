@@ -5,6 +5,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 )
 
 // Panel dimensions below are outer dimensions, in terminal cells (including
@@ -47,10 +49,14 @@ type sessionLayout struct {
 }
 
 func (m *Model) layout() sessionLayout {
+	return m.layoutFor(m.focus)
+}
+
+func (m *Model) layoutFor(focus focusArea) sessionLayout {
 	body := m.height - 4 // header, input, status and help each use one row
 	// Only the focused pane fits in a short terminal; Tab still switches panes.
 	if body < 14 {
-		if m.focus == focusTools {
+		if focus == focusTools {
 			return sessionLayout{activity: panelSize{m.width, body}}
 		}
 		return sessionLayout{messages: panelSize{m.width, body}}
@@ -73,13 +79,41 @@ func (m *Model) layout() sessionLayout {
 	}
 	remaining := body - ws
 	activity := remaining / 2
-	if m.focus == focusTools {
+	if focus == focusTools {
 		activity = remaining - remaining/3
 	}
 	return sessionLayout{
 		messages:  panelSize{m.width, remaining - activity},
 		workspace: panelSize{m.width, ws},
 		activity:  panelSize{m.width, activity},
+	}
+}
+
+// messageScroll counts wrapped rows from the bottom. History is ordered by
+// durable ID, so only wrap the new suffix even if a prefix was compacted.
+func (m *Model) retainMessageScroll(next []session.Message) {
+	if m.messageScroll == 0 || len(m.messages) == 0 {
+		return
+	}
+	last := m.messages[len(m.messages)-1].ID
+	if last <= 0 {
+		return
+	}
+	start := len(next)
+	for start > 0 && next[start-1].ID > last {
+		start--
+	}
+	if start == 0 {
+		m.messageScroll = 0 // no previous history remains
+		return
+	}
+	if start == len(next) || next[start-1].ID != last {
+		return
+	}
+	// On short terminals Tab can hide the pane while a poll is in flight.
+	width, _ := m.layoutFor(focusInput).messages.inner()
+	for _, msg := range next[start:] {
+		m.messageScroll += len(wrap(msg.Role+": "+singleLine(msg.Content), width))
 	}
 }
 

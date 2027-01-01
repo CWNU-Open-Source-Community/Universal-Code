@@ -1153,6 +1153,9 @@ func (m *Model) applyActionResult(result actionResult) {
 		m.controls = threadControlsState{}
 		m.closeLiveSubscription()
 		m.live = activeCallView{}
+		m.messageScroll = 0
+	} else {
+		m.retainMessageScroll(result.messages)
 	}
 	m.session = result.session
 	m.messages = result.messages
@@ -1532,7 +1535,12 @@ func (m *Model) statusLine() string {
 	if m.focus == focusTools {
 		focus = "activity:" + string(m.activityView)
 	}
-	parts := []string{m.turns.queued.visibleStatus(m.status), "focus=" + focus}
+	status := m.status
+	if strings.HasPrefix(status, "message scroll: ") {
+		// A background poll can move the tail without another keypress.
+		status = fmt.Sprintf("message scroll: %d", m.messageScroll)
+	}
+	parts := []string{m.turns.queued.visibleStatus(status), "focus=" + focus}
 	if m.actionRunning() {
 		parts = append(parts, "busy")
 	}
