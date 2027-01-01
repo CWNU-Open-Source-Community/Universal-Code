@@ -49,6 +49,25 @@ function draftWindow(client = fakeClient()) {
   return ({ children }: { children: ReactNode }) => providers(client, children, query);
 }
 
+it("decodes identical head text once per render while keeping both versions independent", async () => {
+  const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  const second = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  await act(async () => first.result.current.change("same draft 📝"));
+  await act(async () => second.result.current.change("same draft 📝"));
+  const { result, rerender } = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  const raw = JSON.stringify(result.current.draft);
+  const parse = vi.spyOn(JSON, "parse");
+  try {
+    rerender();
+    expect(parse.mock.calls.filter(([text]) => text === raw)).toHaveLength(1);
+  } finally { parse.mockRestore(); }
+  const { draft, versions, conflict } = result.current;
+  expect(conflict).toBe(true);
+  expect(versions).toHaveLength(2);
+  expect(versions[0].ref).not.toEqual(versions[1].ref);
+  expect(new Set([draft, versions[0].draft, versions[1].draft]).size).toBe(3);
+});
+
 it.each(["newer draft B", "older draft A"])("preserves another window's version across submission and reload, including identical text: %s", async (newText) => {
   const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
   const second = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
