@@ -15,6 +15,7 @@ import { staticPreviewFormat, type FileViewRequest } from "../v2/application-pre
 import type { WorkspacePathChange } from "../v2/workspace-tabs";
 import { StaticPreview } from "../v2/components/static-preview";
 import { SegmentedControl } from "./segmented-control";
+import { revealSourceLine } from "./workspace-source-position";
 import "./workspace-explorer.css";
 
 export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, active = true, previewDelivery, fileView, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
@@ -35,7 +36,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const { t } = useLocale();
   const leave = useFileEditLeave();
   const requestedView = fileView && !initialLine && fileView.runID === runID && fileView.path === initialPath ? fileView : undefined;
-  const [location, setLocation] = useState({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" as const });
+  const [location, setLocation] = useState({ path: initialPath, line: initialLine, term: "", view: requestedView?.view ?? "auto" as const });
   const lastView = useRef(requestedView);
   const { path, line: highlightLine } = location;
   const format = onSelectReference ? undefined : staticPreviewFormat(path);
@@ -58,7 +59,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     }
     // An external navigation ends the previous explorer's acknowledgments.
     reportedNavigation.current = { workspaceID, runID };
-    setLocation({ path: initialPath, line: initialLine, view: requestedView?.view ?? "auto" });
+    setLocation({ path: initialPath, line: initialLine, term: "", view: requestedView?.view ?? "auto" });
     setSearchInput("");
     setSubmittedSearch(null);
     operationKeys.current.clear();
@@ -90,8 +91,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     const target = highlightedLineRef.current;
     if (!active || !pendingLineScroll.current || !target) return;
     pendingLineScroll.current = false;
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    target.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "instant" : "smooth" });
+    revealSourceLine(target, location.term);
   }, [active, location, query.data]);
   const search = useQuery({
     queryKey: ["workspace", workspaceID, "search", searchQuery],
@@ -127,7 +127,8 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const navigate = (nextPath: string, nextLine?: number) => leave(() => {
     proposalSource.reset();
     if (nextPath !== path) operationKeys.current.clear();
-    setLocation({ path: nextPath, line: nextLine, view: "auto" });
+    // Keep the clicked result's term even if the input changes during the read.
+    setLocation({ path: nextPath, line: nextLine, term: nextLine ? searchQuery : "", view: "auto" });
     if (!onPathChange) return;
     const reported = reportedNavigation.current;
     const change = onPathChange(nextPath);
