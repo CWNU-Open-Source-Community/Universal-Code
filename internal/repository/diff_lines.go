@@ -83,6 +83,16 @@ func diffLines(text string) []string {
 }
 
 func hasCommonLine(a, b []string) bool {
+	// Keep the fallback set proportional to the shorter side.
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	// The common prefix is already gone. A single replacement, insertion
+	// or deletion often leads straight back to a matching line. In that
+	// case we can start Myers without indexing the rest of the file.
+	if len(a) > 1 && (a[1] == b[1] || a[0] == b[1] || a[1] == b[0]) {
+		return true
+	}
 	seen := make(map[string]struct{}, len(a))
 	for _, line := range a {
 		seen[line] = struct{}{}
