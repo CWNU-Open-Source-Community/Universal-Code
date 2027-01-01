@@ -467,13 +467,17 @@ func operationReceiptView(value operationreceipt.Receipt) OperationReceiptView {
 }
 
 func readStrictControlBody(request *http.Request, label string) ([]byte, error) {
+	return readStrictControlBodyWithLimit(request, label, MaxControlRequestBodyBytes)
+}
+
+func readStrictControlBodyWithLimit(request *http.Request, label string, maximum int64) ([]byte, error) {
 	if err := rejectQuery(request.URL.Query()); err != nil {
 		return nil, err
 	}
 	if err := validateJSONContentType(request.Header); err != nil {
 		return nil, err
 	}
-	body, err := readBoundedControlBody(request)
+	body, err := readBoundedRequestBody(request, maximum)
 	if err != nil {
 		return nil, err
 	}
