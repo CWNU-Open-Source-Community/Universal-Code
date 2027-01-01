@@ -49,6 +49,21 @@ function draftWindow(client = fakeClient()) {
   return ({ children }: { children: ReactNode }) => providers(client, children, query);
 }
 
+it.each(["newer draft B", "older draft A"])("preserves another window's version across submission and reload, including identical text: %s", async (newText) => {
+  const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  const second = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  await act(async () => first.result.current.change("older draft A"));
+  const submitted = first.result.current.captureSubmission("older draft A");
+  await act(async () => second.result.current.change(newText));
+  await act(async () => first.result.current.submitted(submitted.ref));
+  expect(second.result.current.text).toBe(newText);
+  expect(second.result.current.persisted).toBe(true);
+  first.unmount(); second.unmount();
+  const reopened = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  expect(reopened.result.current.text).toBe(newText);
+  expect(reopened.result.current.persisted).toBe(true);
+});
+
 it("decodes identical head text once per render while keeping both versions independent", async () => {
   const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
   const second = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
@@ -68,19 +83,17 @@ it("decodes identical head text once per render while keeping both versions inde
   expect(new Set([draft, versions[0].draft, versions[1].draft]).size).toBe(3);
 });
 
-it.each(["newer draft B", "older draft A"])("preserves another window's version across submission and reload, including identical text: %s", async (newText) => {
-  const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
-  const second = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
-  await act(async () => first.result.current.change("older draft A"));
-  const submitted = first.result.current.captureSubmission("older draft A");
-  await act(async () => second.result.current.change(newText));
-  await act(async () => first.result.current.submitted(submitted.ref));
-  expect(second.result.current.text).toBe(newText);
-  expect(second.result.current.persisted).toBe(true);
-  first.unmount(); second.unmount();
-  const reopened = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
-  expect(reopened.result.current.text).toBe(newText);
-  expect(reopened.result.current.persisted).toBe(true);
+it("keeps nested fields from a migrated draft independent of its matching version", async () => {
+  const stored = renderHook(() => useV2RecoveryStore(), { wrapper: draftWindow() });
+  stored.result.current!.write(`file-edit-draft:${JSON.stringify([source.workspace_id, "run-1", source.path])}`, {
+    version: 1, base: source.content, baseSHA256: source.content_sha256, text: "legacy", extra: { notes: ["first"] },
+  });
+  const { result } = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  await act(async () => result.current.change("updated"));
+  const { draft, versions } = result.current;
+  expect(draft).toMatchObject({ text: "updated", extra: { notes: ["first"] } });
+  expect(versions[0].draft).toEqual(draft);
+  expect(Reflect.get(versions[0].draft, "extra")).not.toBe(Reflect.get(draft!, "extra"));
 });
 
 it("settles the captured version after a storage notification and retains later edits with the same text", async () => {
