@@ -110,6 +110,7 @@ func Build(runID string, source []events.Event, truncated bool) (Projection, err
 }
 
 func projectEvent(event events.Event) (Item, bool) {
+	p := eventPayload{encoded: event.PayloadJSON}
 	base := Item{
 		ID: event.EventID, Sequence: event.Sequence, Source: SourceHarness,
 		Kind: KindHarnessStatus, Verifiable: true, CreatedAt: event.CreatedAt,
@@ -119,52 +120,52 @@ func projectEvent(event events.Event) (Item, bool) {
 		return projectMessage(event, base)
 	case events.ModelStartedEvent:
 		base.Kind, base.Title, base.Status = KindModelCall, "模型调用开始", "running"
-		identity := ProjectModelCallIdentity(event.PayloadJSON)
+		identity := p.modelCallIdentity()
 		base.Model, base.ModelName = identity.Model, identity.ModelName
 		base.Detail = base.Model
 		base.AttemptID, base.ModelAttempt = identity.AttemptID, identity.ModelAttempt
-		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
-		if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
+		base.ToolRound = int(p.intField("tool_round"))
+		if p.stringField("purpose") == "context_compaction" {
 			base.Title = "正在整理上下文"
 		}
 	case events.ModelPublicCommentaryEvent:
 		base.Kind, base.Source, base.Title = KindModelUpdate, SourceModel, "Universal-Code"
-		base.Detail = stringField(event.PayloadJSON, "text")
+		base.Detail = p.stringField("text")
 		base.Verifiable = false
-		base.AttemptID = cleanLabel(stringField(event.PayloadJSON, "attempt_id"))
-		base.ModelAttempt = int(intField(event.PayloadJSON, "model_attempt"))
-		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
+		base.AttemptID = cleanLabel(p.stringField("attempt_id"))
+		base.ModelAttempt = int(p.intField("model_attempt"))
+		base.ToolRound = int(p.intField("tool_round"))
 	case events.ModelCompletedEvent, events.ModelFailedEvent:
 		base.Kind = KindModelCall
-		identity := ProjectModelCallIdentity(event.PayloadJSON)
+		identity := p.modelCallIdentity()
 		base.Model, base.ModelName = identity.Model, identity.ModelName
 		base.AttemptID, base.ModelAttempt = identity.AttemptID, identity.ModelAttempt
-		base.ToolRound = int(intField(event.PayloadJSON, "tool_round"))
+		base.ToolRound = int(p.intField("tool_round"))
 		// The specialist ledger records a rejected proposal as a failed
 		// validation. The provider still completed a billable response.
-		feedback := stringField(event.PayloadJSON, "tool_feedback") != "" &&
+		feedback := p.stringField("tool_feedback") != "" &&
 			(event.Type == events.ModelCompletedEvent || event.Source == "specialist_model_gateway")
 		switch {
 		case feedback:
 			// Keep the model-only diagnostic and rejected arguments private.
 			base.Title, base.Status = "工具请求未执行", "completed"
-			base.Detail = "本批请求未通过校验。" + completedModelDetail(event.PayloadJSON, base.Model)
+			base.Detail = "本批请求未通过校验。" + p.completedModelDetail(base.Model)
 		case event.Type == events.ModelFailedEvent:
 			base.Title, base.Status = "模型调用失败", "failed"
-			if stringField(event.PayloadJSON, "outcome") == "rate_limited" && string(rawField(event.PayloadJSON, "retry_planned")) == "true" {
+			if p.stringField("outcome") == "rate_limited" && string(p.rawField("retry_planned")) == "true" {
 				base.Title = "模型限流，等待重试"
 				base.Detail = "将自动重试。"
-				if wait := retryWaitLabel(event.PayloadJSON); wait != "" {
+				if wait := p.retryWaitLabel(); wait != "" {
 					base.Detail = "服务要求等待 " + wait + " 后再试。"
 				}
 			}
-			if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
+			if p.stringField("purpose") == "context_compaction" {
 				base.Title = "上下文整理调用未完成"
 			}
 		default:
 			base.Title, base.Status = "模型响应完成", "completed"
-			base.Detail = completedModelDetail(event.PayloadJSON, base.Model)
-			if stringField(event.PayloadJSON, "purpose") == "context_compaction" {
+			base.Detail = p.completedModelDetail(base.Model)
+			if p.stringField("purpose") == "context_compaction" {
 				base.Title = "上下文整理调用已结束"
 			}
 		}
@@ -174,7 +175,7 @@ func projectEvent(event events.Event) (Item, bool) {
 		}
 		base.Title, base.Status = "上下文摘要已保存", "completed"
 		base.Detail = "原始记录仍可按来源回读，可在任务上下文中查看摘要并补充纠正。"
-		if stringField(event.PayloadJSON, "generation_fallback_reason") != "" {
+		if p.stringField("generation_fallback_reason") != "" {
 			base.Title = "已采用原文摘录摘要"
 			base.Detail = "这次未采用模型生成说明，已保存原文摘录以继续对话。原始记录仍保留。"
 		}
@@ -192,17 +193,17 @@ func projectEvent(event events.Event) (Item, bool) {
 		// A saved approval and its later execution have separate outcomes.
 		// Other handoffs and successful continuations stay in the audit detail.
 		if event.Source != "run_execution_handoff" ||
-			stringField(event.PayloadJSON, "requested_by") != "approval_continuation" ||
-			stringField(event.PayloadJSON, "status") != "failed" {
+			p.stringField("requested_by") != "approval_continuation" ||
+			p.stringField("status") != "failed" {
 			return Item{}, false
 		}
 		base.Title, base.Status = "审批已保存，后续执行未完成", "failed"
 		base.Detail = "审批已保存，后续执行未完成。请查看工具记录和当前任务状态；已完成的操作仍保留。"
-		if stringField(event.PayloadJSON, "error_code") == "cancelled" {
+		if p.stringField("error_code") == "cancelled" {
 			base.Title, base.Status = "审批已保存，后续执行已停止", "cancelled"
 			base.Detail = "审批已保存，后续执行已停止。请查看工具记录确认已完成的操作。"
-		} else if stringField(event.PayloadJSON, "error_code") == "failed_precondition" {
-			switch stringField(event.PayloadJSON, "failure_stage") {
+		} else if p.stringField("error_code") == "failed_precondition" {
+			switch p.stringField("failure_stage") {
 			case "empty_model_response":
 				base.Title = "审批已保存，模型没有返回有效答复"
 				base.Detail = "审批已保存，后续执行因模型没有返回有效答复而结束。此前已完成的操作仍保留，请查看工具记录。"
@@ -223,7 +224,7 @@ func projectEvent(event events.Event) (Item, bool) {
 	case events.ThreadTurnFailedEvent:
 		base.Title, base.Status = "本轮执行失败", "failed"
 		base.Detail = "本轮执行失败。输入和已完成的操作已保留，可发送新消息继续。"
-		if limit := domain.ThreadBudgetLimit(stringField(event.PayloadJSON, "failure_stage")); event.Source == "thread_turn" && limit.Matches(stringField(event.PayloadJSON, "error_code")) {
+		if limit := domain.ThreadBudgetLimit(p.stringField("failure_stage")); event.Source == "thread_turn" && limit.Matches(p.stringField("error_code")) {
 			switch limit {
 			case domain.ThreadTurnBudget:
 				base.Title = "已达到任务轮数上限"
@@ -235,27 +236,27 @@ func projectEvent(event events.Event) (Item, bool) {
 				base.Title = "已达到任务执行时限"
 			}
 			base.Detail = "已完成的操作已保留。"
-		} else if stringField(event.PayloadJSON, "error_code") == "UNAVAILABLE" {
+		} else if p.stringField("error_code") == "UNAVAILABLE" {
 			base.Detail = "模型服务暂时不可用。输入和已完成的操作已保留，可发送新消息继续。"
-		} else if stringField(event.PayloadJSON, "error_code") == "CANCELLED" {
+		} else if p.stringField("error_code") == "CANCELLED" {
 			base.Title, base.Status = "本轮已停止", "cancelled"
 			base.Detail = "本轮已停止。已完成的修改和已受理的补充要求已保留，可发送消息继续。"
-		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" &&
-			stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureProviderRateLimit {
+		} else if p.stringField("error_code") == "RESOURCE_EXHAUSTED" &&
+			p.stringField("failure_stage") == domain.ThreadFailureProviderRateLimit {
 			base.Title = "模型服务限流，本轮已停止"
 			base.Detail = "不会自动重试，可稍后发送消息继续。"
-			if wait := retryWaitLabel(event.PayloadJSON); wait != "" {
+			if wait := p.retryWaitLabel(); wait != "" {
 				base.Detail = "服务要求等待 " + wait + "。不会自动重试，可稍后发送消息继续。"
 			}
-		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" && stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureOutputLimit {
+		} else if p.stringField("error_code") == "RESOURCE_EXHAUSTED" && p.stringField("failure_stage") == domain.ThreadFailureOutputLimit {
 			base.Title = "模型单次输出达到上限"
 			base.Detail = "这次输出被截断，未执行其中的操作。请让模型分步继续。"
-		} else if stringField(event.PayloadJSON, "error_code") == "RESOURCE_EXHAUSTED" &&
-			stringField(event.PayloadJSON, "failure_stage") == domain.ThreadFailureContextWindowExceeded {
+		} else if p.stringField("error_code") == "RESOURCE_EXHAUSTED" &&
+			p.stringField("failure_stage") == domain.ThreadFailureContextWindowExceeded {
 			base.Title = "当前模型的上下文空间不足"
 			base.Detail = "任务上下文超出当前模型的输入窗口，本轮已结束。历史和已完成的操作已保留；请缩短本次输入，或切换到上下文窗口更大的模型后继续。"
-		} else if stringField(event.PayloadJSON, "error_code") == "FAILED_PRECONDITION" {
-			switch stringField(event.PayloadJSON, "failure_stage") {
+		} else if p.stringField("error_code") == "FAILED_PRECONDITION" {
+			switch p.stringField("failure_stage") {
 			case domain.ThreadFailureFullPermissionNotReady:
 				base.Title = "Full 权限尚未就绪"
 				base.Detail = "Full 权限在当前应用中尚未就绪。请在聊天权限中重新确认 Full，或切换为 Ask / Auto 后重试。"
@@ -278,50 +279,50 @@ func projectEvent(event events.Event) (Item, bool) {
 		}
 	case events.SupervisorToolBatchEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具调用已请求", "running"
-		base.Detail = toolList(event.PayloadJSON)
+		base.Detail = p.toolList()
 	case events.SupervisorToolExecutionStartedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具执行已开始", "running"
-		if tool := cleanLabel(stringField(event.PayloadJSON, "tool")); tool != "" {
+		if tool := cleanLabel(p.stringField("tool")); tool != "" {
 			base.Detail = toolDisplayName(tool)
 		}
 	case events.SupervisorToolExecutionCompletedEvent:
 		base.Kind, base.Title = KindToolCall, "工具执行已完成"
-		base.Status = cleanStatus(stringField(event.PayloadJSON, "status"))
-		if tool := cleanLabel(stringField(event.PayloadJSON, "tool")); tool != "" {
+		base.Status = cleanStatus(p.stringField("status"))
+		if tool := cleanLabel(p.stringField("tool")); tool != "" {
 			base.Detail = toolDisplayName(tool)
 		}
 	case events.SupervisorToolResultEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具结果已记录",
-			cleanStatus(stringField(event.PayloadJSON, "status"))
-		if tool := cleanLabel(stringField(event.PayloadJSON, "tool")); tool != "" {
+			cleanStatus(p.stringField("status"))
+		if tool := cleanLabel(p.stringField("tool")); tool != "" {
 			base.Detail = toolDisplayName(tool)
 		}
 	case events.SupervisorToolCompleteEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具批次完成", "completed"
 	case events.ToolProposedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具操作已提议", "pending"
-		base.Detail = toolNameFromPayload(event.PayloadJSON)
+		base.Detail = p.toolName()
 	case events.ToolApprovedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具操作已批准", "approved"
-		base.Detail = toolNameFromPayload(event.PayloadJSON)
+		base.Detail = p.toolName()
 	case events.ToolDeniedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具操作已拒绝", "denied"
-		base.Detail = toolNameFromPayload(event.PayloadJSON)
+		base.Detail = p.toolName()
 	case events.ToolStartedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具操作开始", "running"
-		base.Detail = toolNameFromPayload(event.PayloadJSON)
+		base.Detail = p.toolName()
 	case events.ToolCompletedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具操作完成", "completed"
-		base.Detail = toolNameFromPayload(event.PayloadJSON)
+		base.Detail = p.toolName()
 	case events.ToolFailedEvent:
 		base.Kind, base.Title, base.Status = KindToolCall, "工具操作失败", "failed"
-		base.Detail = toolNameFromPayload(event.PayloadJSON)
+		base.Detail = p.toolName()
 	case events.ApprovalRequestedEvent:
 		base.Kind, base.Title, base.Status = KindApproval, "等待用户审批", "pending"
 	case events.ApprovalDecidedEvent:
 		base.Kind, base.Title, base.Status = KindApproval, "用户审批已记录", "completed"
-		if stringField(event.PayloadJSON, "mode") == "automatic" &&
-			stringField(event.PayloadJSON, "reviewed_by") == "automatic_policy" {
+		if p.stringField("mode") == "automatic" &&
+			p.stringField("reviewed_by") == "automatic_policy" {
 			base.Title = "完全访问自动授权已记录"
 		}
 	case events.ApprovalBoundEvent:
@@ -336,7 +337,7 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Kind, base.Title, base.Status = KindFileChange, "文件修改已提议", "pending"
 	case events.FileEditApprovedEvent:
 		base.Kind, base.Title, base.Status = KindFileChange, "文件修改已批准", "approved"
-		if source := stringField(event.PayloadJSON, "authorization_source"); source == "full_access_automatic" || source == "operation_policy_automatic" {
+		if source := p.stringField("authorization_source"); source == "full_access_automatic" || source == "operation_policy_automatic" {
 			base.Title = "文件修改已自动授权"
 		}
 	case events.FileEditAppliedEvent, events.FileEditApplyCompletedEvent:
@@ -366,11 +367,11 @@ func projectEvent(event events.Event) (Item, bool) {
 	case events.WorkspaceCheckpointCreatedEvent:
 		base.Kind, base.Title, base.Status = KindPlan, "工作区检查点已创建", "completed"
 	case events.WorkspaceCheckpointTransactionPreparedEvent:
-		base.Kind, base.Title, base.Status = KindPlan, checkpointOperationName(event.PayloadJSON)+"已准备", "pending"
+		base.Kind, base.Title, base.Status = KindPlan, p.checkpointOperationName()+"已准备", "pending"
 	case events.WorkspaceCheckpointTransactionCompletedEvent:
-		base.Kind, base.Title, base.Status = KindPlan, checkpointOperationName(event.PayloadJSON)+"已完成", "completed"
+		base.Kind, base.Title, base.Status = KindPlan, p.checkpointOperationName()+"已完成", "completed"
 	case events.WorkspaceCheckpointTransactionFailedEvent:
-		base.Kind, base.Title, base.Status = KindPlan, checkpointOperationName(event.PayloadJSON)+"失败", "failed"
+		base.Kind, base.Title, base.Status = KindPlan, p.checkpointOperationName()+"失败", "failed"
 	case events.ArtifactCreatedEvent:
 		base.Kind, base.Title, base.Status = KindPlan, "交付物已记录", "completed"
 	case events.ProtocolRepairStartedEvent, events.AgentProtocolRepairStartedEvent:
@@ -381,7 +382,7 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Title, base.Status = "模型协议修复失败", "failed"
 	case events.SupervisorRunWaitingEvent:
 		base.Title, base.Status = "Run 正在等待用户或依赖", "waiting"
-		if event.Source == "run_supervisor" && stringField(event.PayloadJSON, "wait_cause") == string(domain.RootWaitTurnLimit) {
+		if event.Source == "run_supervisor" && p.stringField("wait_cause") == string(domain.RootWaitTurnLimit) {
 			// A trusted event carries the budget cause, never model prose.
 			// This result is display-only and cannot resume the Run.
 			base.Title, base.Status = "达到轮数上限，等待继续", "turn_limit_reached"
@@ -395,7 +396,7 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Title, base.Status = "检测到无进展循环", "blocked"
 	case events.RunStatusChangedEvent:
 		base.Title = "Run 状态已更新"
-		base.Status = cleanStatus(stringField(event.PayloadJSON, "status"))
+		base.Status = cleanStatus(p.stringField("status"))
 	case events.SandboxDockerLifecyclePreparedEvent,
 		events.SandboxDockerLifecycleAcquiredEvent,
 		events.SandboxDockerLifecycleTakenOverEvent,
@@ -420,7 +421,7 @@ func projectEvent(event events.Event) (Item, bool) {
 		events.SandboxDockerProductLaunchBoundEvent,
 		events.SandboxDockerProductCancelRequestedEvent,
 		events.SandboxDockerProductCompletedEvent:
-		return projectDockerEvent(event, base)
+		return p.projectDockerEvent(event.Type, base)
 	case events.AgentInboxContextPreparedEvent:
 		base.Title, base.Status = "上下文交付已准备", "pending"
 	case events.AgentInboxContextCommittedEvent:
@@ -429,25 +430,25 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Title, base.Status = "陈旧上下文已替换", "superseded"
 	case events.DependencyWaitRecordedEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "Agent 依赖等待已记录", "waiting"
-		base.Detail = dependencyDetail(event.PayloadJSON)
+		base.Detail = p.dependencyDetail()
 	case events.DependencySatisfiedEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "Agent 依赖已满足", "satisfied"
-		base.Detail = dependencyDetail(event.PayloadJSON)
+		base.Detail = p.dependencyDetail()
 	case events.DependencyFailedEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "Agent 依赖已失败", "failed"
-		base.Detail = dependencyDetail(event.PayloadJSON)
+		base.Detail = p.dependencyDetail()
 	case events.DependencyCancelledEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "Agent 依赖已取消", "cancelled"
-		base.Detail = dependencyDetail(event.PayloadJSON)
+		base.Detail = p.dependencyDetail()
 	case events.DependencyExpiredEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "Agent 依赖已超时", "expired"
-		base.Detail = dependencyDetail(event.PayloadJSON)
+		base.Detail = p.dependencyDetail()
 	case events.DependencyDeadlockDetectedEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "检测到依赖死锁", "blocked"
-		base.Detail = dependencyStallDetail(event.PayloadJSON)
+		base.Detail = p.dependencyStallDetail()
 	case events.DependencyLivelockDetectedEvent:
 		base.Kind, base.Title, base.Status = KindDependency, "检测到依赖轮询循环", "blocked"
-		base.Detail = dependencyStallDetail(event.PayloadJSON)
+		base.Detail = p.dependencyStallDetail()
 	case events.BrowserLaunchAttemptPreparedEvent:
 		base.Kind, base.Title, base.Status = KindBrowser, "浏览器启动已准备", "pending"
 	case events.BrowserLaunchLeaseRecordedEvent:
@@ -460,14 +461,14 @@ func projectEvent(event events.Event) (Item, bool) {
 		base.Kind, base.Title, base.Status = KindBrowser, "浏览器运行时收据已记录", "completed"
 	case events.ChildTaskProposedEvent:
 		base.Kind, base.Title, base.Status = KindPlan, "子任务提案已记录", "pending"
-		base.Detail = childTaskDetail(event.PayloadJSON)
+		base.Detail = p.childTaskDetail()
 	case events.ChildTaskReviewedEvent:
 		base.Kind, base.Title = KindPlan, "子任务提案已审阅"
-		base.Status = cleanStatus(stringField(event.PayloadJSON, "status"))
-		base.Detail = childTaskDetail(event.PayloadJSON)
+		base.Status = cleanStatus(p.stringField("status"))
+		base.Detail = p.childTaskDetail()
 	case events.ChildTaskAdmittedEvent:
 		base.Kind, base.Title, base.Status = KindPlan, "子任务已准入", "completed"
-		base.Detail = childTaskDetail(event.PayloadJSON)
+		base.Detail = p.childTaskDetail()
 	default:
 		return Item{}, false
 	}
@@ -477,10 +478,10 @@ func projectEvent(event events.Event) (Item, bool) {
 	return base, base.Title != ""
 }
 
-func checkpointOperationName(payloadJSON string) string {
+func (p *eventPayload) checkpointOperationName() string {
 	// Mutation journals also use checkpoint transaction events. Their failure
 	// describes the operation, not necessarily a restore or a failed capture.
-	switch stringField(payloadJSON, "kind") {
+	switch p.stringField("kind") {
 	case "command_batch":
 		return "命令操作"
 	case "file_tool":
@@ -503,8 +504,8 @@ func checkpointOperationName(payloadJSON string) string {
 // never projects container identities, host paths, commands, log bodies, or
 // operation/request/lease/owner fingerprints even if such fields are injected
 // into an otherwise recognised event payload.
-func projectDockerEvent(event events.Event, base Item) (Item, bool) {
-	switch event.Type {
+func (p *eventPayload) projectDockerEvent(eventType string, base Item) (Item, bool) {
+	switch eventType {
 	case events.SandboxDockerLifecyclePreparedEvent:
 		base.Title, base.Status = "Docker 容器准备中", "preparing"
 	case events.SandboxDockerLifecycleAcquiredEvent:
@@ -512,7 +513,7 @@ func projectDockerEvent(event events.Event, base Item) (Item, bool) {
 	case events.SandboxDockerLifecycleTakenOverEvent:
 		base.Title, base.Status = "Docker 容器恢复处理中", "preparing"
 	case events.SandboxDockerLifecycleActionPreparedEvent:
-		switch stringField(event.PayloadJSON, "verb") {
+		switch p.stringField("verb") {
 		case "create":
 			base.Title, base.Status = "正在创建 Docker 容器", "starting"
 		case "start":
@@ -527,16 +528,16 @@ func projectDockerEvent(event events.Event, base Item) (Item, bool) {
 	case events.SandboxDockerLifecycleTransitionEvent:
 		var ok bool
 		base.Title, base.Status, ok = dockerLifecycleTransitionPresentation(
-			stringField(event.PayloadJSON, "state"),
-			stringField(event.PayloadJSON, "reason_code"))
+			p.stringField("state"),
+			p.stringField("reason_code"))
 		if !ok {
 			return Item{}, false
 		}
-		base.Detail = dockerLifecycleReasonDetail(stringField(event.PayloadJSON, "reason_code"))
+		base.Detail = dockerLifecycleReasonDetail(p.stringField("reason_code"))
 	case events.SandboxDockerLifecycleCompletedEvent:
 		var ok bool
 		base.Title, base.Status, ok = dockerLifecycleOutcomePresentation(
-			stringField(event.PayloadJSON, "outcome"))
+			p.stringField("outcome"))
 		if !ok {
 			return Item{}, false
 		}
@@ -550,7 +551,7 @@ func projectDockerEvent(event events.Event, base Item) (Item, bool) {
 	case events.SandboxDockerLogCaptureFailedEvent:
 		base.Title, base.Status = "Docker 日志收集失败", "failed"
 	case events.SandboxDockerLogCaptureCompletedEvent:
-		status := stringField(event.PayloadJSON, "status")
+		status := p.stringField("status")
 		switch status {
 		case "completed":
 			base.Title, base.Status = "Docker 日志已收集", "completed"
@@ -561,7 +562,7 @@ func projectDockerEvent(event events.Event, base Item) (Item, bool) {
 		default:
 			return Item{}, false
 		}
-		base.Detail = dockerLogCountDetail(event.PayloadJSON)
+		base.Detail = p.dockerLogCountDetail()
 
 	case events.SandboxDockerOutputStagingPreparedEvent:
 		base.Title, base.Status = "准备暂存 Docker 输出", "preparing"
@@ -572,7 +573,7 @@ func projectDockerEvent(event events.Event, base Item) (Item, bool) {
 	case events.SandboxDockerOutputStagingFailedEvent:
 		base.Title, base.Status = "Docker 输出暂存失败", "failed"
 	case events.SandboxDockerOutputStagingCompletedEvent:
-		switch stringField(event.PayloadJSON, "status") {
+		switch p.stringField("status") {
 		case "completed":
 			base.Title, base.Status = "Docker 输出已暂存", "completed"
 		case "truncated_bytes":
@@ -582,69 +583,69 @@ func projectDockerEvent(event events.Event, base Item) (Item, bool) {
 		default:
 			return Item{}, false
 		}
-		base.Detail = dockerOutputCountDetail(event.PayloadJSON)
+		base.Detail = p.dockerOutputCountDetail()
 
 	case events.SandboxDockerOutputCommitPreparedEvent:
 		base.Title, base.Status = "准备提交 Docker 产物", "preparing"
 	case events.SandboxDockerOutputCommitFailedEvent:
 		base.Title, base.Status = "Docker 产物提交失败", "failed"
 	case events.SandboxDockerOutputCommitCompletedEvent:
-		if stringField(event.PayloadJSON, "status") != "committed" {
+		if p.stringField("status") != "committed" {
 			return Item{}, false
 		}
 		base.Title, base.Status = "Docker 产物已提交", "completed"
-		base.Detail = dockerArtifactCountDetail(event.PayloadJSON)
+		base.Detail = p.dockerArtifactCountDetail()
 
 	case events.SandboxDockerProductAdmittedEvent:
-		if stringField(event.PayloadJSON, "decision") != "authorized" ||
-			stringField(event.PayloadJSON, "reason_code") != "ready" ||
-			stringField(event.PayloadJSON, "remediation_code") != "none" ||
-			stringField(event.PayloadJSON, "network_mode") != "disabled" ||
-			!boolFieldIs(event.PayloadJSON, "product_entry_enabled", true) ||
-			!boolFieldIs(event.PayloadJSON, "execution_authorized", true) ||
-			!boolFieldIs(event.PayloadJSON, "artifact_commit_authorized", true) {
+		if p.stringField("decision") != "authorized" ||
+			p.stringField("reason_code") != "ready" ||
+			p.stringField("remediation_code") != "none" ||
+			p.stringField("network_mode") != "disabled" ||
+			!p.boolFieldIs("product_entry_enabled", true) ||
+			!p.boolFieldIs("execution_authorized", true) ||
+			!p.boolFieldIs("artifact_commit_authorized", true) {
 			return Item{}, false
 		}
 		base.Title, base.Status = "Docker 沙箱准入已通过", "preparing"
 		base.Detail = "网络已关闭，资源预算已锁定"
 	case events.SandboxDockerProductAdmissionDeniedEvent:
-		if stringField(event.PayloadJSON, "decision") != "denied" ||
-			stringField(event.PayloadJSON, "network_mode") != "disabled" ||
-			!boolFieldIs(event.PayloadJSON, "product_entry_enabled", false) ||
-			!boolFieldIs(event.PayloadJSON, "execution_authorized", false) ||
-			!boolFieldIs(event.PayloadJSON, "artifact_commit_authorized", false) {
+		if p.stringField("decision") != "denied" ||
+			p.stringField("network_mode") != "disabled" ||
+			!p.boolFieldIs("product_entry_enabled", false) ||
+			!p.boolFieldIs("execution_authorized", false) ||
+			!p.boolFieldIs("artifact_commit_authorized", false) {
 			return Item{}, false
 		}
-		reason := stringField(event.PayloadJSON, "reason_code")
-		remediation := stringField(event.PayloadJSON, "remediation_code")
+		reason := p.stringField("reason_code")
+		remediation := p.stringField("remediation_code")
 		if !dockerProductDenialReason(reason) || remediation == "" || remediation == "none" {
 			return Item{}, false
 		}
 		base.Title, base.Status = "Docker 沙箱准入已拒绝", "blocked"
 		base.Detail = dockerProductDenialDetail(reason)
 	case events.SandboxDockerProductLaunchBoundEvent:
-		if stringField(event.PayloadJSON, "status") != "bound" {
+		if p.stringField("status") != "bound" {
 			return Item{}, false
 		}
 		base.Title, base.Status = "Docker 沙箱启动已绑定", "starting"
 	case events.SandboxDockerProductCancelRequestedEvent:
-		if stringField(event.PayloadJSON, "status") != "requested" ||
-			stringField(event.PayloadJSON, "reason_code") != "cancelled" {
+		if p.stringField("status") != "requested" ||
+			p.stringField("reason_code") != "cancelled" {
 			return Item{}, false
 		}
 		base.Title, base.Status = "Docker 沙箱取消已请求", "cancelling"
 	case events.SandboxDockerProductCompletedEvent:
-		cleanupComplete, ok := boolField(event.PayloadJSON, "cleanup_complete")
-		if !ok || !boolFieldIs(event.PayloadJSON, "artifact_commit_authorized", true) {
+		cleanupComplete, ok := p.boolField("cleanup_complete")
+		if !ok || !p.boolFieldIs("artifact_commit_authorized", true) {
 			return Item{}, false
 		}
 		var presentationOK bool
 		base.Title, base.Status, presentationOK = dockerProductOutcomePresentation(
-			stringField(event.PayloadJSON, "outcome"), cleanupComplete)
+			p.stringField("outcome"), cleanupComplete)
 		if !presentationOK {
 			return Item{}, false
 		}
-		base.Detail = dockerProductArtifactDetail(event.PayloadJSON)
+		base.Detail = p.dockerProductArtifactDetail()
 	default:
 		return Item{}, false
 	}
@@ -819,20 +820,20 @@ func dockerProductDenialDetail(reason string) string {
 	}
 }
 
-func dockerLogCountDetail(payloadJSON string) string {
-	streams, streamsOK := boundedIntField(payloadJSON, "stream_count", 0, 2)
-	bytes, bytesOK := boundedIntField(payloadJSON, "total_bytes", 0, 2*256*1024)
-	lines, linesOK := boundedIntField(payloadJSON, "total_lines", 0, 2*4096)
+func (p *eventPayload) dockerLogCountDetail() string {
+	streams, streamsOK := p.boundedIntField("stream_count", 0, 2)
+	bytes, bytesOK := p.boundedIntField("total_bytes", 0, 2*256*1024)
+	lines, linesOK := p.boundedIntField("total_lines", 0, 2*4096)
 	if !streamsOK || !bytesOK || !linesOK {
 		return ""
 	}
 	return fmt.Sprintf("%d 个日志流 · %d bytes · %d 行", streams, bytes, lines)
 }
 
-func dockerOutputCountDetail(payloadJSON string) string {
-	files, filesOK := boundedIntField(payloadJSON, "file_count", 0, 64)
-	bytes, bytesOK := boundedIntField(payloadJSON, "total_bytes", 0, 16*1024*1024)
-	redacted, redactedOK := boundedIntField(payloadJSON, "redacted_count", 0, 64)
+func (p *eventPayload) dockerOutputCountDetail() string {
+	files, filesOK := p.boundedIntField("file_count", 0, 64)
+	bytes, bytesOK := p.boundedIntField("total_bytes", 0, 16*1024*1024)
+	redacted, redactedOK := p.boundedIntField("redacted_count", 0, 64)
 	if !filesOK || !bytesOK || !redactedOK || redacted > files {
 		return ""
 	}
@@ -843,18 +844,18 @@ func dockerOutputCountDetail(payloadJSON string) string {
 	return detail
 }
 
-func dockerArtifactCountDetail(payloadJSON string) string {
-	count, countOK := boundedIntField(payloadJSON, "committed_count", 1, 64)
-	bytes, bytesOK := boundedIntField(payloadJSON, "total_bytes", 1, 16*1024*1024)
+func (p *eventPayload) dockerArtifactCountDetail() string {
+	count, countOK := p.boundedIntField("committed_count", 1, 64)
+	bytes, bytesOK := p.boundedIntField("total_bytes", 1, 16*1024*1024)
 	if !countOK || !bytesOK {
 		return ""
 	}
 	return fmt.Sprintf("%d 个产物 · %d bytes", count, bytes)
 }
 
-func dockerProductArtifactDetail(payloadJSON string) string {
-	count, countOK := boundedIntField(payloadJSON, "artifact_count", 0, 64)
-	authorized, authorizedOK := boolField(payloadJSON, "artifact_commit_authorized")
+func (p *eventPayload) dockerProductArtifactDetail() string {
+	count, countOK := p.boundedIntField("artifact_count", 0, 64)
+	authorized, authorizedOK := p.boolField("artifact_commit_authorized")
 	if !countOK || !authorizedOK || count > 0 && !authorized {
 		return ""
 	}
@@ -864,8 +865,8 @@ func dockerProductArtifactDetail(payloadJSON string) string {
 	return fmt.Sprintf("已提交 %d 个产物", count)
 }
 
-func boundedIntField(payloadJSON, key string, minimum, maximum int64) (int64, bool) {
-	raw := rawField(payloadJSON, key)
+func (p *eventPayload) boundedIntField(key string, minimum, maximum int64) (int64, bool) {
+	raw := p.rawField(key)
 	if len(raw) == 0 {
 		return 0, false
 	}
@@ -876,8 +877,8 @@ func boundedIntField(payloadJSON, key string, minimum, maximum int64) (int64, bo
 	return value, true
 }
 
-func boolField(payloadJSON, key string) (bool, bool) {
-	raw := rawField(payloadJSON, key)
+func (p *eventPayload) boolField(key string) (bool, bool) {
+	raw := p.rawField(key)
 	if len(raw) == 0 {
 		return false, false
 	}
@@ -888,8 +889,8 @@ func boolField(payloadJSON, key string) (bool, bool) {
 	return value, true
 }
 
-func boolFieldIs(payloadJSON, key string, expected bool) bool {
-	value, ok := boolField(payloadJSON, key)
+func (p *eventPayload) boolFieldIs(key string, expected bool) bool {
+	value, ok := p.boolField(key)
 	return ok && value == expected
 }
 
@@ -934,14 +935,19 @@ type ModelCallIdentity struct {
 }
 
 func ProjectModelCallIdentity(payloadJSON string) ModelCallIdentity {
-	model, name := modelIdentity(payloadJSON)
-	return ModelCallIdentity{AttemptID: cleanLabel(stringField(payloadJSON, "attempt_id")),
-		ModelAttempt: int(intField(payloadJSON, "model_attempt")), Model: model, ModelName: name}
+	p := eventPayload{encoded: payloadJSON}
+	return p.modelCallIdentity()
 }
 
-func modelIdentity(payloadJSON string) (label, name string) {
-	provider := cleanLabel(stringField(payloadJSON, "provider"))
-	model := cleanLabel(stringField(payloadJSON, "model"))
+func (p *eventPayload) modelCallIdentity() ModelCallIdentity {
+	model, name := p.modelIdentity()
+	return ModelCallIdentity{AttemptID: cleanLabel(p.stringField("attempt_id")),
+		ModelAttempt: int(p.intField("model_attempt")), Model: model, ModelName: name}
+}
+
+func (p *eventPayload) modelIdentity() (label, name string) {
+	provider := cleanLabel(p.stringField("provider"))
+	model := cleanLabel(p.stringField("model"))
 	switch {
 	case provider != "" && model != "":
 		return provider + " / " + model, model
@@ -952,12 +958,12 @@ func modelIdentity(payloadJSON string) (label, name string) {
 	}
 }
 
-func completedModelDetail(payloadJSON string, identity string) string {
-	elapsed := intField(payloadJSON, "elapsed_millis")
+func (p *eventPayload) completedModelDetail(identity string) string {
+	elapsed := p.intField("elapsed_millis")
 	var usage struct {
 		TotalTokens int `json:"total_tokens"`
 	}
-	raw := rawField(payloadJSON, "usage")
+	raw := p.rawField("usage")
 	_ = json.Unmarshal(raw, &usage)
 	parts := make([]string, 0, 3)
 	if identity != "" {
@@ -972,9 +978,9 @@ func completedModelDetail(payloadJSON string, identity string) string {
 	return strings.Join(parts, " · ")
 }
 
-func toolList(payloadJSON string) string {
+func (p *eventPayload) toolList() string {
 	var names []string
-	_ = json.Unmarshal(rawField(payloadJSON, "tools"), &names)
+	_ = json.Unmarshal(p.rawField("tools"), &names)
 	if len(names) > maxToolNames {
 		names = names[:maxToolNames]
 	}
@@ -987,9 +993,9 @@ func toolList(payloadJSON string) string {
 	return strings.Join(out, "、")
 }
 
-func toolNameFromPayload(payloadJSON string) string {
+func (p *eventPayload) toolName() string {
 	for _, key := range []string{"tool_name", "tool"} {
-		if name := cleanLabel(stringField(payloadJSON, key)); name != "" {
+		if name := cleanLabel(p.stringField(key)); name != "" {
 			return toolDisplayName(name)
 		}
 	}
@@ -1019,40 +1025,51 @@ func toolDisplayName(name string) string {
 	}
 }
 
-func stringField(payloadJSON string, key string) string {
+func (p *eventPayload) stringField(key string) string {
 	var value string
-	_ = json.Unmarshal(rawField(payloadJSON, key), &value)
+	_ = json.Unmarshal(p.rawField(key), &value)
 	return value
 }
 
-func retryWaitLabel(payload string) string {
-	ms := intField(payload, "retry_after_millis")
+func (p *eventPayload) retryWaitLabel() string {
+	ms := p.intField("retry_after_millis")
 	if ms <= 0 || ms > int64((time.Duration(1<<63-1))/time.Millisecond) {
 		return ""
 	}
 	return (time.Duration(ms) * time.Millisecond).String()
 }
 
-func intField(payloadJSON string, key string) int64 {
+func (p *eventPayload) intField(key string) int64 {
 	var value int64
-	_ = json.Unmarshal(rawField(payloadJSON, key), &value)
+	_ = json.Unmarshal(p.rawField(key), &value)
 	return value
 }
 
-func rawField(payloadJSON string, key string) json.RawMessage {
-	var payload map[string]json.RawMessage
-	if json.Unmarshal([]byte(payloadJSON), &payload) != nil {
-		return nil
+// Event projections may need several independent fields from the same object.
+// Decode only when a public field is requested. This value belongs to a single
+// event and must never be kept in the projected item or shared between events.
+type eventPayload struct {
+	encoded string
+	fields  map[string]json.RawMessage
+}
+
+func (p *eventPayload) rawField(key string) json.RawMessage {
+	if p.encoded != "" {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(p.encoded), &fields); err == nil {
+			p.fields = fields
+		}
+		p.encoded = ""
 	}
-	return payload[key]
+	return p.fields[key]
 }
 
 // dependencyDetail renders a bounded source→target identity and reason
 // only; raw child output never enters the dependency projection.
-func dependencyDetail(payloadJSON string) string {
-	source := cleanLabel(stringField(payloadJSON, "source_id"))
-	target := cleanLabel(stringField(payloadJSON, "target_id"))
-	reason := cleanLabel(stringField(payloadJSON, "reason"))
+func (p *eventPayload) dependencyDetail() string {
+	source := cleanLabel(p.stringField("source_id"))
+	target := cleanLabel(p.stringField("target_id"))
+	reason := cleanLabel(p.stringField("reason"))
 	parts := make([]string, 0, 3)
 	if source != "" && target != "" {
 		parts = append(parts, source+" → "+target)
@@ -1065,10 +1082,10 @@ func dependencyDetail(payloadJSON string) string {
 
 // childTaskDetail bounds the child task projection to surface, tier, and
 // task count. Titles, goals, and artifact hints never enter Activity.
-func childTaskDetail(payloadJSON string) string {
-	surface := cleanLabel(stringField(payloadJSON, "surface"))
-	tier := cleanLabel(stringField(payloadJSON, "fanout_tier"))
-	count, ok := boundedIntField(payloadJSON, "task_count", 1, 6)
+func (p *eventPayload) childTaskDetail() string {
+	surface := cleanLabel(p.stringField("surface"))
+	tier := cleanLabel(p.stringField("fanout_tier"))
+	count, ok := p.boundedIntField("task_count", 1, 6)
 	parts := make([]string, 0, 3)
 	if surface != "" {
 		parts = append(parts, surface)
@@ -1084,11 +1101,11 @@ func childTaskDetail(payloadJSON string) string {
 
 // dependencyStallDetail bounds the deadlock/livelock diagnosis to the
 // affected edge count or polling wake count.
-func dependencyStallDetail(payloadJSON string) string {
-	if count, ok := boundedIntField(payloadJSON, "edge_count", 1, 1024); ok {
+func (p *eventPayload) dependencyStallDetail() string {
+	if count, ok := p.boundedIntField("edge_count", 1, 1024); ok {
 		return fmt.Sprintf("%d 个等待未能取得进展", count)
 	}
-	if count, ok := boundedIntField(payloadJSON, "wake_count", 1, 4096); ok {
+	if count, ok := p.boundedIntField("wake_count", 1, 4096); ok {
 		return fmt.Sprintf("同一依赖已被唤醒 %d 次", count)
 	}
 	return ""
