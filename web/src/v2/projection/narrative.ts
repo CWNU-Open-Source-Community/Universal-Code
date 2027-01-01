@@ -70,6 +70,9 @@ export type NarrativeEntry = (
       // every source identity for navigation and branching. Export uses these
       // contributors to recover the original saved text without display trims.
       textMessageIDs?: string[];
+      // Saved preview ranges include their paragraph separator. An equal
+      // preview occupies an empty range until we can compare the full bodies.
+      previewParts?: Array<{ messageID: string; start: number; end: number }>;
       text: string;
       runId?: string;
       branchSourceID?: string;
@@ -232,6 +235,14 @@ function normalizedText(item: ThreadTranscriptItemView): string {
   const detail = item.detail?.trim() ?? "";
   const title = item.title.trim();
   return detail && detail !== title ? detail : title;
+}
+
+// runactivity.cleanDetail caps previews at MaxDetailRunes including the ellipsis.
+// Check the original part before display trimming or paragraph grouping.
+function mayBePreview(detail?: string): boolean {
+  const limit = 4096;
+  return !!detail && detail.length >= limit && detail.length <= limit * 2 &&
+    detail.endsWith("…") && Array.from(detail).length === limit;
 }
 
 function noticeTone(item: ThreadTranscriptItemView): "neutral" | "warning" | "success" {
@@ -421,6 +432,7 @@ export function projectThreadNarrative(
       if (!text) continue;
       const branchSourceID = item.source === "model" && item.kind === "model_update" && item.durable && !item.provisional
         ? item.id : undefined;
+      const preview = branchSourceID && item.activity_type === "message" && mayBePreview(item.detail);
       const changeSourceID = item.source_ref?.startsWith("branch-assistant:") ? undefined : branchSourceID;
       let model: string | undefined = item.model;
       if (!model && item.attempt_id) {
@@ -445,10 +457,12 @@ export function projectThreadNarrative(
         // A Supervisor may emit the same final answer again while closing its
         // synthetic continuation turn. Keep distinct progress updates, but do
         // not show an identical durable answer twice in the conversation.
+        const start = previous.text.length;
         if (previous.text !== text) {
           previous.text = `${previous.text}\n\n${text}`;
           (previous.textMessageIDs ??= [previous.id]).push(item.id);
         }
+        if (preview) (previous.previewParts ??= []).push({ messageID: item.id, start, end: previous.text.length });
         (previous.messageIDs ??= [previous.id]).push(item.id);
         previous.branchSourceID = branchSourceID;
         previous.changeSourceID ??= changeSourceID;
@@ -459,6 +473,7 @@ export function projectThreadNarrative(
         result.push({ id: item.id, ...taskFields, kind: "assistant", text,
           messageIDs: [item.id],
           textMessageIDs: [item.id],
+          ...(preview ? { previewParts: [{ messageID: item.id, start: 0, end: text.length }] } : {}),
           runId: item.run_id,
           branchSourceID,
           changeSourceID,

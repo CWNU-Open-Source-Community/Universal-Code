@@ -8,7 +8,7 @@ import type { APIClient } from "../../api/client";
 import type { ThreadSavedMessageView } from "../../api/types";
 import type { NarrativeEntry } from "../projection/narrative";
 import { groupNarrativeTasks, isFinalTaskReply, taskDurationLabel, type NarrativeTaskGroup } from "../projection/narrative-task";
-import { useLocale } from "../../lib/locale";
+import { useLocale, type LocaleText } from "../../lib/locale";
 import { V2ImagePreview } from "./image-input";
 import { V2FileAttachments } from "./file-input";
 import { V2ActivityGroup } from "./activity-detail";
@@ -29,7 +29,7 @@ function extractTextFromNode(node: React.ReactNode): string {
   return "";
 }
 
-function MarkdownCodeBlock({ children, ...props }: React.HTMLAttributes<HTMLPreElement>) {
+function MarkdownCodeBlock({ children, preview, ...props }: React.HTMLAttributes<HTMLPreElement> & { preview: boolean }) {
   const { t } = useLocale();
   const [copied, setCopied] = useState<"idle" | "success" | "error">("idle");
   const codeText = useMemo(() => extractTextFromNode(children), [children]);
@@ -46,6 +46,9 @@ function MarkdownCodeBlock({ children, ...props }: React.HTMLAttributes<HTMLPreE
     return () => { active = false; };
   }, [language]);
   const highlighted = useMemo(() => language && highlighter?.(codeText, language.toLowerCase()), [codeText, language, highlighter]);
+  const previewLabel = copied === "success" ? t("已复制可见代码", "Visible code copied") : t("复制可见代码", "Copy visible code");
+  const label = copied === "error" ? t("复制失败", "Copy failed") : preview ? previewLabel
+    : copied === "success" ? t("已复制代码", "Code copied") : t("复制代码", "Copy code");
 
   const handleCopy = async () => {
     try {
@@ -65,13 +68,13 @@ function MarkdownCodeBlock({ children, ...props }: React.HTMLAttributes<HTMLPreE
     <div className="v2-markdown-code-header">
       {language && <span className="v2-markdown-code-lang">{language === "text" || language === "plaintext" ? t("文本", "Text") : language}</span>}
       <button
-        aria-label={copied === "success" ? t("已复制代码", "Code copied") : copied === "error" ? t("复制失败", "Copy failed") : t("复制代码", "Copy code")}
+        aria-label={label}
         className={`v2-copy-code-button${copied === "success" ? " is-copied" : copied === "error" ? " is-error" : ""}`}
         onClick={handleCopy}
         type="button"
       >
         {copied === "success" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-        <span>{copied === "success" ? t("已复制", "Copied") : copied === "error" ? t("复制失败", "Copy failed") : t("复制", "Copy")}</span>
+        <span>{preview || copied === "error" ? label : copied === "success" ? t("已复制", "Copied") : t("复制", "Copy")}</span>
       </button>
     </div>
     <pre {...props}>{highlighted === undefined ? children : <code className={`language-${language} hljs`} dangerouslySetInnerHTML={{ __html: highlighted }} />}</pre>
@@ -98,6 +101,45 @@ function MessageTime({ createdAt, completionUnconfirmed = false }: { createdAt: 
     aria-label={description + t("消息时间：", "Message time: ") + full}>{status}{formats.short.format(date)}</time>;
 }
 
+async function savedMessageText(client: APIClient, threadID: string, messageID: string, signal: AbortSignal, t: LocaleText) {
+  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+  const saved = await client.get<ThreadSavedMessageView>(
+    `/threads/${encodeURIComponent(threadID)}/messages/${encodeURIComponent(messageID)}`, {}, signal);
+  if (saved.message_id !== messageID || typeof saved.content !== "string") {
+    throw new Error(t("完整消息身份不匹配，请重新读取。", "The saved message identity did not match. Reload and try again."));
+  }
+  return saved.content;
+}
+
+async function fullReplyText(client: APIClient, threadID: string, replies: NarrativeTaskGroup["footerReplies"],
+  signal: AbortSignal, t: LocaleText) {
+  const paragraphs: string[] = [];
+  const seen = new Set<string>();
+  for (const reply of replies) {
+    let text = "";
+    let normalized = "";
+    let offset = 0;
+    for (const part of reply.previewParts ?? []) {
+      const preceding = reply.text.slice(offset, part.start);
+      text += preceding;
+      normalized += preceding;
+      offset = part.end;
+      if (seen.has(part.messageID)) continue;
+      seen.add(part.messageID);
+      const body = await savedMessageText(client, threadID, part.messageID, signal, t);
+      // Match narrative/export duplicate detection, but retain the original
+      // whitespace when two equal previews turn out to have different endings.
+      const trimmed = body.trim();
+      if (normalized === trimmed) continue;
+      const separator = normalized ? "\n\n" : "";
+      text += separator + body;
+      normalized += separator + trimmed;
+    }
+    paragraphs.push(text + reply.text.slice(offset));
+  }
+  return paragraphs.join("\n\n");
+}
+
 function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, user = false, onCompose, loadText, completionUnconfirmed }: {
   text: string;
   createdAt: string;
@@ -105,7 +147,7 @@ function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, us
   onBranch?: BranchReply;
   user?: boolean;
   onCompose?: (text: string) => void;
-  loadText?: () => Promise<string>;
+  loadText?: (signal: AbortSignal) => Promise<string>;
   completionUnconfirmed?: boolean;
 }) {
   const { t } = useLocale();
@@ -113,16 +155,20 @@ function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, us
   const [branching, setBranching] = useState(false);
   const [branchError, setBranchError] = useState("");
   const [loading, setLoading] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  const read = loadText && (() => {
+    pending.current = new AbortController();
+    return loadText(pending.current.signal);
+  });
   const branchIntent = useRef<{ sourceEventID: string; key: string } | null>(null);
   const handleCopy = async () => {
     if (loading) return;
     setLoading(true); setBranchError("");
     try {
       if (navigator?.clipboard?.writeText) {
-        const fullText = loadText ? await loadText() : text;
-        if (!mounted.current) return;
+        const fullText = read ? await read() : text;
+        if (pending.current?.signal.aborted) return;
         await navigator.clipboard.writeText(fullText);
         setCopied("success");
       } else {
@@ -140,8 +186,8 @@ function AssistantMessageActions({ text, createdAt, branchSourceID, onBranch, us
     if (!onCompose || loading) return;
     setLoading(true); setBranchError("");
     try {
-      const content = selected ?? (loadText ? await loadText() : text);
-      if (mounted.current) onCompose(quote ? content.split("\n").map((line) => `> ${line}`).join("\n") + "\n\n" : content);
+      const content = selected ?? (read ? await read() : text);
+      if (!pending.current?.signal.aborted) onCompose(quote ? content.split("\n").map((line) => `> ${line}`).join("\n") + "\n\n" : content);
     } catch (error) {
       setBranchError(error instanceof Error ? error.message : t("无法读取完整消息，请重试。", "Could not read the full message. Try again."));
     } finally { setLoading(false); }
@@ -224,6 +270,7 @@ function MessageMarkdown({ entry, onOpenFile }: {
   onOpenFile: NarrativeRowProps["onOpenFile"];
 }) {
   const live = entry.kind === "assistant" && entry.provisional;
+  const preview = entry.kind === "assistant" && Boolean(entry.previewParts?.length);
   const [reveal, setReveal] = useState({ text: entry.text, live, start: undefined as number | undefined });
   if (reveal.text !== entry.text || reveal.live !== live) {
     // Only an append to an already visible live message animates. Opening a
@@ -237,15 +284,46 @@ function MessageMarkdown({ entry, onOpenFile }: {
     p: MessageParagraph,
     a: ({ href, children }) => <ResourceLink href={href} runID={runID} onOpenFile={onOpenFile}>{children}</ResourceLink>,
     img: ({ src, alt }) => <ResourceImage src={typeof src === "string" ? src : undefined} alt={alt} runID={runID} onOpenFile={onOpenFile} />,
-    pre: ({ node: _node, children, ...props }) => <MarkdownCodeBlock {...props}>{children}</MarkdownCodeBlock>,
+    pre: ({ node: _node, children, ...props }) => <MarkdownCodeBlock {...props} preview={preview}>{children}</MarkdownCodeBlock>,
     span: StreamRevealSpan,
-  }), [onOpenFile, runID]);
+  }), [onOpenFile, runID, preview]);
   return <ReactMarkdown
     remarkPlugins={[remarkGfm, remarkCjkAutolinks, remarkResourceLinks]}
     rehypePlugins={reveal.start === undefined ? [] : [[rehypeStreamReveal, { start: reveal.start }]]}
     urlTransform={(url) => (parseProjectFileLink(url) ? url : defaultUrlTransform(url))}
     components={components}
   >{entry.text}</ReactMarkdown>;
+}
+
+function ReplyPreview({ client, threadID, entry, onOpenFile }: Pick<NarrativeRowProps, "client" | "threadID" | "onOpenFile"> & {
+  entry: Extract<NarrativeEntry, { kind: "assistant" }>;
+}) {
+  const { t } = useLocale();
+  const [state, setState] = useState<{ busy?: boolean; error?: boolean; text?: string }>({});
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  const expand = async () => {
+    const controller = new AbortController();
+    pending.current = controller;
+    setState({ busy: true });
+    try {
+      const text = await fullReplyText(client, threadID, [entry], controller.signal, t);
+      if (!controller.signal.aborted) setState({ text });
+    } catch {
+      if (!controller.signal.aborted) setState({ error: true });
+    }
+  };
+  if (state.text !== undefined) return <MessageMarkdown entry={{ ...entry, text: state.text, previewParts: undefined }} onOpenFile={onOpenFile} />;
+  return <>
+    <p className="v2-notice" role={state.error ? "alert" : "status"}>
+      {state.error ? t("读取失败，仍显示预览。", "Could not load the full reply. Showing the preview.")
+        : t("当前显示预览，内容可能不完整。", "This preview may be incomplete.")}
+      <button type="button" disabled={state.busy} onClick={() => void expand()}>
+        {state.busy ? t("正在读取…", "Loading…") : t("查看完整回复", "View full reply")}
+      </button>
+    </p>
+    <MessageMarkdown entry={entry} onOpenFile={onOpenFile} />
+  </>;
 }
 
 // Keep the stop event for navigation and the live region. A visible search
@@ -284,16 +362,15 @@ const NarrativeRow = memo(function NarrativeRow({ client, entry, threadID, onOpe
       {entry.deliveryMode === "steer" && entry.status !== "cancelled" && entry.status !== "pending" &&
         <small className="v2-message-status">{t("已加入当前任务", "Added to current task")}</small>}
     </div>
-    {!entry.provisional && entry.status !== "pending" && <AssistantMessageActions user text={entry.text} createdAt={entry.createdAt}
-      branchSourceID={entry.branchSourceID} onBranch={onBranch} onCompose={onCompose} loadText={async () => {
-        const saved = await client.get<ThreadSavedMessageView>(`/threads/${encodeURIComponent(threadID)}/messages/${encodeURIComponent(entry.id)}`);
-        if (saved.message_id !== entry.id || typeof saved.content !== "string") throw new Error(t("完整消息身份不匹配，请重新读取。", "The saved message identity did not match. Reload and try again."));
-        return saved.content;
-      }} />}</li>;
+    {!entry.provisional && entry.status !== "pending" && <AssistantMessageActions key={threadID} user text={entry.text} createdAt={entry.createdAt}
+      branchSourceID={entry.branchSourceID} onBranch={onBranch} onCompose={onCompose}
+      loadText={(signal) => savedMessageText(client, threadID, entry.id, signal, t)} />}</li>;
   if (entry.kind === "assistant") return <li aria-live={entry.provisional ? "polite" : undefined}
     data-conv-entry-key={entry.id} data-message-ids={(entry.messageIDs ?? [entry.id]).join(" ")} tabIndex={-1}
     hidden={hidden} className={`v2-assistant-turn${entry.provisional ? " is-provisional" : ""}${presentation === "process" ? " is-task-progress" : ""}`}>
-    <MessageMarkdown entry={entry} onOpenFile={onOpenFile} />
+    {entry.previewParts?.length ? <ReplyPreview key={JSON.stringify([threadID, entry.messageIDs])}
+      client={client} threadID={threadID} entry={entry} onOpenFile={onOpenFile} />
+      : <MessageMarkdown entry={entry} onOpenFile={onOpenFile} />}
   </li>;
   if (entry.kind === "activity") return <li hidden={hidden} className="v2-activity-turn" data-conv-entry-key={entry.id} tabIndex={-1}>
     <V2ActivityGroup client={client} entry={entry} threadID={threadID} /></li>;
@@ -354,7 +431,8 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
   const replies = terminal ? group.footerReplies : [];
   const footerReply = group.task.state === "completed" ? replies.find((entry) => isFinalTaskReply(entry, group.task)) : undefined;
   const lastSavedReply = replies.findLast((entry) => !entry.provisional);
-  const footerText = footerReply ? footerReply.text : replies.map((entry) => entry.text).join("\n\n");
+  const contributors = footerReply ? [footerReply] : replies;
+  const footerText = footerReply ? footerReply.text : contributors.map((entry) => entry.text).join("\n\n");
   const showActions = terminal && Boolean(footerReply || !group.task.finalMessageID);
   const changeSource = terminal && group.lastSegment && typeof client.threadChanges === "function"
     ? group.task.changeSourceEventID : undefined;
@@ -380,7 +458,9 @@ const NarrativeTaskRow = memo(function NarrativeTaskRow({ client, group, threadI
     {(deliveries.length > 0 || changeSource) &&
       <V2TurnChanges client={client} threadID={threadID} runID={group.task.runId} sourceEventID={changeSource}
         deliveries={deliveries} onOpenFile={group.task.state === "completed" ? actions.onOpenFile : undefined} />}
-    {terminal && group.lastSegment && (showActions && footerText ? <AssistantMessageActions text={footerText}
+    {terminal && group.lastSegment && (showActions && footerText ? <AssistantMessageActions key={threadID} text={footerText}
+      loadText={contributors.some((entry) => entry.previewParts?.length)
+        ? (signal) => fullReplyText(client, threadID, contributors, signal, t) : undefined}
       createdAt={group.task.finishedAt ?? lastSavedReply?.createdAt ?? ""}
       branchSourceID={footerReply ? footerReply.branchSourceID : lastSavedReply?.branchSourceID}
       onBranch={actions.onBranch} onCompose={actions.onCompose} completionUnconfirmed={completionUnconfirmed && !hasProcess} />

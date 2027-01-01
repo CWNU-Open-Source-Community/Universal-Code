@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
 import type { NarrativeEntry } from "../projection/narrative";
@@ -81,6 +81,44 @@ it("leaves code stable during streaming and copies the original code and reply",
   view.rerender(content(full, false));
   fireEvent.click(screen.getByRole("button", { name: "Copy response" }));
   await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(full));
+});
+
+const codeBody = "    读取 行内示例 e\u0301\n".repeat(310) + "    最后一行\n";
+const savedReply = { message_id: "reply", content: "```text\n" + codeBody + "```" };
+const previewText = savedReply.content.slice(0, 4095) + "…";
+const previewReply = { ...assistant(previewText, false), messageIDs: ["reply"],
+  previewParts: [{ messageID: "reply", start: 0, end: previewText.length }] };
+
+it("labels the visible code until the full Markdown loads on demand, including after a retry", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const get = vi.fn().mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(savedReply);
+  render(<V2Narrative client={{ get } as unknown as APIClient} entries={[previewReply]} threadID="thread" />);
+  fireEvent.click(screen.getByRole("button", { name: "Copy visible code" }));
+  expect(await screen.findByRole("button", { name: "Visible code copied" })).toBeVisible();
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/…\n$/u));
+  expect(get).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "View full reply" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Showing the preview");
+  expect(screen.queryByRole("button", { name: "Copy code" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View full reply" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Copy code" }));
+  await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(codeBody));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("discards a late expansion when switching threads with the same row identity", async () => {
+  let finish!: () => void;
+  const get = vi.fn(() => new Promise((resolve) => { finish = () => resolve(savedReply); }));
+  const client = { get } as unknown as APIClient;
+  const tree = (threadID: string) => <V2Narrative client={client} entries={[previewReply]} threadID={threadID} />;
+  const view = render(tree("first"));
+  fireEvent.click(screen.getByRole("button", { name: "View full reply" }));
+  expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled();
+  view.rerender(tree("second"));
+  await act(async () => finish());
+  expect(screen.getByRole("button", { name: "View full reply" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Copy code" })).toBeNull();
 });
 
 it.each([
