@@ -488,6 +488,48 @@ describe("projectThreadNarrative", () => {
     expect(replaced[0]).toMatchObject({ id: "durable-commentary", provisional: false });
   });
 
+  it("replaces the last partial root message as soon as the saved answer arrives", () => {
+    const partial = snapshot({ content_kind: "root_message", text: "前一段内容" });
+    const answer = item({ id: "answer", attempt_id: "attempt-1", model_attempt: 1,
+      detail: "前一段内容\n\n最后一段。", created_at: "2026-08-29T00:00:03Z" });
+    const prepared = prepareThreadNarrative([answer]);
+    for (const status of ["live", "finalizing"] as const) {
+      const live = { runId: "run-1", snapshot: partial, status };
+      expect(projectThreadNarrative([answer], live)).toEqual(prepared.entries);
+      expect(projectLiveThreadNarrative(prepared, live)).toBe(prepared.entries);
+    }
+  });
+
+  it("keeps the new reply when another turn starts with the same words", () => {
+    const partial = snapshot({ content_kind: "root_message", text: "前一段内容" });
+    const live = { runId: "run-1", snapshot: partial, status: "live" as const };
+    const answer = item({ id: "other", attempt_id: "attempt-1", model_attempt: 1,
+      detail: "前一段内容还有下文。", created_at: "2026-08-29T00:00:03Z" });
+    for (const changes of [
+      { run_id: "run-2" }, { attempt_id: "attempt-2" }, { model_attempt: 2 }, { tool_round: 1 },
+      { created_at: "2026-08-29T00:00:00Z" }, { created_at: "not-a-date" }, { detail: "另一个回答。" },
+    ]) {
+      const prepared = prepareThreadNarrative([{ ...answer, ...changes }]);
+      expect(projectLiveThreadNarrative(prepared, live)).toContainEqual(
+        expect.objectContaining({ kind: "assistant", provisional: true, text: partial.text }));
+    }
+  });
+
+  it("recognizes the transcript's Unicode truncation boundary after a tool round", () => {
+    const prefix = "文".repeat(4_094) + "🌙";
+    const reply = snapshot({ content_kind: "root_message", text: prefix + "剩余正文", message_complete: true });
+    reply.call.tool_round = 1;
+    reply.call.model_attempt = 2;
+    const live = { runId: "run-1", snapshot: reply, status: "finalizing" as const };
+    const answer = item({ attempt_id: "attempt-1", model_attempt: 2,
+      detail: prefix + "…", created_at: "2026-08-29T00:00:03Z" });
+    const prepared = prepareThreadNarrative([answer]);
+    expect(projectLiveThreadNarrative(prepared, live)).toBe(prepared.entries);
+    const shorter = prepareThreadNarrative([{ ...answer, detail: "文…" }]);
+    expect(projectLiveThreadNarrative(shorter, live)).toContainEqual(
+      expect.objectContaining({ kind: "assistant", provisional: true, text: reply.text }));
+  });
+
   it("uses safe tool labels and deduplicates a live tool by stream identity", () => {
     const live = snapshot({
       text: "",

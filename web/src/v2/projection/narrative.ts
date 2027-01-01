@@ -153,7 +153,7 @@ interface LiveTranscriptContext {
   identities: Set<string>;
   runOrdinals: Map<string, number>;
   nextRunOrdinal: number;
-  modelRounds: Set<string>;
+  modelRounds: Map<string, ThreadTranscriptActivityItem>;
   modelTextTimes: Map<string, string>;
   activeTasks: Map<string, NarrativeTask>;
 }
@@ -552,6 +552,26 @@ function toolLifecycleStageRank(stage: ThreadTranscriptItemView["stage"]): numbe
   }
 }
 
+function savedModelMessageMatches(context: LiveTranscriptContext, snapshot: PublicModelStreamSnapshot,
+  text: string, expectedRound: number): boolean {
+  // Tool commentary has a one-based round. A saved root reply inherits the
+  // producing call's attempt IDs but no round, and can arrive before the last poll.
+  const { run_id, attempt_id, model_attempt, started_at } = snapshot.call;
+  const root = snapshot.content_kind === "root_message";
+  const saved = context.modelRounds.get(JSON.stringify([run_id, attempt_id, model_attempt, root ? undefined : expectedRound]));
+  if (!saved) return false;
+  if (!root) return true;
+  if (!saved.durable || saved.provisional || saved.kind !== "model_update" || saved.activity_type !== "message" ||
+    saved.stage !== "result") return false;
+  if (!(Date.parse(saved.created_at) >= Date.parse(started_at))) return false;
+  const detail = saved.detail?.trim();
+  if (!detail || !text) return false;
+  if (!snapshot.message_complete && detail.startsWith(text)) return true;
+  // runactivity.cleanDetail limits the saved text to 4,096 Unicode code points.
+  return detail.length >= 4_096 && detail.length <= 8_192 && detail.endsWith("…") &&
+    Array.from(detail).length === 4_096 && text.startsWith(detail.slice(0, -1));
+}
+
 function projectLiveTranscriptItems(context: LiveTranscriptContext,
   snapshot: PublicModelStreamSnapshot,
   liveStatus: PublicModelStreamStatus, t: LocaleText): ThreadTranscriptActivityItem[] {
@@ -571,12 +591,11 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
   const messageItem = snapshot.items.find((item) => item.type === "message");
   const messageIdentity = messageItem?.id ??
     `live-message:${snapshot.call.attempt_id}:${snapshot.call.model_attempt}:${expectedRound}`;
-  const commentaryConfirmed = (messageItem ? snapshotItemIsDurable(messageItem, knownIdentities) : false) ||
-    context.modelRounds.has(JSON.stringify([snapshot.call.run_id, snapshot.call.attempt_id,
-      snapshot.call.model_attempt, expectedRound])) ||
+  const messageConfirmed = (messageItem ? snapshotItemIsDurable(messageItem, knownIdentities) : false) ||
+    savedModelMessageMatches(context, snapshot, text, expectedRound) ||
     (Boolean(text) && (context.modelTextTimes.get(JSON.stringify([snapshot.call.run_id, text])) ?? "") >=
       snapshot.call.started_at);
-  if (text && !commentaryConfirmed) {
+  if (text && !messageConfirmed) {
     projected.push({
       ...taskFields, version: "thread_transcript.v1",
       id: `live-message:${snapshot.call.attempt_id}:${snapshot.call.model_attempt}:${expectedRound}`,
@@ -642,7 +661,7 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
 function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): LiveTranscriptContext {
   const identities = new Set<string>();
   const runOrdinals = new Map<string, number>();
-  const modelRounds = new Set<string>();
+  const modelRounds = new Map<string, ThreadTranscriptActivityItem>();
   const modelTextTimes = new Map<string, string>();
   let maxRunOrdinal = 0;
   for (const item of transcript) {
@@ -653,7 +672,7 @@ function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): Live
       if (identity) identities.add(identity);
     }
     if (item.source === "model") {
-      modelRounds.add(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]));
+      modelRounds.set(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]), item);
       const key = JSON.stringify([item.run_id, item.detail?.trim()]);
       if (item.created_at > (modelTextTimes.get(key) ?? "")) modelTextTimes.set(key, item.created_at);
     }
