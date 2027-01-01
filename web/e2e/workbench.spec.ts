@@ -1154,6 +1154,10 @@ test("a large source keeps its gutter, scroll position and selection while typin
   const lastLine = reader.locator('[data-line="4096"]');
   expect(await numbers.last().evaluate((el) => el.getBoundingClientRect().top))
     .toBeCloseTo(await lastLine.evaluate((el) => el.getBoundingClientRect().top), 0);
+  const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
+  await resize.press("Home");
+  await expect(resize).toHaveAttribute("aria-valuenow", (await resize.getAttribute("aria-valuemin"))!);
+  const readerTop = await reader.evaluate((el) => el.getBoundingClientRect().top);
   await reader.evaluate((el) => {
     el.scrollLeft = 0;
     const start = el.querySelector('[data-line="4095"] .explorer-line-content')!.firstChild!;
@@ -1161,6 +1165,8 @@ test("a large source keeps its gutter, scroll position and selection while typin
     window.getSelection()!.setBaseAndExtent(end, 4, start, 1);
   });
   await expect(page.getByText("预览第 4095–4096 行", { exact: true })).toBeVisible();
+  // Showing a range during a drag must not move the source under the pointer.
+  expect(await reader.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(readerTop, 0);
   await page.getByRole("button", { name: "引用选中行" }).click();
   await expect(draft).toHaveValue(/倒数第二行\nlast line/u);
 });

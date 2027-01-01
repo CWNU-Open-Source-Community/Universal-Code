@@ -146,6 +146,36 @@ it("excludes an end boundary at the next line's column zero and rejects selectio
   expect(button).toBeDisabled();
 });
 
+it("resolves column-zero element boundaries without testing each source row for intersection", async () => {
+  const lines = Array.from({ length: 180 }, (_, i) => "row " + (i + 1));
+  lines[81] = lines[84] = "";
+  const { container, quote } = setup("added", { ...snapshot("wide.txt"), content: lines.join("\n") });
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  const rows = container.querySelectorAll(".explorer-line-content");
+  const intersections = vi.spyOn(Range.prototype, "intersectsNode");
+  try {
+    act(() => {
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(rows[85], 0, rows[80], rows[80].childNodes.length);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(screen.getByText("Preview lines 83–84")).toBeVisible();
+    expect(intersections.mock.calls.length).toBeLessThan(30);
+    fireEvent.click(button);
+    expect(quote.mock.calls[0][0]).toContain("row 83\nrow 84");
+  } finally {
+    intersections.mockRestore();
+  }
+});
+
+it("does not quote a selection consisting only of empty lines and adjacent boundaries", async () => {
+  const { container, quote } = setup("added", snapshot("plain.txt"));
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  select(container, 2, firstText(container, 2).textContent!.length, 4, 0);
+  expect(button).toBeDisabled();
+  expect(quote).not.toHaveBeenCalled();
+});
+
 it.each(["file", "run", "snapshot"] as const)("discards the old range when the %s identity changes, even if the displayed text is identical", async (change) => {
   const { container, component, client, queryClient, rerender, quote } = setup();
   await screen.findByRole("button", { name: "Quote selected lines" });

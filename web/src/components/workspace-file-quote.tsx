@@ -23,24 +23,35 @@ function selectedLines(root: HTMLElement | null): SelectedLines | null {
     const last = endContainer.parentElement?.closest(".explorer-line-content")?.parentElement?.dataset.line;
     if (first && last) return { first: Number(first), last: Number(last) };
   }
-  // At an element or column boundary, intersecting a line does not imply
-  // that any of its text was selected.
-  const lines = Array.from(source.querySelectorAll<HTMLElement>(".explorer-line-content"))
-    .filter((line) => {
-      if (!range.intersectsNode(line) || !line.textContent) return false;
-      // A selection may start inside any syntax token or end just before its first character.
-      const content = line.ownerDocument.createRange();
-      content.selectNodeContents(line);
-      if (line.contains(range.startContainer)) content.setStart(range.startContainer, range.startOffset);
-      if (line.contains(range.endContainer)) content.setEnd(range.endContainer, range.endOffset);
-      return content.toString().length > 0;
-    }).map((line) => Number(line.parentElement?.dataset.line));
-  return lines.length ? { first: lines[0], last: lines[lines.length - 1] } : null;
+  // Dragging to column zero often ends on the content element. Start at
+  // those two rows and trim empty edges only. Interior blank lines belong
+  // to the quote, so there is no need to intersect every row in the file.
+  const lines = source.getElementsByClassName("explorer-line-content");
+  const lineNumber = (node: Node) => {
+    const element = node instanceof Element ? node : node.parentElement;
+    const number = element?.closest<HTMLElement>(".explorer-file-line")?.dataset.line;
+    return number ? Number(number) : undefined;
+  };
+  const hasText = (number: number) => {
+    const line = lines[number - 1];
+    if (!line.textContent || !range.intersectsNode(line)) return false;
+    const content = line.ownerDocument.createRange();
+    content.selectNodeContents(line);
+    if (line.contains(startContainer)) content.setStart(startContainer, startOffset);
+    if (line.contains(endContainer)) content.setEnd(endContainer, endOffset);
+    return content.toString().length > 0;
+  };
+  let first = lineNumber(startContainer) ?? 1;
+  let last = lineNumber(endContainer) ?? lines.length;
+  while (first <= last && !hasText(first)) first++;
+  while (last > first && !hasText(last)) last--;
+  return first <= last ? { first, last } : null;
 }
 
-export function WorkspaceFileQuote({ rootRef, snapshot, runID, disabled, onQuote, onReturnToDraft }: {
+export function WorkspaceFileQuote({ rootRef, snapshot, lineCount, runID, disabled, onQuote, onReturnToDraft }: {
   rootRef: RefObject<HTMLElement | null>;
   snapshot: WorkspaceExplorerView;
+  lineCount: number;
   runID: string;
   disabled: boolean;
   onQuote: (content: string) => WorkspaceQuoteResult;
@@ -71,6 +82,7 @@ export function WorkspaceFileQuote({ rootRef, snapshot, runID, disabled, onQuote
     return () => document?.removeEventListener("selectionchange", changed);
   }, [rootRef]);
 
+  const rangeLabel = (first: number, last: number) => t(`预览第 ${first}–${last} 行`, `Preview lines ${first}–${last}`);
   const quote = () => {
     const lines = selectedLines(rootRef.current);
     if (disabled || !lines) return;
@@ -78,7 +90,7 @@ export function WorkspaceFileQuote({ rootRef, snapshot, runID, disabled, onQuote
     const fence = "`".repeat(Array.from(excerpt.matchAll(/`+/gu)).reduce((length, [match]) => Math.max(length, match.length + 1), 3));
     const content = [
       t(`文件片段：${JSON.stringify(snapshot.path)}`, `File excerpt: ${JSON.stringify(snapshot.path)}`),
-      t(`预览第 ${lines.first}–${lines.last} 行`, `Preview lines ${lines.first}–${lines.last}`),
+      rangeLabel(lines.first, lines.last),
       t(`来源工作区：${snapshot.workspace_id}`, `Source workspace: ${snapshot.workspace_id}`),
       ...(runID ? [t(`来源执行：${runID}`, `Source run: ${runID}`)] : []),
       t(`显示内容 SHA-256：${snapshot.provenance.content_sha256}`, `Displayed content SHA-256: ${snapshot.provenance.content_sha256}`),
@@ -94,7 +106,9 @@ export function WorkspaceFileQuote({ rootRef, snapshot, runID, disabled, onQuote
 
   return <section className="workspace-file-quote" aria-label={t("引用文件片段", "Quote file excerpt")}>
     <div>
-      {selected && <span>{t(`预览第 ${selected.first}–${selected.last} 行`, `Preview lines ${selected.first}–${selected.last}`)}</span>}
+      <span className="workspace-quote-range" data-size={rangeLabel(lineCount, lineCount)}>
+        {selected && <span>{rangeLabel(selected.first, selected.last)}</span>}
+      </span>
       <button className="compact-command" disabled={disabled || !selected} type="button"
         onMouseDown={(event) => event.preventDefault()} onClick={quote}>{t("引用选中行", "Quote selected lines")}</button>
     </div>
