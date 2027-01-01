@@ -617,6 +617,12 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
       const row = threads.find(({ id }) => id === target.id);
       if (row && row.version > target.version) target = row;
       if (detail && detail.version > target.version) target = detail;
+      // An older pin can be absent from both the loaded chat list and the open thread.
+      const pins = queryClient.getQueryData<typeof threadsQuery.data>(v2QueryKeys.pinnedThreads(executionFilter));
+      for (const { items } of pins?.pages ?? []) {
+        const pin = items.find(({ id }) => id === target.id);
+        if (pin && pin.version > target.version) target = pin;
+      }
       setArchiveCandidate(target);
     }
     archiveMutation.mutate(target);

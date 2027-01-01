@@ -3,6 +3,7 @@ import type { ApprovalQueueItemView, ApprovalQueueView } from "../api/types";
 
 export const v2QueryKeys = {
   threads: (status: "active" | "archived" = "active") => ["v2", "threads", status] as const,
+  pinnedThreads: (executionFilter: string) => ["v2", "threads", "active", "pinned", executionFilter] as const,
   threadSearch: (status: "active" | "archived", title: string) =>
     ["v2", "threads", status, { q: title }] as const,
   thread: (threadID: string) => ["v2", "thread", threadID] as const,
