@@ -613,6 +613,49 @@ test("a new chat keeps both model menu levels clear of the title bar as the wind
   await expect(trigger).toBeFocused();
 });
 
+test("the attachment menu keeps the focused choice visible when the new chat shrinks", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await connect(page);
+  await importProject(page);
+  const draft = page.getByRole("textbox", { name: "开始新对话" });
+  const trigger = page.getByRole("button", { name: "添加附件" });
+  const menu = page.getByRole("menu", { name: "添加内容" });
+  const first = menu.getByRole("menuitem", { name: "添加图片或文件" });
+  const last = menu.getByRole("menuitem", { name: "切换为 Markdown 编辑" });
+  const reachable = async (item: Locator) => {
+    await expect(item).toBeFocused();
+    await expect(item).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => item.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    })).toBe(true);
+  };
+
+  await draft.fill("短草稿");
+  await trigger.click();
+  await reachable(first);
+  // An 800 × 600 window at 200% zoom. The title bar used to hide the first choice.
+  await page.setViewportSize({ width: 400, height: 300 });
+  await reachable(first);
+  await page.keyboard.press("End");
+  await reachable(last);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+
+  await page.setViewportSize({ width: 400, height: 650 });
+  const text = "保留这段会在窄窗内换行的草稿。".repeat(24);
+  await draft.fill(text);
+  await trigger.press("ArrowUp");
+  await reachable(last);
+  await page.setViewportSize({ width: 320, height: 320 });
+  await reachable(last);
+  await page.keyboard.press("Home");
+  await reachable(first);
+  await page.keyboard.press("Tab");
+  await expect(menu).toBeHidden();
+  await expect(draft).toHaveValue(text);
+});
+
 test("reasoning discovery checks metadata first and keeps the selected level on a narrow screen", async ({ page }) => {
   const sent: Array<Record<string, unknown>> = [];
   page.on("request", request => {

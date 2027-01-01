@@ -1588,8 +1588,10 @@
   bottom: calc(100% + 8px);
   box-shadow: var(--universal-code-elevation-floating);
   inset-inline-start: 0;
-  max-height: min(360px, 60dvh);
+  max-height: min(360px, var(--v2-menu-room, 60dvh));
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 5px;
   padding: 5px;
   position: absolute;
   width: min(272px, calc(100cqw - 16px));
@@ -2813,6 +2815,7 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
   transform-origin: right bottom;
   z-index: 140;
 }
+.v2-composer-add-menu[data-below],
 .v2-model-route-popover[data-below] { bottom: auto; top: calc(100% + 8px); transform-origin: right top; }
 @media (prefers-reduced-motion: no-preference) {
   .v2-model-route-popover { animation: v2-model-route-materialize var(--universal-code-motion-fast) var(--universal-code-ease-out); }
@@ -2830,7 +2833,7 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
   }
 }
 .v2-model-route-settings {
-  max-height: min(560px, var(--v2-route-room, 65dvh));
+  max-height: min(560px, var(--v2-menu-room, 65dvh));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 7px;
@@ -2893,7 +2896,7 @@ article.v2-approval-card:focus-visible { outline: 2px solid var(--universal-code
 .v2-model-route-list {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: min(470px, var(--v2-route-room, calc(100dvh - 120px)));
+  max-height: min(470px, var(--v2-menu-room, calc(100dvh - 120px)));
   width: min(388px, calc(100cqw - 26px));
 }
 .v2-model-route-list > header {
