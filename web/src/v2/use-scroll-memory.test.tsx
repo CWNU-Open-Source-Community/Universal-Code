@@ -849,4 +849,106 @@ describe("useV2ScrollMemory", () => {
       expect(controller.following).toBe(action === "jump to latest");
     },
   );
+
+  const orders = ["scroll first", "resize first"] as const;
+  type EventOrder = typeof orders[number];
+
+  function reflowFixture() {
+    const notify = observeResize();
+    const metrics = { scrollHeight: 2200, clientHeight: 500, clientWidth: 600 };
+    render(<LocaleProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <ScrollMemoryTestHarness entries={[{ id: "entry", kind: "assistant" }]} scope="geometry" threadID="thread"
+          scrollMetrics={metrics} />
+      </QueryClientProvider>
+    </LocaleProvider>);
+    const scroller = screen.getByTestId("scroller");
+    const scroll = (top: number) => { scroller.scrollTop = top; fireEvent.scroll(scroller); };
+    const resize = (width: number, height: number, order?: EventOrder) => {
+      metrics.clientWidth = width;
+      metrics.scrollHeight = height;
+      scroller.scrollTop = scroller.scrollTop; // Apply the browser's new maximum before either notification.
+      if (order === "scroll first") fireEvent.scroll(scroller);
+      act(() => notify());
+      if (order === "resize first") fireEvent.scroll(scroller);
+    };
+    scroll(1250);
+    return { scroller, scroll, resize };
+  }
+
+  describe.each(orders)("reflow notifications: %s", order => {
+    it.each([1, 3, 48, 49])("keeps a reader's %ipx upward movement after a clamp", delta => {
+      const { scroller, scroll, resize } = reflowFixture();
+      resize(950, 1200, order);
+      expect(scroller.scrollTop).toBe(700);
+      expect(scroller).toHaveAttribute("data-following", "false");
+
+      fireEvent.wheel(scroller, { deltaY: -delta });
+      scroll(700 - delta);
+      fireEvent.scroll(scroller); // A repeated notification is not a new choice to follow.
+      expect(scroller).toHaveAttribute("data-following", "false");
+      expect(readPersistedThreadScrollMemory("geometry", "thread")).toMatchObject({ top: 700 - delta, following: false });
+      resize(600, 2200, order);
+      expect(scroller.scrollTop).toBe(700 - delta);
+      expect(scroller).toHaveAttribute("data-following", "false");
+
+      scroll(1700); // The reader can still deliberately follow the tail.
+      expect(scroller).toHaveAttribute("data-following", "true");
+      resize(600, 2350); // Content growth alone need not emit a scroll event.
+      expect(scroller.scrollTop).toBe(1850);
+      expect(scroller).toHaveAttribute("data-following", "true");
+    });
+
+    it("can scroll down in small steps and resume following at the end", () => {
+      const { scroller, scroll, resize } = reflowFixture();
+      resize(950, 1200, order);
+      scroll(697);
+      scroll(699);
+      expect(scroller).toHaveAttribute("data-following", "false");
+      expect(readPersistedThreadScrollMemory("geometry", "thread")).toMatchObject({ top: 699, following: false });
+      scroll(700);
+      expect(scroller).toHaveAttribute("data-following", "true");
+    });
+
+    it("can manually choose the former offset in a different layout", () => {
+      const { scroller, scroll, resize } = reflowFixture();
+      resize(950, 1200, order);
+      resize(950, 2000);
+      scroll(1250); // Now reachable, but not restored: the pane is still wider.
+      resize(1100, 1000, order);
+      expect(scroller.scrollTop).toBe(500);
+      resize(950, 2000, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
+    });
+
+    it.each([
+      ["width", 700, 2200],
+      ["content height", 600, 2050],
+      ["both", 700, 2050],
+    ] as const)("restores to the last settled %s without an intervening scroll", async (_, width, height) => {
+      const { scroller, resize } = reflowFixture();
+      resize(width, height); // The readable top is unchanged; the UA need not send a scroll event.
+      await act(async () => {
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      });
+      resize(950, 1200, order);
+      expect(scroller.scrollTop).toBe(700);
+      resize(width, height, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
+      expect(readPersistedThreadScrollMemory("geometry", "thread")).toMatchObject({ top: 1250, following: false });
+    });
+
+    it("does not treat a passing animation frame as a settled reading layout", () => {
+      const { scroller, resize } = reflowFixture();
+      resize(700, 2050, order);
+      resize(950, 1200, order);
+      resize(700, 2050, order);
+      expect(scroller.scrollTop).toBe(700);
+      resize(600, 2200, order);
+      expect(scroller.scrollTop).toBe(1250);
+      expect(scroller).toHaveAttribute("data-following", "false");
+    });
+  });
 });

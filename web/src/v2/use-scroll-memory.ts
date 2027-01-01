@@ -339,7 +339,12 @@ function preserveReadingOnReflow(element: HTMLElement, position: ReadingPosition
     position.heldTop = scrollTop;
     return true;
   }
-  if (position.heldTop !== scrollTop) return false;
+  if (position.heldTop !== scrollTop) {
+    // A queued scroll event can report new geometry without any movement.
+    // Let the resize observer confirm it instead of replacing the snapshot here.
+    return position.heldTop === undefined && scrollTop === position.top &&
+      (clientWidth !== position.width || scrollHeight !== position.contentHeight);
+  }
   // A taller composer can make the offset reachable while text is still
   // missing. Wait until the content itself has recovered.
   if (scrollTop < position.top && clientWidth <= position.width &&
@@ -724,7 +729,31 @@ export function useV2ScrollMemory({
     const element = scrollRef.current;
     const content = element?.firstElementChild;
     if (!element || !content || typeof ResizeObserver === "undefined") return;
+    let sizeFrame: number | undefined;
+    const cancelSizeSample = () => {
+      if (sizeFrame !== undefined) cancelAnimationFrame(sizeFrame);
+      sizeFrame = undefined;
+    };
+    const confirmReadableSize = (position: ReadingPosition | null) => {
+      if (!position || typeof requestAnimationFrame !== "function") return;
+      const { clientWidth: width, scrollHeight: height, clientHeight: viewport } = element;
+      if (!width || !viewport || (width === position.width && height === position.contentHeight)) return;
+      const stillReadable = () => element.scrollTop === position.top && height - viewport > position.top &&
+        (position.heldTop === undefined || position.heldTop === position.top);
+      if (!stillReadable()) return;
+      // A resize does not have to move the reader. Adopt that layout only if
+      // it is still readable on the next frame, not midway through an animation.
+      sizeFrame = requestAnimationFrame(() => {
+        sizeFrame = undefined;
+        if (readingPositionRef.current !== position || isPaginatingOlder?.() ||
+            element.clientWidth !== width || element.scrollHeight !== height ||
+            element.clientHeight !== viewport || !stillReadable()) return;
+        position.width = width;
+        position.contentHeight = height;
+      });
+    };
     const observer = new ResizeObserver(() => {
+      cancelSizeSample();
       if (readingThreadRef.current !== threadID) return;
       const guard = restoringRef.current;
       if (guard && guard.threadID === threadID && !guard.targetFollowing) {
@@ -742,14 +771,20 @@ export function useV2ScrollMemory({
       }
       if (!isPaginatingOlder?.() && !readingHistoryWindow) {
         if (followLatestRef.current) element.scrollTop = element.scrollHeight;
-        else preserveReadingOnReflow(element, readingPositionRef.current);
+        else {
+          preserveReadingOnReflow(element, readingPositionRef.current);
+          confirmReadableSize(readingPositionRef.current);
+        }
       }
       scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
       setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
     });
     observer.observe(element);
     observer.observe(content);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelSizeSample();
+    };
   }, [detailReady, isPaginatingOlder, readingHistoryWindow, scrollRef, threadID]);
 
   const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
@@ -778,15 +813,23 @@ export function useV2ScrollMemory({
     }
 
     scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
-    if (!followLatestRef.current && !paginating && !readingHistoryWindow &&
-        preserveReadingOnReflow(element, readingPositionRef.current)) {
+    const reader = !followLatestRef.current && !paginating && !readingHistoryWindow ? readingPositionRef.current : null;
+    if (preserveReadingOnReflow(element, reader)) {
       setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
       return;
     }
     const dist = Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop);
-    const nextFollowing = dist <= SCROLL_FOLLOW_THRESHOLD_PX;
-    readingPositionRef.current = nextFollowing || paginating || readingHistoryWindow
-      ? null : readingPosition(element);
+    const nearEnd = dist <= SCROLL_FOLLOW_THRESHOLD_PX;
+    // After a clamp, moving even one pixel up chooses a new reading position.
+    // Do not let the follow threshold turn that choice into a jump to the tail.
+    // A deliberate move back to the actual end (fractional scrolling included)
+    // releases the hold; ordinary scrolling keeps its usual threshold.
+    const holdNearEnd = nearEnd && reader?.heldTop !== undefined &&
+      (element.scrollTop < reader.heldTop || dist >= 1);
+    const nextFollowing = nearEnd && !holdNearEnd;
+    const nextReader = nextFollowing || paginating || readingHistoryWindow ? null : readingPosition(element);
+    if (nextReader && holdNearEnd) nextReader.heldTop = element.scrollTop;
+    readingPositionRef.current = nextReader;
     followLatestRef.current = nextFollowing;
     setFollowing(nextFollowing);
     setDistanceFromBottom(dist);
