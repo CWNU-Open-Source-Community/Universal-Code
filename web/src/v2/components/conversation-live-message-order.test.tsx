@@ -6,7 +6,7 @@ import { LocaleProvider } from "../../lib/locale";
 import { V2Conversation } from "./conversation";
 
 const live = vi.hoisted(() => ({ snapshot: null as PublicModelStreamSnapshot | null,
-  items: [] as ThreadTranscriptItemView[], queuedIDs: null as string[] | null, refresh: vi.fn(async () => undefined) }));
+  prompt: "", queueBody: "", items: [] as ThreadTranscriptItemView[], queuedIDs: null as string[] | null, refresh: vi.fn(async () => undefined) }));
 vi.mock("../../hooks/use-run-event-stream", () => ({ useRunEventStream: () => ({ error: null, frames: [], status: "live" }) }));
 vi.mock("../../hooks/use-public-model-stream", () => ({ usePublicModelStream: () => ({ error: null, snapshot: live.snapshot, status: live.snapshot ? "live" : "waiting" }) }));
 vi.mock("../use-thread-transcript", () => ({ useV2ThreadTranscript: () => ({ items: live.items,
@@ -16,11 +16,11 @@ vi.mock("./run-network-authority-control", () => ({ V2RunNetworkAuthorityControl
 vi.mock("./model-route-control", () => ({ V2ModelRouteControl: () => null }));
 vi.mock("./queued-messages", () => ({ V2QueuedMessages: () => null,
   useV2QueuedMessagesQuery: () => ({ isSuccess: live.queuedIDs !== null,
-    data: live.queuedIDs === null ? undefined : { items: live.queuedIDs.map((id) => ({ id })) } }) }));
+    data: live.queuedIDs === null ? undefined : { run_id: "run-order", items: live.queuedIDs.map((id) => ({ id, revision: 0, content: live.queueBody })) } }) }));
 vi.mock("./composer", () => ({ V2Composer: ({ onSubmit }: { onSubmit: (content: string) => Promise<void> }) =>
-  <button type="button" onClick={() => void onSubmit("创建一个HTML页面")}>发送本次请求</button> }));
+  <button type="button" onClick={() => void onSubmit(live.prompt)}>发送本次请求</button> }));
 
-afterEach(() => { cleanup(); vi.useRealTimers(); live.snapshot = null; live.items = []; live.queuedIDs = null; });
+afterEach(() => { cleanup(); vi.useRealTimers(); live.snapshot = null; live.items = []; live.queuedIDs = null; live.queueBody = ""; });
 
 function item(overrides: Partial<ThreadTranscriptItemView>): ThreadTranscriptItemView {
   return { version: "thread_transcript.v1", id: "earlier", canonical_id: "earlier", run_id: "run-order",
@@ -40,7 +40,8 @@ function snapshot(updatedAt: string): PublicModelStreamSnapshot {
     provisional: true, updated_at: updatedAt };
 }
 
-it("keeps a main input before its own live work during a delayed optimistic-to-durable handoff", async () => {
+async function renderPending(prompt: string) {
+  live.prompt = prompt;
   localStorage.setItem("universal-code.locale.v1", "zh-CN");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-12T10:26:43.129Z"));
@@ -60,7 +61,17 @@ it("keeps a main input before its own live work during a delayed optimistic-to-d
   live.items = [item({})];
   const view = render(ui());
   fireEvent.click(await screen.findByRole("button", { name: "发送本次请求" }));
-  await screen.findByText("创建一个HTML页面");
+  await screen.findByText(prompt);
+  const ids = () => Array.from(view.container.querySelectorAll(".v2-user-turn"), (row) => row.getAttribute("data-conv-entry-key"));
+  const finish = async () => act(async () => {
+    resolveSubmission({ run_id: "run-order", steering: { id: "input-order" }, thread: detail.thread } as Submission);
+    await submission;
+  });
+  return { view, ui, ids, finish, queryClient };
+}
+
+it("keeps a main input before its own live work during a delayed optimistic-to-durable handoff", async () => {
+  const { view, ui, finish } = await renderPending("创建一个HTML页面");
   for (const updatedAt of ["2026-11-12T10:26:44Z", "2026-11-12T10:27:19Z"]) {
     vi.setSystemTime(new Date(updatedAt));
     live.snapshot = snapshot(updatedAt);
@@ -77,10 +88,51 @@ it("keeps a main input before its own live work during a delayed optimistic-to-d
   view.rerender(ui());
   await waitFor(() => expect(screen.getAllByText("创建一个HTML页面")).toHaveLength(1));
   expect(screen.getByText("创建一个HTML页面").compareDocumentPosition(screen.getByText("我正在生成页面并检查布局。")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  await act(async () => {
-    resolveSubmission({ steering: { id: "input-order" }, thread: detail.thread } as Submission);
-    await submission;
-  });
+  await finish();
+});
+
+it("does not retire a new send for an older page or a cancelled copy of the same text", async () => {
+  const { view, ui, ids, finish } = await renderPending("继续");
+  const [pending] = ids();
+  const user = item({ id: "old", canonical_id: "old-input", source: "operator", kind: "operator_input",
+    status: "committed", detail: "继续", created_at: "2026-11-12T10:22:00Z" });
+  live.snapshot = snapshot("2026-11-12T10:26:46Z");
+  live.items = [user, ...live.items, { ...user, id: "cancelled", sequence: 2, canonical_id: "previous", status: "cancelled" }];
+  view.rerender(ui());
+  expect(ids()).toEqual(["old", "cancelled", pending]);
+  live.items = [...live.items, { ...user, id: "saved", canonical_id: "input-order", sequence: 3 },
+    { ...user, id: "another", canonical_id: "other", sequence: 4 }];
+  view.rerender(ui());
+  expect(ids()).toEqual(["old", "cancelled", "saved", "another"]);
+  await finish();
+});
+
+it("matches a truncated input by its full queue body or receipt, never by the preview prefix", async () => {
+  const prompt = "分析".repeat(2500);
+  const { view, ui, ids, finish, queryClient } = await renderPending(prompt);
+  const [pending] = ids();
+  const saved = item({ id: "saved", canonical_id: "input-order", source_ref: "input-order", sequence: 2,
+    source: "operator", kind: "operator_input", status: "pending", detail: prompt.slice(0, 4095) + "…",
+    task: { id: "input-order", input_message_id: "input-order", state: "running" } });
+  live.queuedIDs = ["input-order"];
+  live.queueBody = prompt + "不同";
+  live.items = [...live.items, saved];
+  view.rerender(ui());
+  expect(ids()).toEqual(["saved", pending]);
+  live.queueBody = prompt;
+  view.rerender(ui());
+  expect(ids()).toEqual(["saved"]);
+  live.queuedIDs = null;
+  live.items = [item({}), { ...saved, id: "other", source_ref: "other", canonical_id: "other", task: undefined, detail: prompt }];
+  let release!: () => void;
+  vi.spyOn(queryClient, "invalidateQueries").mockReturnValue(new Promise<void>((resolve) => { release = resolve; }));
+  await finish();
+  await waitFor(() => expect(ids()).toEqual(["other", pending]));
+  live.items = [...live.items, saved];
+  view.rerender(ui());
+  expect(ids()).toEqual(["other", "saved"]);
+  await act(async () => release());
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
 });
 
 it("keeps the running task input in place while its queue record stays pending across tool boundaries", async () => {

@@ -149,11 +149,14 @@ it.each([false, true])("retires only the admitted version before a slow turn end
   await waitFor(() => expect(view.submitThreadTurn).toHaveBeenCalledOnce());
   if (edited) document.update(scope, { text: "下一条" }, state.ref);
   await waitFor(() => expect(inspect).toHaveBeenCalledWith(threadID, input.operationKey, expect.any(AbortSignal)));
+  const projection = ["v2", "pending-inputs", threadID];
+  expect(view.queries.getQueryData(projection)).toEqual({ [input.operationKey]: { runID: "run-1", messageID: "message-1" } });
   expect(document.read(scope).snapshot.text).toBe(edited ? "下一条" : "");
   expect(store.read(recoveryTurnKey(input), null)).toEqual(input);
   if (!edited) document.update(scope, { text: input.draft! }, document.read(scope).ref);
   act(() => finish());
   await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+  expect(view.queries.getQueryData(projection)).toEqual({});
   expect(document.read(scope).snapshot.text).toBe(edited ? "下一条" : input.draft);
 });
 

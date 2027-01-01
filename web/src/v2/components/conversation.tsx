@@ -11,6 +11,7 @@ import { latestRunStateFrame } from "../../hooks/use-run-detail-event-refresh";
 import { usePublicModelStream } from "../../hooks/use-public-model-stream";
 import { useRunEventStream } from "../../hooks/use-run-event-stream";
 import { mergePendingNarrative, prepareThreadNarrative, projectLiveThreadNarrative, type NarrativeEntry } from "../projection/narrative";
+import { setPendingInputEvidence, usePendingInputs } from "../use-pending-inputs";
 import { useV2ThreadTranscript } from "../use-thread-transcript";
 import { useV2ReplyReading } from "../use-reply-reading";
 import type { V2ReplyReading } from "../use-thread-unread";
@@ -416,6 +417,9 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const turn = useV2ThreadTurn(client);
   const submissions = useV2ThreadSubmissions(threadID);
   const submitTrackedTurn = async (input: V2TurnInput) => {
+    const last = transcriptItems.at(-1);
+    if (last) setPendingInputEvidence(queryClient, input,
+      { runID: last.run_id, ordinal: last.run_ordinal, sequence: last.sequence });
     trackApplicationPreviewSubmission(queryClient, input, "submitting");
     try {
       const result = await turn.mutateAsync(input);
@@ -545,6 +549,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   }, [threadID, messageID, returnToLatestMessage]);
   const optimistic = useMemo(() => submissions.filter(({ pending }) => pending).map(({ input }) => ({
     id: input.operationKey, text: input.content, images: input.images, attachments: input.attachments, createdAt: input.createdAt,
+    deliveryMode: input.deliveryMode,
   })), [submissions]);
   const turnSubmitting = submissions.some(({ pending }) => pending);
   const reconciling = submissions.some((submission) => submission.reconciling);
@@ -673,17 +678,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const liveNarrative = useMemo(() => messageID ? durableNarrative : projectLiveThreadNarrative(preparedNarrative, {
     runId: streamRunID, snapshot: liveSnapshot, status: publicStream.status,
   }), [messageID, durableNarrative, liveSnapshot, publicStream.status, streamRunID, preparedNarrative]);
-  const existingUserText = useMemo(() => new Set(durableNarrative.filter((entry) => entry.kind === "user")
-    .map((entry) => messageContentKey(entry.text, entry))),
-  [durableNarrative]);
-  const narrative = useMemo(() => {
-    if (messageID) return durableNarrative;
-    const pending: NarrativeEntry[] = optimistic.filter((input) => !existingUserText.has(messageContentKey(input.text, input)))
-      .map((entry) => ({ id: entry.id, kind: "user", text: entry.text,
-        images: entry.images, attachments: entry.attachments, createdAt: entry.createdAt, provisional: true }));
-    return mergePendingNarrative(liveNarrative, pending);
-  }, [messageID, durableNarrative, liveNarrative, existingUserText, optimistic]);
   const transcriptSources = useMemo(() => new Map(transcriptItems.map((item) => [item.id, item])), [transcriptItems]);
+  const pending = usePendingInputs(threadID, optimistic, durableNarrative, transcriptSources,
+    queueQuery.isSuccess ? queueQuery.data : undefined);
+  const narrative = useMemo(() => messageID ? durableNarrative : mergePendingNarrative(liveNarrative, pending),
+    [messageID, durableNarrative, liveNarrative, pending]);
   const { visibleNarrative, messagesInTranscript } = useMemo(() => {
     // The complete queue is identity checked by readQueuedMessages. A failed
     // refresh or a different Run must keep every unconfirmed historical row.
