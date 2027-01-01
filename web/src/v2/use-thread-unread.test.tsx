@@ -66,6 +66,48 @@ it("does not resurrect replies read before their feed response and retains obser
   expect(saved().threads).toEqual({});
 });
 
+it("applies a full page in feed order without clearing observations made during the request", async () => {
+  const fixture = setup();
+  const view = fixture.mount();
+  await waitFor(() => expect(saved().cursor).toBe("baseline"));
+  act(() => {
+    view.result.current.reading.observe("a", ["seen-a", "old-a"]);
+    view.result.current.reading.observe("b", ["seen-b"]);
+    view.result.current.setRead("b", false);
+  });
+  const incoming = deferred<ThreadReplyUpdatesView>();
+  fixture.get.mockReturnValueOnce(incoming.promise);
+  let request!: Promise<boolean>;
+  act(() => { request = view.result.current.retry(); });
+  act(() => view.result.current.reading.observe("a", ["seen-a", "during-a"]));
+  const items = Array.from({ length: 96 }, (_, i) => reply(`m-${i}`, `chat-${i}`));
+  await act(async () => {
+    incoming.resolve(page("full", [reply("seen-a", "a"), reply("one", "a"), ...items, reply("seen-b", "b"), reply("two", "a")]));
+    await request;
+  });
+  const checkpoint = saved();
+  expect(checkpoint.cursor).toBe("full");
+  expect(checkpoint.threads.a).toEqual({ pending: ["one", "two"], seen: ["during-a"], manualUnread: false });
+  expect(checkpoint.threads.b).toEqual({ pending: [], seen: [], manualUnread: true });
+  expect(view.result.current.unreadThreadIDs).toEqual(new Set(["a", "b", ...items.map((item) => item.thread_id)]));
+  view.unmount();
+  fixture.get.mockResolvedValue(page("end", [reply("during-a", "a")]));
+  fixture.mount();
+  await waitFor(() => expect(saved().cursor).toBe("end"));
+  expect(saved().threads.a).toEqual({ pending: ["one", "two"], seen: [], manualUnread: false });
+});
+
+it("records each visible identity once and never queues an already pending identity as seen", async () => {
+  const fixture = setup();
+  const view = fixture.mount();
+  await waitFor(() => expect(saved().cursor).toBe("baseline"));
+  fixture.get.mockResolvedValue(page("new", [reply("visible"), reply("unread")]));
+  await act(async () => { await view.result.current.retry(); });
+  act(() => view.result.current.reading.observe("other-chat", ["visible", "first", "visible", "first", "second"]));
+  expect(saved().threads["other-chat"]).toEqual({ pending: ["unread"], seen: ["first", "second"], manualUnread: false });
+  expect(view.result.current.unreadThreadIDs.has("other-chat")).toBe(true);
+});
+
 it("confirms only the captured pending range and keeps manual unread through observation, polling and reload", async () => {
   const fixture = setup();
   let view = fixture.mount();
