@@ -3,14 +3,20 @@ import { maximumImageBytes } from "../api/image-attachments";
 
 interface GlassBackground {
   name?: string;
+  damaged?: boolean;
   busy: boolean;
-  error?: "invalid" | "storage" | "restore";
+  error?: "invalid" | "storage" | "read" | "restore" | "changed";
 }
 
+const database = "universal-code.glass-background";
 const subscribers = new Set<() => void>();
 let state: GlassBackground = { busy: false };
 let active = false;
 let imageURL: string | undefined;
+let imageVersion: string | undefined;
+// null means no completed preview. undefined is a confirmed empty record.
+let previewVersion: string | null | undefined = null;
+let channel: BroadcastChannel | undefined;
 let revision = 0;
 let pending = Promise.resolve();
 
@@ -28,10 +34,17 @@ export function useGlassBackground(): GlassBackground {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-// Store the local file itself. The shared browser-storage-record helper only supports strings.
-function backgroundRecord(next?: File | null): Promise<File | undefined> {
+interface BackgroundRecord {
+  file?: File;
+  version?: string;
+  conflict?: boolean;
+}
+
+// Keep the original File key readable by older builds. Check the separate
+// version and write both keys in one transaction, even for identical filenames.
+function backgroundRecord(next?: File | null, expected?: string): Promise<BackgroundRecord> {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("universal-code.glass-background", 1);
+    const open = indexedDB.open(database, 1);
     let blocked = false;
     open.onupgradeneeded = () => open.result.createObjectStore("images");
     open.onerror = () => reject(open.error);
@@ -45,10 +58,31 @@ function backgroundRecord(next?: File | null): Promise<File | undefined> {
         if (blocked) return;
         const transaction = db.transaction("images", next === undefined ? "readonly" : "readwrite");
         const store = transaction.objectStore("images");
-        const request = next === undefined ? store.get("background")
-          : next === null ? store.delete("background") : store.put(next, "background");
+        const file = store.get("background");
+        const version = store.get("version");
+        let result: BackgroundRecord;
+        version.onsuccess = () => {
+          // Unversioned files predate multi-window synchronization.
+          const current = typeof version.result === "string" ? version.result : file.result === undefined ? undefined : "";
+          if (next === undefined || expected !== current) {
+            result = { file: file.result, version: current, conflict: next !== undefined };
+            return;
+          }
+          try {
+            if (next === null) {
+              store.delete("background");
+              store.delete("version");
+              result = {};
+            } else {
+              const id = crypto.randomUUID();
+              store.put(next, "background");
+              store.put(id, "version");
+              result = { file: next, version: id };
+            }
+          } catch { transaction.abort(); }
+        };
         transaction.onabort = () => reject(transaction.error);
-        transaction.oncomplete = () => resolve(next === undefined ? request.result : next ?? undefined);
+        transaction.oncomplete = () => resolve(result);
       } catch (error) {
         reject(error);
       } finally {
@@ -56,6 +90,23 @@ function backgroundRecord(next?: File | null): Promise<File | undefined> {
       }
     };
   });
+}
+
+function backgroundChannel() {
+  try { return new window.BroadcastChannel(database); }
+  catch { return undefined; }
+}
+
+function announceBackground() {
+  // A local write may finish after the user leaves Mist.
+  const sender = channel ?? backgroundChannel();
+  try { sender?.postMessage(null); }
+  catch { /* Other views can reload on focus. */ }
+  finally { if (sender !== channel) sender?.close(); }
+}
+
+function refreshBackground() {
+  if (active) void updateBackground(undefined, true);
 }
 
 async function validBackground(file: File): Promise<boolean> {
@@ -88,22 +139,48 @@ function setImage(file?: File) {
 
 // Finish writes in order, even when the user leaves Mist while decoding a file.
 // A late read must never paint a background over a newer selection or another theme.
-function updateBackground(next?: File | null): Promise<void> {
-  const ticket = ++revision;
-  publish({ name: state.name, busy: true });
+function updateBackground(next?: File | null, refresh = false): Promise<void> {
+  // A remote notification never cancels a local operation. Queue a fresh
+  // read after it, and let an explicit choice supersede a late read.
+  const ticket = refresh ? revision : ++revision;
+  if (!refresh) publish({ ...state, busy: true, error: undefined });
   pending = pending.then(async () => {
     try {
-      const file = next === undefined ? await backgroundRecord() : next;
-      if (file != null && !await validBackground(file)) {
-        if (ticket === revision) publish({ name: state.name, busy: false, error: next ? "invalid" : "restore" });
+      if (refresh && ticket !== revision) return;
+      if (next && !await validBackground(next)) {
+        if (ticket === revision) publish({ ...state, busy: false, error: "invalid" });
         return;
       }
-      if (next !== undefined) await backgroundRecord(next);
+      const { file, version, conflict } = await backgroundRecord(next, imageVersion);
+      if (next !== undefined && !conflict) {
+        imageVersion = version;
+        announceBackground();
+      }
+      // An unchanged version can still need a new URL after leaving Mist or
+      // a failed restore. Don't dismiss a failed write merely on focus.
       if (ticket !== revision) return;
-      setImage(file ?? undefined);
-      publish({ name: file?.name, busy: false });
+      if (refresh && previewVersion === version) {
+        if (state.error === "read") publish({ name: state.name, busy: false });
+        return;
+      }
+      if ((next === undefined || conflict) && file != null && !await validBackground(file)) {
+        if (ticket === revision) {
+          imageVersion = version;
+          previewVersion = null;
+          setImage();
+          publish({ busy: false, damaged: true, error: "restore" });
+        }
+        return;
+      }
+      if (ticket !== revision) return;
+      setImage(file);
+      imageVersion = version;
+      previewVersion = version;
+      publish({ name: file?.name, busy: false, error: conflict ? "changed" : undefined });
     } catch {
-      if (ticket === revision) publish({ name: state.name, busy: false, error: "storage" });
+      if (ticket === revision && !(refresh && state.error)) {
+        publish({ ...state, busy: false, error: next === undefined ? "read" : "storage" });
+      }
     }
   });
   return pending;
@@ -117,7 +194,19 @@ export function setGlassBackgroundActive(enabled: boolean): void {
   if (active === enabled) return;
   active = enabled;
   revision++;
+  previewVersion = null;
   setImage();
   publish({ busy: false });
-  if (active && "indexedDB" in window) void updateBackground();
+  if (active && "indexedDB" in window) {
+    channel = backgroundChannel();
+    if (channel) channel.onmessage = refreshBackground;
+    window.addEventListener("focus", refreshBackground);
+    window.addEventListener("pageshow", refreshBackground);
+    void updateBackground();
+  } else {
+    channel?.close();
+    channel = undefined;
+    window.removeEventListener("focus", refreshBackground);
+    window.removeEventListener("pageshow", refreshBackground);
+  }
 }

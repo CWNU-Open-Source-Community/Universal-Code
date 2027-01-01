@@ -11,6 +11,7 @@ import {
   readUniversalCodeThemePreference,
   resetUniversalCodeReviewColors,
   saveUniversalCodeReviewColors,
+  subscribeToRemoteAppearance,
   useUniversalCodeTheme,
   type UniversalCodeReviewColors,
   type UniversalCodeTheme,
@@ -180,6 +181,9 @@ function AppearanceSettings() {
     sketchbook: t("速写本", "Sketchbook"),
   };
   const [theme, setTheme] = useState<UniversalCodeThemePreference>(() => readUniversalCodeThemePreference());
+  useEffect(() => subscribeToRemoteAppearance(({ theme }) => {
+    if (theme) setTheme(theme);
+  }), []);
   const appliedTheme = useUniversalCodeTheme();
   const [reviewColors, setReviewColors] = useState<UniversalCodeReviewColors>(() => readUniversalCodeReviewColors()[appliedTheme]);
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Undo2 } from "lucide-react";
 import { acceptedImageTypes } from "../../api/image-attachments";
 import {
@@ -6,6 +6,7 @@ import {
   defaultUniversalCodeGlassSettings as defaults,
   hasUnsavedGlassSettings,
   readUniversalCodeGlassSettings,
+  subscribeToRemoteAppearance,
   windowsBackdrops,
   type UniversalCodeGlassSettings,
   type WindowsBackdrop,
@@ -22,6 +23,9 @@ export function GlassSettings() {
   const picker = useRef<HTMLInputElement>(null);
   const [glass, setGlass] = useState(readUniversalCodeGlassSettings);
   const [unsaved, setUnsaved] = useState(hasUnsavedGlassSettings);
+  useEffect(() => subscribeToRemoteAppearance(({ glass }) => {
+    if (glass) setGlass(glass);
+  }), []);
   const image = useGlassBackground();
   const actual = useDesktopWindowMaterial();
   const browserPreview = !actual && !window.runtime?.EventsOn && !window.runtime?.EventsEmit;
@@ -102,7 +106,7 @@ export function GlassSettings() {
         <button className="v2-settings-button" type="button" disabled={image.busy} onClick={() => picker.current?.click()}>
           {image.name ? t("更换图片…", "Change image…") : t("选择图片…", "Choose image…")}
         </button>
-        {(image.name || image.error === "restore") &&
+        {(image.name || image.damaged) &&
           <button className="v2-settings-button" type="button" disabled={image.busy}
             onClick={() => void saveGlassBackground(null)}>{t("移除图片", "Remove image")}</button>}
       </div>
@@ -110,8 +114,10 @@ export function GlassSettings() {
     {image.error && <p role="alert">{image.error === "invalid"
       ? t("请选择有效的 PNG、JPEG 或 WebP 图片，最大 5 MB，单边不超过 8192 像素，总像素不超过 1677 万。",
         "Choose a valid PNG, JPEG or WebP up to 5 MB, 8192 pixels per side and 16.77 megapixels.")
-      : image.error === "restore" ? t("无法加载背景图片，请更换或移除。", "Could not load the background. Replace or remove it.")
-        : t("无法读写背景图片，请检查本机存储后重试。", "Could not access the image. Check local storage and try again.")}</p>}
+      : image.error === "changed" ? t("另一个窗口已更新背景，已显示最新选择。请核对后重试。",
+        "Another window changed the background. Check the latest selection and try again.")
+        : image.error === "restore" ? t("无法加载背景图片，请更换或移除。", "Could not load the background. Replace or remove it.")
+          : t("无法读写背景图片，请检查本机存储后重试。", "Could not access the image. Check local storage and try again.")}</p>}
     {image.name && slider("imageOpacity", t("图片不透明度", "Image opacity"))}
     {unsaved && <p role="alert">{t("无法保存玻璃设置，请检查本机存储后重试。",
       "Could not save glass settings. Check local storage and try again.")}</p>}

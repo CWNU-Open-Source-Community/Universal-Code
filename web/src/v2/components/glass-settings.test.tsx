@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { applyUniversalCodeTheme, readUniversalCodeGlassSettings } from "../../lib/appearance";
+import { applyUniversalCodeTheme, initializeUniversalCodeAppearance, readUniversalCodeGlassSettings } from "../../lib/appearance";
 import * as background from "../../lib/glass-background";
 import { GlassSettings } from "./glass-settings";
 
@@ -72,6 +72,16 @@ it("exposes image controls only for a chosen image and resets image opacity inde
   expect(save).toHaveBeenLastCalledWith(null);
 });
 
+it("keeps the remove action available after failing to delete a damaged image", async () => {
+  const save = vi.spyOn(background, "saveGlassBackground").mockResolvedValue(undefined);
+  vi.spyOn(background, "useGlassBackground").mockReturnValue({ busy: false, damaged: true, error: "storage" });
+  render(<GlassSettings />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not access the image");
+  expect(screen.queryByRole("slider", { name: "Image opacity" })).not.toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Remove image" }));
+  expect(save).toHaveBeenCalledWith(null);
+});
+
 it("keeps an unsaved image opacity and its warning across navigation and theme changes", () => {
   vi.spyOn(background, "useGlassBackground").mockReturnValue({ busy: false, name: "local.png" });
   const opacity = () => screen.getByRole("slider", { name: "Image opacity" });
@@ -104,6 +114,7 @@ it("keeps an unsaved image opacity and its warning across navigation and theme c
 });
 
 it("merges only edited fields with another window's changes, even after a failed write", () => {
+  initializeUniversalCodeAppearance();
   render(<GlassSettings />);
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
   fireEvent.change(screen.getByRole("slider", { name: "Glass" }), { target: { value: "64" } });
@@ -113,6 +124,11 @@ it("merges only edited fields with another window's changes, even after a failed
   fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "36" } });
   blocked.mockRestore();
   localStorage.setItem("universal-code.glass", JSON.stringify({ opacity: 64, windowsBackdrop: "mica-alt" }));
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "universal-code.glass", storageArea: localStorage })); });
+  expect(screen.getByRole("slider", { name: "Glass" })).toHaveValue("64");
+  expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("36");
+  expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.36");
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
   fireEvent.change(screen.getByRole("slider", { name: "Glass" }), { target: { value: "75" } });
   expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 75, depth: 36, windowsBackdrop: "mica-alt" });
 });

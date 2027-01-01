@@ -279,7 +279,40 @@ export function applyUniversalCodeTheme(theme: UniversalCodeThemePreference, per
   }
 }
 
+type RemoteAppearance = { theme?: UniversalCodeThemePreference; glass?: UniversalCodeGlassSettings };
+const remoteListeners = new Set<(settings: RemoteAppearance) => void>();
+
+export function subscribeToRemoteAppearance(listener: (settings: RemoteAppearance) => void) {
+  remoteListeners.add(listener);
+  return () => { remoteListeners.delete(listener); };
+}
+
+function onAppearanceStorage(event: StorageEvent) {
+  if (event.key !== null && event.key !== themeStorageKey && event.key !== glassStorageKey) return;
+  try { if (event.storageArea && event.storageArea !== window.localStorage) return; }
+  catch { return; }
+  // Read the latest values instead of replaying a queued slider event. Keep
+  // fields this document could not save until its next explicit local edit.
+  const changed: RemoteAppearance = {};
+  if (event.key !== themeStorageKey) {
+    const stored = readStoredGlassSettings();
+    if (stored) {
+      const draft = unsavedGlass.get(document);
+      if (draft) draft.preview = normalizeUniversalCodeGlassSettings({ ...stored, ...draft.changes });
+      changed.glass = draft?.preview ?? stored;
+    }
+  }
+  if (event.key !== glassStorageKey) {
+    changed.theme = readUniversalCodeThemePreference();
+    applyUniversalCodeTheme(changed.theme, false);
+  } else if (changed.glass && readAppliedTheme() === "glass") {
+    syncGlassVariables(changed.glass);
+  }
+  remoteListeners.forEach((notify) => notify(changed));
+}
+
 export function initializeUniversalCodeAppearance(): void {
+  window.addEventListener("storage", onAppearanceStorage);
   applyUniversalCodeTheme(readUniversalCodeThemePreference(), false);
   applyTypography(readTypography());
 }
