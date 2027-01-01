@@ -1,10 +1,10 @@
 import { useLocale } from "../../lib/locale";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, FileDiff, GitCommitHorizontal, GitPullRequest, Wrench, X } from "lucide-react";
 import type { APIClient } from "../../api/client";
-import type { RunDetailView, StandardCodeDeliveryRecordRequestView, StandardCodeDeliveryView, SupervisorToolRoundView, ThreadDetailView } from "../../api/types";
+import type { RunDetailView, StandardCodeDeliveryRecordRequestView, StandardCodeDeliveryView, ThreadDetailView } from "../../api/types";
 import { FileEditPanel, type FileEditReviewTarget } from "../../components/file-edit-panel";
 import { RepositoryDiffPanel } from "../../components/repository-diff-panel";
 import { StandardCodeDeliveryPanel } from "../../components/standard-code-delivery-panel";
@@ -15,6 +15,7 @@ import { WorkspaceCheckpointPanel } from "../../components/workspace-checkpoint-
 import { WorkspaceExplorer } from "../../components/workspace-explorer";
 import { EvidenceInventory } from "../../components/evidence-inventory";
 import { useModalFocusTrap } from "../../hooks/use-modal-focus-trap";
+import { useToolRounds } from "../../hooks/use-tool-rounds";
 import { ThreadActivityToolDetailPanel } from "./activity-detail";
 import { removeDecidedApproval, v2QueryKeys } from "../query-keys";
 import { TaskOverview } from "./task-overview";
@@ -347,24 +348,19 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
 
 function ExecutionRecords({ client, runID }: { client: APIClient; runID: string }) {
   const { t } = useLocale();
-  const query = useInfiniteQuery({
-    queryKey: ["run", runID, "review-tool-rounds"],
-    queryFn: ({ signal, pageParam }) => client.getPage<SupervisorToolRoundView>(
-      `/runs/${encodeURIComponent(runID)}/tool-rounds`, { limit: 100 }, pageParam, signal),
-    initialPageParam: "", getNextPageParam: (last) => last.page.next_cursor || undefined,
-  });
-  const rounds = query.data?.pages.flatMap(({ items }) => items) ?? [];
+  const { query, rounds, retry } = useToolRounds(client, runID, "review-tool-rounds");
   return <section aria-label={t("实际执行记录", "Actual execution records")}>
     {query.isLoading && <p role="status">{t("正在加载执行记录…", "Loading execution records…")}</p>}
-    {query.isError && <p role="alert">{t("执行记录加载失败。", "Could not load execution records.")}<button onClick={() => void query.refetch()} type="button">{t("重试执行记录", "Reload execution records")}</button></p>}
     {!query.isLoading && !query.isError && rounds.length === 0 && <p>{t("此执行暂无工具记录。", "No tool records for this run.")}</p>}
-    {rounds.map((round) => <section key={`${round.attempt_id}:${round.turn}:${round.round}`}><h3>{t("第 ", "Turn ")}{round.turn} {t(" 轮", " ")}</h3>
+    {rounds.map(([key, round]) => <section key={key}><h3>{t("第 ", "Turn ")}{round.turn} {t(" 轮", " ")}</h3>
       {round.calls.map((call) => <details key={call.call_id}><summary>{call.tool_name} · {call.status}</summary>
         {call.detail_available && call.detail ? <ThreadActivityToolDetailPanel activityRef={call.call_id}
           client={client} runID={round.run_id} threadID={round.thread_id ?? ""} tool={call.detail} />
           : <p>{t("此历史调用没有可展示的结构化结果。", "This past call has no displayable structured result.")}</p>}</details>)}
     </section>)}
-    {query.hasNextPage && <button disabled={query.isFetchingNextPage}
+    {query.isError ? <p role="alert">{t("执行记录加载失败。", "Could not load execution records.")}
+      <button disabled={query.isFetching} onClick={retry} type="button">{t("重试执行记录", "Reload execution records")}</button>
+    </p> : query.hasNextPage && <button disabled={query.isFetchingNextPage}
       onClick={() => void query.fetchNextPage()} type="button">{t("加载更早执行记录", "Load earlier execution records")}</button>}
   </section>;
 }
