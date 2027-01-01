@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -169,7 +171,20 @@ func (s *SQLiteStore) Migrate(ctx context.Context) error {
 	return nil
 }
 
+// Only the SQL assembled from this binary is shared. Each database still
+// reads and validates its own migration history on every open.
+var migrationTemplate = sync.OnceValue(buildMigrationPlan)
+
 func migrationPlan() []migration {
+	plan := slices.Clone(migrationTemplate())
+	// Historical fixtures can edit both the entries and their statement lists.
+	for i := range plan {
+		plan[i].Statements = slices.Clone(plan[i].Statements)
+	}
+	return plan
+}
+
+func buildMigrationPlan() []migration {
 	baseline := []string{
 		`CREATE TABLE IF NOT EXISTS workspaces (
 			id TEXT PRIMARY KEY,
