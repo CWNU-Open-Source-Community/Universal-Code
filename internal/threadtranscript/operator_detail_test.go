@@ -11,6 +11,7 @@ import (
 func TestQueuedOperatorDetailKeepsItsOwnDisplayRules(t *testing.T) {
 	body := strings.Repeat("文", runactivity.MaxDetailRunes-2)
 	for _, tc := range []struct{ name, input, want string }{
+		{"original line endings", "A\r\nB", "A\r\nB"},
 		{"uncut bytes", " \x01\xff\t", "\x01\xff"},
 		{"exact fit", "\u3000" + body + "😀a\t", body + "😀a"},
 		{"truncated", body + "😀ab", body + "😀…"},
