@@ -25,7 +25,7 @@ import { V2Titlebar } from "./components/titlebar";
 import { useV2Client } from "./client-session";
 import { v2QueryKeys } from "./query-keys";
 import { useV2ThreadUnread } from "./use-thread-unread";
-import { registerV2RecoveredTurn, useV2RestoreTurns, useV2ThreadTurn, v2TurnFailed } from "./use-thread-turn";
+import { V2MemoryDraft, registerV2RecoveredTurn, useV2RestoreTurns, useV2ThreadTurn, v2TurnFailed } from "./use-thread-turn";
 import { ProjectDialog, V2WorkspaceStart } from "./components/workspace-start";
 import { useV2Navigation, type V2RunPane } from "./navigation";
 import { readDensity } from "../lib/ui-density";
@@ -74,7 +74,7 @@ const V2AutomationsPage = lazy(() => import("./components/automations-page").the
 
 function NewConversation({ client, workspaces, workspaceID, projectID, workspaceNotice, onWorkspaceChange, onCreated,
   onTurnSuccess, onManageModels, onOpenTaskConfiguration, onOpenWebSettings, onBrowserAdoptionFailed, phase, onPhaseChange, budget, configurationValid, webAccessValid, projectSkills,
-  draft: legacyDraft, onDraftChange: legacyDraftChange, creationAttemptRef, options, onOptionsChange, moreProjects, onImported }: {
+  draft: legacyDraft, onDraftChange: legacyDraftChange, watchCreationDraft, creationAttemptRef, options, onOptionsChange, moreProjects, onImported }: {
   client: APIClient;
   workspaces: WorkspaceView[];
   workspaceID: string;
@@ -82,7 +82,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   workspaceNotice?: React.ReactNode;
   onWorkspaceChange: (workspaceID: string) => void;
   onImported: (workspace: WorkspaceView, currentDraft?: string) => void;
-  onCreated: (thread: ThreadView, submittedDraft: string, files: V2FileReference[], images?: WorkspaceImageAttachment[], version?: V2DraftVersion, attachments?: WorkspaceFileAttachment[], shouldOpen?: boolean, mcpReferences?: MCPDraftReference[]) => void;
+  onCreated: (thread: ThreadView, submittedDraft: string, files: V2FileReference[], images?: WorkspaceImageAttachment[], version?: V2DraftVersion, attachments?: WorkspaceFileAttachment[], shouldOpen?: boolean, mcpReferences?: MCPDraftReference[]) => boolean;
   onTurnSuccess: (threadID: string, submittedDraft: string) => void;
   onManageModels: (prepareForDraft?: boolean) => void;
   onOpenTaskConfiguration: () => void;
@@ -96,6 +96,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   projectSkills?: ProjectSkillChoice;
   draft: string;
   onDraftChange: (content: string, expected?: string) => void;
+  watchCreationDraft: () => () => void;
   creationAttemptRef: RefObject<CreationAttempt>;
   options: NewThreadOptions;
   onOptionsChange: (options: NewThreadOptions) => void;
@@ -143,6 +144,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
     const selectedApproval = approval;
     const selectedApprovalMode = client.hasExecutionPermissionControl ? selectedApproval?.mode ?? "ask" : undefined;
     const submittedDraft = draft;
+    const stopWatching = recovery ? undefined : watchCreationDraft();
     setModelCatalogError("");
     const creationWorkspaceID = workspaceID;
     const browserGeneration = useConnectionStore.getState().connectionGeneration;
@@ -241,18 +243,24 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
           await applyCreationApproval(client, result.thread.id, `thread-creation-approval-${operationID}-${approvalRevision}`,
             selectedApprovalMode, selectedApproval?.mode === "full" && selectedApproval.confirmed);
           await attachBrowser(result.thread);
-          const submission = turn.mutateAsync({ threadID: result.thread.id, workspaceID, content,
+          // A retry may already have handed this creation to its Thread.
+          // A late response must not submit the first turn or claim its draft twice.
+          if (creationAttemptRef.current.get(fingerprint)?.operationID !== operationID) return v2ComposerNotSubmitted;
+          const memoryDraft = new V2MemoryDraft();
+          const submission = turn.mutateAsync({ threadID: result.thread.id, workspaceID, content, draft: submittedDraft, memoryDraft,
             ...(files.length ? { files } : {}),
             ...(images.length ? { images } : {}),
             ...(attachments.length ? { attachments } : {}),
             ...(mcpReferences.length ? { mcpReferences } : {}),
             operationKey: `v2-thread-create-turn-${operationID}`, createdAt: new Date().toISOString() });
-          onCreated(result.thread, submittedDraft, files, images, undefined, attachments, requestIsCurrent(), mcpReferences);
+          const hasNewDraft = onCreated(result.thread, submittedDraft, files, images, undefined, attachments,
+            requestIsCurrent(), mcpReferences);
+          if (hasNewDraft) memoryDraft.revision++;
           creationAttemptRef.current.delete(fingerprint);
           void queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") });
           try { await submission; }
-          catch (error) { if (v2TurnFailed(error)) onTurnSuccess(result.thread.id, submittedDraft); throw error; }
-          onTurnSuccess(result.thread.id, submittedDraft);
+          catch (error) { if (v2TurnFailed(error) && !memoryDraft.edited) onTurnSuccess(result.thread.id, submittedDraft); throw error; }
+          if (!memoryDraft.edited) onTurnSuccess(result.thread.id, submittedDraft);
         }
       } catch (error) {
         // The original key/journal and Thread mutation keep this failure. It
@@ -261,7 +269,10 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         return v2ComposerNotSubmitted;
       }
       if (!requestIsCurrent()) return v2ComposerNotSubmitted;
-    } finally { setApprovalRequest((current) => current?.id === creationRequest ? null : current); }
+    } finally {
+      stopWatching?.();
+      setApprovalRequest((current) => current?.id === creationRequest ? null : current);
+    }
   };
   const projectTools = (browserTrigger: React.ReactNode) => <div className="v2-new-tools">
     <V2WorkspaceStart client={client} onSelect={(workspace) => onImported(workspace, draft)} />{moreProjects}{browserTrigger}
@@ -499,9 +510,22 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     setModelSetupToken(value);
   };
   const draftKey = newConversation || !selectedThreadID ? `new:${workspaceID}` : `thread:${selectedThreadID}`;
-  const updateDraft = (content: string, expected?: string) => setDrafts((current) =>
-    expected !== undefined && (current[draftKey] ?? "") !== expected ? current
-      : { ...current, [draftKey]: content });
+  // Before a Thread exists there's no mutation entry to identify its source draft.
+  const creatingDrafts = useRef(new Set<{ key: string; edited: boolean }>());
+  const sourceDraft = { key: draftKey, edited: false };
+  const watchCreationDraft = () => {
+    creatingDrafts.current.add(sourceDraft);
+    return () => creatingDrafts.current.delete(sourceDraft);
+  };
+  const updateDraft = (content: string, expected?: string) => setDrafts((current) => {
+    if (expected !== undefined && (sourceDraft.edited || (current[draftKey] ?? "") !== expected)) return current;
+    for (const source of creatingDrafts.current) {
+      if (source.key !== draftKey) continue;
+      source.edited = true;
+      creatingDrafts.current.delete(source);
+    }
+    return { ...current, [draftKey]: content };
+  });
   const selectWorkspace = (id: string) => {
     if (!workspaceID) setDrafts((current) => ({ ...current,
       [`new:${id}`]: current[`new:${id}`] ?? current["new:"] ?? "" }));
@@ -902,7 +926,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
                 <button onClick={localWorkspace.retry} type="button">{t("重试", "Retry")}</button></div>}
             </>}
             phase={phase} onPhaseChange={setSavedPhase}
-            creationAttemptRef={creationAttemptRef}
+            creationAttemptRef={creationAttemptRef} watchCreationDraft={watchCreationDraft}
             options={newThreadOptions} onOptionsChange={setNewThreadOptions}
             webAccessValid={webAccessDefaults.valid}
             budget={draftTaskConfiguration.budget} configurationValid={draftTaskConfiguration.valid} projectSkills={draftTaskConfiguration.projectSkills}
@@ -911,8 +935,13 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
             onBrowserAdoptionFailed={(threadID) => setBrowserAdoptionFailure({ threadID,
               generation: useConnectionStore.getState().connectionGeneration })}
             onCreated={(thread, submittedDraft, files, images = [], version, attachments = [], shouldOpen = true, mcpReferences = []) => {
+              creatingDrafts.current.delete(sourceDraft);
               const source = `new:${thread.workspace_id}`;
               const target = `thread:${thread.id}`;
+              // A detached project Thread can also have no project. Only a new
+              // local chat consumes this exact draft folder on creation.
+              const moveDraft = sourceDraft.edited && !projectID && client.hasProjectlessWorkspaces &&
+                workspaceID === thread.workspace_id && thread.project_workspace_id === "";
               if (thread.project_workspace_id === "") {
                 // Preserve edits made while the first message was being created.
                 if (recovery && version) {
@@ -935,9 +964,12 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
                 (current) => [...(current ?? []), ...mcpReferences.filter((item) => !current?.some(({ id }) => id === item.id))]);
               queryClient.setQueryData<MCPDraftReference[]>(v2MCPReferenceKey(thread.workspace_id ?? "", ""),
                 (current) => current?.filter(({ id }) => !mcpReferences.some((item) => item.id === id)));
-              setDrafts((current) => ({ ...current,
-                [source]: current[source] === submittedDraft ? "" : current[source] ?? "",
-                [target]: current[target] ?? submittedDraft }));
+              setDrafts((current) => {
+                if (moveDraft && !current[target]) return { ...current, [source]: "", [target]: current[source] ?? "" };
+                return { ...current,
+                  [source]: !sourceDraft.edited && current[source] === submittedDraft ? "" : current[source] ?? "",
+                  [target]: current[target] ?? submittedDraft };
+              });
               queryClient.setQueryData<V2FileReference[]>(v2FileReferenceKey(thread.workspace_id ?? "", thread.id),
                 (current) => [...(current ?? []), ...files.filter((file) =>
                   !current?.some(({ path }) => path === file.path))]);
@@ -957,6 +989,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
               if (shouldOpen) openConversation(thread.id);
               else setBackgroundCreations((current) => [...current.filter((item) => item.id !== thread.id), thread]);
               void queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") });
+              return moveDraft;
             }} onTurnSuccess={(threadID, submittedDraft) => setDrafts((current) =>
               current[`thread:${threadID}`] === submittedDraft
                 ? { ...current, [`thread:${threadID}`]: "" } : current)}

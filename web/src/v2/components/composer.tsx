@@ -164,7 +164,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   // intact for recovery, and let the next edit start from an empty editor.
   const pendingDraft = pendingSubmissions.some(({ input }) => {
     if (input.workspaceID !== workspaceID || (input.draft ?? input.content) !== content) return false;
-    if (!managedDraft) return true;
+    if (!managedDraft) return !input.memoryDraft?.edited;
     const version = input.draftVersion;
     return version?.scope.key === managedDraft.scope.key && version.ref.branchID === managedDraft.state.ref?.branchID &&
       version.ref.seq === managedDraft.state.ref.seq;

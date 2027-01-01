@@ -265,6 +265,33 @@ it("does not clear a draft for a different Thread's sealed failure reference", a
   expect(submit).toHaveBeenCalledTimes(1);
 });
 
+it.each(["发送消息", "重试核对"])("does not resubmit a sealed turn or retain its stale draft after %s", async (action) => {
+  const failure = new APIRequestError("execution failed", "UNAVAILABLE", 503, "sealed", undefined, undefined, true,
+    { thread_id: "thread-a", run_id: "run-thread-a", message_id: "original-message", event_sequence: 42 });
+  const submit = vi.fn().mockRejectedValueOnce(new Error("original response lost"))
+    .mockRejectedValueOnce(new Error("automatic confirmation lost")).mockRejectedValueOnce(failure)
+    .mockResolvedValueOnce({ steering: { id: "new-message" } });
+  const { queryClient } = renderRecovery(submit);
+  const user = userEvent.setup();
+  const input = await submitOriginal(user);
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  await screen.findByRole("button", { name: "重试核对" });
+  expect(input).toHaveValue("Original request");
+  await user.click(screen.getByRole("button", { name: action }));
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(submit).toHaveBeenCalledTimes(3);
+  expect(submit.mock.calls[2]).toEqual(submit.mock.calls[0]);
+  expect(input).toHaveValue("");
+  expect(await screen.findByText(/本轮执行未完成/)).toBeVisible();
+
+  fireEvent.change(input, { target: { value: "New requirement" } });
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(input).toHaveValue(""));
+  expect(submit).toHaveBeenCalledTimes(4);
+  expect(submit.mock.calls[3]![2]).not.toBe(submit.mock.calls[0]![2]);
+});
+
 it("does not treat a sealed original-key confirmation as acceptance of a newer request", async () => {
   let rejectOriginal!: (reason: unknown) => void;
   let rejectNew!: (reason: unknown) => void;
