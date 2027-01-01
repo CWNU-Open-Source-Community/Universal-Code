@@ -1147,7 +1147,8 @@ func (m *Model) applyActionResult(result actionResult) {
 		oldFindingID = m.runContext.FindingReports[m.selectedFinding].ID
 	}
 	oldEditID := ""
-	if len(m.runContext.FileEdits) > 0 {
+	if m.session.ID == result.session.ID && m.runContext.Run.ID == result.runContext.Run.ID &&
+		len(m.runContext.FileEdits) > 0 {
 		oldEditID = m.runContext.FileEdits[m.selectedEdit].Preview.ID
 	}
 	notice := m.selectionNotices[m.activityView]
@@ -1172,7 +1173,14 @@ func (m *Model) applyActionResult(result actionResult) {
 	m.selectEvent(oldEventSequence, followEventTail)
 	m.selectAgentByID(oldAgentID)
 	m.selectFindingByID(oldFindingID)
-	m.selectEditByID(oldEditID)
+	// If a proposal left the latest page, its old index now names a different
+	// diff. Return to the list until the user explicitly opens another one.
+	if !m.selectEditByID(oldEditID) && m.editDetailOpen {
+		m.editDetailOpen, m.editDetailScroll = false, 0
+		if m.status == "read-only file diff" || strings.HasPrefix(m.status, "diff scroll: ") {
+			m.status = "diff closed: edit no longer listed"
+		}
+	}
 	m.normalizeActivitySelection()
 	// Refresh a selection notice when the old row fell off the page. A
 	// later action or queue receipt owns its own status and must survive.
@@ -1913,16 +1921,17 @@ func (m *Model) selectFindingByID(id string) {
 	}
 }
 
-func (m *Model) selectEditByID(id string) {
+func (m *Model) selectEditByID(id string) bool {
 	if id == "" {
-		return
+		return false
 	}
 	for index, edit := range m.runContext.FileEdits {
 		if edit.Preview.ID == id {
 			m.selectedEdit = index
-			return
+			return true
 		}
 	}
+	return false
 }
 
 func (m *Model) ensureSelectedVisible(visible int) {

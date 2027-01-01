@@ -7,18 +7,21 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/domain"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/events"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/llm"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/session"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/store"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolgateway"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/toolrun"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/workspace"
 )
 
 func TestModelPollsDurableRunEventsAndStopsAtTerminalState(t *testing.T) {
@@ -124,6 +127,72 @@ func TestRunEventRefreshKeepsActivitySelectionsByIdentity(t *testing.T) {
 	}
 }
 
+func TestRunEventRefreshDoesNotReplaceAnOpenFileDiff(t *testing.T) {
+	ctx := t.Context()
+	st, err := store.Open(filepath.Join(t.TempDir(), "tui-edit-refresh.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ws, err := workspace.NewManager(t.TempDir(), st).Init(ctx, "edit refresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, run, err := application.NewRunService(st).Create(ctx, application.CreateRunRequest{
+		Goal: "follow a selected diff", Profile: "review", WorkspaceID: ws.ID,
+		Budget: domain.Budget{MaxTurns: 4, MaxToolCalls: 10},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each proposal has a different ID and content for the same file.
+	save := func(i int) {
+		t.Helper()
+		at := run.CreatedAt.Add(time.Duration(i) * time.Second)
+		text := strings.Repeat(fmt.Sprintf("version %02d\n", i), 32)
+		if _, err := st.SaveFileEdit(ctx, fileedit.Edit{
+			ID: fmt.Sprintf("edit-%02d", i), SessionID: run.SessionID, WorkspaceID: ws.ID,
+			Path: "same.txt", Status: fileedit.StatusProposed, OriginalText: "old", ProposedText: text,
+			Diff: fileedit.UnifiedDiff("same.txt", "old", text), CreatedAt: at, UpdatedAt: at,
+			OriginalHash: fileedit.HashText("old"), ProposedHash: fileedit.HashText(text),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(0)
+	m := newRunEventTestModel(t, st, run.SessionID)
+	m.ToggleFocus()
+	m.setActivityView(activityEdits)
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	refresh := func() {
+		t.Helper()
+		tick := runEventPollTickMsg{runID: run.ID, missionID: run.MissionID, afterSequence: m.runContext.EventSequence}
+		result := m.pollRunEventsCmd(tick)().(runEventPollResultMsg)
+		if result.err != nil || !result.changed {
+			t.Fatalf("poll did not refresh edits: %v", result.err)
+		}
+		m.Update(result)
+	}
+	save(1)
+	refresh()
+	if !m.editDetailOpen || m.selectedEdit != 1 || m.editDetailScroll != 1 || !strings.Contains(m.Snapshot(), "version 00") {
+		t.Fatal("the selected diff or its scroll position changed when a newer proposal arrived")
+	}
+	for i := 2; i <= maxTUIFileEdits; i++ {
+		save(i)
+	}
+	refresh()
+	if !m.runContext.FileEditsTruncated || m.editDetailOpen || m.editDetailScroll != 0 ||
+		!strings.Contains(m.status, "diff closed") {
+		t.Fatalf("displaced diff: open=%t scroll=%d status=%q", m.editDetailOpen, m.editDetailScroll, m.status)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if !m.editDetailOpen || m.editDetailScroll != 0 || !strings.Contains(m.Snapshot(), "version ") {
+		t.Fatal("could not explicitly open a new diff from the refreshed list")
+	}
+}
+
 func TestRunActivityRefreshDistinguishesSelectedAndDefaultFirstRows(t *testing.T) {
 	view := runContext{
 		Found: true, Run: domain.Run{ID: "run"},
@@ -152,10 +221,16 @@ func TestRunActivitySelectionsDoNotFollowASuccessorRun(t *testing.T) {
 		WorkItems:  []domain.WorkItem{{ID: "a"}, {ID: "b"}},
 		Notes:      []domain.Note{{ID: "a"}, {ID: "b"}},
 		ToolRounds: []domain.SupervisorToolRound{{Turn: 2, Round: 1}, {Turn: 1, Round: 1}},
+		FileEdits:  []fileEditContext{{Preview: fileedit.Preview{ID: "edit"}}},
 	}
 	m := &Model{runContext: view, selectedWorkItem: 1, workItemScroll: 1, selectedNote: 1, noteScroll: 1, selectedRound: 1, roundScroll: 1}
+	m.editDetailOpen, m.editDetailScroll = true, 1
 	view.Run.ID = "new"
-	m.applyActionResult(actionResult{runContext: view})
+	const receipt = "message queued at sequence 7"
+	m.applyActionResult(actionResult{runContext: view, status: receipt})
+	if m.editDetailOpen || m.editDetailScroll != 0 || m.status != receipt {
+		t.Fatal("the successor Run inherited a diff or lost its receipt")
+	}
 	if m.selectedWorkItem != 0 || m.workItemScroll != 0 || m.selectedNote != 0 || m.noteScroll != 0 || m.selectedRound != 0 || m.roundScroll != 0 {
 		t.Fatal("the successor Run inherited a selection or scroll offset")
 	}
