@@ -163,6 +163,47 @@ describe("projectThreadNarrative", () => {
     expect(projected).toEqual([expect.objectContaining({ kind: "assistant", branchSourceID: undefined })]);
   });
 
+  it("keeps the first maximum on ties and retains source order on malformed pages", () => {
+    const row = (id: string, created_at: string, run_ordinal = 1, sequence = 1) =>
+      item({ id, canonical_id: id, source: "operator", kind: "operator_input", created_at, run_ordinal, sequence });
+    const time = "2026-08-29T00:00:01.123900Z";
+    const first = row("first", time, 2, 2);
+    const tied = row("tied", "2026-08-29T00:00:01.123100Z", 2, 2);
+    const earlier = row("earlier", "2026-08-29T00:00:00Z", 3);
+    const invalid = row("invalid", "unknown");
+    const ordered = [earlier, row("run", time, 1, 9), row("seq", time, 2), first, tied];
+    const input = [first, ordered[1], tied, ordered[2], earlier];
+    Object.freeze(input);
+    const page = prepareThreadNarrative(input);
+    expect(page.entries.map((entry) => entry.id)).toEqual(ordered.map((entry) => entry.id));
+    expect(page.latest).toBe(first);
+
+    const mixed = [120, 10, 140, null, 160, 50, null, 70, 200, 90, null].map((ms, index) =>
+      row(String(index), ms === null ? "?" : new Date(1_770_000_000_000 + ms).toISOString(), 1, index + 1));
+    for (const rows of [mixed, [invalid, first, earlier], [earlier, invalid, first, tied], [first, invalid, earlier]]) {
+      Object.freeze(rows);
+      const prepared = prepareThreadNarrative(rows);
+      expect(prepared.entries.map((entry) => entry.id)).toEqual(rows.map((entry) => entry.id));
+    }
+  });
+
+  it("parses valid timestamps at most once when preparing ordered and disordered pages", () => {
+    const rows = Array.from({ length: 64 }, (_, i) => item({ id: String(i), sequence: i + 1,
+      created_at: new Date(1_750_000_000_000 + i).toISOString(), source: "operator", kind: "operator_input" }));
+    const parse = vi.spyOn(Date, "parse");
+    try {
+      for (const page of [rows, [...rows.slice(32), ...rows.slice(0, 32)]]) {
+        parse.mockClear();
+        const prepared = prepareThreadNarrative(page);
+        expect(parse.mock.calls.length).toBeLessThanOrEqual(rows.length);
+        expect(prepared.latest).toBe(rows.at(-1));
+        expect(prepared.entries.map((entry) => entry.id)).toEqual(rows.map((entry) => entry.id));
+      }
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
   it("projects live output without rereading or rebuilding a thousand durable rows", () => {
     let historicalReads = 0;
     const transcript = Array.from({ length: 1_000 }, (_, index) => item({
