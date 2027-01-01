@@ -27,6 +27,28 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("independent single-writer draft branches", () => {
+  it("isolates mutable draft metadata without serializing file text for each in-memory copy", () => {
+    const document = new DraftDocument(null);
+    const fileScope = { ...scope, key: `file-edit:${JSON.stringify(["run-1", "notes.txt"])}` };
+    const text = JSON.stringify({ version: 1, base: "原文\r\n", baseSHA256: "a".repeat(64), text: "FILE_DRAFT_BODY 😄" });
+    const input = snapshot(text);
+    const encode = vi.spyOn(JSON, "stringify");
+    const changed = document.update(fileScope, input);
+    const capture = document.capture(fileScope, changed.ref);
+    const read = document.read(fileScope);
+    const copiedText = encode.mock.results.some(({ value }) => typeof value === "string" && value.includes("FILE_DRAFT_BODY"));
+    encode.mockRestore();
+
+    input.files[0].path = "changed-input";
+    changed.snapshot.images[0].name = "changed-output";
+    changed.heads[0].snapshot.files.length = 0;
+    capture.snapshot.images.length = 0;
+    read.snapshot.files[0].path = "changed-read";
+    expect(read.heads[0].snapshot).toEqual(snapshot(text));
+    expect(document.read(fileScope).snapshot).toEqual(snapshot(text));
+    expect(copiedText).toBe(false);
+  });
+
   it("preserves two same-base writes as complete snapshots across independent stores and a refresh", () => {
     const { first, second } = documents();
     const original = snapshot("原始草稿");
