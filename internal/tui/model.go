@@ -2034,7 +2034,66 @@ func (m *Model) selectedEditStatus() string {
 
 func wrap(value string, width int) []string {
 	value = strings.TrimSpace(value)
-	if width <= 0 || messageLineEnd(value, width) == len(value) {
+	if width <= 0 || len(value) <= width {
+		return []string{value}
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] < ' ' || value[i] > '~' {
+			return wrapGraphemes(value, width)
+		}
+	}
+	return wrapASCII(value, width)
+}
+
+// Each printable ASCII byte occupies one cell. Match the soft breaks of
+// ansi.Wrap using slices of the message instead of copying the wrapped text.
+func wrapASCII(value string, width int) []string {
+	rows := make([]string, 0, 1+(len(value)-1)/width)
+	// [start:end] is committed to this row. A soft break skips any
+	// spaces between that prefix and the pending word.
+	start, end, wordStart := 0, 0, 0
+	emit := func() {
+		// A run of hyphens can overflow a soft row.
+		for end-start > width {
+			rows = append(rows, value[start:start+width])
+			start += width
+		}
+		rows = append(rows, value[start:end])
+		start, end = wordStart, wordStart
+	}
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case ' ':
+			if wordStart < i {
+				end = i
+			}
+			wordStart = i + 1
+		case '-':
+			// A hyphen that fits ends the word. Otherwise it stays
+			// with the pending word until the next break.
+			if i-start < width {
+				wordStart = i + 1
+			}
+			end = wordStart
+		default:
+			if end-start == width {
+				emit()
+			}
+			if i+1-wordStart == width {
+				end, wordStart = i+1, i+1
+			}
+			if i-start >= width {
+				emit()
+			}
+		}
+	}
+	end = len(value)
+	emit()
+	return rows
+}
+
+func wrapGraphemes(value string, width int) []string {
+	if messageLineEnd(value, width) == len(value) {
 		return []string{value}
 	}
 	// Keep the soft breaks, but split any oversized rows before panel

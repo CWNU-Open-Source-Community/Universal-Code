@@ -15,6 +15,7 @@ func TestMessageWindowReflow(t *testing.T) {
 		{Role: "user", Content: "first"},
 		{Role: "assistant", Content: strings.Repeat("旧港口\r\nold town 🎨 ", 30)},
 		{Role: "user", Content: "  "},
+		{Role: "assistant", Content: strings.Repeat("Notes   - Check src/note-editor/views/summary.go. ", 6)},
 		{Role: "assistant", Content: strings.Repeat("河畔公园\tand a café ", 10)},
 		{Role: "user", Content: "last"},
 	}
@@ -64,11 +65,15 @@ func BenchmarkMessageWindow(b *testing.B) {
 			session.Message{Role: "user", Content: fmt.Sprintf("请概括第 %d 章的要点，以列表形式展示。", i)},
 			session.Message{Role: "assistant", Content: strings.Repeat("港口的变化与城市规划有关。 The old docks are now a public park.\n", 20)})
 	}
-	for _, name := range []string{"short", "tail", "top", "frame", "pageUp"} {
+	for _, name := range []string{"short", "tail", "top", "frame", "pageUp", "ascii"} {
 		b.Run(name, func(b *testing.B) {
 			m := Model{width: 80, height: 24, input: textinput.New(), messages: messages}
 			if name == "short" {
 				m.messages = []session.Message{{Role: "user", Content: "Hello"}, {Role: "assistant", Content: "你好"}}
+			}
+			if name == "ascii" {
+				const item = "- Save your work before switching projects. - The next item should include the editor toolbar. "
+				m.messages = []session.Message{{Role: "assistant", Content: strings.Repeat(item, (12<<10)/len(item))}}
 			}
 			width, height := m.layout().messages.inner()
 			b.ReportAllocs()
