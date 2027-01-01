@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
 import { projectThreadNarrative, type NarrativeEntry, type ThreadTranscriptActivityItem } from "../projection/narrative";
 import { V2Narrative } from "./narrative";
+import { ReplyMemoryProvider } from "../reply-memory";
 
 const markdown = vi.hoisted(() => vi.fn(({ children }: { children: string }) => <p>{children}</p>));
 vi.mock("react-markdown", () => ({ default: markdown }));
@@ -147,6 +148,87 @@ it("can load a saved reply on WebView2 without AbortSignal.throwIfAborted", asyn
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("restores an explicitly opened full reply on return without reading another chat's message", async () => {
+  const user = userEvent.setup();
+  const get = vi.fn().mockResolvedValue({ message_id: "final", content: preview.slice(0, -1) + "last paragraph" });
+  const client = { get } as unknown as APIClient;
+  const show = (thread: string, original = preview, connection = client) =>
+    <ReplyMemoryProvider client={connection}>
+      <V2Narrative key={thread} client={connection} threadID={thread}
+        entries={projectThreadNarrative([reply("final", 1, original)])} />
+    </ReplyMemoryProvider>;
+  const view = render(show("first"));
+  const open = () => screen.getByRole("button", { name: "View full reply" });
+  await user.click(open());
+  expect(await screen.findByText(/last paragraph/)).toBeInTheDocument();
+  view.rerender(show("second"));
+  expect(open()).toBeEnabled();
+  view.rerender(show("first"));
+  expect(screen.getByText(/last paragraph/)).toBeInTheDocument();
+  view.rerender(show("first", preview.replace("字", "文")));
+  expect(open()).toBeEnabled();
+  view.rerender(show("first"));
+  expect(screen.getByText(/last paragraph/)).toBeInTheDocument();
+  view.rerender(show("first", preview, { get } as unknown as APIClient));
+  expect(open()).toBeEnabled();
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+it("does not remember a failed or abandoned expansion", async () => {
+  const user = userEvent.setup();
+  let finish!: (v: { message_id: string; content: string }) => void;
+  const get = vi.fn().mockRejectedValueOnce(new Error("offline"))
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValue({ message_id: "final", content: "confirmed" });
+  const client = { get } as unknown as APIClient;
+  const show = (visible: boolean) => <ReplyMemoryProvider client={client}>
+    {visible && <V2Narrative client={client} threadID="first" entries={projectThreadNarrative([reply("final", 1, preview)])} />}
+  </ReplyMemoryProvider>;
+  const view = render(show(true));
+  const open = () => screen.getByRole("button", { name: "View full reply" });
+  await user.click(open());
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load");
+  view.rerender(show(false));
+  view.rerender(show(true));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await user.click(open());
+  view.rerender(show(false));
+  expect(get.mock.calls[1][2].aborted).toBe(true);
+  await act(async () => finish({ message_id: "final", content: "late answer" }));
+  view.rerender(show(true));
+  await user.click(open());
+  expect(await screen.findByText("confirmed")).toBeInTheDocument();
+  expect(get).toHaveBeenCalledTimes(3);
+});
+
+it("evicts old full replies without truncating the open message or exceeding the retention budget", async () => {
+  const user = userEvent.setup();
+  const large = "a".repeat(510_000);
+  const get = vi.fn().mockResolvedValue({ message_id: "final", content: large });
+  const client = { get } as unknown as APIClient;
+  const show = (threadID: string) => <ReplyMemoryProvider client={client}>
+    <V2Narrative client={client} threadID={threadID} entries={projectThreadNarrative([reply("final", 1, preview)])} />
+  </ReplyMemoryProvider>;
+  const view = render(show("first"));
+  const open = () => screen.getByRole("button", { name: "View full reply" });
+  await user.click(open());
+  view.rerender(show("second"));
+  await user.click(open());
+  view.rerender(show("first"));
+  expect(open()).toBeEnabled();
+  view.rerender(show("second"));
+  expect(view.container.textContent).toContain(large);
+  view.rerender(show("third"));
+  get.mockResolvedValueOnce({ message_id: "final", content: large + large });
+  await user.click(open());
+  expect(view.container.textContent).toContain(large + large);
+  view.rerender(show("second"));
+  expect(view.container.textContent).toContain(large);
+  view.rerender(show("third"));
+  expect(open()).toBeEnabled();
+  expect(get).toHaveBeenCalledTimes(3);
 });
 
 it("does not resolve receipt, temporary or untruncated text as a saved preview", () => {

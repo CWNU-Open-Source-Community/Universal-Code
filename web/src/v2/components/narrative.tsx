@@ -1,4 +1,4 @@
-import { Children, isValidElement, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -9,6 +9,7 @@ import type { ThreadSavedMessageView } from "../../api/types";
 import type { NarrativeEntry } from "../projection/narrative";
 import { groupNarrativeTasks, isFinalTaskReply, taskDurationLabel, type NarrativeTaskGroup } from "../projection/narrative-task";
 import { useLocale, type LocaleText } from "../../lib/locale";
+import { ReplyMemory } from "../reply-memory";
 import { V2ImagePreview } from "./image-input";
 import { V2FileAttachments } from "./file-input";
 import { V2ActivityGroup } from "./activity-detail";
@@ -299,18 +300,25 @@ function ReplyPreview({ client, threadID, entry, onOpenFile }: Pick<NarrativeRow
   entry: Extract<NarrativeEntry, { kind: "assistant" }>;
 }) {
   const { t } = useLocale();
-  const [state, setState] = useState<{ busy?: boolean; error?: boolean; text?: string }>({});
+  const memory = useContext(ReplyMemory);
+  const key = JSON.stringify([threadID, entry.id, entry.runId, entry.messageIDs, entry.previewParts]) + entry.text;
+  const source = { client, memory, key };
+  const initial = () => ({ ...source, text: memory?.read(key) });
+  const [state, setState] = useState<typeof source & { text?: string; busy?: boolean; error?: boolean }>(initial);
+  if (state.client !== client || state.memory !== memory || state.key !== key) setState(initial());
   const pending = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => pending.current?.abort(), []);
+  useLayoutEffect(() => () => pending.current?.abort(), [client, memory, key]);
   const expand = async () => {
     const controller = new AbortController();
     pending.current = controller;
-    setState({ busy: true });
+    setState({ ...source, busy: true });
     try {
       const text = await fullReplyText(client, threadID, [entry], controller.signal, t);
-      if (!controller.signal.aborted) setState({ text });
+      if (controller.signal.aborted) return;
+      memory?.remember(key, text);
+      setState({ ...source, text });
     } catch {
-      if (!controller.signal.aborted) setState({ error: true });
+      if (!controller.signal.aborted) setState({ ...source, error: true });
     }
   };
   if (state.text !== undefined) return <MessageMarkdown entry={{ ...entry, text: state.text, previewParts: undefined }} onOpenFile={onOpenFile} />;
