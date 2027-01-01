@@ -97,6 +97,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
   const [, bumpCacheVersion] = useReducer((count: number) => count + 1, 0);
   const preferences = useChatPreferences();
   const newChatKeys = shortcutLabel(shortcutBinding(preferences, "newChat"));
+  const searchInput = useRef<HTMLInputElement>(null);
   const searching = Boolean(appliedSearch);
   const [draggingThreadID, setDraggingThreadID] = useState("");
   const [dropProjectID, setDropProjectID] = useState<string | null>(null);
@@ -392,7 +393,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
     </SegmentedControl>}
     {moveError && <p className="v2-history-scope" role="alert">{moveError}</p>}
     {searchOpen && <div className="v2-sidebar-search"><Search aria-hidden="true" size={15} />
-      <input aria-label={t("搜索对话", "Search conversations")} aria-invalid={searchTooLong || undefined}
+      <input ref={searchInput} aria-label={t("搜索对话", "Search conversations")} aria-invalid={searchTooLong || undefined}
         aria-describedby={searchTooLong ? "v2-thread-search-error" : undefined} autoFocus
         onChange={(event) => onSearchChange?.(event.target.value)}
         onCompositionStart={() => onSearchCompositionChange?.(true)}
@@ -401,7 +402,10 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
           onSearchCompositionChange?.(false);
         }} placeholder={searchCurrentThread ? t("搜索当前聊天的消息…", "Search messages in this chat…")
           : t("搜索标题与消息正文…", "Search titles and message text…")} type="search" value={search} />
-      {search && <button aria-label={t("清除对话搜索", "Clear conversation search")} onClick={() => onSearchChange?.("")} type="button">
+      {search && <button aria-label={t("清除对话搜索", "Clear conversation search")} type="button" onClick={() => {
+        searchInput.current?.focus({ preventScroll: true });
+        onSearchChange?.("");
+      }}>
         <X aria-hidden="true" size={14} /></button>}</div>}
     {searchOpen && <>{onSearchCurrentThreadChange && <SegmentedControl className="v2-search-scope" role="group" aria-label={t("搜索范围", "Search scope")}>
       <button type="button" aria-pressed={!searchCurrentThread} onClick={() => onSearchCurrentThreadChange(false)}>{t("所有聊天", "All chats")}</button>
