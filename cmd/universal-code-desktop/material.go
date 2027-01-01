@@ -16,11 +16,12 @@ const (
 	windowMaterialApplied = "universal-code:window-material-applied"
 )
 
-func registerWindowMaterial(ctx context.Context, ui *desktopbrowser.Dispatcher) {
+func registerWindowEvents(ctx context.Context, ui *desktopbrowser.Dispatcher) {
 	// Wails creates its main window before OnStartup, but may not have shown
 	// it yet. Resolve the exact class, process and UI thread once. Each call
 	// to sharedBrowserParent allocates a permanent Windows callback slot.
 	resolve := sync.OnceValues(func() (uintptr, error) { return sharedBrowserParent(ui.ThreadID()) })
+	registerCompactWindow(ctx, ui, resolve)
 	state := windowMaterialState{actual: "default"}
 	runtime.EventsOn(ctx, windowMaterialEvent, func(args ...any) {
 		if len(args) != 2 {

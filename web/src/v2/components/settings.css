@@ -390,10 +390,13 @@
   fill: var(--universal-code-panel-strong);
   stroke: var(--universal-code-border-strong);
 }
-@media (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+@media (forced-colors: none) {
   .theme-glass .v2-theme-window {
     background: var(--universal-code-surface-solid) url("../../assets/mist-night.webp") center / cover;
   }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .theme-glass .v2-theme-window { background-image: none; }
 }
 
 .v2-archive-search { align-items: center; background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: 11px; color: var(--v2-muted); display: flex; gap: 8px; height: 36px; width: min(100%, 260px); min-width: 0; padding: 0 11px; }

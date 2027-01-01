@@ -20,8 +20,10 @@
   background: var(--universal-code-window);
 }
 
+/* Older WebView2 and Firefox can blur surfaces but do not report a
+   transparency preference. Apply explicit accessibility overrides below. */
 @supports (backdrop-filter: blur(1px)) {
-  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  @media (forced-colors: none) {
     :root[data-universal-code-theme="glass"] {
       --mist-panel: rgb(18 24 46 / calc(.63 + .18 * var(--mist-depth, .11)));
       --mist-popover: rgb(22 28 49 / calc(.88 + .08 * var(--mist-depth, .11)));
@@ -32,7 +34,7 @@
     }
     /* A white desktop may be composited after WebView2 renders. Give
        reading surfaces enough contrast even with the window tint at zero. */
-    :root[data-universal-code-theme="glass"]:is(
+    :root[data-universal-code-theme="glass"]:where(
       :not([data-mist-artwork]), [data-mist-image], [data-window-material="transparent"], [data-window-material="unavailable"]
     ) {
       --mist-panel: rgb(18 24 46 / calc(.79 + .12 * var(--mist-depth, .11)));
@@ -40,7 +42,7 @@
   }
 }
 
-@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+@media (forced-colors: none) {
   :root[data-universal-code-theme="glass"]:is([data-mist-image], [data-mist-artwork]) :is(.v2-shell, .connection-page)::before {
     content: "";
     position: absolute;
@@ -162,6 +164,17 @@
   .v2-conversation-scroll { scrollbar-color: rgb(241 242 245 / 24%) transparent; }
 }
 
+@media (max-height: 640px) {
+  /* Scroll the sidebar as a unit when its controls and a search result
+     no longer fit. Keep long histories inside their own scrolling list. */
+  [data-universal-code-theme="glass"] .v2-sidebar-slot {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  [data-universal-code-theme="glass"] .v2-sidebar[data-sidebar-density] { min-height: min-content; }
+  [data-universal-code-theme="glass"] .v2-thread-scroll { contain: size; min-height: 112px; }
+}
+
 @media (min-width: 721px) {
   /* Reserve the snapped edge, never a moving box. Dragging the dock does
      not continuously resize a terminal or an open editor. */
@@ -176,7 +189,7 @@
 }
 
 @media (max-width: 720px) {
-  [data-universal-code-theme="glass"] .v2-titlebar { padding-inline: 10px; }
+  [data-universal-code-theme="glass"] .v2-titlebar { padding-inline: 10px; gap: 4px; }
   [data-universal-code-theme="glass"] .v2-sidebar-slot { left: 8px; }
   [data-universal-code-theme="glass"] .v2-shell.no-sidebar .v2-sidebar-slot { transform: translateX(calc(-100% - 8px)); }
   [data-universal-code-theme="glass"] .v2-sidebar-slot > .v2-sidebar { box-shadow: none; }
@@ -284,7 +297,18 @@
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  :root[data-universal-code-theme="glass"] { --mist-floating-filter: none; }
+  :root[data-universal-code-theme="glass"] {
+    --mist-panel: var(--universal-code-surface-solid);
+    --mist-popover: var(--universal-code-surface-solid);
+    --mist-rim: var(--universal-code-border-strong);
+    --mist-shadow: none;
+    --mist-filter: none;
+    --mist-floating-filter: none;
+  }
+  :root[data-universal-code-theme="glass"]:is([data-mist-image], [data-mist-artwork]) :is(.v2-shell, .connection-page)::before {
+    content: none;
+    background: none;
+  }
   [data-universal-code-theme="glass"] :is(.v2-shell, .connection-page) { background: var(--universal-code-surface-solid); }
   [data-universal-code-theme="glass"] .v2-composer-surface:focus-within { border-color: var(--universal-code-focus); }
 }

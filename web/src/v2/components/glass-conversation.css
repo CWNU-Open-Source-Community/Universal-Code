@@ -188,7 +188,7 @@
   }
 }
 
-@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+@media (forced-colors: none) {
   [data-universal-code-theme="glass"] {
     /* Native desktops and personal images can be entirely white. */
     &:is(:not([data-mist-artwork]), [data-mist-image]) {
@@ -203,6 +203,11 @@
       }
       .v2-new-copy { padding: 9px 16px; }
     }
+  }
+}
+
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  [data-universal-code-theme="glass"] {
     .v2-new-copy, .v2-composer-project :is(button, select) {
       text-shadow: 0 1px 4px rgb(8 13 32 / 90%), 0 3px 18px rgb(8 13 32 / 65%);
     }

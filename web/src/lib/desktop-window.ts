@@ -5,23 +5,11 @@ type AppliedMaterial = DesktopWindowMaterial | "unavailable";
 
 interface WailsWindowRuntime {
   EventsOn?: (name: string, callback: (id: string, material: AppliedMaterial) => void) => () => void;
-  EventsEmit?: (name: string, id: string, material: DesktopWindowMaterial) => void;
+  EventsEmit?: (name: string, id: string, value: DesktopWindowMaterial | boolean) => void;
   ClipboardGetText?: () => Promise<string>;
   ClipboardSetText?: (text: string) => Promise<boolean>;
   Quit?: () => void;
   WindowMinimise?: () => void;
-  WindowIsMinimised?: () => Promise<boolean>;
-  WindowIsFullscreen?: () => Promise<boolean>;
-  WindowIsMaximised?: () => Promise<boolean>;
-  WindowMaximise?: () => void;
-  WindowUnmaximise?: () => void;
-  WindowGetSize?: () => Promise<{ w: number; h: number }>;
-  WindowGetPosition?: () => Promise<{ x: number; y: number }>;
-  WindowSetSize?: (width: number, height: number) => void;
-  WindowSetMinSize?: (width: number, height: number) => void;
-  WindowSetPosition?: (x: number, y: number) => void;
-  WindowSetAlwaysOnTop?: (enabled: boolean) => void;
-  WindowCenter?: () => void;
   WindowSetDarkTheme?: () => void;
   WindowSetLightTheme?: () => void;
   WindowToggleMaximise?: () => void;
@@ -59,6 +47,18 @@ let requested: DesktopWindowMaterial | undefined;
 let stopListening: (() => void) | undefined;
 let awaitingMaterial = false;
 
+// Wails schedules handlers independently. Keep the order across webview reloads.
+function nextWindowRequestID(): string {
+  lastID = Math.max(lastID + 1, Date.now() * 1000);
+  return String(lastID);
+}
+
+export function setDesktopWindowCompact(enabled: boolean): void {
+  try {
+    window.runtime?.EventsEmit?.("universal-code:window-compact", nextWindowRequestID(), enabled);
+  } catch { /* A missing or disconnected host folds in place. */ }
+}
+
 function subscribeToMaterial(notify: () => void): () => void {
   const observer = new MutationObserver(notify);
   observer.observe(document.documentElement, {
@@ -94,9 +94,7 @@ export function setDesktopWindowMaterial(mode: DesktopWindowMaterial): void {
   awaitingMaterial = mode !== "default";
   if (mode === "default") delete root.dataset.windowMaterial;
 
-  // Wails schedules handlers independently. Keep the order across webview reloads.
-  lastID = Math.max(lastID + 1, Date.now() * 1000);
-  const id = String(lastID);
+  const id = nextWindowRequestID();
   let timer: number | undefined;
   let unsubscribe: (() => void) | undefined;
   const dispose = () => {

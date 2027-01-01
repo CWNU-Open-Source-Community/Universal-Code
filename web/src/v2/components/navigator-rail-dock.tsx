@@ -96,7 +96,12 @@ export function GlassRail({ page, compact = false, sidebarVisible, searchOpen,
   const move = (event: PointerEvent<HTMLElement>, release = false) => {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
-    if (compact) { cancel(); return; }
+    // A mouse released outside the window can return without a pointerup.
+    // Only a real pointerup should commit the new position.
+    if (compact || (!release && event.pointerType === "mouse" && event.buttons === 0)) {
+      cancel();
+      return;
+    }
     if (release) drag.current = null;
     const dx = event.clientX - current.startX;
     const dy = event.clientY - current.startY;

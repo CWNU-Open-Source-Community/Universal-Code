@@ -535,6 +535,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         }} type="button">{t("编写下一条", "Write next message")}</button>
       </div>}
       <MarkdownInput label={threadID ? t("继续对话", "Continue conversation") : t("开始新对话", "Start a new conversation")} disabled={disabled}
+        large={glass && largeEditor}
         onChange={(next) => { promptHistory.cancel(); setContent(next); setError(null); }} onSubmit={() => void submit()}
         onHistoryNavigate={promptHistory.navigate} onHistoryCancel={promptHistory.cancel}
         filePaths={workspaceID && client.hasEvidenceAttachment && !attachmentsDisabled && !fileReferenceUnavailableReason &&
@@ -553,8 +554,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
             }
             setError(null);
           } } : undefined}
-        placeholder={inputPlaceholder} inputRef={inputRef} value={pendingDraft ? "" : content} scope={scope} plainText={plainText}
-        large={glass && largeEditor} />
+        placeholder={inputPlaceholder} inputRef={inputRef} value={pendingDraft ? "" : content} scope={scope} plainText={plainText} />
       {!pendingDraft && byteLength >= 4096 && <div className="v2-composer-text-attachment">
         <span className={byteLength > maximumContentBytes ? "is-over-limit" : undefined}>
           {t("正文", "Message")} {(byteLength / 1024).toFixed(1)} / 16 KiB</span>

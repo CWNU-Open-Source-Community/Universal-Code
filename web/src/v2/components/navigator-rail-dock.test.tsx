@@ -9,7 +9,7 @@ function actions() {
 const button = (name: string) => screen.getByRole("button", { name });
 const rail = () => screen.getByRole("navigation", { name: "Floating toolbar" });
 
-function draggable() {
+function draggable(pointerType = "mouse") {
   const props = actions();
   render(<GlassRail {...props} page="new" sidebarVisible={false} searchOpen={false} />);
   const nav = rail();
@@ -19,9 +19,11 @@ function draggable() {
   target.setPointerCapture = vi.fn();
   target.hasPointerCapture = vi.fn(() => true);
   target.releasePointerCapture = vi.fn();
-  const point = (x: number, y: number, pointerId = 1) => ({ button: 0, pointerId, clientX: x, clientY: y });
-  fireEvent.pointerDown(target.querySelector("svg")!, point(40, 270));
-  return { props, nav, target, point };
+  const point = (x: number, y: number, pointerId = 1) => ({ pointerType, pointerId, clientX: x, clientY: y });
+  const move = (x: number, y: number, pointerId = 1, buttons = 1) =>
+    fireEvent.pointerMove(target, { ...point(x, y, pointerId), button: -1, buttons });
+  fireEvent.pointerDown(target.querySelector("svg")!, { ...point(40, 270), button: 0, buttons: 1 });
+  return { props, nav, target, point, move };
 }
 
 afterEach(() => {
@@ -51,12 +53,12 @@ it("activates existing actions with the keyboard and follows the current surface
 });
 
 it("snaps only on release, bounds the position and suppresses the click following a drag", () => {
-  const { props, nav, target, point } = draggable();
+  const { props, nav, target, point, move } = draggable();
   expect(target.setPointerCapture).toHaveBeenCalledWith(1);
-  fireEvent.pointerMove(target, point(850, 40, 2));
+  move(850, 40, 2);
   fireEvent.pointerUp(target, point(850, 40, 2));
   expect(nav).not.toHaveAttribute("data-dragging");
-  fireEvent.pointerMove(target, point(670, 370));
+  move(670, 370);
   expect(nav).toHaveAttribute("data-dragging");
   expect(nav.style.getPropertyValue("--rail-x")).toBe("0.7");
   expect(nav.style.getPropertyValue("--rail-y")).toBe("0.75");
@@ -69,15 +71,49 @@ it("snaps only on release, bounds the position and suppresses the click followin
   expect(props.onNew).not.toHaveBeenCalled();
   fireEvent.click(target, { detail: 0 });
   expect(props.onNew).toHaveBeenCalledTimes(1);
-  fireEvent.pointerDown(target, point(70, 80));
+  fireEvent.pointerDown(target, { ...point(70, 80), button: 0, buttons: 1 });
   fireEvent.pointerUp(target, point(71, 79));
   fireEvent.click(target, { detail: 1 });
   expect(props.onNew).toHaveBeenCalledTimes(2);
 });
 
-it.each(["blur", "resize", "cancel", "escape", "lost"])("rolls back an interrupted drag on %s", (reason) => {
+it("releases a drag when the mouse returns without a pointerup and accepts Enter", async () => {
+  const user = userEvent.setup();
+  const saved = JSON.stringify({ side: "left", y: .5 });
+  localStorage.setItem(glassRailKey, saved);
+  const { props, nav, target, move } = draggable();
+  target.focus();
+  move(670, 370);
+  move(700, 300, 2, 0);
+  expect(nav).toHaveAttribute("data-dragging");
+  move(720, 320, 1, 0);
+  expect(target.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1);
+  expect(nav).not.toHaveAttribute("data-dragging");
+  expect(nav.style.getPropertyValue("--rail-x")).toBe("0");
+  expect(localStorage.getItem(glassRailKey)).toBe(saved);
+  await user.keyboard("{Enter}");
+  expect(props.onNew).toHaveBeenCalledOnce();
+  await user.click(target);
+  expect(props.onNew).toHaveBeenCalledTimes(2);
+});
+
+it("keeps dragging when a synthetic mouse move omits the button state", () => {
   const { nav, target, point } = draggable();
-  fireEvent.pointerMove(target, point(720, -100));
+  fireEvent(target, Object.assign(new Event("pointermove", { bubbles: true }), point(670, 370)));
+  expect(nav).toHaveAttribute("data-dragging");
+});
+
+it.each(["pen", "touch"])("does not infer a mouse release from a %s move", (type) => {
+  const { nav, target, point, move } = draggable(type);
+  move(670, 370, 1, 0);
+  expect(nav).toHaveAttribute("data-dragging");
+  fireEvent.pointerUp(target, point(670, 370));
+  expect(JSON.parse(localStorage.getItem(glassRailKey)!)).toEqual({ side: "right", y: .75 });
+});
+
+it.each(["blur", "resize", "cancel", "escape", "lost"])("rolls back an interrupted drag on %s", (reason) => {
+  const { nav, target, point, move } = draggable();
+  move(720, -100);
   expect(nav.style.getPropertyValue("--rail-y")).toBe("0");
   if (reason === "cancel") fireEvent.pointerCancel(target, point(720, -100));
   if (reason === "lost") fireEvent.lostPointerCapture(target, point(720, -100));

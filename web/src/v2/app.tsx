@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQue
 import { Brain, SlidersHorizontal, Sparkles } from "lucide-react";
 import { UniversalCodeBrand } from "../components/universal-code-brand";
 import { useUniversalCodeTheme } from "../lib/appearance";
+import { desktopBridgeAvailable } from "../lib/desktop-bridge";
 import { APIRequestError, type APIClient } from "../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../api/types";
 import { normalizedTaskBudget } from "../api/task-configuration";
@@ -406,9 +407,18 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const [narrowSidebarVisible, setNarrowSidebarVisible] = useState(false);
   const sidebarVisible = !compact && (narrowLayout ? narrowSidebarVisible
     : surface === "settings" ? settingsSidebarVisible : desktopSidebarVisible ?? !glass);
-  const sidebarOverlayOpen = narrowLayout && narrowSidebarVisible;
+  const sidebarOverlayOpen = sidebarVisible && narrowLayout;
   const sidebarSlot = useRef<HTMLDivElement>(null);
   const sidebarToggle = useRef<HTMLButtonElement>(null);
+  const wasCompact = useRef(compact);
+  useLayoutEffect(() => {
+    // The narrow viewport unmounts the rail before the host restores its
+    // width. Keep keyboard events (including Escape) inside the workbench.
+    if (wasCompact.current && !compact && document.activeElement === document.body) {
+      sidebarToggle.current?.focus({ preventScroll: true });
+    }
+    wasCompact.current = compact;
+  }, [compact]);
   const setSidebarVisible = (visible: boolean) => {
     // A narrow drawer makes the conversation inert as soon as it opens.
     if (!visible || narrowLayout) sidebarToggle.current?.focus();
@@ -444,7 +454,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [searchFocusRequest, searchOpen, sidebarVisible]);
+  }, [searchFocusRequest, searchOpen, sidebarVisible, narrowLayout]);
   const [threadSearch, setThreadSearch] = useState("");
   const [appliedThreadSearch, setAppliedThreadSearch] = useState("");
   const [includeArchivedSearch, setIncludeArchivedSearch] = useState(false);
@@ -812,6 +822,13 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     setThreadSearch("");
     setSearchComposing(false);
   };
+  // The host may expand onto a different display. Until it reports the
+  // restored width, a toolbar command can target either a drawer or a pane.
+  const expandFromRail = (drawer = false) => {
+    if (!compact) return;
+    setNarrowSidebarVisible(drawer);
+    setFolded(false);
+  };
   return <div className={`v2-shell${sidebarVisible ? " has-sidebar" : " no-sidebar"}`} data-compact={compact || undefined} onKeyDown={(event) => {
     if (!sidebarOverlayOpen || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
     const target = event.target;
@@ -823,27 +840,27 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     setSidebarVisible(false);
   }}>
     <V2Titlebar canGoBack={navigation.canGoBack} onBack={surface === "settings" ? returnFromSettings : goBack}
-      compact={compact} onToggleCompact={glass && (!narrowLayout || compact) ? () => setFolded(!compact) : undefined}
+      compact={compact} onToggleCompact={glass && (!narrowLayout || compact || desktopBridgeAvailable()) ? () => setFolded(!compact) : undefined}
       onAppearance={glass ? () => setSettingsSection("appearance") : undefined}
       onToggleSidebar={() => setSidebarVisible(!sidebarVisible)} sidebarVisible={sidebarVisible} sidebarToggleRef={sidebarToggle} />
     {glass && (!narrowLayout || compact) && <GlassRail compact={compact} sidebarVisible={sidebarVisible} searchOpen={searchOpen && surface !== "settings"}
       page={surface === "settings" ? "settings" : route.kind}
       onNew={() => {
-        setFolded(false);
+        expandFromRail();
         closeSearch();
         if (surface !== "conversation" || !newConversation) startNew();
         else requestAnimationFrame(() => document.querySelector<HTMLElement>(
           '.v2-new-conversation .v2-composer :is(textarea, [contenteditable="true"][role="textbox"])')?.focus());
       }}
       onSidebar={() => {
-        setFolded(false);
+        expandFromRail(true);
         if (surface !== "settings" && searchOpen) { closeSearch(); setSidebarVisible(true); }
         else setSidebarVisible(!sidebarVisible);
       }}
-      onSearch={() => { setFolded(false); openSearch(false); }}
-      onHistory={() => { setFolded(false); closeSearch(); openHistory(); }}
+      onSearch={() => { expandFromRail(true); openSearch(false); }}
+      onHistory={() => { expandFromRail(); closeSearch(); openHistory(); }}
       onSettings={() => {
-        setFolded(false);
+        expandFromRail();
         if (surface !== "settings") openSettings();
         else if (!compact) returnFromSettings();
       }} />}

@@ -953,7 +953,7 @@ func runDesktop(config desktopOptions) error {
 	var browserClosing, browserClosed atomic.Bool
 	appOptions := &options.App{
 		Title: app.Name, Width: defaultDesktopWidth, Height: defaultDesktopHeight,
-		MinWidth: 480, MinHeight: 600,
+		MinWidth: desktopMinWidth, MinHeight: desktopMinHeight,
 		Frameless:        true,
 		WindowStartState: options.Normal,
 		BackgroundColour: options.NewRGBA(0, 0, 0, 0),
@@ -961,7 +961,7 @@ func runDesktop(config desktopOptions) error {
 			Handler: inProcessAPIHandler{next: controlPlane.Handler()},
 		},
 		OnStartup: func(ctx context.Context) {
-			registerWindowMaterial(ctx, uiDispatcher)
+			registerWindowEvents(ctx, uiDispatcher)
 			lifecycle.Start(ctx)
 			if screens, screenErr := runtime.ScreenGetAll(ctx); screenErr == nil &&
 				shouldMaximiseDesktopWindow(screens) {
@@ -969,7 +969,7 @@ func runDesktop(config desktopOptions) error {
 			}
 		},
 		OnShutdown: func(ctx context.Context) {
-			runtime.EventsOff(ctx, windowMaterialEvent)
+			runtime.EventsOff(ctx, windowMaterialEvent, windowCompactEvent)
 			lifecycle.Stop()
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
