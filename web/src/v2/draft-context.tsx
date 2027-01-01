@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer } from "react";
 import { DraftDocument, draftSnapshotFingerprint, validDraftSnapshot, type DraftScope, type DraftSnapshot, type DraftState } from "./draft-document";
 import { useV2RecoveryStore, type V2RecoveryStore } from "./recovery-storage";
 import type { V2DraftVersion } from "./draft-version";
+import type { V2TurnInput } from "./use-thread-turn";
 
 const documents = new WeakMap<V2RecoveryStore, DraftDocument>();
 const migrations = new WeakMap<DraftDocument, Map<string, string | null>>();
@@ -80,6 +81,22 @@ export function useV2DraftDocument(workspaceID: string, threadID = "") {
 export type V2ManagedDraft = NonNullable<ReturnType<typeof useV2DraftDocument>>;
 const sameRef = (left: DraftState["ref"], right: DraftState["ref"]) =>
   left?.branchID === right?.branchID && left?.seq === right?.seq;
+
+export type DraftSubmission = {
+  pending: boolean;
+  input: Pick<V2TurnInput, "workspaceID" | "draft" | "content" | "draftVersion" | "memoryDraft">;
+};
+
+// A new edit may have the exact same text as a submission. Check the saved
+// version or the request's in-memory edit marker before hiding that text.
+export function matchesPendingDraft({ pending, input }: DraftSubmission, workspaceID: string, text: string | undefined,
+  draft: Pick<V2ManagedDraft, "scope" | "state"> | null) {
+  if (!pending || input.workspaceID !== workspaceID || (input.draft ?? input.content) !== text) return false;
+  if (!draft) return !input.memoryDraft?.edited;
+  const version = input.draftVersion;
+  return version?.scope.key === draft.scope.key && version.scope.workspaceID === draft.scope.workspaceID &&
+    sameRef(version.ref, draft.state.ref);
+}
 
 // Synchronous local check immediately before a fresh request is journaled.
 // Replaying an existing request uses its saved payload and version instead.

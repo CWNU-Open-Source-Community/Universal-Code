@@ -47,7 +47,7 @@ import { inspectV2SteeringRequest, inspectV2TurnRequest } from "../recovery-api"
 import { useV2RecoveryStore } from "../recovery-storage";
 import { settleRecoveryTurn } from "../recovery-session";
 import { appendReviewComment, type ReviewCommentResult } from "../review-comment-draft";
-import { assertV2DraftVersion, useV2DraftDocument } from "../draft-context";
+import { assertV2DraftVersion, matchesPendingDraft, useV2DraftDocument } from "../draft-context";
 import type { V2DraftVersion } from "../draft-version";
 import { V2DraftConflict } from "./draft-conflict";
 import { MCPInputCards } from "./mcp-input-cards";
@@ -596,8 +596,11 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     }
     legacyDraftChange(...args);
   }));
-  const composeTarget = useRef({ draft, onDraftChange });
-  composeTarget.current = { draft, onDraftChange };
+  const pendingDraft = submissions.some((submission) =>
+    matchesPendingDraft(submission, detailQuery.data?.thread.workspace_id ?? "", draft, managedDraft));
+  const visibleDraft = pendingDraft ? "" : draft;
+  const composeTarget = useRef({ draft, visibleDraft, onDraftChange });
+  composeTarget.current = { draft, visibleDraft, onDraftChange };
   const activeRun = detailQuery.data?.active_run;
   const streamRunID = activeRun?.id ?? "";
   // The approval cards own polling. Queue and activity indicators share their snapshot.
@@ -619,7 +622,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const focusComposer = useCallback(() => setComposerFocusRequest({ threadID }), [threadID]);
   const composeMessage = useCallback((text: string) => {
     const current = composeTarget.current;
-    current.onDraftChange?.(current.draft ? `${current.draft}\n\n${text}` : text, current.draft);
+    current.onDraftChange?.(current.visibleDraft ? `${current.visibleDraft}\n\n${text}` : text, current.draft);
     focusComposer();
   }, [focusComposer]);
   const streamEnabled = Boolean(activeRun && ["preparing", "running", "waiting_approval"]
@@ -1072,7 +1075,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     progressError: progressStopped ? "stopped" : progressRetrying && delayedRunID === streamRunID ? "reconnecting" : undefined,
     transcript: transcriptQuery.isError && !transcriptQuery.isFetchNextPageError ? [] : transcriptItems }, t);
   const appendDraftAndReveal = (content: string) => {
-    if (content) onDraftChange?.(draft?.trim() ? `${draft}\n\n${content}` : content);
+    if (content) onDraftChange?.(visibleDraft?.trim() ? `${visibleDraft}\n\n${content}` : content);
     setContextOpen(false);
     if (!docked) {
       setCompactPaneOpen(false);
@@ -1083,12 +1086,12 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     focusComposer();
   };
   const addReviewComment = (content: string): ReviewCommentResult => {
-    if (managedDraft) return appendReviewComment(managedDraft, content);
+    if (managedDraft) return appendReviewComment(managedDraft, content, submissions);
     const current = composeTarget.current;
     if (!current.onDraftChange) return "blocked";
-    const next = current.draft ? `${current.draft}\n\n${content}` : content;
+    const next = current.visibleDraft ? `${current.visibleDraft}\n\n${content}` : content;
     current.onDraftChange(next, current.draft);
-    composeTarget.current = { ...current, draft: next };
+    composeTarget.current = { ...current, draft: next, visibleDraft: next };
     return "added";
   };
   const handleCollapseWorkspace = () => {
@@ -1103,7 +1106,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     const previousRequest = previewRequest.data;
     const request = previousRequest && ["draft", "rejected"].includes(previousRequest.phase)
       ? previousRequest.request : applicationPreviewStartRequest(t);
-    if (!draft?.includes(request)) appendDraftAndReveal(request);
+    if (!visibleDraft?.includes(request)) appendDraftAndReveal(request);
     else appendDraftAndReveal("");
     queryClient.setQueryData<ApplicationPreviewRequest>(applicationPreviewRequestKey(threadID), {
       request, phase: "draft",
@@ -1326,8 +1329,8 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
                 if (document.activeElement === document.body) focusComposer();
               }).catch(() => undefined);
             } : undefined}
-            append={Boolean(draft?.trim())}
-            onRestore={canSubmit && onDraftChange && input.content.trim() && draft?.trim() !== input.content.trim()
+            append={Boolean(visibleDraft?.trim())}
+            onRestore={canSubmit && onDraftChange && input.content.trim() && visibleDraft?.trim() !== input.content.trim()
               ? () => appendDraftAndReveal(input.content) : undefined} />)}
         {detail.active_run && <div className="v2-command-approvals">
           <ControlledCommandProposalPanel client={client} runID={currentRun.id} threadID={threadID} />

@@ -41,6 +41,7 @@ function renderRecovery(submitThreadTurn: ReturnType<typeof vi.fn>, overrides: P
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     return <QueryClientProvider client={queryClient}>
       <button onClick={() => setThreadID("thread-b")} type="button">Open other task</button>
+      <button onClick={() => setThreadID("thread-a")} type="button">Return to original task</button>
       <V2Conversation client={client} threadID={threadID} workspaces={workspaces}
         onArchive={vi.fn()} onManageModels={vi.fn()}
         draft={drafts[threadID] ?? ""} onDraftChange={(next, expected) => setDrafts((current) =>
@@ -779,6 +780,66 @@ it("attributes an old confirmation error to its original key even when Send was 
   await expectDiagnostic("The new request has a different failure");
   expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
   expect(input).toHaveValue("New unsent draft");
+});
+
+const insertCases = ["persistent", "memory"].flatMap((store) =>
+  ["accepted", "rejected", "retyped"].map((scenario) => ({ store, scenario })));
+
+it.each(insertCases)("inserts saved text after returning to a pending turn ($store, $scenario)", async ({ store, scenario }) => {
+  let finish!: () => void;
+  const submit = vi.fn().mockImplementation(() => new Promise((resolve, reject) => {
+    finish = () => scenario === "rejected" ? reject(new APIRequestError("Not queued", "CONFLICT", 409, "request", false))
+      : resolve({ steering: { id: "sent-message" } });
+  }));
+  let load!: () => void;
+  const saved = { message_id: "saved-input", content: "Earlier prompt" };
+  const read = new Promise((resolve) => { load = () => resolve(saved); });
+  const message: ThreadTranscriptItemView = { version: "thread_transcript.v1", id: saved.message_id, canonical_id: saved.message_id,
+    run_id: "run-thread-a", run_ordinal: 1, sequence: 1, source: "operator", kind: "operator_input", stage: "result",
+    activity_type: "message", title: "Input", detail: saved.content, status: "committed", durable: true, provisional: false,
+    verifiable: true, instruction_authorized: false, created_at: "2026-09-10T12:00:00Z" };
+  const { queryClient } = renderRecovery(submit, {
+    baseURL: "/api/v1",
+    get: vi.fn().mockImplementation(async (path: string) => {
+      if (path === "/threads/thread-a/messages/saved-input") return read;
+      return path.endsWith("/questions") ? [] : recoveredThread(path.split("/")[2]);
+    }),
+    getPage: vi.fn().mockImplementation(async (path: string) => ({
+      items: path === "/threads/thread-a/transcript" ? [message] : [], page: { limit: 100 }, requestID: "history",
+    })),
+  }, store === "persistent" ? `pending-insert-${scenario}` : undefined);
+  const editor = () => screen.getByRole("textbox", { name: "继续对话" });
+  const user = userEvent.setup();
+  await submitOriginal(user);
+  await waitFor(() => expect(editor()).toHaveValue(""));
+  await user.click(screen.getByRole("button", { name: "Open other task" }));
+  await screen.findByText("Conversation thread-b");
+  fireEvent.change(editor(), { target: { value: "Other draft" } });
+  await user.click(screen.getByRole("button", { name: "Return to original task" }));
+  await screen.findByText("Conversation thread-a");
+  expect(editor()).toHaveValue("");
+  expect(queryClient.isMutating()).toBe(1);
+  await user.click(screen.getByRole("button", { name: "回填文字到输入框" }));
+  if (scenario === "retyped") fireEvent.change(editor(), { target: { value: "Original request" } });
+  await act(async () => load());
+  const expected = scenario === "retyped" ? "Original request\n\nEarlier prompt" : saved.content;
+  await waitFor(() => expect(editor()).toHaveValue(expected));
+  const edited = scenario === "retyped" ? `${expected} with edits` : expected;
+  if (scenario === "retyped") fireEvent.change(editor(), { target: { value: edited } });
+  await act(async () => finish());
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(editor()).toHaveValue(edited);
+  if (scenario === "rejected") {
+    await user.click(await screen.findByRole("button", { name: "添加到草稿" }));
+    expect(editor()).toHaveValue("Earlier prompt\n\nOriginal request");
+  }
+  await user.click(screen.getByRole("button", { name: "Open other task" }));
+  await screen.findByText("Conversation thread-b");
+  expect(editor()).toHaveValue("Other draft");
+  await user.click(screen.getByRole("button", { name: "Return to original task" }));
+  await screen.findByText("Conversation thread-a");
+  expect(editor()).toHaveValue(scenario === "rejected" ? "Earlier prompt\n\nOriginal request" : edited);
+  expect(submit).toHaveBeenCalledTimes(1);
 });
 
 it("does not block another thread while a stopped request is being checked", async () => {
