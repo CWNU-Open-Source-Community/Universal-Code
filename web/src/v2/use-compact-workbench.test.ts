@@ -38,17 +38,39 @@ it("supersedes a previous page's folded state and orders rapid fold and restore 
   });
 });
 
-it.each(["unmount", "pagehide", "hashchange", "theme"])("releases the native window on %s", (change) => {
+it("ignores a late notification for the current route but restores on the next navigation", () => {
+  const send = desktop();
+  const before = window.location.href;
+  const state = window.history.state;
+  const hook = renderHook(() => useCompactWorkbench(true));
+  try {
+    window.history.replaceState(state, "", "#/new");
+    const folded = window.location.href;
+    act(() => hook.result.current.setFolded(true));
+    act(() => { window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: before, newURL: folded })); });
+    expect(hook.result.current.compact).toBe(true);
+    expect(send.mock.calls.map((call) => call[2])).toEqual([false, true]);
+    window.history.replaceState(state, "", "#/history");
+    act(() => { window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: folded, newURL: window.location.href })); });
+    expect(hook.result.current.compact).toBe(false);
+    expect(send.mock.calls.map((call) => call[2])).toEqual([false, true, false]);
+  } finally {
+    hook.unmount();
+    window.history.replaceState(state, "", before);
+  }
+});
+
+it.each(["unmount", "pagehide", "theme"])("releases the native window on %s", (change) => {
   const send = desktop();
   const hook = renderHook((glass: boolean) => useCompactWorkbench(glass), { initialProps: true });
   act(() => hook.result.current.setFolded(true));
   act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true })); });
   expect(hook.result.current.compact).toBe(true);
   if (change === "theme") hook.rerender(false);
-  if (change === "hashchange" || change === "pagehide") {
+  if (change === "pagehide") {
     act(() => { window.dispatchEvent(new Event(change)); });
     expect(send.mock.calls.at(-1)?.[2]).toBe(false);
-    if (change === "pagehide") act(() => { window.dispatchEvent(new Event("pageshow")); });
+    act(() => { window.dispatchEvent(new Event("pageshow")); });
   }
   if (change !== "unmount") expect(hook.result.current.compact).toBe(false);
   hook.unmount();

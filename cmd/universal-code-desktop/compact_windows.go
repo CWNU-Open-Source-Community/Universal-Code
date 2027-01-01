@@ -113,9 +113,17 @@ func (w nativeCompactWindow) move(b windowBounds, pinned bool) bool {
 }
 
 func (w nativeCompactWindow) recover(p windowPlacement) {
-	// The original monitor may no longer exist. Use Wails' logical sizes
-	// and current monitor rather than replaying its old virtual coordinates.
+	// With no DPI available, leave one logical pixel for Wails rounding.
+	width, height, center := desktopMinWidth, desktopMinHeight+1, false
+	if d, ok := w.display(); ok {
+		width, height, center = p.recoverySize(d)
+	}
 	runtime.WindowSetAlwaysOnTop(w.ctx, p.pinned)
-	runtime.WindowSetSize(w.ctx, p.bounds.width*96/p.display.dpi, p.bounds.height*96/p.display.dpi)
-	runtime.WindowCenter(w.ctx)
+	// SetPosition is relative to the current work area. Growing the dock
+	// at its right edge first could put most of the window on another screen.
+	runtime.WindowSetPosition(w.ctx, 0, 0)
+	runtime.WindowSetSize(w.ctx, width, height)
+	if center {
+		runtime.WindowCenter(w.ctx)
+	}
 }

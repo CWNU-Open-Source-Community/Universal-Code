@@ -21,6 +21,10 @@ type windowDisplay struct {
 
 func (d windowDisplay) pixels(logical int) int { return logical * d.dpi / 96 }
 
+// Wails rounds physical sizes down to whole logical pixels before enforcing
+// the new minimum. Round the minimum up to survive the return conversion.
+func (d windowDisplay) minimum(logical int) int { return (logical*d.dpi + 95) / 96 }
+
 func (d windowDisplay) fit(b windowBounds) windowBounds {
 	b.x = max(d.work.x, min(b.x, d.work.x+d.work.width-b.width))
 	b.y = max(d.work.y, min(b.y, d.work.y+d.work.height-b.height))
@@ -35,14 +39,46 @@ type windowPlacement struct {
 }
 
 func (p windowPlacement) restoredOn(d windowDisplay) windowBounds {
+	// Rounding down on every trip gradually shrinks a window moved
+	// between displays with different scaling.
+	scale := func(size int) int { return (size*d.dpi + p.display.dpi/2) / p.display.dpi }
 	b := p.bounds
-	b.width = max(d.pixels(desktopMinWidth), min(b.width*d.dpi/p.display.dpi, d.work.width))
-	b.height = max(d.pixels(desktopMinHeight), min(b.height*d.dpi/p.display.dpi, d.work.height))
+	b.width = max(d.minimum(desktopMinWidth), min(scale(b.width), d.work.width))
+	b.height = max(d.minimum(desktopMinHeight), min(scale(b.height), d.work.height))
 	if p.display.monitor != d.monitor || p.display.dpi != d.dpi {
 		b.x = d.work.x + (d.work.width-b.width)/2
 		b.y = d.work.y + (d.work.height-b.height)/2
 	}
 	return d.fit(b)
+}
+
+func (p windowPlacement) restore(w compactWindow) {
+	// A successful move can leave the host at its compact size or on a
+	// display that just disappeared. Remeasure and retry at most once.
+	for range 2 {
+		d, ok := w.display()
+		if !ok || !w.move(p.restoredOn(d), p.pinned) {
+			continue
+		}
+		b, measured := w.bounds()
+		current, available := w.display()
+		if measured && available && current.fit(b) == b &&
+			b.width >= current.minimum(desktopMinWidth) && b.height >= current.minimum(desktopMinHeight) {
+			return
+		}
+	}
+	w.recover(p)
+}
+
+// The last-resort Wails path uses logical dimensions. On a smaller screen,
+// centering a window taller than the work area would hide its title bar.
+func (p windowPlacement) recoverySize(d windowDisplay) (width, height int, center bool) {
+	width = max(desktopMinWidth, min(p.bounds.width*96/p.display.dpi, d.work.width*96/d.dpi))
+	height = max(desktopMinHeight, min(p.bounds.height*96/p.display.dpi, d.work.height*96/d.dpi))
+	if d.pixels(height) < d.minimum(desktopMinHeight) {
+		height++
+	}
+	return width, height, d.pixels(width) <= d.work.width && d.pixels(height) <= d.work.height
 }
 
 type compactWindow interface {
@@ -106,16 +142,7 @@ func (s *compactWindowState) apply(w compactWindow, id string, fold bool) {
 	if w.isMaximised() {
 		w.maximise(false)
 	}
-	// A successful move can still leave the window at its compact size.
-	// Allow the host to adjust the placement, but require a usable workbench.
-	restored := false
-	if d, ok := w.display(); ok && w.move(p.restoredOn(d), p.pinned) {
-		b, measured := w.bounds()
-		restored = measured && b.width >= d.pixels(desktopMinWidth) && b.height >= d.pixels(desktopMinHeight)
-	}
-	if !restored {
-		w.recover(p)
-	}
+	p.restore(w)
 	w.setMinimum(desktopMinWidth, desktopMinHeight)
 	if p.maximised {
 		w.maximise(true)

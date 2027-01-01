@@ -104,6 +104,8 @@ func TestWindowCompactRestoresOnCurrentDisplay(t *testing.T) {
 			windowBounds{80, 60, 1220, 804}},
 		{"DPI changed", windowDisplay{1, 120, windowBounds{0, 0, 1920, 1080}},
 			windowBounds{197, 37, 1525, 1005}},
+		{"fractional minimum", windowDisplay{2, 115, windowBounds{0, 0, 1400, 718}},
+			windowBounds{0, 0, 1400, 719}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var state compactWindowState
@@ -115,6 +117,71 @@ func TestWindowCompactRestoresOnCurrentDisplay(t *testing.T) {
 				t.Fatalf("restored %+v, want %+v, pinned %t", b, test.want, w.pinned)
 			}
 		})
+	}
+}
+
+type unpluggedDisplayWindow struct {
+	*testCompactWindow
+	loseOnRestore bool
+}
+
+func (w *unpluggedDisplayWindow) move(b windowBounds, pin bool) bool {
+	moved := w.testCompactWindow.move(b, pin)
+	if w.loseOnRestore {
+		w.loseOnRestore = false
+		w.windowPlacement.display = windowDisplay{3, 96, windowBounds{0, 32, 1280, 688}}
+	}
+	return moved
+}
+
+func TestWindowCompactDisplayDisappearsDuringRestore(t *testing.T) {
+	var state compactWindowState
+	w := &unpluggedDisplayWindow{testCompactWindow: newTestCompactWindow()}
+	state.apply(w, "1", true)
+	w.windowPlacement.display = windowDisplay{2, 144, windowBounds{-1920, 0, 1920, 1080}}
+	w.loseOnRestore = true
+	state.apply(w, "2", false)
+	b, _ := w.bounds()
+	if b != (windowBounds{30, 32, 1220, 688}) || w.moves != 3 || w.pinned || w.recovered {
+		t.Fatalf("expected one retry on the remaining display: bounds=%+v, host=%+v", b, w.testCompactWindow)
+	}
+}
+
+func TestWindowCompactHostRecoveryFitsCurrentWorkArea(t *testing.T) {
+	p := newTestCompactWindow().windowPlacement
+	for _, test := range []struct {
+		dpi, width, height int
+		wantW, wantH       int
+		center             bool
+	}{
+		{96, 1024, 700, 1024, 700, true},
+		{120, 1366, 736, 1092, 600, false},
+		{115, 1400, 718, 1168, 601, false},
+		{144, 1920, 1440, 1220, 804, true},
+	} {
+		d := windowDisplay{2, test.dpi, windowBounds{-1920, 32, test.width, test.height}}
+		width, height, center := p.recoverySize(d)
+		if width != test.wantW || height != test.wantH || center != test.center {
+			t.Fatalf("recovery on %+v: %dx%d, center %t", d, width, height, center)
+		}
+	}
+}
+
+func TestWindowCompactKeepsSizeOnRepeatedDisplayChanges(t *testing.T) {
+	for _, dpi := range []int{115, 120, 144} {
+		w := newTestCompactWindow()
+		w.windowPlacement.bounds = windowBounds{120, 80, 1223, 803}
+		original := w.windowPlacement
+		other := windowDisplay{2, dpi, windowBounds{-2400, 0, 2400, 1500}}
+		for range 20 {
+			w.windowPlacement.bounds = w.restoredOn(other)
+			w.windowPlacement.display = other
+			w.windowPlacement.bounds = w.restoredOn(original.display)
+			w.windowPlacement.display = original.display
+		}
+		if b, _ := w.bounds(); b.width != original.bounds.width || b.height != original.bounds.height {
+			t.Errorf("96 to %d DPI and back: %+v", dpi, b)
+		}
 	}
 }
 

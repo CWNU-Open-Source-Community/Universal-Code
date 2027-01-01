@@ -21,6 +21,12 @@ export function useCompactWorkbench(glass: boolean) {
       desktop = false;
     };
     const expand = () => setFolded(false);
+    // A history traversal can deliver hashchange after popstate has already
+    // shown the new page and the user has folded it.
+    const foldedURL = window.location.href;
+    const onHashChange = () => {
+      if (window.location.href !== foldedURL) expand();
+    };
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) {
         event.preventDefault();
@@ -28,12 +34,12 @@ export function useCompactWorkbench(glass: boolean) {
       }
     };
     window.addEventListener("keydown", keydown);
-    window.addEventListener("hashchange", expand);
+    window.addEventListener("hashchange", onHashChange);
     window.addEventListener("pagehide", restore);
     window.addEventListener("pageshow", expand);
     return () => {
       window.removeEventListener("keydown", keydown);
-      window.removeEventListener("hashchange", expand);
+      window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("pagehide", restore);
       window.removeEventListener("pageshow", expand);
       restore();
