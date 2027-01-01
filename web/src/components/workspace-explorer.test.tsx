@@ -305,6 +305,130 @@ describe("WorkspaceExplorer", () => {
     expect(client.workspaceExplore).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["README.md", "."])("refreshes an outdated search target from %s only when opened", async (initialPath) => {
+    const client = searchableClient();
+    const { updated, result } = changedSearch(client);
+    let finish!: (file: ReturnType<typeof fileSnapshot>) => void;
+    client.workspaceExplore.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    queries.setQueryData(["workspace", "workspace-1", "explore", "."], directorySnapshot());
+    queries.setQueryData(["workspace", "workspace-1", "explore", "README.md"], fileSnapshot());
+    const user = userEvent.setup();
+    const view = render(<QueryClientProvider client={queries}>
+      <WorkspaceExplorer client={client} workspaceID="workspace-1" initialPath={initialPath} />
+    </QueryClientProvider>);
+    await searchFor(user, "updated");
+    const hit = await screen.findByRole("button", { name: /README.md.*line 4/ });
+    expect(client.workspaceExplore).not.toHaveBeenCalled();
+    await user.click(hit);
+    await user.click(hit);
+    expect(client.workspaceExplore).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/out of loaded range/)).toBeNull();
+    finish(updated);
+    expect(await screen.findByText("Positioned at line 4")).toBeVisible();
+    expect(view.container.querySelector('[data-line="4"]')).toHaveTextContent("updated");
+    await user.click(hit);
+    client.workspaceSearch.mockResolvedValue({ ...result, results: [{ ...result.results[0], line: 1 }] });
+    await searchFor(user, "title");
+    await user.click(await screen.findByRole("button", { name: /README.md.*line 1/ }));
+    expect(await screen.findByText("Positioned at line 1")).toBeVisible();
+    expect(client.workspaceExplore).toHaveBeenCalledOnce();
+  });
+
+  it("retrieves a new scan's hit even if the file changed between an earlier search and read", async () => {
+    const client = searchableClient();
+    const { updated } = changedSearch(client);
+    client.workspaceExplore.mockResolvedValueOnce(fileSnapshot()).mockResolvedValueOnce(fileSnapshot())
+      .mockResolvedValueOnce(updated);
+    const user = userEvent.setup();
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queries}>
+      <WorkspaceExplorer client={client} workspaceID="workspace-1" initialPath="README.md" />
+    </QueryClientProvider>);
+    await searchFor(user, "updated");
+    const hit = await screen.findByRole("button", { name: /README.md.*line 4/ });
+    await user.click(hit);
+    expect(await screen.findByText(/out of loaded range/)).toBeVisible();
+    await user.click(hit);
+    expect(client.workspaceExplore).toHaveBeenCalledTimes(2);
+    await act(async () => { await queries.refetchQueries({ queryKey: ["workspace", "workspace-1", "search", "updated"] }); });
+    await user.click(hit);
+    expect(await screen.findByText("Positioned at line 4")).toBeVisible();
+    expect(client.workspaceExplore).toHaveBeenCalledTimes(3);
+  });
+
+  it("can retry a changed file from its search result after a failed refresh", async () => {
+    const client = searchableClient();
+    const { updated } = changedSearch(client);
+    client.workspaceExplore.mockResolvedValueOnce(fileSnapshot()).mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce(updated);
+    const user = userEvent.setup();
+    renderExplorer(client, "", "README.md");
+    await searchFor(user, "updated");
+    const hit = await screen.findByRole("button", { name: /README.md.*line 4/ });
+    await user.click(hit);
+    expect(await screen.findByText("Unable to read Workspace files")).toBeVisible();
+    await user.click(hit);
+    expect(await screen.findByText("Positioned at line 4")).toBeVisible();
+    expect(client.workspaceExplore).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([true, false])("ignores an older read when opening a new hit (cached match: %s)", async (matches) => {
+    const client = searchableClient();
+    const { updated } = changedSearch(client);
+    client.workspaceExplore.mockResolvedValueOnce(matches ? updated : fileSnapshot());
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    render(<QueryClientProvider client={queries}>
+      <WorkspaceExplorer client={client} workspaceID="workspace-1" initialPath="README.md" />
+    </QueryClientProvider>);
+    await searchFor(user, "updated");
+    let finish!: (file: ReturnType<typeof fileSnapshot>) => void;
+    client.workspaceExplore.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(updated);
+    const queryKey = ["workspace", "workspace-1", "explore", "README.md"];
+    const oldRead = queries.refetchQueries({ queryKey });
+    await user.click(await screen.findByRole("button", { name: /README.md.*line 4/ }));
+    expect(await screen.findByText("Positioned at line 4")).toBeVisible();
+    await act(async () => { finish(fileSnapshot()); await oldRead; });
+    expect(queries.getQueryData(queryKey)).toEqual(updated);
+    expect(screen.getByText("Positioned at line 4")).toBeVisible();
+  });
+
+  it("refreshes a changed static page without invalidating its separate reference snapshot", async () => {
+    const client = searchableClient();
+    const page = staticPage("old");
+    const { updated } = changedSearch(client, page.path);
+    const expanded = staticPage(updated.content + "\n" + "x".repeat(64 * 1024));
+    expanded.provenance.content_sha256 = "d".repeat(64);
+    let finish!: (file: typeof expanded) => void;
+    client.workspaceExplore.mockResolvedValueOnce(page).mockResolvedValueOnce(expanded)
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const reference = ["workspace", "workspace-1", "explore", page.path];
+    queries.setQueryData(reference, page);
+    const user = userEvent.setup();
+    const tab = (active: boolean) => <QueryClientProvider client={queries}>
+      <WorkspaceExplorer client={client} workspaceID="workspace-1" initialPath={page.path} active={active} />
+    </QueryClientProvider>;
+    const view = render(tab(true));
+    await searchFor(user, "updated");
+    await user.click(await screen.findByRole("button", { name: /page.html.*line 4/ }));
+    expect(await screen.findByText("Positioned at line 4")).toBeVisible();
+    expect(client.workspaceExplore).toHaveBeenLastCalledWith("workspace-1", page.path, expect.any(AbortSignal), "static");
+    expect(queries.getQueryState(reference)).toMatchObject({ data: page, isInvalidated: false });
+    // The expanded preview's digest differs from the bounded search result.
+    // Its next activation check must not remount the reader and lose scroll.
+    const reader = view.container.querySelector(".explorer-file-lines")!;
+    view.rerender(tab(false));
+    view.rerender(tab(true));
+    await waitFor(() => expect(client.workspaceExplore).toHaveBeenCalledTimes(3));
+    expect(reader).toBeInTheDocument();
+    finish(expanded);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reload file" })).toBeEnabled());
+    expect(reader).toBeInTheDocument();
+  });
+
   it("scrolls back to the matching line when the same result is selected again", async () => {
     const client = searchableClient();
     const user = userEvent.setup();
@@ -343,24 +467,26 @@ describe("WorkspaceExplorer", () => {
     expect(client.workspaceSearch.mock.calls.every(([workspace]) => workspace === "workspace-1")).toBe(true);
   });
 
-  it("changes neither file nor line until unsaved edits allow the search navigation", async () => {
+  it.each(["notes.txt", "README.md"])("waits for unsaved edits before opening a changed hit in %s", async (path) => {
     const client = searchableClient();
-    client.workspaceSearch.mockResolvedValue(searchSnapshot(2, "notes.txt"));
+    const { updated } = changedSearch(client, path);
+    client.workspaceExplore.mockResolvedValueOnce(fileSnapshot()).mockResolvedValueOnce(updated);
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={queryClient}><FileEditDraftProvider>
       <UnsavedFile />
       <WorkspaceExplorer client={client} workspaceID="workspace-1" initialPath="README.md" initialLine={1} />
     </FileEditDraftProvider></QueryClientProvider>);
-    await searchFor(user, "automated");
-    await user.click(await screen.findByRole("button", { name: /notes.txt.*line 2/ }));
+    await searchFor(user, "updated");
+    const hit = await screen.findByRole("button", { name: /line 4/ });
+    await user.click(hit);
     await user.click(screen.getByRole("button", { name: "Continue editing" }));
     expect(screen.getByText("Positioned at line 1")).toBeInTheDocument();
     expect(client.workspaceExplore).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: /notes.txt.*line 2/ }));
+    await user.click(hit);
     await user.click(screen.getByRole("button", { name: "Keep draft" }));
-    expect(await screen.findByText("Positioned at line 2")).toBeInTheDocument();
-    expect(client.workspaceExplore).toHaveBeenLastCalledWith("workspace-1", "notes.txt", expect.any(AbortSignal));
+    expect(await screen.findByText("Positioned at line 4")).toBeInTheDocument();
+    expect(client.workspaceExplore).toHaveBeenLastCalledWith("workspace-1", path, expect.any(AbortSignal));
   });
 });
 
@@ -516,6 +642,17 @@ function fileSnapshot() {
       source_ref: "README.md", content_sha256: "b".repeat(64),
       instruction_authorized: false },
   };
+}
+
+function changedSearch(client: ReturnType<typeof searchableClient>, path = "README.md") {
+  const file = fileSnapshot();
+  const content = "title\nsecond\nthird\nupdated";
+  const updated = { ...file, path, content, total_bytes: content.length, returned_bytes: content.length,
+    provenance: { ...file.provenance, source_ref: path, content_sha256: "c".repeat(64) } };
+  const result = searchSnapshot(4, path);
+  result.results[0].provenance = updated.provenance;
+  client.workspaceSearch.mockResolvedValue(result);
+  return { updated, result };
 }
 
 function staticPage(content: string) {

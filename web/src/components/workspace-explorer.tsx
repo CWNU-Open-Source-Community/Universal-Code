@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft, File, Folder, FolderOpen, Paperclip, Pencil, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
 import type { APIClient } from "../api/client";
 import type { WorkspaceExplorerView, WorkspaceSearchView } from "../api/types";
@@ -18,6 +18,14 @@ import { SegmentedControl } from "./segmented-control";
 import { revealSourceLine } from "./workspace-source-position";
 import "./workspace-explorer.css";
 
+type ExplorerLocation = {
+  path: string;
+  line?: number;
+  term: string;
+  view: FileViewRequest["view"] | "auto";
+  hit?: { digest: string; searchedAt: number };
+};
+
 export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails, initialPath = ".", initialLine, active = true, previewDelivery, fileView, onSelectReference, onPathChange, onQuote, onReturnToDraft }: {
   client: APIClient;
   workspaceID: string;
@@ -35,8 +43,11 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
 }) {
   const { t } = useLocale();
   const leave = useFileEditLeave();
+  const queries = useQueryClient();
   const requestedView = fileView && !initialLine && fileView.runID === runID && fileView.path === initialPath ? fileView : undefined;
-  const [location, setLocation] = useState({ path: initialPath, line: initialLine, term: "", view: requestedView?.view ?? "auto" as const });
+  const [location, setLocation] = useState<ExplorerLocation>({
+    path: initialPath, line: initialLine, term: "", view: requestedView?.view ?? "auto",
+  });
   const lastView = useRef(requestedView);
   const { path, line: highlightLine } = location;
   const format = onSelectReference ? undefined : staticPreviewFormat(path);
@@ -73,15 +84,23 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     }
     lastView.current = requestedView;
   }, [requestedView]);
-  const exploreKey = ["workspace", workspaceID, "explore", path];
+  const exploreKey = (target: string) => {
+    const key = ["workspace", workspaceID, "explore", target];
+    return !onSelectReference && staticPreviewFormat(target) ? [...key, "static"] : key;
+  };
+  const queryKey = exploreKey(path);
   const query = useQuery({
-    queryKey: format ? [...exploreKey, "static"] : exploreKey,
+    queryKey,
     queryFn: ({ signal }) => format ? client.workspaceExplore(workspaceID, path, signal, "static")
       : client.workspaceExplore(workspaceID, path, signal),
     enabled: Boolean(workspaceID && (active || !format)),
     // Recheck the bounded reader on activation, before executing cached content.
     ...(format && { staleTime: 0, refetchOnWindowFocus: false }),
   });
+  // Hide a stale hit during its refresh, but keep the reader mounted for
+  // routine checks when returning to a larger static preview.
+  const refreshingHit = Boolean(location.hit && query.isFetching &&
+    query.data?.provenance.content_sha256 !== location.hit.digest && queries.getQueryState(queryKey)?.isInvalidated);
   useEffect(() => {
     // Only a new location or file snapshot requests positioning. Returning
     // to a tab after a manual scroll must leave the reader where it was.
@@ -89,10 +108,10 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   }, [location, query.data]);
   useEffect(() => {
     const target = highlightedLineRef.current;
-    if (!active || !pendingLineScroll.current || !target) return;
+    if (!active || refreshingHit || !pendingLineScroll.current || !target) return;
     pendingLineScroll.current = false;
     revealSourceLine(target, location.term);
-  }, [active, location, query.data]);
+  }, [active, location, query.data, refreshingHit]);
   const search = useQuery({
     queryKey: ["workspace", workspaceID, "search", searchQuery],
     queryFn: ({ signal }) => client.workspaceSearch(workspaceID, searchQuery, signal),
@@ -124,11 +143,28 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   const parent = useMemo(() => parentPath(path), [path]);
   const source = query.data?.kind === "file" ? query.data.content : undefined;
   const lines = useMemo(() => source?.split("\n") ?? [], [source]);
-  const navigate = (nextPath: string, nextLine?: number) => leave(() => {
+  const searchedAt = search.dataUpdatedAt;
+  const navigate = (nextPath: string, nextLine?: number, digest?: string) => leave(() => {
     proposalSource.reset();
     if (nextPath !== path) operationKeys.current.clear();
+    const hit = digest ? { digest, searchedAt } : undefined;
+    if (hit) {
+      // A fresh search can point into a different version of an open or
+      // cached file. Revalidate on selection, never just for showing results.
+      const target = { queryKey: exploreKey(nextPath), exact: true };
+      const cached = queries.getQueryState<WorkspaceExplorerView>(target.queryKey);
+      // A larger static preview can legitimately differ from the search
+      // snapshot. Share one read per scan even if their digests stay unequal.
+      const repeated = nextPath === path && location.hit?.digest === hit.digest && location.hit.searchedAt === searchedAt;
+      const stale = cached?.data?.provenance.content_sha256 !== hit.digest || cached?.fetchStatus !== "idle";
+      const retry = cached?.status === "error" && cached.fetchStatus === "idle";
+      if (cached && ((!repeated && stale) || retry)) {
+        if (cached.fetchStatus !== "idle") void queries.cancelQueries(target);
+        void queries.invalidateQueries(target);
+      }
+    }
     // Keep the clicked result's term even if the input changes during the read.
-    setLocation({ path: nextPath, line: nextLine, term: nextLine ? searchQuery : "", view: "auto" });
+    setLocation({ path: nextPath, line: nextLine, term: nextLine ? searchQuery : "", hit, view: "auto" });
     if (!onPathChange) return;
     const reported = reportedNavigation.current;
     const change = onPathChange(nextPath);
@@ -171,7 +207,7 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     <p role="status">{t("预览已暂停。恢复连接后将重新读取文件。", "Preview paused. The file will be read again when the connection returns.")}</p>
     <button className="compact-command" onClick={() => navigate(parent)} type="button">{t("返回上级目录", "Return to parent")}</button>
   </section>;
-  if (query.isLoading) return <section className="workspace-explorer">
+  if (query.isLoading || (refreshingHit && !proposalSource.data)) return <section className="workspace-explorer">
     {runDetails}
     {searchResults(false)}
     <LoadingState label={t("正在加载工作区文件", "Loading Workspace files")} />
@@ -388,7 +424,7 @@ function WorkspaceSearchResults({ client, runID, pending, query, onAttach, onCle
   query: UseQueryResult<WorkspaceSearchView, Error>;
   onAttach: (path: string, digest: string) => void;
   onClear: () => void;
-  onOpen: (path: string, line?: number) => void;
+  onOpen: (path: string, line?: number, digest?: string) => void;
 }) {
   const { t } = useLocale();
   if (query.isLoading) return <LoadingState label={t("正在搜索工作区", "Searching Workspace")} />;
@@ -402,7 +438,8 @@ function WorkspaceSearchResults({ client, runID, pending, query, onAttach, onCle
     </header>
     {data.results.length === 0 && <EmptyState>{t("没有匹配的证据", "No matching evidence")}</EmptyState>}
     {data.results.map((result) => <div className="explorer-search-result" key={result.path}>
-      <button className="search-result-open" onClick={() => onOpen(result.path, result.line > 0 ? result.line : undefined)} type="button">
+      <button className="search-result-open" onClick={() => onOpen(result.path, result.line > 0 ? result.line : undefined,
+        result.provenance?.content_sha256)} type="button">
         <File aria-hidden="true" size={15} />
         <span><strong>{result.path}</strong>
           <small>{result.line > 0 ? t(`第 ${result.line} 行`, `line ${result.line}`) : result.match_kind}</small>
