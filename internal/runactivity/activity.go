@@ -1117,8 +1117,9 @@ func cleanDetail(value string) string {
 	if value == "" || !utf8.ValidString(value) {
 		return ""
 	}
-	// Each control is replaced by exactly one rune, so clipping first
-	// avoids transforming text that cannot appear in the activity.
+	// Count a Windows line ending as one displayed rune. Normalize only the
+	// visible prefix so long messages don't require a full second copy.
+	detail := strings.ReplaceAll(clipDetail(value, true), "\r\n", "\n")
 	return strings.Map(func(current rune) rune {
 		if current == '\n' || current == '\t' {
 			return current
@@ -1127,16 +1128,23 @@ func cleanDetail(value string) string {
 			return '�'
 		}
 		return current
-	}, ClipDetail(value))
+	}, detail)
 }
 
 // ClipDetail trims an already redacted message and includes the ellipsis in
 // the display budget. An exact fit retains its last rune.
 func ClipDetail(value string) string {
+	return clipDetail(value, false)
+}
+
+func clipDetail(value string, foldCRLF bool) string {
 	detail := strings.TrimSpace(value)
 	if len(detail) > MaxDetailRunes {
 		count, last := 0, 0
-		for offset := range detail {
+		for offset, current := range detail {
+			if foldCRLF && current == '\n' && offset > 0 && detail[offset-1] == '\r' {
+				continue
+			}
 			if count == MaxDetailRunes {
 				prefix := detail[:last]
 				// Queued messages historically replace invalid bytes only on truncation.
