@@ -538,6 +538,62 @@ describe("V2Conversation", () => {
     expect(scroller.scrollTop).toBe(580);
   });
 
+  it.each([
+    { change: "scroll", height: 2_000, start: 180, end: 920 },
+    { change: "jump", height: 2_000, start: 180, end: 2_200 },
+    { change: "clamp", height: 2_000, start: 180, end: 580 },
+    { change: "delayed scroll", height: 2_000, start: 0, end: 400 },
+    { change: "short page", height: 500, start: 0, end: 400 },
+    { change: "near bottom", height: 525, start: 0, end: 400 },
+  ])("respects the reader during a pending history page ($change)", async ({ change, height, start, end }) => {
+    const older = deferred<PageResult<ThreadTranscriptItemView>>();
+    const middle = transcriptItem("middle", "Current message", 2);
+    const getPage = vi.fn((_path: string, _query: unknown, cursor: string) =>
+      cursor === "older" ? older.promise : Promise.resolve(page([middle], "older")));
+    const view = renderConversation(baseClient({ getPage } as Partial<APIClient>));
+    await screen.findByText("Current message");
+    const chat = view.container.querySelector<HTMLDivElement>(".v2-conversation-scroll")!;
+    let viewport = 500, top = start, rowTop = 200;
+    Object.defineProperties(chat, {
+      scrollHeight: { get: () => height }, clientHeight: { get: () => viewport },
+      scrollTop: { get: () => top, set: (value: number) => { top = Math.min(value, height - viewport); } },
+    });
+    const row = chat.querySelector<HTMLElement>(".v2-narrative > li")!;
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, rowTop - top, 500, 800));
+    if (change === "delayed scroll") chat.scrollTop = height - viewport;
+    fireEvent.scroll(chat);
+    chat.scrollTop = start;
+    await userEvent.click(screen.getByRole("button", { name: "加载更早记录" }));
+
+    if (change === "delayed scroll") {
+      fireEvent.scroll(chat);
+      expect(screen.getByRole("button", { name: "↓ 回到底部" })).toBeVisible();
+    } else if (change === "jump") {
+      // The next render may arrive before the browser dispatches scroll.
+      await userEvent.click(screen.getByRole("button", { name: "↓ 回到底部" }));
+    } else if (change === "scroll") {
+      chat.scrollTop = 520;
+      fireEvent.scroll(chat);
+    } else if (change === "clamp") {
+      // A larger viewport temporarily clamps scrollTop to 100 without a user gesture.
+      viewport = 1_900; chat.scrollTop = top; fireEvent.scroll(chat); viewport = 500;
+      expect(view.queryClient.getQueryData(["v2", "reading", "thread-a"])).toEqual({ top: 180, following: false });
+    }
+    // New output adds 300px below the reader; the older page adds 400px above.
+    height += 300;
+    await act(async () => { view.queryClient.setQueryData(v2QueryKeys.transcript("thread-a"), {
+      pages: [page([middle, transcriptItem("live", "New output", 3)], "older")], pageParams: [""],
+    }); });
+    await screen.findByText("New output");
+    if (change === "jump") expect(chat.scrollTop).toBe(1_800);
+    if (start === 0) expect(chat.scrollTop).toBe(0);
+    height += 400; rowTop += 400;
+    await act(async () => { older.resolve(page([transcriptItem("old", "Older message", 1)])); await older.promise; });
+    await screen.findByText("Older message");
+    expect(chat.scrollTop).toBe(end);
+    if (start > 0) expect(view.queryClient.getQueryData(["v2", "reading", "thread-a"])).toEqual({ top: end, following: change === "jump" });
+  });
+
   it("enables queue promotion only when the observed running execution matches the validated queue owner", async () => {
     let executionID = "execution-other";
     const execution = () => ({ version: "thread_execution.v1", thread_id: "thread-a", run_id: "run-thread-a",

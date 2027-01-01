@@ -77,7 +77,7 @@ import {
 import { StaticPreviewVisibility } from "./static-preview";
 import { V2FileWorkspaceContent, V2WorkspaceDock } from "./workspace-dock";
 import { V2ThreadExport } from "./thread-export";
-import { useV2ScrollMemory } from "../use-scroll-memory";
+import { SCROLL_FOLLOW_THRESHOLD_PX, useV2ScrollMemory } from "../use-scroll-memory";
 import { V2NavigatorRail } from "./navigator-rail";
 
 export { parseProjectFileLink, type FileLinkTarget } from "./narrative";
@@ -529,7 +529,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   const menuRef = useRef<HTMLDivElement>(null);
   const focusLastMenuItem = useRef(false);
   const tabbingFromMenu = useRef(false);
-  const olderScrollAnchorRef = useRef<{ threadID: string; height: number; top: number; pages: number;
+  const olderScrollAnchorRef = useRef<{ threadID: string; height: number; top: number; pages: number; following: boolean;
     row?: HTMLElement; offset?: number } | null>(null);
   const locatedMessageRef = useRef<{ key: string; row: HTMLElement } | null>(null);
   const reportReplyReadingRef = useRef<() => void>(() => undefined);
@@ -731,8 +731,23 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     return contents;
   }, [submissions, confirmedSubmission, durableNarrative, threadID, submissionWorkspaceID]);
   const failedSubmissions = submissions.filter(({ pending, error }) => !pending && error);
-  const isPaginatingOlder = useCallback(() => olderScrollAnchorRef.current?.threadID === threadID, [threadID]);
-  const handleAfterScrollStateChange = useCallback(() => { reportReplyReadingRef.current(); }, []);
+  const isPaginatingOlder = useCallback(() => {
+    const anchor = olderScrollAnchorRef.current;
+    return anchor?.threadID === threadID && !anchor.following;
+  }, [threadID]);
+  const handleAfterScrollStateChange = useCallback(() => {
+    const anchor = olderScrollAnchorRef.current;
+    const element = scrollRef.current;
+    if (anchor?.threadID === threadID && element) {
+      // A short page can start at the bottom. Resume following only on a
+      // subsequent scroll or explicit jump, even before its scroll event.
+      anchor.top = element.scrollTop;
+      anchor.height = element.scrollHeight;
+      anchor.offset = anchor.row?.getBoundingClientRect().top;
+      anchor.following = !messageID && anchor.height - element.clientHeight - anchor.top <= SCROLL_FOLLOW_THRESHOLD_PX;
+    }
+    reportReplyReadingRef.current();
+  }, [threadID, messageID]);
   const scrollMemory = useV2ScrollMemory({
     threadID,
     scrollRef,
@@ -775,9 +790,10 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       if (transcriptQuery.isFetchNextPageError && !transcriptQuery.isFetchingNextPage) olderScrollAnchorRef.current = null;
       return;
     }
-    element.scrollTop = anchor.row?.isConnected && anchor.offset !== undefined
-      ? element.scrollTop + anchor.row.getBoundingClientRect().top - anchor.offset
-      : anchor.top + (element.scrollHeight - anchor.height);
+    if (anchor.following) element.scrollTop = element.scrollHeight;
+    else if (anchor.row?.isConnected && anchor.offset !== undefined) {
+      element.scrollTop += anchor.row.getBoundingClientRect().top - anchor.offset;
+    } else element.scrollTop = anchor.top + (element.scrollHeight - anchor.height);
     olderScrollAnchorRef.current = null;
     scrollMemory.recordProgrammaticScroll(element.scrollTop, scrollMemory.followLatestRef.current);
   }, [visibleNarrative, transcriptQuery.data?.pages.length, transcriptQuery.isLoading,
@@ -1010,13 +1026,26 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     }
   };
 
+  const handleChatScroll: typeof scrollMemory.onScroll = (event) => {
+    const anchor = olderScrollAnchorRef.current;
+    if (anchor?.threadID !== threadID) return scrollMemory.onScroll(event);
+    const element = event.currentTarget;
+    const max = Math.max(0, element.scrollHeight - element.clientHeight);
+    // A viewport resize can temporarily clamp scrollTop to the bottom. Do
+    // not replace the reader's chosen anchor or save that clamp as a jump.
+    // A scroll away from the bottom can be dispatched after the load click.
+    if ((element.scrollTop === anchor.top && max - element.scrollTop <= SCROLL_FOLLOW_THRESHOLD_PX) ||
+      (anchor.top > max && element.scrollTop >= max - 1)) return;
+    scrollMemory.onScroll(event);
+  };
+
   const loadOlderTranscript = async () => {
     const element = scrollRef.current;
     const top = element?.getBoundingClientRect().top ?? 0;
     const row = element ? Array.from(element.querySelectorAll<HTMLElement>(".v2-narrative > li"))
       .find((candidate) => { const rect = candidate.getBoundingClientRect(); return rect.height > 0 && rect.bottom > top; }) : undefined;
     const anchor = element ? { threadID, height: element.scrollHeight, top: element.scrollTop,
-      pages: transcriptQuery.data?.pages.length ?? 0, row,
+      pages: transcriptQuery.data?.pages.length ?? 0, row, following: false,
       offset: row?.getBoundingClientRect().top } : null;
     olderScrollAnchorRef.current = anchor;
     try {
@@ -1235,7 +1264,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       </div>
     </header>
     <div className="v2-conversation-viewport">
-    <div className="v2-conversation-scroll" ref={scrollRef} onScroll={scrollMemory.onScroll}>
+    <div className="v2-conversation-scroll" ref={scrollRef} onScroll={handleChatScroll}>
       <div className="v2-conversation-content">
         {messageID && <p className="v2-notice v2-message-location" role="status">
           {t("正在查看搜索命中的消息及更早记录。", "Viewing the matching message and earlier history.")}
