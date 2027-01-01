@@ -17,8 +17,10 @@ func TestSchemaV132PreservesLifecycleActionsAndFencesStdinAttach(t *testing.T) {
 	restoreLegacyContext := addEmptyCurrentContextForLegacySeed(t, state)
 	intent, request := newDockerContainerLifecycleStoreIntent(t, ctx, state,
 		runRecord.ID, root, "docker-stdin-v132")
+	// This lease must survive construction of the v131 fixture and
+	// the upgrade. Expiration itself is covered by the lifecycle tests.
 	record, _, err := state.BeginDockerContainerLifecycle(ctx, intent,
-		"docker_stdin_migration_owner", time.Minute)
+		"docker_stdin_migration_owner", sandbox.MaxDockerContainerLifecycleLeaseTTL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +90,9 @@ func TestSchemaV132PreservesLifecycleActionsAndFencesStdinAttach(t *testing.T) {
 	loaded, err := upgraded.GetDockerContainerLifecycle(ctx, intent.ID)
 	if err != nil || len(loaded.Actions) != len(original) {
 		t.Fatalf("v132 lifecycle actions=%#v err=%v", loaded.Actions, err)
+	}
+	if loaded.Lease != record.Lease {
+		t.Fatal("v132 changed the persisted lifecycle lease")
 	}
 	for index := range original {
 		if loaded.Actions[index] != original[index] {
