@@ -112,7 +112,7 @@ export type FileEditLeaveEntry = {
   path: string; dirty: boolean; busy: boolean; canSave: boolean;
   save: () => Promise<unknown>; keep: () => void; discard: () => void;
 };
-type LeaveRequest = (proceed: () => void, cancel?: () => void) => void;
+type LeaveRequest = (proceed: () => void, cancel?: () => void, signal?: AbortSignal) => void;
 type LeaveContext = {
   register: (id: string, entry: RefObject<FileEditLeaveEntry>) => () => void;
   notify: (entry: RefObject<FileEditLeaveEntry>) => void;
@@ -127,10 +127,11 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
   const { t } = useLocale();
   const entries = useRef(new Map<string, RefObject<FileEditLeaveEntry>>());
   const proceeding = useRef(false);
-  const [pending, setPending] = useState<{ entries: RefObject<FileEditLeaveEntry>[]; proceed: () => void; cancel?: () => void } | null>(null);
+  const [pending, setPending] = useState<{ entries: RefObject<FileEditLeaveEntry>[]; proceed: () => void;
+    cancel?: () => void; signal?: AbortSignal } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cancel = () => { if (!busy) { pending?.cancel?.(); setPending(null); setError(""); } };
+  const cancel = () => { if (!busy && !pending?.signal?.aborted) { pending?.cancel?.(); setPending(null); setError(""); } };
   const dialog = useModalFocusTrap<HTMLElement>(Boolean(pending), cancel, busy, undefined, { isolateBackground: true });
   const register = useCallback<LeaveContext["register"]>((id, entry) => {
     entries.current.set(id, entry);
@@ -140,12 +141,17 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
   const notify = useCallback<LeaveContext["notify"]>((entry) => {
     setPending((current) => current?.entries.includes(entry) ? { ...current } : current);
   }, []);
-  const request = useCallback<LeaveRequest>((proceed, cancel) => {
+  const request = useCallback<LeaveRequest>((proceed, cancel, signal) => {
     if (proceeding.current) { proceed(); return; }
     const dirty = [...entries.current.values()].filter(({ current }) => current.dirty || current.busy);
     if (!dirty.length) { proceed(); return; }
     setError("");
-    setPending({ entries: dirty, proceed, cancel });
+    setPending({ entries: dirty, proceed, cancel, signal });
+    // The browser may have returned to the editor on its own. Dismiss only
+    // this request, without running the cancel callback that moves history.
+    signal?.addEventListener("abort", () => {
+      setPending((current) => current?.signal === signal ? null : current);
+    }, { once: true });
   }, []);
   const context = useMemo(() => ({ register, notify, request }), [register, notify, request]);
   useEffect(() => {
@@ -158,7 +164,7 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, []);
   const choose = async (choice: "save" | "keep" | "discard") => {
-    if (!pending || busy) return;
+    if (!pending || busy || pending.signal?.aborted) return;
     setBusy(true); setError("");
     try {
       for (const entry of pending.entries) {
@@ -166,11 +172,14 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
         if (!entry.current.dirty) continue;
         if (choice === "save" && !entry.current.canSave) throw new Error(t("请先返回编辑器处理来源变化或过期，再保存提案。", "Resolve the changed or expired source in the editor before saving."));
         await entry.current[choice]();
+        if (pending.signal?.aborted) return;
       }
       setPending(null);
       proceeding.current = true;
       try { pending.proceed(); } finally { proceeding.current = false; }
-    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    } catch (failure) {
+      if (!pending.signal?.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+    }
     finally { setBusy(false); }
   };
   return <LeaveContext.Provider value={context}>{children}

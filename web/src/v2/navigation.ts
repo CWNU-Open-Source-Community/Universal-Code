@@ -78,27 +78,45 @@ export function useV2Navigation() {
     // Number hash-created entries so cancellation can restore the original entry.
     window.history.replaceState({ ...window.history.state, v2NavigationIndex: historyIndex() }, "");
     accepted.current.state = window.history.state;
+    let pending: { url: string; index: number; controller: AbortController } | undefined;
     const sync = () => {
       const previous = accepted.current;
-      if (window.location.href === previous.url) return;
       if (!Number.isSafeInteger(window.history.state?.v2NavigationIndex)) {
         window.history.replaceState({ ...window.history.state, v2NavigationIndex: previous.index + 1,
           v2PreviousHash: undefined }, "");
       }
       const next = { url: window.location.href, index: historyIndex(), state: window.history.state };
+      // A traversal can emit both popstate and hashchange. A different entry
+      // supersedes the outstanding prompt, even if it is the editor itself.
+      if (pending?.url === next.url && pending.index === next.index) return;
+      pending?.controller.abort();
+      pending = undefined;
+      if (next.url === previous.url) {
+        accepted.current = next;
+        if (next.index !== previous.index) setLocation((current) => ({ ...current, index: next.index }));
+        return;
+      }
+      const controller = new AbortController();
+      pending = { ...next, controller };
       const route = readV2Route(window.location.hash, window.location.pathname);
       leave(() => {
+        pending = undefined;
         accepted.current = next;
         setLocation({ route, index: next.index });
       }, () => {
+        pending = undefined;
         const delta = previous.index - next.index;
         if (delta) window.history.go(delta);
         else window.history.replaceState(previous.state, "", previous.url);
-      });
+      }, controller.signal);
     };
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
-    return () => { window.removeEventListener("popstate", sync); window.removeEventListener("hashchange", sync); };
+    return () => {
+      pending?.controller.abort();
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
   }, [leave]);
   const navigate = useCallback((route: V2Route, replace = false, onAccepted?: () => void) => {
     const hash = routeHash(route);
