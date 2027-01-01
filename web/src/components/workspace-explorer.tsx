@@ -319,6 +319,10 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
   </section>;
 }
 
+// Firefox caps a grid at 9,999 tracks. Keep a single sticky gutter per group
+// and use absolute line numbers for highlighting, selection and quoting.
+const sourceRowsPerGrid = 4096;
+
 const SourceLines = memo(function SourceLines({ content, lines, path, highlightLine, highlightedLineRef }: {
   content: string;
   lines: string[];
@@ -347,23 +351,34 @@ const SourceLines = memo(function SourceLines({ content, lines, path, highlightL
     return () => controller.abort();
   }, [content, language, highlight]);
   const tokens = useMemo(() => highlight?.(content, language), [content, language, highlight]);
-  return <div className="explorer-file-lines" ref={reader}>
-    <div className="explorer-source-body">
-      <div className="explorer-source-grid" style={{ gridTemplateRows: `repeat(${lines.length}, auto)` }}>
-        <div className="explorer-line-numbers" aria-hidden="true">
-          {lines.map((_, index) => <span className={`explorer-line-number${index + 1 === highlightLine ? " is-highlighted" : ""}`}
-            key={index}>{index + 1}</span>)}
-        </div>
-        {lines.map((lineContent, index) => {
-          const lineNum = index + 1;
-          const isHighlight = lineNum === highlightLine;
-          return <div className={`explorer-file-line${isHighlight ? " is-highlighted" : ""}`}
-            key={lineNum} ref={isHighlight ? highlightedLineRef : undefined} data-line={lineNum}>
-            <span className="explorer-line-content">{tokens?.[index] ?? lineContent}</span>
-          </div>;
+  const grouped = lines.length > sourceRowsPerGrid;
+  const gutter = grouped ? { "--explorer-number-width": `${String(lines.length).length}ch` } as React.CSSProperties : undefined;
+  const grids = [];
+  for (let start = 0; start < lines.length; start += sourceRowsPerGrid) {
+    const rows = grouped ? lines.slice(start, start + sourceRowsPerGrid) : lines;
+    grids.push(<div className="explorer-source-grid" key={start} style={{ gridTemplateRows: `repeat(${rows.length}, auto)` }}>
+      <div className="explorer-line-numbers" aria-hidden="true">
+        {rows.map((_, offset) => {
+          const lineNum = start + offset + 1;
+          return <span className={`explorer-line-number${lineNum === highlightLine ? " is-highlighted" : ""}`}
+            key={lineNum}>{lineNum}</span>;
         })}
       </div>
-    </div>
+      {rows.map((lineContent, offset) => {
+        const index = start + offset;
+        const lineNum = index + 1;
+        const isHighlight = lineNum === highlightLine;
+        // Native copy skips empty spans, collapsing blank lines even within a single grid.
+        const text = lineContent ? tokens?.[index] ?? lineContent : <br />;
+        return <div className={`explorer-file-line${isHighlight ? " is-highlighted" : ""}`}
+          key={lineNum} ref={isHighlight ? highlightedLineRef : undefined} data-line={lineNum}>
+          <span className="explorer-line-content">{text}</span>
+        </div>;
+      })}
+    </div>);
+  }
+  return <div className="explorer-file-lines" ref={reader}>
+    <div className={`explorer-source-body${grouped ? " is-grouped" : ""}`} style={gutter}>{grids}</div>
   </div>;
 });
 
