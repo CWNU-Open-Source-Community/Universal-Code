@@ -706,14 +706,72 @@ describe("useV2ScrollMemory", () => {
     expect(screen.getByTestId("scroll-unread-badge")).toHaveTextContent("2");
   });
 
+  function observeResize() {
+    let resize!: () => void;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    return () => resize();
+  }
+
+  it.each([
+    ["expand", 2050, false],
+    ["expand near end", 2050, false],
+    ["scroll up", 1827, false],
+    ["scroll to end", 2480, true],
+    ["jump to latest", 2480, true],
+  ] as const)(
+    "keeps the reading position when a live answer becomes a shorter saved preview (%s)", (action, top, following) => {
+      const resize = observeResize();
+      const metrics = { scrollHeight: 2800, clientHeight: 540, clientWidth: 960 };
+      render(<LocaleProvider>
+        <QueryClientProvider client={new QueryClient()}>
+          <ScrollMemoryTestHarness entries={[{ id: "answer", kind: "assistant" }]} scope="preview" threadID="thread"
+            scrollMetrics={metrics} />
+        </QueryClientProvider>
+      </LocaleProvider>);
+      const scroller = screen.getByTestId("scroller");
+      const scroll = (offset: number) => { scroller.scrollTop = offset; fireEvent.scroll(scroller); };
+      scroll(2050);
+
+      // The saved answer arrives and the running status disappears a frame later.
+      metrics.scrollHeight = 2400;
+      scroll(scroller.scrollTop);
+      act(() => resize());
+      metrics.clientHeight = 570;
+      scroller.scrollTop = metrics.scrollHeight - metrics.clientHeight;
+      act(() => resize());
+      fireEvent.scroll(scroller);
+      expect(scroller.scrollTop).toBe(1830);
+      expect(scroller).toHaveAttribute("data-following", "false");
+      expect(readPersistedThreadScrollMemory("preview", "thread")).toMatchObject({ top: 2050, following: false });
+
+      // A taller composer makes the old offset reachable without restoring the missing text.
+      metrics.clientHeight = 320;
+      act(() => resize());
+      fireEvent.scroll(scroller);
+      expect(scroller.scrollTop).toBe(1830);
+      expect(scroller).toHaveAttribute("data-following", "false");
+      expect(readPersistedThreadScrollMemory("preview", "thread")).toMatchObject({ top: 2050, following: false });
+      if (action === "scroll up") scroll(1827);
+      if (action === "scroll to end") scroll(metrics.scrollHeight);
+      if (action === "jump to latest") fireEvent.click(screen.getByRole("button"));
+
+      fireEvent.pointerDown(scroller);
+      if (action === "expand near end") metrics.clientHeight = 730;
+      metrics.scrollHeight = 2800;
+      act(() => resize());
+      fireEvent.scroll(scroller);
+      expect(scroller.scrollTop).toBe(top);
+      expect(scroller).toHaveAttribute("data-following", String(following));
+    },
+  );
+
   it.each(["scroll first", "resize first", "animated resize", "delayed layout", "restored", "manual scroll", "jump to latest"])(
     "keeps a reader off the live tail when widening clamps the transcript (%s)", async (action) => {
-      let resize!: () => void;
-      vi.stubGlobal("ResizeObserver", class {
-        constructor(callback: () => void) { resize = callback; }
-        observe() {}
-        disconnect() {}
-      });
+      const resize = observeResize();
       const metrics = { scrollHeight: 2200, clientHeight: 500, clientWidth: 600 };
       const entries = [{ id: "answer", kind: "assistant" }];
       const entryMetrics = { answer: { top: 1000, height: 1000 } };

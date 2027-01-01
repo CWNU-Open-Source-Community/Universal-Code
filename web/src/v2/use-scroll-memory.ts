@@ -320,31 +320,33 @@ interface RestoreGuardState {
 interface ReadingPosition {
   top: number;
   width: number;
-  clampedTop?: number;
+  contentHeight: number;
+  heldTop?: number;
 }
 
 function readingPosition(element: HTMLElement, top = element.scrollTop): ReadingPosition {
-  return { top, width: element.clientWidth };
+  return { top, width: element.clientWidth, contentHeight: element.scrollHeight };
 }
 
-// Widening a long reply can put the old reading position past the new
-// end. Both scroll and ResizeObserver can be the first to see that clamp.
+// A wider pane or a shorter saved preview can put the old reading position
+// past the new end. Either scroll or ResizeObserver may see the clamp first.
 function preserveReadingOnReflow(element: HTMLElement, position: ReadingPosition | null): boolean {
   if (!position) return false;
-  const { scrollTop, clientWidth } = element;
+  const { scrollTop, clientWidth, scrollHeight } = element;
   if (!clientWidth || !position.width) return false;
-  const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
-  if ((clientWidth > position.width || position.clampedTop !== undefined) &&
-      scrollTop < (position.clampedTop ?? position.top) && maxTop - scrollTop <= 1) {
-    position.clampedTop = scrollTop;
+  const maxTop = Math.max(0, scrollHeight - element.clientHeight);
+  if (maxTop < (position.heldTop ?? position.top) && Math.abs(maxTop - scrollTop) <= 1) {
+    position.heldTop = scrollTop;
     return true;
   }
-  if (position.clampedTop !== scrollTop) return false;
-  // Keep the width at which the user was reading. A partial resize or a
-  // new streamed chunk in the wider pane shouldn't advance the reader.
-  if (clientWidth <= position.width && maxTop >= position.top) {
+  if (position.heldTop !== scrollTop) return false;
+  // A taller composer can make the offset reachable while text is still
+  // missing. Wait until the content itself has recovered.
+  if (scrollTop < position.top && clientWidth <= position.width &&
+      scrollHeight >= position.contentHeight && maxTop >= position.top) {
     element.scrollTop = position.top;
-    position.clampedTop = undefined;
+    // The restore can emit a scroll event inside the follow threshold.
+    position.heldTop = element.scrollTop;
   }
   return true;
 }
