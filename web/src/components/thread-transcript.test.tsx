@@ -101,6 +101,18 @@ describe("ThreadTranscript", () => {
     expect(merged[1]).toMatchObject({ run_id: "run-3", run_ordinal: 3 });
   });
 
+  it("orders the text fallback by the actual time, including fractional seconds", () => {
+    const live = snapshot();
+    live.items = [];
+    live.text = "Done";
+    for (const [start, saved, confirmed] of [[".1", ".15", true], [".15", ".1", false],
+      [".100000002", ".100000001", false], [".1001", ".100100000", true]] as const) {
+      live.call.started_at = `2026-08-24T00:00:00${start}Z`;
+      const row = item({ source: "model", detail: live.text, created_at: `2026-08-24T00:00:00${saved}Z` });
+      expect(mergeThreadTranscriptItems([row], [], live, "live")).toHaveLength(confirmed ? 1 : 2);
+    }
+  });
+
   it("bounds the DOM for a 10,000-item fixture and exposes source labels without color alone", () => {
     const items = Array.from({ length: 10_000 }, (_, index) => item({
       id: `event-${index + 1}`, canonical_id: `event-${index + 1}`, sequence: index + 1,

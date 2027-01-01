@@ -1,5 +1,6 @@
 import type { LocaleText } from "../../lib/locale";
 import type { PublicModelStreamSnapshot, ThreadTranscriptItemView } from "../../api/types";
+import { compareTimestamps } from "../../lib/compare-timestamps";
 import { localUIMessage } from "../../lib/local-ui-message";
 import type { PublicModelStreamStatus } from "../../hooks/use-public-model-stream";
 import { validImageAttachments, type WorkspaceImageAttachment } from "../../api/image-attachments";
@@ -563,13 +564,19 @@ function savedModelMessageMatches(context: LiveTranscriptContext, snapshot: Publ
   if (!root) return true;
   if (!saved.durable || saved.provisional || saved.kind !== "model_update" || saved.activity_type !== "message" ||
     saved.stage !== "result") return false;
-  if (!(Date.parse(saved.created_at) >= Date.parse(started_at))) return false;
+  if (!(compareTimestamps(saved.created_at, started_at) >= 0)) return false;
   const detail = saved.detail?.trim();
   if (!detail || !text) return false;
   if (!snapshot.message_complete && detail.startsWith(text)) return true;
   // runactivity.cleanDetail limits the saved text to 4,096 Unicode code points.
   return detail.length >= 4_096 && detail.length <= 8_192 && detail.endsWith("…") &&
     Array.from(detail).length === 4_096 && text.startsWith(detail.slice(0, -1));
+}
+
+function savedTextMatches(context: LiveTranscriptContext, call: PublicModelStreamSnapshot["call"], text: string) {
+  if (!text) return false;
+  const savedAt = context.modelTextTimes.get(JSON.stringify([call.run_id, text]));
+  return savedAt !== undefined && compareTimestamps(savedAt, call.started_at) >= 0;
 }
 
 function projectLiveTranscriptItems(context: LiveTranscriptContext,
@@ -584,7 +591,7 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
   const projected: ThreadTranscriptActivityItem[] = [];
   const candidate = context.activeTasks.get(snapshot.call.run_id);
   // A delayed old stream must not become progress for a newer user input.
-  const activeTask = candidate?.startedAt && Date.parse(snapshot.call.started_at) >= Date.parse(candidate.startedAt)
+  const activeTask = candidate?.startedAt && compareTimestamps(snapshot.call.started_at, candidate.startedAt) >= 0
     ? candidate : undefined;
   const taskFields = activeTask ? { task: narrativeTaskSource(activeTask) } : {};
   const text = snapshot.text.trim();
@@ -593,8 +600,7 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
     `live-message:${snapshot.call.attempt_id}:${snapshot.call.model_attempt}:${expectedRound}`;
   const messageConfirmed = (messageItem ? snapshotItemIsDurable(messageItem, knownIdentities) : false) ||
     savedModelMessageMatches(context, snapshot, text, expectedRound) ||
-    (Boolean(text) && (context.modelTextTimes.get(JSON.stringify([snapshot.call.run_id, text])) ?? "") >=
-      snapshot.call.started_at);
+    savedTextMatches(context, snapshot.call, text);
   if (text && !messageConfirmed) {
     projected.push({
       ...taskFields, version: "thread_transcript.v1",
@@ -674,7 +680,8 @@ function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): Live
     if (item.source === "model") {
       modelRounds.set(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]), item);
       const key = JSON.stringify([item.run_id, item.detail?.trim()]);
-      if (item.created_at > (modelTextTimes.get(key) ?? "")) modelTextTimes.set(key, item.created_at);
+      const previous = modelTextTimes.get(key);
+      if (!previous || compareTimestamps(item.created_at, previous) > 0) modelTextTimes.set(key, item.created_at);
     }
   }
   const activeTasks = new Map<string, NarrativeTask>();

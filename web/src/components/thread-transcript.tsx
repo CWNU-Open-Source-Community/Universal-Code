@@ -26,6 +26,7 @@ import {
 } from "react";
 import type { PublicModelStreamSnapshot, ThreadTranscriptItemView } from "../api/types";
 import type { PublicModelStreamStatus } from "../hooks/use-public-model-stream";
+import { compareTimestamps } from "../lib/compare-timestamps";
 import { formatDate, formatNumber, shortID } from "../lib/format";
 import { useLocale } from "../lib/locale";
 import { StatusBadge } from "./common";
@@ -127,7 +128,7 @@ export function mergeThreadTranscriptItems(durableItems: ThreadTranscriptItemVie
       item.run_id === snapshot.call.run_id && item.source === "model" && (
       (item.attempt_id === snapshot.call.attempt_id &&
         item.model_attempt === snapshot.call.model_attempt && item.tool_round === expectedRound) ||
-      (Boolean(text) && item.created_at >= snapshot.call.started_at && item.detail?.trim() === text)
+      (Boolean(text) && item.detail?.trim() === text && compareTimestamps(item.created_at, snapshot.call.started_at) >= 0)
     ));
     if (text && !commentaryConfirmed) {
       provisional.push({

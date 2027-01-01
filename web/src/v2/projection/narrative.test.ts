@@ -515,6 +515,33 @@ describe("projectThreadNarrative", () => {
     }
   });
 
+  it("matches a complete reply across fractional timestamp widths and duplicate saved text", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "Finished", message_complete: true });
+    const live = { runId: "run-1", snapshot: reply, status: "finalizing" as const };
+    const saved = (id: string, fraction: string) => item({ id, canonical_id: id, detail: reply.text,
+      created_at: `2026-08-29T00:00:01${fraction}Z` });
+    for (const [start, prior, latest] of [["", null, ".01"], [".1", null, ".15"], [".14", ".1", ".15"]] as const) {
+      reply.call.started_at = `2026-08-29T00:00:01${start}Z`;
+      const rows = [saved("new", latest)];
+      if (prior) rows.push(saved("old", prior));
+      const prepared = prepareThreadNarrative(rows);
+      expect(projectLiveThreadNarrative(prepared, live)).toBe(prepared.entries);
+      expect(projectThreadNarrative(rows, live)).toEqual(prepared.entries);
+    }
+  });
+
+  it("keeps a new preview when an earlier reply shares its text or its first millisecond", () => {
+    for (const [start, prior, complete] of [[".15", ".1", true], [".100000002", ".100000001", false]] as const) {
+      const reply = snapshot({ content_kind: "root_message", text: "Same", message_complete: complete });
+      reply.call.started_at = `2026-08-29T00:00:01${start}Z`;
+      const answer = item({ id: "older", attempt_id: "attempt-1", model_attempt: 1, detail: complete ? "Same" : "Same prefix",
+        created_at: `2026-08-29T00:00:01${prior}Z` });
+      const live = { runId: "run-1", snapshot: reply, status: "live" as const };
+      expect(projectLiveThreadNarrative(prepareThreadNarrative([answer]), live)).toContainEqual(
+        expect.objectContaining({ kind: "assistant", provisional: true, text: "Same" }));
+    }
+  });
+
   it("recognizes the transcript's Unicode truncation boundary after a tool round", () => {
     const prefix = "文".repeat(4_094) + "🌙";
     const reply = snapshot({ content_kind: "root_message", text: prefix + "剩余正文", message_complete: true });
@@ -871,6 +898,13 @@ describe("durable user-task boundaries", () => {
     const newer={...running,id:"operator-input-2",input_message_id:"operator-input-2",started_at:"2026-08-29T00:01:00Z"};
     const next=prepareThreadNarrative([item({id:"new-input",source:"operator",kind:"operator_input",task:newer})]);
     expect(projectLiveThreadNarrative(next,{runId:"run-1",status:"live",snapshot:snapshot()}).at(-1)?.task).toBeUndefined();
+    const before = snapshot();
+    before.call.started_at = "2026-08-29T00:00:59.999999999Z";
+    const sameMillis = { ...newer, started_at: "2026-08-29T00:00:59.999999999Z" };
+    const adjacent = prepareThreadNarrative([item({ id: "later", source: "operator", kind: "operator_input", task: sameMillis })]);
+    expect(projectLiveThreadNarrative(adjacent, { runId: "run-1", status: "live", snapshot: before }).at(-1)?.task?.id).toBe(newer.id);
+    before.call.started_at = "2026-08-29T00:00:59.999999998Z";
+    expect(projectLiveThreadNarrative(adjacent, { runId: "run-1", status: "live", snapshot: before }).at(-1)?.task).toBeUndefined();
     const ambiguous=prepareThreadNarrative([item({id:"a",task:running}),item({id:"b",task:newer})]);
     expect(projectLiveThreadNarrative(ambiguous,{runId:"run-1",status:"live",snapshot:snapshot()}).at(-1)?.task).toBeUndefined();
   });
