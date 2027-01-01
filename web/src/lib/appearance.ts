@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { setDesktopWindowMaterial, setDesktopWindowTheme } from "./desktop-window";
 import { setGlassBackgroundActive } from "./glass-background";
 import { applyTypography, readTypography } from "./typography";
+import { createAppearanceSetting } from "./appearance-setting";
 
 export const universalCodeThemes = ["light", "dark", "glass", "sketchbook"] as const;
 export type UniversalCodeTheme = typeof universalCodeThemes[number];
@@ -75,7 +76,8 @@ export function hasUnsavedGlassSettings(): boolean {
 
 export function readUniversalCodeGlassSettings(): UniversalCodeGlassSettings {
   const draft = typeof document !== "undefined" && unsavedGlass.get(document);
-  return draft ? { ...draft.preview } : readStoredGlassSettings() ?? { ...defaultUniversalCodeGlassSettings };
+  if (draft) return { ...draft.preview };
+  return readStoredGlassSettings() ?? { ...(glassSettings.current() ?? defaultUniversalCodeGlassSettings) };
 }
 
 function readStoredGlassSettings(): UniversalCodeGlassSettings | undefined {
@@ -104,6 +106,7 @@ function syncGlassVariables(settings: UniversalCodeGlassSettings): void {
   root.style.setProperty("--mist-opacity", String(settings.opacity / 100));
   root.style.setProperty("--mist-depth", String(settings.depth / 100));
   root.style.setProperty("--mist-image-opacity", String(settings.imageOpacity / 100));
+  glassSettings.publish(settings);
 }
 
 export function applyUniversalCodeGlassSettings(
@@ -212,15 +215,20 @@ export function resetUniversalCodeReviewColors(theme: UniversalCodeTheme): Unive
   return colors;
 }
 
-export function readUniversalCodeThemePreference(): UniversalCodeThemePreference {
-  if (typeof window === "undefined") return "system";
+function readStoredThemePreference(): UniversalCodeThemePreference | undefined {
+  if (typeof window === "undefined") return;
   try {
     const stored = window.localStorage.getItem(themeStorageKey);
     if (stored === "system" || isUniversalCodeTheme(stored)) return stored;
   } catch {
-    // Fall through to the system preference.
+    // A blocked read does not mean another window removed the theme.
+    return;
   }
   return "system";
+}
+
+export function readUniversalCodeThemePreference(): UniversalCodeThemePreference {
+  return readStoredThemePreference() ?? themePreference.current() ?? "system";
 }
 
 export function readUniversalCodeTheme(): UniversalCodeTheme {
@@ -267,6 +275,7 @@ export function applyUniversalCodeTheme(theme: UniversalCodeThemePreference, per
     syncReviewColorVariables(resolved);
   };
   syncTheme();
+  themePreference.publish(theme);
   if (systemTheme) {
     systemTheme.addEventListener("change", syncTheme);
     stopWatchingSystemTheme = () => systemTheme.removeEventListener("change", syncTheme);
@@ -279,13 +288,14 @@ export function applyUniversalCodeTheme(theme: UniversalCodeThemePreference, per
   }
 }
 
-type RemoteAppearance = { theme?: UniversalCodeThemePreference; glass?: UniversalCodeGlassSettings };
-const remoteListeners = new Set<(settings: RemoteAppearance) => void>();
-
-export function subscribeToRemoteAppearance(listener: (settings: RemoteAppearance) => void) {
-  remoteListeners.add(listener);
-  return () => { remoteListeners.delete(listener); };
-}
+// A failed write can leave the applied preference ahead of the saved one.
+const themePreference = createAppearanceSetting<UniversalCodeThemePreference>(
+  (current) => current && isUniversalCodeTheme(document.documentElement.dataset.universalCodeTheme)
+    ? current : readUniversalCodeThemePreference(),
+);
+const glassSettings = createAppearanceSetting(readUniversalCodeGlassSettings);
+export const useThemePreference = themePreference.useValue;
+export const useGlassSettings = glassSettings.useValue;
 
 function onAppearanceStorage(event: StorageEvent) {
   if (event.key !== null && event.key !== themeStorageKey && event.key !== glassStorageKey) return;
@@ -293,22 +303,21 @@ function onAppearanceStorage(event: StorageEvent) {
   catch { return; }
   // Read the latest values instead of replaying a queued slider event. Keep
   // fields this document could not save until its next explicit local edit.
-  const changed: RemoteAppearance = {};
+  let glass: UniversalCodeGlassSettings | undefined;
   if (event.key !== themeStorageKey) {
     const stored = readStoredGlassSettings();
     if (stored) {
       const draft = unsavedGlass.get(document);
       if (draft) draft.preview = normalizeUniversalCodeGlassSettings({ ...stored, ...draft.changes });
-      changed.glass = draft?.preview ?? stored;
+      glass = draft?.preview ?? stored;
     }
   }
-  if (event.key !== glassStorageKey) {
-    changed.theme = readUniversalCodeThemePreference();
-    applyUniversalCodeTheme(changed.theme, false);
-  } else if (changed.glass && readAppliedTheme() === "glass") {
-    syncGlassVariables(changed.glass);
+  const theme = event.key !== glassStorageKey ? readStoredThemePreference() : undefined;
+  if (theme) {
+    applyUniversalCodeTheme(theme, false);
+  } else if (glass && readAppliedTheme() === "glass") {
+    syncGlassVariables(glass);
   }
-  remoteListeners.forEach((notify) => notify(changed));
 }
 
 export function initializeUniversalCodeAppearance(): void {

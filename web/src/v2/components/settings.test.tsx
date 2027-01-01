@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
 import type { ThreadView } from "../../api/types";
@@ -470,28 +470,76 @@ describe("V2 appearance and mist glass controls", () => {
   it("keeps the applied theme, selected option and glass preview in sync across windows", async () => {
     localStorage.setItem("universal-code.theme", "dark");
     initializeUniversalCodeAppearance();
+    function OtherWindow() {
+      useLayoutEffect(() => {
+        const key = "universal-code.theme";
+        localStorage.setItem(key, "glass");
+        window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+      }, []);
+      return null;
+    }
     render(<QueryClientProvider client={new QueryClient()}>
+      <OtherWindow />
       <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
         section="appearance" threadID="" workspaces={[]} />
     </QueryClientProvider>);
-    const update = async (key: string) => {
+    const update = async (key: string | null) => {
       await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage })); });
     };
     const root = document.documentElement;
-    localStorage.setItem("universal-code.theme", "glass");
-    await update("universal-code.theme");
     expect(root.dataset.universalCodeTheme).toBe("glass");
     expect(screen.getByRole("button", { name: "雾透" })).toHaveAttribute("aria-pressed", "true");
     localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 94 }));
     await update("universal-code.glass");
     expect(screen.getByRole("slider", { name: "深度" })).toHaveValue("94");
     expect(root.style.getPropertyValue("--mist-depth")).toBe("0.94");
+    const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    try {
+      await update(null);
+      expect(root.dataset.universalCodeTheme).toBe("glass");
+      expect(screen.getByRole("slider", { name: "深度" })).toHaveValue("94");
+    } finally {
+      blocked.mockRestore();
+    }
     localStorage.setItem("universal-code.theme", "light");
     await update("universal-code.theme");
     expect(root.dataset.universalCodeTheme).toBe("light");
     expect(screen.getByRole("button", { name: "浅色" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("region", { name: "背景和玻璃" })).not.toBeInTheDocument();
     expect(root.style.getPropertyValue("--mist-depth")).toBe("");
+  });
+
+  it.each([
+    ["dark", "glass", "雾透"],
+    ["glass", "dark", "深色"],
+  ])("keeps an unsaved change from %s to %s selected when reopening settings and allows retry", (from, to, label) => {
+    const key = "universal-code.theme";
+    localStorage.setItem(key, from);
+    initializeUniversalCodeAppearance();
+    const open = () => render(<QueryClientProvider client={new QueryClient()}>
+      <V2Settings client={{} as APIClient} onOpenHistory={vi.fn()} onSelectSection={vi.fn()}
+        section="appearance" threadID="" workspaces={[]} />
+    </QueryClientProvider>);
+    const option = () => screen.getByRole("button", { name: label });
+    const first = open();
+    const write = Storage.prototype.setItem;
+    const denied = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name, value) {
+      if (name === key) throw new Error("full");
+      write.call(this, name, value);
+    });
+    try {
+      fireEvent.click(option());
+      first.unmount();
+      open();
+      expect(localStorage.getItem(key)).toBe(from);
+      expect(document.documentElement.dataset.universalCodeTheme).toBe(to);
+      expect(option()).toHaveAttribute("aria-pressed", "true");
+      expect(Boolean(screen.queryByRole("region", { name: "背景和玻璃" }))).toBe(to === "glass");
+    } finally {
+      denied.mockRestore();
+    }
+    fireEvent.click(option());
+    expect(localStorage.getItem(key)).toBe(to);
   });
 
   it("reveals glass tuning controls when glass theme is selected and syncs CSS variables", async () => {

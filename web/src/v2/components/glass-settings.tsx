@@ -1,12 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ChevronDown, Undo2 } from "lucide-react";
 import { acceptedImageTypes } from "../../api/image-attachments";
 import {
   applyUniversalCodeGlassSettings,
   defaultUniversalCodeGlassSettings as defaults,
   hasUnsavedGlassSettings,
-  readUniversalCodeGlassSettings,
-  subscribeToRemoteAppearance,
+  useGlassSettings,
   windowsBackdrops,
   type UniversalCodeGlassSettings,
   type WindowsBackdrop,
@@ -21,11 +20,8 @@ export function GlassSettings() {
   const { t } = useLocale();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
-  const [glass, setGlass] = useState(readUniversalCodeGlassSettings);
+  const glass = useGlassSettings();
   const [unsaved, setUnsaved] = useState(hasUnsavedGlassSettings);
-  useEffect(() => subscribeToRemoteAppearance(({ glass }) => {
-    if (glass) setGlass(glass);
-  }), []);
   const image = useGlassBackground();
   const actual = useDesktopWindowMaterial();
   const browserPreview = !actual && !window.runtime?.EventsOn && !window.runtime?.EventsEmit;
@@ -38,7 +34,7 @@ export function GlassSettings() {
   };
   const update = (patch: Partial<UniversalCodeGlassSettings>) => {
     setUnsaved(false);
-    setGlass(applyUniversalCodeGlassSettings(patch, () => setUnsaved(true), glass));
+    applyUniversalCodeGlassSettings(patch, () => setUnsaved(true), glass);
   };
 
   function controlLabel(key: "windowsBackdrop" | "opacity" | "depth" | "imageOpacity", label: string) {

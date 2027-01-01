@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLayoutEffect } from "react";
 import { applyUniversalCodeTheme, initializeUniversalCodeAppearance, readUniversalCodeGlassSettings } from "../../lib/appearance";
 import * as background from "../../lib/glass-background";
 import { GlassSettings } from "./glass-settings";
@@ -113,6 +114,21 @@ it("keeps an unsaved image opacity and its warning across navigation and theme c
   fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "46" } });
   expect(JSON.parse(localStorage.getItem("universal-code.glass")!)).toMatchObject({ opacity: 63, imageOpacity: 100, depth: 46 });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("catches glass changes from another window while the controls are mounting", () => {
+  initializeUniversalCodeAppearance();
+  function OtherWindow() {
+    useLayoutEffect(() => {
+      const key = "universal-code.glass";
+      localStorage.setItem(key, JSON.stringify({ depth: 87 }));
+      window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    }, []);
+    return null;
+  }
+  render(<><OtherWindow /><GlassSettings /></>);
+  expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.87");
+  expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("87");
 });
 
 it("merges only edited fields with another window's changes, even after a failed write", () => {

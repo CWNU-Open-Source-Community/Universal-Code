@@ -178,6 +178,19 @@ describe("Universal-Code appearance", () => {
     expect(document.documentElement.dataset.universalCodeGlassMode).toBe("acrylic");
   });
 
+  it("keeps the applied preferences when storage becomes unreadable before opening settings", () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
+    localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 75 }));
+    applyUniversalCodeTheme("glass");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+
+    expect(readUniversalCodeThemePreference()).toBe("glass");
+    expect(readUniversalCodeGlassSettings().depth).toBe(75);
+    applyUniversalCodeTheme("system", false);
+    expect(document.documentElement.dataset.universalCodeTheme).toBe("dark");
+    expect(readUniversalCodeThemePreference()).toBe("system");
+  });
+
   it("keeps appearance changes non-blocking when storage is unavailable", () => {
     const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("storage disabled", "SecurityError");
