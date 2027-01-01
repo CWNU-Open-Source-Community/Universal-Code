@@ -5,41 +5,47 @@ import (
 	"strings"
 )
 
-const diffContextLines = 3
+const (
+	diffContextLines = 3
+	diffBlockBytes   = 4 << 10
+)
 
-// UnifiedDiff emits one bounded unified-style hunk. It keeps generation
-// linear in file size so adversarial files cannot trigger quadratic memory use.
+// UnifiedDiff emits one unified-style hunk. It finds the changed byte ranges
+// in linear time and only materializes the patch.
 func UnifiedDiff(path string, oldText string, newText string) string {
-	oldLines := diffLines(oldText)
-	newLines := diffLines(newText)
-	prefix := commonPrefix(oldLines, newLines)
-	suffix := commonSuffix(oldLines[prefix:], newLines[prefix:])
+	prefix := commonLinePrefix(oldText, newText)
+	suffix := commonLineSuffix(oldText[prefix:], newText[prefix:])
+	oldEnd, newEnd := len(oldText)-suffix, len(newText)-suffix
 
-	contextStart := max(0, prefix-diffContextLines)
-	oldChangedEnd := len(oldLines) - suffix
-	newChangedEnd := len(newLines) - suffix
-	suffixContext := min(diffContextLines, suffix)
-	oldEnd := oldChangedEnd + suffixContext
-	newEnd := newChangedEnd + suffixContext
-	oldCount := oldEnd - contextStart
-	newCount := newEnd - contextStart
+	start := prefix
+	for i := 0; i < diffContextLines && start > 0; i++ {
+		start = strings.LastIndexByte(oldText[:start-1], '\n') + 1
+	}
+	end, trailing := oldEnd, 0
+	for line := range strings.Lines(oldText[oldEnd:]) {
+		end += len(line)
+		trailing++
+		if trailing == diffContextLines {
+			break
+		}
+	}
+	before, after := oldText[start:prefix], oldText[oldEnd:end]
+	removed, added := oldText[prefix:oldEnd], newText[prefix:newEnd]
+	startLine := strings.Count(oldText[:start], "\n")
+	contextLines := diffLineCount(before) + trailing
+	oldCount := contextLines + diffLineCount(removed)
+	newCount := contextLines + diffLineCount(added)
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "--- a/%s\n", path)
-	fmt.Fprintf(&out, "+++ b/%s\n", path)
-	fmt.Fprintf(&out, "@@ -%d,%d +%d,%d @@\n", rangeStart(contextStart, oldCount), oldCount, rangeStart(contextStart, newCount), newCount)
-	for _, line := range oldLines[contextStart:prefix] {
-		writeDiffLine(&out, ' ', line)
-	}
-	for _, line := range oldLines[prefix:oldChangedEnd] {
-		writeDiffLine(&out, '-', line)
-	}
-	for _, line := range newLines[prefix:newChangedEnd] {
-		writeDiffLine(&out, '+', line)
-	}
-	for i := 0; i < suffixContext; i++ {
-		writeDiffLine(&out, ' ', oldLines[oldChangedEnd+i])
-	}
+	// Reserve the displayed text, one prefix per row, headers and missing-LF markers.
+	payload := len(before) + len(removed) + len(added) + len(after)
+	out.Grow(payload + oldCount + newCount - contextLines + 2*len(path) + 128)
+	fmt.Fprintf(&out, "--- a/%s\n+++ b/%s\n@@ -%d,%d +%d,%d @@\n",
+		path, path, rangeStart(startLine, oldCount), oldCount, rangeStart(startLine, newCount), newCount)
+	writeDiffLines(&out, ' ', before)
+	writeDiffLines(&out, '-', removed)
+	writeDiffLines(&out, '+', added)
+	writeDiffLines(&out, ' ', after)
 	return out.String()
 }
 
@@ -47,44 +53,56 @@ func redactedChangeDiff(path string) string {
 	return fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1,1 +1,1 @@\n-[existing sensitive content omitted]\n+[replacement content retained after redaction]\n", path, path)
 }
 
-func diffLines(text string) []string {
-	if text == "" {
-		return nil
+// The shared prefix and suffix lengths are byte counts of complete physical
+// lines. Comparing blocks skips long unchanged stretches before aligning to LF.
+func commonLinePrefix(a, b string) int {
+	i, limit := 0, min(len(a), len(b))
+	for limit-i >= diffBlockBytes && a[i:i+diffBlockBytes] == b[i:i+diffBlockBytes] {
+		i += diffBlockBytes
 	}
-	// Keep the physical terminator in each line for equality and replay.
-	lines := strings.SplitAfter(text, "\n")
-	if len(lines) > 0 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
+	for i < limit && a[i] == b[i] {
+		i++
 	}
-	return lines
+	if i == len(a) && i == len(b) {
+		return i
+	}
+	return strings.LastIndexByte(a[:i], '\n') + 1
 }
 
-func writeDiffLine(out *strings.Builder, prefix byte, line string) {
-	out.WriteByte(prefix)
-	out.WriteString(line)
-	if !strings.HasSuffix(line, "\n") {
-		out.WriteString("\n\\ No newline at end of file\n")
+func commonLineSuffix(a, b string) int {
+	i, j := len(a), len(b)
+	for i >= diffBlockBytes && j >= diffBlockBytes && a[i-diffBlockBytes:i] == b[j-diffBlockBytes:j] {
+		i -= diffBlockBytes
+		j -= diffBlockBytes
 	}
+	for i > 0 && j > 0 && a[i-1] == b[j-1] {
+		i--
+		j--
+	}
+	if (i == 0 || a[i-1] == '\n') && (j == 0 || b[j-1] == '\n') {
+		return len(a) - i
+	}
+	// A matching tail can start partway through a changed line on either side.
+	_, complete, _ := strings.Cut(a[i:], "\n")
+	return len(complete)
 }
 
-func commonPrefix(a []string, b []string) int {
-	limit := min(len(a), len(b))
-	for i := 0; i < limit; i++ {
-		if a[i] != b[i] {
-			return i
+func diffLineCount(text string) int {
+	n := strings.Count(text, "\n")
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		n++
+	}
+	return n
+}
+
+func writeDiffLines(out *strings.Builder, prefix byte, text string) {
+	for line := range strings.Lines(text) {
+		out.WriteByte(prefix)
+		out.WriteString(line)
+		if !strings.HasSuffix(line, "\n") {
+			out.WriteString("\n\\ No newline at end of file\n")
 		}
 	}
-	return limit
-}
-
-func commonSuffix(a []string, b []string) int {
-	limit := min(len(a), len(b))
-	for i := 0; i < limit; i++ {
-		if a[len(a)-1-i] != b[len(b)-1-i] {
-			return i
-		}
-	}
-	return limit
 }
 
 func rangeStart(zeroBased int, count int) int {
