@@ -14,6 +14,7 @@ import type { ExecutionApprovalMode } from "./components/approval-mode-contract"
 import { applyCreationApproval } from "./creation-approval";
 import { v2FileReferenceKey, type V2FileReference } from "./components/file-context";
 import { V2Conversation } from "./components/conversation";
+import { ReplyMemoryProvider } from "./reply-memory";
 import { V2ConfirmDialog } from "./components/dialog";
 import { V2LazySurface } from "./components/lazy-surface";
 import type { HistoryRecordPosition } from "./components/history-record-browser";
@@ -349,7 +350,9 @@ export function V2Workbench({ client }: { client: APIClient }) {
   const queries = useMemo(() => scopeID ? new QueryClient({ defaultOptions: parentQueries.getDefaultOptions() })
     : parentQueries, [scopeID, client.baseURL, parentQueries]);
   return <QueryClientProvider client={queries}><V2RecoveryProvider key={JSON.stringify([scopeID, client.baseURL])} client={client} scopeID={scopeID}>
-    <FileEditDraftProvider><V2WorkbenchContent client={client} /></FileEditDraftProvider>
+    <ReplyMemoryProvider client={client}>
+      <FileEditDraftProvider><V2WorkbenchContent client={client} /></FileEditDraftProvider>
+    </ReplyMemoryProvider>
   </V2RecoveryProvider></QueryClientProvider>;
 }
 
