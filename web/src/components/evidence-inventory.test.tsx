@@ -25,7 +25,7 @@ describe("EvidenceInventory", () => {
     expect(await screen.findByText("README.md")).toBeInTheDocument();
     expect(screen.getByText(digest)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open current file README.md" }));
-    expect(onOpenSource).toHaveBeenCalledWith("README.md");
+    expect(onOpenSource).toHaveBeenCalledWith("README.md", "workspace-1");
     expect(screen.queryByText(/session message|attached by|operation key/i)).not.toBeInTheDocument();
   });
 });
