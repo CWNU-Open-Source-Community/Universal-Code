@@ -316,6 +316,63 @@ it("keeps each file draft across switches and a fresh app mount without persisti
   expect(client.createFileEditProposal).not.toHaveBeenCalled();
 });
 
+describe("leaving duplicate file tabs", () => {
+  const other = { ...source, source_handle: "C".repeat(43) };
+
+  async function editBoth(second: FileEditProposalSourceView) {
+    const client = fakeClient();
+    const close = vi.fn();
+    render(providers(client, <>
+      <div hidden><FileProposalEditor client={client} runID={source.run_id} source={source} onClose={vi.fn()} /></div>
+      <FileProposalEditor client={client} runID={second.run_id} source={second} onClose={close} />
+    </>));
+    await waitFor(() => expect(screen.getAllByLabelText("File editor")).toHaveLength(2));
+    const [first, active] = screen.getAllByLabelText("File editor");
+    fireEvent.change(active, { target: { value: "shared text" } });
+    return { client, first, close, user: userEvent.setup() };
+  }
+
+  it("saves one shared draft once even with two source handles", async () => {
+    const { client, first, close, user } = await editBoth(other);
+    expect(first).toHaveValue("shared text");
+    await user.click(screen.getByRole("button", { name: "Close file proposal editor" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByText("Save as proposal"));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(client.createFileEditProposal).toHaveBeenCalledOnce();
+    expect(dialog.textContent?.match(/a\.txt/g)).toHaveLength(1);
+    // Either tab may be the one that is about to close.
+    expect(screen.getAllByText("Pending review")).toHaveLength(2);
+    for (const editor of screen.getAllByLabelText("File editor")) expect(editor).toHaveValue("shared text");
+    fireEvent.change(first, { target: { value: "later edit" } });
+    expect(screen.queryByText("Pending review")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("File editor")[1]).toHaveValue("later edit");
+    await user.click(screen.getByRole("button", { name: "Close file proposal editor" }));
+    await user.click(screen.getByText("Discard edits"));
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Pending review")).not.toBeInTheDocument();
+    for (const editor of screen.getAllByLabelText("File editor")) expect(editor).toHaveValue(source.content);
+  });
+
+  it.each([{ run_id: "run-2" }, { workspace_id: "workspace-2" }])("keeps separate drafts for the same path in %o", async (scope) => {
+    const { client, first, close, user } = await editBoth({ ...other, ...scope });
+    expect(first).toHaveValue(source.content);
+    fireEvent.change(first, { target: { value: "shared text" } });
+    await user.click(screen.getByRole("button", { name: "Close file proposal editor" }));
+    await user.click(screen.getByText("Save as proposal"));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(vi.mocked(client.createFileEditProposal).mock.calls.map(([, body]) => body.source_handle))
+      .toEqual([source.source_handle, other.source_handle]);
+  });
+
+  it("keeps the source check when a second tab has a different base", async () => {
+    const { user, client } = await editBoth({ ...other, content: "changed", content_sha256: "f".repeat(64) });
+    await user.click(screen.getByRole("button", { name: "Close file proposal editor" }));
+    expect(screen.getByText("Save as proposal")).toBeDisabled();
+    expect(client.createFileEditProposal).not.toHaveBeenCalled();
+  });
+});
+
 it("creates a proposal before leaving and removes only that file draft", async () => {
   const client = fakeClient(); const user = userEvent.setup();
   render(providers(client, <EditorHarness client={client} />));

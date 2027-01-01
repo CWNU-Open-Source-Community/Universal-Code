@@ -77,6 +77,7 @@ export function useFileEditDraft(runID: string, source: FileEditProposalSourceVi
   // original version. Chain only this handler's own writes, preserving other windows' edits.
   let inputRef = ref;
   return {
+    draftID: JSON.stringify([key, ref?.branchID, ref?.seq]),
     draft, ref, text, persisted: state.persisted && !error, error, versions, conflict: versions.length > 1,
     headToken: state.headToken,
     resolve: (token: string, selected: DraftRef) => document.resolve(scope, token, selected),
@@ -108,10 +109,25 @@ export function useFileEditDraft(runID: string, source: FileEditProposalSourceVi
   };
 }
 
+export type FileEditReceipt = { id: string; text: string; ref: DraftRef | null };
 export type FileEditLeaveEntry = {
-  path: string; dirty: boolean; busy: boolean; canSave: boolean;
-  save: () => Promise<unknown>; keep: () => void; discard: () => void;
+  draftID?: string; path: string; dirty: boolean; busy: boolean; canSave: boolean;
+  save: () => Promise<FileEditReceipt | void>; updateReceipt?: (receipt?: FileEditReceipt) => void;
+  keep: () => void; discard: () => void;
 };
+// Each tab owns its source handle, but multiple tabs can edit one draft.
+// Keep all its guards and perform the chosen action only once per version.
+function groupDrafts(entries: RefObject<FileEditLeaveEntry>[]) {
+  const groups = new Map<string | RefObject<FileEditLeaveEntry>, RefObject<FileEditLeaveEntry>[]>();
+  for (const entry of entries) {
+    const id = entry.current.draftID ?? entry;
+    const group = groups.get(id);
+    if (group) group.push(entry);
+    else groups.set(id, [entry]);
+  }
+  return [...groups.values()];
+}
+
 type LeaveRequest = (proceed: () => void, cancel?: () => void, signal?: AbortSignal) => void;
 type LeaveContext = {
   register: (id: string, entry: RefObject<FileEditLeaveEntry>) => () => void;
@@ -163,15 +179,23 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, []);
+  const drafts = pending ? groupDrafts(pending.entries) : [];
   const choose = async (choice: "save" | "keep" | "discard") => {
     if (!pending || busy || pending.signal?.aborted) return;
     setBusy(true); setError("");
     try {
-      for (const entry of pending.entries) {
-        if (entry.current.busy) throw new Error(t("提案正在提交，请完成后再离开。", "A proposal is being submitted. Wait before leaving."));
-        if (!entry.current.dirty) continue;
-        if (choice === "save" && !entry.current.canSave) throw new Error(t("请先返回编辑器处理来源变化或过期，再保存提案。", "Resolve the changed or expired source in the editor before saving."));
-        await entry.current[choice]();
+      for (const group of drafts) {
+        if (group.some(({ current }) => current.busy)) throw new Error(t("提案正在提交，请完成后再离开。", "A proposal is being submitted. Wait before leaving."));
+        const entry = group.find(({ current }) => current.dirty);
+        if (!entry) continue;
+        if (choice === "save" && group.some(({ current }) => current.dirty && !current.canSave)) throw new Error(t("请先返回编辑器处理来源变化或过期，再保存提案。", "Resolve the changed or expired source in the editor before saving."));
+        // A save or discard clears the shared draft. All surviving tabs
+        // should show the same receipt, or clear it after a discard.
+        const peers = group.filter((peer) => peer !== entry).map((peer) => peer.current.updateReceipt);
+        const receipt = await entry.current[choice]();
+        if (receipt || choice === "discard") {
+          for (const update of peers) update?.(receipt || undefined);
+        }
         if (pending.signal?.aborted) return;
       }
       setPending(null);
@@ -186,7 +210,7 @@ export function FileEditDraftProvider({ children }: { children: ReactNode }) {
     {pending && createPortal(<div className="v2-overlay" role="presentation">
       <section className="v2-dialog file-edit-leave-dialog" aria-labelledby="file-edit-leave-title" aria-modal="true" role="dialog" ref={dialog} tabIndex={-1}>
         <header><h2 id="file-edit-leave-title">{t("处理未提交的文件修改", "Unsubmitted file edits")}</h2></header>
-        <p>{pending.entries.map(({ current }) => current.path).join("、")}</p>
+        <p>{drafts.map(([entry]) => entry.current.path).join("、")}</p>
         <p>{t("保存为提案后仍需审阅；也可以保留本机草稿，稍后继续编辑。", "Save a proposal for review, or keep a local draft to continue later.")}</p>
         {error && <p role="alert">{error}</p>}
         <footer>
@@ -209,5 +233,5 @@ export function useFileEditLeaveEntry(entry: FileEditLeaveEntry) {
   const ref = useRef(entry);
   ref.current = entry;
   useEffect(() => context?.register(id, ref), [context, id]);
-  useEffect(() => context?.notify(ref), [context, entry.canSave, entry.dirty]);
+  useEffect(() => context?.notify(ref), [context, entry.canSave, entry.dirty, entry.draftID]);
 }
