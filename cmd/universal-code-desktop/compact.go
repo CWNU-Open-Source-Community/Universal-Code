@@ -106,7 +106,14 @@ func (s *compactWindowState) apply(w compactWindow, id string, fold bool) {
 	if w.isMaximised() {
 		w.maximise(false)
 	}
-	if display, ok := w.display(); !ok || !w.move(p.restoredOn(display), p.pinned) {
+	// A successful move can still leave the window at its compact size.
+	// Allow the host to adjust the placement, but require a usable workbench.
+	restored := false
+	if d, ok := w.display(); ok && w.move(p.restoredOn(d), p.pinned) {
+		b, measured := w.bounds()
+		restored = measured && b.width >= d.pixels(desktopMinWidth) && b.height >= d.pixels(desktopMinHeight)
+	}
+	if !restored {
 		w.recover(p)
 	}
 	w.setMinimum(desktopMinWidth, desktopMinHeight)

@@ -119,7 +119,7 @@ func TestWindowCompactRestoresOnCurrentDisplay(t *testing.T) {
 }
 
 func TestWindowCompactUndoesPartialChanges(t *testing.T) {
-	for _, scenario := range []string{"unavailable", "missing monitor", "no bounds", "refused", "clamped", "monitor lost", "restore failed"} {
+	for _, scenario := range []string{"unavailable", "missing monitor", "no bounds", "refused", "clamped", "monitor lost", "restore failed", "restore clamped"} {
 		t.Run(scenario, func(t *testing.T) {
 			var state compactWindowState
 			w := newTestCompactWindow()
@@ -128,8 +128,9 @@ func TestWindowCompactUndoesPartialChanges(t *testing.T) {
 			w.disabled, w.missing, w.noBounds = scenario == "unavailable", scenario == "missing monitor", scenario == "no bounds"
 			w.refuse, w.clamp = scenario == "refused", scenario == "clamped"
 			state.apply(w, "1", true)
-			if scenario == "monitor lost" || scenario == "restore failed" {
+			if scenario == "monitor lost" || scenario == "restore failed" || scenario == "restore clamped" {
 				w.missing, w.refuse = scenario == "monitor lost", scenario == "restore failed"
+				w.clamp = scenario == "restore clamped"
 				state.apply(w, "2", false)
 				if !w.recovered {
 					t.Fatal("failed restore must use the host fallback")

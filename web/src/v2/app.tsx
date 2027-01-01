@@ -26,6 +26,7 @@ import { GlassRail } from "./components/navigator-rail-dock";
 import { V2Titlebar } from "./components/titlebar";
 import { useV2Client } from "./client-session";
 import { v2QueryKeys } from "./query-keys";
+import { useCompactWorkbench } from "./use-compact-workbench";
 import { useV2ThreadUnread } from "./use-thread-unread";
 import { registerV2RecoveredTurn, useV2RestoreTurns, useV2ThreadTurn, v2TurnFailed } from "./use-thread-turn";
 import { ProjectDialog, V2WorkspaceStart } from "./components/workspace-start";
@@ -54,7 +55,6 @@ import { useV2WebAccessDefaults } from "./web-access-defaults";
 import { useProjectlessWorkspace } from "./projectless-workspace";
 import { threadProjectID } from "./components/thread-project-dialog";
 import { useChatShortcuts } from "./chat-preferences";
-import { useCompactWorkbench } from "./use-compact-workbench";
 import { V2DraftBrowserWorkspace } from "./components/draft-browser-workspace";
 import { adoptDraftSharedBrowser, bindDraftSharedBrowser } from "./shared-browser-session";
 

@@ -1793,6 +1793,11 @@ describe("V2Conversation", () => {
       expect(dock.parentElement?.parentElement).toBe(stage);
       expect(chatColumn).not.toContainElement(dock);
       expect(stage).not.toHaveClass("is-full-view");
+      // A folded workbench keeps the dock mounted under an inert shell.
+      view.container.setAttribute("inert", "");
+      expect(fireEvent.keyDown(window, { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true })).toBe(true);
+      expect(stage).not.toHaveClass("is-full-view");
+      view.container.removeAttribute("inert");
       await user.click(within(dock).getByRole("button", { name: "进入完整视图" }));
       expect(stage).toHaveClass("is-full-view");
       expect(headerNav.closest("[inert]")).toBe(chatColumn);

@@ -47,9 +47,11 @@ let requested: DesktopWindowMaterial | undefined;
 let stopListening: (() => void) | undefined;
 let awaitingMaterial = false;
 
-// Wails schedules handlers independently. Keep the order across webview reloads.
+// Wails keeps the last request across WebView reloads. Use the browser's
+// monotonic clock so setting the system time back can't strand a folded window.
 function nextWindowRequestID(): string {
-  lastID = Math.max(lastID + 1, Date.now() * 1000);
+  const now = performance.timeOrigin + performance.now();
+  lastID = Math.max(lastID + 1, Math.floor((Number.isFinite(now) ? now : Date.now()) * 1000));
   return String(lastID);
 }
 

@@ -66,3 +66,22 @@ it.each(["browser", "missing", "disconnected"])("folds in place with a %s runtim
   unmount();
   if (kind !== "disconnected") expect(send).not.toHaveBeenCalled();
 });
+
+it("can restore a folded host after a WebView reload and a backwards clock correction", async () => {
+  const send = desktop();
+  const start = 1_800_000_000_000;
+  const wall = vi.spyOn(Date, "now").mockReturnValue(start + 5000);
+  const origin = vi.spyOn(performance, "timeOrigin", "get").mockReturnValue(start);
+  const elapsed = vi.spyOn(performance, "now").mockReturnValue(5000);
+  vi.resetModules();
+  (await import("../lib/desktop-window")).setDesktopWindowCompact(true);
+  // A new document starts its elapsed clock at zero. The Go host still
+  // remembers the previous document's last request.
+  wall.mockReturnValue(start - 3_600_000);
+  origin.mockReturnValue(start + 5100);
+  elapsed.mockReturnValue(0.25);
+  vi.resetModules();
+  (await import("../lib/desktop-window")).setDesktopWindowCompact(false);
+  const [fold, restore] = send.mock.calls.map(([, id]) => BigInt(id));
+  expect(restore).toBeGreaterThan(fold!);
+});
