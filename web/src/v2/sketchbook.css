@@ -111,7 +111,7 @@
   .v2-assistant-turn :not(pre) > code { color: var(--v2-accent); background: var(--v2-control-hover); }
   .explorer-file-lines { border-radius: 9px; }
   .explorer-file-line.is-highlighted, .explorer-line-number.is-highlighted { background: var(--universal-code-sketch-wash); }
-  .explorer-line-number.is-highlighted {
+  .v2-file-drawer-body .explorer-line-number.is-highlighted {
     box-shadow: inset 3px 0 var(--universal-code-sketch-line), 6px 0 var(--universal-code-surface-solid);
   }
 
