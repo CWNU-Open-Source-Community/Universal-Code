@@ -39,33 +39,44 @@ function terminalRuns(items: ThreadTranscriptItemView[]) {
 }
 
 function mergeItems(previous: ThreadTranscriptItemView[], incoming: ThreadTranscriptItemView[]) {
-  const items = new Map(previous.map((item) => [identity(item), item]));
+  if (!incoming.length) return previous;
+  return mergedPages([{ items: incoming }], previous);
+}
+
+function mergedPages(newestFirst: Pick<TranscriptPage, "items">[], previous: ThreadTranscriptItemView[] = []) {
+  const items = new Map<string, ThreadTranscriptItemView>();
+  for (const item of previous) items.set(identity(item), item);
   let changed = false;
-  for (const item of incoming) {
-    const key = identity(item);
-    const current = items.get(key);
-    const next = current ? replaceEqualDeep(current, item) : item;
-    if (next !== current) { items.set(key, next); changed = true; }
+  // Newer windows win on overlap. Insert oldest first to preserve the
+  // original tie order even when a newer projection replaces a record.
+  for (let i = newestFirst.length - 1; i >= 0; i--) {
+    for (const item of newestFirst[i].items) {
+      const key = identity(item);
+      const current = items.get(key);
+      const next = current ? replaceEqualDeep(current, item) : item;
+      if (next !== current) { items.set(key, next); changed = true; }
+    }
   }
   return changed ? [...items.values()].sort(compare) : previous;
 }
 
-function mergedPages(pages: TranscriptPage[]) {
-  return mergeItems([], pages.slice().reverse().flatMap((page) => page.items));
+function visibleItems(pages: TranscriptPage[], removed: Set<string>) {
+  const items = mergedPages(pages);
+  return removed.size ? items.filter((item) => !removed.has(identity(item))) : items;
 }
 
 function updateItems(items: ThreadTranscriptItemView[], fresh: Map<string, ThreadTranscriptItemView>, removed: Set<string>) {
-  let changed = false;
-  const next: ThreadTranscriptItemView[] = [];
-  for (const item of items) {
+  let next: ThreadTranscriptItemView[] | undefined;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
     const key = identity(item);
-    if (removed.has(key)) { changed = true; continue; }
+    if (removed.has(key)) { next ??= items.slice(0, i); continue; }
     const replacement = fresh.get(key);
     const value = replacement ? replaceEqualDeep(item, replacement) : item;
-    if (value !== item) changed = true;
-    next.push(value);
+    if (value !== item) next ??= items.slice(0, i);
+    next?.push(value);
   }
-  return changed ? next : items;
+  return next ?? items;
 }
 
 export function useV2ThreadTranscript(client: APIClient, threadID: string, { refetchInterval = false }: TranscriptOptions = {}) {
@@ -111,9 +122,12 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         // record first seen in the moving head acquires a stable cursor the first
         // time a bridge/targeted read finds it outside the newest source page.
         for (const data of [previous, history]) data?.pages.forEach((page, index) => {
-          for (const item of page.items) if (!removed.has(identity(item)) && isMutable(item, finishedRuns) &&
-            !mutableCursors[identity(item)] && data.pageParams[index]) {
-            mutableCursors[identity(item)] = data.pageParams[index];
+          const pinned = data.pageParams[index];
+          if (!pinned) return;
+          for (const item of page.items) {
+            if (!isMutable(item, finishedRuns)) continue;
+            const key = identity(item);
+            if (!removed.has(key) && !mutableCursors[key]) mutableCursors[key] = pinned;
           }
         });
         const round: Observation[] = [];
@@ -162,12 +176,11 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
           cursor = next;
         }
 
-        const observedIDs = new Set(round.flatMap(({ page }) => page.items.map(identity)));
         const targets = new Map<string, ThreadTranscriptItemView[]>();
         for (const item of mutable) {
           const key = identity(item);
           const pinned = mutableCursors[key];
-          if (observedIDs.has(key) || !pinned || covered.has(key)) continue;
+          if (!pinned || covered.has(key)) continue;
           const items = targets.get(pinned) ?? [];
           items.push(item); targets.set(pinned, items);
         }
@@ -181,14 +194,16 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
           for (const item of items) covered.add(identity(item));
         }
         const incoming = mergedPages(round.map(({ page }) => page));
-        const incomingIDs = new Set(incoming.map(identity));
-        for (const id of incomingIDs) removed.delete(id);
+        const fresh = new Map<string, ThreadTranscriptItemView>();
+        for (const item of incoming) {
+          const key = identity(item);
+          fresh.set(key, item);
+          removed.delete(key);
+        }
         for (const item of mutable) {
           const key = identity(item);
-          if (covered.has(key) && !incomingIDs.has(key)) removed.add(key);
-          else if (incomingIDs.has(key)) removed.delete(key);
+          if (covered.has(key) && !fresh.has(key)) removed.add(key);
         }
-        const fresh = new Map(incoming.map((item) => [identity(item), item]));
         const first = previous?.pages[0];
         const emptyStart: boolean = Boolean(previous && !newest && mutable.length === 0);
         resetEmptyHistory ||= emptyStart;
@@ -200,8 +215,12 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
           const items = updateItems(page.items, fresh, removed);
           return items === page.items ? page : { ...page, items };
         });
-        const finalCached = mergedPages([firstPage, ...remaining, ...(history?.pages ?? [])])
-          .filter((item) => !removed.has(identity(item)));
+        const pages = firstPage === first && remaining.every((page, index) => page === previous!.pages[index + 1])
+          ? previous!.pages : [firstPage, ...remaining];
+        // Both passes read the same history snapshot. An unchanged head can
+        // reuse the first merge unless the visibility of records may differ.
+        const finalCached = pages === previous?.pages && !removed.size && !previous.suppressedIDs?.length
+          ? cached : visibleItems([...pages, ...(history?.pages ?? [])], removed);
         const finalFinishedRuns = new Set([...finishedRuns, ...newlyFinishedRuns, ...terminalRuns(finalCached)]);
         // A tool segment can temporarily suppress queued input, then bind it
         // back to this exact original identity at final commit. Keep tracking its
@@ -209,18 +228,21 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
         const hiddenMutable = mutable.filter((item) => removed.has(identity(item)) && item.source === "operator" &&
           item.kind === "operator_input" && item.status === "pending" && !finalFinishedRuns.has(item.run_id));
         const finalMutable = [...finalCached.filter((item) => isMutable(fresh.get(identity(item)) ?? item, finalFinishedRuns)), ...hiddenMutable];
+        const nextCursors = Object.fromEntries<string>(finalMutable.map((item) => {
+          const id = identity(item);
+          return [id, mutableCursors[id] ?? ""];
+        }));
         result = {
-          pages: firstPage === first && remaining.every((page, index) => page === previous!.pages[index + 1])
-            ? previous!.pages : [firstPage, ...remaining],
+          pages,
           pageParams: emptyStart ? [""] : previous?.pageParams ?? [""],
-          mutableCursors: Object.fromEntries(finalMutable.map((item) => [identity(item), mutableCursors[identity(item)] ?? ""])),
+          mutableCursors: nextCursors,
           hiddenMutable,
           suppressedIDs: [...removed],
           headCursor: round[0].page.page.next_cursor,
           latestMutableIDs: [...new Set([
             ...round[0].page.items.filter((item) => isMutable(item, finalFinishedRuns)).map(identity),
             ...(previous?.headCursor === round[0].page.page.next_cursor ? previous?.latestMutableIDs ?? [] : []),
-          ])].filter((id) => finalMutable.some((item) => identity(item) === id)),
+          ])].filter((id) => Object.prototype.hasOwnProperty.call(nextCursors, id)),
           settledRuns: [...finalFinishedRuns],
         };
         observations.push(...round);
@@ -300,7 +322,7 @@ export function useV2ThreadTranscript(client: APIClient, threadID: string, { ref
   } : undefined, [head.data?.pages, head.data?.pageParams, older.data]);
   const items = useMemo(() => {
     const suppressed = new Set(head.data?.suppressedIDs);
-    return mergedPages(data?.pages ?? []).filter((item) => !suppressed.has(identity(item)));
+    return visibleItems(data?.pages ?? [], suppressed);
   }, [data?.pages, head.data?.suppressedIDs]);
   const hasNextPage = older.data ? older.hasNextPage : Boolean(head.data?.pages.at(-1)?.page.next_cursor);
   const refetch = useCallback(({ refreshMutable = false, throwOnError = false }: TranscriptRefetchOptions = {}) => {
