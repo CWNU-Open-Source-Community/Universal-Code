@@ -281,7 +281,7 @@ export function V2WorkspaceDock({
   const collapseButtonRef = useRef<HTMLButtonElement>(null);
   const addAnchorRef = useRef<HTMLDivElement>(null);
   const addTriggerRef = useRef<HTMLButtonElement>(null);
-  const tabTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const closingTab = useRef<{ scope: string; id: string } | null>(null);
   const [openMenu, setOpenMenu] = useState<WorkspaceMenu | null>(null);
   const [browserTabTarget, setBrowserTabTarget] = useState<HTMLDivElement | null>(null);
   const [previewNavigation, setPreviewNavigation] = useState<{ url: string; scope: string; runID: string }>();
@@ -337,6 +337,21 @@ export function V2WorkspaceDock({
     trapFocus: !docked && panelVisible,
     returnFocusRef: modalOpener,
   });
+  // Restore focus when the close is committed. A later animation frame could
+  // steal keystrokes from an editor the user has already focused.
+  useLayoutEffect(() => {
+    const closing = closingTab.current;
+    if (!closing) return;
+    if (!panelVisible || closing.scope !== scopeKey) {
+      closingTab.current = null;
+      return;
+    }
+    if (state.tabs.some((tab) => tab.id === closing.id)) return;
+    closingTab.current = null;
+    if (document.activeElement === document.body) {
+      dialogRef.current?.querySelector<HTMLElement>('.v2-workspace-tablist [role="tab"][aria-selected="true"]')?.focus();
+    }
+  }, [dialogRef, panelVisible, scopeKey, state.tabs]);
   useLayoutEffect(() => {
     if (!docked && panelVisible && document.activeElement === document.body) {
       collapseButtonRef.current?.focus({ preventScroll: true });
@@ -461,20 +476,14 @@ export function V2WorkspaceDock({
 
   const handleCloseTab = (tab: WorkspaceTab) => {
     const performClose = () => {
-      const index = state.tabs.findIndex((item) => item.id === tab.id);
-      if (index === -1) return;
+      if (!state.tabs.some((item) => item.id === tab.id)) return;
       if (state.tabs.length === 1) {
         closeWorkspaceTab(threadID, tab.id);
         onCollapse();
         return;
       }
-      const nextFocusID = tab.id === activeTab.id
-        ? (state.tabs[index + 1]?.id ?? state.tabs[index - 1]?.id ?? null)
-        : activeTab.id;
+      closingTab.current = { scope: scopeKey, id: tab.id };
       closeWorkspaceTab(threadID, tab.id);
-      if (nextFocusID) {
-        requestAnimationFrame(() => tabTriggerRefs.current.get(nextFocusID)?.focus());
-      }
     };
     if (tab.kind === "file") {
       leaveFileEdit(performClose);
@@ -533,10 +542,6 @@ export function V2WorkspaceDock({
                     }}
                     onClick={() => handleSelectTab(tab.id)}
                     onKeyDown={sharedWorkspaceTabKey}
-                    ref={(node) => {
-                      if (node) tabTriggerRefs.current.set(tab.id, node);
-                      else tabTriggerRefs.current.delete(tab.id);
-                    }}
                     role="tab"
                     tabIndex={isActive ? 0 : -1}
                     title={tooltip}
