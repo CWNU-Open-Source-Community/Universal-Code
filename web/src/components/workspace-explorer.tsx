@@ -352,6 +352,7 @@ const SourceLines = memo(function SourceLines({ content, lines, path, highlightL
   }, [content, language, highlight]);
   const tokens = useMemo(() => highlight?.(content, language), [content, language, highlight]);
   const grouped = lines.length > sourceRowsPerGrid;
+  const gutter = grouped ? { "--explorer-number-width": `${String(lines.length).length}ch` } as React.CSSProperties : undefined;
   const grids = [];
   for (let start = 0; start < lines.length; start += sourceRowsPerGrid) {
     const rows = grouped ? lines.slice(start, start + sourceRowsPerGrid) : lines;
@@ -377,7 +378,7 @@ const SourceLines = memo(function SourceLines({ content, lines, path, highlightL
     </div>);
   }
   return <div className="explorer-file-lines" ref={reader}>
-    <div className={`explorer-source-body${grouped ? " is-grouped" : ""}`}>{grids}</div>
+    <div className={`explorer-source-body${grouped ? " is-grouped" : ""}`} style={gutter}>{grids}</div>
   </div>;
 });
 

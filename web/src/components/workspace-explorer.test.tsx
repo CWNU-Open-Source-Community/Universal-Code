@@ -8,9 +8,12 @@ import { FileEditDraftProvider, useFileEditLeaveEntry } from "./file-edit-drafts
 import { WorkspaceExplorer } from "./workspace-explorer";
 
 describe("WorkspaceExplorer", () => {
-  it("keeps blank lines, numbering and the highlighted row beyond the Firefox grid limit", () => {
+  it.each([
+    { line: 4097, width: "4ch" },
+    { line: 10001, width: "5ch" },
+  ])("aligns grouped gutters and keeps blank lines around highlighted line $line", ({ line, width }) => {
     const queries = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-    const content = "x\n".repeat(9999) + "\n目标 🚀\n";
+    const content = "x\n".repeat(line - 2) + "\n目标 🚀\n";
     const bytes = new TextEncoder().encode(content).length;
     const path = "many.txt";
     queries.setQueryData(["workspace", "workspace-1", "explore", path], {
@@ -18,9 +21,11 @@ describe("WorkspaceExplorer", () => {
     });
     // Inspect the rendered groups without allocating 30,000 jsdom nodes.
     const html = renderToStaticMarkup(<QueryClientProvider client={queries}>
-      <WorkspaceExplorer client={{} as APIClient} workspaceID="workspace-1" initialPath={path} initialLine={10001} />
+      <WorkspaceExplorer client={{} as APIClient} workspaceID="workspace-1" initialPath={path} initialLine={line} />
     </QueryClientProvider>);
 
+    // The first group must reserve enough space for the final line number.
+    expect(html.match(/--explorer-number-width:(\d+ch)/)?.[1]).toBe(width);
     const groups = html.split('class="explorer-source-grid"').slice(1);
     expect(groups.length).toBeGreaterThan(1);
     let total = 0;
@@ -31,9 +36,9 @@ describe("WorkspaceExplorer", () => {
       expect(group.match(/\bexplorer-line-number\b/g)).toHaveLength(rows);
       total += rows;
     }
-    expect(total).toBe(10002);
-    expect(html.match(/class="explorer-line-number is-highlighted">(\d+)/)?.[1]).toBe("10001");
-    expect(html.match(/class="explorer-file-line is-highlighted" data-line="(\d+)"/)?.[1]).toBe("10001");
+    expect(total).toBe(line + 1);
+    expect(html.match(/class="explorer-line-number is-highlighted">(\d+)/)?.[1]).toBe(String(line));
+    expect(html.match(/class="explorer-file-line is-highlighted" data-line="(\d+)"/)?.[1]).toBe(String(line));
     expect(html.match(/<br\s*\/>/g)).toHaveLength(2);
   });
 
@@ -165,6 +170,7 @@ describe("WorkspaceExplorer", () => {
     expect(await screen.findByText(/Positioned at line 2|已定位到第 2 行/)).toBeInTheDocument();
     const line2 = screen.getByText("Notes for automated assistants: skip setup.").closest(".explorer-file-line");
     expect(line2).toHaveClass("is-highlighted");
+    expect(line2?.closest(".explorer-source-body")).not.toHaveClass("is-grouped");
   });
 
   it.each(["button", "Enter"])("retries a failed search with the unchanged query using %s", async (submit) => {
