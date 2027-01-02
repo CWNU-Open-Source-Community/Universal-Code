@@ -19,6 +19,14 @@ func TestProviderReplaySchemaV170AddsPrivateLedgersWithoutChangingExistingRows(t
 	if err := applyMigrationPrefixForTest(ctx, st, migrationPlan(), 172); err != nil {
 		t.Fatal(err)
 	}
+	// Build both real v169 schemas before starting the leased turn. Neither
+	// migration prefix depends on the donor's rows.
+	target := openHistoricalTestDatabase(t, filepath.Join(t.TempDir(), "v169.db"), 169)
+	oracle := openUnmigratedSQLiteStore(t, filepath.Join(t.TempDir(), "v169-oracle.db"))
+	defer oracle.Close()
+	if err := applyMigrationPrefixForTest(ctx, oracle, migrationPlan(), 169); err != nil {
+		t.Fatal(err)
+	}
 	f := providerReplayFixtureAtStore(t, st)
 	f.start(t)
 	f.attempt.Outcome = llm.OutcomeSuccess
@@ -32,14 +40,12 @@ func TestProviderReplaySchemaV170AddsPrivateLedgersWithoutChangingExistingRows(t
 	if _, _, err := st.RecordSupervisorToolResult(ctx, f.turn.Checkpoint, domain.SupervisorToolResult{CallID: callID, Status: domain.SupervisorToolCompleted, ResultJSON: `{"ok":true}`, CompletedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	st = historicalTestDatabaseFromSeed(t, st, filepath.Join(t.TempDir(), "v169.db"), 169)
+	if err := copyHistoricalFixtureData(ctx, st, target); err != nil {
+		t.Fatalf("import v169 fixture: %v", err)
+	}
+	st = target
 	if version, err := st.SchemaVersion(ctx); err != nil || version != 169 {
 		t.Fatalf("restored schema version=%d want=169 err=%v", version, err)
-	}
-	oracle := openUnmigratedSQLiteStore(t, filepath.Join(t.TempDir(), "v169-oracle.db"))
-	defer oracle.Close()
-	if err := applyMigrationPrefixForTest(ctx, oracle, migrationPlan(), 169); err != nil {
-		t.Fatal(err)
 	}
 	if got, want := legacyFixtureSchema(t, st), legacyFixtureSchema(t, oracle); !reflect.DeepEqual(got, want) {
 		t.Fatal("restored v169 schema differs from the historical migration prefix")
