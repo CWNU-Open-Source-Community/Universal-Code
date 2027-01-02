@@ -90,7 +90,7 @@ func (m *Model) layoutFor(focus focusArea) sessionLayout {
 }
 
 // messageScroll counts wrapped rows from the bottom. History is ordered by
-// durable ID. With the old tail still present, only wrap the new suffix.
+// durable ID. Only wrap the appended suffix when the reading anchor is intact.
 func (m *Model) retainMessageScroll(next []session.Message) {
 	if m.messageScroll == 0 || len(m.messages) == 0 {
 		return
@@ -124,6 +124,21 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 		m.messageScroll = 0
 		return
 	}
+	// Keeping the old tail ID does not prove the rows below the reader are
+	// unchanged: a same-session replacement can drop or rewrap an interior
+	// message. Each message has at least one row, so at most scroll+1 tail
+	// messages cover the lowest visible row. Avoid rewrapping this suffix
+	// when its display inputs match; unchanged polls never count it twice.
+	for n := 0; n < len(m.messages) && n <= m.messageScroll; n++ {
+		if n >= start {
+			break // Every retained row matched; only an old prefix was trimmed.
+		}
+		old, cur := m.messages[len(m.messages)-1-n], next[start-1-n]
+		if old.ID != cur.ID || old.Role != cur.Role || old.Content != cur.Content {
+			m.preserveVisibleMessage(next)
+			return
+		}
+	}
 	if start == len(next) {
 		return
 	}
@@ -134,9 +149,9 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 	}
 }
 
-// preserveVisibleMessage runs only for a partially replaced tail: an ID
-// survived, but it need not be an ID the reader could see. Keep a surviving
-// visible row at its old screen position. If none survives, retain the offset.
+// A replaced history has a shared ID, but it need not be an ID the reader
+// could see. Keep a surviving visible row at its old screen position.
+// If none survives, retain the offset.
 func (m *Model) preserveVisibleMessage(next []session.Message) {
 	pane := m.layout().messages
 	if pane.rows == 0 {

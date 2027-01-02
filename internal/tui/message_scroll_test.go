@@ -191,3 +191,113 @@ func TestMessageScrollAnchorsPartialTailReplacement(t *testing.T) {
 		}
 	})
 }
+
+// Both scroll accounting and suffix rendering must use the same grapheme-aware
+// row boundaries after appending or replacing the tail of an in-memory history.
+func TestMessageScrollUsesRenderedGraphemeRows(t *testing.T) {
+	for _, size := range [][2]int{{24, 10}, {80, 24}, {132, 30}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			m := Model{width: size[0], height: size[1], focus: focusInput}
+			width, height := m.layout().messages.inner()
+			for i := 1; i <= 40; i++ {
+				m.messages = append(m.messages, session.Message{
+					ID: int64(i), Role: "user", Content: fmt.Sprintf("line-%02d", i),
+				})
+			}
+			const anchor = 28
+			m.messages[anchor-1].Content = strings.Repeat("e", width-len("user: ")) + " \u0301q"
+			m.messageScroll = len(m.messages) - anchor
+			visible := func() []string { return strings.Split(m.renderMessages(width, height), "\n")[1:] }
+			want := slices.Clone(visible())
+			if len(want) == 0 || want[len(want)-1] != " \u0301q" {
+				t.Fatalf("decorated break space is no longer the last visible row: %q", want)
+			}
+			check := func(next []session.Message) {
+				t.Helper()
+				for range 2 { // A repeated snapshot must not count the suffix again.
+					m.retainMessageScroll(next)
+					m.messages = next
+					if got := visible(); !slices.Equal(got, want) {
+						t.Fatalf("viewport moved from %q to %q", want, got)
+					}
+				}
+			}
+			// Remove both the old prefix and tail; replace the tail with a long
+			// rule and keycaps that need the same row budget as the renderer.
+			next := append(slices.Clone(m.messages[3:38]),
+				session.Message{ID: 41, Role: "user", Content: strings.Repeat("-", 4096)},
+				session.Message{ID: 42, Role: "user", Content: strings.Repeat("1️⃣", width+1)})
+			check(next)
+			check(append(slices.Clone(next), session.Message{ID: 43, Role: "user", Content: "latest"}))
+			m.ScrollMessages(-10000)
+			if rows := visible(); m.messageScroll != 0 || rows[len(rows)-1] != "user: latest" {
+				t.Fatalf("lost bottom follow: scroll=%d rows=%q", m.messageScroll, rows)
+			}
+		})
+	}
+}
+
+func TestMessageScrollRetainedTailWithInteriorChanges(t *testing.T) {
+	for _, change := range []string{"remove", "remove and append", "replace", "rewrap"} {
+		t.Run(change, func(t *testing.T) {
+			m := Model{width: 80, height: 10, focus: focusInput, messageScroll: 8}
+			for i := 1; i <= 20; i++ {
+				m.messages = append(m.messages, session.Message{
+					ID: int64(2 * i), Role: "user", Content: fmt.Sprintf("row-%02d", i),
+				})
+			}
+			width, height := m.layout().messages.inner()
+			visible := func() []string { return strings.Split(m.renderMessages(width, height), "\n")[1:] }
+			want := []string{"user: row-10", "user: row-11", "user: row-12"}
+			if got := visible(); !slices.Equal(got, want) {
+				t.Fatalf("unexpected initial viewport: %q", got)
+			}
+			next := slices.Clone(m.messages)
+			switch change {
+			case "remove", "remove and append":
+				next = slices.Delete(next, 17, 18)
+				if change == "remove and append" {
+					next = append(next, session.Message{ID: 42, Role: "user", Content: "row-21"})
+				}
+			case "replace":
+				next[17].ID++ // same count, endpoints and order, different row below the reader
+				next[17].Content = strings.Repeat("-", 300)
+			case "rewrap":
+				next[17].Content = strings.Repeat("2️⃣", width+1)
+			}
+			for range 2 {
+				m.retainMessageScroll(next)
+				m.messages = next
+				if got := visible(); !slices.Equal(got, want) {
+					t.Fatalf("viewport moved from %q to %q", want, got)
+				}
+			}
+		})
+	}
+}
+
+func TestMessageScrollTrimmedVisiblePrefixClampsToSurvivors(t *testing.T) {
+	m := Model{width: 80, height: 10, focus: focusInput, messageScroll: 7}
+	msg := func(id int) session.Message {
+		return session.Message{ID: int64(id), Role: "user", Content: fmt.Sprintf("row-%02d", id)}
+	}
+	for i := 1; i <= 10; i++ {
+		m.messages = append(m.messages, msg(i))
+	}
+	width, height := m.layout().messages.inner()
+	visible := func() []string { return strings.Split(m.renderMessages(width, height), "\n")[1:] }
+	if got := visible(); !slices.Equal(got, []string{"user: row-01", "user: row-02", "user: row-03"}) {
+		t.Fatalf("unexpected initial viewport: %q", got)
+	}
+	next := slices.Clone(m.messages[5:]) // The entire visible prefix disappeared.
+	for i := 11; i <= 23; i++ {
+		next = append(next, msg(i))
+	}
+	for range 2 {
+		m.retainMessageScroll(next)
+		m.messages = next
+		if got := visible(); !slices.Equal(got, []string{"user: row-06", "user: row-07", "user: row-08"}) {
+			t.Fatalf("expected earliest surviving rows, got %q", got)
+		}
+	}
+}
