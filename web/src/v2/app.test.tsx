@@ -451,6 +451,42 @@ describe("V2Workbench resource navigation", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "归档这个对话？" })).not.toBeInTheDocument());
   });
 
+  it("reconfirms an archive using the refreshed second pin page without opening that thread", async () => {
+    window.history.replaceState({}, "", `#/threads/${createdThread.id}`);
+    const client = navigationClient();
+    const user = userEvent.setup();
+    const first = { ...createdThread, id: "first-pin", pinned: true, title: "First pin", version: 9 };
+    const target = { ...createdThread, id: "older-pin", pinned: true, title: "Older pin" };
+    let latest = target;
+    vi.mocked(client.getPage).mockImplementation(async (path, query, cursor) => {
+      const pins = path === "/threads" && query?.pinned;
+      return {
+        items: pins ? [cursor ? latest : first] : path === "/workspaces" ? [workspace] : [createdThread],
+        page: { limit: 100, next_cursor: pins && !cursor ? "older" : undefined }, requestID: path,
+      } as never;
+    });
+    vi.mocked(client.transitionThread).mockImplementationOnce(async () => {
+      latest = { ...target, version: 2 };
+      throw new APIRequestError("Thread lifecycle version changed", "CONFLICT", 409);
+    }).mockResolvedValueOnce({ version: "thread_lifecycle.v1", capability_grant: false,
+      thread: { ...target, status: "archived", pinned: false, composer_state: "unavailable",
+        archived_at: "2026-08-30T00:00:00Z", version: 3 } });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2Workbench client={client} /></QueryClientProvider>);
+    await user.click(await screen.findByRole("button", { name: "加载更多置顶聊天" }));
+    await user.click(await screen.findByRole("button", { name: "Older pin 聊天选项" }));
+    await user.click(screen.getByRole("menuitem", { name: "归档 Older pin" }));
+    const dialog = within(screen.getByRole("dialog", { name: "归档这个对话？" }));
+    await user.click(dialog.getByRole("button", { name: "归档" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("对话状态已变化");
+    expect(client.transitionThread).toHaveBeenCalledTimes(1);
+    await user.click(dialog.getByRole("button", { name: "归档" }));
+    expect(client.transitionThread).toHaveBeenLastCalledWith(target.id, "archive",
+      { version: "thread_lifecycle.v1", expected_version: 2 }, expect.any(String));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "归档这个对话？" })).not.toBeInTheDocument());
+    expect(window.location.hash).toBe(`#/threads/${createdThread.id}`);
+  });
+
   it("keeps a restored manual unread marker until an explicit sidebar click, including the current chat", async () => {
     const scope = `ds1_${"9".repeat(64)}`;
     useConnectionStore.getState().setHealth({ status: "ok", api_version: "api.v1", app_version: "fixture", schema_version: 216, data_store_id: scope });

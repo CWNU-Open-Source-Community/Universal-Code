@@ -181,7 +181,7 @@ export function V2Sidebar({ threads, workspaces, selectedThreadID, searchOpen, o
   }, [activeProjectFilter, pinnedProjects, workspaces]);
 
   const pinsQuery = useInfiniteQuery({
-    queryKey: ["v2", "threads", "active", "pinned", executionFilter],
+    queryKey: v2QueryKeys.pinnedThreads(executionFilter),
     queryFn: ({ signal, pageParam }) => client!.getPage<ThreadView>("/threads", {
       status: "active", pinned: true, limit: 100, ...(executionFilter ? { execution_state: executionFilter } : {}),
     }, pageParam, signal),
