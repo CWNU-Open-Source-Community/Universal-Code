@@ -54,8 +54,11 @@ export function useFileEditDraft(runID: string, source: FileEditProposalSourceVi
   let versions: Array<{ ref: DraftRef; draft: FileDraft }> = [];
   try {
     draft = decodeDraft(state.snapshot.text);
+    // The selected draft usually appears among the heads. Copy its validated
+    // fields for identical text, decoding nested extensions separately to avoid aliasing.
+    const selected = draft && Object.values(draft).every((field) => typeof field !== "object") ? draft : null;
     versions = state.heads.flatMap((head) => {
-      const value = decodeDraft(head.snapshot.text);
+      const value = selected && head.snapshot.text === state.snapshot.text ? { ...selected } : decodeDraft(head.snapshot.text);
       return value ? [{ ref: head.ref, draft: value }] : [];
     });
     // A settlement is an empty descendant of only the sent version. Prefer

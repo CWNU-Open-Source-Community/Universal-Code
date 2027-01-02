@@ -64,6 +64,38 @@ it.each(["newer draft B", "older draft A"])("preserves another window's version 
   expect(reopened.result.current.persisted).toBe(true);
 });
 
+it("decodes identical head text once per render while keeping both versions independent", async () => {
+  const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  const second = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  await act(async () => first.result.current.change("same draft 📝"));
+  await act(async () => second.result.current.change("same draft 📝"));
+  const { result, rerender } = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  const raw = JSON.stringify(result.current.draft);
+  const parse = vi.spyOn(JSON, "parse");
+  try {
+    rerender();
+    expect(parse.mock.calls.filter(([text]) => text === raw)).toHaveLength(1);
+  } finally { parse.mockRestore(); }
+  const { draft, versions, conflict } = result.current;
+  expect(conflict).toBe(true);
+  expect(versions).toHaveLength(2);
+  expect(versions[0].ref).not.toEqual(versions[1].ref);
+  expect(new Set([draft, versions[0].draft, versions[1].draft]).size).toBe(3);
+});
+
+it("keeps nested fields from a migrated draft independent of its matching version", async () => {
+  const stored = renderHook(() => useV2RecoveryStore(), { wrapper: draftWindow() });
+  stored.result.current!.write(`file-edit-draft:${JSON.stringify([source.workspace_id, "run-1", source.path])}`, {
+    version: 1, base: source.content, baseSHA256: source.content_sha256, text: "legacy", extra: { notes: ["first"] },
+  });
+  const { result } = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  await act(async () => result.current.change("updated"));
+  const { draft, versions } = result.current;
+  expect(draft).toMatchObject({ text: "updated", extra: { notes: ["first"] } });
+  expect(versions[0].draft).toEqual(draft);
+  expect(Reflect.get(versions[0].draft, "extra")).not.toBe(Reflect.get(draft!, "extra"));
+});
+
 it("settles the captured version after a storage notification and retains later edits with the same text", async () => {
   const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
   await act(async () => first.result.current.change("submitted text"));

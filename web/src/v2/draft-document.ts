@@ -60,6 +60,21 @@ const MEMORY_ONLY = "当前连接无法持久保存草稿；内容仅保留在�
 const RECENT_UI_VERSIONS = 8;
 const empty = (): DraftSnapshot => ({ text: "", files: [], images: [] });
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+// The text is immutable and a file draft can contain both the original and
+// proposed file. Copy the mutable metadata without serializing the text again.
+function cloneSnapshot(value: DraftSnapshot): DraftSnapshot {
+  const copy = clone({ ...value, text: "" });
+  copy.text = value.text;
+  return copy;
+}
+
+function cloneBranch(value: Branch): Branch {
+  const copy = clone({ ...value, snapshot: { ...value.snapshot, text: "" } });
+  copy.snapshot.text = value.snapshot.text;
+  return copy;
+}
+
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const id = (value: unknown): value is string => typeof value === "string" && /^[\w.-]{1,256}$/u.test(value);
 const seq = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
@@ -127,7 +142,7 @@ export class DraftDocument {
     let current = this.sessions.get(key);
     if (!current) {
       if (legacy !== undefined && !validDraftSnapshot(legacy, scope.workspaceID)) throw new Error(INVALID);
-      current = { scope: clone(scope), legacy: clone(legacy ?? empty()), records: new Map(), versions: new Map(),
+      current = { scope: clone(scope), legacy: cloneSnapshot(legacy ?? empty()), records: new Map(), versions: new Map(),
         unsaved: new Map(), selected: null, epoch: null, error: null };
       this.sessions.set(key, current);
     }
@@ -147,7 +162,7 @@ export class DraftDocument {
         }
         const current = session.records.get(value.branchID);
         if (current && current.seq === value.seq && JSON.stringify(current) !== JSON.stringify(value)) throw new Error(INVALID);
-        if (!current || value.seq > current.seq) session.records.set(value.branchID, clone(value));
+        if (!current || value.seq > current.seq) session.records.set(value.branchID, cloneBranch(value));
         this.remember(session, value);
       }
       session.error = null;
@@ -155,7 +170,7 @@ export class DraftDocument {
   }
 
   private remember(session: Session, branch: Branch): void {
-    session.versions.set(refKey(branchRef(branch)), clone(branch));
+    session.versions.set(refKey(branchRef(branch)), cloneBranch(branch));
     // Persistent branch heads are never pruned. Only superseded, in-memory UI
     // versions expire; otherwise typing a long draft retains every text prefix.
     // Captures own their snapshot/vector and do not depend on this cache.
@@ -186,8 +201,8 @@ export class DraftDocument {
     }
     const selected = session.selected ? session.versions.get(refKey(session.selected)) : undefined;
     return {
-      snapshot: clone(selected?.snapshot ?? session.legacy), ref: session.selected && { ...session.selected },
-      heads: heads.map((branch) => ({ ref: branchRef(branch), snapshot: clone(branch.snapshot), ownerID: branch.ownerID })),
+      snapshot: cloneSnapshot(selected?.snapshot ?? session.legacy), ref: session.selected && { ...session.selected },
+      heads: heads.map((branch) => ({ ref: branchRef(branch), snapshot: cloneSnapshot(branch.snapshot), ownerID: branch.ownerID })),
       conflict: heads.length > 1,
       headToken: JSON.stringify(heads.map((branch) => [branch.branchID, branch.seq])),
       error: session.error ?? session.unsaved.values().next().value ?? (this.store ? null : MEMORY_ONLY),
@@ -208,7 +223,7 @@ export class DraftDocument {
       session.epoch = { branchID: crypto.randomUUID(), anchor: basedOn && { ...basedOn } };
     }
     return { scope: clone(session.scope), ref: basedOn && { ...basedOn }, branchID: session.epoch.branchID,
-      ownerID: this.ownerID, snapshot: clone(branch?.snapshot ?? session.legacy), bases: branch ? clock(branch) : {} };
+      ownerID: this.ownerID, snapshot: cloneSnapshot(branch?.snapshot ?? session.legacy), bases: branch ? clock(branch) : {} };
   }
 
   capture(scope: DraftScope, basedOn?: DraftRef | null): DraftCapture {
@@ -220,7 +235,7 @@ export class DraftDocument {
 
   private save(session: Session, branch: Branch): void {
     if (branch.ownerID !== this.ownerID || !validBranch(branch, session.scope)) throw new Error(INVALID);
-    session.records.set(branch.branchID, clone(branch));
+    session.records.set(branch.branchID, cloneBranch(branch));
     this.remember(session, branch);
     session.unsaved.set(branch.branchID, WRITE_FAILED);
     try {
@@ -238,13 +253,13 @@ export class DraftDocument {
     this.load(session);
     const current = session.records.get(capture.branchID);
     if (current && current.ownerID !== this.ownerID) throw new Error(INVALID);
-    const previous = clone(current?.snapshot ?? capture.snapshot);
+    const previous = cloneSnapshot(current?.snapshot ?? capture.snapshot);
     const snapshot = typeof change === "function" ? change(previous) : { ...previous, ...change };
     if (!validDraftSnapshot(snapshot, session.scope.workspaceID)) throw new Error(INVALID);
     const bases = mergeClocks(current?.bases ?? {}, capture.bases);
     delete bases[capture.branchID];
     const branch: Branch = { version: VERSION, scope: clone(session.scope), branchID: capture.branchID, ownerID: this.ownerID,
-      seq: (current?.seq ?? 0) + 1, bases, snapshot: clone(snapshot) };
+      seq: (current?.seq ?? 0) + 1, bases, snapshot: cloneSnapshot(snapshot) };
     if (!seq(branch.seq)) throw new Error(INVALID);
     if (select) session.selected = branchRef(branch);
     this.save(session, branch);
