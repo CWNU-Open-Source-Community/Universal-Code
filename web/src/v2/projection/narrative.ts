@@ -159,33 +159,93 @@ interface LiveTranscriptContext {
   activeTasks: Map<string, NarrativeTask>;
 }
 
-function compareTranscriptItems(left: ThreadTranscriptItemView, right: ThreadTranscriptItemView): number {
-  const time = Date.parse(left.created_at) - Date.parse(right.created_at);
+function compareTranscriptItems(left: ThreadTranscriptItemView, right: ThreadTranscriptItemView,
+  leftTime = Date.parse(left.created_at), rightTime = Date.parse(right.created_at)): number {
+  const time = leftTime - rightTime;
   if (time !== 0) return time;
   return left.run_ordinal - right.run_ordinal || left.sequence - right.sequence;
 }
 
+function orderTranscript(items: ThreadTranscriptActivityItem[]) {
+  if (items.length < 2) return { ordered: items, latest: items.at(0) };
+  const times = items.map((item) => Date.parse(item.created_at));
+  const compare = (a: number, b: number) => compareTranscriptItems(items[a], items[b], times[a], times[b]);
+  let latest = 0;
+  let sorted = true;
+  for (let i = 1; i < items.length; i++) {
+    const order = compare(latest, i);
+    // Keep the first maximum on ties, including its original object identity.
+    if (order < 0) latest = i;
+    else if (order !== 0) sorted = false;
+  }
+  if (sorted) return { ordered: items, latest: items[latest] };
+  if (times.some(Number.isNaN)) {
+    // NaN compares as a tie in Array.sort; it does not freeze the whole page.
+    // Preserve the previous native sort on a copy of the rows for this
+    // non-total comparator, without parsing timestamps again.
+    const timeByRow = new Map<ThreadTranscriptActivityItem, number>();
+    items.forEach((item, i) => timeByRow.set(item, times[i]));
+    const ordered = [...items].sort((a, b) => compareTranscriptItems(a, b, timeByRow.get(a)!, timeByRow.get(b)!));
+    return { ordered, latest: items[latest] };
+  }
+  const ordered = items.map((_, i) => i).sort(compare).map((i) => items[i]);
+  return { ordered, latest: items[latest] };
+}
+
 /** Index durable identities once, independently of the model's changing output. */
 export function prepareThreadNarrative(transcript: ThreadTranscriptActivityItem[], t: LocaleText = (chinese) => chinese) {
+  const { ordered, latest } = orderTranscript(transcript);
   return {
     transcript, t,
-    entries: projectThreadNarrative(transcript, undefined, t),
+    entries: projectOrderedNarrative(transcript, ordered, t),
     context: liveTranscriptContext(transcript),
-    latest: transcript.reduce<ThreadTranscriptItemView | undefined>((latest, item) =>
-      !latest || compareTranscriptItems(latest, item) < 0 ? item : latest, undefined),
+    latest,
   };
 }
+
+// A follow-up can be saved while an earlier reply is still streaming. Keep
+// one ordered projection for that reply, scoped to this exact durable history.
+const replayedText = new WeakMap<ReturnType<typeof prepareThreadNarrative>, {
+  t: LocaleText;
+  entries: NarrativeEntry[];
+  index: number;
+}>();
 
 export function projectLiveThreadNarrative(prepared: ReturnType<typeof prepareThreadNarrative>,
   live: LiveNarrativeProjection): NarrativeEntry[] {
   const t = prepared.t;
-  if (!live.snapshot || live.snapshot.call.run_id !== live.runId) return prepared.entries;
-  const provisional = projectLiveTranscriptItems(prepared.context, live.snapshot, live.status, t);
+  const provisional = live.snapshot && live.snapshot.call.run_id === live.runId
+    ? projectLiveTranscriptItems(prepared.context, live.snapshot, live.status, t) : [];
+  const message = provisional.length === 1 && provisional[0].kind === "model_update" ? provisional[0] : undefined;
+  const replay = replayedText.get(prepared);
+  if (replay) {
+    // The generated ID includes attempt, model attempt and round. Recheck
+    // visibility because changing text can suppress a previously visible row.
+    const previous = replay.entries[replay.index];
+    if (message && replay.t === t && previous.kind === "assistant" && previous.id === message.id &&
+      previous.runId === message.run_id && previous.createdAt === message.created_at &&
+      !isInternalModelUpdate(message)) {
+      const entries = replay.entries.slice();
+      entries[replay.index] = { ...previous, text: normalizedText(message) };
+      return entries;
+    }
+    replayedText.delete(prepared);
+  }
   if (!provisional.length) return prepared.entries;
-  // Replayed output can precede newer durable facts. Keep the original ordering
-  // semantics for that uncommon case; ordinary live updates only project a tail.
+  // An earlier stream can split a durable group. Compute the exact order
+  // once before reusing it for consecutive text updates of that same call.
   if (prepared.latest && provisional.some((item) => compareTranscriptItems(item, prepared.latest!) < 0)) {
-    return projectThreadNarrative(prepared.transcript, live, t);
+    const entries = projectThreadNarrative(prepared.transcript, live, t);
+    if (message && !prepared.context.identities.has(message.id)) {
+      const index = entries.findIndex((row) => row.id === message.id);
+      const row = entries[index];
+      if (row?.kind === "assistant" && row.provisional) {
+        const template = entries.slice();
+        template[index] = { ...row, text: "" };
+        replayedText.set(prepared, { t, entries: template, index });
+      }
+    }
+    return entries;
   }
   const tail = projectThreadNarrative(provisional, undefined, t);
   if (!tail.length) return prepared.entries;
@@ -255,6 +315,18 @@ export function projectThreadNarrative(
   // activities in the projection even when a prose row is not eligible.
   includeMessage?: (item: ThreadTranscriptActivityItem) => boolean,
 ): NarrativeEntry[] {
+  const provisional = live?.snapshot && live.snapshot.call.run_id === live.runId
+    ? projectLiveTranscriptItems(liveTranscriptContext(transcript), live.snapshot, live.status, t) : [];
+  const { ordered } = orderTranscript(provisional.length ? [...transcript, ...provisional] : transcript);
+  return projectOrderedNarrative(transcript, ordered, t, includeMessage);
+}
+
+function projectOrderedNarrative(
+  transcript: ThreadTranscriptActivityItem[],
+  ordered: ThreadTranscriptActivityItem[],
+  t: LocaleText,
+  includeMessage?: (item: ThreadTranscriptActivityItem) => boolean,
+): NarrativeEntry[] {
   const result: NarrativeEntry[] = [];
   const tasks = narrativeTaskIndex(transcript);
   const noticeEvents = new Set<string>();
@@ -284,10 +356,6 @@ export function projectThreadNarrative(
     leaf: ActivityLeaf;
     stageRank: number;
   }>();
-  const provisional = live?.snapshot && live.snapshot.call.run_id === live.runId
-    ? projectLiveTranscriptItems(liveTranscriptContext(transcript), live.snapshot, live.status, t) : [];
-  const ordered = [...transcript, ...provisional].sort(compareTranscriptItems);
-
   for (const item of ordered) {
     const taskFields = narrativeTaskFields(item, tasks);
     if (item.tool_name === "office_document" && item.kind === "tool_call" && item.source === "harness" &&

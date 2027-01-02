@@ -302,16 +302,26 @@ func Build(threadID string, source []Source) ([]Item, error) {
 	if len(source) > MaxSourceRecords {
 		return nil, fmt.Errorf("thread transcript accepts at most %d source records", MaxSourceRecords)
 	}
-	ordered := append([]Source(nil), source...)
-	var activeModel *runactivity.ModelCallIdentity
-	var activeRun string
-	unreadableModelStart := false
-	slices.SortFunc(ordered, func(left, right Source) int {
+	compare := func(left, right Source) int {
 		if order := cmp.Compare(left.Ordinal, right.Ordinal); order != 0 {
 			return order
 		}
 		return cmp.Compare(left.Sequence, right.Sequence)
-	})
+	}
+	// A chronological page can be read directly. Only sort a private copy.
+	ordered := source
+	if !slices.IsSortedFunc(source, compare) {
+		ordered = slices.Clone(source)
+		slices.SortFunc(ordered, compare)
+	}
+	type taskKey struct {
+		runID    string
+		sequence int64
+	}
+	tasks := make(map[taskKey]*Task)
+	var activeModel *runactivity.ModelCallIdentity
+	var activeRun string
+	unreadableModelStart := false
 	items := make([]Item, 0, len(ordered))
 	var previousOrdinal, previousSequence int64
 	for index, record := range ordered {
@@ -327,6 +337,9 @@ func Build(threadID string, source []Source) ([]Item, error) {
 			return nil, errors.New("thread transcript source ordering is inconsistent")
 		}
 		previousOrdinal, previousSequence = record.Ordinal, record.Sequence
+		if record.Task != nil {
+			tasks[taskKey{record.RunID, record.Sequence}] = record.Task
+		}
 		if record.Sequence == 0 {
 			items = append(items, projectRunBoundary(record))
 			continue
@@ -385,14 +398,13 @@ func Build(threadID string, source []Source) ([]Item, error) {
 			items = append(items, item)
 		}
 	}
-	tasks := make(map[string]*Task)
-	for _, record := range ordered {
-		if record.Task != nil {
-			tasks[record.RunID+"/"+strconv.FormatInt(record.Sequence, 10)] = record.Task
-		}
+	if len(tasks) == 0 {
+		return items, nil
 	}
+	// One source can produce multiple items. Each gets its own copy of the
+	// last task associated with this Run and sequence in transcript order.
 	for index := range items {
-		if task := tasks[items[index].RunID+"/"+strconv.FormatInt(items[index].Sequence, 10)]; task != nil {
+		if task := tasks[taskKey{items[index].RunID, items[index].Sequence}]; task != nil {
 			copy := *task
 			items[index].Task = &copy
 		}

@@ -2,6 +2,23 @@ import { render, screen } from "@testing-library/react";
 import { SafeMarkdown } from "./safe-markdown";
 
 describe("SafeMarkdown", () => {
+  it("keeps a link focused across unrelated renders and updates the preview when its source changes", () => {
+    const text = "## Preview\n\n[Guide](https://example.com/guide)";
+    const view = render(<SafeMarkdown>{text}</SafeMarkdown>);
+    const guide = screen.getByRole("link", { name: "Guide" });
+    guide.focus();
+
+    view.rerender(<SafeMarkdown>{text}</SafeMarkdown>);
+    expect(guide).toHaveFocus();
+
+    view.rerender(<SafeMarkdown className="run-activity-detail">{text}</SafeMarkdown>);
+    expect(view.container.firstElementChild).toHaveClass("run-activity-detail");
+    view.rerender(<SafeMarkdown>{"## Updated\n\n[Notes](https://example.com/notes)"}</SafeMarkdown>);
+    expect(screen.queryByRole("link", { name: "Guide" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Updated" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Notes" })).toHaveAttribute("href", "https://example.com/notes");
+  });
+
   it("renders GFM prose instead of exposing Markdown source", () => {
     render(<SafeMarkdown>{"## 功能\n\n**已完成**\n\n- 一\n- 二\n\n`go test`"}</SafeMarkdown>);
 
