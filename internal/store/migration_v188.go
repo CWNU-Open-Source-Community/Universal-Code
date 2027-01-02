@@ -1,7 +1,6 @@
 package store
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -14,31 +13,11 @@ func sandboxBackendSelectionStatements(previous []migration) []string {
 		panic("v188 requires the frozen v1-v187 migration prefix")
 	}
 	tables := []string{"run_execution_profile_snapshots", "run_execution_interaction_snapshots", "standard_code_preset_operations"}
-	createTrigger := regexp.MustCompile(`(?is)^\s*CREATE TRIGGER\s+(?:IF NOT EXISTS\s+)?(\w+)`)
-	dropTrigger := regexp.MustCompile(`(?is)^\s*DROP TRIGGER\s+(?:IF EXISTS\s+)?(\w+)`)
-	dropTable := regexp.MustCompile(`(?is)^\s*DROP TABLE\s+(?:IF EXISTS\s+)?(\w+)`)
-	triggerTable := regexp.MustCompile(`(?i)\bON\s+(\w+)`)
-	triggers := map[string]string{}
-	for _, step := range previous {
-		for _, statement := range step.Statements {
-			if match := createTrigger.FindStringSubmatch(statement); len(match) == 2 {
-				triggers[match[1]] = statement
-			} else if match := dropTrigger.FindStringSubmatch(statement); len(match) == 2 {
-				delete(triggers, match[1])
-			} else if match := dropTable.FindStringSubmatch(statement); len(match) == 2 {
-				for name, definition := range triggers {
-					binding := triggerTable.FindStringSubmatch(definition)
-					if len(binding) == 2 && binding[1] == match[1] {
-						delete(triggers, name)
-					}
-				}
-			}
-		}
-	}
+	triggers := liveMigrationTriggers(previous)
 	var names []string
-	for name, definition := range triggers {
+	for name, trigger := range triggers {
 		for _, table := range tables {
-			if strings.Contains(definition, table) {
+			if strings.Contains(trigger.statement, table) {
 				names = append(names, name)
 				break
 			}
@@ -87,7 +66,7 @@ func sandboxBackendSelectionStatements(previous []migration) []string {
 			"DROP TABLE "+table+";", "ALTER TABLE "+table+"_v188 RENAME TO "+table+";", index)
 	}
 	for _, name := range names {
-		result = append(result, triggers[name])
+		result = append(result, triggers[name].statement)
 	}
 	return append(result, "PRAGMA legacy_alter_table = OFF;")
 }
