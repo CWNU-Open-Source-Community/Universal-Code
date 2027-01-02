@@ -151,7 +151,8 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 
 // A replaced history has a shared ID, but it need not be an ID the reader
 // could see. Keep a surviving visible row at its old screen position.
-// If none survives, retain the offset.
+// If the entire viewport predates the new first row, clamp to the start;
+// otherwise an unrelated replacement keeps the previous offset.
 func (m *Model) preserveVisibleMessage(next []session.Message) {
 	pane := m.layout().messages
 	if pane.rows == 0 {
@@ -169,6 +170,17 @@ func (m *Model) preserveVisibleMessage(next []session.Message) {
 			j--
 		}
 		if j < 0 {
+			// All remaining old IDs precede the new history. If the rows
+			// scanned so far were all below the viewport, even its lowest
+			// row was trimmed. Show the new beginning rather than jumping
+			// into the appended suffix when an unread message also changed.
+			if below <= m.messageScroll {
+				total := 0
+				for _, retained := range next {
+					total += len(wrappedMessageLines(retained, width))
+				}
+				m.messageScroll = max(0, total-(height-1))
+			}
 			return
 		}
 		rows := len(wrappedMessageLines(msg, width))

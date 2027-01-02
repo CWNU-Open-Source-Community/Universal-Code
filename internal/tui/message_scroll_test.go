@@ -277,27 +277,75 @@ func TestMessageScrollRetainedTailWithInteriorChanges(t *testing.T) {
 }
 
 func TestMessageScrollTrimmedVisiblePrefixClampsToSurvivors(t *testing.T) {
-	m := Model{width: 80, height: 10, focus: focusInput, messageScroll: 7}
 	msg := func(id int) session.Message {
 		return session.Message{ID: int64(id), Role: "user", Content: fmt.Sprintf("row-%02d", id)}
 	}
+	for _, tc := range []struct {
+		name  string
+		alter func([]session.Message) []session.Message
+		want  []string
+	}{
+		{"trim only", func(msgs []session.Message) []session.Message { return msgs }, []string{"user: row-06", "user: row-07", "user: row-08"}},
+		{"delete unread row", func(msgs []session.Message) []session.Message {
+			return slices.Delete(msgs, 2, 3)
+		}, []string{"user: row-06", "user: row-07", "user: row-09"}},
+		{"edit without changing displayed text", func(msgs []session.Message) []session.Message {
+			msgs[1].Content += " "
+			return msgs
+		}, []string{"user: row-06", "user: row-07", "user: row-08"}},
+		{"rewrap unread row", func(msgs []session.Message) []session.Message {
+			msgs[3].Content = strings.Repeat("1️⃣-", 100)
+			return msgs
+		}, []string{"user: row-06", "user: row-07", "user: row-08"}},
+		{"replace tail as well", func(msgs []session.Message) []session.Message {
+			return slices.Delete(msgs, 4, 5)
+		}, []string{"user: row-06", "user: row-07", "user: row-08"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Model{width: 80, height: 10, focus: focusInput, messageScroll: 7}
+			for i := 1; i <= 10; i++ {
+				m.messages = append(m.messages, msg(i))
+			}
+			width, height := m.layout().messages.inner()
+			visible := func() []string { return strings.Split(m.renderMessages(width, height), "\n")[1:] }
+			if got := visible(); !slices.Equal(got, []string{"user: row-01", "user: row-02", "user: row-03"}) {
+				t.Fatalf("unexpected initial viewport: %q", got)
+			}
+			next := tc.alter(slices.Clone(m.messages[5:])) // Every previously visible row was trimmed.
+			for i := 11; i <= 23; i++ {
+				next = append(next, msg(i))
+			}
+			for range 2 {
+				m.retainMessageScroll(next)
+				m.messages = next
+				if got := visible(); !slices.Equal(got, tc.want) {
+					t.Fatalf("expected earliest retained rows %q, got %q (scroll %d)", tc.want, got, m.messageScroll)
+				}
+			}
+		})
+	}
+}
+
+func TestMessageScrollNoVisibleAnchorKeepsInteriorOffset(t *testing.T) {
+	// Rows 4 through 6 disappear, but new history still straddles the old
+	// viewport. This is not a prefix trim: do not move the reader to the top.
+	m := Model{width: 80, height: 10, focus: focusInput, messageScroll: 4}
 	for i := 1; i <= 10; i++ {
-		m.messages = append(m.messages, msg(i))
+		m.messages = append(m.messages, session.Message{ID: int64(i), Role: "user", Content: fmt.Sprint(i)})
 	}
-	width, height := m.layout().messages.inner()
-	visible := func() []string { return strings.Split(m.renderMessages(width, height), "\n")[1:] }
-	if got := visible(); !slices.Equal(got, []string{"user: row-01", "user: row-02", "user: row-03"}) {
-		t.Fatalf("unexpected initial viewport: %q", got)
-	}
-	next := slices.Clone(m.messages[5:]) // The entire visible prefix disappeared.
+	next := slices.Clone(m.messages[:2])
+	next = append(next, m.messages[6:8]...)
+	next = append(next, m.messages[9])
 	for i := 11; i <= 23; i++ {
-		next = append(next, msg(i))
+		next = append(next, session.Message{ID: int64(i), Role: "user", Content: fmt.Sprint(i)})
 	}
+	w, h := m.layout().messages.inner()
 	for range 2 {
 		m.retainMessageScroll(next)
 		m.messages = next
-		if got := visible(); !slices.Equal(got, []string{"user: row-06", "user: row-07", "user: row-08"}) {
-			t.Fatalf("expected earliest surviving rows, got %q", got)
+		lines := strings.Split(m.renderMessages(w, h), "\n")[1:]
+		if m.messageScroll != 4 || !slices.Equal(lines, []string{"user: 17", "user: 18", "user: 19"}) {
+			t.Fatalf("interior replacement moved the viewport to %q (scroll %d)", lines, m.messageScroll)
 		}
 	}
 }
