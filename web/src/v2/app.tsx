@@ -27,7 +27,7 @@ import { v2QueryKeys } from "./query-keys";
 import { useV2ThreadUnread } from "./use-thread-unread";
 import { registerV2RecoveredTurn, useV2RestoreTurns, useV2ThreadTurn, v2TurnFailed } from "./use-thread-turn";
 import { ProjectDialog, V2WorkspaceStart } from "./components/workspace-start";
-import { useV2Navigation, type V2RunPane } from "./navigation";
+import { useV2Navigation, type V2Route, type V2RunPane } from "./navigation";
 import { readDensity } from "../lib/ui-density";
 import { useLocale, type LocaleText } from "../lib/locale";
 import { V2PersistenceConflicts, V2RecoveryProvider, useV2PersistentState, useV2PersistenceWarning, useV2RecoveryStore } from "./recovery-storage";
@@ -51,7 +51,7 @@ import { submitSkillChoice, type ProjectSkillChoice } from "../api/project-skill
 import { useV2WebAccessDefaults } from "./web-access-defaults";
 import { useProjectlessWorkspace } from "./projectless-workspace";
 import { threadProjectID } from "./components/thread-project-dialog";
-import { useChatShortcuts } from "./chat-preferences";
+import { eventShortcut, shortcutBinding, shortcutCommands, useChatPreferences, useChatShortcuts } from "./chat-preferences";
 import { V2DraftBrowserWorkspace } from "./components/draft-browser-workspace";
 import { adoptDraftSharedBrowser, bindDraftSharedBrowser } from "./shared-browser-session";
 
@@ -353,6 +353,51 @@ export function V2Workbench({ client }: { client: APIClient }) {
   </V2RecoveryProvider></QueryClientProvider>;
 }
 
+const composerInput = '.v2-composer :is(textarea, [contenteditable="true"][role="textbox"])';
+
+function useComposerReturn(route: V2Route) {
+  const surface = useRef<HTMLDivElement>(null);
+  const [source, setSource] = useState<V2Route>();
+  const preferences = useChatPreferences();
+  useLayoutEffect(() => {
+    const root = surface.current;
+    if (!source || !root) return;
+    let observer: MutationObserver | undefined;
+    const cancel = () => { observer?.disconnect(); setSource(undefined); };
+    // Back may deliver popstate several frames after the shortcut. Only its
+    // original conversation may consume the request, and only once.
+    if (route !== source) {
+      if (route.section || route.kind !== source.kind || route.threadID !== source.threadID ||
+        route.messageID !== source.messageID || route.panel !== source.panel) return cancel();
+      const focus = () => { cancel(); root.querySelector<HTMLElement>(composerInput)?.focus(); };
+      const loading = root.querySelector(":scope > .v2-main-loading");
+      if (!loading) return focus();
+      // A cold thread replaces this placeholder on success. On failure React
+      // can reuse the same div for the error, which ends the request too.
+      observer = new MutationObserver(focus);
+      observer.observe(root, { childList: true });
+      observer.observe(loading, { attributes: true, attributeFilter: ["class"] });
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Tab" || event.key === "Escape") return cancel();
+      if (!event.ctrlKey && !event.metaKey) return;
+      const binding = eventShortcut(event);
+      if (binding && shortcutCommands.some(({ id }) => shortcutBinding(preferences, id) === binding)) cancel();
+    };
+    document.addEventListener("focusin", cancel, true);
+    document.addEventListener("pointerdown", cancel, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("focusin", cancel, true);
+      document.removeEventListener("pointerdown", cancel, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [route, source, preferences]);
+  return { surface, setSource };
+}
+
 function V2WorkbenchContent({ client }: { client: APIClient }) {
   const { t } = useLocale();
   useV2RestoreTurns();
@@ -368,6 +413,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const selectThread = useConnectionStore((state) => state.selectThread);
   const navigation = useV2Navigation();
   const { route, navigate } = navigation;
+  const composerReturn = useComposerReturn(route);
   // Keep the search in memory only, scoped to the original history entry.
   const [historyReturn, setHistoryReturn] = useState<{ index: number; client: APIClient; position: HistoryRecordPosition }>();
   useEffect(() => {
@@ -785,9 +831,13 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     settings: openSettings,
     sidebar: () => setSidebarVisible(!sidebarVisible),
     composer: () => {
-      if (surface === "settings") returnFromSettings();
-      else if (surface === "conversation" && sidebarOverlayOpen) setSidebarVisible(false);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('.v2-composer :is(textarea, [contenteditable="true"][role="textbox"])')?.focus());
+      if (surface === "settings") {
+        if (route.kind === "new" || route.kind === "thread") composerReturn.setSource(route);
+        returnFromSettings();
+        return;
+      }
+      if (surface === "conversation" && sidebarOverlayOpen) setSidebarVisible(false);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(composerInput)?.focus());
     },
   });
   return <div className={`v2-shell${sidebarVisible ? " has-sidebar" : " no-sidebar"}`} onKeyDown={(event) => {
@@ -855,7 +905,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
           selectedThreadID={selectedThreadID} threads={threads} workspaces={workspaces} />}>
       {editingProject && <ProjectDialog client={client} workspace={editingProject} onClose={() => setEditingProject(null)}
         onSaved={(workspace) => setImportedWorkspaces((current) => [...current.filter(({ id }) => id !== workspace.id), workspace])} />}
-      <div className="v2-product-surface" inert={sidebarOverlayOpen || (moveMutation.isPending && moveMutation.variables.thread.id === selectedThreadID)}
+      <div className="v2-product-surface" ref={composerReturn.surface} inert={sidebarOverlayOpen || (moveMutation.isPending && moveMutation.variables.thread.id === selectedThreadID)}
         aria-busy={moveMutation.isPending && moveMutation.variables.thread.id === selectedThreadID}>
         {route.kind === "invalid" ? <div className="v2-notice" role="alert">{t("任务地址无法识别。", "The task address is not recognized.")}
           <button onClick={() => startNew()} type="button">{t("打开新对话", "Open new conversation")}</button></div>

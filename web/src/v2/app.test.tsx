@@ -25,7 +25,10 @@ function LocaleSwitch() {
   return <button onClick={() => setLocale(locale === "zh-CN" ? "en-US" : "zh-CN")} type="button">Switch test language</button>;
 }
 
-const branchNavigation = vi.hoisted(() => ({ complete: undefined as ((thread: ThreadView) => void) | undefined, dirtyFile: false }));
+const branchNavigation = vi.hoisted(() => ({
+  complete: undefined as ((thread: ThreadView) => void) | undefined, dirtyFile: false,
+  detail: "ready" as "ready" | "loading" | "error",
+}));
 
 vi.mock("./components/conversation", () => ({
   V2Conversation: ({ threadID, recordsRequested = false, draft, onDraftChange, reviewEntry, onBranchCreated }: {
@@ -39,11 +42,15 @@ vi.mock("./components/conversation", () => ({
     branchNavigation.complete = onBranchCreated;
     useFileEditLeaveEntry({ path: "README.md", dirty: branchNavigation.dirtyFile, busy: false, canSave: false,
       save: async () => undefined, keep: () => { branchNavigation.dirtyFile = false; }, discard: vi.fn() });
+    if (branchNavigation.detail === "loading") return <div className="v2-main-loading">正在打开对话…</div>;
+    if (branchNavigation.detail === "error") return <div className="v2-main-error">无法打开对话</div>;
     return (
-    <div data-testid="v2-conversation" data-records-requested={recordsRequested}>{threadID}
-      <textarea aria-label="任务草稿 fixture" value={draft} onChange={(event) => onDraftChange(event.target.value)} />
+    <section data-testid="v2-conversation" data-records-requested={recordsRequested}>{threadID}
+      <div className="v2-composer">
+        <textarea aria-label="任务草稿 fixture" value={draft} onChange={(event) => onDraftChange(event.target.value)} />
+      </div>
       {reviewEntry && <output aria-label="Requested GitHub review">{`${reviewEntry.threadID}:${reviewEntry.runID}`}</output>}
-    </div>
+    </section>
     );
   },
 }));
@@ -94,6 +101,7 @@ const readyModelCatalog = () => vi.fn().mockResolvedValue(selectableModelCatalog
 afterEach(() => {
   branchNavigation.complete = undefined;
   branchNavigation.dirtyFile = false;
+  branchNavigation.detail = "ready";
   cleanup();
   useConnectionStore.getState().disconnect();
   vi.restoreAllMocks();
@@ -791,6 +799,72 @@ describe("V2Workbench resource navigation", () => {
       else expect(screen.getByRole("combobox", { name: "选择工作区" })).toHaveValue(workspace.id);
       expect(queryClient.getQueryData(v2FileReferenceKey(workspace.id, threadID))).toEqual(files);
       expectNoNavigationWrites(client);
+    });
+});
+
+describe("V2Workbench composer shortcut", () => {
+  function settingsWithDelayedBack(source: string) {
+    window.history.replaceState({ v2NavigationIndex: 1, v2PreviousHash: source }, "", `${source}/settings/general`);
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const queryClient = new QueryClient();
+    const client = navigationClient();
+    const ui = () => <QueryClientProvider client={queryClient}><V2Workbench client={client} /></QueryClientProvider>;
+    const { rerender } = render(ui());
+    fireEvent.click(screen.getByRole("button", { name: "隐藏侧栏" }));
+    return {
+      arrive(destination = source) {
+        expect(back).toHaveBeenCalledOnce();
+        act(() => {
+          window.history.replaceState({ v2NavigationIndex: 0 }, "", destination);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+      },
+      showDetail(state: "ready" | "error") {
+        branchNavigation.detail = state;
+        rerender(<LocaleProvider>{ui()}</LocaleProvider>);
+      },
+    };
+  }
+
+  it.each([
+    { source: "#/new", name: "开始新对话", modifier: "ctrlKey" },
+    { source: `#/threads/${createdThread.id}`, name: "任务草稿 fixture", modifier: "metaKey" },
+  ])("honors the composer shortcut when Back from settings to $source takes more than a frame", async ({ source, name, modifier }) => {
+    const { arrive } = settingsWithDelayedBack(source);
+    fireEvent.keyDown(window, { key: "I", code: "KeyI", shiftKey: true, [modifier]: true });
+    // Deliver the browser's asynchronous popstate after the next paint.
+    await act(async () => { await new Promise<number>(requestAnimationFrame); });
+    arrive();
+    const input = await screen.findByRole("textbox", { name });
+    expect(input).toHaveFocus();
+    await userEvent.setup().keyboard("x");
+    expect(input).toHaveValue("x");
+  });
+
+  it.each(["typing", "focus moved", "pointer down", "Tab", "Escape", "other shortcut", "different chat", "load error", "ordinary Back"])(
+    "scopes the composer shortcut to a loading chat and respects later actions (%s)", async (action) => {
+      branchNavigation.detail = "loading";
+      const { arrive, showDetail } = settingsWithDelayedBack(`#/threads/${createdThread.id}`);
+      const back = screen.getByRole("button", { name: "返回" });
+      if (action === "ordinary Back") fireEvent.click(back);
+      else fireEvent.keyDown(window, { key: "I", shiftKey: true, ctrlKey: true });
+      if (action === "focus moved") act(() => back.focus());
+      arrive(action === "different chat" ? "#/threads/another" : undefined);
+      expect(screen.getByText("正在打开对话…")).toBeInTheDocument();
+      if (action === "pointer down") fireEvent.pointerDown(screen.getByRole("button", { name: /^(?:显示|隐藏)侧栏$/u }));
+      if (action === "Tab" || action === "Escape") fireEvent.keyDown(window, { key: action });
+      if (action === "other shortcut") fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+      if (action === "typing") fireEvent.keyDown(window, { key: "q" });
+      if (action === "load error") {
+        showDetail("error");
+        await screen.findByText("无法打开对话");
+      }
+      showDetail("ready");
+      const input = await screen.findByRole("textbox", { name: "任务草稿 fixture" });
+      if (action === "typing") {
+        expect(input).toHaveFocus();
+        expect(input).toHaveValue("");
+      } else expect(input).not.toHaveFocus();
     });
 });
 
