@@ -87,6 +87,35 @@ it("refreshes only the newest page after loading ten pages and retains the histo
   view.unmount(); fixture.queries.clear();
 });
 
+it("indexes a page of pending inputs without rescanning every ID for each pending row", async () => {
+  async function idReads(count: number) {
+    const fixture = setup(0);
+    let reads = 0;
+    const pending = Array.from({ length: count }, (_, index) => {
+      const row = item(index + 1, { kind: "operator_input", source: "operator", status: "pending" });
+      const id = row.id;
+      return Object.defineProperty(row, "id", { enumerable: true, get() { reads++; return id; } });
+    });
+    fixture.getPage.mockResolvedValue(page(pending));
+    const view = renderHook(() => useV2ThreadTranscript(fixture.client, "thread-a"), { wrapper: fixture.wrapper });
+    await waitFor(() => expect(view.result.current.items).toHaveLength(count));
+    const before = view.result.current.items;
+    reads = 0;
+    await act(async () => { await view.result.current.refetch({ refreshMutable: true }); });
+    const cost = reads;
+    expect(view.result.current.items).toBe(before);
+    expect(fixture.getPage).toHaveBeenCalledTimes(2);
+    expect(fixture.queries.getQueryData<{ latestMutableIDs: string[] }>(
+      v2QueryKeys.transcript("thread-a"))?.latestMutableIDs).toEqual(pending.map((row) => row.id));
+    view.unmount(); fixture.queries.clear();
+    return cost;
+  }
+  const small = await idReads(20);
+  const full = await idReads(100);
+  expect(small).toBeGreaterThan(0);
+  expect(full).toBeLessThan(small * 6);
+});
+
 it("fills a multi-page live gap before joining cached records without moving the older-history cursor", async () => {
   const fixture = setup(200);
   const view = renderHook(() => useV2ThreadTranscript(fixture.client, "thread-a"), { wrapper: fixture.wrapper });
