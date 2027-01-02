@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
@@ -80,43 +79,14 @@ func (a *API) searchThreadMessages(request *http.Request) (any, *Page, error) {
 		return nil, nil, err
 	}
 	items, page := trimStableListPage(items, pageRequest, func(item domain.ThreadSearchMatch) (time.Time, string) { return item.CreatedAt, item.ID })
+	snippets := newThreadSnippetQuery(query)
 	views := make([]ThreadSearchResultView, len(items))
 	for index, item := range items {
 		views[index] = ThreadSearchResultView{ID: item.ID, ThreadID: item.ThreadID, ThreadTitle: item.ThreadTitle,
 			ThreadStatus: string(item.ThreadStatus), WorkspaceID: item.WorkspaceID, MessageID: item.MessageID,
-			Role: item.Role, Snippet: searchSnippet(item.Content, query), CreatedAt: item.CreatedAt}
+			Role: item.Role, Snippet: snippets.snippet(item.Content), CreatedAt: item.CreatedAt}
 	}
 	return views, page, nil
-}
-
-func searchSnippet(content, query string) string {
-	content = strings.Join(strings.Fields(content), " ")
-	runes := []rune(content)
-	fold := strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + ('a' - 'A')
-		}
-		return r
-	}, content)
-	start := 0
-	if at := strings.Index(fold, strings.Join(strings.Fields(query), " ")); at >= 0 {
-		start = len([]rune(fold[:at])) - 45
-	}
-	if start < 0 {
-		start = 0
-	}
-	end := start + 360
-	if end > len(runes) {
-		end = len(runes)
-	}
-	snippet := string(runes[start:end])
-	if start > 0 {
-		snippet = "…" + snippet
-	}
-	if end < len(runes) {
-		snippet += "…"
-	}
-	return snippet
 }
 
 func (a *API) savedThreadMessage(request *http.Request, threadID, messageID string) (any, *Page, error) {
