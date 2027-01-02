@@ -416,8 +416,14 @@ const shortHandoffExcerptMarker = "\n[... middle omitted ...]\n"
 const structuredHandoffReadback = "Structured excerpt omitted. Read the original record."
 
 func excerptHandoffContent(content string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
 	content = strings.TrimSpace(content)
-	if utf8.RuneCountInString(content) <= maxRunes {
+	// Only count ambiguous lengths. Each rune occupies one to UTFMax bytes,
+	// so a long report need not be scanned just to know it will be clipped.
+	if len(content) <= maxRunes ||
+		(len(content)/utf8.UTFMax <= maxRunes && utf8.RuneCountInString(content) <= maxRunes) {
 		return content
 	}
 	// JSON must be protected while its complete structure is still available.
@@ -441,13 +447,32 @@ func excerptHandoffContent(content string, maxRunes int) string {
 		marker, markerRunes = "...", 3
 	}
 	if maxRunes <= markerRunes {
-		return trimRunes(content, maxRunes)
+		return string([]rune(excerptRunePrefix(content, maxRunes)))
 	}
-	runes := []rune(content)
 	remaining := maxRunes - markerRunes
-	head := (remaining + 1) / 2
-	tail := remaining - head
-	return string(runes[:head]) + marker + string(runes[len(runes)-tail:])
+	head := excerptRunePrefix(content, (remaining+1)/2)
+	tail := len(content)
+	for range remaining / 2 {
+		_, width := utf8.DecodeLastRuneInString(content[:tail])
+		tail -= width
+	}
+	// Copy only retained ends. The old []rune conversion replaced each
+	// invalid byte with U+FFFD on truncation, but left uncut input untouched.
+	excerpt := head + marker + content[tail:]
+	if !utf8.ValidString(excerpt) {
+		return string([]rune(excerpt))
+	}
+	return excerpt
+}
+
+func excerptRunePrefix(content string, n int) string {
+	for i := range content {
+		if n == 0 {
+			return content[:i]
+		}
+		n--
+	}
+	return content
 }
 
 func handoffRetentionPriority(record handoffMemoryRecord) int {
