@@ -651,6 +651,69 @@ describe("projectThreadNarrative", () => {
     }
   });
 
+  function expectPreview(rows: ThreadTranscriptActivityItem[], reply: PublicModelStreamSnapshot,
+    visible: boolean, prepared = prepareThreadNarrative(rows)) {
+    const live = { runId: reply.call.run_id, status: "live" as const, snapshot: reply };
+    const full = projectThreadNarrative(rows, live);
+    expect(full.some((entry) => entry.kind === "assistant" && entry.provisional && entry.text === reply.text)).toBe(visible);
+    const incremental = projectLiveThreadNarrative(prepared, live);
+    expect(incremental).toEqual(full);
+    if (!visible) expect(incremental).toBe(prepared.entries);
+  }
+
+  it("uses any valid saved time for duplicate text, independently of row order", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "Same answer", message_complete: true });
+    reply.call.started_at = "2026-08-29T00:00:01.1Z";
+    const invalid = item({ id: "bad", canonical_id: "bad", attempt_id: "other", detail: reply.text, created_at: "not-a-date" });
+    for (const [time, visible] of [[".15Z", false], [".100000000Z", false], [".099999999Z", true]] as const) {
+      const dated = item({ id: "dated", canonical_id: "dated", attempt_id: "different", detail: reply.text,
+        created_at: "2026-08-29T00:00:01" + time });
+      for (const rows of [[invalid, dated], [dated, invalid]]) expectPreview(rows, reply, visible);
+    }
+    expectPreview([invalid], reply, true);
+  });
+
+  it("checks all matching-call bodies without borrowing a prefix from a different call or round", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "Opening" });
+    reply.call.started_at = "2026-08-29T00:00:01.100000001Z";
+    const matching = item({ id: "body", canonical_id: "body", attempt_id: reply.call.attempt_id,
+      model_attempt: reply.call.model_attempt, detail: "Opening paragraph", created_at: "2026-08-29T00:00:01.100000002Z" });
+    const other = { ...matching, id: "other-body", canonical_id: "other-body", detail: "Unrelated paragraph" };
+    for (const [change, visible] of [
+      [{}, false], [{ created_at: reply.call.started_at }, false], [{ created_at: "2026-08-29T00:00:01.1Z" }, true],
+      [{ created_at: "not-a-date" }, true], [{ attempt_id: "other" }, true], [{ model_attempt: 2 }, true],
+      [{ run_id: "other" }, true], [{ tool_round: 1 }, true], [{ stage: "running" }, true],
+      [{ durable: false }, true], [{ provisional: true }, true],
+    ] as const) {
+      const row = { ...matching, ...change };
+      for (const rows of [[row, other], [other, row]]) expectPreview(rows, reply, visible);
+    }
+  });
+
+  it("matches a clipped root candidate only at the 4096-code-point ellipsis, in either candidate order", () => {
+    for (const count of [4095, 4096, 4097]) {
+      const prefix = "文".repeat(count - 2) + "🌙";
+      const reply = snapshot({ content_kind: "root_message", text: prefix + " more", message_complete: true });
+      const clipped = item({ id: "clipped", canonical_id: "clipped", attempt_id: reply.call.attempt_id,
+        model_attempt: reply.call.model_attempt, detail: prefix + "…", created_at: reply.call.started_at });
+      const other = { ...clipped, id: "other", canonical_id: "other", detail: "Another body" };
+      for (const rows of [[clipped, other], [other, clipped]]) expectPreview(rows, reply, count !== 4096);
+    }
+  });
+
+  it("keeps a nonmatching preview in native full-projection order across an invalid first row", () => {
+    const rows = [
+      item({ id: "bad", canonical_id: "bad", created_at: "not-a-date", detail: "First note" }),
+      item({ id: "later", canonical_id: "later", created_at: "2026-08-29T00:00:01.15Z", detail: "Later note" }),
+    ];
+    const reply = snapshot({ content_kind: "root_message", text: "Earlier preview" });
+    reply.call.started_at = "2026-08-29T00:00:01.1Z";
+    for (const order of [rows, [...rows].reverse()]) {
+      const prepared = prepareThreadNarrative(order);
+      for (const text of [reply.text, reply.text + " grows"]) expectPreview(order, { ...reply, text }, true, prepared);
+    }
+  });
+
   it("keeps a new preview when an earlier reply shares its text or its first millisecond", () => {
     for (const [start, prior, complete] of [[".15", ".1", true], [".100000002", ".100000001", false]] as const) {
       const reply = snapshot({ content_kind: "root_message", text: "Same", message_complete: complete });

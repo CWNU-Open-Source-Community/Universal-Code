@@ -154,7 +154,8 @@ interface LiveTranscriptContext {
   identities: Set<string>;
   runOrdinals: Map<string, number>;
   nextRunOrdinal: number;
-  modelRounds: Map<string, ThreadTranscriptActivityItem>;
+  commentaryRounds: Set<string>;
+  rootMessages: Map<string, ThreadTranscriptActivityItem[]>;
   modelTextTimes: Map<string, string>;
   activeTasks: Map<string, NarrativeTask>;
 }
@@ -186,7 +187,7 @@ function orderTranscript(items: ThreadTranscriptActivityItem[]) {
     const timeByRow = new Map<ThreadTranscriptActivityItem, number>();
     items.forEach((item, i) => timeByRow.set(item, times[i]));
     const ordered = [...items].sort((a, b) => compareTranscriptItems(a, b, timeByRow.get(a)!, timeByRow.get(b)!));
-    return { ordered, latest: items[latest] };
+    return { ordered, latest: items[latest], needsNativeMerge: true };
   }
   const ordered = items.map((_, i) => i).sort(compare).map((i) => items[i]);
   return { ordered, latest: items[latest] };
@@ -194,12 +195,12 @@ function orderTranscript(items: ThreadTranscriptActivityItem[]) {
 
 /** Index durable identities once, independently of the model's changing output. */
 export function prepareThreadNarrative(transcript: ThreadTranscriptActivityItem[], t: LocaleText = (chinese) => chinese) {
-  const { ordered, latest } = orderTranscript(transcript);
+  const { ordered, latest, needsNativeMerge } = orderTranscript(transcript);
   return {
     transcript, t,
     entries: projectOrderedNarrative(transcript, ordered, t),
     context: liveTranscriptContext(transcript),
-    latest,
+    latest, needsNativeMerge,
   };
 }
 
@@ -234,7 +235,10 @@ export function projectLiveThreadNarrative(prepared: ReturnType<typeof prepareTh
   if (!provisional.length) return prepared.entries;
   // An earlier stream can split a durable group. Compute the exact order
   // once before reusing it for consecutive text updates of that same call.
-  if (prepared.latest && provisional.some((item) => compareTranscriptItems(item, prepared.latest!) < 0)) {
+  // A malformed durable timestamp makes the comparator non-total: comparing only
+  // the latest row cannot prove that appending is equivalent to native sort.
+  if (prepared.needsNativeMerge ||
+    (prepared.latest && provisional.some((item) => compareTranscriptItems(item, prepared.latest!) < 0))) {
     const entries = projectThreadNarrative(prepared.transcript, live, t);
     if (message && !prepared.context.identities.has(message.id)) {
       const index = entries.findIndex((row) => row.id === message.id);
@@ -626,19 +630,20 @@ function savedModelMessageMatches(context: LiveTranscriptContext, snapshot: Publ
   // Tool commentary has a one-based round. A saved root reply inherits the
   // producing call's attempt IDs but no round, and can arrive before the last poll.
   const { run_id, attempt_id, model_attempt, started_at } = snapshot.call;
-  const root = snapshot.content_kind === "root_message";
-  const saved = context.modelRounds.get(JSON.stringify([run_id, attempt_id, model_attempt, root ? undefined : expectedRound]));
-  if (!saved) return false;
-  if (!root) return true;
-  if (!saved.durable || saved.provisional || saved.kind !== "model_update" || saved.activity_type !== "message" ||
-    saved.stage !== "result") return false;
-  if (!(compareTimestamps(saved.created_at, started_at) >= 0)) return false;
-  const detail = saved.detail?.trim();
-  if (!detail || !text) return false;
-  if (!snapshot.message_complete && detail.startsWith(text)) return true;
-  // runactivity.cleanDetail limits the saved text to 4,096 Unicode code points.
-  return detail.length >= 4_096 && detail.length <= 8_192 && detail.endsWith("…") &&
-    Array.from(detail).length === 4_096 && text.startsWith(detail.slice(0, -1));
+  if (snapshot.content_kind !== "root_message") {
+    return context.commentaryRounds.has(JSON.stringify([run_id, attempt_id, model_attempt, expectedRound]));
+  }
+  if (!text) return false;
+  const candidates = context.rootMessages.get(JSON.stringify([run_id, attempt_id, model_attempt]));
+  return candidates?.some((saved) => {
+    const detail = saved.detail?.trim();
+    if (!detail) return false;
+    // runactivity.cleanDetail limits the saved text to 4,096 Unicode code points.
+    const matches = (!snapshot.message_complete && detail.startsWith(text)) ||
+      (detail.length >= 4_096 && detail.length <= 8_192 && detail.endsWith("…") &&
+        Array.from(detail).length === 4_096 && text.startsWith(detail.slice(0, -1)));
+    return matches && compareTimestamps(saved.created_at, started_at) >= 0;
+  }) ?? false;
 }
 
 function savedTextMatches(context: LiveTranscriptContext, call: PublicModelStreamSnapshot["call"], text: string) {
@@ -735,7 +740,8 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
 function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): LiveTranscriptContext {
   const identities = new Set<string>();
   const runOrdinals = new Map<string, number>();
-  const modelRounds = new Map<string, ThreadTranscriptActivityItem>();
+  const commentaryRounds = new Set<string>();
+  const rootMessages = new Map<string, ThreadTranscriptActivityItem[]>();
   const modelTextTimes = new Map<string, string>();
   let maxRunOrdinal = 0;
   for (const item of transcript) {
@@ -746,10 +752,26 @@ function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): Live
       if (identity) identities.add(identity);
     }
     if (item.source === "model") {
-      modelRounds.set(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]), item);
-      const key = JSON.stringify([item.run_id, item.detail?.trim()]);
-      const previous = modelTextTimes.get(key);
-      if (!previous || compareTimestamps(item.created_at, previous) > 0) modelTextTimes.set(key, item.created_at);
+      if (item.tool_round != null) {
+        commentaryRounds.add(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]));
+      } else if (item.durable && !item.provisional && item.kind === "model_update" &&
+        item.activity_type === "message" && item.stage === "result") {
+        // Call identifiers identify a group, not an individual saved body.
+        const callKey = JSON.stringify([item.run_id, item.attempt_id, item.model_attempt]);
+        const candidates = rootMessages.get(callKey);
+        if (candidates) candidates.push(item);
+        else rootMessages.set(callKey, [item]);
+      }
+      const text = item.detail?.trim();
+      if (text) {
+        const key = JSON.stringify([item.run_id, text]);
+        const previous = modelTextTimes.get(key);
+        const order = previous === undefined ? 1 : compareTimestamps(item.created_at, previous);
+        // An invalid first timestamp must not mask a later valid occurrence.
+        if (order > 0 || (Number.isNaN(order) && Number.isFinite(Date.parse(item.created_at)))) {
+          modelTextTimes.set(key, item.created_at);
+        }
+      }
     }
   }
   const activeTasks = new Map<string, NarrativeTask>();
@@ -759,7 +781,7 @@ function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): Live
     if (activeTasks.has(task.runId)) { activeTasks.delete(task.runId); ambiguousRuns.add(task.runId); }
     else activeTasks.set(task.runId, task);
   }
-  return { identities, runOrdinals, nextRunOrdinal: maxRunOrdinal + 1, modelRounds, modelTextTimes, activeTasks };
+  return { identities, runOrdinals, nextRunOrdinal: maxRunOrdinal + 1, commentaryRounds, rootMessages, modelTextTimes, activeTasks };
 }
 
 function snapshotItemIsDurable(item: PublicModelStreamSnapshot["items"][number],
