@@ -96,22 +96,24 @@ func validTUIEditPath(value string) bool {
 }
 
 func boundedTUIDiffLines(value string) ([]string, bool) {
-	truncated := false
-	if len(value) > maxTUIDiffDisplayBytes {
+	truncated := len(value) > maxTUIDiffDisplayBytes
+	if truncated {
 		value = validUTF8Prefix(value, maxTUIDiffDisplayBytes)
-		truncated = true
 	}
-	value = strings.ReplaceAll(value, "\r\n", "\n")
-	parts := strings.SplitN(value, "\n", maxTUIDiffDisplayLines+1)
-	if len(parts) > maxTUIDiffDisplayLines {
-		parts = parts[:maxTUIDiffDisplayLines]
-		truncated = true
-	}
-	for index := range parts {
-		parts[index] = terminalSafeText(strings.TrimSuffix(parts[index], "\r"))
-	}
-	if len(parts) > 0 && parts[len(parts)-1] == "" {
-		parts = parts[:len(parts)-1]
+	parts := make([]string, 0, min(maxTUIDiffDisplayLines, strings.Count(value, "\n"))+1)
+	// A final newline ends its row. Only another physical row exceeds the limit.
+	for line := range strings.Lines(value) {
+		if line == "\r" { // The byte limit can leave half of a blank CRLF row.
+			break
+		}
+		if len(parts) == maxTUIDiffDisplayLines {
+			truncated = true
+			break
+		}
+		// Normalize CRLF before applying the existing trailing-CR cleanup.
+		line = strings.TrimSuffix(line, "\r\n")
+		line = strings.TrimSuffix(line, "\n")
+		parts = append(parts, terminalSafeText(strings.TrimSuffix(line, "\r")))
 	}
 	if truncated {
 		parts = append(parts, "[diff truncated by TUI display bounds]")

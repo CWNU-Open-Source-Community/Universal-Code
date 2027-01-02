@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, FileCheck2, FileDiff, FileText, History,
   LoaderCircle, PanelRightClose, X } from "lucide-react";
@@ -28,7 +28,7 @@ const inverseGuidance: Record<FileEditPreviewView["status"], [string, string]> =
   failed: ["撤销应用失败，文件可能已部分改变。请核对当前文件和操作结果。", "The revert application failed and the file may have partially changed. Inspect the current file and operation result."],
 };
 const metadataOnlyDiff = (edit: FileEditPreviewView, diff: ParsedUnifiedDiff) =>
-  (edit.operation === "delete" || edit.operation === "move") && !diff.lines.some((line) => line.kind === "hunk");
+  (edit.operation === "delete" || edit.operation === "move") && !diff.hasHunk;
 export type FileEditReviewTarget = { runID: string; editID: string; workspaceID: string };
 type EditSelection = { runID: string; editID: string; workspaceID?: string };
 
@@ -90,6 +90,11 @@ export function FileEditPanel({ client, runID, runStatus, onRequestChange, onReq
   const selectedEdit = !selectedEditID ? undefined : expectedWorkspaceID !== undefined
     ? selectedQuery.isSuccess && !selectedQuery.isFetching ? selectedQuery.data : undefined
     : selectedInQueue?.operation === "delete" ? selectedQuery.data : selectedInQueue ?? selectedQuery.data;
+  const summaries = useMemo(() => new Map(query.data?.items.map((edit) =>
+    [edit.id, parseUnifiedDiff(edit.diff, 0)])), [query.data?.items]);
+  const selectedText = selectedEdit?.diff;
+  const selectedDiff = useMemo(() => selectedText === undefined ? undefined : parseUnifiedDiff(selectedText),
+    [selectedText]);
   const refreshEdits = (requestedRunID: string) => {
     void queryClient.invalidateQueries({ queryKey: ["run", requestedRunID, "file-edits"] });
     void queryClient.invalidateQueries({ queryKey: ["run", requestedRunID, "file-edit-change-set"] });
@@ -232,8 +237,10 @@ export function FileEditPanel({ client, runID, runStatus, onRequestChange, onReq
   const changeSet = changeSetQuery.data;
   const partial = changeSet && changeSet.applied_count > 0 &&
     changeSet.applied_count < changeSet.returned_count;
-  const parsedDiffs = new Map(query.data.items.map((edit) => [edit.id,
-    parseUnifiedDiff(selectedEdit?.id === edit.id ? selectedEdit.diff : edit.diff)]));
+  // A fetched detail can replace a metadata-only summary, but a target outside
+  // this page must not contribute to the page totals.
+  const parsedDiffs = selectedEdit && selectedDiff && summaries.has(selectedEdit.id)
+    ? new Map(summaries).set(selectedEdit.id, selectedDiff) : summaries;
   const countsIncomplete = query.data.truncated || new Set(query.data.items.map((edit) => edit.workspace_id)).size > 1 || query.data.items.some((edit) => edit.secrets_redacted ||
     metadataOnlyDiff(edit, parsedDiffs.get(edit.id)!));
   const additions = [...parsedDiffs.values()].reduce((total, diff) => total + diff.additions, 0);
@@ -298,10 +305,9 @@ export function FileEditPanel({ client, runID, runStatus, onRequestChange, onReq
         </button>;
       })}
       </div>
-      {selectedEdit && <FileReviewDrawer applyEnabled={query.data.apply_enabled}
+      {selectedEdit && selectedDiff && <FileReviewDrawer applyEnabled={query.data.apply_enabled}
         currentTarget={Boolean(currentWorkspaceID) && selectedEdit.workspace_id === currentWorkspaceID}
-        client={client} diff={selectedEdit === selectedInQueue ? parsedDiffs.get(selectedEdit.id) ?? parseUnifiedDiff(selectedEdit.diff)
-          : parseUnifiedDiff(selectedEdit.diff)}
+        client={client} diff={selectedDiff}
         edit={selectedEdit} onApply={() => submitApply(selectedEdit)}
         runStatus={runStatus} onRevert={() => submitRevert(selectedEdit)}
         requestRevertInConversation={Boolean(onRequestRevert)} requestRevertUnavailableReason={requestRevertUnavailableReason}
