@@ -545,6 +545,30 @@ test("settings search reopens tools and preserves the draft through a narrow dom
   await expect(draft).toHaveValue("等我调整好设置再发");
 });
 
+test("typing in a multiline draft preserves the reading position", async ({ page }) => {
+  await connect(page);
+  const prompt = "Please confirm that the desktop compatibility check works" + "\n\nA paragraph to read.".repeat(40);
+  await page.getByRole("textbox", { name: "开始新对话" }).fill(prompt);
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  const history = page.locator(".v2-conversation-scroll");
+  await expect(history.locator(".v2-assistant-turn:not(.is-provisional)")).toContainText("The desktop compatibility check completed.");
+  const draft = page.getByRole("textbox", { name: "继续对话" });
+  const notes = "A short note\n".repeat(7) + "Next";
+  await draft.fill(notes);
+  const multilineHeight = await draft.evaluate((el) => el.clientHeight);
+  await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+  await history.evaluate((el) => { el.scrollTop = el.scrollHeight - el.clientHeight - 96; });
+  await expect(page.locator(".v2-jump-latest")).toBeVisible();
+  const before = await history.evaluate((el) => el.scrollTop);
+  expect(before).toBeGreaterThan(0);
+  await draft.press("End");
+  await draft.press("x");
+  await expect(draft).toHaveValue(notes + "x");
+  expect(await history.evaluate((el) => el.scrollTop)).toBeCloseTo(before, 0);
+  await draft.fill("One line");
+  expect(await draft.evaluate((el) => el.clientHeight)).toBeLessThan(multilineHeight);
+});
+
 test("the production conversation and rich composer work without native Array.findLast", async ({ page }) => {
   // WebView2 94 is supported but predates this method. Run the bootstrap
   // from scratch in an isolated page, before either UC or Tiptap is loaded.

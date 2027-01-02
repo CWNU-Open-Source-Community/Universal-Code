@@ -235,10 +235,15 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
         replacing.current = false;
       }
     }
+    // Keep the editor row in place while measuring. Even a synchronous
+    // shrink can clamp the transcript's scroll position above the editor.
+    const wrapper = textarea.current?.parentElement;
+    if (wrapper && textarea.current) wrapper.style.minHeight = textarea.current.style.height;
     if (textarea.current) {
       textarea.current.style.height = "0px";
       textarea.current.style.height = `${Math.min(240, Math.max(38, textarea.current.scrollHeight))}px`;
       if (restoreFocus.current) { textarea.current.focus(); restoreFocus.current = false; }
+      wrapper?.style.removeProperty("min-height");
       const pending = pendingCaret.current;
       if (pending?.value === value) {
         pendingCaret.current = null;
