@@ -636,6 +636,150 @@ describe("projectThreadNarrative", () => {
     }
   });
 
+  it("matches a complete reply across fractional timestamp widths and duplicate saved text", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "Finished", message_complete: true });
+    const live = { runId: "run-1", snapshot: reply, status: "finalizing" as const };
+    const saved = (id: string, fraction: string) => item({ id, canonical_id: id, detail: reply.text,
+      created_at: `2026-08-29T00:00:01${fraction}Z` });
+    for (const [start, prior, latest] of [["", null, ".01"], [".1", null, ".15"], [".14", ".1", ".15"]] as const) {
+      reply.call.started_at = `2026-08-29T00:00:01${start}Z`;
+      const rows = [saved("new", latest)];
+      if (prior) rows.push(saved("old", prior));
+      const prepared = prepareThreadNarrative(rows);
+      expect(projectLiveThreadNarrative(prepared, live)).toBe(prepared.entries);
+      expect(projectThreadNarrative(rows, live)).toEqual(prepared.entries);
+    }
+  });
+
+  function expectPreview(rows: ThreadTranscriptActivityItem[], reply: PublicModelStreamSnapshot,
+    visible: boolean, prepared = prepareThreadNarrative(rows)) {
+    const live = { runId: reply.call.run_id, status: "live" as const, snapshot: reply };
+    const full = projectThreadNarrative(rows, live);
+    const liveID = `live-message:${reply.call.attempt_id}:${reply.call.model_attempt}:${reply.call.tool_round + 1}`;
+    expect(full.some((entry) => entry.id === liveID && entry.kind === "assistant" && entry.provisional && entry.text === reply.text)).toBe(visible);
+    const incremental = projectLiveThreadNarrative(prepared, live);
+    expect(incremental).toEqual(full);
+    if (!visible) expect(incremental).toBe(prepared.entries);
+  }
+
+  it("uses any valid saved time for duplicate text, independently of row order", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "Same answer", message_complete: true });
+    reply.call.started_at = "2026-08-29T00:00:01.1Z";
+    const invalid = item({ id: "bad", canonical_id: "bad", attempt_id: "other", detail: reply.text, created_at: "not-a-date" });
+    for (const [time, visible] of [[".15Z", false], [".100000000Z", false], [".099999999Z", true]] as const) {
+      const dated = item({ id: "dated", canonical_id: "dated", attempt_id: "different", detail: reply.text,
+        created_at: "2026-08-29T00:00:01" + time });
+      for (const rows of [[invalid, dated], [dated, invalid]]) expectPreview(rows, reply, visible);
+    }
+    expectPreview([invalid], reply, true);
+  });
+
+  it("does not let unrelated saved progress confirm the root while its text grows", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "已整理" });
+    reply.call.started_at = "2026-08-29T00:00:01.1Z";
+    const saved = item({ id: "saved", canonical_id: "saved", detail: reply.text, verifiable: false,
+      attempt_id: reply.call.attempt_id, model_attempt: reply.call.model_attempt, created_at: "2026-08-29T00:00:01.15Z" });
+    const progress = { ...saved, id: "progress", canonical_id: "progress", tool_round: 1 };
+    for (const wrong of [progress, { ...progress, tool_round: 2 }, { ...progress, attempt_id: "another" },
+      { ...saved, source_ref: "branch-assistant:older" }, { ...saved, stage: "running" as const },
+      { ...saved, durable: false, provisional: true }]) {
+      const prepared = prepareThreadNarrative([wrong]);
+      for (const text of ["已", "已整理", "已整理完成", "已整理"]) {
+        expectPreview([wrong], { ...reply, text }, true, prepared);
+      }
+    }
+    const old = { ...saved, created_at: "2026-08-29T00:00:01.099999999Z" };
+    for (const rows of [[progress, old], [old, progress]]) expectPreview(rows, reply, true);
+    for (const rows of [[progress, saved], [saved, progress]]) expectPreview(rows, reply, false);
+    expectPreview([{ ...saved, attempt_id: undefined, model_attempt: undefined }], reply, false);
+    expectPreview([progress], { ...reply, content_kind: "tool_commentary", text: "updated commentary" }, false);
+  });
+
+  it("requires a real calendar timestamp to confirm a root body or its prefix", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "New reply" });
+    const saved = item({ id: "saved", canonical_id: "saved", detail: reply.text, verifiable: false,
+      attempt_id: reply.call.attempt_id, model_attempt: reply.call.model_attempt });
+    for (const [invalid, start] of [
+      ["2026-02-30T12:00:00Z", "2026-03-01T12:00:00Z"],
+      ["2026-11-31T00:00:00Z", "2026-12-01T00:00:00Z"],
+      ["1900-02-29T01:00:00Z", "1900-03-01T00:00:00Z"],
+      ["2024-03-01", "2024-02-29T00:00:00Z"], ["1", "0001-01-01T00:00:00Z"],
+      ["2026-08-29T24:00:00Z", "2026-08-29T17:00:00Z"],
+      ["2026-08-29T00:00:00.1234567891Z", "2026-08-29T00:00:00Z"],
+    ]) {
+      reply.call.started_at = start;
+      for (const detail of [reply.text, reply.text + " continues"]) {
+        const bad = { ...saved, detail, created_at: invalid };
+        expectPreview([bad], reply, true);
+        expectPreview([bad, { ...bad, id: "valid", canonical_id: "valid", created_at: start }], reply, false);
+        reply.call.started_at = invalid;
+        expectPreview([{ ...saved, detail, created_at: "9999-12-31T23:59:59Z" }], reply, true);
+        reply.call.started_at = start;
+      }
+    }
+    for (const [start, at] of [
+      ["2000-02-29T00:00:00.100000000Z", "2000-02-29T01:00:00.100000001+01:00"],
+      ["0001-01-01T00:00:00Z", "0001-01-01T00:00:00Z"],
+      ["9999-12-31T23:59:59.999999999Z", "9999-12-31T23:59:59.999999999Z"],
+    ]) {
+      reply.call.started_at = start;
+      expectPreview([{ ...saved, created_at: at }], reply, false);
+    }
+  });
+
+  it("checks all matching-call bodies without borrowing a prefix from a different call or round", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "Opening" });
+    reply.call.started_at = "2026-08-29T00:00:01.100000001Z";
+    const matching = item({ id: "body", canonical_id: "body", attempt_id: reply.call.attempt_id,
+      model_attempt: reply.call.model_attempt, detail: "Opening paragraph", created_at: "2026-08-29T00:00:01.100000002Z" });
+    const other = { ...matching, id: "other-body", canonical_id: "other-body", detail: "Unrelated paragraph" };
+    for (const [change, visible] of [
+      [{}, false], [{ created_at: reply.call.started_at }, false], [{ created_at: "2026-08-29T00:00:01.1Z" }, true],
+      [{ created_at: "not-a-date" }, true], [{ attempt_id: "other" }, true], [{ model_attempt: 2 }, true],
+      [{ run_id: "other" }, true], [{ tool_round: 1 }, true], [{ stage: "running" }, true],
+      [{ durable: false }, true], [{ provisional: true }, true],
+    ] as const) {
+      const row = { ...matching, ...change };
+      for (const rows of [[row, other], [other, row]]) expectPreview(rows, reply, visible);
+    }
+  });
+
+  it("matches a clipped root candidate only at the 4096-code-point ellipsis, in either candidate order", () => {
+    for (const count of [4095, 4096, 4097]) {
+      const prefix = "文".repeat(count - 2) + "🌙";
+      const reply = snapshot({ content_kind: "root_message", text: prefix + " more", message_complete: true });
+      const clipped = item({ id: "clipped", canonical_id: "clipped", attempt_id: reply.call.attempt_id,
+        model_attempt: reply.call.model_attempt, detail: prefix + "…", created_at: reply.call.started_at });
+      const other = { ...clipped, id: "other", canonical_id: "other", detail: "Another body" };
+      for (const rows of [[clipped, other], [other, clipped]]) expectPreview(rows, reply, count !== 4096);
+    }
+  });
+
+  it("keeps a nonmatching preview in native full-projection order across an invalid first row", () => {
+    const rows = [
+      item({ id: "bad", canonical_id: "bad", created_at: "not-a-date", detail: "First note" }),
+      item({ id: "later", canonical_id: "later", created_at: "2026-08-29T00:00:01.15Z", detail: "Later note" }),
+    ];
+    const reply = snapshot({ content_kind: "root_message", text: "Earlier preview" });
+    reply.call.started_at = "2026-08-29T00:00:01.1Z";
+    for (const order of [rows, [...rows].reverse()]) {
+      const prepared = prepareThreadNarrative(order);
+      for (const text of [reply.text, reply.text + " grows"]) expectPreview(order, { ...reply, text }, true, prepared);
+    }
+  });
+
+  it("keeps a new preview when an earlier reply shares its text or its first millisecond", () => {
+    for (const [start, prior, complete] of [[".15", ".1", true], [".100000002", ".100000001", false]] as const) {
+      const reply = snapshot({ content_kind: "root_message", text: "Same", message_complete: complete });
+      reply.call.started_at = `2026-08-29T00:00:01${start}Z`;
+      const answer = item({ id: "older", attempt_id: "attempt-1", model_attempt: 1, detail: complete ? "Same" : "Same prefix",
+        created_at: `2026-08-29T00:00:01${prior}Z` });
+      const live = { runId: "run-1", snapshot: reply, status: "live" as const };
+      expect(projectLiveThreadNarrative(prepareThreadNarrative([answer]), live)).toContainEqual(
+        expect.objectContaining({ kind: "assistant", provisional: true, text: "Same" }));
+    }
+  });
+
   it("recognizes the transcript's Unicode truncation boundary after a tool round", () => {
     const prefix = "文".repeat(4_094) + "🌙";
     const reply = snapshot({ content_kind: "root_message", text: prefix + "剩余正文", message_complete: true });
@@ -992,6 +1136,13 @@ describe("durable user-task boundaries", () => {
     const newer={...running,id:"operator-input-2",input_message_id:"operator-input-2",started_at:"2026-08-29T00:01:00Z"};
     const next=prepareThreadNarrative([item({id:"new-input",source:"operator",kind:"operator_input",task:newer})]);
     expect(projectLiveThreadNarrative(next,{runId:"run-1",status:"live",snapshot:snapshot()}).at(-1)?.task).toBeUndefined();
+    const before = snapshot();
+    before.call.started_at = "2026-08-29T00:00:59.999999999Z";
+    const sameMillis = { ...newer, started_at: "2026-08-29T00:00:59.999999999Z" };
+    const adjacent = prepareThreadNarrative([item({ id: "later", source: "operator", kind: "operator_input", task: sameMillis })]);
+    expect(projectLiveThreadNarrative(adjacent, { runId: "run-1", status: "live", snapshot: before }).at(-1)?.task?.id).toBe(newer.id);
+    before.call.started_at = "2026-08-29T00:00:59.999999998Z";
+    expect(projectLiveThreadNarrative(adjacent, { runId: "run-1", status: "live", snapshot: before }).at(-1)?.task).toBeUndefined();
     const ambiguous=prepareThreadNarrative([item({id:"a",task:running}),item({id:"b",task:newer})]);
     expect(projectLiveThreadNarrative(ambiguous,{runId:"run-1",status:"live",snapshot:snapshot()}).at(-1)?.task).toBeUndefined();
   });

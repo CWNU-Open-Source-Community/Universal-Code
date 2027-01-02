@@ -26,6 +26,7 @@ import {
 } from "react";
 import type { PublicModelStreamSnapshot, ThreadTranscriptItemView } from "../api/types";
 import type { PublicModelStreamStatus } from "../hooks/use-public-model-stream";
+import { confirmsAtOrAfter, isSavedRootMessage } from "../lib/transcript-confirmation";
 import { formatDate, formatNumber, shortID } from "../lib/format";
 import { useLocale } from "../lib/locale";
 import { StatusBadge } from "./common";
@@ -118,13 +119,15 @@ export function mergeThreadTranscriptItems(durableItems: ThreadTranscriptItemVie
     const expectedRound = snapshot.call.tool_round + 1;
     const text = snapshot.text.trim();
     const messageItem = snapshot.items.find((item) => item.type === "message");
-    const commentaryConfirmed = exactStreamIdentity ? Boolean(messageItem && exactMatch(messageItem)) : durableItems.some((item) =>
+    const root = snapshot.content_kind === "root_message";
+    const messageConfirmed = exactStreamIdentity ? Boolean(messageItem && exactMatch(messageItem)) : durableItems.some((item) =>
       item.run_id === snapshot.call.run_id && item.source === "model" && (
-      (item.attempt_id === snapshot.call.attempt_id &&
-        item.model_attempt === snapshot.call.model_attempt && item.tool_round === expectedRound) ||
-      (Boolean(text) && item.created_at >= snapshot.call.started_at && item.detail?.trim() === text)
-    ));
-    if (text && !commentaryConfirmed) {
+        (!root && item.attempt_id === snapshot.call.attempt_id &&
+          item.model_attempt === snapshot.call.model_attempt && item.tool_round === expectedRound) ||
+        ((!root || isSavedRootMessage(item)) && Boolean(text) && item.detail?.trim() === text &&
+          confirmsAtOrAfter(item.created_at, snapshot.call.started_at))
+      ));
+    if (text && !messageConfirmed) {
       provisional.push({
         version: "thread_transcript.v1",
         id: `live-message:${snapshot.call.attempt_id}:${snapshot.call.model_attempt}:${expectedRound}`,
