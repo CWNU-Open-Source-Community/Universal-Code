@@ -17,12 +17,20 @@ import { useConnectionStore } from "../state/connection";
 import { getV2DraftDocument } from "./draft-context";
 import { inspectV2TurnRequest } from "./recovery-api";
 
+// useMutationState structurally shares equal plain objects. A class keeps each
+// in-memory draft distinct even when a previous mutation leaves its list slot.
+export class V2MemoryDraft {
+  revision = 0;
+  get edited() { return this.revision !== 0; }
+}
+
 export interface V2TurnInput {
   threadID: string;
   workspaceID: string;
   content: string;
   draft?: string;
   draftVersion?: V2DraftVersion;
+  memoryDraft?: V2MemoryDraft;
   operationKey: string;
   createdAt: string;
   deliveryMode?: "steer";

@@ -41,7 +41,7 @@ import { V2ThreadContext } from "./thread-context";
 import { V2ComposerStats } from "./composer-stats";
 import { V2ThreadPinPrompt } from "./thread-context-controls";
 import { V2ThreadPlanControl } from "./thread-plan";
-import { useV2ThreadSubmissions, useV2ThreadTurn, V2SubmissionError, V2RecoveredSubmissionError, removeV2Submission, v2TurnFailed, v2TurnNeedsStopCheck, v2TurnOutcomeKnown, v2TurnWasNotQueued, type V2TurnInput } from "../use-thread-turn";
+import { useV2ThreadSubmissions, useV2ThreadTurn, V2MemoryDraft, V2SubmissionError, V2RecoveredSubmissionError, removeV2Submission, v2TurnFailed, v2TurnNeedsStopCheck, v2TurnOutcomeKnown, v2TurnWasNotQueued, type V2TurnInput } from "../use-thread-turn";
 import { V2SubmissionNotice, type SubmissionObservation } from "./submission-notice";
 import { inspectV2SteeringRequest, inspectV2TurnRequest } from "../recovery-api";
 import { useV2RecoveryStore } from "../recovery-storage";
@@ -86,6 +86,15 @@ const V2ExecutionRecords = lazy(() => import("./execution-records").then((module
 
 function messageContentKey(text: string, { images, attachments }: Pick<V2TurnInput, "images" | "attachments">) {
   return JSON.stringify([text, imageIdentities(images), fileAttachmentIdentities(attachments)]);
+}
+
+function submissionFingerprint(input: Pick<V2TurnInput, "content" | "deliveryMode" | "files" | "images" | "attachments" | "mcpReferences">) {
+  return JSON.stringify([input.deliveryMode ?? "next_turn", input.content, input.files ?? [],
+    imageIdentities(input.images), fileAttachmentIdentities(input.attachments), mcpReferenceIdentities(input.mcpReferences)]);
+}
+
+function hasSealedTurnFailure(error: unknown, threadID: string) {
+  return error instanceof APIRequestError && error.turnFailed === true && error.turnFailure?.thread_id === threadID;
 }
 
 function conversationMenuItems(menu: HTMLElement | null) {
@@ -436,16 +445,30 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     // Older connectors without the read contract retain their explicit-key
     // retry behavior. A durable recovery scope always uses the read-only API.
     if (!recovery) {
+      // Confirmation consumes the original references. Check the user's selection
+      // before that happens, including changes that did not alter the text.
+      const key = [input.workspaceID, input.threadID] as const;
+      const sameSelection = submissionFingerprint(input) === submissionFingerprint({
+        content: input.content, deliveryMode: input.deliveryMode,
+        files: queryClient.getQueryData<V2FileReference[]>(v2FileReferenceKey(...key)),
+        images: queryClient.getQueryData<WorkspaceImageAttachment[]>(v2ImageReferenceKey(...key)),
+        attachments: queryClient.getQueryData<WorkspaceFileAttachment[]>(v2AttachmentReferenceKey(...key)),
+        mcpReferences: queryClient.getQueryData<MCPDraftReference[]>(v2MCPReferenceKey(...key)),
+      });
       try {
         await submitTrackedTurn(input);
-        setConfirmedSubmission(input);
-        if (draft === (input.draft ?? input.content)) onDraftChange?.("", draft);
-        return "accepted";
       } catch (error) {
         if (!v2TurnOutcomeKnown(error)) throw new V2SubmissionError(input, error);
-        setConfirmedSubmission(input);
-        return "rejected";
+        // A sealed failure confirms the original input. A second operation
+        // key for that same intent would enqueue it twice.
+        if (!hasSealedTurnFailure(error, input.threadID)) {
+          setConfirmedSubmission(input);
+          return "rejected";
+        }
       }
+      setConfirmedSubmission(input);
+      if (sameSelection && !input.memoryDraft?.edited && draft === (input.draft ?? input.content)) onDraftChange?.("", draft);
+      return "accepted";
     }
     setChecking((current) => [...current, input.operationKey]);
     try {
@@ -562,7 +585,17 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
   });
   const managedDraft = useV2DraftDocument(detailQuery.data?.thread.workspace_id ?? "", threadID);
   const draft = managedDraft?.state.snapshot.text ?? legacyDraft;
-  const onDraftChange = managedDraft?.changeText ?? legacyDraftChange;
+  const memoryDraft = recovery ? undefined : new V2MemoryDraft();
+  const onDraftChange = managedDraft?.changeText ?? (legacyDraftChange && ((...args: Parameters<typeof legacyDraftChange>) => {
+    const [, expected] = args;
+    if (expected !== undefined && (memoryDraft?.edited || expected !== (legacyDraft ?? ""))) return;
+    // The request can start before its pending state reaches this render.
+    if (memoryDraft) memoryDraft.revision++;
+    for (const { input } of submissions) {
+      if (input.memoryDraft && input.workspaceID === detailQuery.data?.thread.workspace_id) input.memoryDraft.revision++;
+    }
+    legacyDraftChange(...args);
+  }));
   const composeTarget = useRef({ draft, onDraftChange });
   composeTarget.current = { draft, onDraftChange };
   const activeRun = detailQuery.data?.active_run;
@@ -966,17 +999,22 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
         : undefined;
 
   const send = async (content: string, files?: V2FileReference[], images?: WorkspaceImageAttachment[], draftVersion?: V2DraftVersion, attachments?: WorkspaceFileAttachment[], mcpReferences?: MCPDraftReference[]) => {
-    const fingerprint = JSON.stringify(["next_turn", content, files ?? [], imageIdentities(images), fileAttachmentIdentities(attachments), mcpReferenceIdentities(mcpReferences)]);
+    const fingerprint = submissionFingerprint({ content, files, images, attachments, mcpReferences });
     let replaced = submissions.findLast(({ error }) => v2TurnOutcomeKnown(error))?.input.operationKey;
     // The user's new request waits for unknown earlier submissions to settle.
     // Confirmation uses the original payload and key, never the edited draft.
     for (const { input } of submissions.filter(({ error }) => error && !v2TurnOutcomeKnown(error))) {
+      const sameIntent = submissionFingerprint(input) === fingerprint;
+      // This next request is not in the mutation cache yet. The preceding one
+      // records edits even if the user leaves this Thread and comes back.
+      const revision = input.memoryDraft?.revision;
       const outcome = await confirmSubmission(input);
-      if (outcome === "accepted" && JSON.stringify([input.deliveryMode ?? "next_turn", input.content, input.files ?? [], imageIdentities(input.images), fileAttachmentIdentities(input.attachments), mcpReferenceIdentities(input.mcpReferences)]) === fingerprint) return;
+      if (memoryDraft && input.memoryDraft?.revision !== revision) memoryDraft.revision++;
+      if (outcome === "accepted" && sameIntent) return;
       if (outcome === "rejected") replaced = input.operationKey;
       if (outcome === "unresolved") {
         if (recovery) {
-          if (JSON.stringify([input.deliveryMode ?? "next_turn", input.content, input.files ?? [], imageIdentities(input.images), fileAttachmentIdentities(input.attachments), mcpReferenceIdentities(input.mcpReferences)]) === fingerprint) { await submitTrackedTurn(input); return; }
+          if (sameIntent) { await submitTrackedTurn(input); return; }
           throw new V2SubmissionError(input, new Error(t("请先核对或重发原消息。新草稿已保留。", "The original submission is unconfirmed. Your new draft is kept; check or retry the original message first.")));
         }
         replaced = input.operationKey;
@@ -987,6 +1025,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     const operationKey = `v2-thread-turn-${globalThis.crypto.randomUUID()}`;
     const input: V2TurnInput = { threadID, workspaceID: detail.thread.workspace_id ?? "", content,
       ...(draft !== undefined ? { draft } : {}),
+      ...(memoryDraft ? { memoryDraft } : {}),
       operationKey, createdAt: new Date().toISOString(), ...(files?.length ? { files } : {}),
       ...(images?.length ? { images } : {}),
       ...(attachments?.length ? { attachments } : {}),
@@ -1004,8 +1043,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
       // Its input was committed even though execution failed. Let the Composer
       // retire only this submitted draft/files; the failed mutation and durable
       // explanation stay visible. Original-key confirmations use the path above.
-      if (error instanceof APIRequestError && error.turnFailed === true &&
-        error.turnFailure?.thread_id === input.threadID) { setConfirmedSubmission(input); return; }
+      if (hasSealedTurnFailure(error, input.threadID)) { setConfirmedSubmission(input); return; }
       throw new V2SubmissionError(input, error);
     }
   };

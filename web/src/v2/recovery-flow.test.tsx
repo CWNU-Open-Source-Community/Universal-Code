@@ -155,6 +155,197 @@ it("restores an unsent draft and exact selected file identities after a full Wor
   expect(f.client.attachEvidence).not.toHaveBeenCalled();
 });
 
+it("keeps a repeated prefix typed immediately after sending an in-memory draft", async () => {
+  const f = fixture();
+  const { queries } = mount(f.client, "");
+  const user = userEvent.setup();
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  fireEvent.change(input, { target: { value: "继续" } });
+  act(() => {
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.change(input, { target: { value: "继" } });
+    fireEvent.change(input, { target: { value: "继续" } });
+  });
+  await waitFor(() => expect(f.submit).toHaveBeenCalledOnce());
+  expect(input).toHaveValue("继续");
+  expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  await user.type(input, "检查");
+  await act(async () => f.pending.resolve({ steering: { id: "original-message" } }));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  expect(input).toHaveValue("继续检查");
+  expect(f.submit).toHaveBeenCalledOnce();
+});
+
+it("confirms the original key without retiring a retyped in-memory draft", async () => {
+  const f = fixture();
+  f.submit.mockRejectedValueOnce(new Error("lost response")).mockRejectedValueOnce(new Error("lost retry"));
+  const { queries } = mount(f.client, "");
+  const user = userEvent.setup();
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  await user.type(input, "继续");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  const retry = await screen.findByRole("button", { name: "重试核对" });
+  await user.clear(input);
+  await user.type(input, "继续");
+  await user.click(retry);
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(3));
+  await act(async () => f.pending.resolve({ steering: { id: "original-message" } }));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  expect(input).toHaveValue("继续");
+  expect(new Set(f.submit.mock.calls.map((call) => call[2])).size).toBe(1);
+});
+
+it("keeps edits made before the next turn can start while an old response is unknown", async () => {
+  const f = fixture();
+  const checking = deferred<unknown>();
+  f.submit.mockRejectedValueOnce(new Error("lost response")).mockRejectedValueOnce(new Error("lost retry"))
+    .mockImplementationOnce(() => checking.promise);
+  const { queries } = mount(f.client, "");
+  const user = userEvent.setup();
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  const send = () => screen.getByRole("button", { name: "发送消息" });
+  fireEvent.change(input, { target: { value: "原始消息" } });
+  await user.click(send());
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  await screen.findByRole("button", { name: "重试核对" });
+  fireEvent.change(input, { target: { value: "继续" } });
+  await user.click(send());
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(3));
+  await user.clear(input);
+  await user.type(input, "继续");
+  await act(async () => checking.resolve({ steering: { id: "original-message" } }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(4));
+  await user.type(input, "检查");
+  await act(async () => f.pending.resolve({ steering: { id: "next-message" } }));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  expect(input).toHaveValue("继续检查");
+  expect(f.submit.mock.calls[2]?.[2]).toBe(f.submit.mock.calls[0]?.[2]);
+  expect(f.submit.mock.calls[3]?.[2]).not.toBe(f.submit.mock.calls[0]?.[2]);
+});
+
+it.each(["发送消息", "重试核对"])("keeps the text of a draft with a newly selected file after %s", async (action) => {
+  const f = fixture();
+  f.submit.mockRejectedValueOnce(new Error("lost response")).mockRejectedValueOnce(new Error("lost retry"))
+    .mockResolvedValueOnce({ steering: { id: "original-message" } })
+    .mockRejectedValueOnce(new APIRequestError("not queued", "UNAVAILABLE", 503, "new-message", false));
+  const { queries } = mount(f.client, "");
+  const user = userEvent.setup();
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  fireEvent.change(input, { target: { value: "检查此文件" } });
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  await screen.findByRole("button", { name: "重试核对" });
+  await chooseFile(user, "README.md");
+  await user.click(screen.getByRole("button", { name: action }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledTimes(action === "发送消息" ? 4 : 3));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  expect(f.submit.mock.calls[2]).toEqual(f.submit.mock.calls[0]);
+  if (action === "发送消息") expect(f.submit.mock.calls[3]?.[1]).toMatchObject({ content: "检查此文件", files: [{ path: "README.md" }] });
+  expect(screen.getByRole("button", { name: "移除引用 README.md" })).toBeInTheDocument();
+  expect(input).toHaveValue("检查此文件");
+});
+
+it.each(["completed", "failed", "immediate"])("keeps the next in-memory draft when the first turn is %s", async (outcome) => {
+  const f = fixture();
+  const creating = deferred<unknown>();
+  window.history.replaceState({}, "", "#/new");
+  Object.assign(f.client, {
+    availableModelRoutes: vi.fn().mockResolvedValue({ routes: [{ selectable: true }] }),
+    createThread: vi.fn().mockImplementation(() => creating.promise),
+  });
+  if (outcome === "failed") f.submit.mockImplementationOnce(async () => {
+    await f.pending.promise;
+    throw new APIRequestError("failed", "UNAVAILABLE", 503, "turn-error", undefined, undefined, true);
+  });
+  const { queries } = mount(f.client, "");
+  const user = userEvent.setup();
+  const source = await screen.findByRole("textbox", { name: "开始新对话" });
+  await user.type(source, "继续");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(f.client.createThread).toHaveBeenCalledOnce());
+  if (outcome !== "failed") {
+    await user.clear(source);
+    await user.type(source, "继续");
+  }
+  const first = { steering: { id: "first-message" } };
+  if (outcome === "immediate") f.pending.resolve(first);
+  await act(async () => creating.resolve({ thread }));
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  await waitFor(() => expect(input).toHaveValue(""));
+  await user.type(input, "继续");
+  if (outcome !== "immediate") await act(async () => f.pending.resolve(first));
+  await waitFor(() => expect(queries.isMutating()).toBe(0));
+  expect(input).toHaveValue("继续");
+  expect(f.submit).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "新对话" }));
+  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue(outcome === "failed" ? "" : "继续");
+});
+
+async function startLocalCreation() {
+  const f = fixture();
+  const creating = deferred<unknown>();
+  const folder = { ...workspace, id: "local-folder", created_at: "2026-01-01T00:00:00Z" };
+  const local = { ...thread, id: "local-thread", workspace_id: folder.id, project_workspace_id: "" };
+  const create = vi.fn().mockImplementationOnce(() => creating.promise).mockResolvedValue({ thread: local });
+  window.history.replaceState({}, "", "#/new");
+  Object.assign(f.client, {
+    hasProjectlessWorkspaces: true,
+    createProjectlessWorkspace: vi.fn().mockResolvedValueOnce({ workspace: folder })
+      .mockResolvedValue({ workspace: { ...folder, id: "local-fresh" } }),
+    get: vi.fn(async (path: string) => path.endsWith(local.id) ? { ...detail, thread: local } : detail),
+    availableModelRoutes: vi.fn().mockResolvedValue({ routes: [{ selectable: true }] }),
+    createThread: create,
+  });
+  const { queries } = mount(f.client, "");
+  const user = userEvent.setup();
+  const source = await screen.findByRole("textbox", { name: "开始新对话" });
+  await waitFor(() => expect(f.client.createProjectlessWorkspace).toHaveBeenCalledOnce());
+  await user.type(source, "继续");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(create).toHaveBeenCalledOnce());
+  return { ...f, user, source, queries, local, create, creating };
+}
+
+it.each(["继续", "下一步"])("keeps an edited draft when a local chat consumes its folder (%s)", async (text) => {
+  const f = await startLocalCreation();
+  await f.user.clear(f.source);
+  await f.user.type(f.source, text);
+  await act(async () => f.creating.resolve({ thread: f.local }));
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  await waitFor(() => expect(f.submit).toHaveBeenCalledOnce());
+  expect(input).toHaveValue(text);
+  await act(async () => f.pending.resolve({ steering: { id: "first-message" } }));
+  await waitFor(() => expect(f.queries.isMutating()).toBe(0));
+  expect(input).toHaveValue(text);
+  await f.user.click(screen.getByRole("button", { name: "新对话" }));
+  await waitFor(() => expect(f.client.createProjectlessWorkspace).toHaveBeenCalledTimes(2));
+  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("");
+});
+
+it.each([false, true])("ignores a late creation replay after handing off the first turn (settled: %s)", async (settled) => {
+  const f = await startLocalCreation();
+  await f.user.click(screen.getByRole("button", { name: thread.title }));
+  await screen.findByRole("textbox", { name: "继续对话" });
+  await f.user.click(screen.getByRole("button", { name: "新对话" }));
+  expect(await screen.findByRole("textbox", { name: "开始新对话" })).toHaveValue("继续");
+  await f.user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(f.submit).toHaveBeenCalledOnce());
+  expect(f.create.mock.calls[1]?.[1]).toBe(f.create.mock.calls[0]?.[1]);
+  const input = await screen.findByRole("textbox", { name: "继续对话" });
+  if (settled) await act(async () => f.pending.resolve({ steering: { id: "first-message" } }));
+  await f.user.type(input, "继续");
+  await act(async () => f.creating.resolve({ thread: f.local }));
+  if (!settled) await act(async () => f.pending.resolve({ steering: { id: "first-message" } }));
+  await waitFor(() => expect(f.queries.isMutating()).toBe(0));
+  expect(f.submit).toHaveBeenCalledOnce();
+  expect(input).toHaveValue("继续");
+});
+
 it("shows a pending request once and keeps a new version with identical text after admission", async () => {
   const f = fixture();
   mount(f.client);
