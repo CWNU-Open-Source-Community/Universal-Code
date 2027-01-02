@@ -103,11 +103,27 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 	for start > 0 && next[start-1].ID > last {
 		start--
 	}
-	if start == 0 {
-		m.messageScroll = 0 // no previous history remains
+	if start == 0 || next[start-1].ID < m.messages[0].ID {
+		m.messageScroll = 0 // empty or disjoint ID ranges
 		return
 	}
-	if start == len(next) || next[start-1].ID != last {
+	if next[start-1].ID != last {
+		// The old tail disappeared. Overlapping ranges alone do not imply
+		// shared messages: two sorted snapshots can have interleaved IDs.
+		for i, j := 0, 0; i < len(m.messages) && j < start; {
+			switch {
+			case m.messages[i].ID == next[j].ID:
+				return // some previous history remains; keep the offset
+			case m.messages[i].ID < next[j].ID:
+				i++
+			default:
+				j++
+			}
+		}
+		m.messageScroll = 0
+		return
+	}
+	if start == len(next) {
 		return
 	}
 	// On short terminals Tab can hide the pane while a poll is in flight.

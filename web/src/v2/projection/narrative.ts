@@ -175,16 +175,49 @@ export function prepareThreadNarrative(transcript: ThreadTranscriptActivityItem[
   };
 }
 
+// A follow-up can be saved while an earlier reply is still streaming. Keep
+// one ordered projection for that reply, scoped to this exact durable history.
+const replayedText = new WeakMap<ReturnType<typeof prepareThreadNarrative>, {
+  t: LocaleText;
+  entries: NarrativeEntry[];
+  index: number;
+}>();
+
 export function projectLiveThreadNarrative(prepared: ReturnType<typeof prepareThreadNarrative>,
   live: LiveNarrativeProjection): NarrativeEntry[] {
   const t = prepared.t;
-  if (!live.snapshot || live.snapshot.call.run_id !== live.runId) return prepared.entries;
-  const provisional = projectLiveTranscriptItems(prepared.context, live.snapshot, live.status, t);
+  const provisional = live.snapshot && live.snapshot.call.run_id === live.runId
+    ? projectLiveTranscriptItems(prepared.context, live.snapshot, live.status, t) : [];
+  const message = provisional.length === 1 && provisional[0].kind === "model_update" ? provisional[0] : undefined;
+  const replay = replayedText.get(prepared);
+  if (replay) {
+    // The generated ID includes attempt, model attempt and round. Recheck
+    // visibility because changing text can suppress a previously visible row.
+    const previous = replay.entries[replay.index];
+    if (message && replay.t === t && previous.kind === "assistant" && previous.id === message.id &&
+      previous.runId === message.run_id && previous.createdAt === message.created_at &&
+      !isInternalModelUpdate(message)) {
+      const entries = replay.entries.slice();
+      entries[replay.index] = { ...previous, text: normalizedText(message) };
+      return entries;
+    }
+    replayedText.delete(prepared);
+  }
   if (!provisional.length) return prepared.entries;
-  // Replayed output can precede newer durable facts. Keep the original ordering
-  // semantics for that uncommon case; ordinary live updates only project a tail.
+  // An earlier stream can split a durable group. Compute the exact order
+  // once before reusing it for consecutive text updates of that same call.
   if (prepared.latest && provisional.some((item) => compareTranscriptItems(item, prepared.latest!) < 0)) {
-    return projectThreadNarrative(prepared.transcript, live, t);
+    const entries = projectThreadNarrative(prepared.transcript, live, t);
+    if (message && !prepared.context.identities.has(message.id)) {
+      const index = entries.findIndex((row) => row.id === message.id);
+      const row = entries[index];
+      if (row?.kind === "assistant" && row.provisional) {
+        const template = entries.slice();
+        template[index] = { ...row, text: "" };
+        replayedText.set(prepared, { t, entries: template, index });
+      }
+    }
+    return entries;
   }
   const tail = projectThreadNarrative(provisional, undefined, t);
   if (!tail.length) return prepared.entries;

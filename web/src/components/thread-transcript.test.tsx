@@ -53,6 +53,57 @@ describe("ThreadTranscript", () => {
     expect(merged[0]).toEqual(durable);
   });
 
+  it("matches all five saved identities in the live Run without changing pending or earlier rows", () => {
+    const live = snapshot();
+    live.call.run_id = "run-2";
+    live.text = "Checking files";
+    const tool = live.items[0];
+    live.items = [{ id: "message", type: "message", response_id: "resp-1", status: "completed",
+      provisional: true, durable: false }, ...Array.from({ length: 6 }, (_, i) =>
+      ({ ...tool, id: `tool-${i}`, call_id: `call-${i}` }))];
+    const earlier = item({ id: "earlier", canonical_id: "tool-4", stream_call_id: "call-4" });
+    const saved = [{ canonical_id: "message" }, { source_ref: "tool-0" }, { stream_item_id: "tool-1" },
+      { stream_call_id: "call-2" }, { durable_call_id: "call-3" }].map((fields, i) =>
+      item({ id: `saved-${i}`, canonical_id: `saved-${i}`, sequence: i + 1, run_id: "run-2", run_ordinal: 2, ...fields }));
+    const duplicate = { ...saved[0], canonical_id: "tool-5" };
+    const pending = item({ id: "pending", canonical_id: "call-2", run_id: "run-2", run_ordinal: 2, sequence: 6,
+      source: "operator", kind: "operator_input", activity_type: "message", provisional: true, durable: false });
+    const merged = mergeThreadTranscriptItems([...saved, duplicate, earlier],
+      [pending, { ...pending, id: "confirmed", canonical_id: "tool-0" }], live, "live", true);
+    expect(merged.slice(0, -1)).toEqual([earlier, ...saved, pending]);
+    expect(merged.at(-1)).toMatchObject({ id: "live-tool:tool-4", position: 5, run_id: "run-2" });
+  });
+
+  it("keeps call IDs out of the legacy canonical match", () => {
+    const saved = item({ stream_call_id: "item-tool" });
+    expect(mergeThreadTranscriptItems([saved], [], snapshot(), "live").map((row) => row.id))
+      .toEqual(["event-1", "live-tool:item-tool"]);
+    expect(mergeThreadTranscriptItems([saved], [], snapshot(), "live", true)).toEqual([saved]);
+  });
+
+  it("assigns the next Run ordinal without passing a long history as function arguments", () => {
+    const previous = item({ run_id: "earlier", run_ordinal: 7 });
+    // Repeat a saved row to exceed argument limits without allocating a large DOM or sorting unique items.
+    const saved = Array<ThreadTranscriptItemView>(160_000).fill(previous);
+    saved[123] = item({ id: "highest", run_id: "latest", run_ordinal: 12 });
+    const merged = mergeThreadTranscriptItems(saved, [], snapshot(), "live", true);
+    expect(merged).toHaveLength(3);
+    expect(merged.at(-1)).toMatchObject({ id: "live-tool:item-tool", run_id: "run-1", run_ordinal: 13 });
+  });
+
+  it("checks the saved Run identities in a bounded number of passes for a live tool batch", () => {
+    let reads = 0;
+    const saved = Array.from({ length: 48 }, (_, i) => ({
+      ...item({ id: `saved-${i}`, canonical_id: `saved-${i}`, sequence: i + 1 }),
+      get run_id() { reads++; return "run-1"; },
+    }));
+    const live = snapshot();
+    live.items = Array.from({ length: 8 }, (_, i) => ({ ...live.items[0], id: `tool-${i}`, call_id: `call-${i}` }));
+    const merged = mergeThreadTranscriptItems(saved, [], live, "live", true);
+    expect(merged).toHaveLength(saved.length + live.items.length);
+    expect(reads).toBeLessThanOrEqual(2 * saved.length);
+  });
+
   it("classifies live tools by exact structured names instead of natural-language parsing", () => {
     const read = mergeThreadTranscriptItems([], [], snapshot("read_file"), "live");
     const image = mergeThreadTranscriptItems([], [], snapshot("workspace_view_image"), "live");

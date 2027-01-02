@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -196,5 +197,66 @@ func TestTUIDiffDisplayBoundsAndNeutralizesControls(t *testing.T) {
 		strings.ContainsRune(joined, '\x1b') || !strings.Contains(joined, `\u001B`) ||
 		!strings.Contains(joined, "[diff truncated by TUI display bounds]") {
 		t.Fatalf("TUI diff bounds failed: lines=%d truncated=%t", len(lines), truncated)
+	}
+}
+
+func TestTUIDiffPhysicalLineLimit(t *testing.T) {
+	const limit = maxTUIDiffDisplayLines
+	for _, count := range []int{limit - 1, limit, limit + 1} {
+		for _, ending := range []string{"\n", "\r\n", ""} {
+			separator := ending
+			if separator == "" {
+				separator = "\n"
+			}
+			input := strings.Repeat("+行"+separator, count-1) + "+末行" + ending
+			lines, truncated := boundedTUIDiffLines(input)
+			if truncated != (count > limit) || len(lines) != count {
+				t.Errorf("%d rows ending %q: got %d rows, truncated=%t", count, ending, len(lines), truncated)
+				continue
+			}
+			if truncated {
+				if lines[limit-1] != "+行" || lines[limit] != "[diff truncated by TUI display bounds]" {
+					t.Errorf("wrong final row or missing truncation notice for %q", ending)
+				}
+			} else if lines[count-1] != "+末行" {
+				t.Errorf("wrong final row for %q: %q", ending, lines[count-1])
+			}
+		}
+	}
+	// The last visible row may itself be blank, even when more rows follow.
+	lines, truncated := boundedTUIDiffLines(strings.Repeat("+行\n", limit-1) + "\n+omitted\n")
+	if !truncated || len(lines) != limit+1 || lines[limit-1] != "" {
+		t.Fatal("blank row at the display limit was lost")
+	}
+}
+
+func TestTUIDiffBlankRowsAndByteLimit(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  []string
+	}{
+		{"", []string{"[empty diff]"}},
+		{"\r", []string{"[empty diff]"}},
+		{"\n", []string{""}},
+		{"+one\r\r\n+two\r\r", []string{"+one", "+two "}},
+		{"+中\t文\r\n\r\n", []string{"+中 文", ""}},
+		{"+one\n\r\n+two", []string{"+one", "", "+two"}},
+	} {
+		if lines, truncated := boundedTUIDiffLines(tc.input); truncated || !slices.Equal(lines, tc.want) {
+			t.Errorf("%q: got %q, truncated=%t", tc.input, lines, truncated)
+		}
+	}
+	prefix := strings.Repeat("x", maxTUIDiffDisplayBytes-1)
+	if lines, truncated := boundedTUIDiffLines(prefix + "\n"); truncated || !slices.Equal(lines, []string{prefix}) {
+		t.Fatal("diff at the byte limit was truncated")
+	}
+	lines, truncated := boundedTUIDiffLines(prefix + "😀\n")
+	if !truncated || !slices.Equal(lines, []string{prefix, "[diff truncated by TUI display bounds]"}) {
+		t.Fatal("byte limit split a multibyte character or lost the truncation notice")
+	}
+	prefix = strings.Repeat("x", maxTUIDiffDisplayBytes-2)
+	lines, truncated = boundedTUIDiffLines(prefix + "\n\r\n")
+	if !truncated || !slices.Equal(lines, []string{prefix, "[diff truncated by TUI display bounds]"}) {
+		t.Fatal("partial CRLF at the byte limit added a blank row")
 	}
 }

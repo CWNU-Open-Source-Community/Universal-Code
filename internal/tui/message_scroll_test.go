@@ -91,3 +91,41 @@ func TestMessageScrollDoesNotCrossSessions(t *testing.T) {
 		t.Fatalf("new session inherited scroll %d", m.messageScroll)
 	}
 }
+
+func TestMessageScrollReplacementUsesSharedIDs(t *testing.T) {
+	messages := func(ids []int64) []session.Message {
+		var list []session.Message
+		for _, id := range ids {
+			list = append(list, session.Message{ID: id, Role: "user", Content: fmt.Sprintf("row-%d", id)})
+		}
+		return list
+	}
+	for _, tc := range []struct {
+		name       string
+		ids        []int64
+		wantScroll int
+		wantLast   string
+	}{
+		{"empty", nil, 0, "no messages"},
+		{"all newer", []int64{30, 32, 34, 36, 38, 40}, 0, "user: row-40"},
+		{"all older", []int64{1, 2, 3, 4, 5, 6}, 0, "user: row-6"},
+		{"interleaved below old tail", []int64{10, 12, 14, 16, 18, 20}, 0, "user: row-20"},
+		{"interleaved across old tail", []int64{12, 14, 16, 18, 20, 22}, 0, "user: row-22"},
+		{"one shared with new suffix", []int64{10, 12, 13, 22, 24, 26}, 2, "user: row-22"},
+		{"one shared without new suffix", []int64{5, 7, 11, 14, 16, 18}, 2, "user: row-14"},
+		{"unchanged", []int64{11, 13, 15, 17, 19, 21}, 2, "user: row-17"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Model{messages: messages([]int64{11, 13, 15, 17, 19, 21}), messageScroll: 2}
+			next := messages(tc.ids)
+			m.retainMessageScroll(next)
+			if m.messageScroll != tc.wantScroll {
+				t.Fatalf("scroll = %d, want %d", m.messageScroll, tc.wantScroll)
+			}
+			m.messages = next
+			if view := m.renderMessages(76, 3); !strings.HasSuffix(view, "\n"+tc.wantLast) {
+				t.Fatalf("last visible row should be %q; view:\n%s", tc.wantLast, view)
+			}
+		})
+	}
+}

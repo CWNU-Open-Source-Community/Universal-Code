@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkCjkAutolinks } from "./remark-cjk-autolinks";
@@ -8,7 +8,7 @@ const allowedElements = [
   "hr", "li", "ol", "p", "pre", "strong", "table", "tbody", "td", "th", "thead", "tr", "ul",
 ];
 
-export function SafeMarkdown({ children, className = "" }: {
+export const SafeMarkdown = memo(function SafeMarkdown({ children, className = "" }: {
   children: string;
   className?: string;
 }) {
@@ -21,7 +21,7 @@ export function SafeMarkdown({ children, className = "" }: {
       </Markdown>
     </div>
   );
-}
+});
 
 function SafeLink({ children, href }: { children: ReactNode; href?: string }) {
   const normalized = href?.trim() ?? "";
