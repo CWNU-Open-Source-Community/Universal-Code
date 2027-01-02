@@ -588,6 +588,20 @@ test("the production conversation and rich composer work without native Array.fi
   await expect(narrative.getByText(response, { exact: true })).toBeVisible();
 });
 
+test("the production conversation can load and show a reply without Intl.Segmenter", async ({ page }) => {
+  // Remove it before the Markdown module initializes, including on reload.
+  await page.addInitScript(() => { Reflect.deleteProperty(Intl, "Segmenter"); });
+  await connect(page);
+  expect(await page.evaluate(() => typeof Intl.Segmenter)).toBe("undefined");
+  await page.getByRole("textbox", { name: "开始新对话" }).fill("Please confirm that the desktop compatibility check works");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  const reply = page.locator(".v2-narrative").getByText("The desktop compatibility check completed.", { exact: true });
+  await expect(reply).toBeVisible();
+  await page.reload();
+  await reconnect(page);
+  await expect(reply).toBeVisible();
+});
+
 test("a new chat keeps both model menu levels clear of the title bar as the window shrinks", async ({ page }) => {
   await connect(page);
   const trigger = page.getByRole("button", { name: /^模型路由/ });
