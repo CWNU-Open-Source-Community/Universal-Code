@@ -11,8 +11,8 @@ import { WorkspaceExplorer } from "./workspace-explorer";
 import { FileEditDraftProvider, useFileEditDraft, useFileEditLeave } from "./file-edit-drafts";
 
 vi.mock("@monaco-editor/react", () => ({
-  default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) =>
-    <textarea aria-label="File editor" onChange={(event) => onChange(event.target.value)} value={value} />,
+  default: ({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: { readOnly: boolean } }) =>
+    <textarea aria-label="File editor" readOnly={options.readOnly} onChange={(event) => onChange(event.target.value)} value={value} />,
   DiffEditor: ({ original, modified }: { original: string; modified: string }) =>
     <pre aria-label="File diff">{original}{modified}</pre>,
 }));
@@ -48,6 +48,38 @@ function draftWindow(client = fakeClient()) {
   const query = queries();
   return ({ children }: { children: ReactNode }) => providers(client, children, query);
 }
+
+it("retains a burst of editor changes through an earlier submission's receipt and a reopen", () => {
+  const file = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  act(() => file.result.current.change("first draft"));
+  const submitted = file.result.current.captureSubmission("first draft");
+  const change = file.result.current.change;
+  const text = "MonacoLineOne\n正在继续编辑\n\nMonacoLineFour\n";
+  act(() => {
+    for (let end = 1; end <= text.length; end++) change(text.slice(0, end));
+  });
+  act(() => file.result.current.submitted(submitted.ref));
+  expect(file.result.current.text).toBe(text);
+  expect(file.result.current.persisted).toBe(true);
+  file.unmount();
+  const reopened = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  expect(reopened.result.current.text).toBe(text);
+  expect(reopened.result.current.conflict).toBe(false);
+});
+
+it("keeps another window's change as a conflict during a local burst of editor changes", () => {
+  const file = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  act(() => file.result.current.change("shared starting point"));
+  const other = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
+  const change = file.result.current.change;
+  const text = "a line of plain text typed in one batch";
+  act(() => {
+    other.result.current.change("other window");
+    for (let end = 1; end <= text.length; end++) change(text.slice(0, end));
+  });
+  expect(file.result.current.conflict).toBe(true);
+  expect(file.result.current.versions.map(({ draft }) => draft.text).sort()).toEqual([text, "other window"]);
+});
 
 it.each(["newer draft B", "older draft A"])("preserves another window's version across submission and reload, including identical text: %s", async (newText) => {
   const first = renderHook(() => useFileEditDraft("run-1", source), { wrapper: draftWindow() });
@@ -144,6 +176,121 @@ function EditorHarness({ client }: { client: APIClient }) {
     {open && <FileProposalEditor client={client} runID={file.run_id} source={file} onClose={() => setOpen(false)} />}
   </>;
 }
+
+describe("proposal retries and source refresh", () => {
+  const renewed = { ...source, source_handle: "C".repeat(43) };
+
+  async function failedAttempt() {
+    let resolve!: (value: FileEditProposalSourceView) => void;
+    const renewal = new Promise<FileEditProposalSourceView>((done) => { resolve = done; });
+    const reissue = vi.fn(() => renewal);
+    const client = { ...fakeClient(), reissueFileEditProposalSource: reissue } as unknown as APIClient;
+    const submit = vi.mocked(client.createFileEditProposal).mockRejectedValueOnce(new Error("Try again"));
+    const user = userEvent.setup();
+    render(providers(client, <EditorHarness client={client} />));
+    const editor = await screen.findByLabelText("File editor");
+    fireEvent.change(editor, { target: { value: "first edit" } });
+    const button = screen.getByRole("button", { name: "Submit for review" });
+    await user.click(button);
+    const refresh = await screen.findByRole("button", { name: "Refresh source" });
+    const finishRefresh = () => act(async () => { resolve(renewed); await renewal; });
+    return { user, submit, reissue, editor, button, refresh, finishRefresh };
+  }
+
+  it("blocks submission during refresh and retries with the renewed source and latest text", async () => {
+    const { user, submit, editor, button, refresh, finishRefresh } = await failedAttempt();
+    await user.click(refresh);
+    await waitFor(() => expect(refresh).toBeDisabled());
+    await user.click(button);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(editor).not.toHaveAttribute("readonly");
+    const text = "first edit\nsecond edit\n";
+    fireEvent.change(editor, { target: { value: text } });
+    expect(button).toBeDisabled();
+    await finishRefresh();
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(submit).toHaveBeenLastCalledWith("run-1", {
+      version: "file_edit_proposal.v1", source_handle: renewed.source_handle, proposed_text: text,
+    });
+    expect(await screen.findByText("Pending review")).toBeVisible();
+    expect(editor).toHaveValue(text);
+  });
+
+  it("keeps the leave dialog's save action disabled only until refresh finishes", async () => {
+    const { user, submit, refresh, finishRefresh } = await failedAttempt();
+    await user.click(refresh);
+    await user.click(screen.getByRole("button", { name: "Close file proposal editor" }));
+    const save = await screen.findByRole("button", { name: "Save as proposal" });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Keep draft" })).toBeEnabled();
+    await finishRefresh();
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByLabelText("File editor")).not.toBeInTheDocument());
+    expect(submit).toHaveBeenLastCalledWith("run-1", {
+      version: "file_edit_proposal.v1", source_handle: renewed.source_handle, proposed_text: "first edit",
+    });
+  });
+
+  it("allows a normal retry without refreshing a valid source", async () => {
+    const { user, button, reissue, submit, editor } = await failedAttempt();
+    await user.click(button);
+    expect(await screen.findByText("Pending review")).toBeVisible();
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0]);
+    expect(reissue).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("first edit");
+  });
+
+  it("does not allow a refresh if the source expires during a retry", async () => {
+    vi.useFakeTimers({ now: Date.parse(source.expires_at) - 60_000 });
+    try {
+      const client = fakeClient();
+      let rejectRetry!: (error: Error) => void;
+      const submit = vi.mocked(client.createFileEditProposal).mockRejectedValueOnce(new Error("Try again"))
+        .mockImplementationOnce(() => new Promise((_, reject) => { rejectRetry = reject; }));
+      render(providers(client, <EditorHarness client={client} />));
+      const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      await tick(10);
+      const editor = screen.getByLabelText("File editor");
+      fireEvent.change(editor, { target: { value: "proposed text" } });
+      const button = screen.getByRole("button", { name: "Submit for review" });
+      fireEvent.click(button);
+      await tick(10);
+      expect(screen.getByText("Refresh source")).toBeEnabled();
+      fireEvent.click(button);
+      await tick(10);
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("Refresh source")).not.toBeInTheDocument();
+      await tick(60_000);
+      expect(editor).toHaveAttribute("readonly");
+      expect(screen.getByRole("button", { name: "Refresh source" })).toBeDisabled();
+      rejectRetry(new Error("Retry failed"));
+      await tick(10);
+      expect(screen.getByRole("button", { name: "Refresh source" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a late refresh separate from the next file's draft and review status", async () => {
+    const { user, refresh, finishRefresh } = await failedAttempt();
+    await user.click(refresh);
+    await user.click(screen.getByText("Switch file"));
+    await user.click(screen.getByText("Keep draft"));
+    const other = await screen.findByLabelText("File editor");
+    expect(other).toHaveValue("original B");
+    fireEvent.change(other, { target: { value: "edit B" } });
+    await user.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(await screen.findByText("Pending review")).toBeVisible();
+    await finishRefresh();
+    expect(other).toHaveValue("edit B");
+    expect(screen.getByText("Pending review")).toBeVisible();
+    await user.click(screen.getByText("Switch file"));
+    expect(await screen.findByLabelText("File editor")).toHaveValue("first edit");
+  });
+});
 
 it("keeps each file draft across switches and a fresh app mount without persisting source handles", async () => {
   const client = fakeClient(); const user = userEvent.setup();
