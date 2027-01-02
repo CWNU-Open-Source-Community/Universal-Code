@@ -451,7 +451,11 @@ func (s *SQLiteStore) listThreadTranscriptSourceBefore(ctx context.Context, thre
 	}
 	// Preserve the original queue anchor as soon as an exact completed segment
 	// records its user row, even while the next automatic segment is running.
-	query := threadOperatorMessageBindingsCTE + `, transcript AS (
+	// Both ends of a binding may fall outside this page. Resolve the pairs
+	// once for the thread instead of repeating the joins for each event.
+	query := threadOperatorMessageBindingsCTE + `, transcript_bindings AS MATERIALIZED (
+		SELECT queued_event_id, session_event_id FROM bound_operator_messages
+	), transcript AS (
 		SELECT binding.thread_id, binding.ordinal, binding.run_id, binding.session_id,
 			COALESCE(binding.predecessor_run_id, '') AS predecessor_run_id,
 			COALESCE(predecessor.status, '') AS predecessor_run_status,
@@ -471,8 +475,11 @@ func (s *SQLiteStore) listThreadTranscriptSourceBefore(ctx context.Context, thre
 			event.source, COALESCE(event.subject_id, ''), event.payload_json,
 			COALESCE(steering.content, ''),
 			COALESCE(steering.status, ''),
-			EXISTS (SELECT 1 FROM bound_operator_messages bound
-				WHERE bound.queued_event_id = event.event_id OR bound.session_event_id = event.event_id),
+			event.event_id IN (
+				SELECT queued_event_id FROM transcript_bindings
+				UNION ALL
+				SELECT session_event_id FROM transcript_bindings
+			),
 			COALESCE(steering.image_count,0),COALESCE(steering.attachment_count,0),
 			COALESCE(steering.delivery_mode, ''),
 			COALESCE(promoted_to.replacement_message_id, ''), COALESCE(promoted_from.message_id, ''),

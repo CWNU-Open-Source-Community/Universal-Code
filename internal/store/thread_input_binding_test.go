@@ -12,6 +12,55 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
+func TestThreadInputBindingMarksBothEndpointsAcrossTranscriptPages(t *testing.T) {
+	st, run := newThreadTaskTest(t)
+	threadID := domain.InitialThreadID(run.ID)
+	inputs := []string{queueThreadTask(t, st, run, "first"), queueThreadTask(t, st, run, "second")}
+	op, lease := prepareThreadTask(t, st, run, len(inputs))
+	for _, input := range inputs {
+		cp := beginThreadTask(t, st, lease, input)
+		completeThreadTaskSegment(t, st, cp, false)
+	}
+	endThreadTask(t, st, op, lease, false, len(inputs))
+
+	// The two inputs have identical text, but each owns one queue event and
+	// one recorded user event. A third, still-pending input has no binding.
+	queueThreadTask(t, st, run, "pending")
+	expected := map[string]bool{}
+	for _, input := range inputs {
+		steering, err := st.GetOperatorSteering(t.Context(), input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected[events.OperatorSteeringQueuedEvent+":"+input] = true
+		expected[events.SessionMessageEvent+":"+strconv.FormatInt(steering.SessionMessageID, 10)] = true
+	}
+	var ordinal, sequence int64
+	for {
+		page, more, err := st.ListThreadTranscriptSourcePage(t.Context(), threadID, ordinal, sequence, 5)
+		if err != nil || len(page) == 0 {
+			t.Fatalf("read transcript page: len=%d err=%v", len(page), err)
+		}
+		for _, row := range page {
+			ordinal, sequence = row.Ordinal, row.Sequence
+			key := ""
+			if row.Event != nil {
+				key = row.Event.Type + ":" + row.Event.SubjectID
+			}
+			if row.OperatorMessageBound != expected[key] {
+				t.Fatalf("binding for %q at sequence %d = %t, want %t", key, sequence, row.OperatorMessageBound, expected[key])
+			}
+			delete(expected, key)
+		}
+		if !more {
+			break
+		}
+	}
+	if len(expected) != 0 {
+		t.Fatalf("missing binding endpoints: %v", expected)
+	}
+}
+
 func TestThreadInputBindingStaysAtQueueAcrossAutomaticToolBoundaries(t *testing.T) {
 	st, run := newThreadTaskTest(t)
 	input := queueThreadTask(t, st, run, "early-input-binding")
