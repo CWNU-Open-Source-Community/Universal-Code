@@ -129,6 +129,45 @@ describe("sidebar project moves", () => {
     expect(onMoveThread).toHaveBeenCalledOnce();
   });
 
+  it("does not revisit hidden pins or unrelated workspaces when toggling a group in search", () => {
+    const hiddenID = vi.fn();
+    const pinned = { ...movable, pinned: true, get id() { hiddenID(); return "hidden-pin"; } };
+    const unused = { ...destination, get id() { hiddenID(); return destination.id; } };
+    render(<V2Sidebar {...props} searchOpen onNewInProject={undefined}
+      threads={[pinned, movable]} workspaces={[unused, workspace]} />);
+    hiddenID.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: workspace.name }));
+    expect(screen.queryByRole("button", { name: movable.title })).not.toBeInTheDocument();
+    expect(hiddenID).not.toHaveBeenCalled();
+  });
+
+  it("resolves a pin-only drag and prefers a refreshed main-list record for the same ID", () => {
+    const onMoveThread = vi.fn();
+    const pinned = { ...movable, pinned: true };
+    const refreshed = { ...movable, project_workspace_id: destination.id, project_assignment_version: 2 };
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["v2", "threads", "active", "pinned", ""], {
+      pages: [{ items: [pinned], page: {} }], pageParams: [""],
+    });
+    const view = (threads: ThreadView[]) => <V2Sidebar {...props} threads={threads} onMoveThread={onMoveThread} />;
+    const { rerender } = renderComponent(view([]), { wrapper: ({ children }) =>
+      <QueryClientProvider client={queryClient}><LocaleProvider>{children}</LocaleProvider></QueryClientProvider> });
+    const row = screen.getByRole("button", { name: pinned.title });
+    const target = screen.getByRole("region", { name: "项目 Empty project" });
+    const dataTransfer = { setData: vi.fn(), getData: () => pinned.id };
+    fireEvent.dragStart(row, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+    expect(onMoveThread).toHaveBeenCalledExactlyOnceWith(pinned, destination.id);
+
+    onMoveThread.mockClear();
+    fireEvent.dragStart(row, { dataTransfer });
+    rerender(view([refreshed]));
+    fireEvent.drop(target, { dataTransfer });
+    expect(onMoveThread).not.toHaveBeenCalled();
+    fireEvent.drop(screen.getByRole("region", { name: "项目 本地聊天" }), { dataTransfer });
+    expect(onMoveThread).toHaveBeenCalledExactlyOnceWith(refreshed, "");
+  });
+
   it("supports the keyboard project picker and groups local chats separately from their execution folder", async () => {
     const user = userEvent.setup();
     const onMoveThread = vi.fn();
