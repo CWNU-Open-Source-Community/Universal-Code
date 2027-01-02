@@ -155,10 +155,15 @@ func assertCompactLineTrace(t *testing.T, before, after string, cancelAt int) {
 	t.Helper()
 	reference := &traceCheckContext{Context: context.Background(), cancelAt: cancelAt}
 	candidate := &traceCheckContext{Context: context.Background(), cancelAt: cancelAt}
+	// The candidate probes Err once at entry. Keep cancelAt mapped to the
+	// same Myers or final poll in the frozen oracle and the candidate.
+	if cancelAt > 0 {
+		candidate.cancelAt++
+	}
 	want, wantOK := fullWidthTraceLineEdits(reference, before, after)
 	got, gotOK := lineEdits(candidate, before, after)
-	if gotOK != wantOK || !reflect.DeepEqual(got, want) || reference.calls != candidate.calls {
-		t.Fatalf("trace mismatch before/after bytes %d/%d cancelAt %d complete got/want=%t/%t cancellation checks got/want=%d/%d", len(before), len(after), cancelAt, gotOK, wantOK, candidate.calls, reference.calls)
+	if gotOK != wantOK || !reflect.DeepEqual(got, want) || reference.calls+1 != candidate.calls {
+		t.Fatalf("trace mismatch before/after bytes %d/%d cancelAt %d complete got/want=%t/%t cancellation checks got/want=%d/%d", len(before), len(after), cancelAt, gotOK, wantOK, candidate.calls, reference.calls+1)
 	}
 	if gotOK {
 		for _, limit := range []int{71, MaxDiffPatchBytes} {
