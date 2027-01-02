@@ -128,8 +128,7 @@
   overflow: auto;
 }
 .v2-file-drawer-body .monaco-proposal-surface { overflow: hidden; }
-/* Keep the grid out of flex sizing. One gutter shares the source rows, including
-   blank and wrapped lines, without a sticky layout constraint per line. */
+/* Each gutter shares its source rows, including blank and wrapped lines. */
 .explorer-source-grid {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -143,11 +142,28 @@
   user-select: none;
 }
 .explorer-source-grid .explorer-file-line { grid-column: 2; padding-inline-start: 0; }
+@supports not (grid-template-rows: subgrid) {
+  /* In wrapping previews, place both columns on the same rows. The drawer
+     keeps its sticky gutter and already prevents wrapping. */
+  .explorer-source-grid:not(.v2-file-drawer-body *) { grid-auto-flow: column; }
+  .explorer-line-numbers:not(.v2-file-drawer-body *) { display: contents; }
+  .explorer-line-number:not(.v2-file-drawer-body *) { grid-column: 1; margin-left: 8px; }
+}
+.v2-file-drawer-body .explorer-source-body.is-grouped,
 .v2-file-drawer-body .explorer-source-grid {
   width: max-content;
   min-width: 100%;
-  grid-template-columns: max-content minmax(max-content, 1fr);
   tab-size: 4;
+}
+.v2-file-drawer-body .explorer-source-grid {
+  grid-template-columns: max-content minmax(max-content, 1fr);
+}
+/* Stretch to the widest group without sizing a column subgrid over the whole file. */
+.explorer-source-body.is-grouped > .explorer-source-grid { width: auto; }
+.explorer-source-body.is-grouped .explorer-line-number {
+  box-sizing: content-box;
+  width: var(--explorer-number-width);
+  min-width: 0;
 }
 .v2-file-drawer-body .explorer-line-numbers {
   position: sticky;
@@ -165,6 +181,17 @@
 .v2-file-drawer-body .explorer-file-line.is-highlighted,
 .v2-file-drawer-body .explorer-line-number.is-highlighted {
   background: color-mix(in srgb, var(--universal-code-accent) 10%, var(--universal-code-surface-solid));
+}
+/* Mark the gutter without changing glyph widths when the highlight moves. */
+.explorer-line-number.is-highlighted { box-shadow: inset -3px 0 var(--universal-code-accent); }
+.v2-file-drawer-body .explorer-line-number.is-highlighted {
+  box-shadow: inset 3px 0 var(--universal-code-accent), 6px 0 var(--universal-code-surface-solid);
+}
+@media (forced-colors: active) {
+  .explorer-source-body .is-highlighted {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }
 .v2-file-drawer-body .explorer-line-content { white-space: pre; overflow-wrap: normal; }
 
