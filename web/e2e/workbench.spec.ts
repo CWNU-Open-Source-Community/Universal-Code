@@ -1121,12 +1121,72 @@ async function editReadme(page: Page) {
   return editor;
 }
 
+// Exercise the browser's real Selection and quote button; the selected text is
+// partial, but the draft must contain the corresponding complete source lines.
+async function checkGroupedSourceQuotes(reader: Locator, panel: Locator, draft: Locator, rows: string[]) {
+  await expect(reader.locator(`[data-line="${rows.length}"]`)).toBeAttached();
+  const quote = panel.getByRole("button", { name: "引用选中行", exact: true });
+  const label = panel.locator(".workspace-quote-range");
+  for (const seam of [4096, 8192]) {
+    const acrossGrids = await reader.evaluate((el, n) => {
+      const grid = (line: number) => el.querySelector(`[data-line="${line}"]`)?.closest(".explorer-source-grid");
+      return Boolean(grid(n) && grid(n + 2) && grid(n) !== grid(n + 2));
+    }, seam);
+    expect(acrossGrids, `rows ${seam} and ${seam + 2} must straddle a grid boundary`).toBe(true);
+    for (const reverse of [false, true]) {
+      await test.step(`grid seam ${seam}, ${reverse ? "backward" : "forward"} selection`, async () => {
+        const select = (from: number, to: number) => reader.evaluate((el, { seam, reverse, from, to }) => {
+          const content = (line: number) => el.querySelector(`[data-line="${line}"] .explorer-line-content`)!;
+          const left = content(seam).firstChild!;
+          // A browser can represent column zero with the element itself, not its Text node.
+          const right = to === 0 ? content(seam + 2) : content(seam + 2).firstChild!;
+          const selection = el.ownerDocument.getSelection()!;
+          if (reverse) selection.setBaseAndExtent(right, to, left, from);
+          else selection.setBaseAndExtent(left, from, right, to);
+        }, { seam, reverse, from, to });
+        const range = (last: number) => `预览第 ${seam}–${last} 行`;
+        const untouched = await draft.inputValue();
+        await select(2, 3);
+        await expect(label).toHaveText(range(seam + 2));
+        // Start from an enabled range so a stale disabled button cannot satisfy the assertion.
+        await select(rows[seam - 1].length, 0);
+        await expect(quote).toBeDisabled();
+        await expect(label).toBeEmpty();
+        await expect(draft).toHaveValue(untouched);
+
+        for (const [offset, last] of [[3, seam + 2], [0, seam]] as const) {
+          const before = await draft.inputValue();
+          await select(2, offset);
+          await expect(label).toHaveText(range(last));
+          await quote.click();
+          await expect.poll(async () => {
+            const after = await draft.inputValue();
+            const added = after.slice(before.length);
+            return { preservesDraft: after.startsWith(`${before}\n\n`),
+              ranges: added.split("\n").filter((line) => line.startsWith("预览第 ")),
+              excerpts: added.split("\n```text\n").slice(1) };
+          }).toEqual({ preservesDraft: true, ranges: [range(last)], excerpts: [rows.slice(seam - 1, last).join("\n") + "\n```"] });
+          await expect(panel.getByRole("status")).toContainText("尚未发送");
+        }
+      });
+    }
+  }
+}
+
 test("a large source keeps its gutter, scroll position and selection while typing", async ({ page }) => {
   const rows = Array.from({ length: 4096 }, (_, index) => index % 7 === 0 ? "" : `row ${index + 1}`);
   rows[0] = "wide text ".repeat(150);
   rows[4094] = "倒数第二行";
   rows[4095] = "last line";
   await writeFile(join(metadata().workspace, "large-source.txt"), rows.join("\n"));
+  // A separate small-on-disk file keeps the existing single-grid scroll/typing case intact.
+  const groupedRows = Array<string>(8200).fill(".");
+  for (const seam of [4096, 8192]) {
+    groupedRows[seam - 1] = `left ${seam}`;
+    groupedRows[seam] = "";
+    groupedRows[seam + 1] = `right ${seam + 2}`;
+  }
+  await writeFile(join(metadata().workspace, "grouped-source.txt"), groupedRows.join("\n"));
   await connect(page);
   await importProject(page);
   await submitRead(page);
@@ -1154,6 +1214,10 @@ test("a large source keeps its gutter, scroll position and selection while typin
   const lastLine = reader.locator('[data-line="4096"]');
   expect(await numbers.last().evaluate((el) => el.getBoundingClientRect().top))
     .toBeCloseTo(await lastLine.evaluate((el) => el.getBoundingClientRect().top), 0);
+  const resize = page.getByRole("separator", { name: "调整右侧工作区宽度" });
+  await resize.press("Home");
+  await expect(resize).toHaveAttribute("aria-valuenow", (await resize.getAttribute("aria-valuemin"))!);
+  const readerTop = await reader.evaluate((el) => el.getBoundingClientRect().top);
   await reader.evaluate((el) => {
     el.scrollLeft = 0;
     const start = el.querySelector('[data-line="4095"] .explorer-line-content')!.firstChild!;
@@ -1161,8 +1225,18 @@ test("a large source keeps its gutter, scroll position and selection while typin
     window.getSelection()!.setBaseAndExtent(end, 4, start, 1);
   });
   await expect(page.getByText("预览第 4095–4096 行", { exact: true })).toBeVisible();
+  // Showing a range during a drag must not move the source under the pointer.
+  expect(await reader.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(readerTop, 0);
   await page.getByRole("button", { name: "引用选中行" }).click();
   await expect(draft).toHaveValue(/倒数第二行\nlast line/u);
+
+  // Reuse the same offline journey. Quoting only appends to its existing unsent draft.
+  await page.getByRole("button", { name: "打开上级目录", exact: true }).click();
+  await page.getByRole("button", { name: /^grouped-source\.txt/u }).click();
+  const sentMessages = page.locator(".v2-user-markdown");
+  const sentBefore = await sentMessages.count();
+  await checkGroupedSourceQuotes(reader, page.getByRole("region", { name: "引用文件片段", exact: true }), draft, groupedRows);
+  await expect(sentMessages).toHaveCount(sentBefore);
 });
 
 test("source lines and workspace controls stay aligned when the sidebar takes more space", async ({ page }) => {

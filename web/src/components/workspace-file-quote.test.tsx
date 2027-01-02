@@ -14,14 +14,18 @@ function snapshot(path = "src/example.ts", digest = "a".repeat(64)): WorkspaceEx
     provenance: { version: "context_provenance.v1", source_kind: "workspace_file", source_ref: path,
       content_sha256: digest, instruction_authorized: false } };
 }
-function setup(outcome: WorkspaceQuoteResult = "added", file = snapshot()) {
+function jsonSnapshot(content: string) {
+  const bytes = new TextEncoder().encode(content).length;
+  return { ...snapshot("values.json"), content, returned_bytes: bytes, total_bytes: bytes, truncated: false, redaction_count: 0 };
+}
+function setup(outcome: WorkspaceQuoteResult = "added", file = snapshot(), initialLine?: number) {
   const client = { workspaceExplore: vi.fn().mockResolvedValue(file) } as unknown as APIClient;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const quote = vi.fn((_content: string) => outcome);
   const returned = vi.fn();
   const component = (runID = "actual-run", path = file.path) => <QueryClientProvider client={queryClient}>
     <p>Outside the file</p>
-    <WorkspaceExplorer client={client} workspaceID="actual-worktree" runID={runID} initialPath={path}
+    <WorkspaceExplorer client={client} workspaceID="actual-worktree" runID={runID} initialPath={path} initialLine={initialLine}
       onQuote={quote} onReturnToDraft={returned} />
   </QueryClientProvider>;
   return { ...render(component()), client, queryClient, quote, returned, component };
@@ -70,6 +74,31 @@ it("leaves unknown languages and oversized sources as plain text", async () => {
   const source = "const label = 'hello';";
   expect(highlightSourceLines(source, "plaintext")).toBeUndefined();
   expect(highlightSourceLines(source.padEnd(50_001), "typescript")).toBeUndefined();
+});
+
+it("keeps a long string colored when its literal span tags are source text", async () => {
+  const content = JSON.stringify("中文 🚀 " + "<span>".repeat(8193));
+  const { container } = setup("added", jsonSnapshot(content));
+  await waitFor(() => expect(container.querySelector(".hljs-string")?.textContent).toBe(content));
+});
+
+it("skips building a dense token tree while keeping the original lines, highlight and quote", async () => {
+  const highlight = vi.spyOn(await import("./workspace-highlight"), "highlightSourceLines");
+  const purifier: { sanitize(source: string, config: { RETURN_DOM_FRAGMENT: true }): DocumentFragment | null } = DOMPurify;
+  const sanitize = vi.spyOn(purifier, "sanitize").mockReturnValue(null);
+  const lines = ["[", '"English 中文 🚀",', "", "0,".repeat(8192) + "1", "]", ""];
+  const content = lines.join("\r\n");
+  const { container, quote } = setup("added", jsonSnapshot(content), 4);
+  await waitFor(() => expect(highlight).toHaveBeenCalled());
+  expect(sanitize.mock.calls.length).toBe(0);
+  const rows = container.querySelectorAll(".explorer-line-content");
+  expect(Array.from(rows, row => row.textContent).join("\n")).toBe(content);
+  expect(container.querySelector(".explorer-line-content span")).toBeNull();
+  expect(container.querySelector(".explorer-line-number.is-highlighted")).toHaveTextContent("4");
+  expect(rows[3].parentElement).toHaveClass("is-highlighted");
+  select(container, 2, 1, 4, 3);
+  fireEvent.click(screen.getByRole("button", { name: "Quote selected lines" }));
+  expect(quote.mock.calls[0][0]).toContain(lines.slice(1, 4).join("\r\n"));
 });
 
 it("renders the original source as text when the sanitizer returns no fragment", async () => {
@@ -144,6 +173,61 @@ it("excludes an end boundary at the next line's column zero and rejects selectio
     document.dispatchEvent(new Event("selectionchange"));
   });
   expect(button).toBeDisabled();
+});
+
+it("resolves column-zero element boundaries without testing each source row for intersection", async () => {
+  const lines = Array.from({ length: 180 }, (_, i) => "row " + (i + 1));
+  lines[81] = lines[84] = "";
+  const { container, quote } = setup("added", { ...snapshot("wide.txt"), content: lines.join("\n") });
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  const rows = container.querySelectorAll(".explorer-line-content");
+  const intersections = vi.spyOn(Range.prototype, "intersectsNode");
+  try {
+    act(() => {
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(rows[85], 0, rows[80], rows[80].childNodes.length);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(screen.getByText("Preview lines 83–84")).toBeVisible();
+    expect(intersections.mock.calls.length).toBeLessThan(30);
+    fireEvent.click(button);
+    expect(quote.mock.calls[0][0]).toContain("row 83\nrow 84");
+  } finally {
+    intersections.mockRestore();
+  }
+});
+
+it("does not quote a selection consisting only of empty lines and adjacent boundaries", async () => {
+  const { container, quote } = setup("added", snapshot("plain.txt"));
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  select(container, 2, firstText(container, 2).textContent!.length, 4, 0);
+  expect(button).toBeDisabled();
+  expect(quote).not.toHaveBeenCalled();
+});
+
+it("excludes just the CRLF separators from either edge of a source selection", async () => {
+  const content = "left\r\n\r\n\r\nright\r\n \r\nx\ry\r\nend\r";
+  const { container, quote } = setup("added", { ...snapshot("plain.txt"), content });
+  const button = await screen.findByRole("button", { name: "Quote selected lines" });
+  select(container, 1, 4, 4, 0);
+  expect(button).toBeDisabled();
+  select(container, 2, 0, 3, 1);
+  expect(button).toBeDisabled();
+  select(container, 1, 4, 4, 1);
+  expect(screen.getByText("Preview lines 4–4")).toBeVisible();
+  select(container, 1, 1, 3, 1);
+  expect(screen.getByText("Preview lines 1–1")).toBeVisible();
+
+  // Spaces and standalone carriage returns are source text.
+  select(container, 5, 0, 5, 1);
+  expect(screen.getByText("Preview lines 5–5")).toBeVisible();
+  select(container, 6, 1, 6, 2);
+  expect(screen.getByText("Preview lines 6–6")).toBeVisible();
+  select(container, 7, 3, 7, 4);
+  expect(screen.getByText("Preview lines 7–7")).toBeVisible();
+  select(container, 1, 2, 4, 1);
+  fireEvent.click(button);
+  expect(quote.mock.calls[0][0]).toContain("left\r\n\r\n\r\nright");
 });
 
 it.each(["file", "run", "snapshot"] as const)("discards the old range when the %s identity changes, even if the displayed text is identical", async (change) => {

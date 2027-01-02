@@ -86,6 +86,10 @@ it("leaves code stable during streaming and copies the original code and reply",
 it.each([
   ["Emoji 👩", "Emoji 👩‍💻 后文", " 后文"],
   ["Accent e", "Accent é 后文", " 后文"],
+  ["Flag 🇨", "Flag 🇨🇳 新增", " 新增"],
+  ["Tone 👍", "Tone 👍🏽", undefined],
+  ["Ready 🙂", "Ready 🙂🌙 继续", "🌙 继续"],
+  ["已有 **标题**。\n\n正文 e", "已有 **标题**。\n\n正文 e\u0301 新增", " 新增"],
   ["旧 &amp; 内容", "旧 &amp; 内容 新增", undefined],
   ["旧 \\* 内容", "旧 \\* 内容 新增", undefined],
 ] as const)("preserves graphemes and escaped source when appending to %s", (before, after, revealed) => {
