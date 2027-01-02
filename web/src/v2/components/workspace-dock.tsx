@@ -61,6 +61,7 @@ import {
   workspaceTabTitle,
   workspaceTabTooltip,
   type ThreadWorkspaceState,
+  type WorkspacePathChange,
   type WorkspaceTab,
 } from "../workspace-tabs";
 import { V2IdentityDisclosure } from "./identity-disclosure";
@@ -129,7 +130,7 @@ export function V2FileWorkspaceContent({
   active?: boolean;
   previewDelivery?: string;
   fileView?: FileViewRequest;
-  onPathChange?: (path: string) => void;
+  onPathChange?: WorkspacePathChange;
   onQuote?: (content: string) => ReviewCommentResult;
   onReturnToDraft?: () => void;
 }) {

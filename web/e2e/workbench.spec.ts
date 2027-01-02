@@ -1239,6 +1239,46 @@ test("a large source keeps its gutter, scroll position and selection while typin
   await expect(sentMessages).toHaveCount(sentBefore);
 });
 
+test("workspace search reveals the matched text beside the sticky gutter on wide and short lines", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const wide = "\t" + "İ 🎯 ".repeat(200) + "EndΣ" + " ".repeat(80);
+  await writeFile(join(metadata().workspace, "wide-search.txt"), wide + "\n".repeat(100) + "返回原点");
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  const search = page.getByRole("searchbox", { name: "搜索工作区证据" });
+  const reader = page.locator(".explorer-file-lines");
+  const visible = (word: string) => reader.evaluate((el, word) => {
+    const line = el.querySelector(".explorer-file-line.is-highlighted");
+    const node = line?.querySelector(".explorer-line-content")?.firstChild;
+    const start = node?.textContent?.indexOf(word) ?? -1;
+    if (!line || !node || start < 0) return false;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + word.length);
+    const rect = range.getBoundingClientRect();
+    const gutter = el.querySelector(".explorer-line-numbers")!.getBoundingClientRect();
+    return rect.left >= gutter.right - 1 && rect.right <= el.getBoundingClientRect().right &&
+      line.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  }, word);
+  const openHit = async (term: string, word: string) => {
+    await search.fill(term);
+    await search.press("Enter");
+    await page.locator(".search-result-open").filter({ hasText: word }).click();
+    await expect.poll(() => visible(word)).toBe(true);
+  };
+  await openHit("endσ", "EndΣ");
+  await search.fill("unsubmitted");
+  await reader.evaluate((el) => { el.scrollLeft = 0; });
+  expect(await visible("EndΣ")).toBe(false);
+  await page.locator(".search-result-open").filter({ hasText: "EndΣ" }).click();
+  await expect.poll(() => visible("EndΣ")).toBe(true);
+  await expect(search).toHaveValue("unsubmitted");
+  await openHit("返回原点", "返回原点");
+  await expect.poll(() => reader.evaluate((el) => el.scrollLeft)).toBe(0);
+});
+
 test("source lines and workspace controls stay aligned when the sidebar takes more space", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const source = `const label = "${"long line ".repeat(14)}";\nexport { label };\n`;
