@@ -26,9 +26,11 @@ export function useV2ThreadStop(client: APIClient, threadID: string, execution: 
     mutationKey,
     mutationFn: (input: { threadID: string; executionID: string }) => client.interruptThread(
       input.threadID, input.executionID, `v2-thread-stop-${input.executionID}`),
-    // Navigation can change the observer's props while a stop is pending.
-    // Its response and refresh still belong to the submitted task.
-    onSuccess: (state, input) => queryClient.setQueryData(v2QueryKeys.execution(input.threadID), state),
+    // A poll may already have observed idle or the next execution. Apply the
+    // receipt only to its original execution, then reconcile the submitted thread.
+    onSuccess: (state, input) => queryClient.setQueryData<ThreadExecutionView>(
+      v2QueryKeys.execution(input.threadID), (current) =>
+        current?.thread_id === input.threadID && current.execution_id === input.executionID ? state : undefined),
     onSettled: (_data, _error, input) => queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(input.threadID) }),
   });
   if (!executionID || execution?.thread_id !== threadID || execution.state === "idle" ||
