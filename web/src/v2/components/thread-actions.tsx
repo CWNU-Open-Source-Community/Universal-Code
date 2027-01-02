@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, Mail, MailOpen, MoreHorizontal, Pencil, Pin, PinOff, X } from "lucide-react";
@@ -9,10 +9,11 @@ import { useLocale } from "../../lib/locale";
 import { v2QueryKeys } from "../query-keys";
 import "./chat-sidebar.css";
 
-export function ThreadActions({ thread, client, onArchive, unread = false, onReadStateChange }: {
+export function ThreadActions({ thread, client, onArchive, unread = false, onReadStateChange, movingOptionsFocus }: {
   thread: ThreadView; client?: APIClient; onArchive: (thread: ThreadView) => void;
   unread?: boolean;
   onReadStateChange?: (threadID: string, read: boolean) => void;
+  movingOptionsFocus?: RefObject<string | null>;
 }) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -20,18 +21,53 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const restoreAfterRename = useRef(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const mutation = useMutation({
     mutationFn: (change: { title: string } | { pinned: boolean }) => "title" in change
       ? client!.renameThread(thread.id, change.title) : client!.pinThread(thread.id, change.pinned),
-    onSuccess: () => {
+    onSuccess: (_, change) => {
       setRenaming(false);
-      trigger.current?.focus();
-      void queryClient.invalidateQueries({ queryKey: ["v2", "threads"] });
+      const refresh = queryClient.invalidateQueries({ queryKey: ["v2", "threads"] });
       void queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(thread.id) });
+      // Keep the old row unavailable until its pin state has been refreshed.
+      if ("pinned" in change) return refresh;
     },
   });
+  const pinning = mutation.isPending && "pinned" in mutation.variables;
+  useLayoutEffect(() => {
+    const opener = trigger.current;
+    if (!opener || !movingOptionsFocus) return;
+    // Pinning moves a row between two independently refreshed lists. Keep
+    // focus on their scroll area until the same chat reappears in view.
+    if (movingOptionsFocus.current === thread.id) {
+      movingOptionsFocus.current = null;
+      const list = opener.closest<HTMLElement>(".v2-thread-scroll");
+      if (list && document.activeElement === list) {
+        const bounds = list.getBoundingClientRect();
+        const rect = opener.getBoundingClientRect();
+        if (rect.top >= bounds.top && rect.bottom <= bounds.bottom) opener.focus({ preventScroll: true });
+      }
+    }
+    return () => {
+      if (document.activeElement !== opener) return;
+      movingOptionsFocus.current = thread.id;
+      opener.closest<HTMLElement>(".v2-thread-scroll")?.focus({ preventScroll: true });
+    };
+  }, [movingOptionsFocus, thread.id]);
+  useLayoutEffect(() => {
+    if (renaming) { restoreAfterRename.current = true; return; }
+    // The dialog can release the page before the save re-enables its opener.
+    if (!restoreAfterRename.current || mutation.isPending) return;
+    restoreAfterRename.current = false;
+    const opener = trigger.current;
+    if (!opener || (document.activeElement !== document.body && document.activeElement !== opener)) return;
+    const target = opener.closest("#v2-sidebar-panel[inert]")
+      ? document.querySelector<HTMLButtonElement>('.v2-titlebar button[aria-controls="v2-sidebar-panel"]')
+      : opener;
+    if (target !== document.activeElement) target?.focus({ preventScroll: true });
+  }, [renaming, mutation.isPending]);
   useLayoutEffect(() => {
     if (!open || !trigger.current || !menu.current) return;
     const bounds = trigger.current.getBoundingClientRect();
@@ -43,8 +79,11 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   useEffect(() => {
     if (!open) return;
     const outside = (event: Event) => {
-      if (event.type === "pointerdown" && (trigger.current?.contains(event.target as Node) || menu.current?.contains(event.target as Node))) return;
-      if (event.type === "scroll" && menu.current?.contains(event.target as Node)) return;
+      const target = event.target instanceof Node ? event.target : null;
+      if (event.type === "pointerdown" && (trigger.current?.contains(target) || menu.current?.contains(target))) return;
+      if (event.type === "scroll" && menu.current?.contains(target)) return;
+      // Keep keyboard navigation in the sidebar when its portal disappears.
+      if (event.type !== "pointerdown" && menu.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
       setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
@@ -58,7 +97,8 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
   }, [open]);
   return <>
     <button className="v2-thread-more" ref={trigger} type="button" aria-label={t(`${thread.title} 聊天选项`, `${thread.title} chat options`)}
-      aria-haspopup="menu" aria-expanded={open} disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(!open); }}>
+      aria-haspopup="menu" aria-expanded={open} disabled={mutation.isPending && !pinning} aria-disabled={pinning || undefined}
+      onClick={() => { if (mutation.isPending) return; mutation.reset(); setOpen(!open); }}>
       <MoreHorizontal aria-hidden="true" size={16} /></button>
     {open && createPortal(<div className="v2-thread-menu v2-chat-actions" ref={menu} role="menu" aria-label={t("聊天选项", "Chat options")} style={position}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}
@@ -87,7 +127,7 @@ export function ThreadActions({ thread, client, onArchive, unread = false, onRea
     </div>, document.body)}
     {mutation.isError && !renaming && <p className="v2-chat-action-error" role="alert">{mutation.error.message}</p>}
     {renaming && <ThreadRenameDialog thread={thread} pending={mutation.isPending} error={mutation.isError ? mutation.error.message : ""}
-      onSave={(title) => mutation.mutate({ title })} onClose={() => { setRenaming(false); mutation.reset(); trigger.current?.focus(); }} />}
+      onSave={(title) => mutation.mutate({ title })} onClose={() => { setRenaming(false); mutation.reset(); }} />}
   </>;
 }
 

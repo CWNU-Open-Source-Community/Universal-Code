@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -433,6 +433,64 @@ describe("V2Sidebar smart priority view, project pinning, and customization", ()
     const pins = within(await screen.findByRole("region", { name: "置顶聊天" }));
     expect(await pins.findByRole("button", { name: chat.title })).toBeVisible();
     expect(project.queryByText("暂无聊天")).not.toBeInTheDocument();
+  });
+
+  it.each(["visible", "offscreen", "moved focus"])("keeps keyboard navigation in place when pinning remounts a row (%s)", async (scenario) => {
+    const user = userEvent.setup();
+    const chat = makeThread({ id: "moving", title: "待整理" });
+    let pinned = false;
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    const apiClient = {
+      hasControl: true,
+      getPage: async () => ({ items: pinned ? [{ ...chat, pinned }] : [], page: {} }),
+      pinThread: async (_id: string, next: boolean) => {
+        await pending;
+        pinned = next;
+        return { ...chat, pinned };
+      },
+    } as unknown as APIClient;
+    renderSidebar({ threads: [chat], apiClient });
+    const options = () => screen.getByRole("button", { name: "待整理 聊天选项" });
+    const original = options();
+    const list = screen.getByRole("group", { name: "对话列表" });
+    const search = screen.getByRole("button", { name: "搜索" });
+    original.focus();
+    await user.keyboard("{Enter}{Enter}");
+    if (scenario === "moved focus") search.focus();
+    if (scenario === "offscreen") vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 200, 150));
+    finish();
+    await screen.findByRole("region", { name: "置顶聊天" });
+    expect(options()).not.toBe(original);
+    if (scenario !== "visible") {
+      expect(scenario === "offscreen" ? list : search).toHaveFocus();
+      return;
+    }
+    const inPins = options();
+    expect(inPins).toHaveFocus();
+    await user.keyboard("{Enter}{Enter}");
+    await waitFor(() => expect(inPins).not.toBeInTheDocument());
+    expect(options()).toHaveFocus();
+  });
+
+  it("returns focus after resizing the sidebar settings but allows outside pointer presses", async () => {
+    renderSidebar({ threads: [] });
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "自定义边栏" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const panel = screen.getByRole("dialog", { name: "自定义边栏" });
+    await user.tab();
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.resize(window);
+    expect(panel).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "自定义边栏" })).toHaveFocus();
+    const focus = vi.spyOn(trigger, "focus");
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "自定义边栏" })).not.toBeInTheDocument();
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it("customizes density, subtitle/badge visibility, idle auto-collapse, group visibility, and idle limit with persistence", async () => {

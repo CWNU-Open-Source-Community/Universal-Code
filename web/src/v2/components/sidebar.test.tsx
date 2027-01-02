@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render as renderComponent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -186,6 +186,30 @@ describe("sidebar project moves", () => {
     fireEvent.drop(screen.getByRole("region", { name: "项目 Empty project" }), { dataTransfer: { getData: () => thread.id } });
     expect(onMoveThread).not.toHaveBeenCalled();
   });
+});
+
+it.each(["Enter", "Space", "click"])("keeps conversation search ready for typing after clearing with %s", async (action) => {
+  const user = userEvent.setup();
+  function SearchView() {
+    const [query, setQuery] = useState("折纸");
+    return <V2Sidebar onArchive={vi.fn()} onNewConversation={vi.fn()} onOpenModels={vi.fn()} onOpenSettings={vi.fn()}
+      onSearchOpen={vi.fn()} onSelectThread={vi.fn()} searchOpen search={query} onSearchChange={setQuery}
+      selectedThreadID="" workspaces={[]} threads={[]} />;
+  }
+  render(<SearchView />);
+  const input = screen.getByRole("searchbox", { name: "搜索对话" });
+  const clear = screen.getByRole("button", { name: "清除对话搜索" });
+  if (action === "click") await user.click(clear);
+  else {
+    await user.tab();
+    expect(clear).toHaveFocus();
+    await user.keyboard(action === "Enter" ? "{Enter}" : " ");
+  }
+  expect(clear).not.toBeInTheDocument();
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("");
+  await user.keyboard("next");
+  expect(input).toHaveValue("next");
 });
 
 describe("V2Sidebar archive menu", () => {

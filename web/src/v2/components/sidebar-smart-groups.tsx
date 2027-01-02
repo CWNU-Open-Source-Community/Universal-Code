@@ -440,8 +440,8 @@ export function SidebarCustomizeControl({
       if (event.type === "pointerdown" && (triggerRef.current?.contains(target) || dialogRef.current?.contains(target))) {
         return;
       }
-      if (event.type === "scroll" && dialogRef.current?.contains(target)) {
-        return;
+      if (event.type === "resize" && dialogRef.current?.contains(document.activeElement)) {
+        triggerRef.current?.focus({ preventScroll: true });
       }
       setOpen(false);
     };
