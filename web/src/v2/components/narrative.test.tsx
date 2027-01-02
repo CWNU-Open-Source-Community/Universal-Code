@@ -1,8 +1,8 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { APIClient } from "../../api/client";
-import type { NarrativeEntry } from "../projection/narrative";
+import { projectThreadNarrative, type NarrativeEntry, type ThreadTranscriptActivityItem } from "../projection/narrative";
 import { V2Narrative } from "./narrative";
 
 const markdown = vi.hoisted(() => vi.fn(({ children }: { children: string }) => <p>{children}</p>));
@@ -117,6 +117,124 @@ it("loads the full stored user message for copy and reuse, and does not replace 
   await user.click(screen.getByRole("button", { name: "Reuse text in composer" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Offline");
   expect(onCompose).toHaveBeenCalledOnce();
+});
+
+const preview = "e\u0301👩‍💻" + "字".repeat(4090) + "…";
+function reply(id: string, sequence: number, detail: string, patch: Partial<ThreadTranscriptActivityItem> = {}): ThreadTranscriptActivityItem {
+  return { id, sequence, detail, title: "Answer", run_id: "run-1", run_ordinal: 1, created_at: "2026-10-22T00:00:00Z",
+    source: "model", kind: "model_update", activity_type: "message", stage: "result", durable: true, provisional: false,
+    version: "thread_transcript.v1", canonical_id: id, verifiable: false, instruction_authorized: false,
+    task: { id: "task", input_message_id: "input", state: "completed", final_message_id: "final" }, ...patch };
+}
+
+it("reads only the saved final reply for whole-message actions and quotes selections locally", async () => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const full = preview.slice(0, -1) + "完成\n最后一行";
+  const get = vi.fn().mockResolvedValue({ message_id: "final", content: full });
+  const onCompose = vi.fn();
+  const entries = projectThreadNarrative([reply("progress", 1, preview), reply("final", 2, preview)]);
+  const view = render(<V2Narrative client={{ get } as unknown as APIClient} entries={entries} threadID="thread" onCompose={onCompose} />);
+  const node = within(view.container.querySelector<HTMLElement>(".v2-task-final")!).getByText(preview).firstChild!;
+  const range = document.createRange(); range.setStart(node, 0); range.setEnd(node, "e\u0301👩‍💻".length);
+  window.getSelection()!.removeAllRanges(); window.getSelection()!.addRange(range);
+  await user.click(screen.getByRole("button", { name: "Quote message" }));
+  expect(onCompose).toHaveBeenCalledExactlyOnceWith("> e\u0301👩‍💻\n\n");
+  expect(get).not.toHaveBeenCalled();
+  window.getSelection()!.removeAllRanges();
+  await user.click(screen.getByRole("button", { name: "Copy response" }));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(full);
+  await user.click(screen.getByRole("button", { name: "Quote message" }));
+  expect(onCompose).toHaveBeenLastCalledWith(`> ${full.replace("\n", "\n> ")}\n\n`);
+  expect(get.mock.calls.map(([path]) => path)).toEqual(Array(2).fill("/threads/thread/messages/final"));
+});
+
+it("can load a saved reply on WebView2 without AbortSignal.throwIfAborted", async () => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const get = vi.fn().mockResolvedValue({ message_id: "final", content: "Full reply" });
+  const entries = projectThreadNarrative([reply("final", 1, preview)]);
+  vi.stubGlobal("AbortController", class extends AbortController {
+    constructor() {
+      super();
+      Object.defineProperties(this.signal, { throwIfAborted: { value: undefined }, reason: { value: undefined } });
+    }
+  });
+  try {
+    render(<V2Narrative client={{ get } as unknown as APIClient} entries={entries} threadID="thread" />);
+    await user.click(screen.getByRole("button", { name: "Copy response" }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("Full reply");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("does not resolve receipt, temporary or untruncated text as a saved preview", () => {
+  for (const row of [
+    reply("receipt", 1, preview, { activity_type: "delivery", kind: "plan", source: "harness" }),
+    reply("delivery", 1, preview, { activity_type: "delivery" }),
+    reply("stream", 1, preview, { provisional: true }),
+    reply("local", 1, preview, { durable: false }),
+    reply("fits", 1, "字".repeat(4096)),
+    reply("short", 1, "A pause…"),
+  ]) {
+    const [entry] = projectThreadNarrative([row]);
+    expect(entry.kind).toBe("assistant");
+    expect(entry).not.toHaveProperty("previewParts");
+  }
+});
+
+it("restores only truncated saved contributors in an interrupted reply, preserving order and duplicate suppression", async () => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const task = { id: "task", input_message_id: "input", state: "interrupted" as const };
+  const short = "👩‍💻".repeat(900) + "…"; // Over 4096 UTF-16 units, under 4096 code points.
+  const prefix = preview.slice(0, -1);
+  const first = prefix + "第一条";
+  const different = prefix + "不同的结尾";
+  const bodies: Record<string, string> = { first, duplicate: "\n" + first + "  ", different,
+    ending: first + "\n\n" + different, last: prefix + "末段" };
+  const entries = projectThreadNarrative([
+    reply("first", 1, preview, { task }), reply("first", 2, preview, { task }),
+    reply("duplicate", 3, preview, { task }), reply("different", 4, preview, { task }),
+    reply("ending", 5, preview, { task }), reply("middle", 6, short, { task }),
+    reply("last", 7, preview, { task }), reply("end", 8, "End.", { task }),
+  ]);
+  expect(entries[0]).toMatchObject({ text: [preview, short, preview, "End."].join("\n\n"),
+    messageIDs: ["first", "first", "duplicate", "different", "ending", "middle", "last", "end"] });
+  const get = vi.fn(async (path: string) => {
+    const message_id = path.split("/").at(-1)!;
+    return { message_id, content: bodies[message_id] };
+  });
+  render(<V2Narrative client={{ get } as unknown as APIClient} entries={entries} threadID="thread" />);
+  expect(get).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Copy response" }));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith([first, different, short, bodies.last, "End."].join("\n\n"));
+  expect(get.mock.calls.map(([path]) => path.split("/").at(-1))).toEqual(["first", "duplicate", "different", "ending", "last"]);
+});
+
+it("never copies a failed preview or inserts a previous thread's late quote", async () => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const onCompose = vi.fn();
+  let finish!: () => void;
+  const pending = new Promise((resolve) => { finish = () => resolve({ message_id: "final", content: "From first" }); });
+  const get = vi.fn().mockResolvedValueOnce({ message_id: "other", content: "Wrong" })
+    .mockRejectedValueOnce(new Error("Offline")).mockReturnValueOnce(pending);
+  const client = { get } as unknown as APIClient;
+  const entries = projectThreadNarrative([reply("final", 1, preview)]);
+  const tree = (threadID: string) => <V2Narrative client={client} entries={entries} threadID={threadID} onCompose={onCompose} />;
+  const view = render(tree("first"));
+  await user.click(screen.getByRole("button", { name: "Copy response" }));
+  expect(writeText).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("identity did not match");
+  await user.click(screen.getByRole("button", { name: "Quote message" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+  await user.click(screen.getByRole("button", { name: "Quote message" }));
+  view.rerender(tree("second"));
+  expect(get.mock.calls[2][2].aborted).toBe(true);
+  await act(async () => finish());
+  expect(onCompose).not.toHaveBeenCalled();
 });
 
 it("copies the full reply and branches from its final durable event with icon actions", async () => {
