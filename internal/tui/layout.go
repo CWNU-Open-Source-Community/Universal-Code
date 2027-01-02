@@ -112,12 +112,17 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 	if m.messageScroll == 0 {
 		return // Follow the live tail without inspecting history.
 	}
-	pane := m.layout().messages
-	if pane.rows == 0 {
-		pane = m.layoutFor(focusInput).messages // hidden on a short terminal
+	// When the entire UI is replaced by the resize notice (including a
+	// transient 0x0 size), keep anchoring in the last drawable viewport.
+	v := m.scrollViewport
+	if !terminalTooSmall(m.width, m.height) {
+		pane := m.layout().messages
+		if pane.rows == 0 {
+			pane = m.layoutFor(focusInput).messages // hidden on a short terminal
+		}
+		width, height := pane.inner()
+		v = messageViewport{width, height - 1}
 	}
-	width, height := pane.inner()
-	v := messageViewport{width, height - 1}
 	if v != m.scrollViewport {
 		// Resizing a hidden pane may change the old anchor before it is used.
 		m.messageScroll = v.bounded(m.messages, 0, m.messageScroll)

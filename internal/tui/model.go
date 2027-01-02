@@ -718,6 +718,9 @@ func (m *Model) pageRows() int {
 }
 
 func (m *Model) ScrollMessages(delta int) {
+	if terminalTooSmall(m.width, m.height) {
+		return // Only the resize notice is visible; there are no message rows to scroll.
+	}
 	width, height := m.layout().messages.inner()
 	if width <= 0 || height <= 1 {
 		return

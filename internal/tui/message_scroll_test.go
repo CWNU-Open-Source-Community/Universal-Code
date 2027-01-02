@@ -426,6 +426,42 @@ func TestMessageScrollBoundsBetweenUnpaintedSnapshots(t *testing.T) {
 			t.Fatalf("short intermediate history must restore bottom follow, got %d", m.messageScroll)
 		}
 	})
+	t.Run("resize notice retains the last drawable geometry", func(t *testing.T) {
+		for _, size := range [][2]int{{0, 0}, {0, 24}, {80, 0}, {8, 7}, {14, 9}, {23, 40}, {80, 9}} {
+			m := Model{width: 80, height: 10, focus: focusInput, messages: history(1, 10)}
+			m.ScrollMessages(100)
+			m.width, m.height, m.focus = size[0], size[1], focusInput
+			if !terminalTooSmall(m.width, m.height) {
+				t.Fatal("fixture must show a resize notice instead of a message pane")
+			}
+			m.ScrollMessages(-100) // the resize notice cannot scroll a hidden message pane
+			for _, next := range [][]session.Message{history(6, 23), slices.Delete(history(6, 40), 3, 4)} {
+				m.retainMessageScroll(next)
+				m.messages = next
+			}
+			m.width, m.height, m.focus = 80, 10, focusInput
+			w, h := m.layout().messages.inner()
+			rows := strings.Split(m.renderMessages(w, h), "\n")[1:]
+			if !slices.Equal(rows, []string{"user: row-06", "user: row-07", "user: row-08"}) {
+				t.Fatalf("after resize notice at %v, reveal showed %q", size, rows)
+			}
+		}
+	})
+	t.Run("no viewport has ever been drawable", func(t *testing.T) {
+		for _, size := range [][2]int{{0, 0}, {0, 24}, {80, 0}, {23, 40}, {80, 9}} {
+			m := Model{width: size[0], height: size[1], focus: focusInput, messages: history(1, 10)}
+			m.ScrollMessages(100)
+			for _, next := range [][]session.Message{history(6, 23), history(6, 40)} {
+				m.retainMessageScroll(next)
+				m.messages = next
+			}
+			m.width, m.height = 80, 10
+			w, h := m.layout().messages.inner()
+			if view := m.renderMessages(w, h); m.messageScroll != 0 || !strings.HasSuffix(view, "user: row-40") {
+				t.Fatalf("at %v no old reading position existed; first reveal was %q", size, view)
+			}
+		}
+	})
 	t.Run("resized before another snapshot", func(t *testing.T) {
 		m := Model{width: 24, height: 10, focus: focusInput, messages: history(1, 10)}
 		m.ScrollMessages(100)
