@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -1573,16 +1574,29 @@ func activityViews() []activityView {
 		activityRounds, activityEvents, activityAgents, activityFindings, activityEdits}
 }
 
+// messageScrollStatus refreshes the displayed offset after a background poll.
+// Only the canonical count emitted by ScrollMessages is ours; a semicolon and
+// everything after it belong to the rest of the status.
+func messageScrollStatus(status string, scroll int) string {
+	const prefix = "message scroll: "
+	rest, ok := strings.CutPrefix(status, prefix)
+	if !ok || scroll < 0 {
+		return status
+	}
+	count, _, _ := strings.Cut(rest, ";")
+	old, err := strconv.Atoi(count)
+	if err != nil || old < 0 || old == scroll || strconv.Itoa(old) != count {
+		return status
+	}
+	return prefix + strconv.Itoa(scroll) + rest[len(count):]
+}
+
 func (m *Model) statusLine() string {
 	focus := string(m.focus)
 	if m.focus == focusTools {
 		focus = "activity:" + string(m.activityView)
 	}
-	status := m.status
-	if strings.HasPrefix(status, "message scroll: ") {
-		// A background poll can move the tail without another keypress.
-		status = fmt.Sprintf("message scroll: %d", m.messageScroll)
-	}
+	status := messageScrollStatus(m.status, m.messageScroll)
 	parts := []string{m.turns.queued.visibleStatus(status), "focus=" + focus}
 	if m.actionRunning() {
 		parts = append(parts, "busy")

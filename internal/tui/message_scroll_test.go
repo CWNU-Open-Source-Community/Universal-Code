@@ -84,6 +84,44 @@ func TestRunPollKeepsScrolledMessages(t *testing.T) {
 	}
 }
 
+func TestMessageScrollStatusPreservesDetail(t *testing.T) {
+	const prefix = "message scroll: "
+	const failure = "; view refresh failed: 示例; retry later; view refresh failed: 例二"
+	maxInt := int(^uint(0) >> 1)
+	maximum := fmt.Sprint(maxInt)
+	for _, tc := range []struct {
+		name   string
+		status string
+		scroll int
+		want   string
+	}{
+		{"plain", prefix + "4", 12, prefix + "12"},
+		{"refresh failure", prefix + "17" + failure, 2, prefix + "2" + failure},
+		{"same count with failure", prefix + "2" + failure, 2, prefix + "2" + failure},
+		{"zero to maximum", prefix + "0" + failure, maxInt, prefix + maximum + failure},
+		{"maximum to zero", prefix + maximum + ";;原样;  ", 0, prefix + "0;;原样;  "},
+		{"empty suffix", prefix + "9;", 3, prefix + "3;"},
+		{"unrelated", "loading; " + prefix + "4", 12, "loading; " + prefix + "4"},
+		{"unknown label", prefix + "pending" + failure, 7, prefix + "pending" + failure},
+		{"no count", prefix + failure, 7, prefix + failure},
+		{"signed", prefix + "+1", 7, prefix + "+1"},
+		{"negative", prefix + "-1", 7, prefix + "-1"},
+		{"padded", prefix + "01", 7, prefix + "01"},
+		{"partial count", prefix + "4 rows" + failure, 7, prefix + "4 rows" + failure},
+		{"overflow", prefix + maximum + "0" + failure, 7, prefix + maximum + "0" + failure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Model{width: 512, focus: focusInput, status: tc.status, messageScroll: tc.scroll}
+			if got, want := m.statusLine(), tc.want+" | focus="+string(focusInput); got != want {
+				t.Errorf("statusLine() = %q, want %q", got, want)
+			}
+			if m.status != tc.status {
+				t.Errorf("rendering changed stored status from %q to %q", tc.status, m.status)
+			}
+		})
+	}
+}
+
 func TestMessageScrollDoesNotCrossSessions(t *testing.T) {
 	m := Model{session: session.Session{ID: "old"}, messageScroll: 8, messages: []session.Message{{ID: 1, SessionID: "old"}}}
 	m.applyActionResult(actionResult{session: session.Session{ID: "new"}, messages: []session.Message{{ID: 1, SessionID: "new"}}})
