@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -387,10 +389,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.scrollEditDetail(1)
 				return m, nil
 			case "pgup":
-				m.scrollEditDetail(-8)
+				m.scrollEditDetail(-m.pageRows())
 				return m, nil
 			case "pgdown":
-				m.scrollEditDetail(8)
+				m.scrollEditDetail(m.pageRows())
 				return m, nil
 			default:
 				return m, nil
@@ -466,10 +468,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+r":
 			return m.startAction("refreshing...", m.refreshCmd("refreshed"))
 		case "pgup":
-			m.ScrollMessages(8)
+			m.ScrollMessages(m.pageRows())
 			return m, nil
 		case "pgdown":
-			m.ScrollMessages(-8)
+			m.ScrollMessages(-m.pageRows())
 			return m, nil
 		case "up", "k":
 			if m.focus == focusInput && msg.String() == "k" {
@@ -699,13 +701,33 @@ func (m *Model) ToggleFocus() {
 	m.status = "input focus"
 }
 
+// Retain the eight-row step on large terminals without skipping text
+// when fewer rows fit between the panel's heading and its bottom border.
+func (m *Model) pageRows() int {
+	const maxStep = 8
+	if m.editDetailOpen {
+		if len(m.runContext.FileEdits) == 0 {
+			return 0
+		}
+		_, rows := m.editDetailLayout()
+		return min(maxStep, rows)
+	}
+	_, height := m.layout().messages.inner()
+	return min(maxStep, max(0, height-1)) // message title
+}
+
 func (m *Model) ScrollMessages(delta int) {
 	width, height := m.layout().messages.inner()
 	if width <= 0 || height <= 1 {
 		return
 	}
-	maxScroll := max(0, len(m.messageLines(width))-(height-1))
-	m.messageScroll = min(max(0, m.messageScroll+delta), maxScroll)
+	target := max(0, m.messageScroll+delta)
+	if target > 0 {
+		visible := height - 1
+		lines := m.messageSuffix(width, visible, target)
+		target = min(target, max(0, len(lines)-visible))
+	}
+	m.messageScroll = target
 	m.status = fmt.Sprintf("message scroll: %d", m.messageScroll)
 }
 
@@ -1174,23 +1196,36 @@ func (m *Model) applyActionResult(result actionResult) {
 }
 
 func (m *Model) renderMessages(width int, height int) string {
-	messageLines := m.messageLines(width)
-	// Rewrapping on resize can reduce the number of scrollable rows.
 	visible := max(0, height-1)
+	messageLines := m.messageSuffix(width, visible, m.messageScroll)
+	// Rewrapping on resize can reduce the number of scrollable rows.
 	m.messageScroll = min(m.messageScroll, max(0, len(messageLines)-visible))
 	lines := []string{m.messageTitle()}
 	lines = append(lines, windowFromBottom(messageLines, visible, m.messageScroll)...)
 	return strings.Join(lines, "\n")
 }
 
-func (m *Model) messageLines(width int) []string {
-	var lines []string
-	for _, msg := range m.messages {
-		prefix := msg.Role + ": "
-		lines = append(lines, wrap(prefix+singleLine(msg.Content), width)...)
-	}
-	if len(lines) == 0 {
+// Wrap from the newest message until we can fill the viewport at this scroll
+// offset. Reaching the oldest message gives the exact row count for clamping.
+func (m *Model) messageSuffix(width, visible, scroll int) []string {
+	if len(m.messages) == 0 {
 		return []string{"no messages"}
+	}
+	groups := make([][]string, 0, 8)
+	rows := 0
+	for i := len(m.messages) - 1; i >= 0 && rows-visible < scroll; i-- {
+		msg := m.messages[i]
+		prefix := msg.Role + ": "
+		wrapped := wrap(prefix+singleLine(msg.Content), width)
+		groups = append(groups, wrapped)
+		rows += len(wrapped)
+	}
+	if len(groups) == 1 {
+		return groups[0]
+	}
+	lines := make([]string, 0, rows)
+	for i := len(groups) - 1; i >= 0; i-- {
+		lines = append(lines, groups[i]...)
 	}
 	return lines
 }
@@ -1999,10 +2034,174 @@ func (m *Model) selectedEditStatus() string {
 
 func wrap(value string, width int) []string {
 	value = strings.TrimSpace(value)
-	if width <= 0 || ansi.StringWidth(value) <= width {
+	if width <= 0 || len(value) <= width {
 		return []string{value}
 	}
-	return strings.Split(ansi.Wrap(value, width, ""), "\n")
+	for i := 0; i < len(value); i++ {
+		if value[i] < ' ' || value[i] > '~' {
+			return wrapGraphemes(value, width)
+		}
+	}
+	return wrapASCII(value, width)
+}
+
+// Each printable ASCII byte occupies one cell. Match the soft breaks of
+// ansi.Wrap using slices of the message instead of copying the wrapped text.
+func wrapASCII(value string, width int) []string {
+	rows := make([]string, 0, 1+(len(value)-1)/width)
+	// [start:end] is committed to this row. A soft break skips any
+	// spaces between that prefix and the pending word.
+	start, end, wordStart := 0, 0, 0
+	emit := func() {
+		// A run of hyphens can overflow a soft row.
+		for end-start > width {
+			rows = append(rows, value[start:start+width])
+			start += width
+		}
+		rows = append(rows, value[start:end])
+		start, end = wordStart, wordStart
+	}
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case ' ':
+			if wordStart < i {
+				end = i
+			}
+			wordStart = i + 1
+		case '-':
+			// A hyphen that fits ends the word. Otherwise it stays
+			// with the pending word until the next break.
+			if i-start < width {
+				wordStart = i + 1
+			}
+			end = wordStart
+		default:
+			if end-start == width {
+				emit()
+			}
+			if i+1-wordStart == width {
+				end, wordStart = i+1, i+1
+			}
+			if i-start >= width {
+				emit()
+			}
+		}
+	}
+	end = len(value)
+	emit()
+	return rows
+}
+
+func wrapGraphemes(value string, width int) []string {
+	if messageLineEnd(value, width) == len(value) {
+		return []string{value}
+	}
+	// Keep the soft breaks, but split any oversized rows before panel
+	// truncation. ansi.Wrap can leave a list hyphen past the last cell.
+	wrapped := ansi.Wrap(value, width, "")
+	capacity := strings.Count(wrapped, "\n") + 1
+	if capacity == 1 { // A continuous rule of hyphens can fill many rows.
+		capacity = 1 + (len(wrapped)-1)/width
+	}
+	lines := make([]string, 0, capacity)
+	// Only correlate the soft rows with the source if a row starts with a
+	// mark. The same soft output can mean either "e\u0301" or "e \u0301" in the source.
+	sourcePos, checked, rawEnd := 0, 0, 0
+	for row := range strings.SplitSeq(wrapped, "\n") {
+		rawEnd += len(row)
+		if r, _ := utf8.DecodeRuneInString(row); len(lines) > 0 && unicode.IsMark(r) {
+			origin, adjacent := -1, false
+			for raw := range strings.SplitSeq(wrapped[checked:rawEnd], "\n") {
+				start, end := softRowOffsets(value[sourcePos:], raw)
+				if start < 0 {
+					origin = -1
+					sourcePos = len(value) // No proven origin; never guess a join.
+					break
+				}
+				origin, adjacent = sourcePos+start, start == 0
+				sourcePos += end
+			}
+			checked = rawEnd + 1
+			if origin > 0 && sourcePos > origin {
+				prev, size := utf8.DecodeLastRuneInString(value[:origin])
+				glyph, _ := ansi.FirstGraphemeCluster(value[origin-size:], ansi.GraphemeWidth)
+				if len(glyph) > size {
+					switch {
+					case adjacent:
+						// Wrap can insert empty soft rows inside a single glyph.
+						last := len(lines) - 1
+						for last >= 0 && lines[last] == "" {
+							last--
+						}
+						if last >= 0 {
+							row = lines[last] + row
+							lines = lines[:last]
+						}
+					case !adjacent && prev == ' ':
+						// The discarded break space was the base of this mark.
+						row = " " + row
+					}
+				}
+			}
+		}
+		rawEnd++ // newline between soft rows
+		for len(row) > width {
+			end := messageLineEnd(row, width)
+			if end == len(row) {
+				break
+			}
+			lines = append(lines, row[:end])
+			row = row[end:]
+		}
+		lines = append(lines, row)
+	}
+	return lines
+}
+
+// softRowOffsets locates a soft row in the unconsumed source. Wrap omits
+// break whitespace; for a multibyte breakable space it emits at most the
+// space rune, not the rest of that whitespace grapheme.
+func softRowOffsets(source, row string) (start, end int) {
+	start = -1
+	for len(row) > 0 {
+		if end == len(source) {
+			return -1, end
+		}
+		r, n := utf8.DecodeRuneInString(source[end:])
+		step := n
+		space := r != '\u00a0' && unicode.IsSpace(r)
+		if space && r >= utf8.RuneSelf {
+			glyph, _ := ansi.FirstGraphemeCluster(source[end:], ansi.GraphemeWidth)
+			step = len(glyph)
+		}
+		if strings.HasPrefix(row, source[end:end+n]) {
+			if start < 0 {
+				start = end
+			}
+			row = row[n:]
+		} else if !space {
+			return -1, end
+		}
+		end += step
+	}
+	return max(0, start), end
+}
+
+// messageLineEnd returns a byte boundary between whole graphemes. For
+// plain message text, remaining bytes bound the remaining display cells.
+func messageLineEnd(row string, width int) int {
+	for i := 0; len(row)-i > width; {
+		glyph, n := ansi.FirstGraphemeCluster(row[i:], ansi.GraphemeWidth)
+		if n > width {
+			if i == 0 { // A single wide glyph is indivisible.
+				return len(glyph)
+			}
+			return i
+		}
+		width -= n
+		i += len(glyph)
+	}
+	return len(row)
 }
 
 func windowFromBottom(lines []string, maxLines int, scroll int) []string {
