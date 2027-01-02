@@ -7,6 +7,8 @@ import { validImageAttachments } from "../api/image-attachments";
 import { v2ImageReferenceKey } from "./components/image-input";
 import { getV2DraftDocument, readV2Draft, v2DraftScope } from "./draft-context";
 import { validV2DraftVersion } from "./draft-version";
+import { pendingDraftScope, type DraftRef } from "./draft-document";
+import { readProjectlessSlot } from "./projectless-workspace";
 import { validFileAttachments, type WorkspaceFileAttachment } from "../api/file-attachments";
 import { recoveryAttachmentsKey, v2AttachmentReferenceKey } from "./attachment-keys";
 import { validMCPReferences } from "../api/mcp-references";
@@ -43,7 +45,17 @@ export function validRecoveryTurn(value: unknown): value is V2TurnInput {
 // before a workspace is known. Known scopes use the complete draft document.
 export function useV2Drafts(): [Record<string, string>, Dispatch<SetStateAction<Record<string, string>>>] {
   const store = useV2RecoveryStore();
+  const pending = useRef<{ operationID: string; ref: DraftRef | null } | null>(null);
   const [drafts, setState] = useState<Record<string, string>>((): Record<string, string> => {
+    const slot = store && readProjectlessSlot(store);
+    if (store && slot) {
+      const state = getV2DraftDocument(store).read(pendingDraftScope(slot.operationID));
+      if (state.heads.length) {
+        const restored = state.heads.find((head) => head.snapshot.text) ?? state.heads[0];
+        pending.current = { operationID: slot.operationID, ref: restored.ref };
+        return { "new:": restored.snapshot.text };
+      }
+    }
     const unscoped = store?.read<unknown>("draft:new:", "");
     return typeof unscoped === "string" ? { "new:": unscoped } : {};
   });
@@ -57,6 +69,14 @@ export function useV2Drafts(): [Record<string, string>, Dispatch<SetStateAction<
       }
       const value = next[key];
       if (current.current[key] !== value) {
+        const slot = store && key === "new:" && readProjectlessSlot(store);
+        if (store && slot && (value || !slot.workspace)) {
+          const { operationID } = slot;
+          const previous = pending.current?.operationID === operationID ? pending.current.ref : null;
+          const state = getV2DraftDocument(store).update(pendingDraftScope(operationID), { text: value }, previous);
+          pending.current = { operationID, ref: state.ref };
+          continue;
+        }
         try { store?.write(`draft:${key}`, value); } catch { /* Store exposes the save failure; keep editing locally. */ }
       }
     }

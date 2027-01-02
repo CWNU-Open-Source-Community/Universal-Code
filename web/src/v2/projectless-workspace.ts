@@ -3,7 +3,7 @@ import { localUIMessage } from "../lib/local-ui-message";
 import { useEffect, useState } from "react";
 import type { APIClient } from "../api/client";
 import type { WorkspaceView } from "../api/types";
-import { useV2PersistentState, useV2RecoveryStore } from "./recovery-storage";
+import { useV2PersistentState, useV2RecoveryStore, type V2RecoveryStore } from "./recovery-storage";
 
 interface DraftWorkspace { operationID: string; workspace?: WorkspaceView }
 const slotKey = "projectless-draft-workspace";
@@ -17,6 +17,11 @@ const validSlot = (value: unknown): value is DraftWorkspace => {
     "name" in workspace && typeof workspace.name === "string" &&
     "created_at" in workspace && typeof workspace.created_at === "string";
 };
+
+export function readProjectlessSlot(store: V2RecoveryStore) {
+  const slot = store.read<unknown>(slotKey, null);
+  return validSlot(slot) ? slot : null;
+}
 
 // Reserve before uploading attachments; retries and reloads use the same key.
 export function useProjectlessWorkspace(client: APIClient, active: boolean) {
