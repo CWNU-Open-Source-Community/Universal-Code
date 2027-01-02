@@ -252,10 +252,9 @@ function FileEditDiff({ client, editID, runID }: {
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const parsed = useMemo(() => preview.data ? parseUnifiedDiff(preview.data.diff) : undefined,
+  const parsed = useMemo(() => preview.data ? parseUnifiedDiff(preview.data.diff, maxRenderedDiffLines) : undefined,
     [preview.data]);
-  const visibleLines = parsed?.lines.slice(0, maxRenderedDiffLines) ?? [];
-  const displayTruncated = (parsed?.lines.length ?? 0) > maxRenderedDiffLines;
+  const displayTruncated = (parsed?.totalLines ?? 0) > maxRenderedDiffLines;
 
   return <section className="v2-file-edit-diff">
     <button aria-expanded={open} onClick={() => setOpen((value) => !value)} type="button">
@@ -273,7 +272,7 @@ function FileEditDiff({ client, editID, runID }: {
         {t("该文件修改没有文本 Diff。", "This file edit has no text diff.")}</p>}
       {preview.data && parsed && preview.data.diff !== "" && <>
         <div aria-label={t(`文件 Diff：${preview.data.path}`, `File diff: ${preview.data.path}`)} className="v2-unified-diff" role="table">
-          {visibleLines.map((line, index) => <div
+          {parsed.lines.map((line, index) => <div
             aria-label={`${line.kind} ${line.text}`}
             className={`v2-unified-diff-line is-${line.kind}`}
             key={`${index}-${line.kind}`} role="row">
@@ -285,7 +284,7 @@ function FileEditDiff({ client, editID, runID }: {
         </div>
         <small>{preview.data.secrets_redacted ? t("敏感内容已脱敏", "Sensitive content redacted") : t("未发现需脱敏内容", "No sensitive content found")}
           {displayTruncated
-            ? t(` · Diff 共 ${parsed.lines.length} 行，为保持界面流畅仅显示前 ${maxRenderedDiffLines} 行`, ` · Showing the first ${maxRenderedDiffLines} of ${parsed.lines.length} diff lines`)
+            ? t(` · Diff 共 ${parsed.totalLines} 行，为保持界面流畅仅显示前 ${maxRenderedDiffLines} 行`, ` · Showing the first ${maxRenderedDiffLines} of ${parsed.totalLines} diff lines`)
             : t(` · ${parsed.additions} 行新增，${parsed.deletions} 行删除`, ` · ${parsed.additions} lines added, ${parsed.deletions} removed`)}</small>
       </>}
     </div>}
