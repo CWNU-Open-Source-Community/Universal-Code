@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { applyUniversalCodeTheme, readUniversalCodeGlassSettings } from "../../lib/appearance";
+import { useLayoutEffect } from "react";
+import { applyUniversalCodeTheme, initializeUniversalCodeAppearance, readUniversalCodeGlassSettings } from "../../lib/appearance";
 import * as background from "../../lib/glass-background";
 import { GlassSettings } from "./glass-settings";
 
@@ -61,6 +62,8 @@ it("exposes image controls only for a chosen image and resets image opacity inde
 
   snapshot.mockReturnValue({ busy: false, name: "desktop.png" });
   view.rerender(<GlassSettings />);
+  fireEvent.change(picker, { target: { files: [] } });
+  expect(save).toHaveBeenCalledOnce();
   const opacity = screen.getByRole("slider", { name: "Image opacity" });
   expect(opacity).toHaveValue("28");
   fireEvent.change(opacity, { target: { value: "100" } });
@@ -72,7 +75,64 @@ it("exposes image controls only for a chosen image and resets image opacity inde
   expect(save).toHaveBeenLastCalledWith(null);
 });
 
+it("keeps the remove action available after failing to delete a damaged image", async () => {
+  const save = vi.spyOn(background, "saveGlassBackground").mockResolvedValue(undefined);
+  vi.spyOn(background, "useGlassBackground").mockReturnValue({ busy: false, damaged: true, error: "storage" });
+  render(<GlassSettings />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not access the image");
+  expect(screen.queryByRole("slider", { name: "Image opacity" })).not.toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Remove image" }));
+  expect(save).toHaveBeenCalledWith(null);
+});
+
+it("keeps an unsaved image opacity and its warning across navigation and theme changes", () => {
+  vi.spyOn(background, "useGlassBackground").mockReturnValue({ busy: false, name: "local.png" });
+  const opacity = () => screen.getByRole("slider", { name: "Image opacity" });
+  const style = document.documentElement.style;
+  const first = render(<GlassSettings />);
+  fireEvent.change(opacity(), { target: { value: "0" } });
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  fireEvent.change(opacity(), { target: { value: "100" } });
+  full.mockRestore();
+  first.unmount();
+
+  const reopened = render(<GlassSettings />);
+  expect(opacity()).toHaveValue("100");
+  expect(style.getPropertyValue("--mist-image-opacity")).toBe("1");
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
+  expect(JSON.parse(localStorage.getItem("universal-code.glass")!)).toMatchObject({ imageOpacity: 0 });
+  reopened.unmount();
+  applyUniversalCodeTheme("light");
+  expect(style.getPropertyValue("--mist-image-opacity")).toBe("");
+  applyUniversalCodeTheme("glass");
+  render(<GlassSettings />);
+  expect(style.getPropertyValue("--mist-image-opacity")).toBe("1");
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
+
+  // A different window updated an unrelated setting before our retry.
+  localStorage.setItem("universal-code.glass", JSON.stringify({ opacity: 63, imageOpacity: 0 }));
+  fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "46" } });
+  expect(JSON.parse(localStorage.getItem("universal-code.glass")!)).toMatchObject({ opacity: 63, imageOpacity: 100, depth: 46 });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("catches glass changes from another window while the controls are mounting", () => {
+  initializeUniversalCodeAppearance();
+  function OtherWindow() {
+    useLayoutEffect(() => {
+      const key = "universal-code.glass";
+      localStorage.setItem(key, JSON.stringify({ depth: 87 }));
+      window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    }, []);
+    return null;
+  }
+  render(<><OtherWindow /><GlassSettings /></>);
+  expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.87");
+  expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("87");
+});
+
 it("merges only edited fields with another window's changes, even after a failed write", () => {
+  initializeUniversalCodeAppearance();
   render(<GlassSettings />);
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
   fireEvent.change(screen.getByRole("slider", { name: "Glass" }), { target: { value: "64" } });
@@ -82,22 +142,28 @@ it("merges only edited fields with another window's changes, even after a failed
   fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "36" } });
   blocked.mockRestore();
   localStorage.setItem("universal-code.glass", JSON.stringify({ opacity: 64, windowsBackdrop: "mica-alt" }));
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "universal-code.glass", storageArea: localStorage })); });
+  expect(screen.getByRole("slider", { name: "Glass" })).toHaveValue("64");
+  expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("36");
+  expect(document.documentElement.style.getPropertyValue("--mist-depth")).toBe("0.36");
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
   fireEvent.change(screen.getByRole("slider", { name: "Glass" }), { target: { value: "75" } });
   expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 75, depth: 36, windowsBackdrop: "mica-alt" });
 });
 
 it("keeps the last visible values when storage becomes unreadable and merges on recovery", () => {
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica" }));
-  render(<GlassSettings />);
+  const initial = render(<GlassSettings />);
   const slider = screen.getByRole("slider", { name: "Glass" });
-  const depth = screen.getByRole("slider", { name: "Depth" });
-  const style = screen.getByRole("combobox", { name: "Windows glass style" });
   const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
   const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
   try {
     fireEvent.change(slider, { target: { value: "64" } });
-    expect(depth).toHaveValue("82");
-    expect(style).toHaveValue("mica");
+    initial.unmount();
+    render(<GlassSettings />);
+    expect(screen.getByRole("slider", { name: "Glass" })).toHaveValue("64");
+    expect(screen.getByRole("slider", { name: "Depth" })).toHaveValue("82");
+    expect(screen.getByRole("combobox", { name: "Windows glass style" })).toHaveValue("mica");
     expect(document.documentElement.dataset.universalCodeGlassMode).toBe("mica");
     expect(screen.getByRole("alert")).toHaveTextContent("Could not save glass settings");
     expect(write).not.toHaveBeenCalled();
@@ -106,7 +172,7 @@ it("keeps the last visible values when storage becomes unreadable and merges on 
     write.mockRestore();
   }
   localStorage.setItem("universal-code.glass", JSON.stringify({ depth: 82, windowsBackdrop: "mica-alt" }));
-  fireEvent.change(depth, { target: { value: "36" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "36" } });
   expect(readUniversalCodeGlassSettings()).toMatchObject({ opacity: 64, depth: 36, windowsBackdrop: "mica-alt" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

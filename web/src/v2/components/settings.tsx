@@ -8,9 +8,9 @@ import {
   defaultUniversalCodeReviewColors,
   universalCodeThemes,
   readUniversalCodeReviewColors,
-  readUniversalCodeThemePreference,
   resetUniversalCodeReviewColors,
   saveUniversalCodeReviewColors,
+  useThemePreference,
   useUniversalCodeTheme,
   type UniversalCodeReviewColors,
   type UniversalCodeTheme,
@@ -179,16 +179,12 @@ function AppearanceSettings() {
     glass: t("雾透", "Mist"),
     sketchbook: t("速写本", "Sketchbook"),
   };
-  const [theme, setTheme] = useState<UniversalCodeThemePreference>(() => readUniversalCodeThemePreference());
+  const theme = useThemePreference();
   const appliedTheme = useUniversalCodeTheme();
   const [reviewColors, setReviewColors] = useState<UniversalCodeReviewColors>(() => readUniversalCodeReviewColors()[appliedTheme]);
   useEffect(() => {
     setReviewColors(readUniversalCodeReviewColors()[appliedTheme]);
   }, [appliedTheme]);
-  const select = (next: UniversalCodeThemePreference) => {
-    setTheme(next);
-    applyUniversalCodeTheme(next);
-  };
   const updateReviewColor = (key: "add" | "remove", value: string) => {
     setReviewColors(saveUniversalCodeReviewColors(appliedTheme, key === "add" ? { add: value } : { remove: value }));
   };
@@ -203,7 +199,7 @@ function AppearanceSettings() {
     <section className="v2-settings-section" aria-label={t("主题", "Theme")}>
       <div className="v2-theme-options" role="group" aria-label={t("应用主题", "App theme")}>
         {(["system", ...universalCodeThemes] as const).map((option) => <button aria-pressed={theme === option}
-          key={option} onClick={() => select(option)} type="button">
+          key={option} onClick={() => applyUniversalCodeTheme(option)} type="button">
           <span aria-hidden="true" className={`v2-theme-preview theme-${option}`}>
             <ThemePreviewWindow theme={option === "system" ? "light" : option} />
             {option === "system" && <ThemePreviewWindow theme="dark" />}

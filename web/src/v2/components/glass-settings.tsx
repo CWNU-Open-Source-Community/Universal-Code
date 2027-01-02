@@ -4,7 +4,8 @@ import { acceptedImageTypes } from "../../api/image-attachments";
 import {
   applyUniversalCodeGlassSettings,
   defaultUniversalCodeGlassSettings as defaults,
-  readUniversalCodeGlassSettings,
+  hasUnsavedGlassSettings,
+  useGlassSettings,
   windowsBackdrops,
   type UniversalCodeGlassSettings,
   type WindowsBackdrop,
@@ -19,8 +20,8 @@ export function GlassSettings() {
   const { t } = useLocale();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
-  const [glass, setGlass] = useState(readUniversalCodeGlassSettings);
-  const [unsaved, setUnsaved] = useState<Partial<UniversalCodeGlassSettings> | null>(null);
+  const glass = useGlassSettings();
+  const [unsaved, setUnsaved] = useState(hasUnsavedGlassSettings);
   const image = useGlassBackground();
   const actual = useDesktopWindowMaterial();
   const browserPreview = !actual && !window.runtime?.EventsOn && !window.runtime?.EventsEmit;
@@ -32,11 +33,8 @@ export function GlassSettings() {
     "mica-alt": "Mica Alt",
   };
   const update = (patch: Partial<UniversalCodeGlassSettings>) => {
-    // The storage helper reads the latest values. Retry only our unsaved edits
-    // so changing one slider cannot undo a different window's changes.
-    const changes = { ...unsaved, ...patch };
-    setUnsaved(null);
-    setGlass(applyUniversalCodeGlassSettings(changes, () => setUnsaved(changes), glass));
+    setUnsaved(false);
+    applyUniversalCodeGlassSettings(patch, () => setUnsaved(true), glass);
   };
 
   function controlLabel(key: "windowsBackdrop" | "opacity" | "depth" | "imageOpacity", label: string) {
@@ -104,7 +102,7 @@ export function GlassSettings() {
         <button className="v2-settings-button" type="button" disabled={image.busy} onClick={() => picker.current?.click()}>
           {image.name ? t("更换图片…", "Change image…") : t("选择图片…", "Choose image…")}
         </button>
-        {(image.name || image.error === "restore") &&
+        {(image.name || image.damaged) &&
           <button className="v2-settings-button" type="button" disabled={image.busy}
             onClick={() => void saveGlassBackground(null)}>{t("移除图片", "Remove image")}</button>}
       </div>
@@ -112,8 +110,10 @@ export function GlassSettings() {
     {image.error && <p role="alert">{image.error === "invalid"
       ? t("请选择有效的 PNG、JPEG 或 WebP 图片，最大 5 MB，单边不超过 8192 像素，总像素不超过 1677 万。",
         "Choose a valid PNG, JPEG or WebP up to 5 MB, 8192 pixels per side and 16.77 megapixels.")
-      : image.error === "restore" ? t("无法加载背景图片，请更换或移除。", "Could not load the background. Replace or remove it.")
-        : t("无法读写背景图片，请检查本机存储后重试。", "Could not access the image. Check local storage and try again.")}</p>}
+      : image.error === "changed" ? t("另一个窗口已更新背景，已显示最新选择。请核对后重试。",
+        "Another window changed the background. Check the latest selection and try again.")
+        : image.error === "restore" ? t("无法加载背景图片，请更换或移除。", "Could not load the background. Replace or remove it.")
+          : t("无法读写背景图片，请检查本机存储后重试。", "Could not access the image. Check local storage and try again.")}</p>}
     {image.name && slider("imageOpacity", t("图片不透明度", "Image opacity"))}
     {unsaved && <p role="alert">{t("无法保存玻璃设置，请检查本机存储后重试。",
       "Could not save glass settings. Check local storage and try again.")}</p>}
