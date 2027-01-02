@@ -1,15 +1,16 @@
 package application_test
 
 import (
-	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,7 @@ func (p diagnosticsDeniedPolicy) CheckToolCall(call tools.Call) policy.Decision 
 }
 
 func TestAgentCodeApplyDiagnosticDelta(t *testing.T) {
+	executable := buildApplyDiagnosticsServer(t)
 	for _, tc := range []struct {
 		name, mode, status, reason string
 		git                        bool
@@ -56,7 +58,7 @@ func TestAgentCodeApplyDiagnosticDelta(t *testing.T) {
 					t.Fatalf("git init: %s, %v", output, err)
 				}
 			}
-			manager := newApplyDiagnosticsManager(t, f.scope.WorkspaceID, tc.mode)
+			manager := newApplyDiagnosticsManager(t, executable, f.scope.WorkspaceID, tc.mode)
 			if _, err := manager.InitializeServer(t.Context(), f.scope.WorkspaceID, f.root, "apply-lsp"); err != nil {
 				t.Fatal(err)
 			}
@@ -146,6 +148,7 @@ func assertDiagnosticMessages(t *testing.T, items []codeintel.EvidenceItem, mess
 }
 
 func TestAgentCodeApplyDiagnosticFeedbackKeepsSuccessfulWrite(t *testing.T) {
+	executable := buildApplyDiagnosticsServer(t)
 	for _, tc := range []struct{ mode, want, reason string }{
 		{"normal", "current", ""},
 		{"push-current", "partial", ""},
@@ -162,7 +165,7 @@ func TestAgentCodeApplyDiagnosticFeedbackKeepsSuccessfulWrite(t *testing.T) {
 		t.Run(tc.mode, func(t *testing.T) {
 			f := newAgentCodeReplaceFixture(t, true)
 			if tc.mode != "absent" {
-				manager := newApplyDiagnosticsManager(t, f.scope.WorkspaceID, tc.mode)
+				manager := newApplyDiagnosticsManager(t, executable, f.scope.WorkspaceID, tc.mode)
 				if tc.mode != "uninitialized" {
 					if _, err := manager.InitializeServer(t.Context(), f.scope.WorkspaceID, f.root, "apply-lsp"); err != nil {
 						t.Fatal(err)
@@ -219,12 +222,25 @@ func TestAgentCodeApplyDiagnosticFeedbackKeepsSuccessfulWrite(t *testing.T) {
 	}
 }
 
-func newApplyDiagnosticsManager(t *testing.T, workspaceID, mode string) *codeintel.Manager {
+// Build once per test, outside the production diagnostic deadline. Using the
+// entire application test binary as a language server makes a restart depend
+// on the size of every unrelated test and its linked dependencies.
+func buildApplyDiagnosticsServer(t *testing.T) string {
 	t.Helper()
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
+	executable := filepath.Join(t.TempDir(), "apply-lsp")
+	if runtime.GOOS == "windows" {
+		executable += ".exe"
 	}
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-o", executable, "./testdata/applydiagnostics")
+	hideSubprocessWindow(cmd)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build diagnostics fixture: %v\n%s", err, output)
+	}
+	return executable
+}
+
+func newApplyDiagnosticsManager(t *testing.T, executable, workspaceID, mode string) *codeintel.Manager {
+	t.Helper()
 	file, err := os.Open(executable)
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +255,7 @@ func newApplyDiagnosticsManager(t *testing.T, workspaceID, mode string) *codeint
 		ID: "apply-lsp", Name: "Apply diagnostics test", WorkspaceID: workspaceID,
 		Languages:  []codeintel.Language{{ID: "plaintext", Extensions: []string{".txt"}}},
 		Executable: executable, ExecutableSHA256: hex.EncodeToString(hash.Sum(nil)),
-		Arguments:            []string{"-test.run=^TestApplyDiagnosticsLSPHelper$", "-test.outputdir=apply-lsp-" + mode},
+		Arguments:            []string{mode, strconv.Itoa(codeintel.MaxMessageBytes)},
 		RequestTimeoutMillis: 3000, ReviewedBy: "test", ReviewedAt: time.Now().UTC(),
 		Source: codeintel.Source{Kind: "operator_config", Label: "test-config.json", SHA256: strings.Repeat("d", 64)},
 	}})
@@ -248,147 +264,4 @@ func newApplyDiagnosticsManager(t *testing.T, workspaceID, mode string) *codeint
 	}
 	t.Cleanup(func() { _ = manager.Close(context.Background()) })
 	return manager
-}
-
-// The child speaks real framed JSON-RPC over the normal owned LSP transport.
-func TestApplyDiagnosticsLSPHelper(t *testing.T) {
-	mode := ""
-	for _, arg := range os.Args {
-		if strings.HasPrefix(arg, "-test.outputdir=apply-lsp-") {
-			mode = strings.TrimPrefix(arg, "-test.outputdir=apply-lsp-")
-		}
-	}
-	if mode == "" {
-		return
-	}
-	reader := bufio.NewReader(os.Stdin)
-	document := struct {
-		URI     string `json:"uri"`
-		Version int    `json:"version"`
-		Text    string `json:"text"`
-	}{}
-	send := func(value any) {
-		raw, _ := json.Marshal(value)
-		fmt.Fprintf(os.Stdout, "Content-Length: %d\r\n\r\n%s", len(raw), raw)
-	}
-	items := func() []any {
-		if strings.HasPrefix(mode, "delta") {
-			messages := []string{"existing type error"}
-			if mode == "delta-large" {
-				messages[0] = strings.Repeat("existing type error ", 250)
-			}
-			if document.Text == "before\n" {
-				messages = append(messages, "old type error")
-			}
-			if document.Text == "broken\n" {
-				messages = append(messages, "new type error")
-			}
-			if (mode == "delta-many" && document.Text == "before\n") || (mode == "delta-many-current" && document.Text == "broken\n") {
-				messages = append(messages, "error three", "error four", "error five", "error six")
-			}
-			values := make([]any, 0, len(messages))
-			for _, message := range messages {
-				values = append(values, map[string]any{"range": map[string]any{"start": map[string]int{"line": 0, "character": 0}, "end": map[string]int{"line": 0, "character": 6}}, "severity": 1, "message": message})
-			}
-			return values
-		}
-		if document.Text != "broken\n" {
-			return []any{}
-		}
-		return []any{map[string]any{"range": map[string]any{"start": map[string]int{"line": 0, "character": 0}, "end": map[string]int{"line": 0, "character": 6}}, "severity": 1, "message": "new type error"}}
-	}
-	publish := func() {
-		if strings.HasPrefix(mode, "push-") {
-			params := map[string]any{"uri": document.URI, "diagnostics": items()}
-			if mode == "push-current" {
-				params["version"] = document.Version
-			}
-			if mode == "push-old" {
-				params["version"] = document.Version - 1
-			}
-			send(map[string]any{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": params})
-		}
-	}
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			os.Exit(0)
-		}
-		var length int
-		if _, err := fmt.Sscanf(line, "Content-Length: %d", &length); err != nil || length > codeintel.MaxMessageBytes {
-			os.Exit(2)
-		}
-		if _, err := reader.ReadString('\n'); err != nil {
-			os.Exit(2)
-		}
-		raw := make([]byte, length)
-		if _, err := io.ReadFull(reader, raw); err != nil {
-			os.Exit(2)
-		}
-		var request struct {
-			ID     json.RawMessage `json:"id"`
-			Method string          `json:"method"`
-			Params json.RawMessage `json:"params"`
-		}
-		if json.Unmarshal(raw, &request) != nil {
-			os.Exit(2)
-		}
-		if request.Method == "exit" {
-			os.Exit(0)
-		}
-		if request.Method == "textDocument/didOpen" {
-			var open struct {
-				Document json.RawMessage `json:"textDocument"`
-			}
-			json.Unmarshal(request.Params, &open)
-			json.Unmarshal(open.Document, &document)
-			publish()
-		}
-		if request.Method == "textDocument/didChange" {
-			var change struct {
-				Document struct {
-					URI     string `json:"uri"`
-					Version int    `json:"version"`
-				} `json:"textDocument"`
-				Changes []struct {
-					Text string `json:"text"`
-				} `json:"contentChanges"`
-			}
-			json.Unmarshal(request.Params, &change)
-			if len(change.Changes) > 0 {
-				document.URI, document.Version, document.Text = change.Document.URI, change.Document.Version, change.Changes[0].Text
-			}
-			publish()
-		}
-		if len(request.ID) == 0 {
-			continue
-		}
-		var result any
-		if request.Method == "initialize" {
-			version := "1"
-			if mode == "delta-capability-change" {
-				if current, err := os.ReadFile("target.txt"); err == nil && string(current) == "broken\n" {
-					version = "2"
-				}
-			}
-			result = map[string]any{"capabilities": map[string]any{"diagnosticProvider": true, "textDocumentSync": 1}, "serverInfo": map[string]string{"name": "apply-lsp", "version": version}}
-		}
-		if request.Method == "textDocument/diagnostic" {
-			if (mode == "timeout" && document.Text == "broken\n") || (mode == "baseline-timeout" && document.Text == "before\n") {
-				time.Sleep(5 * time.Second)
-			}
-			if (mode == "crash" && document.Text == "broken\n") || (mode == "baseline-crash" && document.Text == "before\n") {
-				os.Exit(3)
-			}
-			if strings.HasPrefix(mode, "push-") || mode == "pending" {
-				send(map[string]any{"jsonrpc": "2.0", "id": request.ID, "error": map[string]any{"code": -32601, "message": "push only"}})
-				continue
-			}
-			result = map[string]any{"kind": "full", "items": items()}
-			if mode == "empty-response" {
-				result = nil
-			}
-		}
-		send(map[string]any{"jsonrpc": "2.0", "id": request.ID, "result": result})
-	}
 }
