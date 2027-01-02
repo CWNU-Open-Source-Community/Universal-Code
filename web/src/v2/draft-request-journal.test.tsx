@@ -67,6 +67,8 @@ function turnFixture(recovery = true) {
 const turnInput = (): V2TurnInput => ({ threadID, workspaceID, operationKey: "original-turn-key",
   createdAt: "2026-09-12T00:00:00Z", content: originalText, draft: `  ${originalText}\n`, files, images: [image],
   draftVersion: { scope: { key: `thread:${threadID}`, workspaceID }, ref: { branchID: "branch-turn-original", seq: 2 } } });
+const admitted = { kind: "turn", thread_id: threadID, workspace_id: workspaceID, run_id: "run-1",
+  session_id: "session-1", state: "received", settled: false, message_id: "message-1", message_status: "pending" };
 
 beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -83,6 +85,54 @@ it("stops looking for admission when the editor closes with a pending POST", asy
   expect(inspect).not.toHaveBeenCalled();
 });
 
+it.each([false, true])("ends admission observation before refreshing a stopped turn (in flight=%s)", async (inFlight) => {
+  vi.useFakeTimers();
+  const view = turnFixture();
+  const document = getV2DraftDocument(view.store()!);
+  const input = turnInput();
+  const { scope } = input.draftVersion!;
+  const state = document.update(scope, { text: input.draft!, images: [image], files }, null);
+  input.draftVersion = { scope, ref: state.ref! };
+  const reason = "The earlier turn still has unresolved tool work; its recorded results must settle before a new turn";
+  let reject!: (error: Error) => void;
+  view.submitThreadTurn.mockReturnValue(new Promise((_, fail) => { reject = fail; }));
+  let deliver!: () => void;
+  const inspect = vi.fn().mockReturnValue(new Promise((resolve) => { deliver = () => resolve(admitted); }));
+  view.client.inspectThreadTurnRequest = inspect;
+  let refresh!: () => void;
+  const held = new Promise<void>((resolve) => { refresh = resolve; });
+  const invalidate = vi.spyOn(view.queries, "invalidateQueries").mockReturnValue(held);
+  try {
+    act(() => { view.result.current.mutate(input); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(view.submitThreadTurn).toHaveBeenCalledOnce();
+    if (inFlight) await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(inspect).toHaveBeenCalledTimes(inFlight ? 1 : 0);
+
+    await act(async () => {
+      reject(new APIRequestError(reason, "FAILED_PRECONDITION", 412, "stopped"));
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(invalidate).toHaveBeenCalled();
+    expect(view.result.current.isPending).toBe(true);
+    expect(inspect).toHaveBeenCalledTimes(inFlight ? 1 : 0);
+    if (inFlight) {
+      expect(inspect.mock.calls[0][2].aborted).toBe(true);
+      // A late response from a transport that ignores abort must not clear this draft.
+      await act(async () => { deliver(); await vi.advanceTimersByTimeAsync(1800); });
+      expect(inspect).toHaveBeenCalledOnce();
+    }
+    expect(document.read(scope).snapshot.text).toBe(input.draft);
+    expect(view.store()!.read(recoveryTurnKey(input), null)).toEqual(input);
+    await act(async () => { refresh(); await vi.advanceTimersByTimeAsync(10); });
+    expect(view.result.current.isError).toBe(true);
+    expect(view.submitThreadTurn).toHaveBeenCalledOnce();
+  } finally {
+    refresh();
+    vi.useRealTimers();
+  }
+});
+
 it.each([false, true])("retires only the admitted version before a slow turn ends (edited=%s)", async (edited) => {
   const view = turnFixture();
   const store = view.store()!;
@@ -93,8 +143,7 @@ it.each([false, true])("retires only the admitted version before a slow turn end
   input.draftVersion = { scope, ref: state.ref! };
   let finish!: () => void;
   view.submitThreadTurn.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
-  const inspect = vi.fn().mockResolvedValue({ kind: "turn", thread_id: threadID, workspace_id: workspaceID, run_id: "run-1",
-    session_id: "session-1", state: "received", settled: false, message_id: "message-1", message_status: "pending" });
+  const inspect = vi.fn().mockResolvedValue(admitted);
   view.client.inspectThreadTurnRequest = inspect;
   act(() => { view.result.current.mutate(input); });
   await waitFor(() => expect(view.submitThreadTurn).toHaveBeenCalledOnce());

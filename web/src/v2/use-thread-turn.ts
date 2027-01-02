@@ -142,7 +142,7 @@ export function useV2ThreadTurn(client: APIClient) {
     retry: (failureCount, error) => failureCount < 1 && !v2TurnOutcomeKnown(error) &&
       !(recovery && typeof client.inspectThreadTurnRequest === "function" && v2TurnNeedsStopCheck(error)),
     retryDelay: 400,
-    onMutate: () => useConnectionStore.getState(),
+    onMutate: () => ({ connection: useConnectionStore.getState(), admission: new AbortController() }),
     mutationFn: async (input: V2TurnInput) => {
       if (input.attachments !== undefined && !validFileAttachments(input.attachments, input.workspaceID)) {
         throw new Error("文件附件的项目或保存身份无效，未发送消息。");
@@ -179,8 +179,8 @@ export function useV2ThreadTurn(client: APIClient) {
         ...(input.mcpReferences?.length ? { mcp_references: mcpReferenceIdentities(input.mcpReferences) } : {}),
       }, input.operationKey);
     },
-    onSuccess: (data, input, connection) => {
-      notifyTurnReply(data, connection);
+    onSuccess: (data, input, context) => {
+      notifyTurnReply(data, context.connection);
       try { settleRecoveryTurn(recovery, input, true); } catch { /* Keep the journal until a later read confirms it. */ }
       // Versioned drafts are consumed by their exact branch/ref in settlement.
       // Keep identity-based cache cleanup only for legacy journal entries.
@@ -230,7 +230,10 @@ export function useV2ThreadTurn(client: APIClient) {
         }
       }
     },
-    onSettled: async (_data, error, input) => {
+    onSettled: async (_data, error, input, context) => {
+      // The mutation stays pending during cache refresh. The POST has already
+      // ended, so leave any further delivery check to explicit recovery.
+      context?.admission.abort();
       await Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") }),
         queryClient.invalidateQueries({ queryKey: v2QueryKeys.thread(input.threadID) }),
@@ -249,9 +252,17 @@ export function useV2ThreadTurn(client: APIClient) {
   // The retry path already reconciles the same key. Do not race its
   // backoff or a subsequent explicit inspection after a transport error.
   const pending = turn.isPending && !turn.isPaused && turn.failureCount === 0 ? turn.variables : undefined;
+  const admission = turn.context?.admission.signal;
   useEffect(() => {
-    if (pending && pending.deliveryMode !== "steer") return observeDraftAdmission(client, pending, recovery);
-  }, [client, pending, recovery]);
+    if (!pending || pending.deliveryMode === "steer" || !admission || admission.aborted) return;
+    const stop = observeDraftAdmission(client, pending, recovery);
+    if (!stop) return;
+    admission.addEventListener("abort", stop, { once: true });
+    return () => {
+      admission.removeEventListener("abort", stop);
+      stop();
+    };
+  }, [admission, client, pending, recovery]);
   return turn;
 }
 
