@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -48,6 +49,7 @@ type Model struct {
 	callPaint          *callPaint
 	focus              focusArea
 	messageScroll      int
+	scrollViewport     messageViewport
 	selectedTool       int
 	toolScroll         int
 	activityView       activityView
@@ -717,6 +719,9 @@ func (m *Model) pageRows() int {
 }
 
 func (m *Model) ScrollMessages(delta int) {
+	if terminalTooSmall(m.width, m.height) {
+		return // Only the resize notice is visible; there are no message rows to scroll.
+	}
 	width, height := m.layout().messages.inner()
 	if width <= 0 || height <= 1 {
 		return
@@ -728,6 +733,7 @@ func (m *Model) ScrollMessages(delta int) {
 		target = min(target, max(0, len(lines)-visible))
 	}
 	m.messageScroll = target
+	m.scrollViewport = messageViewport{width, height - 1}
 	m.status = fmt.Sprintf("message scroll: %d", m.messageScroll)
 }
 
@@ -1175,6 +1181,9 @@ func (m *Model) applyActionResult(result actionResult) {
 		m.controls = threadControlsState{}
 		m.closeLiveSubscription()
 		m.live = activeCallView{}
+		m.messageScroll = 0
+	} else {
+		m.retainMessageScroll(result.messages)
 	}
 	m.session = result.session
 	m.messages = result.messages
@@ -1200,9 +1209,14 @@ func (m *Model) renderMessages(width int, height int) string {
 	messageLines := m.messageSuffix(width, visible, m.messageScroll)
 	// Rewrapping on resize can reduce the number of scrollable rows.
 	m.messageScroll = min(m.messageScroll, max(0, len(messageLines)-visible))
+	m.scrollViewport = messageViewport{width, visible}
 	lines := []string{m.messageTitle()}
 	lines = append(lines, windowFromBottom(messageLines, visible, m.messageScroll)...)
 	return strings.Join(lines, "\n")
+}
+
+func wrappedMessageLines(msg session.Message, width int) []string {
+	return wrap(msg.Role+": "+singleLine(msg.Content), width)
 }
 
 // Wrap from the newest message until we can fill the viewport at this scroll
@@ -1214,9 +1228,7 @@ func (m *Model) messageSuffix(width, visible, scroll int) []string {
 	groups := make([][]string, 0, 8)
 	rows := 0
 	for i := len(m.messages) - 1; i >= 0 && rows-visible < scroll; i-- {
-		msg := m.messages[i]
-		prefix := msg.Role + ": "
-		wrapped := wrap(prefix+singleLine(msg.Content), width)
+		wrapped := wrappedMessageLines(m.messages[i], width)
 		groups = append(groups, wrapped)
 		rows += len(wrapped)
 	}
@@ -1562,12 +1574,30 @@ func activityViews() []activityView {
 		activityRounds, activityEvents, activityAgents, activityFindings, activityEdits}
 }
 
+// messageScrollStatus refreshes the displayed offset after a background poll.
+// Only the canonical count emitted by ScrollMessages is ours; a semicolon and
+// everything after it belong to the rest of the status.
+func messageScrollStatus(status string, scroll int) string {
+	const prefix = "message scroll: "
+	rest, ok := strings.CutPrefix(status, prefix)
+	if !ok || scroll < 0 {
+		return status
+	}
+	count, _, _ := strings.Cut(rest, ";")
+	old, err := strconv.Atoi(count)
+	if err != nil || old < 0 || old == scroll || strconv.Itoa(old) != count {
+		return status
+	}
+	return prefix + strconv.Itoa(scroll) + rest[len(count):]
+}
+
 func (m *Model) statusLine() string {
 	focus := string(m.focus)
 	if m.focus == focusTools {
 		focus = "activity:" + string(m.activityView)
 	}
-	parts := []string{m.turns.queued.visibleStatus(m.status), "focus=" + focus}
+	status := messageScrollStatus(m.status, m.messageScroll)
+	parts := []string{m.turns.queued.visibleStatus(status), "focus=" + focus}
 	if m.actionRunning() {
 		parts = append(parts, "busy")
 	}
