@@ -327,6 +327,36 @@ describe("FileEditPanel", () => {
     expect(screen.queryByText(/This revert diff is awaiting review/)).not.toBeInTheDocument();
   });
 
+  it("uses a deletion's detail for the row, page totals and drawer only while selected", async () => {
+    const deletion = { ...editFixture("delete", "proposed"), operation: "delete" as const, proposed_hash: "missing",
+      diff: "Delete metadata: 64 bytes" };
+    const detail = { ...deletion, diff: "--- a/README.md\r\n+++ /dev/null\r\n@@ -1,2 +0,0 @@\r\n-第一行\r\n---last\r\n" };
+    const other = { ...editFixture("other", "applied"), path: "other.txt" };
+    const client = { fileEdit: vi.fn().mockResolvedValue(detail),
+      fileEditQueue: vi.fn().mockResolvedValue({ items: [deletion, other], truncated: false, apply_enabled: false }),
+      fileEditChangeSet: vi.fn().mockResolvedValue(changeSetFor(deletion)) } as unknown as APIClient;
+    const user = userEvent.setup();
+    renderPanel(client);
+    const row = await screen.findByRole("button", { name: /README.md/ });
+    const header = screen.getByRole("heading", { name: "Diff review" }).closest("header")!;
+    expect(row).toHaveTextContent("Metadata only");
+    expect(header.querySelector(".diff-deletions")).toBeNull();
+
+    await user.click(row);
+    expect(await screen.findByText("第一行")).toBeInTheDocument();
+    expect(screen.getByText("--last")).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(5);
+    expect(row.querySelector(".diff-deletions")).toHaveTextContent("-2");
+    expect(header.querySelector(".diff-additions")).toHaveTextContent("+1");
+    expect(header.querySelector(".diff-deletions")).toHaveTextContent("-3");
+
+    await user.click(screen.getByRole("button", { name: /other.txt/ }));
+    expect(screen.getByText("new")).toBeInTheDocument();
+    expect(screen.queryByText("第一行")).not.toBeInTheDocument();
+    expect(row).toHaveTextContent("Metadata only");
+    expect(header.querySelector(".diff-deletions")).toBeNull();
+  });
+
   it("reads the selected deletion's exact content without letting a late detail replace another selection", async () => {
     const deletion = { ...editFixture("delete", "proposed"), operation: "delete" as const, proposed_hash: "missing",
       diff: "Delete metadata: 64 bytes" };

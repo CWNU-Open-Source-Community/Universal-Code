@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Compare the actual V2 durable conversation projection in two local checkouts.
+// Compare the V2 durable and streaming projections in two local checkouts.
 // Requires Node >=24. No dependency installation, Git commands, or network.
 // Usage: node web/scripts/benchmark-narrative-projection.mjs <baseline-root> <candidate-root>
 // Pass only trusted local repository checkouts. This imports their source.
@@ -84,7 +84,6 @@ for (const [label, count, userEvery, repeats, final = true, repeatedText = false
   assert.deepStrictEqual(after.entries, before.entries, label);
   assert.deepStrictEqual(after.context, before.context, label);
   assert.equal(after.latest, before.latest, label);
-  const timings = [[], []];
   function run(index) {
     const start = performance.now();
     for (let n = 0; n < repeats; n++) {
@@ -94,6 +93,47 @@ for (const [label, count, userEvery, repeats, final = true, repeatedText = false
     }
     return (performance.now() - start) / repeats;
   }
+  compare({ label, count, userEvery, repeats }, run);
+}
+
+// Prepare once per stream, outside the timed loop. Each batch includes its
+// first update, which must establish the ordering relative to the follow-up.
+for (const [label, followUp, frames] of [
+  ["stream_append", false, 16],
+  ["stream_before_follow_up_once", true, 1],
+  ["stream_before_follow_up", true, 16],
+]) {
+  const data = transcript(1000, 2, false, false);
+  if (followUp) data.push({ ...data[0], id: "later", canonical_id: "later",
+    sequence: 1001, detail: "Follow-up", created_at: "2026-08-29T00:00:02Z" });
+  const updates = Array.from({ length: frames }, (_, i) => ({
+    runId: "r", status: "live",
+    snapshot: {
+      call: { run_id: "r", attempt_id: "a", model_attempt: 1, tool_round: 0, started_at: "2026-08-29T00:00:01Z" },
+      items: [], text: "Streaming " + "x".repeat(i + 1), message_complete: false,
+    },
+  }));
+  const prepared = implementations.map((module) => module.prepareThreadNarrative(data));
+  for (const update of updates) {
+    const [before, after] = implementations.map((module, i) => module.projectLiveThreadNarrative(prepared[i], update));
+    assert.deepStrictEqual(after, before, label);
+    assert.equal(after.at(followUp ? -2 : -1).text, update.snapshot.text);
+    if (followUp) assert.equal(after.at(-1).id, "later");
+  }
+  compare({ label, count: data.length, frames }, (index) => {
+    const module = implementations[index];
+    const history = module.prepareThreadNarrative(data);
+    const start = performance.now();
+    for (const update of updates) {
+      const result = module.projectLiveThreadNarrative(history, update);
+      checksum += result.length + result.at(followUp ? -2 : -1).text.length;
+    }
+    return (performance.now() - start) / frames;
+  });
+}
+
+function compare(metadata, run) {
+  const timings = [[], []];
   for (let warmup = 0; warmup < 3; warmup++) {
     run(1);
     run(0);
@@ -105,7 +145,7 @@ for (const [label, count, userEvery, repeats, final = true, repeatedText = false
   }
   const [baseline, candidate] = timings;
   console.log(JSON.stringify({
-    label, count, userEvery, repeats,
+    ...metadata,
     baseline_ms: median(baseline), candidate_ms: median(candidate),
     paired_ratio: median(candidate.map((time, i) => time / baseline[i])),
     wins: candidate.filter((time, i) => time < baseline[i]).length,
