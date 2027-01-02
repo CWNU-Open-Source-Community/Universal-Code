@@ -1,8 +1,9 @@
 import { actionableTurnFailure, localUIMessage } from "../../lib/local-ui-message";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, ChevronDown, LoaderCircle, Paperclip, ClipboardPaste, FolderOpen, Database, Command, Square, SquarePen } from "lucide-react";
+import { ArrowUp, ChevronDown, LoaderCircle, Maximize2, Minimize2, Paperclip, ClipboardPaste, FolderOpen, Database, Command, Square, SquarePen } from "lucide-react";
 import { APIRequestError, type APIClient } from "../../api/client";
+import { useUniversalCodeTheme } from "../../lib/appearance";
 import { useLocale } from "../../lib/locale";
 import type { ThreadExecutionView, WorkspaceView } from "../../api/types";
 import { V2ModelRouteControl, type V2PendingModelRoute } from "./model-route-control";
@@ -169,7 +170,10 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     return version?.scope.key === managedDraft.scope.key && version.ref.branchID === managedDraft.state.ref?.branchID &&
       version.ref.seq === managedDraft.state.ref.seq;
   });
+  // Retyping the same text still creates a new draft.
+  const editRevision = useRef(0);
   const setContent = (next: string, expected?: string) => {
+    editRevision.current++;
     if (managedDraft) managedDraft.changeText(next, expected);
     else if (onDraftChange) onDraftChange(next, expected);
     else setLocalContent((current) => expected === undefined || current === expected ? next : current);
@@ -195,6 +199,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const scope = JSON.stringify([workspaceID, threadID]);
   const currentScope = useRef(scope);
   currentScope.current = scope;
+  // Returning to the same workspace starts a new editing session.
+  useLayoutEffect(() => { editRevision.current++; }, [scope, managedDraft?.document]);
   const [error, setError] = useState<{
     message: string; reason: unknown; inputFingerprint: string; operationKey?: string;
   } | null>(null);
@@ -223,6 +229,14 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     apply: setContent, atBoundary: (direction) => inputRef.current?.atHistoryBoundary(direction) ?? false });
   const normalized = content.trim();
   const [editorExpanded, setEditorExpanded] = useState(false);
+  const glass = useUniversalCodeTheme() === "glass";
+  const [largeEditor, setLargeEditor] = useState(false);
+  const resizeRevision = useRef(0);
+  useLayoutEffect(() => {
+    resizeRevision.current++;
+    setLargeEditor(false);
+  }, [scope, glass, managedDraft?.document]);
+  const resizeLabel = largeEditor ? t("还原输入框", "Restore editor size") : t("放大输入框", "Enlarge editor");
   const hasUnsentDraft = !pendingDraft && Boolean(normalized || references.files.length || mcp.references.length || images.images.length || images.uploading || images.pending || attachments.attachments.length || attachments.uploading || attachments.pending || nativeClipboard.pending || nativeClipboard.busy || importStatus.busy ||
     managedDraft?.state.conflict || managedDraft?.state.error);
   const byteLength = new TextEncoder().encode(normalized).byteLength;
@@ -309,10 +323,13 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     refreshPending((value) => value + 1);
     setError(null);
     const submittedContent = content;
+    const submittedEdit = ++editRevision.current;
+    const submittedSize = resizeRevision.current;
     try {
       let result: V2ComposerSubmitResult;
-      if (managedDraft) {
-        const version = requireV2DraftVersion(managedDraft, { text: content, files: submittedFiles, images: submittedImages, attachments: submittedAttachments, mcpReferences: submittedMCP });
+      const version = managedDraft && requireV2DraftVersion(managedDraft, { text: content, files: submittedFiles,
+        images: submittedImages, attachments: submittedAttachments, mcpReferences: submittedMCP });
+      if (version) {
         result = submittedMCP.length ? await onSubmit(normalized, submittedFiles, submittedImages, version, submittedAttachments, submittedMCP)
           : await onSubmit(normalized, submittedFiles, submittedImages, version, submittedAttachments);
       }
@@ -322,14 +339,27 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
       else if (submittedFiles.length) result = await onSubmit(normalized, submittedFiles);
       else result = await onSubmit(normalized);
       if (result === v2ComposerNotSubmitted) return;
+      const sameDraft = currentScope.current === scope && editRevision.current === submittedEdit;
       if (!managedDraft) {
         references.update((current) => current.filter(({ id }) => !submittedFiles.some((file) => file.id === id)));
         images.update((current) => current.filter(({ id }) => !submittedImages.some((image) => image.id === id)));
         attachments.update((current) => current.filter(({ id }) => !submittedAttachments.some((file) => file.id === id)));
         mcp.update((current) => current.filter(({ id }) => !submittedMCP.some((item) => item.id === id)));
-        setContent("", submittedContent);
+        if (sameDraft) setContent("", submittedContent);
       }
-      if (currentScope.current === scope && currentContentRef.current === submittedContent) {
+      if (!sameDraft || resizeRevision.current !== submittedSize) return;
+      const sameText = currentContentRef.current === submittedContent;
+      if (managedDraft && version) {
+        // Admission may already have consumed this version while the POST
+        // was pending. A later draft can have exactly the same text.
+        const { ref, snapshot, conflict, error } = managedDraft.document.read(version.scope);
+        if (conflict || error) return;
+        const sameVersion = ref?.branchID === version.ref.branchID && ref.seq === version.ref.seq;
+        if (!sameVersion && (snapshot.text || snapshot.files.length || snapshot.images.length ||
+          snapshot.attachments?.length || snapshot.mcpReferences?.length)) return;
+      } else if (!sameText) return;
+      setLargeEditor(false);
+      if (sameText) {
         setEditorExpanded(false); inputRef.current?.focus();
       }
     } catch (failure) {
@@ -440,7 +470,8 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
     {projectTools}
   </div>;
   // The project import dialog owns a separate form. Keep its events outside the message composer.
-  return <><form aria-label={t("消息编辑器", "Message composer")} className="v2-composer" data-empty={!hasUnsentDraft} data-editor-expanded={editorExpanded}
+  return <><form aria-label={t("消息编辑器", "Message composer")} className="v2-composer" data-empty={!hasUnsentDraft}
+    data-editor-expanded={editorExpanded || (glass && largeEditor)}
     onSubmit={(event) => void submit(event)} onKeyDownCapture={(event) => {
       // A running turn takes precedence over Tiptap's native Escape binding.
       stopFromInput(event); onKeyDown(event);
@@ -504,6 +535,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
         }} type="button">{t("编写下一条", "Write next message")}</button>
       </div>}
       <MarkdownInput label={threadID ? t("继续对话", "Continue conversation") : t("开始新对话", "Start a new conversation")} disabled={disabled}
+        large={glass && largeEditor}
         onChange={(next) => { promptHistory.cancel(); setContent(next); setError(null); }} onSubmit={() => void submit()}
         onHistoryNavigate={promptHistory.navigate} onHistoryCancel={promptHistory.cancel}
         filePaths={workspaceID && client.hasEvidenceAttachment && !attachmentsDisabled && !fileReferenceUnavailableReason &&
@@ -548,6 +580,11 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
             <V2ModelRouteControl client={client} onManageModels={onManageModels}
               onPendingRouteChange={onPendingModelRouteChange} pendingRoute={pendingModelRoute}
               runActive={runActive} threadID={threadID} />}
+          {glass && <button className="v2-composer-icon v2-composer-resize" type="button" disabled={disabled}
+            aria-label={resizeLabel} title={resizeLabel}
+            onClick={() => { resizeRevision.current++; setLargeEditor((large) => !large); inputRef.current?.focus(); }}>
+            {largeEditor ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}
+          </button>}
           {showStop ? <button className="v2-send-button" type="button" disabled={stopState === "stopping"} onClick={onStop}
             aria-label={stopLabel} title={stopState === "stopping" ? stopLabel : `${stopLabel} (Esc)`}
             aria-keyshortcuts={stopState === "stopping" ? undefined : "Escape"}>

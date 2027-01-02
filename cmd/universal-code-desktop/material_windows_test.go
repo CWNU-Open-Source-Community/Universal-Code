@@ -112,9 +112,26 @@ func TestWindowMaterialProductionEvents(t *testing.T) {
 			const results = [];
 			const send = () => window.runtime.EventsEmit("universal-code:window-material",
 				String(results.length + 1), modes[results.length]);
+			const verifyCompact = async () => {
+				const atSize = async (w, h) => {
+					for (let i = 0; i < 60; i++) {
+						const current = await window.runtime.WindowGetSize();
+						if (Math.abs(current.w - w) <= 1 && Math.abs(current.h - h) <= 1) return true;
+						await new Promise(resolve => setTimeout(resolve, 32));
+					}
+					return false;
+				};
+				const original = await window.runtime.WindowGetSize();
+				window.runtime.EventsEmit("universal-code:window-compact", "1", true);
+				const folded = await atSize(84, 344);
+				window.runtime.EventsEmit("universal-code:window-compact", "2", false);
+				const restored = await atSize(original.w, original.h);
+				window.runtime.EventsEmit("probe-result", folded && restored
+					? results.join(" ") : "compact=" + folded + " restored=" + restored);
+			};
 			window.runtime.EventsOn("universal-code:window-material-applied", (id, mode) => {
 				results.push(id + "=" + mode);
-				if (results.length === modes.length) window.runtime.EventsEmit("probe-result", results.join(" "));
+				if (results.length === modes.length) verifyCompact();
 				else send();
 			});
 			send();
@@ -122,7 +139,8 @@ func TestWindowMaterialProductionEvents(t *testing.T) {
 	</script></body></html>`
 	result := make(chan string, 1)
 	err = wails.Run(&options.App{
-		Title: "Window material probe", Width: 600, Height: 480, StartHidden: true, Frameless: true,
+		Title: "Window material probe", Width: 512, Height: 600, StartHidden: true, Frameless: true,
+		MinWidth: desktopMinWidth, MinHeight: desktopMinHeight,
 		BackgroundColour: options.NewRGBA(0, 0, 0, 0),
 		Windows:          desktopWindowsOptions(),
 		AssetServer:      &assetserver.Options{Assets: fstest.MapFS{"index.html": {Data: []byte(page)}}},
@@ -133,9 +151,9 @@ func TestWindowMaterialProductionEvents(t *testing.T) {
 				result <- data[0].(string)
 				wailsruntime.Quit(ctx)
 			})
-			registerWindowMaterial(ctx, dispatcher)
+			registerWindowEvents(ctx, dispatcher)
 		},
-		OnShutdown: func(ctx context.Context) { wailsruntime.EventsOff(ctx, windowMaterialEvent) },
+		OnShutdown: func(ctx context.Context) { wailsruntime.EventsOff(ctx, windowMaterialEvent, windowCompactEvent) },
 	})
 	if err != nil {
 		t.Fatal(err)

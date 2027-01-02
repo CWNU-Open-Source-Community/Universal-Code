@@ -64,6 +64,29 @@
 .v2-mist-file { display: grid; gap: 1px; min-width: 0; }
 .v2-mist-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 13px; }
 .v2-mist-actions { gap: 6px; flex-wrap: wrap; flex-shrink: 0; max-width: 100%; }
+.v2-mist-artwork {
+  flex: none;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border: 1px solid var(--v2-border-strong);
+  border-radius: 99px;
+  background: var(--v2-switch-off);
+  color: var(--v2-ink);
+  cursor: pointer;
+}
+.v2-mist-artwork::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 150ms var(--universal-code-ease-out);
+}
+.v2-mist-artwork[aria-checked="true"] { background: var(--v2-switch-on); color: var(--v2-switch-on-ink); }
+.v2-mist-artwork[aria-checked="true"]::before { transform: translateX(18px); }
+.v2-mist-artwork:disabled { cursor: default; opacity: .64; }
 
 @media (forced-colors: none) {
   .v2-mist-slider input {
@@ -81,6 +104,8 @@
   .v2-mist-slider input::-moz-range-thumb { width: 18px; height: 18px; border: 0; background: var(--v2-accent); box-shadow: 0 1px 4px #0007; }
 }
 @media (forced-colors: active) {
+  .v2-mist-artwork::before { background: ButtonText; }
+  .v2-mist-artwork[aria-checked="true"] { border-color: Highlight; }
   .v2-mist-mode button[aria-pressed="true"] { border-color: Highlight; }
   .v2-mist-style select { appearance: auto; }
   .v2-mist-style svg { display: none; }

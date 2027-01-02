@@ -91,6 +91,7 @@ test("theme changes keep actions, status counts and filters legible on a bright 
       await button("常规").click();
       const language = await selectedPaint(page.getByRole("group", { name: "界面语言", exact: true }), "中文");
       await button("返回应用").click();
+      if (theme === "glass") await button("项目与对话").click();
       await page.mouse.move(0, 0);
 
       const shell = page.locator(".v2-shell");

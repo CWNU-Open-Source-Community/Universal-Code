@@ -111,6 +111,23 @@ function navigationClient() {
   } as unknown as APIClient;
 }
 
+function mockSidebarWidth() {
+  let narrow = false;
+  let narrowListener: ((event: MediaQueryListEvent) => void) | undefined;
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+    matches: narrow && query === "(max-width: 720px)", media: query,
+    addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === "(max-width: 720px)" && type === "change") narrowListener = listener;
+    }),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null,
+  })));
+  return (matches: boolean) => act(() => {
+    narrow = matches;
+    narrowListener?.({ matches } as MediaQueryListEvent);
+  });
+}
+
 function expectNoNavigationWrites(client: APIClient) {
   for (const call of [client.createThread, client.submitThreadTurn, client.executeRun, client.transitionThread]) {
     expect(call).not.toHaveBeenCalled();
@@ -587,15 +604,7 @@ describe("V2Workbench resource navigation", () => {
   });
 
   it("automatically collapses the sidebar when squeezed to narrow width and restores it when widened", async () => {
-    let narrowListener: ((event: MediaQueryListEvent) => void) | undefined;
-    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
-      matches: false, media: query,
-      addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
-        if (query === "(max-width: 720px)" && type === "change") narrowListener = listener;
-      }),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null,
-    })));
+    const resize = mockSidebarWidth();
     window.history.replaceState({}, "", `#/threads/${createdThread.id}`);
     const client = { hasThreadControl: true, getPage: vi.fn(async (path: string) => ({
       items: path === "/workspaces" ? [workspace] : [createdThread],
@@ -611,28 +620,57 @@ describe("V2Workbench resource navigation", () => {
     resizeHandle.focus();
     fireEvent.keyDown(resizeHandle, { key: "ArrowRight" });
     expect(resizeHandle).toHaveAttribute("aria-valuenow", "311");
-    act(() => { narrowListener?.({ matches: true } as MediaQueryListEvent); });
+    resize(true);
     expect(screen.queryByRole("navigation", { name: "对话导航" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "显示侧栏" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "显示侧栏" })).toHaveFocus();
     expect(screen.queryByRole("separator", { name: "调整侧栏宽度" })).not.toBeInTheDocument();
 
-    act(() => { narrowListener?.({ matches: false } as MediaQueryListEvent); });
+    resize(false);
     expect(screen.getByRole("navigation", { name: "对话导航" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "隐藏侧栏" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("separator", { name: "调整侧栏宽度" })).toHaveAttribute("aria-valuenow", "311");
 
     screen.getByRole("button", { name: "新对话" }).focus();
-    act(() => { narrowListener?.({ matches: true } as MediaQueryListEvent); });
+    resize(true);
     expect(screen.getByRole("button", { name: "显示侧栏" })).toHaveFocus();
     const sidebar = document.querySelector(".v2-sidebar-slot");
     expect(sidebar).toHaveAttribute("inert");
     expect(sidebar).toHaveAttribute("aria-hidden", "true");
-    act(() => { narrowListener?.({ matches: false } as MediaQueryListEvent); });
+    resize(false);
     fireEvent.click(screen.getByRole("button", { name: "隐藏侧栏" }));
-    act(() => { narrowListener?.({ matches: true } as MediaQueryListEvent); });
-    act(() => { narrowListener?.({ matches: false } as MediaQueryListEvent); });
+    resize(true);
+    resize(false);
     expect(screen.getByRole("button", { name: "显示侧栏" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it.each(["selection", "所有聊天", "清除对话搜索"])("preserves ongoing search interaction when a drawer becomes a pane (%s)", async (target) => {
+    const resize = mockSidebarWidth();
+    const frames = () => act(async () => {
+      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    });
+    const search = () => fireEvent.keyDown(window, { key: "k", code: "KeyK", ctrlKey: true });
+    window.history.replaceState({}, "", `#/threads/${createdThread.id}`);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <V2Workbench client={navigationClient()} /></QueryClientProvider>);
+    await screen.findByTestId("v2-conversation");
+    resize(true);
+    search();
+    await frames();
+    const input = screen.getByRole<HTMLInputElement>("searchbox", { name: "搜索对话" });
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "折纸流程" } });
+    input.setSelectionRange(2, 4, "backward");
+    const active = target === "selection" ? input : screen.getByRole("button", { name: target });
+    active.focus();
+    resize(false);
+    await frames();
+    expect(active).toHaveFocus();
+    expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([2, 4, "backward"]);
+    search();
+    await frames();
+    expect(input).toHaveFocus();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
   });
 
   it("loads past 100 Threads and preserves an older URL selection through failed paging and refresh", async () => {

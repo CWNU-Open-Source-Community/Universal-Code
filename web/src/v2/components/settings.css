@@ -385,15 +385,18 @@
 .v2-theme-line { stroke: var(--universal-code-text); stroke-linecap: round; stroke-width: 2; opacity: .7; }
 .v2-theme-line.is-muted { opacity: .22; }
 .v2-theme-input { fill: var(--universal-code-glass-fill-strong); stroke: var(--universal-code-border-strong); stroke-width: .6; }
-.theme-glass .v2-theme-canvas { fill: transparent; }
-.theme-glass .v2-theme-window {
-  background: linear-gradient(115deg, var(--universal-code-surface-solid) 14%,
-    color-mix(in srgb, var(--universal-code-accent) 25%, var(--universal-code-surface-solid)) 52%,
-    var(--universal-code-surface-solid) 90%);
-}
-.theme-glass .v2-theme-sidebar, .theme-glass .v2-theme-panel {
-  fill: color-mix(in srgb, var(--universal-code-surface-solid) 13%, transparent);
+.theme-glass .v2-theme-window { background: var(--universal-code-surface-solid); }
+.theme-glass :is(.v2-theme-sidebar, .v2-theme-input) {
+  fill: var(--universal-code-panel-strong);
   stroke: var(--universal-code-border-strong);
+}
+@media (forced-colors: none) {
+  .theme-glass .v2-theme-window {
+    background: var(--universal-code-surface-solid) url("../../assets/mist-night.webp") center / cover;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .theme-glass .v2-theme-window { background-image: none; }
 }
 
 .v2-archive-search { align-items: center; background: var(--v2-control); border: 1px solid var(--v2-border); border-radius: 11px; color: var(--v2-muted); display: flex; gap: 8px; height: 36px; width: min(100%, 260px); min-width: 0; padding: 0 11px; }

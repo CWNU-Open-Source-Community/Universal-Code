@@ -1,8 +1,9 @@
 import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Brain, SlidersHorizontal } from "lucide-react";
+import { Brain, SlidersHorizontal, Sparkles } from "lucide-react";
 import { UniversalCodeBrand } from "../components/universal-code-brand";
 import { useUniversalCodeTheme } from "../lib/appearance";
+import { desktopBridgeAvailable } from "../lib/desktop-bridge";
 import { APIRequestError, type APIClient } from "../api/client";
 import type { ProviderDefinitionView, TaskBudgetSettings, ThreadDetailView, ThreadSearchResultView, ThreadView, WorkspaceView } from "../api/types";
 import { normalizedTaskBudget } from "../api/task-configuration";
@@ -21,9 +22,11 @@ import type { V2NetworkMode } from "./components/network-scope-control";
 import { settingsCategory } from "./settings-navigation";
 import { V2SettingsSidebar, V2Sidebar, type V2SettingsSection } from "./components/sidebar";
 import { V2SidebarLayout } from "./components/sidebar-layout";
+import { GlassRail } from "./components/navigator-rail-dock";
 import { V2Titlebar } from "./components/titlebar";
 import { useV2Client } from "./client-session";
 import { v2QueryKeys } from "./query-keys";
+import { useCompactWorkbench } from "./use-compact-workbench";
 import { useV2ThreadUnread } from "./use-thread-unread";
 import { registerV2RecoveredTurn, useV2RestoreTurns, useV2ThreadTurn, v2TurnFailed } from "./use-thread-turn";
 import { ProjectDialog, V2WorkspaceStart } from "./components/workspace-start";
@@ -63,6 +66,8 @@ import "./shared-shell.css";
 import "./mist.css";
 import "./sketchbook.css";
 import "./components/sketchbook-surfaces.css";
+import "./components/glass-conversation.css";
+import "./components/glass-surfaces.css";
 
 const V2Settings = lazy(() => import("./components/settings").then((module) => ({
   default: module.V2Settings,
@@ -102,7 +107,8 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   moreProjects?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const sketchbook = useUniversalCodeTheme() === "sketchbook";
+  const theme = useUniversalCodeTheme();
+  const toolsBelow = theme === "sketchbook" || theme === "glass";
   const queryClient = useQueryClient();
   const turn = useV2ThreadTurn(client);
   const recovery = useV2RecoveryStore();
@@ -272,11 +278,11 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
   ]}>{(browserTrigger) => <section className="v2-new-conversation">
     <div className="v2-new-conversation-body">
       <div className="v2-new-copy">
-        {!sketchbook && <UniversalCodeBrand variant="icon" />}
+        {theme === "glass" ? <Sparkles aria-hidden="true" /> : theme !== "sketchbook" && <UniversalCodeBrand variant="icon" />}
         <h1>{t("接下来要做什么？", "What would you like to do next?")}</h1>
         {!workspaceID && !client.hasProjectlessWorkspaces && <p>{t("先接入项目。你也可以先写下需求，选择项目后继续。", "Connect a project to get started. You can write your request first and continue after selecting a project.")}</p>}
       </div>
-      {!sketchbook && projectTools(browserTrigger)}
+      {!toolsBelow && projectTools(browserTrigger)}
       <div className="v2-new-notices">
         {workspaceNotice}
         {creationRecovery.notice}
@@ -298,7 +304,7 @@ function NewConversation({ client, workspaces, workspaceID, projectID, workspace
         onOptionsChange({ ...options, modelRoute: route });
       }}
       pendingModelRoute={modelRoute}
-      projectTools={sketchbook ? projectTools(browserTrigger) : undefined}
+      projectTools={toolsBelow ? projectTools(browserTrigger) : undefined}
       projectControls={<button aria-label={t("任务配置", "Task configuration")} className="v2-composer-chip"
         onClick={onOpenTaskConfiguration} type="button"><SlidersHorizontal aria-hidden="true" size={14} /><span>{t("任务配置", "Task configuration")}{budget ? t(" · 自定义", " · Custom") : ""}</span></button>}
       newThreadControls={<><V2PhasePicker phase={phase} onChange={onPhaseChange}
@@ -390,24 +396,44 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
   const settingsSection = route.section ?? "general";
   const [settingsVisit, setSettingsVisit] = useState(0);
   const newConversation = !selectedThreadID;
+  const glass = useUniversalCodeTheme() === "glass";
+  const { compact, setFolded } = useCompactWorkbench(glass);
   const [narrowLayout, setNarrowLayout] = useState(() => Boolean(window.matchMedia?.("(max-width: 720px)").matches));
-  const [desktopSidebarVisible, setDesktopSidebarVisible] = useState(true);
+  // Use the theme default until the user explicitly toggles the project list.
+  const [desktopSidebarVisible, setDesktopSidebarVisible] = useState<boolean>();
+  // Opening settings from the dock should expose categories without pinning
+  // the project list over a previously clear workspace when we return.
+  const [settingsSidebarVisible, setSettingsSidebarVisible] = useState(true);
   const [narrowSidebarVisible, setNarrowSidebarVisible] = useState(false);
-  const sidebarVisible = narrowLayout ? narrowSidebarVisible : desktopSidebarVisible;
-  const sidebarOverlayOpen = narrowLayout && narrowSidebarVisible;
+  const wideSidebarVisible = surface === "settings" ? settingsSidebarVisible : desktopSidebarVisible ?? !glass;
+  const sidebarVisible = !compact && (narrowLayout ? narrowSidebarVisible : wideSidebarVisible);
+  const sidebarOverlayOpen = sidebarVisible && narrowLayout;
   const sidebarSlot = useRef<HTMLDivElement>(null);
   const sidebarToggle = useRef<HTMLButtonElement>(null);
+  const wasCompact = useRef(compact);
+  useLayoutEffect(() => {
+    // The narrow viewport unmounts the rail before the host restores its
+    // width. Keep keyboard events (including Escape) inside the workbench.
+    if (wasCompact.current && !compact && document.activeElement === document.body) {
+      sidebarToggle.current?.focus({ preventScroll: true });
+    }
+    wasCompact.current = compact;
+  }, [compact]);
   const setSidebarVisible = (visible: boolean) => {
     // A narrow drawer makes the conversation inert as soon as it opens.
     if (!visible || narrowLayout) sidebarToggle.current?.focus();
-    if (narrowLayout) setNarrowSidebarVisible(visible);
+    if (narrowLayout && !compact) setNarrowSidebarVisible(visible);
+    else if (surface === "settings") setSettingsSidebarVisible(visible);
     else setDesktopSidebarVisible(visible);
   };
   useEffect(() => {
     const media = window.matchMedia?.("(max-width: 720px)");
     if (!media) return;
     const onChange = (event: MediaQueryListEvent) => {
-      if (sidebarSlot.current?.contains(document.activeElement)) sidebarToggle.current?.focus();
+      // A visible drawer may become a visible pane with the same focused control.
+      if ((event.matches || !wideSidebarVisible) && sidebarSlot.current?.contains(document.activeElement)) {
+        sidebarToggle.current?.focus();
+      }
       setNarrowLayout(event.matches);
       setNarrowSidebarVisible(false);
     };
@@ -417,21 +443,22 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     }
     media.addListener?.(onChange);
     return () => media.removeListener?.(onChange);
-  }, []);
+  }, [wideSidebarVisible]);
   const [searchOpen, setSearchOpen] = useState(false);
   const visibleChatOrder = useRef<readonly string[]>([]);
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
-  useEffect(() => {
-    if (!searchFocusRequest || !searchOpen || !sidebarVisible) return;
-    // The drawer's visibility transition starts after the DOM commit.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        const input = sidebarSlot.current?.querySelector<HTMLInputElement>(".v2-sidebar-search input");
-        input?.focus(); input?.select();
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [searchFocusRequest, searchOpen, sidebarVisible]);
+  const focusedSearchRequest = useRef(0);
+  useLayoutEffect(() => {
+    // Each explicit search command selects the query once, even if the
+    // compact window subsequently changes between drawer and pane layouts.
+    if (focusedSearchRequest.current === searchFocusRequest || !searchOpen || !sidebarVisible) return;
+    const input = sidebarSlot.current?.querySelector<HTMLInputElement>(".v2-sidebar-search input");
+    if (!input) return;
+    input.focus();
+    if (document.activeElement !== input) return;
+    input.select();
+    focusedSearchRequest.current = searchFocusRequest;
+  }, [searchFocusRequest, searchOpen, sidebarVisible, surface, narrowLayout]);
   const [threadSearch, setThreadSearch] = useState("");
   const [appliedThreadSearch, setAppliedThreadSearch] = useState("");
   const [includeArchivedSearch, setIncludeArchivedSearch] = useState(false);
@@ -678,7 +705,9 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     onError: () => { void queryClient.invalidateQueries({ queryKey: v2QueryKeys.threads("active") }); },
   });
   const closeNavigationSidebar = () => {
-    if (window.matchMedia?.("(max-width: 720px)").matches) setSidebarVisible(false);
+    // The compact window also matches this breakpoint. It has no drawer,
+    // so navigating there must leave both desktop sidebar preferences alone.
+    if (!compact && window.matchMedia?.("(max-width: 720px)").matches) setSidebarVisible(false);
   };
   const openConversation = (threadID: string, onAccepted?: () => void) => {
     setBackgroundCreations((current) => current.filter((thread) => thread.id !== threadID));
@@ -772,11 +801,12 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     if (currentThread && (!selectedThreadID || surface !== "conversation")) return false;
     if (surface === "settings") returnFromSettings();
     setSearchCurrentThread(currentThread);
-    setSidebarVisible(true);
+    if (narrowLayout && !compact) setSidebarVisible(true);
+    else setDesktopSidebarVisible(true);
     setSearchOpen(true);
     setSearchFocusRequest((request) => request + 1);
   };
-  useChatShortcuts({
+  useChatShortcuts(compact ? {} : {
     newChat: () => startNew(),
     search: () => openSearch(false),
     findInChat: () => openSearch(true),
@@ -790,7 +820,20 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.v2-composer :is(textarea, [contenteditable="true"][role="textbox"])')?.focus());
     },
   });
-  return <div className={`v2-shell${sidebarVisible ? " has-sidebar" : " no-sidebar"}`} onKeyDown={(event) => {
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchCurrentThread(false);
+    setThreadSearch("");
+    setSearchComposing(false);
+  };
+  // The host may expand onto a different display. Until it reports the
+  // restored width, a toolbar command can target either a drawer or a pane.
+  const expandFromRail = (drawer = false) => {
+    if (!compact) return;
+    setNarrowSidebarVisible(drawer);
+    setFolded(false);
+  };
+  return <div className={`v2-shell${sidebarVisible ? " has-sidebar" : " no-sidebar"}`} data-compact={compact || undefined} onKeyDown={(event) => {
     if (!sidebarOverlayOpen || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
     const target = event.target;
     // A portalled menu or dialog owns its own dismissal. A populated search
@@ -801,10 +844,34 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
     setSidebarVisible(false);
   }}>
     <V2Titlebar canGoBack={navigation.canGoBack} onBack={surface === "settings" ? returnFromSettings : goBack}
+      compact={compact} onToggleCompact={glass && (!narrowLayout || compact || desktopBridgeAvailable()) ? () => setFolded(!compact) : undefined}
+      onAppearance={glass ? () => setSettingsSection("appearance") : undefined}
       onToggleSidebar={() => setSidebarVisible(!sidebarVisible)} sidebarVisible={sidebarVisible} sidebarToggleRef={sidebarToggle} />
+    {glass && (!narrowLayout || compact) && <GlassRail compact={compact} sidebarVisible={sidebarVisible} searchOpen={searchOpen && surface !== "settings"}
+      page={surface === "settings" ? "settings" : route.kind}
+      onNew={() => {
+        expandFromRail();
+        closeSearch();
+        if (surface !== "conversation" || !newConversation) startNew();
+        else requestAnimationFrame(() => document.querySelector<HTMLElement>(
+          '.v2-new-conversation .v2-composer :is(textarea, [contenteditable="true"][role="textbox"])')?.focus());
+      }}
+      onSidebar={() => {
+        expandFromRail(true);
+        if (surface !== "settings" && searchOpen) { closeSearch(); setSidebarVisible(true); }
+        else setSidebarVisible(!sidebarVisible);
+      }}
+      onSearch={() => { expandFromRail(true); openSearch(false); }}
+      onHistory={() => { expandFromRail(); closeSearch(); openHistory(); }}
+      onSettings={() => {
+        expandFromRail();
+        if (surface !== "settings") openSettings();
+        else if (!compact) returnFromSettings();
+      }} />}
     <button aria-label={t("关闭侧栏", "Close sidebar")} className="v2-sidebar-backdrop" aria-hidden={!sidebarVisible} inert={!sidebarVisible}
       onClick={() => setSidebarVisible(false)} type="button" />
-    <V2SidebarLayout threadID={surface === "conversation" ? selectedThreadID : ""} sidebarRef={sidebarSlot} visible={sidebarVisible} narrow={narrowLayout}
+    <V2SidebarLayout threadID={surface === "conversation" ? selectedThreadID : ""} sidebarRef={sidebarSlot}
+      visible={sidebarVisible} narrow={narrowLayout} suspended={compact}
       sidebar={surface === "settings" ? <V2SettingsSidebar onBack={returnFromSettings}
         onSelect={setSettingsSection} section={settingsSection} /> : <V2Sidebar
           newConversationActive={surface === "conversation" && newConversation}
@@ -828,9 +895,8 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
           automationsActive={route.kind === "automations"}
           historyActive={route.kind === "history"}
           onSearchOpen={(open) => {
-            setSearchOpen(open);
-            setSearchCurrentThread(false);
-            if (!open) { setThreadSearch(""); setSearchComposing(false); }
+            if (open) { setSearchOpen(true); setSearchCurrentThread(false); }
+            else closeSearch();
           }} onSelectThread={openSidebarConversation} searchOpen={searchOpen}
           onVisibleChatOrder={(ids) => { visibleChatOrder.current = ids; }}
           unreadThreadIDs={unread.unreadThreadIDs} onReadStateChange={unread.setRead}
@@ -977,7 +1043,7 @@ function V2WorkbenchContent({ client }: { client: APIClient }) {
             workspaceID={workspaceID} workspaces={workspaces} />
           : <V2Conversation client={client} onArchive={setArchiveCandidate}
             replyReading={unread.reading} readRequest={readRequest.threadID === selectedThreadID ? readRequest.revision : 0}
-            readingEnabled={!(narrowLayout && sidebarVisible) && !archiveCandidate && !editingProject && !moveMutation.isPending}
+            readingEnabled={!compact && !(narrowLayout && sidebarVisible) && !archiveCandidate && !editingProject && !moveMutation.isPending}
             onOpenThread={openConversation}
             onBranchCreated={(thread) => {
               if (routeRef.current === route) openConversation(thread.id);

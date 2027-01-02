@@ -41,6 +41,8 @@ Set-Location Universal-Code
 
 ## 第一次对话
 
+桌面端首次使用默认打开[雾透工作台](docs/MIST_GLASS.md)。点击悬浮栏的 **项目与对话**，或用左上角按钮展开侧栏。已经保存的主题会继续生效。
+
 1. 在侧栏点击 **接入模型**。使用 OpenAI、Claude、DeepSeek 或 Kimi 时，填写 API 密钥和模型名，点击 **保存并检查**。也可以选择 **Continue with ChatGPT** 在浏览器中授权，或连接本机的 Ollama。
 2. 点击 **新对话**，通过 **接入项目** 选择本地仓库。确认当前模型和项目，首次使用建议选择 **请求批准**。
 3. 发送一个只读任务，试着根据回答里的路径和行号检查源码。
@@ -53,7 +55,7 @@ Set-Location Universal-Code
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
-| 切换外观 | **设置 → 外观** 支持跟随系统、[浅色与深色](docs/images/appearance/light-dark.png)、[雾透](docs/images/appearance/conversation-mist.png)和[速写本](docs/usage.md#外观--appearance) |
+| 切换外观 | **设置 → 外观** 支持跟随系统、[浅色与深色](docs/images/appearance/light-dark.png)、[雾透](docs/images/appearance/mist-workbench.webp)和[速写本](docs/usage.md#外观--appearance) |
 | 跟进任务 | [使用手册](docs/usage.md) · [中断后继续](docs/AGENT_LOOP.md#中断后继续) · [模型办公室预览](docs/images/execution-office.jpg) · [链接、文件与剪贴板](docs/chat-resource-interactions.md) |
 | 查代码和资料 | [代码导航与 LSP](docs/code-intelligence.md) · [网络搜索、快照与引用](docs/web-evidence.md) |
 | 接入工具 | [扩展与 MCP](docs/extensions.md) · [OpenAPI](docs/openapi.json) |

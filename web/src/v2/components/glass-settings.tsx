@@ -91,6 +91,18 @@ export function GlassSettings() {
     {slider("depth", t("深度", "Depth"))}
     <div className="v2-mist-row">
       <div className="v2-mist-file">
+        <strong id={id + "artwork"}>{t("星夜壁纸", "Night sky wallpaper")}</strong>
+        <span id={id + "artwork-note"}>{image.name
+          ? t("优先使用本地图片", "Your local image takes priority")
+          : !glass.systemGlass ? t("透明模式下隐藏", "Hidden in transparent mode")
+            : t("关闭后透出桌面背景", "Turn off to reveal the desktop")}</span>
+      </div>
+      <button type="button" role="switch" aria-labelledby={id + "artwork"} aria-describedby={id + "artwork-note"}
+        className="v2-mist-artwork" aria-checked={glass.artwork} disabled={!glass.systemGlass || Boolean(image.name)}
+        onClick={() => update({ artwork: !glass.artwork })} />
+    </div>
+    <div className="v2-mist-row">
+      <div className="v2-mist-file">
         <strong>{t("背景图片", "Background image")}</strong>
         <span aria-live="polite" dir="auto">{image.busy ? t("处理中…", "Processing…")
           : image.name || t("尚未选择图片", "No image selected")}</span>

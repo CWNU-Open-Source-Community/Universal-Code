@@ -31,7 +31,8 @@ async function record(timings: Timing[], info: TestInfo) {
 async function connect(page: Page) {
   await page.goto(origin());
   await reconnect(page);
-  await page.getByRole("button", { name: "新对话", exact: true }).click();
+  const dock = page.getByRole("button", { name: "新建对话", exact: true });
+  await dock.or(page.getByRole("button", { name: "新对话", exact: true })).first().click();
   await expect(page.getByRole("textbox", { name: "开始新对话" })).toBeVisible();
   // These command journeys use exact plain-text sentinels for their offline
   // provider. Exercise the supported source mode; rich editing has its own tests.
@@ -368,6 +369,198 @@ test("Sketchbook is opt-in, persists and keeps project import usable on a narrow
   await expect(draft).toHaveValue("保留这段草稿");
 });
 
+test("Mist docks the toolbar on either side and keeps the draft while folded", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  await connect(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const rail = page.getByRole("navigation", { name: "悬浮工具栏" });
+  const draft = page.getByRole("textbox", { name: "开始新对话" });
+  const search = page.getByRole("searchbox", { name: "搜索对话" });
+  const sidebar = button("项目与对话");
+  await expect(sidebar).toHaveAttribute("aria-expanded", "false");
+  await draft.fill("保留未发送的任务");
+  const url = page.url();
+  const start = (await button("浏览历史记录").boundingBox())!;
+  await page.mouse.move(start.x + 10, start.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(1240, 350, { steps: 6 });
+  await page.mouse.up();
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await rail.boundingBox())!.x).toBeGreaterThan(1100);
+  await expect(page).toHaveURL(url);
+  await expect(draft).toHaveValue("保留未发送的任务");
+  await button("收起到悬浮栏").click();
+  await expect(page.locator(".v2-shell-body")).toHaveAttribute("inert", "");
+  await page.setViewportSize({ width: 84, height: 344 });
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await expect(button("展开工作台")).toBeInViewport({ ratio: 1 });
+  await expect(button("移动悬浮栏")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("mist-floating.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(draft).toHaveValue("保留未发送的任务");
+  await button("收起到悬浮栏").click();
+  await button("搜索全部对话").click();
+  await expect(search).toBeFocused();
+  await sidebar.click();
+  await expect(search).toBeHidden();
+  await expect(sidebar).toHaveAttribute("aria-expanded", "true");
+  await expect(draft).toHaveValue("保留未发送的任务");
+  await page.reload();
+  await reconnect(page);
+  await expect.poll(async () => (await rail.boundingBox())?.x).toBeGreaterThan(1100);
+  await button("移动悬浮栏").press("Home");
+  await expect.poll(async () => (await rail.boundingBox())!.x).toBeLessThan(30);
+  await page.setViewportSize({ width: 720, height: 900 });
+  await expect(rail).toHaveCount(0);
+  await expect(button("显示侧栏")).toBeVisible();
+  await page.setViewportSize({ width: 721, height: 900 });
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  await sidebar.click();
+  await sidebar.click();
+  await button("背景与外观").click();
+  await button("浅色").click();
+  await expect(button("常规")).toBeVisible();
+  await button("雾透").click();
+  await button("返回应用").click();
+  await expect(sidebar).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Mist keeps conversation search and settings reachable in short windows", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("工作台设置").click();
+  await button("English").click();
+  await button("Back to app").click();
+  await page.setViewportSize({ width: 768, height: 432 });
+  await button("Search all chats").click();
+  const search = page.getByRole("searchbox", { name: "Search conversations" });
+  await search.fill("JOURNEY_FILE_PROOF_2026");
+  const result = page.locator(".v2-message-search-result").first();
+  await expect(result).toBeInViewport({ ratio: 0.5 });
+  await result.click({ trial: true });
+
+  await page.setViewportSize({ width: 720, height: 450 });
+  await button("Show sidebar").click();
+  await expect(search).toHaveValue("JOURNEY_FILE_PROOF_2026");
+  await expect(result).toBeInViewport({ ratio: 0.5 });
+  // Use a real wheel gesture. Focusing the clipped footer can otherwise
+  // scroll the whole shell and push the titlebar out of the window.
+  await search.hover();
+  await page.mouse.wheel(0, 600);
+  await expect(button("Settings")).toBeInViewport({ ratio: 1 });
+  await expect(button("Hide sidebar")).toBeInViewport({ ratio: 1 });
+  await button("Settings").click();
+  await expect(page.locator(".v2-settings-main")).toBeVisible();
+});
+
+test("Mist preserves both desktop sidebars when navigating from the compact viewport", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  await connect(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const openFromDock = async (label: string, width = 1280) => {
+    await button("收起到悬浮栏").click();
+    await page.setViewportSize({ width: 84, height: 344 });
+    await button(label).click();
+    await page.setViewportSize({ width, height: width > 720 ? 900 : 620 });
+  };
+  await button("项目与对话").click();
+  await openFromDock("工作台设置");
+  await button("返回应用").click();
+  await expect(button("项目与对话")).toHaveAttribute("aria-expanded", "true");
+  await button("工作台设置").click();
+  await expect(button("外观")).toBeVisible();
+  await openFromDock("浏览历史记录");
+  await button("工作台设置").click();
+  await expect(button("外观")).toBeVisible();
+  await expect(button("返回应用")).toBeVisible();
+  await button("返回应用").click();
+  await button("收起到悬浮栏").press("Enter");
+  await page.setViewportSize({ width: 84, height: 344 });
+  await button("项目与对话").press("Enter");
+  await page.setViewportSize({ width: 480, height: 620 });
+  await expect(button("隐藏侧栏")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("显示侧栏")).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openFromDock("搜索全部对话", 480);
+  const search = page.getByRole("searchbox", { name: "搜索对话" });
+  await expect(search).toBeFocused();
+  await search.fill("折纸流程");
+  await search.press("End");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(button("项目与对话")).toHaveAttribute("aria-expanded", "true");
+  await expect(search).toBeFocused();
+  await page.keyboard.insertText("步骤");
+  await expect(search).toHaveValue("折纸步骤");
+});
+
+test("Mist keeps the compact controls reachable without newer WebView layout features", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("universal-code.theme", "glass"));
+  // Exercise the shipped stylesheet. A minifier can change a supported
+  // max-width query to a range expression that WebView2 94 discards.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll(":has(", ":unavailable-has(")
+      .replaceAll("prefers-reduced-transparency", "unknown-transparency")
+      .replaceAll("prefers-contrast", "unknown-contrast")
+      .replaceAll("dvh", "unknown-height-unit").replace(/\(\s*width\s*([<>])/gu, "(unknown-width$1");
+    await route.fulfill({ response, body });
+  });
+  await connect(page);
+  await expect.poll(() => page.locator(".v2-shell").evaluate(el =>
+    getComputedStyle(el, "::before").backgroundImage)).toContain("mist-night");
+  await expect(page.locator(".v2-glass-actions")).toHaveCSS("backdrop-filter", /blur\(/);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  await page.getByRole("button", { name: /^README\.md/u }).click();
+  const file = page.getByRole("tab", { name: "README.md", exact: true });
+  await expect(file).toBeVisible();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("移动悬浮栏").press("ArrowRight");
+  const workbench = page.locator(".v2-shell-body");
+  const rail = page.getByRole("navigation", { name: "悬浮工具栏" });
+  await expect.poll(async () => {
+    const box = (await workbench.boundingBox())!;
+    return (await rail.boundingBox())!.x >= box.x + box.width;
+  }).toBe(true);
+  await button("收起到悬浮栏").click();
+  // Old WebView2 does not make the folded subtree inert. The dock must
+  // also hide its own explicitly visible descendants from keyboard users.
+  await workbench.evaluate((element) => element.removeAttribute("inert"));
+  await button("工作台设置").focus();
+  await page.keyboard.press("Tab");
+  expect(await workbench.evaluate((element) => element.contains(document.activeElement))).toBe(false);
+  // The native window stays 84 × 344 logical pixels. Page zoom changes
+  // its CSS viewport, and an overflowing titlebar can cover the first key.
+  for (const [width, height] of [[84, 344], [336, 1376], [56, 229], [17, 69], [42, 172]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["展开工作台", "新建对话", "浏览历史记录", "搜索全部对话", "项目与对话", "工作台设置"]) {
+      await expect(button(name)).toBeInViewport({ ratio: 1 });
+      const { hit, size } = await button(name).evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const center = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return { hit: el.contains(center), size: Math.min(rect.width, rect.height) };
+      });
+      expect(hit, name).toBe(true);
+      expect(size * 84 / width, name).toBeGreaterThanOrEqual(29);
+    }
+  }
+  await button("展开工作台").click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(file).toBeVisible();
+});
+
 test("Mist keeps its local image and material settings across reload without tinting other themes", async ({ page }, info) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const root = page.locator("html");
@@ -393,8 +586,7 @@ test("Mist keeps its local image and material settings across reload without tin
   }
   await page.screenshot({ path: info.outputPath("mist-appearance.png"), animations: "disabled" });
 
-  // The depth control affects the fine strokes and controls only. A second
-  // opaque layer here would hide the desktop even with opacity near zero.
+  // Panel depth must not change the opacity of the entire window.
   const shell = page.locator(".v2-shell");
   await slider("深度").press("Home");
   await expect(slider("深度")).toHaveValue("0");
@@ -403,7 +595,12 @@ test("Mist keeps its local image and material settings across reload without tin
   await expect(slider("深度")).toHaveValue("100");
   await expect(panel).not.toHaveCSS("border-top-color", low);
   await expect(shell).toHaveCSS("background-color", "rgba(48, 52, 56, 0.2)");
+  const artwork = panel.getByRole("switch", { name: "星夜壁纸" });
+  await expect(artwork).toBeChecked();
+  await expect.poll(image).toContain("mist-night");
+  await artwork.click();
   await expect.poll(image).toBe("none");
+  await artwork.click();
   expect(await shell.evaluate(el => getComputedStyle(el, "::after").content)).toBe("none");
   await slider("玻璃").press("Home");
   await expect(shell).toHaveCSS("background-color", "rgba(48, 52, 56, 0)");
@@ -411,9 +608,12 @@ test("Mist keeps its local image and material settings across reload without tin
 
   await style.selectOption("mica-alt");
   await button("透明").click();
+  await expect(artwork).toBeDisabled();
+  await expect.poll(image).toBe("none");
   await expect(style).toBeDisabled();
   await expect(root).toHaveAttribute("data-universal-code-glass-mode", "transparent");
   await panel.getByRole("button", { name: "系统", exact: true }).click();
+  await expect.poll(image).toContain("mist-night");
   await expect(style).toHaveValue("mica-alt");
   await slider("玻璃").press("ArrowRight");
   await expect(slider("玻璃")).toHaveValue("21");
@@ -451,7 +651,7 @@ test("Mist keeps its local image and material settings across reload without tin
   await expect(style).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("mist-narrow.png"), animations: "disabled" });
   await button("移除图片").click();
-  await expect.poll(image).toBe("none");
+  await expect.poll(image).toContain("mist-night");
   await expect(slider("图片不透明度")).toBeHidden();
   await button("重置玻璃").click();
   await button("重置深度").click();
@@ -461,8 +661,10 @@ test("Mist keeps its local image and material settings across reload without tin
   await expect(slider("深度")).toHaveValue("11");
   await page.setViewportSize({ width: 1280, height: 800 });
   await button("返回应用").click();
-  await button("新对话").click();
+  await button("新建对话").click();
   await expect(page.locator(".v2-composer-surface")).toHaveCSS("backdrop-filter", "none");
+  await expect.poll(() => page.locator(".v2-composer-surface").evaluate(el =>
+    getComputedStyle(el, "::before").backdropFilter)).toContain("blur(");
   await page.screenshot({ path: info.outputPath("mist-composer.png"), animations: "disabled" });
   await button("接入项目").click();
   const dialog = page.getByRole("dialog", { name: "创建项目" });
@@ -472,6 +674,8 @@ test("Mist keeps its local image and material settings across reload without tin
 
   await page.emulateMedia({ contrast: "more" });
   await expect(shell).toHaveCSS("background-color", await themeColor(shell, "--universal-code-surface-solid"));
+  await expect.poll(image).toBe("none");
+  await expect(page.locator(".v2-glass-actions")).toHaveCSS("backdrop-filter", "none");
   expect(await backgroundAlpha(shell)).toBe(1);
   expect((await shell.evaluate(el => getComputedStyle(el).getPropertyValue("--v2-control-hover"))).trim()).not.toBe("");
 });

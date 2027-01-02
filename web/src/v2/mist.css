@@ -1,10 +1,71 @@
-/* Only regular browser tabs need a backdrop. Never cover the desktop while
-   waiting for Wails or after a failed Windows material switch. */
+/* Mist uses a single window tint. The stationary scene and glass panels
+   never capture the desktop or pixels from the scrolling conversation. */
+:root[data-universal-code-theme="glass"] {
+  --mist-panel: var(--universal-code-surface-solid);
+  --mist-popover: var(--universal-code-surface-solid);
+  --mist-rim: var(--universal-code-border-strong);
+  --mist-shadow: none;
+  --mist-filter: none;
+  --v2-titlebar-height: 48px;
+}
+
 :root[data-universal-code-theme="glass"][data-mist-preview] {
-  background:
-    radial-gradient(ellipse at 69% 17%, #646264 0, transparent 36%),
-    radial-gradient(ellipse at 12% 77%, #53555a 0, transparent 43%),
-    linear-gradient(125deg, #404147, #2c2d31 44%, #494a50 76%, #36373d);
+  background: radial-gradient(ellipse at 28% 15%, #444962, #191d32 65%, #111528);
+}
+
+[data-universal-code-theme="glass"] :is(.v2-shell, .connection-page) {
+  position: relative;
+  isolation: isolate;
+  scrollbar-color: rgb(241 242 245 / 24%) transparent;
+  background: var(--universal-code-window);
+}
+
+/* Older WebView2 and Firefox can blur surfaces but do not report a
+   transparency preference. Apply explicit accessibility overrides below. */
+@supports (backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) {
+    :root[data-universal-code-theme="glass"] {
+      --mist-panel: rgb(18 24 46 / calc(.63 + .18 * var(--mist-depth, .11)));
+      --mist-popover: rgb(22 28 49 / calc(.88 + .08 * var(--mist-depth, .11)));
+      --mist-rim: rgb(230 237 255 / calc(.22 + .19 * var(--mist-depth, .11)));
+      --mist-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), inset 0 -1px 0 rgb(9 13 30 / 14%),
+        0 12px 38px -10px rgb(4 8 28 / 32%), 0 3px 8px rgb(4 8 28 / 10%);
+      --mist-filter: blur(25px) saturate(128%);
+    }
+    /* A white desktop may be composited after WebView2 renders. Give
+       reading surfaces enough contrast even with the window tint at zero. */
+    :root[data-universal-code-theme="glass"]:where(
+      :not([data-mist-artwork]), [data-mist-image], [data-window-material="transparent"], [data-window-material="unavailable"]
+    ) {
+      --mist-panel: rgb(18 24 46 / calc(.79 + .12 * var(--mist-depth, .11)));
+    }
+  }
+}
+
+@media (forced-colors: none) {
+  :root[data-universal-code-theme="glass"]:is([data-mist-image], [data-mist-artwork]) :is(.v2-shell, .connection-page)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(8 13 34 / 14%), rgb(6 10 27 / 8%) 33%, rgb(7 12 32 / 45%) 67%, rgb(7 11 28 / 55%)),
+      url("../assets/mist-night.webp") center / cover no-repeat;
+    opacity: calc(1 - .72 * var(--mist-opacity, .2));
+    transition: opacity 250ms ease;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    :root[data-universal-code-theme="glass"][data-mist-artwork] :is(.v2-shell, .connection-page)::before {
+      background-position: 13% center;
+    }
+  }
+  /* A local image replaces the built-in scene, including in transparent
+     mode. No remote URL or file path is persisted in the stylesheet. */
+  :root[data-universal-code-theme="glass"][data-mist-image] :is(.v2-shell, .connection-page)::before {
+    background: linear-gradient(180deg, rgb(9 15 34 / 24%), rgb(8 13 31 / 60%) 72%), var(--mist-image) center / cover no-repeat;
+    opacity: var(--mist-image-opacity, .28);
+  }
 }
 
 /* Keep the label contrast local. Even over white wallpaper the inactive
@@ -19,7 +80,6 @@
     --v2-segment-ink: var(--universal-code-primary-fg);
     --v2-segment-edge: rgb(255 255 255 / 34%);
     --v2-segment-shadow: 0 1px 2px rgb(0 0 0 / 9%);
-    --mist-reading-edge: 0 1px 2px rgb(20 21 24 / 75%), 0 0 1px rgb(20 21 24 / 80%);
   }
   [data-universal-code-theme="glass"] :is(
     .v2-chat-filters, .v2-sidebar-segmented, .v2-mist-mode,
@@ -43,88 +103,184 @@
       transition: none;
     }
   }
-  /* In transparent mode a white desktop is not blurred or dimmed by DWM.
-     Back just the text, controls and navigation, leaving the gutters clear.
-     As window tint increases less local tint is needed. */
-  :root[data-universal-code-theme="glass"]:is(
-    [data-universal-code-glass-mode="transparent"], [data-window-material="transparent"], [data-window-material="unavailable"]
-  ) {
-    --mist-reading-panel: rgb(43 44 48 / calc(.765 - .43 * var(--mist-opacity, .2)));
+}
 
-    & :is(.v2-page-column, .v2-sidebar, .v2-conversation-main-column, .v2-titlebar) {
-      --v2-muted: #e9e9ec;
-    }
-    & :is(.v2-titlebar, .v2-conversation-header) { background: var(--mist-reading-panel); }
-    & :is(.v2-page-column, .v2-conversation-content) { isolation: isolate; position: relative; }
-    & .v2-conversation-content::before,
-    & .v2-conversation-main-column > .v2-composer-dock::before,
-    & .v2-page-column::before,
-    & .v2-sidebar::before {
+[data-universal-code-theme="glass"] {
+  .connection-panel, .v2-titlebar-navigation, .v2-window-controls, .v2-sidebar::before {
+    border: 1px solid var(--mist-rim);
+    background: var(--mist-panel);
+    backdrop-filter: var(--mist-filter);
+    box-shadow: var(--mist-shadow);
+  }
+  .connection-panel { border-radius: 24px; }
+  .connection-field input, .connection-submit { border-radius: 13px; }
+  .connection-field input { background: var(--v2-control-hover); }
+  .connection-heading .universal-code-brand-icon { border-radius: 14px; overflow: hidden; }
+
+  /* The gap between the small controls remains a native titlebar drag target. */
+  .v2-titlebar, .v2-product-surface, .v2-sidebar {
+    background: transparent;
+    backdrop-filter: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .v2-titlebar { padding: 10px 16px 2px; gap: 9px; }
+  .v2-titlebar-navigation, .v2-window-controls {
+    border-radius: 99px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .v2-titlebar-navigation button, .v2-window-controls button {
+    border-radius: 99px;
+    width: 30px;
+    height: 30px;
+    color: var(--v2-ink);
+    cursor: pointer;
+  }
+  .v2-window-controls button { width: 36px; }
+  .v2-titlebar-navigation button:disabled { cursor: default; }
+  .v2-window-controls button:not(.close):hover, .v2-titlebar-navigation button[aria-pressed="true"] {
+    background: var(--v2-control-hover);
+  }
+
+  .v2-product-surface { border-radius: 0; }
+  .v2-product-surface:has(> .v2-conversation) { margin: var(--mist-inset); }
+  .v2-sidebar::before {
+    z-index: -1;
+    border-radius: var(--mist-corner);
+  }
+  .v2-sidebar { padding-block: 6px; }
+  .v2-sidebar-slot { margin-block: var(--mist-inset); }
+  .v2-sidebar-brand { padding-inline: 18px 12px; }
+  .v2-sidebar-actions, .v2-sidebar-footer { gap: 3px; }
+  :is(.v2-sidebar-actions, .v2-sidebar-footer) > button,
+  .v2-thread-row-shell, .v2-sidebar-search, .v2-settings-search {
+    border-radius: 12px;
+  }
+  .v2-sidebar-search, .v2-settings-search { min-height: 36px; }
+  .v2-sidebar-actions > button, .v2-sidebar-footer > button { min-height: 36px; }
+  .v2-sidebar-resize-handle { width: 10px; }
+  .v2-sidebar-backdrop { backdrop-filter: none; background: rgb(8 12 28 / 40%); }
+  .v2-conversation-scroll { scrollbar-color: rgb(241 242 245 / 24%) transparent; }
+}
+
+@media (max-height: 640px) {
+  /* Scroll the sidebar as a unit when its controls and a search result
+     no longer fit. Keep long histories inside their own scrolling list. */
+  [data-universal-code-theme="glass"] .v2-sidebar-slot {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  [data-universal-code-theme="glass"] .v2-sidebar[data-sidebar-density] { min-height: min-content; }
+  [data-universal-code-theme="glass"] .v2-thread-scroll { contain: size; min-height: 112px; }
+}
+
+@media (min-width: 721px) {
+  /* Reserve the snapped edge, never a moving box. Dragging the dock does
+     not continuously resize a terminal or an open editor. */
+  [data-universal-code-theme="glass"] .v2-shell-body { margin-inline: 90px 0; }
+  [data-universal-code-theme="glass"] .v2-glass-rail[data-side="right"] ~ .v2-shell-body {
+    margin-inline: 12px 78px;
+  }
+  [data-universal-code-theme="glass"] .v2-shell.no-sidebar:has(.v2-new-conversation):not(:has(.v2-workbench-slot.is-open)) .v2-shell-body {
+    margin-inline: 90px;
+  }
+  [data-universal-code-theme="glass"] .v2-sidebar-layout > .v2-sidebar-slot { min-height: 0; }
+}
+
+@media (max-width: 720px) {
+  [data-universal-code-theme="glass"] .v2-titlebar { padding-inline: 10px; gap: 4px; }
+  [data-universal-code-theme="glass"] .v2-sidebar-slot { left: 8px; }
+  [data-universal-code-theme="glass"] .v2-shell.no-sidebar .v2-sidebar-slot { transform: translateX(calc(-100% - 8px)); }
+  [data-universal-code-theme="glass"] .v2-sidebar-slot > .v2-sidebar { box-shadow: none; }
+  [data-universal-code-theme="glass"] .v2-sidebar::before { background: var(--mist-popover); }
+}
+
+/* Fold in place rather than unmounting the chat. The native WebView checks
+   the same inert ancestor before showing a child browser over our content. */
+.v2-shell[data-compact] {
+  .v2-shell-body, .v2-sidebar-backdrop { visibility: hidden; opacity: 0; pointer-events: none; }
+  /* These panes normally override inherited visibility. Keep their controls
+     out of the tab order even on runtimes without native inert support. */
+  .v2-sidebar-slot, .v2-workbench-slot { visibility: hidden; transition: none; }
+  .v2-glass-rail { display: block; }
+}
+
+/* At 25% to 500% page zoom the 84 × 344 native window has a CSS
+   viewport between 336 × 1376 and 16 × 68. Keep the controls aligned
+   to the window, including the drag target beside the expand button. */
+@media (max-width: 319px), (max-width: 344px) and (max-aspect-ratio: 1/3) {
+  /* The oldest supported WebView2 cannot match :has(). A 320px root
+     would place the expand button outside the 84px native window. */
+  :root[data-universal-code-theme="glass"],
+  :root[data-universal-code-theme="glass"] :is(body, #root) { min-width: 0; }
+  .v2-shell[data-compact] {
+    --dock-unit: min(100vw / 84, 100vh / 344);
+    --v2-titlebar-height: calc(48 * var(--dock-unit));
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    background: transparent;
+    &::before { display: none; }
+    &::after {
       content: "";
       position: absolute;
+      inset: calc(6 * var(--dock-unit)) calc(50% - 34 * var(--dock-unit));
+      border: var(--dock-unit) solid var(--mist-rim);
+      border-radius: calc(28 * var(--dock-unit));
+      background: var(--mist-panel);
+      backdrop-filter: var(--mist-filter);
+      box-shadow: var(--mist-shadow);
       pointer-events: none;
-      border-radius: 16px;
-      background: var(--mist-reading-panel);
-      box-shadow: inset 0 0 0 1px var(--dsh-glass-rim);
-    }
-    & .v2-page-column::before {
       z-index: -1;
-      inset-block: 12px 26px;
-      inset-inline: clamp(-22px, -3cqi, -10px);
     }
-    & .v2-sidebar::before { inset: 5px; }
-    @container conversation (max-width: 600px) {
-      /* On narrow panes the scroller takes the rest of the gutter. */
-      & .v2-conversation-content { box-sizing: border-box; padding-inline: 8px; }
+    .v2-titlebar {
+      width: calc(60 * var(--dock-unit));
+      margin-inline: auto;
+      padding: calc(13 * var(--dock-unit)) 0 0;
+      gap: 0;
     }
-    & .v2-conversation-content::before {
-      z-index: -1;
-      inset-block: 6px;
-      inset-inline: max(-16px, 12px - var(--v2-chat-gutter));
+    .v2-titlebar-navigation, .v2-glass-rail-nav {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      backdrop-filter: none;
     }
-    & .v2-queued-messages {
-      background: rgb(20 21 25 / 10%);
-      border-color: transparent;
+    .v2-titlebar-navigation { flex-basis: 60%; padding: 0; justify-content: center; }
+    .v2-titlebar-navigation button { width: calc(30 * var(--dock-unit)); height: calc(30 * var(--dock-unit)); }
+    .v2-titlebar-drag-region { min-width: 0; display: grid; place-items: center; cursor: move; }
+    .v2-titlebar-drag-region::before {
+      content: "";
+      width: calc(14 * var(--dock-unit));
+      height: calc(5 * var(--dock-unit));
+      border-block: var(--dock-unit) solid var(--v2-muted);
     }
-    /* One backing for the queue, live status and footer, even when a
-       pending message expands for editing. Do not change scroll geometry. */
-    & .v2-conversation-main-column > .v2-composer-dock::before {
-      z-index: -1;
-      inset-block: 0 6px;
-      inset-inline: max(8px, (100% - var(--v2-composer-width)) / 2 - 16px);
+    .v2-glass-rail { inset: var(--v2-titlebar-height) 0 0; }
+    .v2-glass-rail-nav {
+      --rail-key: calc(42 * var(--dock-unit));
+      width: calc(60 * var(--dock-unit));
+      padding: calc(9 * var(--dock-unit));
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      transition: none;
+      cursor: auto;
+    }
+    .v2-glass-rail-keys { gap: calc(6 * var(--dock-unit)); grid-template-columns: minmax(0, 1fr); }
+    .v2-glass-rail-keys > :is(button, .uc-selection) { border-radius: calc(15 * var(--dock-unit)); }
+    @media (forced-colors: active) {
+      .v2-glass-rail-keys button[aria-pressed="true"] { border-width: calc(2 * var(--dock-unit)); }
+    }
+    .v2-glass-rail-keys button[aria-pressed]::after { display: none; }
+    .v2-glass-rail-divider { height: calc(12 * var(--dock-unit)); }
+    .v2-glass-rail-divider::before { width: calc(25 * var(--dock-unit)); height: var(--dock-unit); }
+    .v2-titlebar button svg { --dock-icon: clamp(calc(16 * var(--dock-unit)), 16px, 70%); }
+    .v2-glass-rail-keys button svg { --dock-icon: clamp(calc(20 * var(--dock-unit)), 20px, 70%); }
+    :is(.v2-titlebar, .v2-glass-rail-keys) button svg { width: var(--dock-icon); height: var(--dock-icon); }
+    :is(.v2-titlebar, .v2-glass-rail-keys) button:focus-visible {
+      outline-width: calc(2 * var(--dock-unit));
+      outline-offset: calc(2 * var(--dock-unit));
     }
   }
-  /* Windows composites the desktop after Chromium. Keep a fine edge on
-     exposed labels instead of darkening the transparent panes. */
-  [data-universal-code-theme="glass"] :is(
-    .v2-sidebar-brand strong, .v2-sidebar-actions button:not([aria-current]),
-    .v2-sidebar-footer button, .v2-project-section-heading button, .v2-project-title, .v2-local-heading, .v2-thread-row,
-    .v2-new-copy h1, .v2-composer-project :is(button, select), .v2-conversation-header
-  ) { text-shadow: var(--mist-reading-edge); }
-  [data-universal-code-theme="glass"] :is(
-    .v2-titlebar button, .v2-sidebar-brand button, .v2-project-section-heading,
-    .v2-sidebar-footer button, .v2-project-title, .v2-composer-project, .v2-sidebar-actions button:not([aria-current])
-  ) svg { filter: drop-shadow(0 1px 1px rgb(20 21 24 / 60%)); }
-}
-
-[data-universal-code-theme="glass"] .v2-shell {
-  isolation: isolate;
-  scrollbar-color: rgb(241 242 245 / 24%) transparent;
-}
-
-/* A local image goes above the tint, below the entire UI and outside the
-   scrolling layers. No pixel of the conversation is part of this image. */
-:root[data-universal-code-theme="glass"][data-mist-image] .v2-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  /* Only compress bright pixels of the optional picture. Dark detail,
-     the window tint and the user's image opacity remain independent. */
-  background: rgb(33 34 38 / 78%) var(--mist-image) center / cover no-repeat;
-  background-blend-mode: darken;
-  opacity: var(--mist-image-opacity, .28);
 }
 
 /* Keep the recess local to the settings group, never across the window. */
@@ -133,31 +289,6 @@
 }
 [data-universal-code-theme="glass"] .v2-mist-settings .v2-mist-row + .v2-mist-row {
   border-block-start-color: rgb(241 242 245 / 6%);
-}
-[data-universal-code-theme="glass"] .v2-sidebar::before { content: none; }
-
-[data-universal-code-theme="glass"] :is(
-  .v2-titlebar, .v2-sidebar, .v2-product-surface, .v2-conversation-header, .v2-composer-surface,
-  .v2-queued-messages, .v2-task-navigation, .v2-run-recovery, .v2-detail-drawer.is-docked
-) {
-  backdrop-filter: none;
-}
-
-[data-universal-code-theme="glass"] .v2-titlebar { border-color: transparent; }
-
-[data-universal-code-theme="glass"] .v2-product-surface {
-  background: transparent;
-  border-radius: 0;
-  border-color: var(--dsh-glass-rim);
-  box-shadow: none;
-}
-
-[data-universal-code-theme="glass"] .v2-conversation-header {
-  border-bottom-color: var(--dsh-glass-rim-soft);
-}
-
-[data-universal-code-theme="glass"] .v2-conversation-scroll {
-  scrollbar-color: rgb(241 242 245 / 24%) transparent;
 }
 
 [data-universal-code-theme="glass"] :is(.v2-sidebar-search, .v2-settings-search) {
@@ -185,67 +316,24 @@
   box-shadow: inset 0 0 0 1px var(--dsh-glass-rim-strong);
 }
 
-[data-universal-code-theme="glass"] .v2-composer-surface {
-  --v2-muted: var(--universal-code-accent);
-  background: color-mix(in srgb, var(--universal-code-surface-solid) 67%, var(--dsh-glass-card));
-  border-color: var(--dsh-glass-rim-strong);
-  border-radius: 18px;
-  box-shadow: var(--dsh-glass-edge);
-}
-[data-universal-code-theme="glass"] .v2-composer-surface:focus-within {
-  border-color: color-mix(in srgb, var(--universal-code-focus) 58%, transparent);
-}
-[data-universal-code-theme="glass"] .v2-new-copy .universal-code-brand-icon {
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-[data-universal-code-theme="glass"] .v2-user-bubble {
-  background: var(--dsh-glass-bubble);
-  border: 1px solid var(--dsh-glass-rim);
-  box-shadow: none;
-}
 [data-universal-code-theme="glass"] :is(.v2-markdown-code-block, .v2-unified-diff, .v2-command-detail) {
   background: color-mix(in srgb, var(--universal-code-surface-solid) 58%, transparent);
   border-color: var(--dsh-glass-rim);
 }
 
-/* Floating surfaces must separate overlaid content from the page underneath. */
-[data-universal-code-theme="glass"] :is(.v2-overlay, .v2-detail-backdrop, .v2-drawer-backdrop, .v2-high-risk-overlay) {
-  backdrop-filter: none;
-  background: rgb(14 15 18 / 42%);
-}
-[data-universal-code-theme="glass"] :is(
-  .v2-thread-menu, .v2-composer-add-menu, .v2-permission-popover, .v2-network-popover,
-  .v2-run-network-popover, .v2-model-route-popover, .v2-dialog, .v2-settings-dialog,
-  .v2-high-risk-dialog, .v2-detail-drawer, .v2-file-drawer, .v2-terminal-drawer
-) {
-  background: var(--v2-floating-surface);
-  border-color: var(--v2-border-strong);
-  box-shadow: var(--universal-code-elevation-floating);
-  backdrop-filter: var(--mist-floating-filter, blur(14px));
-}
-[data-universal-code-theme="glass"] .v2-detail-drawer.is-docked {
-  background: var(--dsh-glass-card);
-  border-left: 1px solid var(--dsh-glass-rim);
-  box-shadow: none;
-}
-[data-universal-code-theme="glass"] .v2-model-editor .v2-provider-actions {
-  background: var(--v2-floating-surface);
-}
-
-@media (max-width: 720px) {
-  [data-universal-code-theme="glass"] .v2-sidebar {
-    background: var(--v2-floating-surface);
-    border-right: 1px solid var(--v2-border);
-    box-shadow: var(--dsh-glass-drop);
-  }
-  [data-universal-code-theme="glass"] .v2-sidebar-backdrop { backdrop-filter: none; }
-}
-
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  :root[data-universal-code-theme="glass"][data-mist-image] .v2-shell::before { content: none; }
-  :root[data-universal-code-theme="glass"] { --mist-floating-filter: none; }
-  [data-universal-code-theme="glass"] .v2-shell { background: var(--universal-code-surface-solid); }
+  :root[data-universal-code-theme="glass"] {
+    --mist-panel: var(--universal-code-surface-solid);
+    --mist-popover: var(--universal-code-surface-solid);
+    --mist-rim: var(--universal-code-border-strong);
+    --mist-shadow: none;
+    --mist-filter: none;
+    --mist-floating-filter: none;
+  }
+  :root[data-universal-code-theme="glass"]:is([data-mist-image], [data-mist-artwork]) :is(.v2-shell, .connection-page)::before {
+    content: none;
+    background: none;
+  }
+  [data-universal-code-theme="glass"] :is(.v2-shell, .connection-page) { background: var(--universal-code-surface-solid); }
   [data-universal-code-theme="glass"] .v2-composer-surface:focus-within { border-color: var(--universal-code-focus); }
 }

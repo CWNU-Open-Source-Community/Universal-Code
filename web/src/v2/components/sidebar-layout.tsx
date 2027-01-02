@@ -22,21 +22,23 @@ function saveWidth(width: number) {
   catch { /* A display preference must not block the workbench. */ }
 }
 
-export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow, threadID = "" }: {
+export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow, suspended = false, threadID = "" }: {
   threadID?: string;
   sidebar: ReactNode;
   children: ReactNode;
   sidebarRef: RefObject<HTMLDivElement | null>;
   visible: boolean;
   narrow: boolean;
+  suspended?: boolean;
 }) {
   const { t } = useLocale();
   const [preferredWidth, setPreferredWidth] = useState(readWidth);
   const workspace = useThreadWorkspaceState(threadID);
+  const layoutRef = useRef<HTMLDivElement>(null);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const [resizing, setResizing] = useState(false);
   const drag = useRef<{ pointerID: number; element: HTMLDivElement; originX: number; originWidth: number; preferred: number | null } | null>(null);
-  const active = visible && !narrow;
+  const active = visible && !narrow && !suspended;
   // Leave room for the conversation. A temporary window squeeze does not replace the saved width.
   const maximum = Math.max(minimumWidth, Math.min(maximumWidth, viewportWidth - 420));
   const split = active && workspace.open && workspace.tabs.length > 0;
@@ -55,10 +57,16 @@ export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow
     if (current.element.hasPointerCapture(current.pointerID)) current.element.releasePointerCapture(current.pointerID);
   };
   useEffect(() => {
-    const onResize = () => { cancelDrag(); setViewportWidth(window.innerWidth); };
+    // Use actual space left by the floating toolbar. A snapped dock or a
+    // theme change can alter the grid width without resizing the window.
+    const measure = () => setViewportWidth(layoutRef.current?.clientWidth || window.innerWidth);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    if (layoutRef.current) observer?.observe(layoutRef.current);
+    const onResize = () => { cancelDrag(); measure(); };
     window.addEventListener("resize", onResize);
     window.addEventListener("blur", cancelDrag);
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("blur", cancelDrag);
     };
@@ -109,7 +117,8 @@ export function V2SidebarLayout({ sidebar, children, sidebarRef, visible, narrow
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
-  return <div className="v2-shell-body v2-sidebar-layout" data-resizing={resizing} style={{ "--v2-sidebar-width": `${width}px` } as CSSProperties}>
+  return <div className="v2-shell-body v2-sidebar-layout" ref={layoutRef} inert={suspended} aria-hidden={suspended || undefined}
+    data-resizing={resizing} style={{ "--v2-sidebar-width": `${width}px` } as CSSProperties}>
     <div className="v2-sidebar-slot" id="v2-sidebar-panel" ref={sidebarRef} aria-hidden={!visible} inert={!visible}>
       {sidebar}
       <div role="separator" className="v2-sidebar-resize-handle" tabIndex={active ? 0 : -1} hidden={!active}

@@ -844,6 +844,7 @@ export function V2Conversation({ client, threadID, workspaces, onArchive, onMana
     if (!docked || !dockVisible || !fullViewShortcut) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229) return;
+      if (workbenchSlot.current?.closest("[inert]")) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (eventShortcut(event) !== fullViewShortcut) return;
       event.preventDefault();

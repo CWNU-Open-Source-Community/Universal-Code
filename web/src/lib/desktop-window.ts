@@ -5,7 +5,7 @@ type AppliedMaterial = DesktopWindowMaterial | "unavailable";
 
 interface WailsWindowRuntime {
   EventsOn?: (name: string, callback: (id: string, material: AppliedMaterial) => void) => () => void;
-  EventsEmit?: (name: string, id: string, material: DesktopWindowMaterial) => void;
+  EventsEmit?: (name: string, id: string, value: DesktopWindowMaterial | boolean) => void;
   ClipboardGetText?: () => Promise<string>;
   ClipboardSetText?: (text: string) => Promise<boolean>;
   Quit?: () => void;
@@ -47,6 +47,20 @@ let requested: DesktopWindowMaterial | undefined;
 let stopListening: (() => void) | undefined;
 let awaitingMaterial = false;
 
+// Wails keeps the last request across WebView reloads. Use the browser's
+// monotonic clock so setting the system time back can't strand a folded window.
+function nextWindowRequestID(): string {
+  const now = performance.timeOrigin + performance.now();
+  lastID = Math.max(lastID + 1, Math.floor((Number.isFinite(now) ? now : Date.now()) * 1000));
+  return String(lastID);
+}
+
+export function setDesktopWindowCompact(enabled: boolean): void {
+  try {
+    window.runtime?.EventsEmit?.("universal-code:window-compact", nextWindowRequestID(), enabled);
+  } catch { /* A missing or disconnected host folds in place. */ }
+}
+
 function subscribeToMaterial(notify: () => void): () => void {
   const observer = new MutationObserver(notify);
   observer.observe(document.documentElement, {
@@ -82,9 +96,7 @@ export function setDesktopWindowMaterial(mode: DesktopWindowMaterial): void {
   awaitingMaterial = mode !== "default";
   if (mode === "default") delete root.dataset.windowMaterial;
 
-  // Wails schedules handlers independently. Keep the order across webview reloads.
-  lastID = Math.max(lastID + 1, Date.now() * 1000);
-  const id = String(lastID);
+  const id = nextWindowRequestID();
   let timer: number | undefined;
   let unsubscribe: (() => void) | undefined;
   const dispose = () => {
