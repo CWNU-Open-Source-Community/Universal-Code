@@ -30,6 +30,22 @@ it("reads all pages newest first across runs and excludes unsent, internal, stre
   expect(getPage.mock.calls.map((args) => args[2])).toEqual(["", "older"]);
 });
 
+it("reads and cancels pages on WebView2 without AbortSignal.throwIfAborted", async () => {
+  const controller = new AbortController();
+  Object.defineProperties(controller.signal, { throwIfAborted: { value: undefined }, reason: { value: undefined } });
+  const getPage = vi.fn().mockResolvedValueOnce(page([item("new", 2)], "older"))
+    .mockImplementationOnce(async () => {
+      controller.abort();
+      return page([item("old", 1)]);
+    });
+  const index = newPromptHistoryIndex();
+  const read = (n: number) => readPromptHistoryThrough(clientOf(getPage), "thread", controller.signal, t, index, n);
+  expect(await read(0)).toBe("new");
+  await expect(read(1)).rejects.toMatchObject({ name: "AbortError" });
+  expect(index.ids).toEqual(["new"]);
+  expect(index.cursor).toBe("older");
+});
+
 it.each(["repeated", "truncated"])("retains confirmed prompts without treating %s history as complete", async (reason) => {
   const getPage = vi.fn(async () => ({ ...page([item("one", 1)], "same"),
     ...(reason === "truncated" ? { page: { limit: 100, truncated: true } } : {}) }));
@@ -96,6 +112,35 @@ it("fetches full bodies only as recalled, walks older/newer, and returns to the 
   expect(get).toHaveBeenCalledTimes(2);
   act(() => { ui.result.current.history.navigate("newer"); });
   expect(ui.result.current.value).toBe(""); expect(ui.result.current.history.notice).toBeNull();
+});
+
+it("keeps cached prompts when reversing direction and ignores an older body that arrives after a retry", async () => {
+  let finish!: (body: unknown) => void;
+  const get = vi.fn()
+    .mockResolvedValueOnce({ message_id: "new", content: "Newest" })
+    .mockResolvedValueOnce({ message_id: "middle", content: "Middle" })
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValueOnce({ message_id: "old", content: "Oldest" });
+  const getPage = vi.fn(async () => page([item("old", 1), item("middle", 2), item("new", 3)]));
+  const ui = harness(clientOf(getPage, get));
+  const step = async (direction: "older" | "newer", expected: string) => {
+    await act(async () => { expect(ui.result.current.history.navigate(direction)).toBe(true); });
+    expect(ui.result.current.value).toBe(expected);
+  };
+  await step("older", "Newest");
+  await step("older", "Middle");
+  await step("older", "Middle"); // The request for the oldest body is still pending.
+  expect(get).toHaveBeenCalledTimes(3);
+  await step("newer", "Newest");
+  expect(get.mock.calls[2][2].aborted).toBe(true);
+  await step("older", "Middle");
+  await step("older", "Oldest");
+  await act(async () => { finish({ message_id: "old", content: "Stale body" }); });
+  expect(ui.result.current.value).toBe("Oldest");
+  await step("newer", "Middle");
+  await step("older", "Oldest");
+  expect(getPage).toHaveBeenCalledOnce();
+  expect(get).toHaveBeenCalledTimes(4);
 });
 
 it.each(["edit", "scope", "attachment", "selection", "cancel"])("does not apply a late body after %s changes", async (change) => {
