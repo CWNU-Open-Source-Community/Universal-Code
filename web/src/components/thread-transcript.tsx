@@ -99,8 +99,10 @@ export function mergeThreadTranscriptItems(durableItems: ThreadTranscriptItemVie
   liveStatus: PublicModelStreamStatus, exactStreamIdentity = false): ThreadTranscriptItemView[] {
   const durableByID = new Map<string, ThreadTranscriptItemView>();
   const durableCanonical = new Set<string>();
+  const needCanonical = pendingItems.length > 0 || (snapshot && !exactStreamIdentity);
   for (const item of durableItems) {
     if (!durableByID.has(item.id)) durableByID.set(item.id, item);
+    if (!needCanonical) continue;
     durableCanonical.add(item.canonical_id);
     if (item.stream_item_id) durableCanonical.add(item.stream_item_id);
     if (item.source_ref) durableCanonical.add(item.source_ref);
@@ -112,17 +114,10 @@ export function mergeThreadTranscriptItems(durableItems: ThreadTranscriptItemVie
     }
   }
   if (snapshot) {
-    const knownRunOrdinal = durableItems.find((item) =>
-      item.run_id === snapshot.call.run_id)?.run_ordinal;
-    const runOrdinal = knownRunOrdinal ??
-      Math.max(0, ...durableItems.map((item) => item.run_ordinal)) + 1;
+    const { runOrdinal, exactMatch } = matchLiveRun(durableItems, snapshot, exactStreamIdentity);
     const expectedRound = snapshot.call.tool_round + 1;
     const text = snapshot.text.trim();
     const messageItem = snapshot.items.find((item) => item.type === "message");
-    const exactMatch = (stream: PublicModelStreamSnapshot["items"][number]) => durableItems.some((item) =>
-      item.run_id === snapshot.call.run_id && [item.canonical_id, item.source_ref, item.stream_item_id,
-        item.stream_call_id, item.durable_call_id].some((id) => Boolean(id) &&
-        [stream.id, stream.call_id, stream.durable_call_id].includes(id)));
     const commentaryConfirmed = exactStreamIdentity ? Boolean(messageItem && exactMatch(messageItem)) : durableItems.some((item) =>
       item.run_id === snapshot.call.run_id && item.source === "model" && (
       (item.attempt_id === snapshot.call.attempt_id &&
@@ -165,6 +160,44 @@ export function mergeThreadTranscriptItems(durableItems: ThreadTranscriptItemVie
     });
   }
   return [...durableByID.values(), ...provisional].sort(compareTranscriptItems);
+}
+
+function streamIDs(stream: PublicModelStreamSnapshot["items"][number]) {
+  return [stream.id, stream.call_id, stream.durable_call_id];
+}
+
+function matchLiveRun(durableItems: ThreadTranscriptItemView[], snapshot: PublicModelStreamSnapshot, exact: boolean) {
+  // Keep the index bounded by the live batch, even for very long transcripts.
+  const wanted = new Set<string>();
+  if (exact) {
+    for (const stream of snapshot.items) {
+      for (const id of streamIDs(stream)) if (id) wanted.add(id);
+    }
+  }
+  const matched = new Set<string>();
+  const match = (id?: string) => {
+    if (id && wanted.delete(id)) matched.add(id);
+  };
+  let knownOrdinal: number | undefined;
+  let highestOrdinal = 0;
+  for (const item of durableItems) {
+    if (item.run_id !== snapshot.call.run_id) {
+      highestOrdinal = Math.max(highestOrdinal, item.run_ordinal);
+      continue;
+    }
+    knownOrdinal ??= item.run_ordinal;
+    match(item.canonical_id);
+    match(item.source_ref);
+    match(item.stream_item_id);
+    match(item.stream_call_id);
+    match(item.durable_call_id);
+    if (!wanted.size) break;
+  }
+  return {
+    runOrdinal: knownOrdinal ?? highestOrdinal + 1,
+    exactMatch: (stream: PublicModelStreamSnapshot["items"][number]) =>
+      streamIDs(stream).some((id) => id && matched.has(id)),
+  };
 }
 
 function compareTranscriptItems(left: ThreadTranscriptItemView,
