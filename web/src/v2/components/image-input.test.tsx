@@ -138,7 +138,7 @@ it("isolates pending uploads and late failures when the same composer changes wo
   }));
   const page = mount(client);
   const input = screen.getByRole("textbox", { name: "开始新对话" });
-  fireEvent.change(input, { target: { value: "切换项目时仍在输入的草稿" } });
+  fireEvent.input(input, { target: { value: "切换项目时仍在输入的草稿" } });
   const file = new File(["pending image bytes"], "原项目截图.png", { type: "image/png" });
   fireEvent.paste(input, { clipboardData: { files: [file] } });
   await waitFor(() => expect(client.uploadWorkspaceImage).toHaveBeenCalledWith(image.workspace_id, file, expect.stringMatching(/^v2-image-upload-/)));

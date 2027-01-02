@@ -35,7 +35,7 @@ export const v2ComposerNotSubmitted = "not_submitted" as const;
 export type V2ComposerSubmitResult = void | typeof v2ComposerNotSubmitted;
 
 export function V2Composer({ client, threadID, workspaceID, runID, workspaces, disabled = false, submitDisabled = false,
-  projectID, allowProjectless = false,
+  projectID, allowProjectless = false, localDraftID,
   placeholder, projectControls, projectTools, newThreadControls, threadControls, runActive = false, onManageModels,
   pendingModelRoute, onPendingModelRouteChange, onWorkspaceChange, onSubmit, onStop, stopState, draft, onDraftChange, onStartNextMessage,
   fileReferenceUnavailableReason, confirmedSubmission, presentedSubmissionErrors = [] }: {
@@ -45,6 +45,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   workspaceID: string;
   projectID?: string;
   allowProjectless?: boolean;
+  localDraftID?: string;
   workspaces: WorkspaceView[];
   disabled?: boolean;
   submitDisabled?: boolean;
@@ -193,6 +194,11 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
   const pendingMCP = useMemo(() => ({ current: new Map<string, string[]>() }), [workspaceID, threadID]);
   const [, refreshPending] = useState(0);
   const scope = JSON.stringify([workspaceID, threadID]);
+  // Folder allocation keeps one editing session. A separate chat or project
+  // must still start with its own undo history and composition state.
+  const sharedLocalText = plainText && !managedDraft && draft === undefined;
+  const editorScope = !threadID && allowProjectless && projectID === "" && localDraftID
+    ? `local:${localDraftID}` : sharedLocalText ? "local" : scope;
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const [error, setError] = useState<{
@@ -522,7 +528,7 @@ export function V2Composer({ client, threadID, workspaceID, runID, workspaces, d
             }
             setError(null);
           } } : undefined}
-        placeholder={inputPlaceholder} inputRef={inputRef} value={pendingDraft ? "" : content} scope={scope} plainText={plainText} />
+        placeholder={inputPlaceholder} inputRef={inputRef} value={pendingDraft ? "" : content} scope={editorScope} plainText={plainText} />
       {!pendingDraft && byteLength >= 4096 && <div className="v2-composer-text-attachment">
         <span className={byteLength > maximumContentBytes ? "is-over-limit" : undefined}>
           {t("正文", "Message")} {(byteLength / 1024).toFixed(1)} / 16 KiB</span>

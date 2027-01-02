@@ -1492,3 +1492,29 @@ test("an approved child runs continuously and the main conversation receives its
     await info.attach("main-conversation-child-summary", { body: await page.screenshot(), contentType: "image/png" });
   } finally { await record(timings, info); }
 });
+
+test("plain-text Undo cannot restore another project's deleted draft", async ({ page }) => {
+  await connect(page);
+  await importProject(page);
+  const input = page.getByRole("textbox", { name: "开始新对话", exact: true });
+  const workspace = page.getByRole("combobox", { name: "选择工作区" });
+  const text = "仅属于当前项目的草稿";
+  await input.focus();
+  await page.keyboard.insertText(text);
+  await input.press("ControlOrMeta+a");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("");
+  await input.press("ControlOrMeta+z");
+  await expect(input).toHaveValue(text);
+  await input.press("ControlOrMeta+a");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("");
+
+  // Both drafts are empty. A reused textarea still owns the first draft's native undo stack.
+  await workspace.focus();
+  await workspace.selectOption("");
+  await expect(workspace).toBeFocused();
+  await expect(input).toHaveValue("");
+  await input.press("ControlOrMeta+z");
+  await expect(input).toHaveValue("");
+});

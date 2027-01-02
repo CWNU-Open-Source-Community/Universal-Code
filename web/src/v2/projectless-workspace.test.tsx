@@ -29,17 +29,22 @@ it("retries a lost response with the saved allocation key and restores the direc
 });
 
 it("allocates a different folder after a chat is created, and keeps drafts when selecting a project", async () => {
+  const generateID = vi.spyOn(crypto, "randomUUID");
   const allocate = vi.spyOn(client, "createProjectlessWorkspace")
     .mockResolvedValueOnce({ version: "projectless_workspace.v1", workspace, replayed: false })
     .mockResolvedValueOnce({ version: "projectless_workspace.v1", workspace: { ...workspace, id: "local-two" }, replayed: false });
   const hook = renderHook(({ active }) => useProjectlessWorkspace(client, active), { wrapper, initialProps: { active: false } });
+  expect(generateID).not.toHaveBeenCalled();
   expect(allocate).not.toHaveBeenCalled();
   hook.rerender({ active: true });
+  const firstDraftID = hook.result.current.operationID;
   await waitFor(() => expect(hook.result.current.workspaceID).toBe("local-one"));
+  expect(hook.result.current.operationID).toBe(firstDraftID);
   hook.rerender({ active: false });
   hook.rerender({ active: true });
   expect(allocate).toHaveBeenCalledTimes(1);
   act(() => hook.result.current.consume("local-one"));
+  expect(hook.result.current.operationID).not.toBe(firstDraftID);
   await waitFor(() => expect(hook.result.current.workspaceID).toBe("local-two"));
   expect(allocate.mock.calls[1][0]).not.toBe(allocate.mock.calls[0][0]);
 });

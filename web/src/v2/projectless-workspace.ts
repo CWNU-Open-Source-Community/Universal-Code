@@ -1,6 +1,6 @@
 import { useLocale } from "../lib/locale";
 import { localUIMessage } from "../lib/local-ui-message";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { APIClient } from "../api/client";
 import type { WorkspaceView } from "../api/types";
 import { useV2PersistentState, useV2RecoveryStore } from "./recovery-storage";
@@ -25,12 +25,16 @@ export function useProjectlessWorkspace(client: APIClient, active: boolean) {
   const [saved, setSaved] = useV2PersistentState<unknown>(slotKey, null);
   const slot = validSlot(saved) ? saved : null;
   const invalid = saved !== null && !slot;
+  // The editor owns this allocation before the server assigns a folder.
+  const operationID = useMemo(() => slot?.operationID ??
+    (active && client.hasProjectlessWorkspaces && !invalid ? crypto.randomUUID() : ""),
+    [slot?.operationID, active, client.hasProjectlessWorkspaces, invalid]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!client.hasProjectlessWorkspaces || !active || invalid || slot?.workspace) return;
     if (!slot) {
-      setSaved({ operationID: crypto.randomUUID() });
+      setSaved({ operationID });
       return;
     }
     const controller = new AbortController();
@@ -50,8 +54,9 @@ export function useProjectlessWorkspace(client: APIClient, active: boolean) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "无法准备聊天工作目录。");
     });
     return () => controller.abort();
-  }, [client, active, invalid, slot?.operationID, slot?.workspace?.id, store, attempt, setSaved]);
+  }, [client, active, invalid, operationID, slot?.operationID, slot?.workspace?.id, store, attempt, setSaved]);
   return {
+    operationID,
     workspaceID: slot?.workspace?.id ?? "",
     pending: client.hasProjectlessWorkspaces && active && !slot?.workspace && !error && !invalid,
     error: localUIMessage(invalid ? "保存的工作目录请求无法读取，原记录已保留。" : error, t),

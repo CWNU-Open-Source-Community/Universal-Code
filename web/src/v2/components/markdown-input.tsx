@@ -42,6 +42,14 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
   latest.current = { value, onChange, onSubmit, disabled, label, placeholder, send, filePaths, onHistoryNavigate, onHistoryCancel };
   const representedValue = useRef(value);
   const restoreFocus = useRef(false);
+  const focusedPlain = useRef<HTMLTextAreaElement | null>(null);
+  // An untouched textarea has no native history to isolate. In particular,
+  // resolving the initial project must not detach an input that just mounted.
+  const [historyOwner, setHistoryOwner] = useState<{ scope: string; key: number }>();
+  const plainKey = historyOwner ? historyOwner.key + Number(historyOwner.scope !== scope) : 0;
+  const claimHistory = () => {
+    if (historyOwner?.scope !== scope) setHistoryOwner({ scope, key: plainKey });
+  };
   const [target, setTarget] = useState<FilePathTarget | null>(null);
   const targetRef = useRef<FilePathTarget | null>(null);
   const dismissedPath = useRef<FilePathTarget | null>(null);
@@ -138,6 +146,17 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
 
   useLayoutEffect(() => {
     composing.current = false;
+    // A new scope needs a fresh native undo stack and IME session, even
+    // for identical text. Keep typing focus when the initial project loads.
+    const previous = focusedPlain.current;
+    const input = textarea.current;
+    if (previous && previous !== input) {
+      focusedPlain.current = null;
+      input?.focus();
+      if (input && input.value === previous.value) {
+        input.setSelectionRange(previous.selectionStart, previous.selectionEnd, previous.selectionDirection);
+      }
+    }
     if (plainText || !mount.current) return;
     representedValue.current = latest.current.value;
     let plainPaste = false;
@@ -210,7 +229,7 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
       restoreFocus.current = instance.view.hasFocus();
       instance.destroy(); editor.current = null;
     };
-  }, [plainText, scope]);
+  }, [plainText, scope, plainKey]);
 
   useLayoutEffect(() => {
     if (targetRef.current && targetRef.current.original !== value) closePaths();
@@ -261,8 +280,9 @@ export function MarkdownInput({ value, onChange, onSubmit, plainText, scope, lab
 
   return <div className="v2-file-path-input">{plainText ? <textarea aria-label={label} disabled={disabled} ref={textarea} rows={1}
     placeholder={placeholder} value={value} onChange={(event) => { onChange(event.target.value); readPlainPaths(event.currentTarget); }}
-    onSelect={(event) => readPlainPaths(event.currentTarget)} onBlur={dismissPaths}
-    onCompositionStart={() => { composing.current = true; latest.current.onHistoryCancel?.(); closePaths(); }}
+    key={plainKey} onInput={claimHistory} onFocus={(event) => { focusedPlain.current = event.currentTarget; }}
+    onSelect={(event) => readPlainPaths(event.currentTarget)} onBlur={() => { focusedPlain.current = null; dismissPaths(); }}
+    onCompositionStart={() => { claimHistory(); composing.current = true; latest.current.onHistoryCancel?.(); closePaths(); }}
     onCompositionEnd={(event) => { composing.current = false; readPlainPaths(event.currentTarget); }}
     onKeyDown={(event) => {
       if (!composing.current && suggestions.current?.keyDown(event.nativeEvent)) return;
