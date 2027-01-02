@@ -39,6 +39,7 @@ type Model struct {
 	workspace          workspaceContext
 	runContext         runContext
 	status             string
+	selectionNotices   map[activityView]string
 	busy               bool
 	width              int
 	height             int
@@ -778,15 +779,15 @@ func (m *Model) SelectNextActivityItem() {
 	case activityWork:
 		m.selectedWorkItem++
 		m.normalizeActivitySelection()
-		m.status = m.selectedWorkItemStatus()
+		m.announceRunSelection()
 	case activityNotes:
 		m.selectedNote++
 		m.normalizeActivitySelection()
-		m.status = m.selectedNoteStatus()
+		m.announceRunSelection()
 	case activityRounds:
 		m.selectedRound++
 		m.normalizeActivitySelection()
-		m.status = m.selectedRoundStatus()
+		m.announceRunSelection()
 	case activityEvents:
 		m.selectedEvent++
 		m.normalizeActivitySelection()
@@ -819,15 +820,15 @@ func (m *Model) SelectPreviousActivityItem() {
 	case activityWork:
 		m.selectedWorkItem--
 		m.normalizeActivitySelection()
-		m.status = m.selectedWorkItemStatus()
+		m.announceRunSelection()
 	case activityNotes:
 		m.selectedNote--
 		m.normalizeActivitySelection()
-		m.status = m.selectedNoteStatus()
+		m.announceRunSelection()
 	case activityRounds:
 		m.selectedRound--
 		m.normalizeActivitySelection()
-		m.status = m.selectedRoundStatus()
+		m.announceRunSelection()
 	case activityEvents:
 		m.selectedEvent--
 		m.normalizeActivitySelection()
@@ -1146,9 +1147,12 @@ func (m *Model) applyActionResult(result actionResult) {
 		oldFindingID = m.runContext.FindingReports[m.selectedFinding].ID
 	}
 	oldEditID := ""
-	if len(m.runContext.FileEdits) > 0 {
+	if m.session.ID == result.session.ID && m.runContext.Run.ID == result.runContext.Run.ID &&
+		len(m.runContext.FileEdits) > 0 {
 		oldEditID = m.runContext.FileEdits[m.selectedEdit].Preview.ID
 	}
+	notice := m.selectionNotices[m.activityView]
+	m.retainRunSelections(&result)
 	if m.session.ID != result.session.ID {
 		m.controls = threadControlsState{}
 		m.closeLiveSubscription()
@@ -1169,8 +1173,20 @@ func (m *Model) applyActionResult(result actionResult) {
 	m.selectEvent(oldEventSequence, followEventTail)
 	m.selectAgentByID(oldAgentID)
 	m.selectFindingByID(oldFindingID)
-	m.selectEditByID(oldEditID)
+	// If a proposal left the latest page, its old index now names a different
+	// diff. Return to the list until the user explicitly opens another one.
+	if !m.selectEditByID(oldEditID) && m.editDetailOpen {
+		m.editDetailOpen, m.editDetailScroll = false, 0
+		if m.status == "read-only file diff" || strings.HasPrefix(m.status, "diff scroll: ") {
+			m.status = "diff closed: edit no longer listed"
+		}
+	}
 	m.normalizeActivitySelection()
+	// Refresh a selection notice when the old row fell off the page. A
+	// later action or queue receipt owns its own status and must survive.
+	if notice != "" && m.status == notice {
+		m.announceRunSelection()
+	}
 }
 
 func (m *Model) renderMessages(width int, height int) string {
@@ -1812,6 +1828,53 @@ func (m *Model) selectToolByID(id string) {
 	}
 }
 
+// Work priority, pinned notes and new rounds can all move existing rows.
+// If a row is no longer in the page, normalizeActivitySelection will clamp
+// its old index after the new snapshot is installed.
+func (m *Model) retainRunSelections(result *actionResult) {
+	old, next := &m.runContext, &result.runContext
+	if m.session.ID != result.session.ID || !old.Found || !next.Found || old.Run.ID != next.Run.ID {
+		m.selectionNotices = nil
+		m.selectedWorkItem, m.workItemScroll = 0, 0
+		m.selectedNote, m.noteScroll = 0, 0
+		m.selectedRound, m.roundScroll = 0, 0
+		return
+	}
+	// An untouched tab follows the top of the list. Moving back to the
+	// first row explicitly is a selection, even after switching tabs.
+	keep := func(view activityView, index int) bool {
+		return index != 0 || view == m.activityView || m.selectionNotices[view] != ""
+	}
+	if len(old.WorkItems) > 0 && keep(activityWork, m.selectedWorkItem) {
+		id := old.WorkItems[m.selectedWorkItem].ID
+		for i := range next.WorkItems {
+			if next.WorkItems[i].ID == id {
+				m.selectedWorkItem = i
+				break
+			}
+		}
+	}
+	if len(old.Notes) > 0 && keep(activityNotes, m.selectedNote) {
+		id := old.Notes[m.selectedNote].ID
+		for i := range next.Notes {
+			if next.Notes[i].ID == id {
+				m.selectedNote = i
+				break
+			}
+		}
+	}
+	if len(old.ToolRounds) > 0 && keep(activityRounds, m.selectedRound) {
+		selected := &old.ToolRounds[m.selectedRound]
+		for i := range next.ToolRounds {
+			round := &next.ToolRounds[i]
+			if round.Turn == selected.Turn && round.AttemptID == selected.AttemptID && round.Round == selected.Round {
+				m.selectedRound = i
+				break
+			}
+		}
+	}
+}
+
 func (m *Model) selectEvent(sequence int64, followTail bool) {
 	if len(m.runContext.Events) == 0 {
 		m.selectedEvent = 0
@@ -1858,16 +1921,17 @@ func (m *Model) selectFindingByID(id string) {
 	}
 }
 
-func (m *Model) selectEditByID(id string) {
+func (m *Model) selectEditByID(id string) bool {
 	if id == "" {
-		return
+		return false
 	}
 	for index, edit := range m.runContext.FileEdits {
 		if edit.Preview.ID == id {
 			m.selectedEdit = index
-			return
+			return true
 		}
 	}
+	return false
 }
 
 func (m *Model) ensureSelectedVisible(visible int) {
@@ -1944,6 +2008,23 @@ func (m *Model) activeGrant(toolName string) (approval.SessionGrant, bool) {
 		}
 	}
 	return approval.SessionGrant{}, false
+}
+
+func (m *Model) announceRunSelection() {
+	switch m.activityView {
+	case activityWork:
+		m.status = m.selectedWorkItemStatus()
+	case activityNotes:
+		m.status = m.selectedNoteStatus()
+	case activityRounds:
+		m.status = m.selectedRoundStatus()
+	default:
+		return
+	}
+	if m.selectionNotices == nil {
+		m.selectionNotices = make(map[activityView]string)
+	}
+	m.selectionNotices[m.activityView] = m.status
 }
 
 func (m *Model) selectedWorkItemStatus() string {
