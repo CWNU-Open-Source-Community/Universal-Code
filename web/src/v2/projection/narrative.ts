@@ -158,20 +158,47 @@ interface LiveTranscriptContext {
   activeTasks: Map<string, NarrativeTask>;
 }
 
-function compareTranscriptItems(left: ThreadTranscriptItemView, right: ThreadTranscriptItemView): number {
-  const time = Date.parse(left.created_at) - Date.parse(right.created_at);
+function compareTranscriptItems(left: ThreadTranscriptItemView, right: ThreadTranscriptItemView,
+  leftTime = Date.parse(left.created_at), rightTime = Date.parse(right.created_at)): number {
+  const time = leftTime - rightTime;
   if (time !== 0) return time;
   return left.run_ordinal - right.run_ordinal || left.sequence - right.sequence;
 }
 
+function orderTranscript(items: ThreadTranscriptActivityItem[]) {
+  if (items.length < 2) return { ordered: items, latest: items.at(0) };
+  const times = items.map((item) => Date.parse(item.created_at));
+  const compare = (a: number, b: number) => compareTranscriptItems(items[a], items[b], times[a], times[b]);
+  let latest = 0;
+  let sorted = true;
+  for (let i = 1; i < items.length; i++) {
+    const order = compare(latest, i);
+    // Keep the first maximum on ties, including its original object identity.
+    if (order < 0) latest = i;
+    else if (order !== 0) sorted = false;
+  }
+  if (sorted) return { ordered: items, latest: items[latest] };
+  if (times.some(Number.isNaN)) {
+    // NaN compares as a tie in Array.sort; it does not freeze the whole page.
+    // Preserve the previous native sort on a copy of the rows for this
+    // non-total comparator, without parsing timestamps again.
+    const timeByRow = new Map<ThreadTranscriptActivityItem, number>();
+    items.forEach((item, i) => timeByRow.set(item, times[i]));
+    const ordered = [...items].sort((a, b) => compareTranscriptItems(a, b, timeByRow.get(a)!, timeByRow.get(b)!));
+    return { ordered, latest: items[latest] };
+  }
+  const ordered = items.map((_, i) => i).sort(compare).map((i) => items[i]);
+  return { ordered, latest: items[latest] };
+}
+
 /** Index durable identities once, independently of the model's changing output. */
 export function prepareThreadNarrative(transcript: ThreadTranscriptActivityItem[], t: LocaleText = (chinese) => chinese) {
+  const { ordered, latest } = orderTranscript(transcript);
   return {
     transcript, t,
-    entries: projectThreadNarrative(transcript, undefined, t),
+    entries: projectOrderedNarrative(transcript, ordered, t),
     context: liveTranscriptContext(transcript),
-    latest: transcript.reduce<ThreadTranscriptItemView | undefined>((latest, item) =>
-      !latest || compareTranscriptItems(latest, item) < 0 ? item : latest, undefined),
+    latest,
   };
 }
 
@@ -287,6 +314,18 @@ export function projectThreadNarrative(
   // activities in the projection even when a prose row is not eligible.
   includeMessage?: (item: ThreadTranscriptActivityItem) => boolean,
 ): NarrativeEntry[] {
+  const provisional = live?.snapshot && live.snapshot.call.run_id === live.runId
+    ? projectLiveTranscriptItems(liveTranscriptContext(transcript), live.snapshot, live.status, t) : [];
+  const { ordered } = orderTranscript(provisional.length ? [...transcript, ...provisional] : transcript);
+  return projectOrderedNarrative(transcript, ordered, t, includeMessage);
+}
+
+function projectOrderedNarrative(
+  transcript: ThreadTranscriptActivityItem[],
+  ordered: ThreadTranscriptActivityItem[],
+  t: LocaleText,
+  includeMessage?: (item: ThreadTranscriptActivityItem) => boolean,
+): NarrativeEntry[] {
   const result: NarrativeEntry[] = [];
   const tasks = narrativeTaskIndex(transcript);
   const noticeEvents = new Set<string>();
@@ -316,10 +355,6 @@ export function projectThreadNarrative(
     leaf: ActivityLeaf;
     stageRank: number;
   }>();
-  const provisional = live?.snapshot && live.snapshot.call.run_id === live.runId
-    ? projectLiveTranscriptItems(liveTranscriptContext(transcript), live.snapshot, live.status, t) : [];
-  const ordered = [...transcript, ...provisional].sort(compareTranscriptItems);
-
   for (const item of ordered) {
     const taskFields = narrativeTaskFields(item, tasks);
     if (item.tool_name === "office_document" && item.kind === "tool_call" && item.source === "harness" &&
