@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -76,5 +77,48 @@ func TestRenderLinePatchLongUTF8Line(t *testing.T) {
 		if got != want || add != 1 || del != 1 || truncated != limited {
 			t.Fatalf("limit %d: got %d bytes +%d/-%d truncated=%t", limit, len(got), add, del, truncated)
 		}
+	}
+}
+
+func preCanceledLineEditCases() []struct{ name, before, after string } {
+	// 99,999 lines under the current bound; only the last (unterminated)
+	// line can differ. Build the strings outside measured calls.
+	prefix := strings.Repeat("same\r\n", MaxDiffLines-2)
+	before := prefix + "old"
+	return []struct{ name, before, after string }{
+		{"identical", before, before},
+		{"last-line-change", before, prefix + "new"},
+	}
+}
+
+func TestPreCanceledLineEditsSkipBuffers(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, tc := range preCanceledLineEditCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			allocs := testing.AllocsPerRun(3, func() {
+				if edits, ok := lineEdits(ctx, tc.before, tc.after); edits != nil || ok {
+					t.Fatalf("pre-canceled diff returned %d edits, complete=%t", len(edits), ok)
+				}
+			})
+			if allocs != 0 {
+				t.Fatalf("pre-canceled diff allocated %g times; want no buffers", allocs)
+			}
+		})
+	}
+}
+
+func BenchmarkPreCanceledLineEdits(b *testing.B) {
+	ctx, cancel := context.WithCancel(b.Context())
+	cancel()
+	for _, tc := range preCanceledLineEditCases() {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if edits, ok := lineEdits(ctx, tc.before, tc.after); edits != nil || ok {
+					b.Fatal("pre-canceled diff produced a result")
+				}
+			}
+		})
 	}
 }

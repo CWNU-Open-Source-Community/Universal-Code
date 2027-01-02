@@ -20,6 +20,13 @@ type diffLine struct {
 // lineEdits runs a bounded Myers line diff. Budget exhaustion is explicit: a
 // coarse replacement must never masquerade as a complete line-change count.
 func lineEdits(ctx context.Context, before, after string) ([]diffLine, bool) {
+	// A canceled preview needs neither the split lines nor the result buffer.
+	// Keep the later checks for cancellation that happens during the diff.
+	select {
+	case <-ctx.Done():
+		return nil, false
+	default:
+	}
 	if strings.Count(before, "\n") > MaxDiffLines || strings.Count(after, "\n") > MaxDiffLines {
 		return nil, false
 	}
