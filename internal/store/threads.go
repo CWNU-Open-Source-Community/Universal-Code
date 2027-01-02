@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,9 +22,13 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/threadtranscript"
 )
 
-const threadSelect = `SELECT id, protocol_version, workspace_id, mission_id, title,
-	status, COALESCE(active_run_id, ''), COALESCE(last_run_id, ''), version,
-	created_at, updated_at, archived_at, deleted_at FROM threads`
+const threadColumns = `threads.id, threads.protocol_version, threads.workspace_id, threads.mission_id,
+	threads.title, threads.status, COALESCE(threads.active_run_id, ''), COALESCE(threads.last_run_id, ''),
+	threads.version, threads.created_at, threads.updated_at, threads.archived_at, threads.deleted_at`
+
+const threadSelect = `SELECT ` + threadColumns + ` FROM threads`
+
+var threadCreationTimestampKeySQL = creationTimestampKeySQL("threads.created_at")
 
 // insertInitialThreadTx is intentionally tolerant of pre-v129 partial schemas:
 // migration compatibility tests construct old schema prefixes and exercise Run
@@ -108,6 +113,17 @@ func (s *SQLiteStore) GetThreadBySession(ctx context.Context, sessionID string) 
 	return s.withProjectAssignment(ctx, item, err)
 }
 
+// Limit the narrow creation keys before looking up Thread bodies and assignments.
+// Keep missing assignments visible so the caller receives sql.ErrNoRows.
+func threadCreationPageSQL(where, pin string) string {
+	return `SELECT ` + threadColumns + `, ` + pin + `, p.project_workspace_id, p.version
+		FROM (SELECT id, ` + threadCreationTimestampKeySQL + ` AS created_key
+			FROM threads ` + where + ` ORDER BY created_key DESC, id DESC LIMIT ?) AS page
+		JOIN threads ON threads.id = page.id
+		LEFT JOIN thread_project_assignments p ON p.thread_id = page.id
+		ORDER BY page.created_key DESC, page.id DESC`
+}
+
 func (s *SQLiteStore) ListThreadsByCreationPage(ctx context.Context, filter domain.ThreadFilter,
 	beforeCreatedAt time.Time, beforeID string,
 ) ([]domain.Thread, error) {
@@ -118,58 +134,67 @@ func (s *SQLiteStore) ListThreadsByCreationPage(ctx context.Context, filter doma
 	if err != nil {
 		return nil, err
 	}
-	query := threadSelect + ` WHERE 1=1`
-	args := make([]any, 0, 6)
+	where := `WHERE 1=1`
+	args := make([]any, 0, 7)
 	if filter.Status != "" {
 		if !domain.ValidThreadStatus(filter.Status) {
 			return nil, fmt.Errorf("invalid thread status %q", filter.Status)
 		}
-		query += ` AND status = ?`
+		where += ` AND status = ?`
 		args = append(args, filter.Status)
 	} else if !filter.IncludeDeleted {
-		query += ` AND status <> ?`
+		where += ` AND status <> ?`
 		args = append(args, domain.ThreadDeleted)
 	}
 	if titleQuery != "" {
-		query += ` AND instr(lower(title), ?) > 0`
+		where += ` AND instr(lower(title), ?) > 0`
 		args = append(args, titleQuery)
 	}
 	if filter.Pinned != nil {
-		query += ` AND pinned = ?`
+		where += ` AND pinned = ?`
 		args = append(args, *filter.Pinned)
 	}
 	// Thread timestamps are written by ts(), whose RFC3339Nano fractions have
 	// variable width, so only the padded UTC key compares in true time order.
-	createdKey := creationTimestampKeySQL("threads.created_at")
+	createdKey := threadCreationTimestampKeySQL
 	if !beforeCreatedAt.IsZero() {
-		query += ` AND (` + createdKey + ` < ? OR (` + createdKey + ` = ? AND id < ?))`
+		where += ` AND (` + createdKey + ` < ? OR (` + createdKey + ` = ? AND id < ?))`
 		anchor := creationTimestampKey(beforeCreatedAt)
 		args = append(args, anchor, anchor, beforeID)
 	}
-	query += ` ORDER BY ` + createdKey + ` DESC, id DESC LIMIT ?`
 	args = append(args, filter.Limit)
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := s.db.QueryContext(ctx, threadCreationPageSQL(where, "threads.pinned"), args...)
+	// Historical migration-prefix fixtures predate pins (v218) or assignments (v216).
+	if err != nil && strings.Contains(err.Error(), "no such column: threads.pinned") {
+		rows, err = s.db.QueryContext(ctx, threadCreationPageSQL(where, "0"), args...)
+	}
+	if err != nil && strings.Contains(err.Error(), "no such table: thread_project_assignments") {
+		rows, err = s.db.QueryContext(ctx, `SELECT `+threadColumns+`, 0, threads.workspace_id, 1
+			FROM threads `+where+` ORDER BY `+createdKey+` DESC, id DESC LIMIT ?`, args...)
+	}
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := make([]domain.Thread, 0, filter.Limit)
 	for rows.Next() {
-		item, err := scanThread(rows)
+		var pinned bool
+		var project sql.NullString
+		var version sql.NullInt64
+		item, err := scanThread(rows, &pinned, &project, &version)
 		if err != nil {
 			return nil, err
 		}
+		if !project.Valid || !version.Valid {
+			return nil, sql.ErrNoRows
+		}
+		item.Pinned = pinned
+		item.ProjectWorkspaceID = project.String
+		item.ProjectAssignmentVersion = version.Int64
 		items = append(items, item)
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
-	}
-	for i := range items {
-		if err = readProjectAssignment(ctx, s.db, &items[i]); err != nil {
-			return nil, err
-		}
 	}
 	return items, nil
 }
@@ -1321,13 +1346,14 @@ func (s *SQLiteStore) threadExportMessagesBeyond(ctx context.Context, threadID s
 	return beyond, err
 }
 
-func scanThread(row scanner) (domain.Thread, error) {
+func scanThread(row scanner, extra ...any) (domain.Thread, error) {
 	var item domain.Thread
 	var status, created, updated string
 	var archived, deleted sql.NullString
-	if err := row.Scan(&item.ID, &item.ProtocolVersion, &item.WorkspaceID,
+	fields := []any{&item.ID, &item.ProtocolVersion, &item.WorkspaceID,
 		&item.MissionID, &item.Title, &status, &item.ActiveRunID, &item.LastRunID,
-		&item.Version, &created, &updated, &archived, &deleted); err != nil {
+		&item.Version, &created, &updated, &archived, &deleted}
+	if err := row.Scan(slices.Concat(fields, extra)...); err != nil {
 		return domain.Thread{}, err
 	}
 	item.ProjectWorkspaceID = item.WorkspaceID
