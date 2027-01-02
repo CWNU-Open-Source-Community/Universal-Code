@@ -128,8 +128,9 @@ export function WorkspaceExplorer({ client, workspaceID, runID = "", runDetails,
     event.preventDefault();
     const normalized = searchInput.trim();
     if (normalized && normalized === searchInput && normalized.length <= 128) {
-      if (normalized === searchQuery && search.isError) {
-        void search.refetch();
+      if (normalized === searchQuery) {
+        // The workspace can change without the query key changing. Share any scan already in progress.
+        void search.refetch({ cancelRefetch: false });
       } else {
         setSubmittedSearch({ workspaceID, runID, text: normalized });
       }

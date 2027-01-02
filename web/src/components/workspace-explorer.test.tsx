@@ -197,6 +197,53 @@ describe("WorkspaceExplorer", () => {
     expect(client.workspaceSearch).toHaveBeenLastCalledWith("workspace-1", "automated", expect.any(AbortSignal));
   });
 
+  it.each(["button", "Enter"])("refreshes a successful empty search with the unchanged query using %s", async (submit) => {
+    const client = searchableClient();
+    client.workspaceSearch.mockResolvedValueOnce({ results: [], truncated: false });
+    const user = userEvent.setup();
+    renderExplorer(client);
+
+    await searchFor(user, "automated");
+    expect(await screen.findByText("No matching evidence")).toBeVisible();
+    const input = screen.getByRole("searchbox");
+    if (submit === "Enter") {
+      await user.click(input);
+      await user.keyboard("{Enter}");
+    } else {
+      await user.click(screen.getByRole("button", { name: "Search Workspace" }));
+    }
+
+    expect(await screen.findByRole("button", { name: /README.md.*line 2/ })).toBeVisible();
+    expect(screen.queryByText("No matching evidence")).toBeNull();
+    expect(input).toHaveValue("automated");
+    expect(client.workspaceSearch).toHaveBeenCalledTimes(2);
+    expect(client.workspaceSearch).toHaveBeenLastCalledWith("workspace-1", "automated", expect.any(AbortSignal));
+  });
+
+  it("shares an in-flight repeat search and keeps the selected file and line when the hits change", async () => {
+    const client = searchableClient();
+    const user = userEvent.setup();
+    renderExplorer(client);
+    await searchFor(user, "automated");
+    await user.click(await screen.findByRole("button", { name: /README.md.*line 2/ }));
+    expect(await screen.findByText("Positioned at line 2")).toBeVisible();
+
+    let finish!: (value: ReturnType<typeof searchSnapshot>) => void;
+    client.workspaceSearch.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const form = screen.getByRole<HTMLFormElement>("search");
+    form.requestSubmit();
+    form.requestSubmit();
+    expect(client.workspaceSearch).toHaveBeenCalledTimes(2);
+    expect(client.workspaceSearch.mock.calls[1][2]).toMatchObject({ aborted: false });
+    expect(screen.getByRole("button", { name: /README.md.*line 2/ })).toBeEnabled();
+    finish(searchSnapshot(1, "notes.txt"));
+
+    expect(await screen.findByRole("button", { name: /notes.txt.*line 1/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /README.md.*line 2/ })).toBeNull();
+    expect(screen.getByText("Positioned at line 2")).toBeVisible();
+    expect(client.workspaceExplore.mock.calls.map(([, path]) => path)).toEqual([".", "README.md"]);
+  });
+
   it("warns when requested line exceeds the visible lines", async () => {
     const workspaceExplore = vi.fn().mockResolvedValue(fileSnapshot());
     const client = { workspaceExplore } as unknown as APIClient;
