@@ -77,6 +77,50 @@ it("keeps an existing stream before an input sent later as the same stream grows
   }
 });
 
+it("updates an earlier stream without rereading history or rejoining the replies it split", () => {
+  const rows = [
+    item({ id: "first", canonical_id: "first", detail: "Earlier reply" }),
+    item({ id: "later", canonical_id: "later", detail: "Newer reply", sequence: 3, created_at: "2026-08-29T00:00:03Z" }),
+  ];
+  let reads = 0;
+  Object.defineProperty(rows[0], "detail", { get: () => { reads++; return "Earlier reply"; } });
+  const prepared = prepareThreadNarrative(rows);
+  const live = (text: string) => ({ runId: "run-1", status: "live" as const, snapshot: snapshot({ text }) });
+  expect(prepared.entries).toHaveLength(1);
+  const initial = projectLiveThreadNarrative(prepared, live("First delta"));
+  reads = 0;
+  const updated = projectLiveThreadNarrative(prepared, live("  Second delta  "));
+  expect(reads).toBe(0);
+  expect(updated[0]).toBe(initial[0]);
+  expect(updated[2]).toBe(initial[2]);
+  expect(initial[1]).toMatchObject({ text: "First delta" });
+  expect(updated).toEqual(projectThreadNarrative(rows, live("  Second delta  ")));
+  for (const text of ["mock response", "Newer reply", "", "Reappearing reply"]) {
+    expect(projectLiveThreadNarrative(prepared, live(text))).toEqual(projectThreadNarrative(rows, live(text)));
+  }
+  expect(prepared.entries).toEqual(projectThreadNarrative(rows));
+});
+
+it("keeps replays scoped to the history, language and exact call position", () => {
+  const rows = [
+    item({ id: "notice", source: "harness", kind: "harness_status", activity_type: "checkpoint",
+      stage: "result", status: "turn_limit_reached", detail: undefined }),
+    item({ id: "next", source: "operator", kind: "operator_input", sequence: 3, detail: "Follow-up",
+      created_at: "2026-08-29T00:00:03Z" }),
+  ];
+  const live = { runId: "run-1", status: "live" as const, snapshot: snapshot() };
+  const prepared = prepareThreadNarrative(rows);
+  const initial = projectLiveThreadNarrative(prepared, live);
+  prepared.t = (_zh, en) => en;
+  const translated = projectLiveThreadNarrative(prepared, live);
+  expect(translated).toEqual(projectThreadNarrative(rows, live, prepared.t));
+  expect(translated[0]).not.toEqual(initial[0]);
+  const earlier = { ...live, snapshot: snapshot({ call: { ...live.snapshot.call, started_at: "2026-08-28T23:59:59Z" } }) };
+  expect(projectLiveThreadNarrative(prepared, earlier)).toEqual(projectThreadNarrative(rows, earlier, prepared.t));
+  const changed = [rows[0], { ...rows[1], detail: "Edited follow-up" }];
+  expect(projectLiveThreadNarrative(prepareThreadNarrative(changed), live)).toEqual(projectThreadNarrative(changed, live));
+});
+
 it("inserts pending inputs before same-time work while retaining saved row order and identities", () => {
   const createdAt = "2026-11-12T10:26:43.129Z";
   const saved = projectThreadNarrative([
