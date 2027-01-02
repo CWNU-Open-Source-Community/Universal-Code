@@ -63,6 +63,7 @@ import type {
   WorkItemView,
 } from "../api/types";
 import { usePagedResource } from "../hooks/use-paged-resource";
+import { useToolRounds } from "../hooks/use-tool-rounds";
 import { latestRunStateFrame, useRunDetailEventRefresh } from "../hooks/use-run-detail-event-refresh";
 import { useRunEventStream } from "../hooks/use-run-event-stream";
 import { usePublicModelStream } from "../hooks/use-public-model-stream";
@@ -276,8 +277,7 @@ export function RunWorkspace({ client, runID, onOpenPlugins, onOpenRun, initialT
     `/runs/${encodeURIComponent(runID)}/notes`, { limit: 100 }, Boolean(runID) && tab === "notes");
   const artifactsQuery = usePagedResource<ArtifactView>(client, ["run", runID, "artifacts"],
     `/runs/${encodeURIComponent(runID)}/artifacts`, { limit: 100 }, Boolean(runID) && tab === "artifacts");
-  const toolsQuery = usePagedResource<SupervisorToolRoundView>(client, ["run", runID, "tools"],
-    `/runs/${encodeURIComponent(runID)}/tool-rounds`, { limit: 100 }, Boolean(runID) && tab === "tools");
+  const { query: toolsQuery, rounds, retry: retryTools } = useToolRounds(client, runID, "tools", tab === "tools");
   const stream = useRunEventStream(client, runID);
   const publicModelStream = usePublicModelStream(client, runID, Boolean(runID &&
     client.hasRunExecution && detailQuery.data &&
@@ -347,7 +347,6 @@ export function RunWorkspace({ client, runID, onOpenPlugins, onOpenRun, initialT
   const work = useMemo(() => workQuery.data?.pages.flatMap((page) => page.items) ?? [], [workQuery.data]);
   const notes = useMemo(() => notesQuery.data?.pages.flatMap((page) => page.items) ?? [], [notesQuery.data]);
   const artifacts = useMemo(() => artifactsQuery.data?.pages.flatMap((page) => page.items) ?? [], [artifactsQuery.data]);
-  const rounds = useMemo(() => toolsQuery.data?.pages.flatMap((page) => page.items) ?? [], [toolsQuery.data]);
   const contextTokens = useMemo(() => (contextMessagesQuery.data?.pages
     .flatMap((page) => page.items) ?? []).filter((message) => !message.compacted)
     .reduce((total, message) => total + message.token_estimate, 0), [contextMessagesQuery.data]);
@@ -512,12 +511,17 @@ export function RunWorkspace({ client, runID, onOpenPlugins, onOpenRun, initialT
             <LoadMoreButton hasNextPage={Boolean(artifactsQuery.hasNextPage)} isFetching={artifactsQuery.isFetchingNextPage} onClick={() => void artifactsQuery.fetchNextPage()} />
           </CollectionState>
         )}
-        {tab === "tools" && (
-          <CollectionState query={toolsQuery} empty="暂无工具轮次">
-            <ToolRounds client={client} rounds={rounds} />
-            <LoadMoreButton hasNextPage={Boolean(toolsQuery.hasNextPage)} isFetching={toolsQuery.isFetchingNextPage} onClick={() => void toolsQuery.fetchNextPage()} />
-          </CollectionState>
-        )}
+        {tab === "tools" && <>
+          {toolsQuery.isLoading && <LoadingState />}
+          {toolsQuery.data && <ToolRounds client={client} rounds={rounds} />}
+          {toolsQuery.isError ? <>
+            <ErrorState error={toolsQuery.error} />
+            <button className="load-more" disabled={toolsQuery.isFetching} onClick={retryTools} type="button">
+              {t("重试工具轮次", "Retry tool rounds")}
+            </button>
+          </> : <LoadMoreButton hasNextPage={toolsQuery.hasNextPage} isFetching={toolsQuery.isFetchingNextPage}
+            onClick={() => void toolsQuery.fetchNextPage()} />}
+        </>}
         {tab === "analyzer" && client.hasEmbeddedAnalyzerExecution &&
           <EmbeddedAnalyzerPanel client={client} runID={runID} />}
       </RunWorkspaceTabs>
@@ -999,14 +1003,14 @@ function ArtifactTable({ artifacts, client }: { artifacts: ArtifactView[]; clien
 
 function ToolRounds({ client, rounds }: {
   client: APIClient;
-  rounds: SupervisorToolRoundView[];
+  rounds: [string, SupervisorToolRoundView][];
 }) {
   const { t } = useLocale();
   if (rounds.length === 0) {
     return <EmptyState>暂无工具轮次</EmptyState>;
   }
-  return <div className="tool-rounds">{rounds.map((round) => (
-    <section className="tool-round" key={`${round.attempt_id}-${round.turn}-${round.round}`}>
+  return <div className="tool-rounds">{rounds.map(([key, round]) => (
+    <section className="tool-round" key={key}>
       <header><strong>{t("回合", "Turn")} {round.turn} / {t("轮次", "Round")} {round.round}</strong><span>{round.attempt_id}</span><time dateTime={round.created_at}>{formatDate(round.created_at)}</time></header>
       {round.calls.map((call) => (
         <details className="tool-call" key={`${call.position}-${call.call_id}`}>
