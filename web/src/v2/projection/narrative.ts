@@ -177,9 +177,16 @@ function orderTranscript(items: ThreadTranscriptActivityItem[]) {
     if (order < 0) latest = i;
     else if (order !== 0) sorted = false;
   }
-  // API timestamps are validated. For a malformed local page, retain its
-  // source order: a NaN comparator can reorder even the same rows differently.
-  if (sorted || times.some(Number.isNaN)) return { ordered: items, latest: items[latest] };
+  if (sorted) return { ordered: items, latest: items[latest] };
+  if (times.some(Number.isNaN)) {
+    // NaN compares as a tie in Array.sort; it does not freeze the whole page.
+    // Preserve the previous native sort on a copy of the rows for this
+    // non-total comparator, without parsing timestamps again.
+    const timeByRow = new Map<ThreadTranscriptActivityItem, number>();
+    items.forEach((item, i) => timeByRow.set(item, times[i]));
+    const ordered = [...items].sort((a, b) => compareTranscriptItems(a, b, timeByRow.get(a)!, timeByRow.get(b)!));
+    return { ordered, latest: items[latest] };
+  }
   const ordered = items.map((_, i) => i).sort(compare).map((i) => items[i]);
   return { ordered, latest: items[latest] };
 }

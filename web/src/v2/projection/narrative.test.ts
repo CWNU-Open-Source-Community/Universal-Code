@@ -207,7 +207,7 @@ describe("projectThreadNarrative", () => {
     expect(projected).toEqual([expect.objectContaining({ kind: "assistant", branchSourceID: undefined })]);
   });
 
-  it("keeps the first maximum on ties and retains source order on malformed pages", () => {
+  it("keeps the first maximum on ties and the native ordering of malformed pages", () => {
     const row = (id: string, created_at: string, run_ordinal = 1, sequence = 1) =>
       item({ id, canonical_id: id, source: "operator", kind: "operator_input", created_at, run_ordinal, sequence });
     const time = "2026-08-29T00:00:01.123900Z";
@@ -224,14 +224,46 @@ describe("projectThreadNarrative", () => {
 
     const mixed = [120, 10, 140, null, 160, 50, null, 70, 200, 90, null].map((ms, index) =>
       row(String(index), ms === null ? "?" : new Date(1_770_000_000_000 + ms).toISOString(), 1, index + 1));
+    // Array.sort treats a NaN comparison as equality, but valid rows can
+    // still move. Compare with the pre-optimization sort on the same engine.
+    const compare = (a: ThreadTranscriptActivityItem, b: ThreadTranscriptActivityItem) => {
+      const dt = Date.parse(a.created_at) - Date.parse(b.created_at);
+      return dt === 0 ? a.run_ordinal - b.run_ordinal || a.sequence - b.sequence : dt;
+    };
     for (const rows of [mixed, [invalid, first, earlier], [earlier, invalid, first, tied], [first, invalid, earlier]]) {
       Object.freeze(rows);
       const prepared = prepareThreadNarrative(rows);
-      expect(prepared.entries.map((entry) => entry.id)).toEqual(rows.map((entry) => entry.id));
+      expect(prepared.entries.map((entry) => entry.id)).toEqual([...rows].sort(compare).map((entry) => entry.id));
+      expect(prepared.latest).toBe(rows.reduce((latest, next) => compare(latest, next) < 0 ? next : latest));
     }
   });
 
-  it("parses valid timestamps at most once when preparing ordered and disordered pages", () => {
+  it("keeps full and incremental text in the same order when an invalid live date follows unsorted messages", () => {
+    const row = (id: string, ms: number | null) => Object.freeze(item({ id, canonical_id: id, detail: id,
+      source: "operator", kind: "operator_input", created_at: ms === null ? "not-a-date" : new Date(ms).toISOString() }));
+    const later = row("later", 20), earlier = row("earlier", 10), tied = row("tied", 20), invalid = row("invalid", null);
+    for (const { rows, startedAt, labels } of [
+      { rows: [later, earlier], startedAt: "not-a-date", labels: ["earlier", "later", "live"] },
+      { rows: [later, earlier, tied, invalid], startedAt: "not-a-date", labels: ["earlier", "later", "tied", "invalid", "live"] },
+      { rows: [later, earlier, tied, invalid], startedAt: new Date(30).toISOString(), labels: ["earlier", "later", "tied", "invalid", "live"] },
+      { rows: [later, earlier, tied], startedAt: new Date(15).toISOString(), labels: ["earlier", "live", "later", "tied"] },
+    ]) {
+      Object.freeze(rows);
+      const prepared = prepareThreadNarrative(rows);
+      expect(prepared.latest).toBe(later);
+      for (const text of ["first update", "second update"]) {
+        const current = snapshot({ text });
+        current.call.started_at = startedAt;
+        const live = { runId: "run-1", status: "live" as const, snapshot: current };
+        const full = projectThreadNarrative(rows, live);
+        expect(full.map((entry) => entry.kind === "assistant" ? entry.text : entry.id))
+          .toEqual(labels.map((id) => id === "live" ? text : id));
+        expect(projectLiveThreadNarrative(prepared, live)).toEqual(full);
+      }
+    }
+  });
+
+  it("parses each timestamp at most once on ordered, disordered and malformed pages", () => {
     const rows = Array.from({ length: 64 }, (_, i) => item({ id: String(i), sequence: i + 1,
       created_at: new Date(1_750_000_000_000 + i).toISOString(), source: "operator", kind: "operator_input" }));
     const parse = vi.spyOn(Date, "parse");
@@ -243,6 +275,10 @@ describe("projectThreadNarrative", () => {
         expect(prepared.latest).toBe(rows.at(-1));
         expect(prepared.entries.map((entry) => entry.id)).toEqual(rows.map((entry) => entry.id));
       }
+      const malformed = [...rows.slice(32), ...rows.slice(0, 32), item({ id: "invalid", created_at: "not-a-date" })];
+      parse.mockClear();
+      expect(prepareThreadNarrative(malformed).latest).toBe(rows.at(-1));
+      expect(parse.mock.calls.length).toBeLessThanOrEqual(malformed.length);
     } finally {
       parse.mockRestore();
     }
