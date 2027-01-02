@@ -7,6 +7,7 @@ import { useLocale } from "../../lib/locale";
 import { useChatShortcuts } from "../chat-preferences";
 import { modelDisplayName, useConversationModels } from "../conversation-models";
 import { moveMenuFocus } from "../menu-focus";
+import { useComposerMenuPosition } from "../use-composer-menu-position";
 import type { AvailableModelRouteCollectionView, AvailableModelRouteView,
   ProviderModelDiscoveryView, ThreadModelRouteView } from "../../api/types";
 
@@ -191,39 +192,7 @@ export function V2ModelRouteControl({ client, threadID, pendingRoute, runActive 
     };
   }, [level]);
 
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!open || !menu) return;
-    // The composer is centered on a new thread and bottom-aligned in a conversation.
-    // Its footer becomes the positioning parent at compact widths.
-    const surface = menu.closest(".v2-product-surface");
-    const composer = menu.closest(".v2-composer-dock");
-    const position = () => {
-      const anchor = menu.offsetParent?.getBoundingClientRect();
-      if (!anchor) return;
-      const bounds = surface?.getBoundingClientRect();
-      const above = anchor.top - Math.max(0, bounds?.top ?? 0);
-      const below = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight) - anchor.bottom;
-      const flip = above < 190 && below > above;
-      menu.toggleAttribute("data-below", flip);
-      // Allow for the trigger gap, edge inset and the popover's own border.
-      const border = menu.offsetHeight - menu.clientHeight;
-      const room = (flip ? below : above) - 16 - border;
-      menu.style.setProperty("--v2-route-room", `${Math.max(0, room)}px`);
-    };
-    position();
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(position) : null;
-    if (composer) observer?.observe(composer);
-    if (surface) observer?.observe(surface);
-    const scroller = menu.closest(".v2-new-conversation");
-    scroller?.addEventListener("scroll", position);
-    window.addEventListener("resize", position);
-    return () => {
-      observer?.disconnect();
-      scroller?.removeEventListener("scroll", position);
-      window.removeEventListener("resize", position);
-    };
-  }, [open]);
+  useComposerMenuPosition(menuRef, open);
 
   useLayoutEffect(() => {
     const menu = menuRef.current;

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Plus } from "lucide-react";
 import { useLocale } from "../../lib/locale";
+import { useComposerMenuPosition } from "../use-composer-menu-position";
 
 export interface ComposerAddAction {
   id: string;
@@ -28,6 +29,7 @@ export function V2ComposerAddMenu({ actions, disabled, triggerRef }: {
     if (restoreFocus) triggerRef.current?.focus();
     setOpen(false);
   };
+  useComposerMenuPosition(menuRef, open);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => {
     if (!open) return;

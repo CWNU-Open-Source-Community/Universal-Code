@@ -48,6 +48,26 @@ it("navigates with the keyboard, skips unavailable references, and invokes paste
   expect(screen.queryByRole("menu")).not.toBeInTheDocument(); expect(trigger).toHaveFocus();
 });
 
+it("uses the space below a high trigger and returns above it as the draft scrolls", () => {
+  const { container } = render(<div className="v2-product-surface">
+    <div className="v2-new-conversation"><Fixture /></div>
+  </div>);
+  const surface = container.querySelector(".v2-product-surface")!;
+  const scroller = container.querySelector(".v2-new-conversation")!;
+  const trigger = screen.getByRole("button", { name: "添加附件" });
+  fireEvent.click(trigger);
+  const menu = screen.getByRole("menu");
+  Object.defineProperty(menu, "offsetParent", { value: trigger.parentElement });
+  vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 48, 320, 280));
+  const anchor = vi.spyOn(trigger.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(8, 108, 30, 30));
+  fireEvent.resize(window);
+  expect(menu).toHaveAttribute("data-below");
+  anchor.mockReturnValue(new DOMRect(8, 250, 30, 30));
+  fireEvent.scroll(scroller);
+  expect(menu).not.toHaveAttribute("data-below");
+  expect(screen.getByRole("menuitem", { name: "添加图片或文件" })).toHaveFocus();
+});
+
 it("allows tabbing out and closes when editing elsewhere or when controls become disabled", async () => {
   const user = userEvent.setup(); const onSelect = vi.fn();
   const view = render(<Fixture onSelect={onSelect} />);
