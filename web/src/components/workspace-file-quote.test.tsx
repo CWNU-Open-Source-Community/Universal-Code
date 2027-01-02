@@ -14,14 +14,18 @@ function snapshot(path = "src/example.ts", digest = "a".repeat(64)): WorkspaceEx
     provenance: { version: "context_provenance.v1", source_kind: "workspace_file", source_ref: path,
       content_sha256: digest, instruction_authorized: false } };
 }
-function setup(outcome: WorkspaceQuoteResult = "added", file = snapshot()) {
+function jsonSnapshot(content: string) {
+  const bytes = new TextEncoder().encode(content).length;
+  return { ...snapshot("values.json"), content, returned_bytes: bytes, total_bytes: bytes, truncated: false, redaction_count: 0 };
+}
+function setup(outcome: WorkspaceQuoteResult = "added", file = snapshot(), initialLine?: number) {
   const client = { workspaceExplore: vi.fn().mockResolvedValue(file) } as unknown as APIClient;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const quote = vi.fn((_content: string) => outcome);
   const returned = vi.fn();
   const component = (runID = "actual-run", path = file.path) => <QueryClientProvider client={queryClient}>
     <p>Outside the file</p>
-    <WorkspaceExplorer client={client} workspaceID="actual-worktree" runID={runID} initialPath={path}
+    <WorkspaceExplorer client={client} workspaceID="actual-worktree" runID={runID} initialPath={path} initialLine={initialLine}
       onQuote={quote} onReturnToDraft={returned} />
   </QueryClientProvider>;
   return { ...render(component()), client, queryClient, quote, returned, component };
@@ -70,6 +74,31 @@ it("leaves unknown languages and oversized sources as plain text", async () => {
   const source = "const label = 'hello';";
   expect(highlightSourceLines(source, "plaintext")).toBeUndefined();
   expect(highlightSourceLines(source.padEnd(50_001), "typescript")).toBeUndefined();
+});
+
+it("keeps a long string colored when its literal span tags are source text", async () => {
+  const content = JSON.stringify("中文 🚀 " + "<span>".repeat(8193));
+  const { container } = setup("added", jsonSnapshot(content));
+  await waitFor(() => expect(container.querySelector(".hljs-string")?.textContent).toBe(content));
+});
+
+it("skips building a dense token tree while keeping the original lines, highlight and quote", async () => {
+  const highlight = vi.spyOn(await import("./workspace-highlight"), "highlightSourceLines");
+  const purifier: { sanitize(source: string, config: { RETURN_DOM_FRAGMENT: true }): DocumentFragment | null } = DOMPurify;
+  const sanitize = vi.spyOn(purifier, "sanitize").mockReturnValue(null);
+  const lines = ["[", '"English 中文 🚀",', "", "0,".repeat(8192) + "1", "]", ""];
+  const content = lines.join("\r\n");
+  const { container, quote } = setup("added", jsonSnapshot(content), 4);
+  await waitFor(() => expect(highlight).toHaveBeenCalled());
+  expect(sanitize.mock.calls.length).toBe(0);
+  const rows = container.querySelectorAll(".explorer-line-content");
+  expect(Array.from(rows, row => row.textContent).join("\n")).toBe(content);
+  expect(container.querySelector(".explorer-line-content span")).toBeNull();
+  expect(container.querySelector(".explorer-line-number.is-highlighted")).toHaveTextContent("4");
+  expect(rows[3].parentElement).toHaveClass("is-highlighted");
+  select(container, 2, 1, 4, 3);
+  fireEvent.click(screen.getByRole("button", { name: "Quote selected lines" }));
+  expect(quote.mock.calls[0][0]).toContain(lines.slice(1, 4).join("\r\n"));
 });
 
 it("renders the original source as text when the sanitizer returns no fragment", async () => {
