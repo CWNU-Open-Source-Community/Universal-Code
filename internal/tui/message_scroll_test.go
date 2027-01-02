@@ -349,3 +349,92 @@ func TestMessageScrollNoVisibleAnchorKeepsInteriorOffset(t *testing.T) {
 		}
 	}
 }
+
+func TestMessageScrollBoundsBetweenUnpaintedSnapshots(t *testing.T) {
+	history := func(first, last int) []session.Message {
+		var msgs []session.Message
+		for i := first; i <= last; i++ {
+			msgs = append(msgs, session.Message{ID: int64(i), Role: "user", Content: fmt.Sprintf("row-%02d", i)})
+		}
+		return msgs
+	}
+	for _, change := range []string{"remove unread", "invisible edit", "rewrap unread"} {
+		t.Run(change, func(t *testing.T) {
+			m := Model{width: 80, height: 10, focus: focusInput, messages: history(1, 10)}
+			m.ScrollMessages(100) // oldest rows 1/2/3
+			m.focus = focusTools  // layout hides the message pane
+			if m.layout().messages.rows != 0 {
+				t.Fatal("expected the message pane to be hidden")
+			}
+			poll := func(next []session.Message) {
+				m.retainMessageScroll(next)
+				m.messages = next // deliberately do not call renderMessages here
+			}
+			poll(history(6, 23)) // trim the whole old viewport and append in the same poll
+			if m.messageScroll != 15 {
+				t.Errorf("unpainted offset = %d, want 15", m.messageScroll)
+			}
+			next := history(6, 40)
+			switch change {
+			case "remove unread":
+				next = slices.Delete(next, 3, 4)
+			case "invisible edit":
+				next[3].Content += " "
+			case "rewrap unread":
+				next[3].Content = strings.Repeat("2️⃣-漢", 60)
+			}
+			for range 3 {
+				poll(next)
+			}
+			m.focus = focusInput
+			w, h := m.layout().messages.inner()
+			rows := strings.Split(m.renderMessages(w, h), "\n")[1:]
+			if !slices.Equal(rows, []string{"user: row-06", "user: row-07", "user: row-08"}) {
+				t.Fatalf("reveal showed %q; expected the first three surviving rows", rows)
+			}
+		})
+	}
+	// The replacement path must also bound offsets without a paint: the only
+	// surviving anchor can be too close to the new beginning, or absent.
+	for _, tc := range []struct {
+		name         string
+		scroll, want int
+		next         []session.Message
+	}{
+		{"partial anchor too close to start", 7, 11, append(history(3, 3), history(10, 22)...)},
+		{"sparse replacement fits", 4, 0, append(history(1, 1), history(9, 9)...)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Model{width: 80, height: 10, focus: focusInput, messages: history(1, 10)}
+			m.ScrollMessages(tc.scroll)
+			m.focus = focusTools
+			m.retainMessageScroll(tc.next)
+			if m.messageScroll != tc.want {
+				t.Fatalf("replacement offset = %d, want %d before paint", m.messageScroll, tc.want)
+			}
+		})
+	}
+	t.Run("shrunk history resumes following before repaint", func(t *testing.T) {
+		m := Model{width: 80, height: 10, focus: focusInput, messages: history(1, 10)}
+		m.ScrollMessages(100)
+		m.focus = focusTools
+		for _, next := range [][]session.Message{history(8, 10), history(8, 40)} {
+			m.retainMessageScroll(next)
+			m.messages = next
+		}
+		if m.messageScroll != 0 {
+			t.Fatalf("short intermediate history must restore bottom follow, got %d", m.messageScroll)
+		}
+	})
+	t.Run("resized before another snapshot", func(t *testing.T) {
+		m := Model{width: 24, height: 10, focus: focusInput, messages: history(1, 10)}
+		m.ScrollMessages(100)
+		m.width, m.height = 132, 40 // the old history now fits; do not paint at this size
+		next := history(1, 60)
+		m.retainMessageScroll(next)
+		m.messages = next
+		if m.messageScroll != 0 {
+			t.Fatalf("after resize the old history fits; new tail should be followed, got %d", m.messageScroll)
+		}
+	})
+}

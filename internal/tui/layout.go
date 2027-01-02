@@ -89,23 +89,61 @@ func (m *Model) layoutFor(focus focusArea) sessionLayout {
 	}
 }
 
-// messageScroll counts wrapped rows from the bottom. History is ordered by
-// durable ID. Only wrap the appended suffix when the reading anchor is intact.
+// messageViewport describes drawable content rows, excluding the pane title.
+// A scroll offset is always bounded for the snapshot and viewport that own it,
+// even if no paint happens between successive history updates.
+type messageViewport struct{ width, visible int }
+
+// bounded caps scroll against prefix plus a suffix whose rows are already
+// known. Each prefix message contributes at least one row. Only wrap it if
+// that lower bound does not yet prove the offset fits.
+func (v messageViewport) bounded(prefix []session.Message, suffixRows, scroll int) int {
+	if scroll == 0 || v.width < 1 || v.visible < 1 {
+		return scroll
+	}
+	rows := len(prefix) + suffixRows
+	for i := len(prefix) - 1; i >= 0 && rows-v.visible < scroll; i-- {
+		rows += len(wrappedMessageLines(prefix[i], v.width)) - 1
+	}
+	return min(scroll, max(0, rows-v.visible))
+}
+
 func (m *Model) retainMessageScroll(next []session.Message) {
-	if m.messageScroll == 0 || len(m.messages) == 0 {
-		return
+	if m.messageScroll == 0 {
+		return // Follow the live tail without inspecting history.
+	}
+	pane := m.layout().messages
+	if pane.rows == 0 {
+		pane = m.layoutFor(focusInput).messages // hidden on a short terminal
+	}
+	width, height := pane.inner()
+	v := messageViewport{width, height - 1}
+	if v != m.scrollViewport {
+		// Resizing a hidden pane may change the old anchor before it is used.
+		m.messageScroll = v.bounded(m.messages, 0, m.messageScroll)
+	}
+	m.scrollViewport = v
+	if m.messageScroll != 0 {
+		m.messageScroll = m.retainedMessageOffset(next, v)
+	}
+}
+
+// Histories are ordered by durable ID. A retained reading anchor can usually
+// be updated by comparing the old suffix and wrapping only the appended rows.
+func (m *Model) retainedMessageOffset(next []session.Message, v messageViewport) int {
+	if len(m.messages) == 0 {
+		return 0
 	}
 	last := m.messages[len(m.messages)-1].ID
 	if last <= 0 {
-		return
+		return v.bounded(next, 0, m.messageScroll)
 	}
 	start := len(next)
 	for start > 0 && next[start-1].ID > last {
 		start--
 	}
 	if start == 0 || next[start-1].ID < m.messages[0].ID {
-		m.messageScroll = 0 // empty or disjoint ID ranges
-		return
+		return 0 // empty or disjoint ID ranges
 	}
 	if next[start-1].ID != last {
 		// The old tail disappeared. Overlapping ranges alone do not imply
@@ -113,90 +151,84 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 		for i, j := 0, 0; i < len(m.messages) && j < start; {
 			switch {
 			case m.messages[i].ID == next[j].ID:
-				m.preserveVisibleMessage(next)
-				return
+				return m.visibleMessageOffset(next, v)
 			case m.messages[i].ID < next[j].ID:
 				i++
 			default:
 				j++
 			}
 		}
-		m.messageScroll = 0
-		return
+		return 0
 	}
-	// Keeping the old tail ID does not prove the rows below the reader are
-	// unchanged: a same-session replacement can drop or rewrap an interior
-	// message. Each message has at least one row, so at most scroll+1 tail
-	// messages cover the lowest visible row. Avoid rewrapping this suffix
-	// when its display inputs match; unchanged polls never count it twice.
-	for n := 0; n < len(m.messages) && n <= m.messageScroll; n++ {
-		if n >= start {
-			break // Every retained row matched; only an old prefix was trimmed.
-		}
-		old, cur := m.messages[len(m.messages)-1-n], next[start-1-n]
+	// Compare enough tail messages to cover the lowest visible row. Edits
+	// below it need a real anchor, not just the difference in message count.
+	limit := min(len(m.messages), start)
+	if start-v.visible >= m.messageScroll && m.messageScroll < limit {
+		limit = m.messageScroll + 1 // The prefix count already proves the offset fits.
+	}
+	matched := 0
+	for matched < limit {
+		old, cur := m.messages[len(m.messages)-1-matched], next[start-1-matched]
 		if old.ID != cur.ID || old.Role != cur.Role || old.Content != cur.Content {
-			m.preserveVisibleMessage(next)
-			return
+			if matched <= m.messageScroll {
+				return m.visibleMessageOffset(next, v)
+			}
+			break // Above the lowest visible row: only the upper bound can change.
 		}
+		matched++
 	}
-	if start == len(next) {
-		return
-	}
-	// On short terminals Tab can hide the pane while a poll is in flight.
-	width, _ := m.layoutFor(focusInput).messages.inner()
+	added := 0
 	for _, msg := range next[start:] {
-		m.messageScroll += len(wrappedMessageLines(msg, width))
+		added += len(wrappedMessageLines(msg, v.width))
 	}
+	scroll := m.messageScroll + added
+	if matched == len(m.messages) {
+		return scroll // All old rows survived; the old offset was in bounds.
+	}
+	return v.bounded(next[:start], added, scroll)
 }
 
 // A replaced history has a shared ID, but it need not be an ID the reader
 // could see. Keep a surviving visible row at its old screen position.
 // If the entire viewport predates the new first row, clamp to the start;
-// otherwise an unrelated replacement keeps the previous offset.
-func (m *Model) preserveVisibleMessage(next []session.Message) {
-	pane := m.layout().messages
-	if pane.rows == 0 {
-		pane = m.layoutFor(focusInput).messages // short terminal with the message pane hidden
+// otherwise an unrelated replacement keeps the previous (bounded) offset.
+func (m *Model) visibleMessageOffset(next []session.Message, v messageViewport) int {
+	if v.width < 1 || v.visible < 1 {
+		return m.messageScroll
 	}
-	width, height := pane.inner()
-	if width < 1 || height < 2 {
-		return
-	}
-
 	below, j := 0, len(next)-1
-	for i := len(m.messages) - 1; i >= 0 && below-m.messageScroll < height-1; i-- {
+	for i := len(m.messages) - 1; i >= 0 && below-m.messageScroll < v.visible; i-- {
 		msg := m.messages[i]
 		for j >= 0 && next[j].ID > msg.ID {
 			j--
 		}
 		if j < 0 {
-			// All remaining old IDs precede the new history. If the rows
-			// scanned so far were all below the viewport, even its lowest
-			// row was trimmed. Show the new beginning rather than jumping
-			// into the appended suffix when an unread message also changed.
+			// The entire old viewport was clipped; show the new beginning.
 			if below <= m.messageScroll {
 				total := 0
 				for _, retained := range next {
-					total += len(wrappedMessageLines(retained, width))
+					total += len(wrappedMessageLines(retained, v.width))
 				}
-				m.messageScroll = max(0, total-(height-1))
+				return max(0, total-v.visible)
 			}
-			return
+			break
 		}
-		rows := len(wrappedMessageLines(msg, width))
+		rows := len(wrappedMessageLines(msg, v.width))
 		if below+rows > m.messageScroll && next[j].ID == msg.ID {
-			// The anchor is the lowest visible row of this old message. Count
-			// its row from the start so edits that shorten it clamp to its end.
+			// Anchor the lowest visible row of this message from its start.
+			// A shorter replacement clamps that row to its own last row.
 			row := rows - 1 - max(0, m.messageScroll-below)
-			after := max(0, len(wrappedMessageLines(next[j], width))-1-row)
+			anchorRows := len(wrappedMessageLines(next[j], v.width))
+			laterRows := 0
 			for _, later := range next[j+1:] {
-				after += len(wrappedMessageLines(later, width))
+				laterRows += len(wrappedMessageLines(later, v.width))
 			}
-			m.messageScroll = max(0, after-max(0, below-m.messageScroll))
-			return
+			scroll := max(0, laterRows+max(0, anchorRows-1-row)-max(0, below-m.messageScroll))
+			return v.bounded(next[:j], anchorRows+laterRows, scroll)
 		}
 		below += rows
 	}
+	return v.bounded(next, 0, m.messageScroll)
 }
 
 func (m *Model) renderBody() string {

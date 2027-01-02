@@ -48,6 +48,7 @@ type Model struct {
 	callPaint          *callPaint
 	focus              focusArea
 	messageScroll      int
+	scrollViewport     messageViewport
 	selectedTool       int
 	toolScroll         int
 	activityView       activityView
@@ -728,6 +729,7 @@ func (m *Model) ScrollMessages(delta int) {
 		target = min(target, max(0, len(lines)-visible))
 	}
 	m.messageScroll = target
+	m.scrollViewport = messageViewport{width, height - 1}
 	m.status = fmt.Sprintf("message scroll: %d", m.messageScroll)
 }
 
@@ -1203,6 +1205,7 @@ func (m *Model) renderMessages(width int, height int) string {
 	messageLines := m.messageSuffix(width, visible, m.messageScroll)
 	// Rewrapping on resize can reduce the number of scrollable rows.
 	m.messageScroll = min(m.messageScroll, max(0, len(messageLines)-visible))
+	m.scrollViewport = messageViewport{width, visible}
 	lines := []string{m.messageTitle()}
 	lines = append(lines, windowFromBottom(messageLines, visible, m.messageScroll)...)
 	return strings.Join(lines, "\n")
