@@ -833,6 +833,7 @@ func (m *Manager) waitLoop(ctx context.Context, entry *sessionEntry) {
 
 type outputRing struct {
 	base uint64
+	head int // Physical index of the oldest byte. Zero until the window wraps.
 	data []byte
 }
 
@@ -842,17 +843,24 @@ func (r *outputRing) append(data []byte) {
 	}
 	if len(data) >= MaxTerminalOutputBytes {
 		r.base += uint64(len(r.data) + len(data) - MaxTerminalOutputBytes)
+		r.head = 0
 		r.data = append(r.data[:0],
 			data[len(data)-MaxTerminalOutputBytes:]...)
 		return
 	}
-	overflow := len(r.data) + len(data) - MaxTerminalOutputBytes
-	if overflow > 0 {
-		copy(r.data, r.data[overflow:])
-		r.data = r.data[:len(r.data)-overflow]
-		r.base += uint64(overflow)
+	if free := MaxTerminalOutputBytes - len(r.data); free > 0 {
+		n := min(free, len(data))
+		r.data = append(r.data, data[:n]...)
+		data = data[n:]
+		if len(data) == 0 {
+			return
+		}
 	}
-	r.data = append(r.data, data...)
+	// Once full, overwrite only the oldest bytes, wrapping at the end.
+	n := copy(r.data[r.head:], data)
+	copy(r.data, data[n:])
+	r.head = (r.head + len(data)) % MaxTerminalOutputBytes
+	r.base += uint64(len(data))
 }
 
 func (r *outputRing) next() uint64 {
@@ -874,11 +882,14 @@ func (r *outputRing) read(cursor uint64, maxBytes int) (
 		cursor = next
 	}
 	offset := int(cursor - r.base)
-	end := offset + maxBytes
-	if end > len(r.data) {
-		end = len(r.data)
+	count := min(maxBytes, len(r.data)-offset)
+	if count == 0 {
+		return nil, r.base, cursor, dropped
 	}
-	data := append([]byte(nil), r.data[offset:end]...)
+	start := (r.head + offset) % MaxTerminalOutputBytes
+	data := make([]byte, count)
+	n := copy(data, r.data[start:])
+	copy(data[n:], r.data)
 	return data, r.base, cursor + uint64(len(data)), dropped
 }
 
