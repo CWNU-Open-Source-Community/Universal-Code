@@ -152,6 +152,26 @@ describe("ThreadTranscript", () => {
     expect(merged[1]).toMatchObject({ run_id: "run-3", run_ordinal: 3 });
   });
 
+  it("does not replace a root preview with same-text commentary, branch history, or an invalid date", () => {
+    const live = snapshot();
+    live.items = [];
+    live.content_kind = "root_message";
+    live.text = "已整理";
+    live.call.started_at = "2026-03-01T12:00:00.1Z";
+    const body = item({ source: "model", kind: "model_update", activity_type: "message", stage: "result", verifiable: false,
+      detail: live.text, attempt_id: live.call.attempt_id, model_attempt: live.call.model_attempt, created_at: "2026-03-01T12:00:00.15Z" });
+    for (const wrong of [{ ...body, tool_round: 1 }, { ...body, tool_round: 2 },
+      { ...body, source_ref: "branch-assistant:older" }, { ...body, created_at: "2026-02-30T12:00:00Z" }]) {
+      for (const text of ["已", "已整理", "已整理完成", "已整理"]) {
+        expect(mergeThreadTranscriptItems([wrong], [], { ...live, text }, "live").some((row) => row.provisional)).toBe(true);
+      }
+    }
+    expect(mergeThreadTranscriptItems([{ ...body, attempt_id: undefined, model_attempt: undefined }], [], live, "live"))
+      .toEqual([expect.objectContaining({ id: body.id, provisional: false })]);
+    expect(mergeThreadTranscriptItems([{ ...body, tool_round: 1 }], [],
+      { ...live, content_kind: "tool_commentary", text: "different" }, "live")).toHaveLength(1);
+  });
+
   it("orders the text fallback by the actual time, including fractional seconds", () => {
     const live = snapshot();
     live.items = [];

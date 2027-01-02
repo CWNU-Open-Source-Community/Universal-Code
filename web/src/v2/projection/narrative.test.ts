@@ -655,7 +655,8 @@ describe("projectThreadNarrative", () => {
     visible: boolean, prepared = prepareThreadNarrative(rows)) {
     const live = { runId: reply.call.run_id, status: "live" as const, snapshot: reply };
     const full = projectThreadNarrative(rows, live);
-    expect(full.some((entry) => entry.kind === "assistant" && entry.provisional && entry.text === reply.text)).toBe(visible);
+    const liveID = `live-message:${reply.call.attempt_id}:${reply.call.model_attempt}:${reply.call.tool_round + 1}`;
+    expect(full.some((entry) => entry.id === liveID && entry.kind === "assistant" && entry.provisional && entry.text === reply.text)).toBe(visible);
     const incremental = projectLiveThreadNarrative(prepared, live);
     expect(incremental).toEqual(full);
     if (!visible) expect(incremental).toBe(prepared.entries);
@@ -671,6 +672,59 @@ describe("projectThreadNarrative", () => {
       for (const rows of [[invalid, dated], [dated, invalid]]) expectPreview(rows, reply, visible);
     }
     expectPreview([invalid], reply, true);
+  });
+
+  it("does not let unrelated saved progress confirm the root while its text grows", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "已整理" });
+    reply.call.started_at = "2026-08-29T00:00:01.1Z";
+    const saved = item({ id: "saved", canonical_id: "saved", detail: reply.text, verifiable: false,
+      attempt_id: reply.call.attempt_id, model_attempt: reply.call.model_attempt, created_at: "2026-08-29T00:00:01.15Z" });
+    const progress = { ...saved, id: "progress", canonical_id: "progress", tool_round: 1 };
+    for (const wrong of [progress, { ...progress, tool_round: 2 }, { ...progress, attempt_id: "another" },
+      { ...saved, source_ref: "branch-assistant:older" }, { ...saved, stage: "running" as const },
+      { ...saved, durable: false, provisional: true }]) {
+      const prepared = prepareThreadNarrative([wrong]);
+      for (const text of ["已", "已整理", "已整理完成", "已整理"]) {
+        expectPreview([wrong], { ...reply, text }, true, prepared);
+      }
+    }
+    const old = { ...saved, created_at: "2026-08-29T00:00:01.099999999Z" };
+    for (const rows of [[progress, old], [old, progress]]) expectPreview(rows, reply, true);
+    for (const rows of [[progress, saved], [saved, progress]]) expectPreview(rows, reply, false);
+    expectPreview([{ ...saved, attempt_id: undefined, model_attempt: undefined }], reply, false);
+    expectPreview([progress], { ...reply, content_kind: "tool_commentary", text: "updated commentary" }, false);
+  });
+
+  it("requires a real calendar timestamp to confirm a root body or its prefix", () => {
+    const reply = snapshot({ content_kind: "root_message", text: "New reply" });
+    const saved = item({ id: "saved", canonical_id: "saved", detail: reply.text, verifiable: false,
+      attempt_id: reply.call.attempt_id, model_attempt: reply.call.model_attempt });
+    for (const [invalid, start] of [
+      ["2026-02-30T12:00:00Z", "2026-03-01T12:00:00Z"],
+      ["2026-11-31T00:00:00Z", "2026-12-01T00:00:00Z"],
+      ["1900-02-29T01:00:00Z", "1900-03-01T00:00:00Z"],
+      ["2024-03-01", "2024-02-29T00:00:00Z"], ["1", "0001-01-01T00:00:00Z"],
+      ["2026-08-29T24:00:00Z", "2026-08-29T17:00:00Z"],
+      ["2026-08-29T00:00:00.1234567891Z", "2026-08-29T00:00:00Z"],
+    ]) {
+      reply.call.started_at = start;
+      for (const detail of [reply.text, reply.text + " continues"]) {
+        const bad = { ...saved, detail, created_at: invalid };
+        expectPreview([bad], reply, true);
+        expectPreview([bad, { ...bad, id: "valid", canonical_id: "valid", created_at: start }], reply, false);
+        reply.call.started_at = invalid;
+        expectPreview([{ ...saved, detail, created_at: "9999-12-31T23:59:59Z" }], reply, true);
+        reply.call.started_at = start;
+      }
+    }
+    for (const [start, at] of [
+      ["2000-02-29T00:00:00.100000000Z", "2000-02-29T01:00:00.100000001+01:00"],
+      ["0001-01-01T00:00:00Z", "0001-01-01T00:00:00Z"],
+      ["9999-12-31T23:59:59.999999999Z", "9999-12-31T23:59:59.999999999Z"],
+    ]) {
+      reply.call.started_at = start;
+      expectPreview([{ ...saved, created_at: at }], reply, false);
+    }
   });
 
   it("checks all matching-call bodies without borrowing a prefix from a different call or round", () => {
