@@ -86,6 +86,71 @@ func TestMessageWrapKeepsKeycapClusters(t *testing.T) {
 	}
 }
 
+func TestMessageWrapPreservesMarkOrigin(t *testing.T) {
+	const width = 40
+	prefix := "user: " + strings.Repeat("e", width-len("user: "))
+	for _, tc := range []struct {
+		name  string
+		input string
+		want  []string
+	}{
+		{"attached at boundary", strings.Repeat("e", width) + "\u0301q", []string{strings.Repeat("e", width) + "\u0301", "q"}},
+		{"break space", prefix + " \u0301q", []string{prefix, " \u0301q"}},
+		{"multiple spaces", prefix + "   \u0301q", []string{prefix, " \u0301q"}},
+		{"hard break", prefix + "\n\u0301q", []string{prefix, "\u0301q"}},
+		{"empty hard line", prefix + "\n\n\u0301q", []string{prefix, "", "\u0301q"}},
+		{"tab", prefix + "\t\u0301q", []string{prefix, "\u0301q"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := wrap(tc.input, width); !slices.Equal(got, tc.want) {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMessageWrapTracksPastDecoratedMultibyteSpace(t *testing.T) {
+	// Wrap can drop the modifier belonging to an earlier em space. Do not
+	// mistake that source modifier for the later mark on an ASCII space.
+	const input = "aaaa\u2003\u0301bbb \u0301q"
+	got := wrap(input, 4)
+	if len(got) < 2 || !slices.Equal(got[len(got)-2:], []string{"bbb", " \u0301q"}) {
+		t.Fatalf("wrong source origin after an em space: %q", got)
+	}
+}
+
+func TestMessageWrapKeepsRepeatedSourceGlyphs(t *testing.T) {
+	// Pure break spaces can disappear, but a decorated space is a real
+	// glyph. Comparing rows separately catches splitting a keycap or
+	// transferring a detached mark to another occurrence of the same base.
+	glyphs := func(rows []string) []string {
+		var out []string
+		for _, row := range rows {
+			for len(row) > 0 {
+				glyph, _ := ansi.FirstGraphemeCluster(row, ansi.GraphemeWidth)
+				if strings.TrimSpace(glyph) != "" {
+					out = append(out, glyph)
+				}
+				row = row[len(glyph):]
+			}
+		}
+		return out
+	}
+	for _, input := range []string{
+		"user: eeee\u0301q eeee \u0301q eeee\u0301q",
+		"user:  -q \u03012️⃣--aq",
+		"user: 船b👩🏽‍💻e\u03013️⃣--1️⃣",
+	} {
+		want := glyphs([]string{input})
+		for width := 2; width <= 40; width++ {
+			got := wrap(input, width)
+			if !slices.Equal(glyphs(got), want) {
+				t.Fatalf("width %d changed a source glyph: input=%q rows=%q", width, input, got)
+			}
+		}
+	}
+}
+
 func BenchmarkMessageWrap(b *testing.B) {
 	for _, tc := range []struct{ name, phrase string }{
 		{"paragraph", "A short row of words in plain text that wraps at spaces. "},

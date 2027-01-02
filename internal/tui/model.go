@@ -2104,13 +2104,47 @@ func wrapGraphemes(value string, width int) []string {
 		capacity = 1 + (len(wrapped)-1)/width
 	}
 	lines := make([]string, 0, capacity)
+	// Only correlate the soft rows with the source if a row starts with a
+	// mark. The same soft output can mean either "e\u0301" or "e \u0301" in the source.
+	sourcePos, checked, rawEnd := 0, 0, 0
 	for row := range strings.SplitSeq(wrapped, "\n") {
-		// The soft wrapper can move a keycap emoji's combining mark
-		// to the next row. Reflow that boundary as a whole grapheme.
+		rawEnd += len(row)
 		if r, _ := utf8.DecodeRuneInString(row); len(lines) > 0 && unicode.IsMark(r) {
-			row = lines[len(lines)-1] + row
-			lines = lines[:len(lines)-1]
+			origin, adjacent := -1, false
+			for raw := range strings.SplitSeq(wrapped[checked:rawEnd], "\n") {
+				start, end := softRowOffsets(value[sourcePos:], raw)
+				if start < 0 {
+					origin = -1
+					sourcePos = len(value) // No proven origin; never guess a join.
+					break
+				}
+				origin, adjacent = sourcePos+start, start == 0
+				sourcePos += end
+			}
+			checked = rawEnd + 1
+			if origin > 0 && sourcePos > origin {
+				prev, size := utf8.DecodeLastRuneInString(value[:origin])
+				glyph, _ := ansi.FirstGraphemeCluster(value[origin-size:], ansi.GraphemeWidth)
+				if len(glyph) > size {
+					switch {
+					case adjacent:
+						// Wrap can insert empty soft rows inside a single glyph.
+						last := len(lines) - 1
+						for last >= 0 && lines[last] == "" {
+							last--
+						}
+						if last >= 0 {
+							row = lines[last] + row
+							lines = lines[:last]
+						}
+					case !adjacent && prev == ' ':
+						// The discarded break space was the base of this mark.
+						row = " " + row
+					}
+				}
+			}
 		}
+		rawEnd++ // newline between soft rows
 		for len(row) > width {
 			end := messageLineEnd(row, width)
 			if end == len(row) {
@@ -2122,6 +2156,35 @@ func wrapGraphemes(value string, width int) []string {
 		lines = append(lines, row)
 	}
 	return lines
+}
+
+// softRowOffsets locates a soft row in the unconsumed source. Wrap omits
+// break whitespace; for a multibyte breakable space it emits at most the
+// space rune, not the rest of that whitespace grapheme.
+func softRowOffsets(source, row string) (start, end int) {
+	start = -1
+	for len(row) > 0 {
+		if end == len(source) {
+			return -1, end
+		}
+		r, n := utf8.DecodeRuneInString(source[end:])
+		step := n
+		space := r != '\u00a0' && unicode.IsSpace(r)
+		if space && r >= utf8.RuneSelf {
+			glyph, _ := ansi.FirstGraphemeCluster(source[end:], ansi.GraphemeWidth)
+			step = len(glyph)
+		}
+		if strings.HasPrefix(row, source[end:end+n]) {
+			if start < 0 {
+				start = end
+			}
+			row = row[n:]
+		} else if !space {
+			return -1, end
+		}
+		end += step
+	}
+	return max(0, start), end
 }
 
 // messageLineEnd returns a byte boundary between whole graphemes. For
