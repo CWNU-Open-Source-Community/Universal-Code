@@ -1,5 +1,6 @@
 import type { AgentGraphView, AgentNodeView, PublicModelStreamSnapshot, RunView, ThreadDetailView,
   ThreadExecutionView, ThreadTranscriptItemView } from "../../api/types";
+import { compareTimestamps } from "../../lib/compare-timestamps";
 import type { PublicModelStreamStatus } from "../../hooks/use-public-model-stream";
 
 export interface ExecutionCompanion {
@@ -65,14 +66,6 @@ function rootState(execution?: ThreadExecutionView, cancelRequested = false): Co
     case "idle": return execution.last_turn_interrupted ? "interrupted" : "idle";
     default: return "unknown";
   }
-}
-
-function compareTimestamps(left: string, right: string) {
-  const millis = Date.parse(left) - Date.parse(right);
-  if (millis !== 0) return millis;
-  // Go can emit multiple events within a millisecond. Date.parse discards those digits.
-  const fraction = (value: string) => Number((/\.(\d+)/.exec(value)?.[1] ?? "").padEnd(9, "0"));
-  return fraction(left) - fraction(right);
 }
 
 function currentAttempt(node?: AgentNodeView, latest?: ThreadTranscriptItemView) {

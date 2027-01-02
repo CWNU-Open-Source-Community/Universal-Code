@@ -1,5 +1,7 @@
 import type { LocaleText } from "../../lib/locale";
 import type { PublicModelStreamSnapshot, ThreadTranscriptItemView } from "../../api/types";
+import { compareTimestamps } from "../../lib/compare-timestamps";
+import { confirmsAtOrAfter, isConfirmationTimestamp, isSavedRootMessage } from "../../lib/transcript-confirmation";
 import { localUIMessage } from "../../lib/local-ui-message";
 import type { PublicModelStreamStatus } from "../../hooks/use-public-model-stream";
 import { validImageAttachments, type WorkspaceImageAttachment } from "../../api/image-attachments";
@@ -153,8 +155,9 @@ interface LiveTranscriptContext {
   identities: Set<string>;
   runOrdinals: Map<string, number>;
   nextRunOrdinal: number;
-  modelRounds: Set<string>;
-  modelTextTimes: Map<string, string>;
+  commentaryRounds: Set<string>;
+  rootMessages: Map<string, ThreadTranscriptActivityItem[]>;
+  modelTextTimes: Map<string, { root?: string; other?: string }>;
   activeTasks: Map<string, NarrativeTask>;
 }
 
@@ -185,7 +188,7 @@ function orderTranscript(items: ThreadTranscriptActivityItem[]) {
     const timeByRow = new Map<ThreadTranscriptActivityItem, number>();
     items.forEach((item, i) => timeByRow.set(item, times[i]));
     const ordered = [...items].sort((a, b) => compareTranscriptItems(a, b, timeByRow.get(a)!, timeByRow.get(b)!));
-    return { ordered, latest: items[latest] };
+    return { ordered, latest: items[latest], needsNativeMerge: true };
   }
   const ordered = items.map((_, i) => i).sort(compare).map((i) => items[i]);
   return { ordered, latest: items[latest] };
@@ -193,12 +196,12 @@ function orderTranscript(items: ThreadTranscriptActivityItem[]) {
 
 /** Index durable identities once, independently of the model's changing output. */
 export function prepareThreadNarrative(transcript: ThreadTranscriptActivityItem[], t: LocaleText = (chinese) => chinese) {
-  const { ordered, latest } = orderTranscript(transcript);
+  const { ordered, latest, needsNativeMerge } = orderTranscript(transcript);
   return {
     transcript, t,
     entries: projectOrderedNarrative(transcript, ordered, t),
     context: liveTranscriptContext(transcript),
-    latest,
+    latest, needsNativeMerge,
   };
 }
 
@@ -233,7 +236,10 @@ export function projectLiveThreadNarrative(prepared: ReturnType<typeof prepareTh
   if (!provisional.length) return prepared.entries;
   // An earlier stream can split a durable group. Compute the exact order
   // once before reusing it for consecutive text updates of that same call.
-  if (prepared.latest && provisional.some((item) => compareTranscriptItems(item, prepared.latest!) < 0)) {
+  // A malformed durable timestamp makes the comparator non-total: comparing only
+  // the latest row cannot prove that appending is equivalent to native sort.
+  if (prepared.needsNativeMerge ||
+    (prepared.latest && provisional.some((item) => compareTranscriptItems(item, prepared.latest!) < 0))) {
     const entries = projectThreadNarrative(prepared.transcript, live, t);
     if (message && !prepared.context.identities.has(message.id)) {
       const index = entries.findIndex((row) => row.id === message.id);
@@ -620,6 +626,39 @@ function toolLifecycleStageRank(stage: ThreadTranscriptItemView["stage"]): numbe
   }
 }
 
+function savedModelMessageMatches(context: LiveTranscriptContext, snapshot: PublicModelStreamSnapshot,
+  text: string, expectedRound: number): boolean {
+  // Tool commentary has a one-based round. A saved root reply inherits the
+  // producing call's attempt IDs but no round, and can arrive before the last poll.
+  const { run_id, attempt_id, model_attempt, started_at } = snapshot.call;
+  if (snapshot.content_kind !== "root_message") {
+    return context.commentaryRounds.has(JSON.stringify([run_id, attempt_id, model_attempt, expectedRound]));
+  }
+  if (!text) return false;
+  const candidates = context.rootMessages.get(JSON.stringify([run_id, attempt_id, model_attempt]));
+  return candidates?.some((saved) => {
+    const detail = saved.detail?.trim();
+    if (!detail) return false;
+    // runactivity.cleanDetail limits the saved text to 4,096 Unicode code points.
+    const matches = (!snapshot.message_complete && detail.startsWith(text)) ||
+      (detail.length >= 4_096 && detail.length <= 8_192 && detail.endsWith("…") &&
+        Array.from(detail).length === 4_096 && text.startsWith(detail.slice(0, -1)));
+    return matches && confirmsAtOrAfter(saved.created_at, started_at);
+  }) ?? false;
+}
+
+function savedTextMatches(context: LiveTranscriptContext, snapshot: PublicModelStreamSnapshot, text: string) {
+  if (!text) return false;
+  const { run_id, started_at } = snapshot.call;
+  const times = context.modelTextTimes.get(JSON.stringify([run_id, text]));
+  if (!times || !isConfirmationTimestamp(started_at)) return false;
+  // Unlike a root preview, older commentary still permits the legacy same-run
+  // text fallback. Canonical ID and the commentary's own round take priority.
+  return (times.root !== undefined && compareTimestamps(times.root, started_at) >= 0) ||
+    (snapshot.content_kind !== "root_message" && times.other !== undefined &&
+      compareTimestamps(times.other, started_at) >= 0);
+}
+
 function projectLiveTranscriptItems(context: LiveTranscriptContext,
   snapshot: PublicModelStreamSnapshot,
   liveStatus: PublicModelStreamStatus, t: LocaleText): ThreadTranscriptActivityItem[] {
@@ -632,19 +671,17 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
   const projected: ThreadTranscriptActivityItem[] = [];
   const candidate = context.activeTasks.get(snapshot.call.run_id);
   // A delayed old stream must not become progress for a newer user input.
-  const activeTask = candidate?.startedAt && Date.parse(snapshot.call.started_at) >= Date.parse(candidate.startedAt)
+  const activeTask = candidate?.startedAt && compareTimestamps(snapshot.call.started_at, candidate.startedAt) >= 0
     ? candidate : undefined;
   const taskFields = activeTask ? { task: narrativeTaskSource(activeTask) } : {};
   const text = snapshot.text.trim();
   const messageItem = snapshot.items.find((item) => item.type === "message");
   const messageIdentity = messageItem?.id ??
     `live-message:${snapshot.call.attempt_id}:${snapshot.call.model_attempt}:${expectedRound}`;
-  const commentaryConfirmed = (messageItem ? snapshotItemIsDurable(messageItem, knownIdentities) : false) ||
-    context.modelRounds.has(JSON.stringify([snapshot.call.run_id, snapshot.call.attempt_id,
-      snapshot.call.model_attempt, expectedRound])) ||
-    (Boolean(text) && (context.modelTextTimes.get(JSON.stringify([snapshot.call.run_id, text])) ?? "") >=
-      snapshot.call.started_at);
-  if (text && !commentaryConfirmed) {
+  const messageConfirmed = (messageItem ? snapshotItemIsDurable(messageItem, knownIdentities) : false) ||
+    savedModelMessageMatches(context, snapshot, text, expectedRound) ||
+    savedTextMatches(context, snapshot, text);
+  if (text && !messageConfirmed) {
     projected.push({
       ...taskFields, version: "thread_transcript.v1",
       id: `live-message:${snapshot.call.attempt_id}:${snapshot.call.model_attempt}:${expectedRound}`,
@@ -710,8 +747,9 @@ function projectLiveTranscriptItems(context: LiveTranscriptContext,
 function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): LiveTranscriptContext {
   const identities = new Set<string>();
   const runOrdinals = new Map<string, number>();
-  const modelRounds = new Set<string>();
-  const modelTextTimes = new Map<string, string>();
+  const commentaryRounds = new Set<string>();
+  const rootMessages = new Map<string, ThreadTranscriptActivityItem[]>();
+  const modelTextTimes: LiveTranscriptContext["modelTextTimes"] = new Map();
   let maxRunOrdinal = 0;
   for (const item of transcript) {
     if (!runOrdinals.has(item.run_id)) runOrdinals.set(item.run_id, item.run_ordinal);
@@ -721,9 +759,26 @@ function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): Live
       if (identity) identities.add(identity);
     }
     if (item.source === "model") {
-      modelRounds.add(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]));
-      const key = JSON.stringify([item.run_id, item.detail?.trim()]);
-      if (item.created_at > (modelTextTimes.get(key) ?? "")) modelTextTimes.set(key, item.created_at);
+      const root = isSavedRootMessage(item);
+      if (item.tool_round != null) {
+        commentaryRounds.add(JSON.stringify([item.run_id, item.attempt_id, item.model_attempt, item.tool_round]));
+      } else if (root) {
+        // Call identifiers identify a group, not an individual saved body.
+        const callKey = JSON.stringify([item.run_id, item.attempt_id, item.model_attempt]);
+        const candidates = rootMessages.get(callKey);
+        if (candidates) candidates.push(item);
+        else rootMessages.set(callKey, [item]);
+      }
+      const text = item.detail?.trim();
+      if (text && isConfirmationTimestamp(item.created_at)) {
+        const key = JSON.stringify([item.run_id, text]);
+        const scope = root ? "root" : "other";
+        const times = modelTextTimes.get(key);
+        if (!times) modelTextTimes.set(key, { [scope]: item.created_at });
+        else if (times[scope] === undefined || compareTimestamps(item.created_at, times[scope]) > 0) {
+          times[scope] = item.created_at;
+        }
+      }
     }
   }
   const activeTasks = new Map<string, NarrativeTask>();
@@ -733,7 +788,7 @@ function liveTranscriptContext(transcript: ThreadTranscriptActivityItem[]): Live
     if (activeTasks.has(task.runId)) { activeTasks.delete(task.runId); ambiguousRuns.add(task.runId); }
     else activeTasks.set(task.runId, task);
   }
-  return { identities, runOrdinals, nextRunOrdinal: maxRunOrdinal + 1, modelRounds, modelTextTimes, activeTasks };
+  return { identities, runOrdinals, nextRunOrdinal: maxRunOrdinal + 1, commentaryRounds, rootMessages, modelTextTimes, activeTasks };
 }
 
 function snapshotItemIsDurable(item: PublicModelStreamSnapshot["items"][number],
