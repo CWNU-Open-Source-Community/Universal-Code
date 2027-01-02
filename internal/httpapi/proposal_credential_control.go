@@ -9,6 +9,7 @@ import (
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/apperror"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 )
 
 const (
@@ -18,6 +19,11 @@ const (
 	FileEditRevertProposalPathTemplate   = "/api/v1/runs/{run_id}/file-edits/{source_edit_id}/revert-proposal"
 	ProviderCredentialsPath              = "/api/v1/models/credentials"
 	ProviderCredentialPathTemplate       = "/api/v1/models/credentials/{provider}"
+
+	// A single UTF-8 byte can expand to six bytes in JSON (\u00XX). Reserve
+	// the usual control budget for the envelope, version and source handle.
+	// The proposal service still checks the decoded draft against MaxContentBytes.
+	maxFileEditProposalBodyBytes = 6*fileedit.MaxContentBytes + MaxControlRequestBodyBytes
 )
 
 type FileEditProposalController interface {
@@ -209,7 +215,7 @@ func (a *API) serveFileEditProposalControl(writer http.ResponseWriter,
 		a.writeError(writer, requestID, err, 0)
 		return
 	}
-	body, err := readStrictControlBody(request, label)
+	body, err := readStrictControlBodyWithLimit(request, label, maxFileEditProposalBodyBytes)
 	if err != nil {
 		a.writeError(writer, requestID, err, runOperationErrorStatus(err))
 		return

@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -10,6 +13,7 @@ import (
 
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/application"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/credential"
+	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/fileedit"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/policy"
 	"github.com/CWNU-Open-Source-Community/Universal-Code/internal/rootfs"
 )
@@ -117,6 +121,72 @@ func TestFileEditProposalHTTPRequiresGoSourceAndNeverWritesFile(t *testing.T) {
 	staleReissue := performSessionMessageRequest(t, api, http.MethodGet,
 		reissuePath, testAccessToken, "", "", nil)
 	assertAPIError(t, staleReissue, http.StatusConflict, "CONFLICT")
+}
+
+func TestFileEditProposalHTTPBodyLimits(t *testing.T) {
+	fixture := newAPIFixture(t)
+	const name = "proposal-size.txt"
+	const original = "original\n"
+	path := filepath.Join(fixture.workspace.RootPath, name)
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service := application.NewFileEditProposalService(fixture.store, policy.NewDefaultChecker())
+	api, err := New(fixture.store, Config{AccessToken: testAccessToken, ControlToken: testControlToken,
+		FileEditProposalEnabled: true, FileEditProposalController: service, AppVersion: "proposal-size-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := service.IssueSource(t.Context(), fixture.run.ID, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/v1/runs/" + fixture.run.ID
+	encode := func(text string) []byte {
+		t.Helper()
+		body, err := json.Marshal(FileEditProposalRequestView{
+			Version: application.FileEditProposalProtocolVersion, SourceHandle: source.Handle, ProposedText: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+
+	// Neither an oversized envelope nor a decoded draft one byte over the UTF-8
+	// limit should consume the source. Check both known and streamed lengths.
+	oversized := strings.Repeat(" ", maxFileEditProposalBodyBytes+1)
+	for _, body := range []io.Reader{strings.NewReader(oversized), io.NopCloser(strings.NewReader(oversized))} {
+		response := performSessionMessageRequest(t, api, http.MethodPost, base+"/file-edit-proposals",
+			testControlToken, "", "application/json", body)
+		assertAPIError(t, response, http.StatusRequestEntityTooLarge, "RESOURCE_EXHAUSTED")
+	}
+	t.Run("one byte over decoded limit", func(t *testing.T) {
+		over := encode(strings.Repeat("x", fileedit.MaxContentBytes-len("界")+1) + "界")
+		response := performSessionMessageRequest(t, api, http.MethodPost, base+"/file-edit-proposals",
+			testControlToken, "", "application/json", bytes.NewReader(over))
+		assertAPIError(t, response, http.StatusBadRequest, "INVALID_ARGUMENT")
+	})
+
+	// encoding/json expands each '<' to six bytes. The saved proposal must
+	// round-trip at the full decoded limit, including a final multibyte rune.
+	proposed := strings.Repeat("<", fileedit.MaxContentBytes-len("界")) + "界"
+	response := performSessionMessageRequest(t, api, http.MethodPost, base+"/file-edit-proposals",
+		testControlToken, "", "application/json", bytes.NewReader(encode(proposed)))
+	var result FileEditProposalView
+	decodeDataStatus(t, response, http.StatusAccepted, &result)
+	if result.FileWritten || !result.ApprovalRequired || result.Edit.Status != "proposed" {
+		t.Fatal("large file edit bypassed proposal review")
+	}
+	recovery := performSessionMessageRequest(t, api, http.MethodGet,
+		base+"/file-edit-proposal-recovery/"+result.Edit.ID, testAccessToken, "", "", nil)
+	var recovered FileEditProposalRecoveryView
+	decodeDataStatus(t, recovery, http.StatusOK, &recovered)
+	if recovered.OriginalContent != original || recovered.ProposedContent != proposed || recovered.Stale {
+		t.Fatal("recovered proposal did not match the complete draft")
+	}
+	if content, err := os.ReadFile(path); err != nil || string(content) != original {
+		t.Fatalf("workspace file changed on proposal, read error: %v", err)
+	}
 }
 
 func TestProviderCredentialHTTPNeverReturnsPlaintext(t *testing.T) {
