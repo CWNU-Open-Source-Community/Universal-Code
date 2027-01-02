@@ -13,7 +13,7 @@ import (
 
 // The frozen full-width history from 26d6dd53246ab3bba2a93e7d0be59d43337366bf
 // is the oracle for exact edit ordering (not just minimal edit distance).
-// It shares the unchanged splitting, common-line, and rendering helpers.
+// Keep the original common-line check independent of the fast paths.
 func fullWidthTraceLineEdits(ctx context.Context, before, after string) ([]diffLine, bool) {
 	if strings.Count(before, "\n") > MaxDiffLines || strings.Count(after, "\n") > MaxDiffLines {
 		return nil, false
@@ -31,7 +31,7 @@ func fullWidthTraceLineEdits(ctx context.Context, before, after string) ([]diffL
 	}
 	x, y := a[prefix:len(a)-suffix], b[prefix:len(b)-suffix]
 	var middle []diffLine
-	if !hasCommonLine(x, y) {
+	if !fullWidthTraceHasCommonLine(x, y) {
 		for _, line := range x {
 			middle = append(middle, diffLine{'-', line})
 		}
@@ -57,6 +57,19 @@ func fullWidthTraceLineEdits(ctx context.Context, before, after string) ([]diffL
 		result = append(result, diffLine{' ', line})
 	}
 	return result, true
+}
+
+func fullWidthTraceHasCommonLine(a, b []string) bool {
+	seen := make(map[string]struct{}, len(a))
+	for _, line := range a {
+		seen[line] = struct{}{}
+	}
+	for _, line := range b {
+		if _, ok := seen[line]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func fullWidthTraceMyers(ctx context.Context, a, b []string) ([]diffLine, bool) {
@@ -142,10 +155,15 @@ func assertCompactLineTrace(t *testing.T, before, after string, cancelAt int) {
 	t.Helper()
 	reference := &traceCheckContext{Context: context.Background(), cancelAt: cancelAt}
 	candidate := &traceCheckContext{Context: context.Background(), cancelAt: cancelAt}
+	// The candidate probes Err once at entry. Keep cancelAt mapped to the
+	// same Myers or final poll in the frozen oracle and the candidate.
+	if cancelAt > 0 {
+		candidate.cancelAt++
+	}
 	want, wantOK := fullWidthTraceLineEdits(reference, before, after)
 	got, gotOK := lineEdits(candidate, before, after)
-	if gotOK != wantOK || !reflect.DeepEqual(got, want) || reference.calls != candidate.calls {
-		t.Fatalf("trace mismatch before/after bytes %d/%d cancelAt %d complete got/want=%t/%t cancellation checks got/want=%d/%d", len(before), len(after), cancelAt, gotOK, wantOK, candidate.calls, reference.calls)
+	if gotOK != wantOK || !reflect.DeepEqual(got, want) || reference.calls+1 != candidate.calls {
+		t.Fatalf("trace mismatch before/after bytes %d/%d cancelAt %d complete got/want=%t/%t cancellation checks got/want=%d/%d", len(before), len(after), cancelAt, gotOK, wantOK, candidate.calls, reference.calls+1)
 	}
 	if gotOK {
 		for _, limit := range []int{71, MaxDiffPatchBytes} {

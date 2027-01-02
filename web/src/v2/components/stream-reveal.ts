@@ -22,10 +22,11 @@ export function rehypeStreamReveal({ start }: { start: number }) {
           // Entities and escapes change source offsets. Do not replay older text
           // when its rendered value cannot be split at the source boundary.
           if (node.value !== source.slice(from, to)) return [node];
-          cut = node.value.length;
-          for (const segment of graphemes.segment(node.value)) {
-            if (segment.index >= start - from) { cut = segment.index; break; }
-          }
+          // The last previously visible UTF-16 unit may now belong to a
+          // longer grapheme. Reveal only what follows that whole grapheme.
+          const previous = graphemes.segment(node.value).containing(start - from - 1);
+          if (!previous) return [node];
+          cut = previous.index + previous.segment.length;
         }
         if (cut === node.value.length) return [node];
         const prefix: Text[] = cut ? [{ type: "text", value: node.value.slice(0, cut) }] : [];
