@@ -1815,8 +1815,20 @@ describe("V2Conversation", () => {
       await user.click(within(dock).getByRole("button", { name: "退出完整视图" }));
 
       // Closing the terminal tab keeps terminalSessionID alive for reattachment when reopened.
-      await user.click(within(dock).getByRole("button", { name: "关闭标签 终端" }));
-      expect(within(dock).queryByRole("tab", { name: "终端" })).not.toBeInTheDocument();
+      const frames: FrameRequestCallback[] = [];
+      const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+      try {
+        const close = within(dock).getByRole("button", { name: "关闭标签 终端" });
+        close.focus();
+        fireEvent.click(close);
+        expect(within(dock).queryByRole("tab", { name: "终端" })).not.toBeInTheDocument();
+        expect(within(dock).getByRole("tab", { name: "index.ts" })).toHaveFocus();
+        // Start editing before the browser paints the new tab strip.
+        const search = within(dock).getByRole("searchbox", { name: "搜索工作区证据" });
+        search.focus();
+        act(() => frames.splice(0).forEach((callback) => callback(0)));
+        expect(search).toHaveFocus();
+      } finally { frame.mockRestore(); }
       await user.click(within(headerNav).getByRole("button", { name: "终端" }));
       expect(within(dock).getByTestId("user-terminal-panel")).toHaveAttribute("data-session-id", "sess-created");
 

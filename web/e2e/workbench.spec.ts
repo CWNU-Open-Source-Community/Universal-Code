@@ -1387,6 +1387,47 @@ async function closeFilesKeepingDraft(page: Page) {
   await expect(page.locator(".v2-workbench-slot")).toBeHidden();
 }
 
+test("closing a duplicate file tab preserves the surviving Monaco editor and its selection", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await connect(page);
+  await importProject(page);
+  await submitRead(page);
+  await openFiles(page);
+  const editor = await editReadme(page);
+  await addFileTab(page);
+  await page.getByRole("tabpanel").getByRole("button", { name: /^README\.md/u }).click();
+  await page.getByRole("button", { name: "编辑提案", exact: true }).click();
+  await expect(page.locator(".file-proposal-editor .monaco-editor")).toHaveCount(2);
+
+  const input = editor.getByRole("textbox", { name: "Editor content", exact: true });
+  const lines = editor.locator(".view-lines");
+  await input.focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("DraftA");
+  await expect(lines).toContainText("DraftA");
+  await page.keyboard.press("Shift+Home");
+  await page.getByRole("tab", { name: "README.md", exact: true }).first().hover();
+  await page.getByRole("button", { name: "关闭标签 README.md", exact: true }).first().click();
+  await keepDraft(page);
+  await expect(page.getByRole("tab", { name: "README.md", exact: true })).toHaveCount(1);
+  await expect(lines).toContainText("DraftA");
+
+  await input.focus();
+  await page.keyboard.insertText("DraftB");
+  await expect(lines).toContainText("DraftB");
+  await expect(lines).not.toContainText("DraftA");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(lines).toContainText("DraftA");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(lines).toContainText("DraftB");
+  await editor.getByRole("button", { name: "关闭文件提案编辑器" }).click();
+  await keepDraft(page);
+  await expect(page.locator(".file-proposal-editor .monaco-editor")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("manual file draft survives file switches, panel close and a browser reload", async ({ page }, info) => {
   const timings: Timing[] = [];
   try {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Editor from "@monaco-editor/react";
 import { Check, FileDiff, LoaderCircle, Pencil, RefreshCw, X } from "lucide-react";
@@ -27,6 +27,8 @@ export function FileProposalEditor({ client, runID, source, onClose, tools }: {
 function FileProposalSession({ client, runID, source, onClose, tools }: Parameters<typeof FileProposalEditor>[0]) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
+  // Tabs share a draft, but each Monaco wrapper disposes its own model on unmount.
+  const modelID = useId();
   const [activeSource, setActiveSource] = useState(source);
   const recovery = useFileEditDraft(runID, activeSource);
   const leave = useFileEditLeave();
@@ -125,7 +127,7 @@ function FileProposalSession({ client, runID, source, onClose, tools }: Paramete
         }}
         options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
           readOnly: mutation.isPending, renderWhitespace: "selection", scrollBeyondLastLine: false, tabSize: 2, wordWrap: "off" }}
-        path={`proposal://${runID}/${activeSource.content_sha256}/${activeSource.path}`}
+        path={`proposal://${runID}/${activeSource.content_sha256}/${modelID}/${activeSource.path}`}
         theme={monacoTheme} value={draft} /> :
         <FileProposalDiff language={language} modified={draft} original={activeSource.content}
           options={{ automaticLayout: true, fontFamily: 'var(--universal-code-font-mono, "JetBrains Mono", Consolas, monospace)', fontSize: 14, lineHeight: 22, padding: { top: 8, bottom: 8 }, letterSpacing: 0, minimap: { enabled: false },
