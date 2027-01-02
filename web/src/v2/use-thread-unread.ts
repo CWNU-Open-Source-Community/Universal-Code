@@ -33,14 +33,25 @@ function threadState(state: ReadState, id: string): ThreadReadState {
   return Object.hasOwn(state.threads, id) ? state.threads[id] : emptyThread;
 }
 
-function changeThread(state: ReadState, id: string, change: (current: ThreadReadState) => ThreadReadState): ReadState {
-  const current = threadState(state, id);
-  const next = change(current);
-  if (next === current) return state;
-  const threads = { ...state.threads };
-  if (!next.pending.length && !next.seen.length && !next.manualUnread) delete threads[id];
-  else threads[id] = next;
-  return { ...state, threads };
+type ThreadChange = (current: ThreadReadState) => ThreadReadState;
+
+function changeThreads(state: ReadState, apply: (edit: (id: string, change: ThreadChange) => void) => void): ReadState {
+  let next = state;
+  apply((id, change) => {
+    const current = threadState(next, id);
+    const thread = change(current);
+    if (thread === current) return;
+    // A page may touch up to 100 replies. Copy the index once, on its first
+    // change, while applying events in feed order and retaining the old checkpoint.
+    if (next === state) next = { ...state, threads: { ...state.threads } };
+    if (!thread.pending.length && !thread.seen.length && !thread.manualUnread) delete next.threads[id];
+    else next.threads[id] = thread;
+  });
+  return next;
+}
+
+function changeThread(state: ReadState, id: string, change: ThreadChange): ReadState {
+  return changeThreads(state, (edit) => edit(id, change));
 }
 
 export type V2ReplyReading = {
@@ -52,8 +63,9 @@ export type V2ReplyReading = {
 export function useV2ThreadUnread(client: APIClient, scopeID: string | undefined) {
   const recovery = useV2RecoveryStore();
   const [stored, setStored] = useV2PersistentState<unknown>(storageKey, emptyState);
-  const valid = validState(stored);
-  const state = valid ? stored : emptyState;
+  const validated = useMemo(() => validState(stored) ? stored : null, [stored]);
+  const valid = validated !== null;
+  const state = validated ?? emptyState;
   const current = useRef(state);
   current.current = state;
   const [error, setError] = useState(false);
@@ -99,17 +111,19 @@ export function useV2ThreadUnread(client: APIClient, scopeID: string | undefined
           if (response.has_more && response.cursor === before.cursor) throw new Error("Reply cursor did not advance");
           update((latest) => {
             if (latest.cursor !== before.cursor) return latest;
-            let next = latest;
-            for (const item of response.items) next = changeThread(next, item.thread_id, (thread) => {
-              if (thread.seen.includes(item.message_id)) return { ...thread, seen: thread.seen.filter((id) => id !== item.message_id) };
-              return thread.pending.includes(item.message_id) ? thread : { ...thread, pending: [...thread.pending, item.message_id] };
-            });
-            if (!response.has_more) for (const [id, previous] of Object.entries(before.threads)) {
-              if (previous.seen.length) next = changeThread(next, id, (thread) => {
-                const seen = thread.seen.filter((messageID) => !previous.seen.includes(messageID));
-                return seen.length === thread.seen.length ? thread : { ...thread, seen };
+            const next = changeThreads(latest, (edit) => {
+              for (const item of response.items) edit(item.thread_id, (thread) => {
+                if (thread.seen.includes(item.message_id)) return { ...thread, seen: thread.seen.filter((id) => id !== item.message_id) };
+                return thread.pending.includes(item.message_id) ? thread : { ...thread, pending: [...thread.pending, item.message_id] };
               });
-            }
+              if (!response.has_more) for (const [id, previous] of Object.entries(before.threads)) {
+                if (previous.seen.length) edit(id, (thread) => {
+                  const prior = new Set(previous.seen);
+                  const seen = thread.seen.filter((messageID) => !prior.has(messageID));
+                  return seen.length === thread.seen.length ? thread : { ...thread, seen };
+                });
+              }
+            });
             return next.cursor === response.cursor ? next : { ...next, cursor: response.cursor };
           });
           setError(false);
@@ -157,10 +171,13 @@ export function useV2ThreadUnread(client: APIClient, scopeID: string | undefined
   const observe = useCallback((id: string, messageIDs: string[]) => {
     if (!messageIDs.length) return;
     update((value) => changeThread(value, id, (thread) => {
-      const read = new Set(messageIDs);
-      const pending = thread.pending.filter((messageID) => !read.has(messageID));
-      const seen = [...thread.seen, ...messageIDs.filter((messageID) => !thread.pending.includes(messageID) && !thread.seen.includes(messageID))];
-      return pending.length === thread.pending.length && seen.length === thread.seen.length ? thread : { ...thread, pending, seen };
+      // Matching a pending reply consumes it from both sides. Only visible
+      // identities that arrived ahead of the feed need to be remembered.
+      const fresh = new Set(messageIDs);
+      const pending = thread.pending.filter((messageID) => !fresh.delete(messageID));
+      for (const messageID of thread.seen) fresh.delete(messageID);
+      if (pending.length === thread.pending.length && !fresh.size) return thread;
+      return { ...thread, pending, seen: fresh.size ? [...thread.seen, ...fresh] : thread.seen };
     }));
   }, [update]);
   const prepare = useCallback(async (id: string) => await sync() ? [...threadState(current.current, id).pending] : null, [sync]);
