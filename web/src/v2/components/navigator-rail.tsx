@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { CircleAlert, Search, X } from "lucide-react";
 import { useLocale, type LocaleText } from "../../lib/locale";
 import type { NarrativeEntry } from "../projection/narrative";
-import { findConversationEntryElement, findRawConversationEntryElement } from "../use-scroll-memory";
+import { findConversationEntryElement, findRawConversationEntryElement, indexConversationEntries } from "../use-scroll-memory";
 import { SegmentedControl } from "../../components/segmented-control";
 import "./navigator-rail.css";
 
@@ -353,10 +353,13 @@ export function V2NavigatorRail({
     const focalY = scrollerRect.top + Math.min(120, Math.max(36, scroller.clientHeight * 0.28));
     let matched: NavigatorStop | undefined;
     let hasGeometry = false;
+    let lastVisible: NavigatorStop | undefined;
+    const rows = indexConversationEntries(scroller);
 
     for (const stop of stops) {
-      const el = findRawConversationEntryElement(scroller, stop.entryKey);
+      const el = rows.get(stop.entryKey);
       if (!el || el.closest("[hidden]")) continue;
+      lastVisible = stop;
       const rect = el.getBoundingClientRect();
       if (rect.height > 0 || rect.top !== scrollerRect.top) {
         hasGeometry = true;
@@ -376,11 +379,7 @@ export function V2NavigatorRail({
 
     if (hasGeometry && scroller.clientHeight > 0 &&
       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 24) {
-      const lastVisible = [...stops].reverse().find((stop) => {
-        const el = findRawConversationEntryElement(scroller, stop.entryKey);
-        return Boolean(el && !el.closest("[hidden]"));
-      });
-      matched = lastVisible ?? stops[stops.length - 1];
+      matched = lastVisible;
     }
 
     if (matched) {

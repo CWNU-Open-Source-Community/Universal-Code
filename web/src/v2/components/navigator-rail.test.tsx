@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../../lib/locale";
@@ -264,6 +264,27 @@ describe("V2NavigatorRail", () => {
     // Pressing Escape dismisses the preview card cleanly.
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByTestId("navigator-preview-card")).not.toBeInTheDocument();
+  });
+
+  it("scans the conversation once per scroll and picks up replacement rows on the next frame", async () => {
+    const entries = Array.from({ length: 32 }, (_, i) => ({ ...sampleEntries[0]!, id: `turn-${i}` }));
+    const { container } = render(<LocaleProvider><NavigatorFixture entries={entries} /></LocaleProvider>);
+    const scroller = screen.getByTestId("conv-scroller");
+    const scans = vi.spyOn(scroller, "querySelectorAll");
+    const scrollTo = async (top: number, expected: string) => {
+      scans.mockClear();
+      scroller.scrollTop = top;
+      fireEvent.scroll(scroller);
+      await waitFor(() => expect(container.querySelector(".v2-navigator-stop[aria-current]"))
+        .toHaveAttribute("data-stop-entry-key", expected));
+      expect(scans).toHaveBeenCalledTimes(1);
+    };
+    await scrollTo(320, "turn-2");
+    const replacement = document.createElement("li");
+    replacement.dataset.convEntryKey = "turn-31";
+    replacement.hidden = true;
+    scroller.querySelector('[data-conv-entry-key="turn-31"]')!.replaceWith(replacement);
+    await scrollTo(1200, "turn-30");
   });
 
   it("jumps directly to the clicked stop entry, updates active state, and triggers a pulse highlight", async () => {
