@@ -380,6 +380,8 @@ export function useV2ScrollMemory({
   });
 
   const readingThreadRef = useRef("");
+  const readingHistoryRef = useRef(false);
+  const pendingLatestRef = useRef<{ threadID: string; scope: string } | null>(null);
   const followLatestRef = useRef(true);
   const seenEntryCountRef = useRef(0);
   const lastSeenTailIDRef = useRef<string | null>(null);
@@ -519,10 +521,21 @@ export function useV2ScrollMemory({
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
+    const pending = pendingLatestRef.current;
+    if (pending && (pending.threadID !== threadID || pending.scope !== resolvedScope || readingHistoryWindow)) {
+      pendingLatestRef.current = null;
+    }
+    const returnToLatest = pendingLatestRef.current !== null;
+    const windowChanged = readingThreadRef.current !== threadID || readingHistoryRef.current !== readingHistoryWindow;
+    if (windowChanged || returnToLatest) {
+      cancelRestoreFrames();
+      restoringRef.current = null;
+    }
     if (!element || !ready) return;
 
-    if (readingThreadRef.current !== threadID) {
+    if (windowChanged || returnToLatest) {
       readingThreadRef.current = threadID;
+      readingHistoryRef.current = readingHistoryWindow;
       if (readingHistoryWindow) {
         followLatestRef.current = false;
         setFollowing(false);
@@ -535,7 +548,8 @@ export function useV2ScrollMemory({
       }
 
       const currentTailID = entries.length > 0 ? entries[entries.length - 1]!.id : null;
-      const saved = readSavedMemory(threadID);
+      pendingLatestRef.current = null;
+      const saved = returnToLatest ? null : readSavedMemory(threadID);
       if (!saved) {
         followLatestRef.current = true;
         seenEntryCountRef.current = entries.length;
@@ -668,12 +682,14 @@ export function useV2ScrollMemory({
     }
   }, [
     armProgrammaticRestore,
+    cancelRestoreFrames,
     entries,
     isPaginatingOlder,
     persistMemory,
     readSavedMemory,
     readingHistoryWindow,
     ready,
+    resolvedScope,
     revision,
     scrollRef,
     threadID,
@@ -710,6 +726,7 @@ export function useV2ScrollMemory({
   }, [detailReady, isPaginatingOlder, readingHistoryWindow, scrollRef, threadID]);
 
   const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
+    if (!ready || readingThreadRef.current !== threadID) return;
     const element = event.currentTarget;
     const size = scrollSizeRef.current;
     const paginating = Boolean(isPaginatingOlder?.());
@@ -766,7 +783,7 @@ export function useV2ScrollMemory({
       queryClient.setQueryData(["v2", "reading", threadID], { top: element.scrollTop, following: nextFollowing });
     }
     onAfterScrollStateChange?.();
-  }, [cancelRestoreFrames, isPaginatingOlder, onAfterScrollStateChange, persistMemory, queryClient, readingHistoryWindow, threadID]);
+  }, [cancelRestoreFrames, isPaginatingOlder, onAfterScrollStateChange, persistMemory, queryClient, readingHistoryWindow, ready, threadID]);
 
   const jumpToBottom = useCallback(() => {
     cancelRestoreFrames();
@@ -842,30 +859,13 @@ export function useV2ScrollMemory({
   }, [cancelRestoreFrames, persistMemory, scrollRef, threadID]);
 
   const resetToLatest = useCallback(() => {
-    cancelRestoreFrames();
-    restoringRef.current = null;
-    followLatestRef.current = true;
-    readingThreadRef.current = "";
-    const latestEntries = entriesRef.current;
-    seenEntryCountRef.current = latestEntries.length;
-    lastSeenTailIDRef.current = latestEntries.length > 0 ? latestEntries[latestEntries.length - 1]!.id : null;
-    setFollowing(true);
-    setUnreadCount(0);
-    setHasContentGrowth(false);
-    setDistanceFromBottom(0);
-    persistMemory(threadID, {
-      top: 0,
-      following: true,
-      anchorKey: null,
-      anchorOffset: 0,
-      seenEntryCount: latestEntries.length,
-      lastSeenTailID: lastSeenTailIDRef.current,
-      updatedAt: Date.now(),
-    });
-  }, [cancelRestoreFrames, persistMemory, threadID]);
+    // The search cursor ends at the match. Only the latest window can mark its own tail as seen.
+    pendingLatestRef.current = { threadID, scope: resolvedScope };
+    queryClient.setQueryData(["v2", "reading", threadID], { top: 0, following: true });
+  }, [queryClient, resolvedScope, threadID]);
 
   const isUnreadAnchored = !following && (unreadCount > 0 || hasContentGrowth);
-  const showScrollToBottom = !readingHistoryWindow && !following && (
+  const showScrollToBottom = ready && !readingHistoryWindow && !following && (
     isUnreadAnchored || distanceFromBottom > SCROLL_TO_BOTTOM_PILL_THRESHOLD_PX
   );
 

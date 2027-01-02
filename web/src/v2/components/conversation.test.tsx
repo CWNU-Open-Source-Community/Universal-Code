@@ -11,6 +11,7 @@ import type { PageResult, RunEventStreamView, ThreadDetailView, ThreadExecutionV
 import type { ThreadTranscriptActivityItem } from "../projection/narrative";
 import type { ThreadReview } from "../../api/task-delivery";
 import { v2QueryKeys } from "../query-keys";
+import { scrollMemoryQueryKey } from "../use-scroll-memory";
 import { useV2ThreadTurn } from "../use-thread-turn";
 import { getThreadWorkspaceState } from "../workspace-tabs";
 import { V2RecoveryProvider } from "../recovery-storage";
@@ -169,7 +170,7 @@ function renderFileDrawer(client: APIClient, runID = "run-old") {
 
 function renderConversation(client: APIClient, initialThreadID = "thread-a", extras?: ReactNode,
   draftProps?: { draft?: string; onDraftChange?: (content: string, expected?: string) => void;
-    messageID?: string; onExitMessage?: () => void;
+    messageID?: string; onExitMessage?: (accept: () => void) => void;
     onBranchCreated?: (thread: ThreadDetailView["thread"]) => void }) {
   const queryClient = new QueryClient({ defaultOptions: {
     queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
@@ -236,6 +237,151 @@ function queueSnapshot(runID = "run-thread-a", sessionID = "sess-thread-a") {
       revision: 0, created_at: "2026-09-29T01:00:00Z", images: [], attachments: [], can_edit: false, can_cancel: false }] };
 }
 
+describe("returning from a saved message", () => {
+  const memoryKey = scrollMemoryQueryKey("", "thread-a");
+  const saved = { top: 350, following: false, anchorKey: null, anchorOffset: 0,
+    seenEntryCount: 10, lastSeenTailID: "msg-10", updatedAt: 1 };
+
+  async function openMatch() {
+    const rows = Array.from({ length: 10 }, (_, i) => transcriptItem(`msg-${i + 1}`, `Answer ${i + 1}`, i + 1));
+    let latest = deferred<PageResult<ThreadTranscriptItemView>>();
+    const older = deferred<PageResult<ThreadTranscriptItemView>>();
+    const client = baseClient({
+      get: vi.fn((path: string) => Promise.resolve(path.endsWith("/messages/msg-3")
+        ? { message_id: "msg-3", content: "Search match", transcript_cursor: "match" }
+        : detail(path.includes("thread-b") ? "thread-b" : "thread-a"))),
+      getPage: vi.fn((path: string, _query: unknown, cursor: string) => {
+        if (path.includes("thread-b")) return Promise.resolve(page([transcriptItem("b", "Another chat", 1)]));
+        if (cursor === "match") return Promise.resolve(page([rows[2]!], "earlier"));
+        return cursor === "earlier" ? older.promise : latest.promise;
+      }),
+    } as unknown as Partial<APIClient>);
+    const options = { messageID: "msg-3", onExitMessage: vi.fn<(accept: () => void) => void>() };
+    const ui = renderConversation(client, "thread-a", undefined, options);
+    await screen.findByText("Search match");
+    const scroller = ui.container.querySelector<HTMLDivElement>(".v2-conversation-scroll")!;
+    let top = 60;
+    Object.defineProperties(scroller, {
+      scrollHeight: { configurable: true, value: 2000 },
+      clientHeight: { configurable: true, value: 500 },
+      scrollTop: { configurable: true, get: () => top, set: (value: number) => {
+        top = Math.min(value, scroller.scrollHeight - scroller.clientHeight);
+      } },
+    });
+    const requestExit = () => fireEvent.click(screen.getByRole("button", { name: "返回最新消息" }));
+    const showLatest = (accept = true) => act(() => {
+      if (accept) options.onExitMessage.mock.calls.at(-1)?.[0]?.();
+      options.messageID = "";
+      ui.rerenderThread("thread-a");
+    });
+    const loadLatest = () => act(async () => { latest.resolve(page(rows)); await latest.promise; });
+    const failLatest = () => act(async () => {
+      const failed = latest;
+      latest = deferred<PageResult<ThreadTranscriptItemView>>();
+      failed.reject(new Error("Could not load latest messages"));
+      await failed.promise.catch(() => {});
+    });
+    return { ui, rows, older, scroller, requestExit, showLatest, loadLatest, failLatest };
+  }
+
+  it.each([false, true])("returns to the actual latest reply without replaying the search tail (cached: %s)", async (cached) => {
+    const { ui, scroller, requestExit, showLatest, loadLatest } = await openMatch();
+    ui.queryClient.setQueryData(memoryKey, saved);
+    if (cached) await loadLatest();
+    requestExit();
+    showLatest();
+    if (!cached) {
+      fireEvent.scroll(scroller);
+      expect(ui.queryClient.getQueryData(memoryKey)).toEqual(saved);
+      await loadLatest();
+    }
+    await screen.findByText("Answer 10");
+    expect(scroller.scrollTop).toBe(1500);
+    expect(screen.queryByTestId("scroll-unread-badge")).not.toBeInTheDocument();
+    expect(ui.queryClient.getQueryData(memoryKey)).toMatchObject({
+      following: true, seenEntryCount: 10, lastSeenTailID: "msg-10",
+    });
+  });
+
+  it("preserves the original reading position across a cancelled exit and ordinary Back navigation", async () => {
+    const { ui, scroller, requestExit, showLatest, loadLatest } = await openMatch();
+    await loadLatest();
+    ui.queryClient.setQueryData(memoryKey, saved);
+    requestExit();
+    expect(ui.queryClient.getQueryData(memoryKey)).toEqual(saved);
+    showLatest(false);
+    await screen.findByText("Answer 10");
+    expect(scroller.scrollTop).toBe(350);
+  });
+
+  it("preserves reading memory until a failed return to the latest page is retried", async () => {
+    const { ui, scroller, requestExit, showLatest, failLatest, loadLatest } = await openMatch();
+    ui.queryClient.setQueryData(memoryKey, saved);
+    fireEvent.scroll(scroller);
+    requestExit();
+    showLatest();
+    expect(ui.container.querySelector(".v2-jump-latest")).toBeNull();
+    await failLatest();
+    const retry = await screen.findByRole("button", { name: "重试工作记录" });
+    expect(ui.container.querySelector(".v2-jump-latest")).toBeNull();
+    expect(ui.queryClient.getQueryData(memoryKey)).toEqual(saved);
+    fireEvent.click(retry);
+    await loadLatest();
+    await screen.findByText("Answer 10");
+    expect(scroller.scrollTop).toBe(1500);
+    expect(ui.queryClient.getQueryData(memoryKey)).toMatchObject({ following: true, lastSeenTailID: "msg-10" });
+  });
+
+  it("still anchors at genuine background replies on ordinary Back navigation", async () => {
+    const { ui, scroller, showLatest, loadLatest } = await openMatch();
+    await loadLatest();
+    ui.queryClient.setQueryData(memoryKey, { ...saved, following: true, seenEntryCount: 6, lastSeenTailID: "msg-6" });
+    showLatest(false);
+    await screen.findByText("Answer 10");
+    expect(scroller.scrollTop).toBe(1200);
+    expect(screen.getByTestId("scroll-unread-badge")).toHaveTextContent("4");
+  });
+
+  it("does not save an older search page as the main reading position", async () => {
+    const { ui, rows, older } = await openMatch();
+    ui.queryClient.setQueryData(memoryKey, saved);
+    fireEvent.click(screen.getByRole("button", { name: "加载更早记录" }));
+    await act(async () => { older.resolve(page(rows.slice(0, 2))); await older.promise; });
+    await screen.findByText("Answer 1");
+    expect(ui.queryClient.getQueryData(memoryKey)).toEqual(saved);
+  });
+
+  it("keeps following new output after leaving a pending search pagination request", async () => {
+    const { ui, scroller, rows, requestExit, showLatest, loadLatest } = await openMatch();
+    await loadLatest();
+    fireEvent.click(screen.getByRole("button", { name: "加载更早记录" }));
+    requestExit();
+    showLatest();
+    await screen.findByText("Answer 10");
+    Object.defineProperty(scroller, "scrollHeight", { value: 2200 });
+    act(() => {
+      ui.queryClient.setQueryData(v2QueryKeys.transcript("thread-a"), {
+        pages: [page([...rows, transcriptItem("msg-11", "Answer 11", 11)])], pageParams: [""],
+      });
+    });
+    await screen.findByText("Answer 11");
+    expect(scroller.scrollTop).toBe(1700);
+  });
+
+  it("does not carry an accepted return into a different chat while the first is loading", async () => {
+    const { ui, scroller, requestExit, showLatest } = await openMatch();
+    const other = { ...saved, seenEntryCount: 1, lastSeenTailID: "b" };
+    ui.queryClient.setQueryData(v2QueryKeys.thread("thread-b"), detail("thread-b"));
+    ui.queryClient.setQueryData(scrollMemoryQueryKey("", "thread-b"), other);
+    requestExit();
+    showLatest();
+    ui.rerenderThread("thread-b");
+    await screen.findByText("Another chat");
+    expect(scroller.scrollTop).toBe(350);
+    expect(ui.queryClient.getQueryData(scrollMemoryQueryKey("", "thread-b"))).toEqual(other);
+  });
+});
+
 describe("V2Conversation", () => {
   it("opens saved history on a desktop runtime without native findLast", async () => {
     const native = Object.getOwnPropertyDescriptor(Array.prototype, "findLast");
@@ -274,7 +420,7 @@ describe("V2Conversation", () => {
     const getPage = vi.fn((_path: string, _query: unknown, cursor = "") => Promise.resolve(cursor
       ? page([transcriptItem("old-message", "truncated preview", 1)])
       : page([transcriptItem("latest-message", "Latest unrelated answer", 120)])));
-    const exit = vi.fn();
+    const exit = vi.fn((accept: () => void) => accept());
     const client = baseClient({ getPage,
       get: vi.fn((path: string) => Promise.resolve(path.endsWith("/messages/old-message")
         ? { message_id: "old-message", content, transcript_cursor: "target-window" }
@@ -316,7 +462,7 @@ describe("V2Conversation", () => {
   it.each(["accepted", "rejected", "switched"])("returns from a searched message only after an accepted send in the same view (%s)", async (outcome) => {
     const response = deferred<{ steering: { id: string } }>();
     const submitThreadTurn = vi.fn(() => response.promise);
-    const exit = vi.fn();
+    const exit = vi.fn((accept: () => void) => accept());
     const client = baseClient({ submitThreadTurn,
       get: vi.fn((path: string) => Promise.resolve(path.endsWith("/messages/old-message")
         ? { message_id: "old-message", content: "Saved message", transcript_cursor: "target-window" }
