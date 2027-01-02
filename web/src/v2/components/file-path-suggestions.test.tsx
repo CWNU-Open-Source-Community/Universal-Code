@@ -68,6 +68,25 @@ it.each([true, false])("browses directories and attaches the real snapshot with 
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
 
+it.each([true, false])("continues browsing a quoted directory with an @ in plain mode %s", async (plain) => {
+  const folder = "文档 @home";
+  const explore = vi.fn(async (_id: string, path: string) => {
+    if (path === ".") return snapshot(path, "directory", [folder]);
+    if (path === folder) return snapshot(path, "directory", ["notes.md"]);
+    return snapshot(path, "file");
+  });
+  const attach = vi.fn();
+  render(<Harness plain={plain} client={clientWith(explore)} attach={attach} />, { wrapper: wrap() });
+  const input = enter("查看 @", plain);
+  await screen.findByRole("option", { name: folder + "/" });
+  fireEvent.keyDown(input, { key: "Tab" });
+  await screen.findByRole("option", { name: "notes.md" });
+  expect(attach).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: folder + "/notes.md" })));
+  expect(screen.getByTestId("draft").textContent).toBe('查看 @"文档 @home/notes.md" ');
+});
+
 it("filters only the requested directory, preserves surrounding text, and exposes truncation", async () => {
   const explore = vi.fn(async (_id: string, path: string, _signal?: AbortSignal, _mode?: string, name?: string) =>
     name ? snapshot(path, "directory") : { ...directory(path), truncated: true });
@@ -110,6 +129,79 @@ it.each([true, false])("keeps file-read failures and ignores closed pending sele
   expect(attach).not.toHaveBeenCalled();
   expect(screen.getByTestId("draft")).toHaveTextContent("检查 @src/com");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+describe.each([true, false])("changing a path while its file is loading (plain: %s)", (plain) => {
+  async function start() {
+    const reads: { path: string; signal?: AbortSignal; finish: () => void }[] = [];
+    const explore = vi.fn((_id: string, path: string, signal?: AbortSignal) => {
+      if (path === "src") return Promise.resolve(snapshot(path, "directory", ["component.ts", "context.ts", "config"]));
+      if (path === "src/config") return Promise.resolve(snapshot(path, "directory", ["app.json"]));
+      // Deliver even cancelled reads so stale results have to be rejected by the picker.
+      return new Promise<WorkspaceExplorerView>((resolve) => {
+        reads.push({ path, signal, finish: () => resolve(snapshot(path, "file")) });
+      });
+    });
+    const attach = vi.fn(); const submit = vi.fn();
+    render(<Harness plain={plain} client={clientWith(explore)} attach={attach} submit={submit} />, { wrapper: wrap() });
+    const input = enter("检查 @src/co", plain);
+    await screen.findByRole("option", { name: "component.ts" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("正在读取文件…");
+    const second = screen.getByRole("option", { name: "context.ts" });
+    return { input, second, reads, attach, submit };
+  }
+
+  it.each(["keyboard", "click"])("commits only the new file selected by %s", async (method) => {
+    const { input, second, reads, attach, submit } = await start();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(reads).toHaveLength(1);
+    if (method === "keyboard") {
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(second).toHaveAttribute("aria-selected", "true");
+      await act(async () => { reads[0].finish(); });
+      expect(attach).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, { key: "Tab" });
+    } else fireEvent.click(second);
+    expect(reads[0].signal?.aborted).toBe(true);
+    expect(second).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(second);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(reads.map((read) => read.path)).toEqual(["src/component.ts", "src/context.ts"]);
+    await act(async () => { reads[1].finish(); });
+    if (method === "click") await act(async () => { reads[0].finish(); });
+    expect(attach).toHaveBeenCalledOnce();
+    expect(attach).toHaveBeenCalledWith(expect.objectContaining({ path: "src/context.ts" }));
+    expect(screen.getByTestId("draft").textContent).toBe("检查 @src/context.ts ");
+    expect(input).toHaveFocus();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("opens a directory instead without letting the old file rewrite the draft", async () => {
+    const { input, reads, attach } = await start();
+    fireEvent.click(screen.getByRole("option", { name: "config/" }));
+    expect(reads[0].signal?.aborted).toBe(true);
+    await screen.findByRole("option", { name: "app.json" });
+    await act(async () => { reads[0].finish(); });
+    expect(attach).not.toHaveBeenCalled();
+    expect(screen.getByTestId("draft").textContent).toBe("检查 @src/config/");
+    expect(input).toHaveFocus();
+  });
+
+  it("keeps the replacement pending until Escape even if the old read finishes", async () => {
+    const { input, second, reads, attach } = await start();
+    expect(second).toHaveAttribute("aria-disabled", "false");
+    fireEvent.click(second);
+    await act(async () => { reads[0].finish(); });
+    expect(screen.getByText("正在读取文件…")).toBeInTheDocument();
+    expect(second).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(reads[1].signal?.aborted).toBe(true);
+    await act(async () => { reads[1].finish(); });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(attach).not.toHaveBeenCalled();
+    expect(screen.getByTestId("draft").textContent).toBe("检查 @src/co");
+  });
 });
 
 it.each(["switch", "edit", "mode"])("rejects a late file response after %s", async (change) => {

@@ -17,6 +17,29 @@ it("keeps spaces, Unicode and escaped quotes in paths without changing the serve
   expect(completedFilePath("资料 目录/说明 文.md", false).text).toBe('@"资料 目录/说明 文.md" ');
 });
 
+it.each([["rich", filePathMention], ["plain", plainFilePathMention]] as const)("keeps @ inside quoted names in %s text", (_, find) => {
+  for (const path of ["项目 @home", 'src/has"quote @local', "📁 @ @more/子 目录", "trailing @"]) {
+    const completed = completedFilePath(path, true);
+    const lead = '查看 @"earlier @" 然后 ';
+    expect(find(lead + completed.text, lead.length + completed.caret)).toEqual({
+      from: lead.length, to: lead.length + completed.text.length, parent: path, prefix: "",
+    });
+  }
+  const draft = '阅读 @"项目 @home/版本 @v2';
+  expect(find(draft, draft.length)).toEqual({ from: 3, to: draft.length, parent: "项目 @home", prefix: "版本 @v2" });
+});
+
+it.each(['@"has @" @src/in', '@"broken\n@src/in', 'mail@host @src/in', 'prefix\u3000@src/in'])(
+  "recognizes a separate path token in %s", (text) => {
+    expect(filePathMention(text, text.length)).toEqual({ from: text.lastIndexOf("@"), to: text.length, parent: "src", prefix: "in" });
+  });
+
+it("preserves an earlier marker when the last @ belongs to an unquoted filename", () => {
+  const text = "check @src/name@host";
+  expect(filePathMention(text, text.length)).toEqual({ from: 6, to: text.length, parent: "src", prefix: "name@host" });
+  expect(filePathMention("check name@host", 15)).toBeNull();
+});
+
 it.each(["@src/component.ts", '@"资料 目录/说明 文.md"'])
   ("does not complete inside the existing path %s", (text) => {
     expect(filePathMention(text, text.indexOf("/") + 2)).toBeNull();
