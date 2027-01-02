@@ -132,6 +132,17 @@ func TestModelCancellationControlStopsProviderAcrossSQLiteConnections(t *testing
 	router.RegisterProvider(provider)
 	supervisor := application.NewAgentRunner(workerStore, router, policy.NewDefaultChecker()).
 		WithModelCancellationPollInterval(10 * time.Millisecond)
+	controlStore, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer controlStore.Close()
+	api, err := New(controlStore, Config{AccessToken: testAccessToken,
+		ControlToken: testControlToken, RunControlEnabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	stepDone := make(chan error, 1)
@@ -147,16 +158,6 @@ func TestModelCancellationControlStopsProviderAcrossSQLiteConnections(t *testing
 	active, found := supervisor.ActiveCall(run.ID)
 	if !found {
 		t.Fatal("Supervisor did not publish its active call")
-	}
-	controlStore, err := store.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer controlStore.Close()
-	api, err := New(controlStore, Config{AccessToken: testAccessToken,
-		ControlToken: testControlToken, RunControlEnabled: true})
-	if err != nil {
-		t.Fatal(err)
 	}
 	body := `{"attempt_id":"` + active.AttemptID + `","model_attempt":` + strconv.Itoa(active.ModelAttempt) + `}`
 	response := performControlRequest(t, api, http.MethodPost, run.ID, testControlToken,
@@ -223,6 +224,18 @@ func TestSpecialistModelCancellationControlStopsExactChildAcrossSQLiteConnection
 	router.RegisterProvider(provider)
 	runner := application.NewSubagentRunner(workerStore, router,
 		policy.NewDefaultChecker()).WithModelCancellationPollInterval(10 * time.Millisecond)
+	controlStore, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer controlStore.Close()
+	api, err := New(controlStore, Config{
+		AccessToken: testAccessToken, ControlToken: testControlToken, RunControlEnabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
@@ -238,17 +251,6 @@ func TestSpecialistModelCancellationControlStopsExactChildAcrossSQLiteConnection
 	attempts, err := workerStore.ListAgentAttempts(ctx, admitted.Agent.ID)
 	if err != nil || len(attempts) != 1 || attempts[0].Status != domain.AgentAttemptRunning {
 		t.Fatalf("active Specialist Attempt missing: attempts=%#v err=%v", attempts, err)
-	}
-	controlStore, err := store.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer controlStore.Close()
-	api, err := New(controlStore, Config{
-		AccessToken: testAccessToken, ControlToken: testControlToken, RunControlEnabled: true,
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	requestPath := "/api/v1/runs/" + run.ID + "/agents/" + admitted.Agent.ID +
 		"/active-call/cancel"

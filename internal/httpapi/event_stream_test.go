@@ -144,6 +144,14 @@ func TestRunEventStreamObservesAnotherSQLiteConnection(t *testing.T) {
 	}
 	cursor := encodeEventStreamCursor(fixture.run.ID, timeline[len(timeline)-1].Sequence)
 
+	// Open both connections before the stream clock starts. The write must
+	// still happen after the response headers to exercise durable polling.
+	writerStore, err := store.Open(fixture.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writerStore.Close()
+
 	server := httptest.NewServer(fixture.api)
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -164,11 +172,6 @@ func TestRunEventStreamObservesAnotherSQLiteConnection(t *testing.T) {
 		t.Fatalf("stream status=%d body=%s", response.StatusCode, body)
 	}
 
-	writerStore, err := store.Open(fixture.dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer writerStore.Close()
 	created, err := application.NewNoteService(writerStore).Create(context.Background(), application.CreateNoteRequest{
 		RunID: fixture.run.ID, Title: "cross connection observation", Content: "visible through durable polling",
 	})
