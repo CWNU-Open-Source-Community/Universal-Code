@@ -219,7 +219,8 @@ const StreamRevealSpan: Components["span"] = ({ node, children, ...props }) =>
 const MessageParagraph: Components["p"] = ({ node: _node, children, ...props }) =>
   <p {...props} dir="auto" data-han-text={/\p{Script=Han}/u.test(extractTextFromNode(children)) || undefined}>{children}</p>;
 
-function MessageMarkdown({ entry, onOpenFile }: {
+// Search and navigation can replace the actions on a row without changing its Markdown.
+const MessageMarkdown = memo(function MessageMarkdown({ entry, onOpenFile }: {
   entry: Extract<NarrativeEntry, { kind: "user" | "assistant" }>;
   onOpenFile: NarrativeRowProps["onOpenFile"];
 }) {
@@ -246,7 +247,8 @@ function MessageMarkdown({ entry, onOpenFile }: {
     urlTransform={(url) => (parseProjectFileLink(url) ? url : defaultUrlTransform(url))}
     components={components}
   >{entry.text}</ReactMarkdown>;
-}
+}, (previous, next) => previous.onOpenFile === next.onOpenFile &&
+  replaceEqualDeep(previous.entry, next.entry) === previous.entry);
 
 // Keep the stop event for navigation and the live region. A visible search
 // summary already shows the same outcome, including partial completion.

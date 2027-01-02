@@ -58,6 +58,26 @@ it("copies and reuses processed user text, quotes only the selection, and branch
   expect(screen.getByText(entry.text)).toBeInTheDocument();
 });
 
+it("reuses unchanged Markdown while search navigation updates the row actions", async () => {
+  const user = userEvent.setup();
+  const client = {} as APIClient;
+  const previous = vi.fn().mockResolvedValue(undefined);
+  const current = vi.fn().mockResolvedValue(undefined);
+  const content = (onBranch: typeof current, text = "First paragraph.\n\nSecond paragraph.") =>
+    <V2Narrative client={client} threadID="thread" locatedMessageID="reply" onOpenThread={() => {}} onBranch={onBranch}
+      entries={[taskReply({ id: "reply", kind: "assistant", text, branchSourceID: "reply", createdAt: "", provisional: false })]} />;
+  const view = render(content(previous));
+  view.rerender(content(current));
+  expect(markdown).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Branch into new chat" }));
+  expect(current).toHaveBeenCalledExactlyOnceWith("reply", expect.any(String));
+  expect(previous).not.toHaveBeenCalled();
+
+  view.rerender(content(current, "Updated answer"));
+  expect(markdown).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("Updated answer")).toBeInTheDocument();
+});
+
 it("renders only changing output while reusing a thousand historical Markdown rows", () => {
   const client = {} as APIClient;
   const history: NarrativeEntry[] = Array.from({ length: 1_000 }, (_, index) => ({
