@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState, StatusBadge } from "./common";
 export function EvidenceInventory({ client, runID, onOpenSource }: {
   client: APIClient;
   runID: string;
-  onOpenSource: (sourceRef: string) => void;
+  onOpenSource: (sourceRef: string, workspaceID: string) => void;
 }) {
   const { t } = useLocale();
   const query = useQuery({
@@ -38,7 +38,7 @@ export function EvidenceInventory({ client, runID, onOpenSource }: {
         <span><strong>{item.source_ref}</strong><code>{item.content_sha256}</code>{item.instruction_authorized && <small>{t("含授权指令", "instruction authorized")}</small>}</span>
         <time dateTime={item.attached_at}>{formatDate(item.attached_at)}</time>
         <button aria-label={t(`打开当前文件 ${item.source_ref}`, `Open current file ${item.source_ref}`)} className="icon-button"
-          onClick={() => onOpenSource(item.source_ref)} title={t("打开当前文件", "Open current file")} type="button">
+          onClick={() => onOpenSource(item.source_ref, item.workspace_id)} title={t("打开当前文件", "Open current file")} type="button">
           <Eye aria-hidden="true" size={15} />
         </button>
       </div>)}

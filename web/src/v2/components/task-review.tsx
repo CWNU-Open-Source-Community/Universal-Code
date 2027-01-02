@@ -202,6 +202,9 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
   };
   const requestChange = (context: string) => onRequestChange(
     t(`请调整以下审阅对象：\n${context}\n执行记录：${reviewedRunID}\n具体要求：`, `Update the following reviewed item:\n${context}\nRun: ${reviewedRunID}\nRequirements:`));
+  // Mirror browsing so the same list entry can be reopened after leaving its file.
+  const fileExplorer = filePath && <WorkspaceExplorer client={client} workspaceID={filePath.workspaceID}
+    initialPath={filePath.path} onPathChange={(path) => setFilePath({ ...filePath, path })} />;
   const reviewInner = <>
       {!embedded && <header><div className="v2-review-title"><strong>{t("审阅与交付", "Review and delivery")}</strong><span title={detail.thread.title}>{detail.thread.title}</span></div>
         <button aria-label={t("关闭任务审阅", "Close task review")} onClick={onClose} ref={close} type="button"><X aria-hidden="true" size={18} /></button></header>}
@@ -306,13 +309,13 @@ export function V2TaskReview({ client, detail, working, onClose, onRequestChange
           {(presetConfigured !== false || hasHistoricalReport) && <StandardCodeDeliveryPanel client={client} runID={reviewedRunID}
             onOpenCheckpoints={() => selectTab("restore", true)}
             onOpenFile={(path, actualWorkspaceID) => setFilePath({ path, workspaceID: actualWorkspaceID ?? workspaceID })} />}
-          {filePath && <WorkspaceExplorer client={client} workspaceID={filePath.workspaceID} initialPath={filePath.path} />}
+          {fileExplorer}
         </>}
         {tab === "records" && selectedRun && <ExecutionRecords client={client} runID={reviewedRunID} />}
         {tab === "evidence" && selectedRun && <>
           <EvidenceInventory client={client} runID={reviewedRunID}
-            onOpenSource={(path) => setFilePath({ path, workspaceID })} />
-          {filePath && <WorkspaceExplorer client={client} workspaceID={filePath.workspaceID} initialPath={filePath.path} />}
+            onOpenSource={(path, actualWorkspaceID) => setFilePath({ path, workspaceID: actualWorkspaceID })} />
+          {fileExplorer}
         </>}
         {tab === "restore" && selectedRun && <>
           {client.hasRunLifecycle && ["running", "paused"].includes(selectedRun.status) && <div className="v2-review-pause">

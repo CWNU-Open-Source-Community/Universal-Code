@@ -3,10 +3,10 @@ import type { RenderOptions } from "@testing-library/react";
 import { LocaleProvider } from "../../lib/locale";
 import { createRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as renderComponent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { APIClient } from "../../api/client";
-import type { ThreadDetailView } from "../../api/types";
+import type { ThreadDetailView, WorkspaceExplorerView } from "../../api/types";
 import { standardCodeDeliveryFixture } from "../../test/standard-code-delivery";
 import { capabilityReadinessFixture, patchCapabilityReadiness } from "../../test/capability-readiness";
 import { sandboxEnvironmentFixture } from "../../test/sandbox-environment";
@@ -129,6 +129,75 @@ function renderReview(client: APIClient, queryClient: QueryClient, detail = repo
   return render(<QueryClientProvider client={queryClient}><V2TaskReview client={client} detail={detail}
     working={false} onClose={vi.fn()} onRequestChange={vi.fn()} returnFocusRef={createRef()} /></QueryClientProvider>);
 }
+
+it.each([
+  ["参考资料", "original-workspace"],
+  ["检查与交付", "drydock-workspace-1"],
+])("reopens the same %s file after navigating elsewhere and ignores a late read", async (tab, workspaceID) => {
+  const sourcePath = "internal/example.txt";
+  let finishRead!: () => void;
+  const pending = new Promise<void>((resolve) => { finishRead = resolve; });
+  const directories: Partial<Record<string, WorkspaceExplorerView["entries"]>> = {
+    internal: [{ path: "internal/other", name: "other", kind: "directory", size_bytes: 0, readable: true }],
+    "internal/other": [{ path: "internal/other/sibling.txt", name: "sibling.txt", kind: "file", size_bytes: 7, readable: true }],
+  };
+  const workspaceExplore = vi.fn(async (id: string, path: string, _signal: AbortSignal): Promise<WorkspaceExplorerView> => {
+    if (path === "internal/other/sibling.txt") await pending;
+    const entries = directories[path];
+    const content = entries ? "" : path === sourcePath ? "original" : "sibling";
+    return { protocol_version: "workspace_explorer.v1", workspace_id: id, path, kind: entries ? "directory" : "file",
+      content, entries: entries ?? [], total_bytes: content.length, returned_bytes: content.length,
+      redaction_count: 0, truncated: false, root_path_exposed: false,
+      provenance: { version: "context_provenance.v1", source_kind: entries ? "workspace_listing" : "workspace_file",
+        source_ref: path, content_sha256: "a".repeat(64), instruction_authorized: false } };
+  });
+  const report = reportFor("run-2");
+  report.diff.files[0].path = sourcePath;
+  const client = { workspaceExplore, standardCodeDelivery: vi.fn().mockResolvedValue(report), evidenceInventory: vi.fn().mockResolvedValue({ items: [{
+    workspace_id: workspaceID, source_ref: sourcePath, attachment_id: "item-1", attached_at: "2026-09-08T03:00:00Z", content_sha256: "a".repeat(64),
+  }] }) };
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  render(<QueryClientProvider client={queries}><V2TaskReview client={client as unknown as APIClient} detail={reportDetail()}
+    embedded working={false} onClose={vi.fn()} onRequestChange={vi.fn()} returnFocusRef={createRef()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByText("记录与恢复"));
+  fireEvent.click(screen.getByText(tab));
+  if (tab === "参考资料") fireEvent.change(screen.getByLabelText("选择审阅的执行记录"), { target: { value: "run-1" } });
+  const open = tab === "参考资料" ? await screen.findByLabelText(`打开当前文件 ${sourcePath}`) : await screen.findByText(sourcePath);
+  fireEvent.click(open);
+  await screen.findByText("original");
+  fireEvent.click(screen.getByLabelText("打开上级目录"));
+  fireEvent.click(await screen.findByText("other"));
+  fireEvent.click(await screen.findByText("sibling.txt"));
+  expect(workspaceExplore).toHaveBeenLastCalledWith(workspaceID, "internal/other/sibling.txt", expect.any(AbortSignal));
+  fireEvent.click(open);
+  await screen.findByText("original");
+  await act(async () => finishRead());
+  expect(screen.getByTitle(sourcePath)).toBeInTheDocument();
+  expect(screen.getByText("original")).toBeInTheDocument();
+  expect(screen.queryByText("sibling")).not.toBeInTheDocument();
+  expect(workspaceExplore.mock.calls.every(([id]) => id === workspaceID)).toBe(true);
+});
+
+it("retries a missing historical file in its original workspace after a project move", async () => {
+  const workspaceExplore = vi.fn().mockRejectedValue(new Error("missing"));
+  const evidenceInventory = vi.fn(async (runID: string) => ({ items: runID === "run-1" ? [{
+    workspace_id: "original-workspace", source_ref: "notes.txt", attachment_id: "item-1",
+    attached_at: "2026-09-08T03:00:00Z", content_sha256: "a".repeat(64),
+  }] : [] }));
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = { workspaceExplore, evidenceInventory } as unknown as APIClient;
+  render(<QueryClientProvider client={queries}><V2TaskReview client={client} detail={reportDetail()}
+    embedded working={false} onClose={vi.fn()} onRequestChange={vi.fn()} returnFocusRef={createRef()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByText("记录与恢复"));
+  fireEvent.click(screen.getByText("参考资料"));
+  fireEvent.change(screen.getByLabelText("选择审阅的执行记录"), { target: { value: "run-1" } });
+  fireEvent.click(await screen.findByLabelText("打开当前文件 notes.txt"));
+  fireEvent.click(await screen.findByText("重试文件读取"));
+  await waitFor(() => expect(workspaceExplore).toHaveBeenCalledTimes(2));
+  for (const [workspaceID, path] of workspaceExplore.mock.calls) {
+    expect([workspaceID, path]).toEqual(["original-workspace", "notes.txt"]);
+  }
+});
 
 it("offers only original-request confirmation while a configured run's report result is unknown", async () => {
   const record = vi.fn().mockRejectedValueOnce(new Error("report response lost"))

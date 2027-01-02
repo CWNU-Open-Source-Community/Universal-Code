@@ -452,8 +452,8 @@ export function RunWorkspace({ client, runID, onOpenPlugins, onOpenRun, initialT
           key={`${detail.mission.workspace_id ?? "unbound"}:${fileTarget.runID === runID ? fileTarget.path : "."}`}
           runID={runID} workspaceID={(fileTarget.runID === runID ? fileTarget.workspaceID : undefined) ?? detail.mission.workspace_id ?? ""} />}
         {tab === "evidence" && <EvidenceInventory client={client} runID={runID}
-          onOpenSource={(sourceRef) => {
-            setFileTarget({ runID, path: sourceRef });
+          onOpenSource={(path, workspaceID) => {
+            setFileTarget({ runID, path, workspaceID });
             setTab("files");
           }} />}
         {tab === "verify" && detail.mode.surface === "code" &&
