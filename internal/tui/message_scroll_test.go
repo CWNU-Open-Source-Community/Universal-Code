@@ -129,3 +129,65 @@ func TestMessageScrollReplacementUsesSharedIDs(t *testing.T) {
 		})
 	}
 }
+
+// Use only in-memory display data; no poll, store, terminal or command is needed.
+func TestMessageScrollAnchorsPartialTailReplacement(t *testing.T) {
+	makeHistory := func(first, last int) []session.Message {
+		var out []session.Message
+		for id := first; id <= last; id++ {
+			out = append(out, session.Message{ID: int64(id), Role: "user", Content: fmt.Sprintf("row-%d", id)})
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name         string
+		dropBoundary bool
+		want         []string
+		wantScroll   int
+	}{
+		{"read rows survive", false, []string{"user: row-10", "user: row-11", "user: row-12"}, 13},
+		{"bottom visible row removed", true, []string{"user: row-10", "user: row-11", "user: row-13"}, 12},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Model{width: 80, height: 10, messages: makeHistory(1, 20), messageScroll: 8}
+			w, h := m.layout().messages.inner()
+			visible := func() []string { return strings.Split(m.renderMessages(w, h), "\n")[1:] }
+			if got := visible(); !slices.Equal(got, []string{"user: row-10", "user: row-11", "user: row-12"}) {
+				t.Fatalf("unexpected starting viewport: %v", got)
+			}
+			next := slices.Clone(m.messages[:19]) // old tail 20 disappeared
+			if tc.dropBoundary {
+				next = slices.Delete(next, 11, 12)
+			}
+			next = append(next, makeHistory(21, 26)...)
+			for range 2 { // an unchanged second snapshot must not adjust the offset again
+				m.retainMessageScroll(next)
+				m.messages = next
+				if got := visible(); !slices.Equal(got, tc.want) || m.messageScroll != tc.wantScroll {
+					t.Fatalf("got %v (scroll %d), want %v (scroll %d)", got, m.messageScroll, tc.want, tc.wantScroll)
+				}
+			}
+		})
+	}
+
+	t.Run("inside wrapped message with the pane hidden", func(t *testing.T) {
+		m := Model{width: 24, height: 10, messages: makeHistory(1, 20)}
+		m.messages[11].Content = "一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥春夏秋冬"
+		w, h := m.layout().messages.inner()
+		m.messageScroll = 8 + 1 // eight later messages plus a row within message 12
+		visible := func() []string { return strings.Split(m.renderMessages(w, h), "\n")[1:] }
+		want := visible()
+		if len(want) != 3 || strings.Contains(strings.Join(want, "\n"), "row-") {
+			t.Fatalf("expected three distinct rows in the wrapped message: %v", want)
+		}
+		next := append(slices.Clone(m.messages[3:19]), makeHistory(21, 23)...)
+		next[len(next)-1].Content = strings.Repeat("更新 abc-", 24)
+		m.focus = focusTools
+		m.retainMessageScroll(next)
+		m.messages = next
+		m.focus = focusInput
+		if got := visible(); !slices.Equal(got, want) {
+			t.Fatalf("wrapped viewport moved from %v to %v", want, got)
+		}
+	})
+}

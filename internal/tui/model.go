@@ -1186,11 +1186,14 @@ func (m *Model) renderMessages(width int, height int) string {
 	return strings.Join(lines, "\n")
 }
 
+func wrappedMessageLines(msg session.Message, width int) []string {
+	return wrap(msg.Role+": "+singleLine(msg.Content), width)
+}
+
 func (m *Model) messageLines(width int) []string {
 	var lines []string
 	for _, msg := range m.messages {
-		prefix := msg.Role + ": "
-		lines = append(lines, wrap(prefix+singleLine(msg.Content), width)...)
+		lines = append(lines, wrappedMessageLines(msg, width)...)
 	}
 	if len(lines) == 0 {
 		return []string{"no messages"}

@@ -90,7 +90,7 @@ func (m *Model) layoutFor(focus focusArea) sessionLayout {
 }
 
 // messageScroll counts wrapped rows from the bottom. History is ordered by
-// durable ID, so only wrap the new suffix even if a prefix was compacted.
+// durable ID. With the old tail still present, only wrap the new suffix.
 func (m *Model) retainMessageScroll(next []session.Message) {
 	if m.messageScroll == 0 || len(m.messages) == 0 {
 		return
@@ -113,7 +113,8 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 		for i, j := 0, 0; i < len(m.messages) && j < start; {
 			switch {
 			case m.messages[i].ID == next[j].ID:
-				return // some previous history remains; keep the offset
+				m.preserveVisibleMessage(next)
+				return
 			case m.messages[i].ID < next[j].ID:
 				i++
 			default:
@@ -129,7 +130,45 @@ func (m *Model) retainMessageScroll(next []session.Message) {
 	// On short terminals Tab can hide the pane while a poll is in flight.
 	width, _ := m.layoutFor(focusInput).messages.inner()
 	for _, msg := range next[start:] {
-		m.messageScroll += len(wrap(msg.Role+": "+singleLine(msg.Content), width))
+		m.messageScroll += len(wrappedMessageLines(msg, width))
+	}
+}
+
+// preserveVisibleMessage runs only for a partially replaced tail: an ID
+// survived, but it need not be an ID the reader could see. Keep a surviving
+// visible row at its old screen position. If none survives, retain the offset.
+func (m *Model) preserveVisibleMessage(next []session.Message) {
+	pane := m.layout().messages
+	if pane.rows == 0 {
+		pane = m.layoutFor(focusInput).messages // short terminal with the message pane hidden
+	}
+	width, height := pane.inner()
+	if width < 1 || height < 2 {
+		return
+	}
+
+	below, j := 0, len(next)-1
+	for i := len(m.messages) - 1; i >= 0 && below-m.messageScroll < height-1; i-- {
+		msg := m.messages[i]
+		for j >= 0 && next[j].ID > msg.ID {
+			j--
+		}
+		if j < 0 {
+			return
+		}
+		rows := len(wrappedMessageLines(msg, width))
+		if below+rows > m.messageScroll && next[j].ID == msg.ID {
+			// The anchor is the lowest visible row of this old message. Count
+			// its row from the start so edits that shorten it clamp to its end.
+			row := rows - 1 - max(0, m.messageScroll-below)
+			after := max(0, len(wrappedMessageLines(next[j], width))-1-row)
+			for _, later := range next[j+1:] {
+				after += len(wrappedMessageLines(later, width))
+			}
+			m.messageScroll = max(0, after-max(0, below-m.messageScroll))
+			return
+		}
+		below += rows
 	}
 }
 
