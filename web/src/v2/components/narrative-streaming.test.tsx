@@ -48,6 +48,23 @@ it("reveals only new appends and does not replay a loaded, corrected or complete
   expect(screen.getByRole("button", { name: "Copy response" })).toBeInTheDocument();
 });
 
+it("opens unchanged Markdown links with the current file action and run", () => {
+  const first = vi.fn();
+  const next = vi.fn();
+  const content = (runId: string, onOpenFile: typeof first) =>
+    <V2Narrative client={client} threadID="thread" onOpenFile={onOpenFile}
+      entries={[{ kind: "assistant", id: "reply", text: "[README.md](README.md:3)", runId, provisional: false, createdAt: "" }]} />;
+  const view = render(content("run-1", first));
+  const link = screen.getByRole("link", { name: "README.md" });
+  view.rerender(content("run-1", next));
+  fireEvent.click(link);
+  expect(first).not.toHaveBeenCalled();
+  expect(next).toHaveBeenLastCalledWith(expect.objectContaining({ path: "README.md", runID: "run-1" }));
+  view.rerender(content("run-2", next));
+  fireEvent.click(screen.getByRole("link", { name: "README.md" }));
+  expect(next).toHaveBeenLastCalledWith(expect.objectContaining({ path: "README.md", runID: "run-2" }));
+});
+
 it("keeps Markdown emphasis and file links intact as unfinished markup closes", () => {
   const openFile = vi.fn();
   const content = (text: string) => <V2Narrative client={client} entries={[assistant(text)]}
@@ -86,6 +103,10 @@ it("leaves code stable during streaming and copies the original code and reply",
 it.each([
   ["Emoji 👩", "Emoji 👩‍💻 后文", " 后文"],
   ["Accent e", "Accent é 后文", " 后文"],
+  ["Flag 🇨", "Flag 🇨🇳 新增", " 新增"],
+  ["Tone 👍", "Tone 👍🏽", undefined],
+  ["Ready 🙂", "Ready 🙂🌙 继续", "🌙 继续"],
+  ["已有 **标题**。\n\n正文 e", "已有 **标题**。\n\n正文 e\u0301 新增", " 新增"],
   ["旧 &amp; 内容", "旧 &amp; 内容 新增", undefined],
   ["旧 \\* 内容", "旧 \\* 内容 新增", undefined],
 ] as const)("preserves graphemes and escaped source when appending to %s", (before, after, revealed) => {
@@ -96,5 +117,6 @@ it.each([
   expect(view.container.querySelector(".v2-stream-reveal")?.textContent).toBe(revealed);
   const streamedText = view.container.querySelector(".v2-assistant-turn > p")?.textContent;
   view.rerender(content(after, false));
+  expect(view.container.querySelector(".v2-stream-reveal")).toBeNull();
   expect(view.container.querySelector(".v2-assistant-turn > p")?.textContent).toBe(streamedText);
 });
