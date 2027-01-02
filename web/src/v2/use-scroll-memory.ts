@@ -317,6 +317,88 @@ interface RestoreGuardState {
   lastProgrammaticTop: number;
 }
 
+interface ReadingPosition {
+  top: number;
+  width: number;
+  contentHeight: number;
+  heldTop?: number;
+}
+
+function readingPosition(element: HTMLElement, top = element.scrollTop): ReadingPosition {
+  return { top, width: element.clientWidth, contentHeight: element.scrollHeight };
+}
+
+// A wider pane or a shorter saved preview can put the old reading position
+// past the new end. Either scroll or ResizeObserver may see the clamp first.
+function preserveReadingOnReflow(element: HTMLElement, position: ReadingPosition | null): boolean {
+  if (!position) return false;
+  const { scrollTop, clientWidth, scrollHeight } = element;
+  if (!clientWidth || !position.width) return false;
+  const maxTop = Math.max(0, scrollHeight - element.clientHeight);
+  if (maxTop < (position.heldTop ?? position.top) && Math.abs(maxTop - scrollTop) <= 1) {
+    position.heldTop = scrollTop;
+    return true;
+  }
+  if (position.heldTop !== scrollTop) {
+    // A queued scroll event can report new geometry without any movement.
+    // Let the resize observer confirm it instead of replacing the snapshot here.
+    return position.heldTop === undefined && scrollTop === position.top &&
+      (clientWidth !== position.width || scrollHeight !== position.contentHeight);
+  }
+  // A taller composer can make the offset reachable while text is still
+  // missing. Wait until the content itself has recovered.
+  if (scrollTop < position.top && clientWidth <= position.width &&
+      scrollHeight >= position.contentHeight && maxTop >= position.top) {
+    element.scrollTop = position.top;
+    // The restore can emit a scroll event inside the follow threshold.
+    position.heldTop = element.scrollTop;
+  }
+  return true;
+}
+
+// The shell and dock are the two panes which change this reader's width.
+// Rounded clientWidth can plateau for multiple frames during their CSS easing.
+function observeReadingPaneMotion(scroller: HTMLElement, settled: () => void) {
+  const grid = scroller.closest(".v2-sidebar-layout");
+  const stage = scroller.closest(".v2-conversation-stage");
+  const root = grid ?? stage;
+  const slot = () => stage?.querySelector(":scope > .v2-workbench-slot");
+  const sizeProperty = (target: EventTarget | null) => {
+    if (grid && target === grid) return "grid-template-columns";
+    if (stage && target instanceof Element && target.parentElement === stage && target.matches(".v2-workbench-slot")) return "flex-basis";
+    return null;
+  };
+  const active = new WeakSet<Element>();
+  const isMoving = (pane: Element | null | undefined, property: string) => !!pane &&
+    (active.has(pane) || pane.getAttribute("data-resizing") === "true" ||
+     pane.getAnimations?.().some(animation => "transitionProperty" in animation && animation.transitionProperty === property &&
+       (animation.pending || animation.playState === "running" || animation.playState === "paused")));
+  const onTransition = (event: Event) => {
+    const transition = event as TransitionEvent;
+    if (!(event.target instanceof Element) || transition.propertyName !== sizeProperty(event.target) || transition.pseudoElement) return;
+    if (event.type === "transitionrun") active.add(event.target);
+    else {
+      active.delete(event.target);
+      settled(); // The last rounded width need not trigger another ResizeObserver.
+    }
+  };
+  const events = ["transitionrun", "transitionend", "transitioncancel"] as const;
+  for (const type of events) root?.addEventListener(type, onTransition);
+  // A splitter drag disables CSS transitions. Its owner marks the lifetime
+  // explicitly, including releases with no final change in width.
+  const drag = root && typeof MutationObserver !== "undefined" ? new MutationObserver(records => {
+    if (records.some(record => sizeProperty(record.target))) settled();
+  }) : null;
+  if (root) drag?.observe(root, { attributes: true, attributeFilter: ["data-resizing"], subtree: true });
+  return {
+    moving: () => isMoving(grid, "grid-template-columns") || isMoving(slot(), "flex-basis"),
+    disconnect: () => {
+      for (const type of events) root?.removeEventListener(type, onTransition);
+      drag?.disconnect();
+    },
+  };
+}
+
 export interface UseV2ScrollMemoryOptions {
   threadID: string;
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -385,6 +467,7 @@ export function useV2ScrollMemory({
   const lastSeenTailIDRef = useRef<string | null>(null);
   const seenContentHeightRef = useRef(0);
   const scrollSizeRef = useRef<{ content: number; viewport: number } | null>(null);
+  const readingPositionRef = useRef<ReadingPosition | null>(null);
   const restoringRef = useRef<RestoreGuardState | null>(null);
   const rafRef = useRef<number | null>(null);
   const entriesRef = useRef(entries);
@@ -394,6 +477,10 @@ export function useV2ScrollMemory({
   const [unreadCount, setUnreadCount] = useState(0);
   const [hasContentGrowth, setHasContentGrowth] = useState(false);
   const [distanceFromBottom, setDistanceFromBottom] = useState(0);
+
+  useLayoutEffect(() => {
+    readingPositionRef.current = null;
+  }, [threadID, resolvedScope, readingHistoryWindow]);
 
   const cancelRestoreFrames = useCallback(() => {
     if (rafRef.current !== null && typeof cancelAnimationFrame === "function") {
@@ -453,6 +540,7 @@ export function useV2ScrollMemory({
       ? element.scrollHeight
       : resolveAnchorScrollTop(element, guard.anchorKey, guard.anchorOffset, guard.targetTop);
     element.scrollTop = desiredTop;
+    readingPositionRef.current = null;
     const state: RestoreGuardState = {
       ...guard,
       targetTop: desiredTop,
@@ -482,6 +570,7 @@ export function useV2ScrollMemory({
           // Release only when content height can actually accommodate targetTop;
           // if async content is still expanding, ResizeObserver finishes the restore.
           if (maxScroll >= current.targetTop) {
+            readingPositionRef.current = readingPosition(scroller);
             restoringRef.current = null;
           }
         } else {
@@ -683,7 +772,62 @@ export function useV2ScrollMemory({
     const element = scrollRef.current;
     const content = element?.firstElementChild;
     if (!element || !content || typeof ResizeObserver === "undefined") return;
+    let sizeFrame: number | undefined;
+    const cancelSizeSample = () => {
+      if (sizeFrame !== undefined) cancelAnimationFrame(sizeFrame);
+      sizeFrame = undefined;
+    };
+    const confirmReadableSize = (position: ReadingPosition | null) => {
+      if (!position || typeof requestAnimationFrame !== "function") return;
+      const { clientWidth: width, scrollHeight: height, clientHeight: viewport } = element;
+      if (!width || !viewport || (width === position.width && height === position.contentHeight)) return;
+      const stillReadable = () => element.scrollTop === position.top && height - viewport >= position.top &&
+        (position.heldTop === undefined || position.heldTop === position.top);
+      if (!stillReadable() || panes.moving()) return;
+      // Coalesce ordinary synchronous layout changes. The transition signal,
+      // not the number of elapsed frames, excludes the panes' in-between sizes.
+      sizeFrame = requestAnimationFrame(() => {
+        sizeFrame = undefined;
+        if (readingPositionRef.current !== position || isPaginatingOlder?.() ||
+            element.clientWidth !== width || element.scrollHeight !== height ||
+            element.clientHeight !== viewport || !stillReadable() || panes.moving()) return;
+        position.width = width;
+        position.contentHeight = height;
+        // A delayed scroll notification at this same offset is not a choice
+        // to follow, even if a resize placed the reader at the exact end.
+        if (height - viewport - position.top <= SCROLL_FOLLOW_THRESHOLD_PX) position.heldTop = position.top;
+      });
+    };
+    const sampleAfterMotion = () => {
+      cancelSizeSample();
+      if (readingThreadRef.current === threadID && !followLatestRef.current && !readingHistoryWindow &&
+          !restoringRef.current && !isPaginatingOlder?.()) confirmReadableSize(readingPositionRef.current);
+    };
+    const panes = observeReadingPaneMotion(element, sampleAfterMotion);
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY >= 0 || event.ctrlKey || event.defaultPrevented || followLatestRef.current ||
+          readingThreadRef.current !== threadID || readingHistoryWindow || restoringRef.current || isPaginatingOlder?.()) return;
+      const position = readingPositionRef.current;
+      if (!position || !element.clientWidth) return;
+      const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
+      const distance = maxTop - element.scrollTop;
+      if (maxTop >= (position.heldTop ?? position.top) || distance < 0 || distance > SCROLL_FOLLOW_THRESHOLD_PX) return;
+      // A wheel over an independently scrolling code block is not evidence
+      // of an upward gesture on this viewport. Only inspect the local path.
+      for (const node of event.composedPath()) {
+        if (node === element) break;
+        if (!(node instanceof HTMLElement)) continue;
+        const { overflowY, overscrollBehaviorY } = getComputedStyle(node);
+        if ((overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") &&
+            (node.scrollTop > 0 || overscrollBehaviorY === "contain" || overscrollBehaviorY === "none")) return;
+      }
+      // The compositor can expose the new offset before the passive listener.
+      // Record the observed clipping bound, not a guessed previous offset.
+      // The next scroll reads the actual top; no wheel delta is converted to pixels.
+      position.heldTop = maxTop;
+    };
     const observer = new ResizeObserver(() => {
+      cancelSizeSample();
       if (readingThreadRef.current !== threadID) return;
       const guard = restoringRef.current;
       if (guard && guard.threadID === threadID && !guard.targetFollowing) {
@@ -694,19 +838,30 @@ export function useV2ScrollMemory({
         scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
         setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
         if (Math.max(0, element.scrollHeight - element.clientHeight) >= resolved) {
+          readingPositionRef.current = readingPosition(element);
           restoringRef.current = null;
         }
         return;
       }
-      if (followLatestRef.current && !isPaginatingOlder?.() && !readingHistoryWindow) {
-        element.scrollTop = element.scrollHeight;
+      if (!isPaginatingOlder?.() && !readingHistoryWindow) {
+        if (followLatestRef.current) element.scrollTop = element.scrollHeight;
+        else {
+          preserveReadingOnReflow(element, readingPositionRef.current);
+          confirmReadableSize(readingPositionRef.current);
+        }
       }
       scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
       setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
     });
     observer.observe(element);
     observer.observe(content);
-    return () => observer.disconnect();
+    element.addEventListener("wheel", onWheel, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("wheel", onWheel);
+      panes.disconnect();
+      cancelSizeSample();
+    };
   }, [detailReady, isPaginatingOlder, readingHistoryWindow, scrollRef, threadID]);
 
   const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
@@ -735,8 +890,23 @@ export function useV2ScrollMemory({
     }
 
     scrollSizeRef.current = { content: element.scrollHeight, viewport: element.clientHeight };
+    const reader = !followLatestRef.current && !paginating && !readingHistoryWindow ? readingPositionRef.current : null;
+    if (preserveReadingOnReflow(element, reader)) {
+      setDistanceFromBottom(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop));
+      return;
+    }
     const dist = Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop);
-    const nextFollowing = dist <= SCROLL_FOLLOW_THRESHOLD_PX;
+    const nearEnd = dist <= SCROLL_FOLLOW_THRESHOLD_PX;
+    // After a clamp, moving even one pixel up chooses a new reading position.
+    // Do not let the follow threshold turn that choice into a jump to the tail.
+    // A deliberate move back to the actual end (fractional scrolling included)
+    // releases the hold; ordinary scrolling keeps its usual threshold.
+    const holdNearEnd = nearEnd && reader?.heldTop !== undefined &&
+      (element.scrollTop < reader.heldTop || dist >= 1);
+    const nextFollowing = nearEnd && !holdNearEnd;
+    const nextReader = nextFollowing || paginating || readingHistoryWindow ? null : readingPosition(element);
+    if (nextReader && holdNearEnd) nextReader.heldTop = element.scrollTop;
+    readingPositionRef.current = nextReader;
     followLatestRef.current = nextFollowing;
     setFollowing(nextFollowing);
     setDistanceFromBottom(dist);
@@ -771,6 +941,7 @@ export function useV2ScrollMemory({
   const jumpToBottom = useCallback(() => {
     cancelRestoreFrames();
     restoringRef.current = null;
+    readingPositionRef.current = null;
     followLatestRef.current = true;
     const latestEntries = entriesRef.current;
     seenEntryCountRef.current = latestEntries.length;
@@ -808,6 +979,7 @@ export function useV2ScrollMemory({
     followLatestRef.current = nextFollowing;
     setFollowing(nextFollowing);
     const element = scrollRef.current;
+    readingPositionRef.current = !nextFollowing && element ? readingPosition(element, scrollTop) : null;
     const dist = element ? Math.max(0, element.scrollHeight - element.clientHeight - scrollTop) : 0;
     setDistanceFromBottom(dist);
     const latestEntries = entriesRef.current;
