@@ -104,6 +104,8 @@ it("appends exact review context and focuses the actual task composer without se
   expect(editor).toHaveValue(originalDraft);
   await user.click(screen.getByRole("button", { name: "审阅改动" }));
   const dialog = await screen.findByRole("dialog", { name: "审阅任务改动" }, { timeout: 5_000 });
+  // The dialog shell can still be showing the lazy review fallback.
+  await act(() => vi.dynamicImportSettled());
   await user.click(await within(dialog).findByRole("button", { name: "引用文件" }, { timeout: 5_000 }));
   await waitFor(() => expect(editor).toHaveFocus());
   expect(editor).toBeVisible();
@@ -120,6 +122,7 @@ it("collects two inline comments in the task draft while keeping review open, th
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "审阅改动" }));
   const dialog = await screen.findByRole("dialog", { name: "审阅任务改动" });
+  await act(() => vi.dynamicImportSettled());
   await user.click(await within(dialog).findByText("查看这次编辑的差异"));
   await user.click(within(dialog).getByRole("button", { name: "评论旧第 1 行" }));
   const composing = within(dialog).getByRole("textbox");

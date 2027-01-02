@@ -1263,6 +1263,8 @@ describe("V2Conversation", () => {
       await user.click(await screen.findByRole("button", { name: "对话操作" }));
       await user.click(screen.getByRole("menuitem", { name: "执行记录" }));
       const dock = await screen.findByRole("complementary", { name: "执行记录" });
+      // The dock mounts before its lazy execution records are ready.
+      await act(() => vi.dynamicImportSettled());
       await user.click(await within(dock).findByRole("button", { name: "加载较早记录" }));
       await waitFor(() => expect(chat).toHaveTextContent("oldest dock message"));
       expect(chat.scrollTop).toBe(280);
